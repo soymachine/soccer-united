@@ -53,16 +53,20 @@ export function fk(rot, root) {
 }
 // ---- 13-px row budget (D/design-fixer, critic: sheet showed 14-row run keys). Screen-up u (px) of a clip point
 // in the §2.2 oblique projection, facing S (toward camera), N, E (profile): u = z·SZ − wy·SY with SZ 1.008 and
-// SY 0.739 px per rp (rpMetres 0.14). A row k (0 = ground row) is inked when its centre k+0.5 lies inside
-// [min(u − r), max(u + r)] over the primitives (head r 2.4, boots r 0.6 at ankle and toe, limbs/torso radii).
+// SY 0.739 px per rp (rpMetres 0.14). Rows = round(extent) of [min(u − r), max(u + r)] over the primitives (head
+// r 2.4 drawn as a screen circle, boots r 0.6 at ankle and toe, limb/torso radii). Pixel-centre sampling gives
+// floor or ceil of the extent depending on the sub-pixel ground phase, so round() is the phase-free estimate; the
+// D-CD3 rest pose measures 12.6 (S/N) and 13.3 (E: the near boot is 0.74 px lower) -> 13.
 const SZp = 7.2 * TUN.rpMetres, SYp = 554 / 105 * TUN.rpMetres;
 const PRIM_R = { 0: 1.0, 1: 1.3, 2: 0.5, 3: 2.4, 4: 0.5, 5: 0.5, 6: 0.5, 7: 0.5, 8: 0.5, 9: 0.5, 10: 0.95, 11: 0.9, 12: 0.6, 13: 0.95, 14: 0.9, 15: 0.6 };
 export function rowsOf(P, toeL, toeR, facing) {
   const wy = p => facing === 'S' ? p[1] : facing === 'N' ? -p[1] : p[0];
   let lo = Infinity, hi = -Infinity;
-  const add = (p, r) => { const u = p[2] * SZp - wy(p) * SYp; lo = Math.min(lo, u - r * SZp); hi = Math.max(hi, u + r * SZp); };
-  P.forEach((p, j) => add(p, PRIM_R[j])); add(toeL, 0.6); add(toeR, 0.6);
-  return Math.floor(hi - 0.5) - Math.ceil(lo - 0.5) + 1;
+  const add = (p, r, d = p) => { const u = p[2] * SZp - wy(d) * SYp; lo = Math.min(lo, u - r * SZp); hi = Math.max(hi, u + r * SZp); };
+  // the toe is sheared at its ankle's depth: the ref draws boots as one ground row in S/N (obj 0/3), so the 1.2-rp
+  // toe pointing at the camera must not add a row; a foot placed behind/in front of the body still does.
+  P.forEach((p, j) => add(p, PRIM_R[j])); add(toeL, 0.6, P[J.anL]); add(toeR, 0.6, P[J.anR]);
+  return Math.round(hi - lo - 1e-9);
 }
 const UPRIGHT = new Set(['run', 'jog', 'sprint', 'idle', 'celeb_run', 'shot', 'pass', 'throwin', 'gk_catch', 'gk_throw']);
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);

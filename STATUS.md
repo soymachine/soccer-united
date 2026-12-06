@@ -1,6 +1,6 @@
 # STATUS — Soccer United (owned by orchestrator)
 
-_Last updated: 2026-12-06 — R1 research done; D (design) + B1 (build) running_
+_Last updated: 2026-12-06 — B1 done (90/90 tests); D (design) running; B2 next_
 
 ## Goal
 Browser 90s-style top-down pixel soccer, own WebGL engine (no libraries),
@@ -13,7 +13,7 @@ online multiplayer by room code on a free backend.
 | 0. Setup (repo layout, fal tool, tracking) | done |
 | 1. Research (games, mechanics, WebGL, netcode, team colours, ref analysis) | done — build contract: `docs/research/SYNTHESIS.md` |
 | 2. Reference & design (fal refs, animation videos → pose data, locked spec) | in progress (workflow D) |
-| 3. Build rounds (builders → critics → fix), repeated | round B1 in progress (S0 contracts, S1 GL+pitch, S5 physics, S9 QA) |
+| 3. Build rounds (builders → critics → fix), repeated | B1 done (report `docs/tracking/rounds/B1/B1.md`); B2 next: S2 characters, S3 props/shadows/ball, S4b anim runtime, S6 gameplay/AI |
 | 4. Polish, deploy notes, final report | pending |
 
 ## Key facts
@@ -39,4 +39,4 @@ online multiplayer by room code on a free backend.
 - Touch control layout, stamina effect, audio parameters unspecified → S7/S6.
 
 ## Open issues / blockers
-- none
+- B1 carry-overs: apply 110 m pitch (D-ORC-4), alloc slack 8 B (D-ORC-5), `match` scene for perf, CONTACT→EVENT mapping, motion-critic notes (lean, foot skate, no backswing, short arms).
