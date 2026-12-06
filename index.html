@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>Soccer United</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+    /* The canvas fills the window; main.js sizes its backing store in device
+       pixels and draws the 320×256 frame at an integer scale, letterboxed. */
+    #screen { display: block; width: 100vw; height: 100vh; image-rendering: pixelated; touch-action: none; }
+    #msg { position: fixed; inset: 0; display: none; align-items: center; justify-content: center;
+           color: #f0f0f0; font: 16px/1.4 monospace; text-align: center; padding: 2em; }
+    #debug { position: fixed; left: 4px; top: 4px; color: #f0f0f0; font: 11px/1.3 monospace;
+             background: rgba(0,0,0,.6); padding: 2px 4px; pointer-events: none; white-space: pre; display: none; }
+  </style>
+</head>
+<body>
+  <canvas id="screen"></canvas>
+  <div id="msg"></div>
+  <div id="debug"></div>
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,160 @@
+{
+ "src": "assets/gen/scene-refs/raw/I2_nb_1.png",
+ "src_size": [
+  1152,
+  896
+ ],
+ "grid": {
+  "mode": "auto",
+  "detected_pitch_px": [
+   3.59,
+   3.59
+  ],
+  "detected_cells": [
+   321,
+   250
+  ],
+  "used_cells": [
+   321,
+   250
+  ],
+  "cell_px": [
+   3.59,
+   3.59
+  ],
+  "origin_px": [
+   0.18,
+   -0.57
+  ]
+ },
+ "palette": [
+  "grassA",
+  "grassDark",
+  "grassB",
+  "black",
+  "white",
+  "skinLit",
+  "skinShade",
+  "shadow",
+  "grey",
+  "red",
+  "skinDark"
+ ],
+ "src_conformity": {
+  "within_dE_0.03": 0.9601,
+  "within_dE_0.06": 0.9789,
+  "mean_dE": 0.0135,
+  "on_12bit_grid": 0.0143
+ },
+ "cell_purity": {
+  "mean": 0.728,
+  "share_below_0.5": 0.0496
+ },
+ "off_palette_clusters": [
+  {
+   "rgb": [
+    0,
+    0,
+    0
+   ],
+   "share": 0.0012,
+   "nearest": "black"
+  },
+  {
+   "rgb": [
+    0,
+    64,
+    0
+   ],
+   "share": 0.0006,
+   "nearest": "shadow"
+  },
+  {
+   "rgb": [
+    224,
+    224,
+    192
+   ],
+   "share": 0.0005,
+   "nearest": "white"
+  },
+  {
+   "rgb": [
+    144,
+    160,
+    112
+   ],
+   "share": 0.0005,
+   "nearest": "grey"
+  },
+  {
+   "rgb": [
+    144,
+    160,
+    96
+   ],
+   "share": 0.0004,
+   "nearest": "grassB"
+  },
+  {
+   "rgb": [
+    208,
+    224,
+    192
+   ],
+   "share": 0.0004,
+   "nearest": "white"
+  },
+  {
+   "rgb": [
+    224,
+    224,
+    208
+   ],
+   "share": 0.0004,
+   "nearest": "white"
+  },
+  {
+   "rgb": [
+    0,
+    16,
+    0
+   ],
+   "share": 0.0004,
+   "nearest": "shadow"
+  },
+  {
+   "rgb": [
+    176,
+    192,
+    112
+   ],
+   "share": 0.0004,
+   "nearest": "grassB"
+  },
+  {
+   "rgb": [
+    208,
+    224,
+    176
+   ],
+   "share": 0.0004,
+   "nearest": "white"
+  }
+ ],
+ "out_hist": {
+  "grassA": 0.4727,
+  "grassDark": 0.2061,
+  "grassB": 0.2757,
+  "black": 0.0035,
+  "white": 0.0198,
+  "skinLit": 0.0006,
+  "skinShade": 0.001,
+  "shadow": 0.014,
+  "grey": 0.0055,
+  "red": 0.0009,
+  "skinDark": 0.0002
+ },
+ "ref_hist_L1_on_base11": 0.241,
+ "extra_colours_used": 0.0
+}

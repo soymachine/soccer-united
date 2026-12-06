@@ -1,0 +1,40 @@
+{
+  "endpoint": "fal-ai/nano-banana/edit",
+  "label": "I7r_nb",
+  "request_id": "01a24c41-588f-78d1-964b-9c7b97609fc2",
+  "input": {
+    "prompt": "Edit this image: remove all lines and the goal, keep only the speckled grass, and place EXACTLY EIGHT tiny footballers in ONE horizontal row across the middle, all at EXACTLY the same tiny size as the players in the input (13 low-res pixels tall, 8 wide - very small), front view, standing, black hair, flat dark-green shadow down-right. Kits left to right: 1) sky blue and white vertical 1-pixel stripes, black shorts; 2) red and white 1x1 checkerboard, white shorts, blue socks; 3) white with one red diagonal sash, white shorts; 4) dark green body with light green sleeves, green shorts; 5) yellow shirt, blue shorts, white socks; 6) white shirt, black shorts; 7) orange shirt, white shorts, orange socks; 8) royal blue shirt, white shorts, blue socks. Equal spacing of about 36 low-res pixels. No text.\n\nSTYLE LOCK (most important): keep EXACTLY the look of the input image: a 320x256 Amiga-era low-resolution pixel-art screenshot, shown upscaled 4x with hard nearest-neighbour square pixels, every pixel a solid 4x4 block. Use ONLY these 11 flat colours: grass #709000 #609000 #909000 (noisy speckled grass with horizontal mowing bands 32 low-res pixels tall), white #F0F0F0, shadow dark green #003000, grey #909090, black #000000, red #F00000, skin #F07010, skin shade #A04000, dark brown #702010. No gradients, no anti-aliasing, no blur, no outlines, no dithering except the grass speckle, no extra colours, no text, no logos. SAME SCALE as the input: players are tiny, only 12-13 low-res pixels tall and 8 pixels wide, ball is 4x4 pixels, pitch lines are exactly 1 low-res pixel wide and white. SAME oblique top-down projection: camera looks straight down the pitch, vertical pitch, lines perfectly horizontal and vertical, no perspective convergence. Every player casts a flat dark-green #003000 shadow falling down-right. Same green grass texture as the input. Keep the same frame size and aspect ratio (5:4).\n",
+    "num_images": 2,
+    "aspect_ratio": "5:4",
+    "output_format": "png",
+    "image_urls": [
+      "<data-uri>"
+    ]
+  },
+  "output": {
+    "images": [
+      {
+        "url": "https://v3b.fal.media/files/b/0ab55b60/9P0dWAR5xWDb-ILaZAjcw_j6AbKnrx.png",
+        "content_type": "image/png",
+        "file_name": "9P0dWAR5xWDb-ILaZAjcw_j6AbKnrx.png",
+        "file_size": null,
+        "width": 1152,
+        "height": 896
+      },
+      {
+        "url": "https://v3b.fal.media/files/b/0ab55b60/5ArBczwobBmuXlTimAYX0_R3dmPjkA.png",
+        "content_type": "image/png",
+        "file_name": "5ArBczwobBmuXlTimAYX0_R3dmPjkA.png",
+        "file_size": null,
+        "width": 1152,
+        "height": 896
+      }
+    ],
+    "description": ""
+  },
+  "files": [
+    "assets/gen/scene-refs/raw/I7r_nb_0.png",
+    "assets/gen/scene-refs/raw/I7r_nb_1.png"
+  ],
+  "seconds": 14.128
+}

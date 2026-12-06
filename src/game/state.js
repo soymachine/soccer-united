@@ -1,0 +1,326 @@
+// state.js — the sim data contract (SYNTHESIS §4.3): MatchState, InputFrame,
+// Event; createMatch, clone/copyInto, quantize, hashState; InputFrame codec.
+//
+// MatchState is plain JS data (objects, arrays, numbers, strings, booleans,
+// null): serialisable with JSON, cloneable, hashable. The sim
+// (src/game/sim.js, stream S6) mutates it in place via
+//   step(state, inputs /*[InputFrame, InputFrame]*/, T /*tuning*/) → Event[]
+// Render/anim/audio/HUD/camera read it and never write it.
+//
+// Conventions
+//  - Units: metres, seconds, m/s, radians. World axes per pitch.js
+//    (x across 0..68, y along 0..105 increasing down-screen, z up).
+//  - Angles (`face`, `actDir`, InputFrame.ang): 0 = +x (screen right),
+//    +π/2 = +y (screen down), i.e. atan2(dy, dx) in world axes.
+//  - Player index 0..10 = team 0 (0 = GK), 11..21 = team 1 (11 = GK).
+//  - Team 0 defends the bottom goal in half 1 (pitch.defendedEnd).
+
+import { atan2, sin, cos, PI, TAU } from '../engine/math/dmath.js';
+import { createHasher } from '../engine/math/hash.js';
+import { seedFrom } from '../engine/math/prng.js';
+import { CX, CY, LENGTH, defendedEnd } from './pitch.js';
+
+// ---------------------------------------------------------------------------
+// Enumerations (order is part of the hash/codec contract: append only)
+// ---------------------------------------------------------------------------
+export const PHASES = Object.freeze(['kickoff', 'play', 'goal', 'throw', 'corner', 'goalkick', 'freekick', 'penalty', 'halftime', 'end']);
+export const ACTS = Object.freeze(['idle', 'run', 'dribble', 'windup', 'kick', 'slide', 'down', 'header', 'dive', 'catch', 'hold', 'throwin', 'celebrate']);
+export const ROLES = Object.freeze(['GK', 'DF', 'MF', 'FW']);
+export const EVENT_KINDS = Object.freeze(['kick', 'bounce', 'post', 'goal', 'out', 'foul', 'card', 'whistle', 'save', 'tackle', 'phase']);
+/** Restart kinds (MatchState.restart.kind) — the set-piece phases. */
+export const RESTART_KINDS = Object.freeze(['kickoff', 'throw', 'corner', 'goalkick', 'freekick', 'penalty']);
+/** ball.flags bits. */
+export const BALL_FLAGS = Object.freeze({ IN_NET: 1, HELD: 2, OUT: 4 });
+/** InputFrame button bits in the codec's low nibble. */
+export const BUTTONS = Object.freeze({ FIRE: 1, FIRE2: 2 });
+
+export const TEAM_SIZE = 11;
+export const NUM_PLAYERS = 22;
+/** "Never" sentinel for the aftertouch window time (s). */
+export const AT_NEVER = 1e9;
+
+/** Network/hash quantization grid (SYNTHESIS §5 snapshot codec). */
+export const Q = Object.freeze({
+  POS: 256,        // x, y: u16 = round((v + 32)·256)  → 1/256 m
+  POS_OFFSET: 32,  // m, added before encoding x/y
+  Z: 256,          // z: u16 = round(z·256)
+  VEL: 64,         // velocities: i16 = round(v·64)    → 1/64 m/s
+  ANG: 256,        // angles: u8 = round(a/2π·256) & 255
+  SPIN: 127,       // spin: i8 = round(spin·127), spin ∈ [-1, 1]
+  TIME: 1024,      // hash-only grid for phaseT/clock/actT (s)
+});
+
+const indexOf = (list, v) => { const i = list.indexOf(v); return i < 0 ? 255 : i; };
+export const phaseIndex = (p) => indexOf(PHASES, p);
+export const actIndex = (a) => indexOf(ACTS, a);
+export const roleIndex = (r) => indexOf(ROLES, r);
+export const eventKindIndex = (k) => indexOf(EVENT_KINDS, k);
+export const teamOf = (playerIndex) => (playerIndex < TEAM_SIZE ? 0 : 1);
+
+// ---------------------------------------------------------------------------
+// Default kick-off layout (placeholder until data/formations.json, S6).
+// Positions for a team defending the BOTTOM goal, metres; GK first, then the
+// order of the 4-4-2 starters (DF×4, MF×4, FW×2). Mirrored for the top end.
+// ---------------------------------------------------------------------------
+const KICKOFF_442 = [
+  [34, 102.5],
+  [10, 88], [26, 90], [42, 90], [58, 88],
+  [10, 72], [26, 74], [42, 74], [58, 72],
+  [28, 58], [40, 58],
+];
+const ROLE_442 = ['GK', 'DF', 'DF', 'DF', 'DF', 'MF', 'MF', 'MF', 'MF', 'FW', 'FW'];
+const DEFAULT_ATTR = Object.freeze({ speed: 5, shooting: 5, passing: 5, tackling: 5, keeping: 5 });
+
+/** One player record (all fields of §4.3). */
+function makePlayer(id) {
+  return {
+    id, team: teamOf(id), num: (id % TEAM_SIZE) + 1, role: ROLE_442[id % TEAM_SIZE],
+    x: 0, y: 0, vx: 0, vy: 0, face: 0,
+    act: 'idle', actT: 0, actDir: 0, stamina: 1, card: 0, sentOff: false,
+    ctrl: -1,
+    attr: { ...DEFAULT_ATTR },
+  };
+}
+
+/** Fresh ball at rest on the centre spot. */
+export function makeBall() {
+  return {
+    x: CX, y: CY, z: 0, vx: 0, vy: 0, vz: 0, spin: 0,
+    owner: -1, lastTouch: -1, lastTeam: -1,
+    at: { t: AT_NEVER, dx: 0, dy: 0, kicker: -1, mult: 1 },
+    flags: 0,
+  };
+}
+
+/**
+ * Pick 11 starters from a teams.json team: GK first, then DF, MF, FW in file
+ * order. Returns null if the team has no usable data.
+ */
+function startersOf(team) {
+  if (!team || !Array.isArray(team.players)) return null;
+  const st = team.players.filter((p) => p.starter);
+  if (st.length < TEAM_SIZE) return null;
+  const by = (pos) => st.filter((p) => p.pos === pos);
+  const order = [...by('GK'), ...by('DF'), ...by('MF'), ...by('FW')];
+  return order.length >= TEAM_SIZE ? order.slice(0, TEAM_SIZE) : null;
+}
+
+/**
+ * Create a new match in the kick-off phase.
+ * @param {object} [setup]
+ * @param {number|string} [setup.seed=1]     match seed (→ rngState u32)
+ * @param {object[]} [setup.teams]           two teams.json team objects (optional)
+ * @param {number} [setup.kickoffTeam=0]     team that kicks off
+ * @param {Array<{team:number}|null>} [setup.humans]  human slots 0/1 → team
+ * @returns MatchState
+ */
+export function createMatch(setup = {}) {
+  const kickoffTeam = setup.kickoffTeam ?? 0;
+  const state = {
+    tick: 0,
+    phase: 'kickoff',
+    phaseT: 0,
+    clock: 0, half: 1, score: [0, 0], rngState: seedFrom(setup.seed ?? 1),
+    restart: { kind: 'kickoff', team: kickoffTeam, x: CX, y: CY, takerId: -1 },
+    ball: makeBall(),
+    players: [],
+    ctrlOf: [-1, -1],
+  };
+  for (let i = 0; i < NUM_PLAYERS; i++) state.players.push(makePlayer(i));
+
+  // Team data (numbers, roles, attributes) when provided.
+  for (let t = 0; t < 2; t++) {
+    const xi = startersOf(setup.teams?.[t]);
+    if (!xi) continue;
+    for (let k = 0; k < TEAM_SIZE; k++) {
+      const p = state.players[t * TEAM_SIZE + k], src = xi[k];
+      p.num = src.num; p.role = ROLES.includes(src.pos) ? src.pos : p.role;
+      for (const a of Object.keys(DEFAULT_ATTR)) if (typeof src[a] === 'number') p.attr[a] = src[a];
+    }
+  }
+
+  placeForKickoff(state, kickoffTeam);
+
+  // Human control: slot s controls a team; start on that team's first forward.
+  const humans = setup.humans ?? [{ team: 0 }, null];
+  for (let s = 0; s < 2; s++) {
+    const h = humans[s];
+    if (!h) continue;
+    const idx = h.team * TEAM_SIZE + 9;
+    state.ctrlOf[s] = idx;
+    state.players[idx].ctrl = s;
+  }
+  return state;
+}
+
+/**
+ * Put both teams in their kick-off positions for the current half and set the
+ * ball on the centre spot. The kicking team's first forward (index 9) stands
+ * at the ball as taker. Usable by rules.js for every kick-off.
+ */
+export function placeForKickoff(state, kickoffTeam) {
+  for (let i = 0; i < NUM_PLAYERS; i++) {
+    const p = state.players[i];
+    const k = i % TEAM_SIZE;
+    const bottom = defendedEnd(p.team, state.half) === 1;
+    let [x, y] = KICKOFF_442[k];
+    if (!bottom) { x = 68 - x; y = LENGTH - y; }
+    p.x = x; p.y = y; p.vx = 0; p.vy = 0;
+    p.face = bottom ? -PI / 2 : PI / 2;            // face the opponent goal
+    p.act = 'idle'; p.actT = 0; p.actDir = p.face;
+  }
+  const taker = state.players[kickoffTeam * TEAM_SIZE + 9];
+  const bottom = defendedEnd(kickoffTeam, state.half) === 1;
+  taker.x = CX; taker.y = CY + (bottom ? 0.6 : -0.6);
+  const b = state.ball;
+  b.x = CX; b.y = CY; b.z = 0; b.vx = b.vy = b.vz = 0; b.spin = 0;
+  b.owner = -1; b.flags = 0; b.at.t = AT_NEVER; b.at.kicker = -1;
+  state.restart = { kind: 'kickoff', team: kickoffTeam, x: CX, y: CY, takerId: taker.id };
+  return state;
+}
+
+// ---------------------------------------------------------------------------
+// Clone / copy (generic over plain data so S6 additions are covered)
+// ---------------------------------------------------------------------------
+/** Deep clone of plain data (objects, arrays, typed arrays, primitives). */
+export function clone(v) {
+  if (v === null || typeof v !== 'object') return v;
+  if (ArrayBuffer.isView(v)) return v.slice();
+  if (Array.isArray(v)) { const a = new Array(v.length); for (let i = 0; i < v.length; i++) a[i] = clone(v[i]); return a; }
+  const o = {};
+  for (const k in v) o[k] = clone(v[k]);
+  return o;
+}
+
+/**
+ * Copy src into dst in place, reusing dst's nested objects/arrays where the
+ * shapes match (zero allocations in steady state). Returns dst. Use for the
+ * loop's prev/cur double buffer and for prediction rewinds.
+ */
+export function copyInto(dst, src) {
+  if (Array.isArray(src)) {
+    dst.length = src.length;
+    for (let i = 0; i < src.length; i++) dst[i] = copyValue(dst[i], src[i]);
+    return dst;
+  }
+  for (const k in dst) if (!(k in src)) delete dst[k];
+  for (const k in src) dst[k] = copyValue(dst[k], src[k]);
+  return dst;
+}
+function copyValue(d, s) {
+  if (s === null || typeof s !== 'object') return s;
+  if (ArrayBuffer.isView(s)) {
+    if (d && d.constructor === s.constructor && d.length === s.length) { d.set(s); return d; }
+    return s.slice();
+  }
+  if (Array.isArray(s)) return copyInto(Array.isArray(d) ? d : [], s);
+  return copyInto(d && typeof d === 'object' && !Array.isArray(d) && !ArrayBuffer.isView(d) ? d : {}, s);
+}
+
+// ---------------------------------------------------------------------------
+// Quantize (to the snapshot codec grid) and hash
+// ---------------------------------------------------------------------------
+const qv = (v, s) => Math.round(v * s) / s;
+/** Quantize an angle to the u8 grid (multiples of 2π/256), result in (-π, π]. */
+export function quantizeAngle(a) {
+  let n = Math.round((a / TAU) * Q.ANG) & 255;
+  if (n > 128) n -= 256;
+  return (n * TAU) / Q.ANG;
+}
+
+/**
+ * Quantize the continuous fields in place to the network grid (Q) so that the
+ * host's state equals what a guest decodes from a snapshot. Idempotent.
+ */
+export function quantize(state) {
+  const b = state.ball;
+  b.x = qv(b.x, Q.POS); b.y = qv(b.y, Q.POS); b.z = qv(b.z, Q.Z);
+  b.vx = qv(b.vx, Q.VEL); b.vy = qv(b.vy, Q.VEL); b.vz = qv(b.vz, Q.VEL);
+  b.spin = qv(b.spin, Q.SPIN);
+  for (let i = 0; i < state.players.length; i++) {
+    const p = state.players[i];
+    p.x = qv(p.x, Q.POS); p.y = qv(p.y, Q.POS);
+    p.vx = qv(p.vx, Q.VEL); p.vy = qv(p.vy, Q.VEL);
+    p.face = quantizeAngle(p.face);
+  }
+  return state;
+}
+
+/**
+ * FNV-1a hash (u32) of the state, over values rounded to a fixed grid
+ * (positions 1/256 m, velocities 1/64 m/s, times and angles 1/1024, spin
+ * 1/127 — see Q). Fields are fed in a fixed order; enum strings are hashed by
+ * index. Does not mutate the state. Two states with the same hash are equal
+ * at that resolution; any sim divergence shows up within a few ticks.
+ */
+export function hashState(state) {
+  const h = createHasher();
+  h.u32(state.tick).u32(phaseIndex(state.phase)).q(state.phaseT, Q.TIME)
+    .q(state.clock, Q.TIME).u32(state.half).u32(state.score[0]).u32(state.score[1])
+    .u32(state.rngState);
+  const r = state.restart;
+  if (r) h.u32(1).u32(indexOf(RESTART_KINDS, r.kind)).i32(r.team).q(r.x, Q.POS).q(r.y, Q.POS).i32(r.takerId);
+  else h.u32(0);
+  const b = state.ball;
+  h.q(b.x, Q.POS).q(b.y, Q.POS).q(b.z, Q.Z).q(b.vx, Q.VEL).q(b.vy, Q.VEL).q(b.vz, Q.VEL)
+    .q(b.spin, Q.SPIN).i32(b.owner).i32(b.lastTouch).i32(b.lastTeam)
+    .q(b.at.t, Q.TIME).q(b.at.dx, Q.VEL).q(b.at.dy, Q.VEL).i32(b.at.kicker).q(b.at.mult, Q.TIME)
+    .u32(b.flags);
+  for (let i = 0; i < state.players.length; i++) {
+    const p = state.players[i];
+    h.u32(p.id).u32(p.team).u32(p.num).u32(roleIndex(p.role))
+      .q(p.x, Q.POS).q(p.y, Q.POS).q(p.vx, Q.VEL).q(p.vy, Q.VEL).q(p.face, Q.TIME)
+      .u32(actIndex(p.act)).q(p.actT, Q.TIME).q(p.actDir, Q.TIME).q(p.stamina, Q.TIME)
+      .u32(p.card).bool(p.sentOff).i32(p.ctrl);
+    const a = p.attr;
+    h.q(a.speed, 16).q(a.shooting, 16).q(a.passing, 16).q(a.tackling, 16).q(a.keeping, 16);
+  }
+  h.i32(state.ctrlOf[0]).i32(state.ctrlOf[1]);
+  return h.value;
+}
+
+// ---------------------------------------------------------------------------
+// InputFrame — { ang: 0..255, mag: 0..15, fire, fire2 }; codec 2-byte form
+// [u8 ang, u8 (mag << 4) | buttons] (SYNTHESIS §4.3/§5).
+// ang 0 = +x (right), 64 = +y (down-screen), 128 = left, 192 = up.
+// ---------------------------------------------------------------------------
+export function createInput() { return { ang: 0, mag: 0, fire: false, fire2: false }; }
+
+/** Build an InputFrame from a stick vector (any length; clamped to 1). */
+export function inputFromVector(dx, dy, fire = false, fire2 = false, out = createInput()) {
+  const l = Math.sqrt(dx * dx + dy * dy);
+  out.fire = !!fire; out.fire2 = !!fire2;
+  if (l < 1e-6) { out.ang = 0; out.mag = 0; return out; }
+  out.ang = Math.round((atan2(dy, dx) / TAU) * 256) & 255;
+  const m = Math.round((l > 1 ? 1 : l) * 15);
+  out.mag = m < 1 ? 1 : m;
+  return out;
+}
+/** Stick direction × magnitude (0..1) as [dx, dy] (deterministic trig). */
+export function inputVector(inp, out = [0, 0]) {
+  if (inp.mag === 0) { out[0] = 0; out[1] = 0; return out; }
+  const a = (inp.ang * TAU) / 256, m = inp.mag / 15;
+  out[0] = cos(a) * m; out[1] = sin(a) * m; return out;
+}
+/** InputFrame → [b0, b1] bytes (written into out at offset). */
+export function encodeInput(inp, out = new Uint8Array(2), offset = 0) {
+  out[offset] = inp.ang & 255;
+  out[offset + 1] = ((inp.mag & 15) << 4) | (inp.fire ? BUTTONS.FIRE : 0) | (inp.fire2 ? BUTTONS.FIRE2 : 0);
+  return out;
+}
+/** Bytes → InputFrame. */
+export function decodeInput(bytes, offset = 0, out = createInput()) {
+  out.ang = bytes[offset]; const b = bytes[offset + 1];
+  out.mag = b >> 4; out.fire = (b & BUTTONS.FIRE) !== 0; out.fire2 = (b & BUTTONS.FIRE2) !== 0;
+  return out;
+}
+
+// ---------------------------------------------------------------------------
+// Event — { t: tick, kind, ...data }
+// ---------------------------------------------------------------------------
+/** Create an event record. `kind` must be one of EVENT_KINDS. */
+export function makeEvent(tick, kind, data) {
+  const e = { t: tick, kind };
+  if (data) for (const k in data) e[k] = data[k];
+  return e;
+}

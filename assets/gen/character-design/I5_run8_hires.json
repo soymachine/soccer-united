@@ -1,0 +1,35 @@
+{
+  "endpoint": "fal-ai/nano-banana-pro/edit",
+  "label": "I5_run8_hires",
+  "request_id": "01a24c44-4ccd-7f22-b539-3721533d98be",
+  "input": {
+    "prompt": "Using exactly this character (same big head, short black hair, light grey plain shirt, black shorts, white socks, black boots, smooth vinyl-toy 3D render style, same proportions), make a running-pose rotation sheet: EIGHT copies of him in ONE horizontal row, evenly spaced, all the same size, all frozen in the SAME mid-stride running pose (left leg forward with knee bent and foot touching the ground, right leg back with the foot lifted behind, arms bent at the elbows swinging opposite to the legs). The camera is fixed, high and looking down at about 45 degrees (like a top-down sports video game camera), orthographic, identical for all eight. The eight copies are rotated in 45-degree steps, in this order from left to right: 1 running towards the camera, 2 running towards the lower right, 3 running to the right (profile), 4 running to the upper right (away, three-quarter back), 5 running away from the camera (back view), 6 running to the upper left, 7 running to the left (profile), 8 running towards the lower left. Full body of each figure visible with clear separation between figures, no overlap. Plain seamless light grey background (#d8d8d8), flat even lighting from the upper left, no ground shadows, no text, no numbers, no labels.",
+    "num_images": 1,
+    "aspect_ratio": "4:1",
+    "resolution": "2K",
+    "output_format": "png",
+    "image_urls": [
+      "<data-uri>",
+      "<data-uri>"
+    ]
+  },
+  "output": {
+    "images": [
+      {
+        "url": "https://v3b.fal.media/files/b/0ab55b73/f9nPWoN2Svu_3zuaxR69R_N48Jqsuf.png",
+        "content_type": "image/png",
+        "file_name": "f9nPWoN2Svu_3zuaxR69R_N48Jqsuf.png",
+        "file_size": null,
+        "width": 4128,
+        "height": 1024
+      }
+    ],
+    "description": "",
+    "conversations": [],
+    "grounding_metadata": []
+  },
+  "files": [
+    "assets/gen/character-design/I5_run8_hires.png"
+  ],
+  "seconds": 25.707
+}

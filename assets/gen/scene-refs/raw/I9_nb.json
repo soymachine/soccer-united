@@ -1,0 +1,40 @@
+{
+  "endpoint": "fal-ai/nano-banana/edit",
+  "label": "I9_nb",
+  "request_id": "01a24c40-2110-7a70-9efc-e91277f6e8b8",
+  "input": {
+    "prompt": "Edit this game screenshot into a NIGHT MATCH under floodlights, same view, same players, same pitch and goal. The grass is darker (use darker greens on the same 12-bit grid, e.g. #305000 #284800 #406000), the lines still bright white, and every player now casts FOUR faint dark-green shadows in four diagonal directions (cross-shaped X of shadows) from four floodlight towers at the pitch corners. A bright small pool of light around the action. Keep the exact same pixel scale and hard-edged pixel style; limited flat palette, no gradients.\n\nSTYLE LOCK (most important): keep EXACTLY the look of the input image: a 320x256 Amiga-era low-resolution pixel-art screenshot, shown upscaled 4x with hard nearest-neighbour square pixels, every pixel a solid 4x4 block. Use these base flat colours (plus ONLY the extra night grass colours named above, also flat): grass #709000 #609000 #909000 (noisy speckled grass with horizontal mowing bands 32 low-res pixels tall), white #F0F0F0, shadow dark green #003000, grey #909090, black #000000, red #F00000, skin #F07010, skin shade #A04000, dark brown #702010. No gradients, no anti-aliasing, no blur, no outlines, no dithering except the grass speckle, no extra colours, no text, no logos. SAME SCALE as the input: players are tiny, only 12-13 low-res pixels tall and 8 pixels wide, ball is 4x4 pixels, pitch lines are exactly 1 low-res pixel wide and white. SAME oblique top-down projection: camera looks straight down the pitch, vertical pitch, lines perfectly horizontal and vertical, no perspective convergence. Every player casts a flat dark-green #003000 shadow falling down-right. Same green grass texture as the input. Keep the same frame size and aspect ratio (5:4).\n",
+    "num_images": 2,
+    "aspect_ratio": "5:4",
+    "output_format": "png",
+    "image_urls": [
+      "<data-uri>"
+    ]
+  },
+  "output": {
+    "images": [
+      {
+        "url": "https://v3b.fal.media/files/b/0ab55b58/gTc2oeTQXclYnF3h3Kvj9_vuYZy2mE.png",
+        "content_type": "image/png",
+        "file_name": "gTc2oeTQXclYnF3h3Kvj9_vuYZy2mE.png",
+        "file_size": null,
+        "width": 1152,
+        "height": 896
+      },
+      {
+        "url": "https://v3b.fal.media/files/b/0ab55b58/skBGZZa0ZhyCtI-A5X2ID_XNc9kC8F.png",
+        "content_type": "image/png",
+        "file_name": "skBGZZa0ZhyCtI-A5X2ID_XNc9kC8F.png",
+        "file_size": null,
+        "width": 1152,
+        "height": 896
+      }
+    ],
+    "description": ""
+  },
+  "files": [
+    "assets/gen/scene-refs/raw/I9_nb_0.png",
+    "assets/gen/scene-refs/raw/I9_nb_1.png"
+  ],
+  "seconds": 11.074
+}

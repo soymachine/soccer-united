@@ -1,0 +1,35 @@
+{
+  "endpoint": "fal-ai/nano-banana-pro/edit",
+  "label": "I5_turn_b",
+  "request_id": "01a24c43-8eb6-71b1-b2bb-8acc4ce7285f",
+  "input": {
+    "prompt": "Image 1 is a pixel-art canvas upscaled exactly 8x (every game pixel is one crisp 8x8 block). Left of the dark vertical line are three existing game sprites (front run, side run, back run) - they define the exact pixel size and style: figures are only 12-13 blocks tall, head 5x5 blocks, no outlines, flat hard colours. Image 2 is the character these sprites represent (design reference only).\nEdit image 1: keep everything left of the dark line unchanged, and in the empty green area to the right draw EIGHT new sprites in one row, evenly spaced (one per 16-block-wide cell), all at EXACTLY the same block size and height as the three existing sprites (12-13 blocks tall, 5-9 blocks wide, same 8x8 block grid). All eight are the same player - short black hair, white shirt, black shorts, white socks, black boots, orange skin with the same 3 skin tones - in the same mid-stride run frame, turned to 8 facing directions in order: down (front, face visible: white eye left, grey eye right, black mouth), down-right, right (profile), up-right, up (back view, head all black hair), up-left, left (profile), down-left. Use only the colours already in the image. No anti-aliasing, no blur, no shadows, no text.",
+    "num_images": 1,
+    "aspect_ratio": "4:1",
+    "resolution": "2K",
+    "output_format": "png",
+    "image_urls": [
+      "<data-uri>",
+      "<data-uri>"
+    ]
+  },
+  "output": {
+    "images": [
+      {
+        "url": "https://v3b.fal.media/files/b/0ab55b6e/HJUgNCekABJMhKnM32oYE_9lu2p1uA.png",
+        "content_type": "image/png",
+        "file_name": "HJUgNCekABJMhKnM32oYE_9lu2p1uA.png",
+        "file_size": null,
+        "width": 4128,
+        "height": 1024
+      }
+    ],
+    "description": "",
+    "conversations": [],
+    "grounding_metadata": []
+  },
+  "files": [
+    "assets/gen/character-design/I5_turn_b.png"
+  ],
+  "seconds": 31.606
+}

@@ -1,0 +1,9 @@
+# ref/locked — approved derived references
+
+One line per file: file | source | purpose | why approved.
+
+- `I4_character_sheet.png` | assets/gen/character-design/I4_sheet_a_0.png (fal-ai/nano-banana-pro/edit, req 01a24c3f-e39f, D/character-design) | THE locked outfield character design: T-pose, front, side (profile facing left), back; input/identity reference for all V1–V13 animation videos and rig proportions (docs/design/character.md) | one consistent character across 4 views, full body on one ground line, plain light background, flat light, plain neutral kit (grey shirt/black shorts/white socks/black boots), clear neck/elbow/knee/ankle; no text/logos. Head is ~30% of height (not 38%): accepted, the rig enforces the 5x5 head
+- `I4v_firstframe_34side.png` | assets/gen/character-design/I4v.png (nano-banana-pro/edit from I4) | video first frame for side/3-4 clips (run, sprint, kicks, slide, header, throw-in, fall) | same character as I4, single full-body figure, 3/4 right view, centred at ~55% height with wide margins on plain light grey, 1376x768 (16:9)
+- `I4f_firstframe_front.png` | assets/gen/character-design/I4f.png (nano-banana-pro/edit from I4) | video first frame for front clips (idle, side-foot pass front, celebrations) | same character as I4, front view, centred, plain light grey, 16:9
+- `I6_keeper_sheet.png` | assets/gen/character-design/I6_sheet.png (nano-banana-pro/edit from I4) | locked keeper design: same body as I4 with long-sleeve dark green jersey, big light-grey gloves, ginger hair; 4 views | identical proportions/layout to I4, sleeves to the wrist and oversized gloves read clearly in every view
+- `I6v_firstframe_keeper_ready.png` | assets/gen/character-design/I6v.png (nano-banana-pro/edit from I6) | video first frame for V8 dive, V9 catch/throw, V13 shuffle | front keeper ready stance (knees bent, gloves up), centred with wide lateral margin for a dive, plain light grey, 16:9

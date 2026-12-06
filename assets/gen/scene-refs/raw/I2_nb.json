@@ -1,0 +1,49 @@
+{
+  "endpoint": "fal-ai/nano-banana/edit",
+  "label": "I2_nb",
+  "request_id": "01a24c40-20e6-73d3-903b-b827bf4f794b",
+  "input": {
+    "prompt": "Edit this game screenshot: show the OTHER end of the same pitch, the TOP goal. The top goal line runs horizontally near the top of the screen (around low-res row 30), with the penalty box and the goal area below it (boxes open downward), the penalty arc below the box, the penalty spot. The goal sits on the top goal line: its white crossbar and posts drawn standing up on the line, the white/grey net mesh drawn ABOVE the goal line (behind the goal, further away from the viewer), same 2-pixel net lattice as the input goal. A goalkeeper in dark green #003000 shirt and black shorts on the line, two red attackers and two white defenders near the box, ball in the box. Flat dark green shadows fall down-right.\n\nSTYLE LOCK (most important): keep EXACTLY the look of the input image: a 320x256 Amiga-era low-resolution pixel-art screenshot, shown upscaled 4x with hard nearest-neighbour square pixels, every pixel a solid 4x4 block. Use ONLY these 11 flat colours: grass #709000 #609000 #909000 (noisy speckled grass with horizontal mowing bands 32 low-res pixels tall), white #F0F0F0, shadow dark green #003000, grey #909090, black #000000, red #F00000, skin #F07010, skin shade #A04000, dark brown #702010. No gradients, no anti-aliasing, no blur, no outlines, no dithering except the grass speckle, no extra colours, no text, no logos. SAME SCALE as the input: players are tiny, only 12-13 low-res pixels tall and 8 pixels wide, ball is 4x4 pixels, pitch lines are exactly 1 low-res pixel wide and white. SAME oblique top-down projection: camera looks straight down the pitch, vertical pitch, lines perfectly horizontal and vertical, no perspective convergence. Every player casts a flat dark-green #003000 shadow falling down-right. Same green grass texture as the input. Keep the same frame size and aspect ratio (5:4).\n",
+    "num_images": 3,
+    "aspect_ratio": "5:4",
+    "output_format": "png",
+    "image_urls": [
+      "<data-uri>"
+    ]
+  },
+  "output": {
+    "images": [
+      {
+        "url": "https://v3b.fal.media/files/b/0ab55b58/gPVt2JleUYQ4Trkb8BuIq_pxcaBPEc.png",
+        "content_type": "image/png",
+        "file_name": "gPVt2JleUYQ4Trkb8BuIq_pxcaBPEc.png",
+        "file_size": null,
+        "width": 1152,
+        "height": 896
+      },
+      {
+        "url": "https://v3b.fal.media/files/b/0ab55b58/S0_W8XGmvpEDwUYlaYS3Y_Ws7L17EI.png",
+        "content_type": "image/png",
+        "file_name": "S0_W8XGmvpEDwUYlaYS3Y_Ws7L17EI.png",
+        "file_size": null,
+        "width": 1152,
+        "height": 896
+      },
+      {
+        "url": "https://v3b.fal.media/files/b/0ab55b58/0SPXAfmrL9Jivz8WD2cYG_yxh2QWx1.png",
+        "content_type": "image/png",
+        "file_name": "0SPXAfmrL9Jivz8WD2cYG_yxh2QWx1.png",
+        "file_size": null,
+        "width": 1152,
+        "height": 896
+      }
+    ],
+    "description": ""
+  },
+  "files": [
+    "assets/gen/scene-refs/raw/I2_nb_0.png",
+    "assets/gen/scene-refs/raw/I2_nb_1.png",
+    "assets/gen/scene-refs/raw/I2_nb_2.png"
+  ],
+  "seconds": 14.778
+}

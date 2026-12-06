@@ -1,0 +1,43 @@
+{
+  "endpoint": "fal-ai/nano-banana-pro/edit",
+  "label": "I4_sheet_a",
+  "request_id": "01a24c3f-e39f-7291-94c1-7cba680ba105",
+  "input": {
+    "prompt": "Character design turnaround sheet of ONE original chunky stylised cartoon footballer, clean smooth 3D vinyl-toy / claymation render, flat even studio lighting, no dramatic shadows, plain very light grey seamless background (#d8d8d8), orthographic camera, no text, no labels, no logos, no numbers.\nThe attached pixel sprites are only a PROPORTION guide (they show a 1990s top-down soccer player: huge head, wide torso, short legs); do NOT copy their pixel style or red kit.\nProportions (important): the head is very big, about 38% of the total standing height; wide boxy torso as wide as the shoulders; short stubby arms reaching to mid-thigh; short legs (hip to sole only about 35% of height); big chunky boots. Same character, same scale, same ground line in every view.\nOutfit: plain neutral kit with no logos or stripes: light grey short-sleeve crew-neck shirt, black shorts, white socks pulled to just below the knee, plain black football boots. Short neat black hair, warm tan skin, simple friendly face (two dot eyes, small nose, small mouth).\nLayout, left to right in one row, all full body head-to-toe with generous margin, feet visible: 1) T-pose facing the camera (arms straight out horizontally, legs slightly apart), 2) relaxed standing front view (arms down at the sides, slightly away from the body), 3) relaxed standing side view (profile facing right), 4) relaxed standing back view. Clear anatomical joints: visible elbows, knees, ankles, neck, so a pose estimator can find them.",
+    "image_urls": [
+      "<data-uri>"
+    ],
+    "num_images": 2,
+    "aspect_ratio": "16:9",
+    "resolution": "2K",
+    "output_format": "png"
+  },
+  "output": {
+    "images": [
+      {
+        "url": "https://v3b.fal.media/files/b/0ab55b56/DjDIA-Pdw37rp5_b_74HF_eqz1tcjM.png",
+        "content_type": "image/png",
+        "file_name": "DjDIA-Pdw37rp5_b_74HF_eqz1tcjM.png",
+        "file_size": null,
+        "width": 2752,
+        "height": 1536
+      },
+      {
+        "url": "https://v3b.fal.media/files/b/0ab55b56/25Tzpa9ddTyF2ErqB5y84_X2Yem910.png",
+        "content_type": "image/png",
+        "file_name": "25Tzpa9ddTyF2ErqB5y84_X2Yem910.png",
+        "file_size": null,
+        "width": 2752,
+        "height": 1536
+      }
+    ],
+    "description": "",
+    "conversations": [],
+    "grounding_metadata": []
+  },
+  "files": [
+    "assets/gen/character-design/I4_sheet_a_0.png",
+    "assets/gen/character-design/I4_sheet_a_1.png"
+  ],
+  "seconds": 26.324
+}

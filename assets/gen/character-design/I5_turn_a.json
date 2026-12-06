@@ -1,0 +1,36 @@
+{
+  "endpoint": "fal-ai/nano-banana-pro/edit",
+  "label": "I5_turn_a",
+  "request_id": "01a24c42-94e0-7130-a8ea-b5c464d1586d",
+  "input": {
+    "prompt": "Image 1 is a 1990s top-down Amiga soccer game screen; image 2 shows some of its player sprites enlarged 8x; image 3 is our character design. Draw a PIXEL ART sprite turnaround of our character in EXACTLY the pixel style of the sprites in images 1 and 2: each figure only 12-13 pixels tall and 6-9 pixels wide, big 5x5-pixel head, no outlines, hard pixels, no anti-aliasing, flat colours only from this palette: black #000000, white #f0f0f0, skin lit #f07010, skin shade #a04000, skin dark #702010, grey #909090. Kit: white shirt, black shorts, white socks, black boots, short black hair, face pixels like the reference (white lit eye on the left, grey eye on the right, black mouth pixel).\nShow 8 copies of the same player in one horizontal row, each in the SAME mid-stride running frame, rotated through the 8 facing directions in this order: facing down (towards viewer), down-right, right, up-right, up (back view, all hair), up-left, left, down-left. Seen from the same slightly-elevated top-down game camera as the reference.\nRender the whole thing upscaled exactly 8x with nearest-neighbour (each game pixel is a crisp 8x8 square block), figures evenly spaced on a plain flat solid green background #709000, no ground shadows, no grass texture, no text, no labels, no numbers.",
+    "num_images": 1,
+    "aspect_ratio": "4:1",
+    "resolution": "2K",
+    "output_format": "png",
+    "image_urls": [
+      "<data-uri>",
+      "<data-uri>",
+      "<data-uri>"
+    ]
+  },
+  "output": {
+    "images": [
+      {
+        "url": "https://v3b.fal.media/files/b/0ab55b68/JFSt_J07Xpxz_T8pleI75_FhcLHyFy.png",
+        "content_type": "image/png",
+        "file_name": "JFSt_J07Xpxz_T8pleI75_FhcLHyFy.png",
+        "file_size": null,
+        "width": 4128,
+        "height": 1024
+      }
+    ],
+    "description": "",
+    "conversations": [],
+    "grounding_metadata": []
+  },
+  "files": [
+    "assets/gen/character-design/I5_turn_a.png"
+  ],
+  "seconds": 40.706
+}

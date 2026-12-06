@@ -1,0 +1,16 @@
+{
+  "_doc": "Camera [TUNE values; LOCK integer snapping] from SYNTHESIS §2.8 (D11). Units: _px world pixels, _s seconds, _hz exponential follow rate (1/s), _pxps px/s. target = ballGroundPx + clampLen(ballVelPx·lead_s, leadMax_px) + attackBiasY_px. Ball height is ignored.",
+  "lead_s": 0.30,
+  "leadMax_px": 48,
+  "attackBiasY_px": 12,
+  "deadzone_px": [12, 10],
+  "follow_hz": 7,
+  "followShot_hz": 10,
+  "followScripted_hz": 3,
+  "maxSpeed_pxps": 900,
+  "clampMargin_px": { "side": 20, "top": 28, "bottom": 16 },
+  "snapHysteresis_px": 0.6,
+  "scriptedPan_s": 0.7,
+  "holdOnScorer": true,
+  "radar": { "_doc": "optional, off by default (§2.9)", "enabled": false, "size_px": [40, 52], "anchor": "bottom-right" }
+}

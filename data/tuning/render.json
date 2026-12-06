@@ -1,0 +1,92 @@
+{
+  "_doc": "Render tuning from SYNTHESIS §2 / §4.4. Locked geometry (SX/SY/SZ, pitch pixel table, goal geometry) lives in src/game/pitch.js and is NOT duplicated here. Units in key suffixes: _px low-res pixels, _m metres, _ms milliseconds. [LOCK] values are mirrored here only where the renderer needs them as data; change them only through DECISIONS.",
+  "frame": {
+    "_doc": "§2.1 [LOCK] 320×256 logical frame rendered into a target with a 1-px margin (322×258). Present: integer nearest upscale s = max(minScale, floor(min(cw/320, ch/256))) in device px, letterboxed.",
+    "width_px": 320,
+    "height_px": 256,
+    "margin_px": 1,
+    "minScale": 1,
+    "letterboxRGB": [0, 0, 0],
+    "subpixelScroll": false
+  },
+  "palette": {
+    "_doc": "§2.1 [LOCK] the 11 reference colours = base palette slots 0..10. Per-match palette = base + kits + GK + extra skin/hair ramps; target ≤ targetEntries, hard cap maxEntries. Every output channel is n·gridStep (12-bit look).",
+    "base": [
+      [112, 144, 0], [96, 144, 0], [144, 144, 0], [0, 0, 0], [240, 240, 240],
+      [240, 112, 16], [160, 64, 0], [0, 48, 0], [144, 144, 144], [240, 0, 0], [112, 32, 16]
+    ],
+    "names": ["grassA", "grassDark", "grassB", "black", "white", "skinLit", "skinShade", "shadow", "grey", "red", "skinDark"],
+    "targetEntries": 32,
+    "maxEntries": 48,
+    "gridStep": 16,
+    "blondRGB": [240, 208, 96]
+  },
+  "light": {
+    "_doc": "§2.5 [LOCK direction] one sun; L points TOWARD the sun (x right, y down-screen, z up); ground shadow of a point at height z = (x + 0.55·z, y + 0.21·z). level = quantize(ambient + kd·max(N·L, 0)) into the ramp steps; thresholds are the level boundaries [TUNE]. goalShadowScale is the critic's knob for the longer ref goal shadow (critic-r1 §3.1).",
+    "sunDir": [-0.55, -0.21, 1.0],
+    "ambient": 0.35,
+    "kd": 0.75,
+    "skinThresholds": [0.55, 0.85],
+    "frameThreshold": 0.2,
+    "kitShade": false,
+    "goalShadowScale": 1.0,
+    "maxExtraLights": 3
+  },
+  "shadow": {
+    "_doc": "§2.5/§4.4 P0. Mask R8 (RGBA8 with floodlights), MAX blend; ground pixel shadowed iff mask > bayer2(worldPx). Shadows replace ground colour with palette index shadowIndex.",
+    "shadowIndex": 7,
+    "netRoofCoverage": 0.25,
+    "netBackCoverage": 0.75,
+    "goalFrameCoverage": 1.0,
+    "bayerSize": 2,
+    "ballShadowOnGround": false
+  },
+  "pitch": {
+    "_doc": "§2.3 grass = 16×64 index tile (docs/research/ref-crops/analysis.json grass.tile_16x64) at world-anchored phase tileOffset_px [x, y]; pitch types remap indices to other ramps.",
+    "tileOffset_px": [7, 5],
+    "markings": true,
+    "lineIndex": 4,
+    "spotCornerIndex": 8
+  },
+  "net": {
+    "_doc": "§2.4 goal-local lattice patterns (gx = px − leftPostPx, gy = py − crossbarRowPx). Roof white iff (gy&1)==1 && ((gx+(gy>>1))&1)==0 for gy in roofRows; back grey iff (gy&1)==1 || (gx&1)==1 for gy in backRows. [?] calibrated by refcompare.",
+    "roofRows": [3, 13],
+    "backRows": [15, 27],
+    "roofIndex": 4,
+    "backIndex": 8,
+    "rippleTime_s": 0.5
+  },
+  "characters": {
+    "_doc": "§2.6 / §4.5. Impostor quad per character; coverage sd < bias; primitives below diamondBelow_px use the diamond metric |dx|+|dy| < r + 0.5. Priority order resolves overlaps after depth. Readability: kit-vs-grass OKLab dE ≥ readabilityMinDE else shift one q12 step; kit clash dE < kitClashDE.",
+    "heightRows": [12, 13],
+    "impostorSize_px": 24,
+    "maxCharacters": 26,
+    "facingSteps": 8,
+    "minLimbWidth_px": 1,
+    "diamondBelow_px": 0.75,
+    "defaultBias_px": 0.5,
+    "priority": ["point", "head", "hand", "arm", "torso", "shorts", "leg"],
+    "eyeYaw_deg": 25,
+    "readabilityMinDE": 0.10,
+    "kitClashDE": 0.12,
+    "patterns": ["plain", "vstripes", "checks", "sash", "sleeves", "hoops", "halves"]
+  },
+  "ball": {
+    "_doc": "§2.7 [LOCK] sphere r 2 px rasterised to the ref's 4×4, 12-px pattern; rows gy−2..gy+1 at z = 0. Pattern rows (W white, # black, g grey, . empty).",
+    "renderRadius_px": 2,
+    "pattern": [".WW.", "#W#W", "WWWg", ".#g."]
+  },
+  "debug": {
+    "views": ["none", "ramp", "mask", "depth", "ids"],
+    "gridTile_px": 16,
+    "gridBand_px": 32
+  },
+  "budgets": {
+    "_doc": "§4.1 fixed budgets (perf critic).",
+    "drawCalls": 20,
+    "simMs": 1.5,
+    "renderPrepMs": 1.0,
+    "gpuMs": 2.0,
+    "allocsPerFrame": 0
+  }
+}

@@ -1,0 +1,43 @@
+{
+  "endpoint": "fal-ai/nano-banana-2/edit",
+  "label": "I8b_nb2",
+  "request_id": "01a24c41-588b-7fc0-9de2-b37d6cf75f98",
+  "input": {
+    "prompt": "Turn this game screenshot into a TEAM SELECT screen of an original pixel soccer game. Dark green #003000 background with a 1-pixel white frame. Title at top in the 5x7 white pixel font: SELECT TEAM. Two panels left and right labelled P1 and P2. Each panel shows a grid of small flag-free kit swatches (tiny 13-pixel-tall front-view footballers in different national kit colours: yellow/blue, white/black, sky-blue-and-white stripes, red-and-white checks, orange/white, blue/white), one highlighted by a blinking white 1-pixel rectangle cursor, the team name in the 5x7 font under it (e.g. BRAZIL and CROATIA), and a VS in the middle in red. Bottom: small grey text FIRE: OK  BACK: CANCEL.\n\nSTYLE LOCK: keep EXACTLY the look of the input image: a 320x256 Amiga-era low-resolution pixel-art game screen, shown upscaled 4x with hard nearest-neighbour square pixels. Flat colours only from this palette: grass #709000 #609000 #909000, white #F0F0F0, dark green #003000, grey #909090, black #000000, red #F00000, orange #F07010, brown #A04000, dark brown #702010 (plus at most yellow #F0E040 and blue #4080F0 for UI accents). No gradients, no anti-aliasing, no blur, no glow, no 3D text. All text is in a small blocky ORIGINAL 5x7-pixel bitmap font (each letter 5 low-res pixels wide and 7 tall, 1 pixel gap) with a 1-pixel black drop shadow down-right. Same tiny scale as the input: players 12-13 low-res pixels tall. ORIGINAL design: do not copy any existing game's logo, menu, font, title, badge or brand; no real club or federation crests. Keep a 5:4 frame.\n",
+    "num_images": 2,
+    "aspect_ratio": "5:4",
+    "output_format": "png",
+    "resolution": "1K",
+    "image_urls": [
+      "<data-uri>"
+    ]
+  },
+  "output": {
+    "images": [
+      {
+        "url": "https://v3b.fal.media/files/b/0ab55b60/kuZ0qOBf2B14xzaTHfSxA_pJ57qa2F.png",
+        "content_type": "image/png",
+        "file_name": "kuZ0qOBf2B14xzaTHfSxA_pJ57qa2F.png",
+        "file_size": null,
+        "width": 1152,
+        "height": 928
+      },
+      {
+        "url": "https://v3b.fal.media/files/b/0ab55b60/cJ0iHMAzuKTeh06h-TyaN_E0ahD19Z.png",
+        "content_type": "image/png",
+        "file_name": "cJ0iHMAzuKTeh06h-TyaN_E0ahD19Z.png",
+        "file_size": null,
+        "width": 1152,
+        "height": 928
+      }
+    ],
+    "description": "",
+    "conversations": [],
+    "grounding_metadata": []
+  },
+  "files": [
+    "assets/gen/scene-refs/raw/I8b_nb2_0.png",
+    "assets/gen/scene-refs/raw/I8b_nb2_1.png"
+  ],
+  "seconds": 17.103
+}

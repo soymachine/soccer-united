@@ -1,0 +1,34 @@
+{
+  "endpoint": "fal-ai/nano-banana-pro/edit",
+  "label": "I4f",
+  "request_id": "01a24c41-6a3b-7da1-b3d7-d92c8a3cefd0",
+  "input": {
+    "prompt": "Using the character from this turnaround sheet (exactly the same character: same head size, face, black hair, light grey plain shirt, black shorts, white socks, black boots, same smooth vinyl-toy 3D render style), make ONE single image showing only this one character, full body head to toe, standing relaxed facing the camera directly (front view), arms hanging relaxed slightly away from the body, feet shoulder-width apart, both feet flat on the ground. The figure is centred and occupies about 55% of the image height with generous empty space on all sides. Plain seamless light grey background (#d0d0d0), flat even studio lighting, soft faint contact shadow only, orthographic long-lens camera at hip height, no text, no other objects.",
+    "num_images": 1,
+    "aspect_ratio": "16:9",
+    "resolution": "1K",
+    "output_format": "png",
+    "image_urls": [
+      "<data-uri>"
+    ]
+  },
+  "output": {
+    "images": [
+      {
+        "url": "https://v3b.fal.media/files/b/0ab55b60/CsFhPyyfQTemY2sWeac24_0L9AJruL.png",
+        "content_type": "image/png",
+        "file_name": "CsFhPyyfQTemY2sWeac24_0L9AJruL.png",
+        "file_size": null,
+        "width": 1376,
+        "height": 768
+      }
+    ],
+    "description": "",
+    "conversations": [],
+    "grounding_metadata": []
+  },
+  "files": [
+    "assets/gen/character-design/I4f.png"
+  ],
+  "seconds": 19.465
+}

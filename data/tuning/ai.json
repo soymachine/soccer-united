@@ -1,0 +1,46 @@
+{
+  "_doc": "Outfield AI tuning [TUNE] from SYNTHESIS §3.4. Units in key suffixes (_m, _s, _deg, _perS). The selected difficulty entry is merged into T.ai.level by src/game/tuning.js.",
+  "formations": {
+    "_doc": "Formation tables live in data/formations.json (S6). target = home + (ball − centre)·follow.",
+    "available": ["4-4-2", "4-3-3", "5-3-2", "3-5-2"],
+    "default": "4-4-2",
+    "follow": [0.35, 0.55],
+    "attackShift_m": 12,
+    "defendShift_m": 8,
+    "minLineDepth_m": 6
+  },
+  "roles": {
+    "_doc": "Re-picked every repick_s. CHASE = min time-to-ball (intercept solver step/horizon).",
+    "repick_s": 0.2,
+    "interceptStep_s": 0.05,
+    "interceptHorizon_s": 3,
+    "pressRange_m": 8,
+    "markRange_m": 20,
+    "markGoalSide_m": 1.5,
+    "supportRunEvery_s": 4,
+    "returnSpeedMul": 0.7,
+    "returnSprintBeyond_m": 15
+  },
+  "carrier": {
+    "_doc": "Decisions every level.decisionInterval_s by utility.",
+    "shootRange_m": 24,
+    "shootOpenCone": 0.25,
+    "passIfPressed_m": 3,
+    "crossZone_m": 20,
+    "crossTouchline_m": 12,
+    "crossVz_mps": 8,
+    "dribbleDirections": 7
+  },
+  "switching": {
+    "hysteresis_s": 0.25,
+    "toReceiverAfterPass": true,
+    "neverDuringSlide": true
+  },
+  "difficulty": "normal",
+  "levels": {
+    "_doc": "§3.4 difficulty table. No rubber-banding. keeperReaction_s overrides gameplay.keeper.reaction_s.",
+    "easy":   { "decisionInterval_s": 0.40, "aimSigma_deg": 9,   "stealMul": 0.5, "slideRate_perS": 0.2, "cpuSpeedMul": 0.94, "keeperReaction_s": 0.26 },
+    "normal": { "decisionInterval_s": 0.25, "aimSigma_deg": 5,   "stealMul": 1.0, "slideRate_perS": 0.5, "cpuSpeedMul": 1.0,  "keeperReaction_s": 0.18 },
+    "hard":   { "decisionInterval_s": 0.15, "aimSigma_deg": 2.5, "stealMul": 1.4, "slideRate_perS": 0.8, "cpuSpeedMul": 1.03, "keeperReaction_s": 0.12 }
+  }
+}

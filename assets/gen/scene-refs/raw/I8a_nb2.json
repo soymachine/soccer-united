@@ -1,0 +1,43 @@
+{
+  "endpoint": "fal-ai/nano-banana-2/edit",
+  "label": "I8a_nb2",
+  "request_id": "01a24c41-58c1-7c60-b2d1-abca386ccf35",
+  "input": {
+    "prompt": "Turn this game screenshot into the TITLE SCREEN of an original game called SOCCER UNITED. The pitch from the input stays in the background but dimmed (darker greens), players still small. Centered near the top: a big chunky pixel-art logo reading SOCCER UNITED in two lines, white letters with a red #F00000 outline block shadow, built from square pixels (letters about 14 low-res pixels tall). Below it a simple menu in the small 5x7 white pixel font: PLAY VS CPU / LOCAL 2 PLAYERS / ONLINE: CREATE ROOM / ONLINE: JOIN ROOM / OPTIONS, with a small red pixel arrow cursor at the first item. Bottom line small grey text: PRESS FIRE.\n\nSTYLE LOCK: keep EXACTLY the look of the input image: a 320x256 Amiga-era low-resolution pixel-art game screen, shown upscaled 4x with hard nearest-neighbour square pixels. Flat colours only from this palette: grass #709000 #609000 #909000, white #F0F0F0, dark green #003000, grey #909090, black #000000, red #F00000, orange #F07010, brown #A04000, dark brown #702010 (plus at most yellow #F0E040 and blue #4080F0 for UI accents). No gradients, no anti-aliasing, no blur, no glow, no 3D text. All text is in a small blocky ORIGINAL 5x7-pixel bitmap font (each letter 5 low-res pixels wide and 7 tall, 1 pixel gap) with a 1-pixel black drop shadow down-right. Same tiny scale as the input: players 12-13 low-res pixels tall. ORIGINAL design: do not copy any existing game's logo, menu, font, title, badge or brand; no real club or federation crests. Keep a 5:4 frame.\n",
+    "num_images": 2,
+    "aspect_ratio": "5:4",
+    "output_format": "png",
+    "resolution": "1K",
+    "image_urls": [
+      "<data-uri>"
+    ]
+  },
+  "output": {
+    "images": [
+      {
+        "url": "https://v3b.fal.media/files/b/0ab55b60/oLQ3XRq-3C2IRQJbqbeR0_150pOO9q.png",
+        "content_type": "image/png",
+        "file_name": "oLQ3XRq-3C2IRQJbqbeR0_150pOO9q.png",
+        "file_size": null,
+        "width": 1152,
+        "height": 928
+      },
+      {
+        "url": "https://v3b.fal.media/files/b/0ab55b60/FYCZB6Xo7DLVcLkKOZAd4_7gZzHORR.png",
+        "content_type": "image/png",
+        "file_name": "FYCZB6Xo7DLVcLkKOZAd4_7gZzHORR.png",
+        "file_size": null,
+        "width": 1152,
+        "height": 928
+      }
+    ],
+    "description": "",
+    "conversations": [],
+    "grounding_metadata": []
+  },
+  "files": [
+    "assets/gen/scene-refs/raw/I8a_nb2_0.png",
+    "assets/gen/scene-refs/raw/I8a_nb2_1.png"
+  ],
+  "seconds": 17.113
+}

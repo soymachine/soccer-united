@@ -1,0 +1,52 @@
+{
+  "_doc": "Animation tuning from SYNTHESIS §4.6–§4.7 (D12, D21). Rig topology is [LOCK] (16 joints, order below); sizes are [TUNE]. Units: _rp rig pixels (1 rp = 0.14 m), _m metres, _s seconds, _deg degrees, _hz frames per second. Rest positions are (x side, z up) in rp with ground = 0; L joints are at −x, R at +x.",
+  "animFps_hz": 12,
+  "animFpsRange_hz": [8, 15],
+  "rpMetres": 0.14,
+  "joints": ["pelvis", "spine", "neck", "head", "shL", "elL", "haL", "shR", "elR", "haR", "hipL", "knL", "anL", "hipR", "knR", "anR"],
+  "parents": [-1, 0, 1, 2, 1, 4, 5, 1, 7, 8, 0, 10, 11, 0, 13, 14],
+  "rig": {
+    "_doc": "§4.6 rest positions (x, z) rp and primitive sizes. Head top = head.z + headRadius (13.2 rp → 13–14 rows: the fitter must bring the passing pose to 12 rows, critic-r1 gap 3).",
+    "rest_rp": {
+      "pelvis": [0, 5.0], "spine": [0, 7.6], "neck": [0, 8.6], "head": [0, 10.8],
+      "shL": [-3.0, 8.2], "elL": [-3.4, 6.6], "haL": [-3.5, 5.4],
+      "shR": [3.0, 8.2], "elR": [3.4, 6.6], "haR": [3.5, 5.4],
+      "hipL": [-1.0, 4.6], "knL": [-1.0, 2.6], "anL": [-1.0, 0.8],
+      "hipR": [1.0, 4.6], "knR": [1.0, 2.6], "anR": [1.0, 0.8]
+    },
+    "shorts_rp": [5, 2],
+    "torso_rp": [6, 3],
+    "torsoCorner_rp": 1,
+    "headRadius_rp": 2.4,
+    "upperArmRadius_rp": 0.5,
+    "forearmRadius_rp": 0.5,
+    "thighRadius_rp": 0.95,
+    "shinRadius_rp": 0.9,
+    "sockBelowZ_rp": 2,
+    "bootRadius_rp": 0.6,
+    "toeForward_rp": 1.2,
+    "heightClassLeg_rp": [-1, 0, 1]
+  },
+  "locomotion": {
+    "_doc": "Phase-driven: phase += distance / cycleLength (one 2-step cycle). Phase quantized to keys.",
+    "cycleRun_m": 4.0,
+    "cycleSprint_m": 4.6,
+    "keys": { "idle": 6, "jog": 8, "run": 8, "sprint": 8 }
+  },
+  "blend": {
+    "crossfade_s": [0.08, 0.12],
+    "maxJointDeltaPerFrame_deg": 30
+  },
+  "procedural": {
+    "leanMax_deg": 12,
+    "lookAtYaw_deg": 60,
+    "hitReactSpin_s": 0.2,
+    "windupHold": true
+  },
+  "ik": {
+    "footPlant": true,
+    "footSlideMax_px": 0.5,
+    "kickContactTolerance_px": 1,
+    "keeperHandsReach": true
+  }
+}

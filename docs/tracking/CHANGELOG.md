@@ -112,3 +112,33 @@
   - No touch-input or audio parameters.
   - Stamina has no effect defined.
   - "Thomas Peeters" (BEL) is close to the real Tom Peeters; rename suggested in `data/teams.json` (not edited here).
+
+## D/character-design — 2026-12-06
+- Generated with fal `nano-banana-pro/edit` (9 jobs, est. $1.50 of the $3 budget) into `assets/gen/character-design/`. Every output was viewed and judged.
+- Locked 5 images into `ref/locked/` with lines in `ref/locked/LOCKED.md`:
+  - `I4_character_sheet.png` (T-pose, front, side, back)
+  - `I4v_firstframe_34side.png`
+  - `I4f_firstframe_front.png`
+  - `I6_keeper_sheet.png`
+  - `I6v_firstframe_keeper_ready.png`
+- Rejected:
+  - `I4_sheet_a_1`: toy joints.
+  - `I4_sheet_b`: a "bigger head" edit that returned the image unchanged.
+  - `I5_turn_a` and `I5_turn_b`: direct 13-px pixel art failed (wrong scale, blur, broken figures).
+- I5 was derived instead: `I5_run8_hires.png` → `I5_run8_q13{.png,_x8.png,.txt}`, plus `_q12` and `I5_vs_ref_x8.png`. It is not locked. Its deviations are documented: head 3–4 wide vs 5, hair only 1 row, profiles too wide, legs ragged from motion blur.
+- New tools:
+  - `tools/ref/quantize.py`: `nearest` mode maps an image to the 11 ref colours; `figures` mode does a class-majority downsample of hi-res figures to N rows, with mirroring and re-lighting.
+  - `tools/ref/measure_sheet.py`: proportions of a design sheet.
+- `docs/design/character.md` covers:
+  - I4 measured ratios vs the ref and the §4.6 rig
+  - proposed rig rest sizes: 13 rows, 5-row head, bias-robust; fixes the critic's 13.2-rp gap
+  - per-facing silhouette notes
+  - hair styles and skin/hair ramps
+  - keeper differences
+  - spend table
+- Decisions D-CD1..5 are in DECISIONS.md.
+- Open issues:
+  - The I4 head is 30%, not 38% (accepted; the rig enforces it).
+  - The I5 hi-res render ignored the requested facing order, so 3 of the 8 slots are mirrors.
+  - The rig numbers are fitter start points and need S-stream / 6.1 fitter confirmation.
+  - The proposed rig change should be applied in SYNTHESIS §4.6 / src by their owners; not done here.

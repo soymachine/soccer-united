@@ -1,0 +1,43 @@
+{
+  "endpoint": "fal-ai/nano-banana-2/edit",
+  "label": "I8d_nb2",
+  "request_id": "01a24c41-587b-7763-a983-e0f6a3ec4ac1",
+  "input": {
+    "prompt": "Edit this game screenshot into a GOAL celebration moment plus a FONT SAMPLE: across the middle of the screen a big chunky pixel-art banner reading GOAL! in white blocky letters about 24 low-res pixels tall with a red #F00000 outline and black drop shadow, on a horizontal dark band. Under it in the small 5x7 pixel font: 1 - 0  KOVAC 37'. At the bottom of the screen a black strip showing a font sample in the original small 5x7 white pixel font with 1-pixel black shadow: ABCDEFGHIJKLM / NOPQRSTUVWXYZ / 0123456789 !?:'-+/. The pitch, net and players remain visible behind.\n\nSTYLE LOCK: keep EXACTLY the look of the input image: a 320x256 Amiga-era low-resolution pixel-art game screen, shown upscaled 4x with hard nearest-neighbour square pixels. Flat colours only from this palette: grass #709000 #609000 #909000, white #F0F0F0, dark green #003000, grey #909090, black #000000, red #F00000, orange #F07010, brown #A04000, dark brown #702010 (plus at most yellow #F0E040 and blue #4080F0 for UI accents). No gradients, no anti-aliasing, no blur, no glow, no 3D text. All text is in a small blocky ORIGINAL 5x7-pixel bitmap font (each letter 5 low-res pixels wide and 7 tall, 1 pixel gap) with a 1-pixel black drop shadow down-right. Same tiny scale as the input: players 12-13 low-res pixels tall. ORIGINAL design: do not copy any existing game's logo, menu, font, title, badge or brand; no real club or federation crests. Keep a 5:4 frame.\n",
+    "num_images": 2,
+    "aspect_ratio": "5:4",
+    "output_format": "png",
+    "resolution": "1K",
+    "image_urls": [
+      "<data-uri>"
+    ]
+  },
+  "output": {
+    "images": [
+      {
+        "url": "https://v3b.fal.media/files/b/0ab55b60/c2tuiKKV3AwSApY5HGG0__pYPBYFcS.png",
+        "content_type": "image/png",
+        "file_name": "c2tuiKKV3AwSApY5HGG0__pYPBYFcS.png",
+        "file_size": null,
+        "width": 1152,
+        "height": 928
+      },
+      {
+        "url": "https://v3b.fal.media/files/b/0ab55b60/bJ4jY8ojrhnAg-Aq_205y_8jj0MK9A.png",
+        "content_type": "image/png",
+        "file_name": "bJ4jY8ojrhnAg-Aq_205y_8jj0MK9A.png",
+        "file_size": null,
+        "width": 1152,
+        "height": 928
+      }
+    ],
+    "description": "",
+    "conversations": [],
+    "grounding_metadata": []
+  },
+  "files": [
+    "assets/gen/scene-refs/raw/I8d_nb2_0.png",
+    "assets/gen/scene-refs/raw/I8d_nb2_1.png"
+  ],
+  "seconds": 14.261
+}

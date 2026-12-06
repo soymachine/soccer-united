@@ -1,0 +1,165 @@
+{
+ "src": "assets/gen/scene-refs/raw/I8a_nb2_1.png",
+ "src_size": [
+  1152,
+  928
+ ],
+ "grid": {
+  "mode": "auto",
+  "detected_pitch_px": [
+   3.625,
+   3.625
+  ],
+  "detected_cells": [
+   318,
+   256
+  ],
+  "used_cells": [
+   318,
+   256
+  ],
+  "cell_px": [
+   3.625,
+   3.625
+  ],
+  "origin_px": [
+   -0.31,
+   0.01
+  ]
+ },
+ "palette": [
+  "grassA",
+  "grassDark",
+  "grassB",
+  "black",
+  "white",
+  "skinLit",
+  "skinShade",
+  "shadow",
+  "grey",
+  "red",
+  "skinDark",
+  "xF0E040",
+  "x4080F0",
+  "x304000",
+  "x204000"
+ ],
+ "src_conformity": {
+  "within_dE_0.03": 0.7161,
+  "within_dE_0.06": 0.9194,
+  "mean_dE": 0.026,
+  "on_12bit_grid": 0.0354
+ },
+ "cell_purity": {
+  "mean": 0.876,
+  "share_below_0.5": 0.0136
+ },
+ "off_palette_clusters": [
+  {
+   "rgb": [
+    0,
+    0,
+    0
+   ],
+   "share": 0.0213,
+   "nearest": "black"
+  },
+  {
+   "rgb": [
+    0,
+    16,
+    0
+   ],
+   "share": 0.0101,
+   "nearest": "shadow"
+  },
+  {
+   "rgb": [
+    16,
+    0,
+    0
+   ],
+   "share": 0.0027,
+   "nearest": "black"
+  },
+  {
+   "rgb": [
+    192,
+    16,
+    16
+   ],
+   "share": 0.0025,
+   "nearest": "skinShade"
+  },
+  {
+   "rgb": [
+    208,
+    16,
+    16
+   ],
+   "share": 0.0023,
+   "nearest": "red"
+  },
+  {
+   "rgb": [
+    48,
+    64,
+    64
+   ],
+   "share": 0.0017,
+   "nearest": "x304000"
+  },
+  {
+   "rgb": [
+    0,
+    32,
+    0
+   ],
+   "share": 0.0015,
+   "nearest": "shadow"
+  },
+  {
+   "rgb": [
+    32,
+    0,
+    0
+   ],
+   "share": 0.0014,
+   "nearest": "black"
+  },
+  {
+   "rgb": [
+    16,
+    32,
+    0
+   ],
+   "share": 0.0012,
+   "nearest": "shadow"
+  },
+  {
+   "rgb": [
+    112,
+    128,
+    112
+   ],
+   "share": 0.0012,
+   "nearest": "grey"
+  }
+ ],
+ "out_hist": {
+  "grassA": 0.0,
+  "grassDark": 0.0,
+  "black": 0.0515,
+  "white": 0.157,
+  "skinLit": 0.0013,
+  "skinShade": 0.0025,
+  "shadow": 0.1535,
+  "grey": 0.0212,
+  "red": 0.0367,
+  "skinDark": 0.0016,
+  "x304000": 0.1306,
+  "x204000": 0.4442
+ },
+ "ref_hist_L1_on_base11": 1.339,
+ "extra_colours_used": 0.5748
+}

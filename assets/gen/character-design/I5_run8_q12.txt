@@ -1,0 +1,104 @@
+# facing slot 0 (src fig 0)
+   ##
+   hss
+   hss
+   WhW
+  WWWWW
+ hsWWWhs
+  hWWW s
+   ###
+   ###
+   h s
+   # W
+     W
+# facing slot 1 (src fig 1, mirrored)
+     ##
+     #hs
+     hhs
+     ssW
+    WWWW
+   hWWWWs
+   sWWWW s
+   h#WW#
+    ####
+   #h hs
+   #   W
+ ###  ###
+# facing slot 2 (src fig 2, mirrored)
+    ##
+   ##h
+   #hhs
+    ss
+   WWW
+  hWWWkss
+  hWWWW
+  hWWW
+  h###
+  s ##
+ W#W h
+ WW
+# facing slot 3 (src fig 5)
+   ###
+   ###
+   ##s
+   Wh
+  WWWW
+ hWWWWss
+ hWWWWs
+ hk##W
+   ###
+    s
+  WWW W
+  WW WW
+# facing slot 4 (src fig 4)
+    ##
+   ###
+   ###
+    hW
+  WWWWW
+ ssWWWWs
+ ssWWWW
+ s ###
+   ###
+   h h
+   ##W
+   # #
+# facing slot 5 (src fig 5, mirrored)
+   ###
+   ###
+   h##
+    sW
+   WWWW
+ hhWWWWs
+  hWWWWs
+   W##ks
+   ###
+    h
+  W WWW
+  WW WW
+# facing slot 6 (src fig 2)
+    ##
+    s##
+   hss#
+    hh
+    WWW
+ hhkWWWs
+   WWWWs
+    WWWs
+    ###s
+    ## h
+    s W#W
+       WW
+# facing slot 7 (src fig 1)
+    ##
+   hs#
+   hss
+   Whh
+   WWWW
+  hWWWWs
+ h WWWWh
+   #WW#s
+   ####
+   hs s#
+   W   #
+  ###  ###

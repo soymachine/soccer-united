@@ -1,0 +1,40 @@
+{
+  "endpoint": "fal-ai/nano-banana/edit",
+  "label": "I7_nb",
+  "request_id": "01a24c40-210a-7f80-b2e5-7c7f9adbf557",
+  "input": {
+    "prompt": "Edit this image into a KIT SHEET on the same speckled green grass: two rows of four tiny identical pixel footballers standing facing the viewer, evenly spaced, each exactly the same 13-pixel tall front-view sprite template as the white players in the input (black hair, skin face, shirt with 1-pixel arms, shorts, two legs, socks, black boots, flat dark-green shadow down-right). Only the kit colours differ: 1) sky blue #70B0E0 and white 1-pixel vertical stripes shirt, black shorts, white socks; 2) red #F00000 and white 1x1 checkerboard shirt, white shorts, blue #2020A0 socks; 3) white shirt with a red diagonal sash from left shoulder to right hip, white shorts, white socks; 4) dark green shirt #008050 with light green #A0E070 sleeves, green shorts, green socks; 5) yellow #F0E040 shirt, blue #4080F0 shorts, white socks; 6) white shirt, black shorts, white socks; 7) orange #F05030 shirt, white shorts, orange socks; 8) royal blue #0040C0 shirt, white shorts, blue socks. Flat colours, no shading on kits. Each figure clearly separated by about 30 pixels. No text.\n\nSTYLE LOCK (most important): keep EXACTLY the look of the input image: a 320x256 Amiga-era low-resolution pixel-art screenshot, shown upscaled 4x with hard nearest-neighbour square pixels, every pixel a solid 4x4 block. Use these base flat colours (plus ONLY the extra kit colours named above, also flat): grass #709000 #609000 #909000 (noisy speckled grass with horizontal mowing bands 32 low-res pixels tall), white #F0F0F0, shadow dark green #003000, grey #909090, black #000000, red #F00000, skin #F07010, skin shade #A04000, dark brown #702010. No gradients, no anti-aliasing, no blur, no outlines, no dithering except the grass speckle, no extra colours, no text, no logos. SAME SCALE as the input: players are tiny, only 12-13 low-res pixels tall and 8 pixels wide, ball is 4x4 pixels, pitch lines are exactly 1 low-res pixel wide and white. SAME oblique top-down projection: camera looks straight down the pitch, vertical pitch, lines perfectly horizontal and vertical, no perspective convergence. Every player casts a flat dark-green #003000 shadow falling down-right. Same green grass texture as the input. Keep the same frame size and aspect ratio (5:4).\n",
+    "num_images": 2,
+    "aspect_ratio": "5:4",
+    "output_format": "png",
+    "image_urls": [
+      "<data-uri>"
+    ]
+  },
+  "output": {
+    "images": [
+      {
+        "url": "https://v3b.fal.media/files/b/0ab55b58/VBnRgOB6qD0CqdXO2mR1X_7C91yyrd.png",
+        "content_type": "image/png",
+        "file_name": "VBnRgOB6qD0CqdXO2mR1X_7C91yyrd.png",
+        "file_size": null,
+        "width": 1152,
+        "height": 896
+      },
+      {
+        "url": "https://v3b.fal.media/files/b/0ab55b58/_UBphIWX1sDSsAlzHo-5Y_kvJpAV7r.png",
+        "content_type": "image/png",
+        "file_name": "_UBphIWX1sDSsAlzHo-5Y_kvJpAV7r.png",
+        "file_size": null,
+        "width": 1152,
+        "height": 896
+      }
+    ],
+    "description": ""
+  },
+  "files": [
+    "assets/gen/scene-refs/raw/I7_nb_0.png",
+    "assets/gen/scene-refs/raw/I7_nb_1.png"
+  ],
+  "seconds": 14.084
+}

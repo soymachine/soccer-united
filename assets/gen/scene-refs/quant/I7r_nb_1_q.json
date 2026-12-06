@@ -1,0 +1,178 @@
+{
+ "src": "assets/gen/scene-refs/raw/I7r_nb_1.png",
+ "src_size": [
+  1152,
+  896
+ ],
+ "grid": {
+  "mode": "auto",
+  "detected_pitch_px": [
+   3.59,
+   3.6
+  ],
+  "detected_cells": [
+   321,
+   249
+  ],
+  "used_cells": [
+   322,
+   250
+  ],
+  "cell_px": [
+   3.59,
+   3.6
+  ],
+  "origin_px": [
+   -1.32,
+   -1.4
+  ]
+ },
+ "palette": [
+  "grassA",
+  "grassDark",
+  "grassB",
+  "black",
+  "white",
+  "skinLit",
+  "skinShade",
+  "shadow",
+  "grey",
+  "red",
+  "skinDark",
+  "ARG.shirt",
+  "CRO.socks",
+  "PER.shirt2",
+  "NGA.shirt",
+  "NGA.shirt2",
+  "BRA.shirt",
+  "BRA.shirt2",
+  "BRA.shorts",
+  "NED.shirt",
+  "ITA.shirt"
+ ],
+ "src_conformity": {
+  "within_dE_0.03": 0.9842,
+  "within_dE_0.06": 0.9921,
+  "mean_dE": 0.0132,
+  "on_12bit_grid": 0.0068
+ },
+ "cell_purity": {
+  "mean": 0.764,
+  "share_below_0.5": 0.0199
+ },
+ "off_palette_clusters": [
+  {
+   "rgb": [
+    0,
+    0,
+    0
+   ],
+   "share": 0.0015,
+   "nearest": "black"
+  },
+  {
+   "rgb": [
+    16,
+    16,
+    16
+   ],
+   "share": 0.0003,
+   "nearest": "shadow"
+  },
+  {
+   "rgb": [
+    0,
+    0,
+    16
+   ],
+   "share": 0.0002,
+   "nearest": "black"
+  },
+  {
+   "rgb": [
+    0,
+    64,
+    0
+   ],
+   "share": 0.0002,
+   "nearest": "shadow"
+  },
+  {
+   "rgb": [
+    0,
+    16,
+    0
+   ],
+   "share": 0.0002,
+   "nearest": "shadow"
+  },
+  {
+   "rgb": [
+    16,
+    0,
+    0
+   ],
+   "share": 0.0002,
+   "nearest": "black"
+  },
+  {
+   "rgb": [
+    0,
+    80,
+    0
+   ],
+   "share": 0.0001,
+   "nearest": "shadow"
+  },
+  {
+   "rgb": [
+    0,
+    16,
+    16
+   ],
+   "share": 0.0001,
+   "nearest": "shadow"
+  },
+  {
+   "rgb": [
+    16,
+    16,
+    0
+   ],
+   "share": 0.0001,
+   "nearest": "shadow"
+  },
+  {
+   "rgb": [
+    176,
+    96,
+    32
+   ],
+   "share": 0.0001,
+   "nearest": "skinShade"
+  }
+ ],
+ "out_hist": {
+  "grassA": 0.5565,
+  "grassDark": 0.1112,
+  "grassB": 0.3154,
+  "black": 0.0038,
+  "white": 0.0013,
+  "skinLit": 0.0016,
+  "skinShade": 0.0015,
+  "shadow": 0.0047,
+  "red": 0.0001,
+  "skinDark": 0.0002,
+  "ARG.shirt": 0.0004,
+  "CRO.socks": 0.0001,
+  "PER.shirt2": 0.0004,
+  "NGA.shirt": 0.0002,
+  "NGA.shirt2": 0.0,
+  "BRA.shirt": 0.0007,
+  "BRA.shirt2": 0.0,
+  "NED.shirt": 0.0012,
+  "ITA.shirt": 0.0007
+ },
+ "ref_hist_L1_on_base11": 0.402,
+ "extra_colours_used": 0.0037
+}
