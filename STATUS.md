@@ -1,6 +1,6 @@
 # STATUS — Soccer United (owned by orchestrator)
 
-_Last updated: 2026-12-06 — B1 done (90/90 tests); D (design) running; B2 next_
+_Last updated: 2026-12-06 — B1 + D done; B2 running as two workflows (b2-render, b2-game)_
 
 ## Goal
 Browser 90s-style top-down pixel soccer, own WebGL engine (no libraries),
@@ -12,8 +12,8 @@ online multiplayer by room code on a free backend.
 |---|---|
 | 0. Setup (repo layout, fal tool, tracking) | done |
 | 1. Research (games, mechanics, WebGL, netcode, team colours, ref analysis) | done — build contract: `docs/research/SYNTHESIS.md` |
-| 2. Reference & design (fal refs, animation videos → pose data, locked spec) | in progress (workflow D) |
-| 3. Build rounds (builders → critics → fix), repeated | B1 done (report `docs/tracking/rounds/B1/B1.md`); B2 next: S2 characters, S3 props/shadows/ball, S4b anim runtime, S6 gameplay/AI |
+| 2. Reference & design (fal refs, animation videos → pose data, locked spec) | done — entry point `docs/design/DESIGN.md`; rig `data/anim/_rig.json`; 15 clips in `data/anim/`; fal spend $10.95/$30 |
+| 3. Build rounds (builders → critics → fix), repeated | B1 done (report `docs/tracking/rounds/B1/B1.md`); B2 running: b2-render (S2, S3, S4b) ‖ b2-game (110 m pitch, S6 sim/AI, S8a net core) |
 | 4. Polish, deploy notes, final report | pending |
 
 ## Key facts
