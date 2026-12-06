@@ -1,0 +1,310 @@
+legend: .=0(112, 144, 0) ,=1(96, 144, 0) :=2(144, 144, 0) #=3(0, 0, 0) W=4(240, 240, 240) s=5(240, 112, 16) h=6(160, 64, 0) d=7(0, 48, 0) g=8(144, 144, 144) R=9(240, 0, 0) k=10(112, 32, 16)
+grass shown as space inside object crops
+
+# object 0 white bbox x173..184 y4..17 (12x14)
+   ###
+  #####
+  #####
+   ###
+ WWWWWWW
+WWWWWWWWW
+W WWWWW W
+s ##### h
+  #####
+  sh sh
+  WW WW
+  ##d##ddd
+     ddddddd
+        dddd
+
+# object 1 red bbox x30..41 y26..39 (12x14)
+   ###
+  #####
+  #ssh#
+   Wsg
+ RRs#hRR
+RRRRRRRRR
+R RRRRR R
+s WWWWW h
+  WWWWW
+  sh sh
+  RR RR
+  ##d##ddd
+     ddddddd
+        dddd
+
+# object 2 red bbox x277..286 y40..54 (10x15)
+  ###
+  ####
+  ssh##
+  sWh#
+  #hhRR
+  RRRRRR
+sRRRRR R
+  WWWW h
+  WWWW
+  ksh#
+   sh#
+   RR
+  ### ddd
+   ddddddd
+       ddd
+
+# object 3 white bbox x206..217 y57..70 (12x14)
+    ###
+   #####
+   #ssh#
+    Wsg
+  WWs#hW
+ WWWWWWWW
+sW WWWWWW
+h  #####W
+   #####h
+   sk sh
+   sh
+   WW ddddd
+   ##ddddddd
+        dddd
+
+# object 4 red bbox x175..183 y82..96 (9x15)
+ shh
+ hhkh
+ sshkk
+ sWhk
+ #hhR
+ RRRRR
+ RRRRR
+ WWsR
+ WWWW
+ shsR#
+ skhR#
+ R#  #
+###d ddd
+  ddddddd
+     dddd
+
+# object 5 red bbox x140..152 y90..100 (13x11)
+     s
+     hR  ##
+      RR####
+       Rss##
+        Wss#
+    ssWR#sh
+#   hhWRRRR
+##RssWWsRRdd
+ #RhhWWhRdddd
+   dddddddddd
+          ddd
+
+# object 6 red bbox x66..73 y112..126 (8x15)
+###
+####
+####
+s###
+RRRR
+RRRRR
+RRRRR
+RWWWR
+sWWWh
+hkhk
+shsh
+RRRR
+####dd
+  dddddd
+    dddd
+
+# object 7 line bbox x117..131 y140..151 (15x12)
+              W
+             W
+           WW
+         WW
+        W
+       W
+      W
+    WW
+   W
+  W
+ W
+W
+
+# object 8 white bbox x4..15 y159..172 (12x14)
+    shh
+   shhkh
+   hsshk
+    Wsg
+  WWs#hW
+ WWWWWWWW
+sW WWWWWW
+h  #####W
+   #####h
+   sk sh
+   sh
+   WW ddddd
+   ##ddddddd
+        dddd
+
+# object 9 white bbox x170..180 y160..173 (11x14)
+  shh
+ shhkh
+ hsshk
+  Wsg
+ Ws#hWW
+WWWWWWWW
+WWWWWW Ws
+W#####  h
+ss####
+ sh sk
+    sh
+  ddWWdddd
+    ##ddddd
+      ddddd
+
+# object 10 white bbox x116..126 y179..192 (11x14)
+  ###
+ #####
+ #ssh#
+  Wsg
+ Ws#hWW
+WWWWWWWW
+WWWWWW Ws
+W#####  h
+ss####
+ sh sk
+    sh
+  ddWWdddd
+    ##ddddd
+      ddddd
+
+# object 11 spot bbox x167..169 y180..182 (3x3)
+gWg
+WWW
+gWg
+
+# object 12 ball bbox x164..167 y188..191 (4x4)
+ WW
+#W#W
+WWWg
+ #g
+
+# object 13 keeper bbox x165..177 y195..208 (13x14)
+   dssh
+  dshhhh
+  dhhhkk
+   dkkk
+  dddddd
+ dddddddd
+sd dddddd
+h  #####h
+   ####h
+   sk WW
+   sh ##
+   WW dddddd
+   ##dddddddd
+        ddddd
+
+# goal region x128..224 y218..255 (grass shown)
+    8901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234
+218 .:...,,..:,...,:.:...,,..:,...,:.:...,,..:,...,:.:...,,..:,...,:.:...,,..:,...,:.:...,,..:,...,:.
+219 ,,:........,,...,,:........,,...,,:........,,...,,:........,,...,,:........,,...,,:........,,...,
+220 .,.:,.,:.,...,:..,.:,.,:.,...,:..,.:,.,:.,...,:..,.:,.,:.,...,:..,.:,.,:.,...,:..,.:,.,:.,...,:..
+221 ,..:WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW...,..:.,:..:.:....,
+222 ::::W######################################################################g#,:,:::::,.:..::.,:,:
+223 ,:..W#,:::,:::,.,:..,:,:::,:::,.,:..,:,:::,:::,.,:..,:,:::,:::,.,:..,:,:::,W#:,.,:..,:,:::,:::,.,
+224 ::::WW:W.W,W,W:W:W:W:W:W.W,W,W:W:W:W:W:W.W,W,W:W:W:W:W:W.W,W,W:W:W:W:W:W.W,W#::::::::,:,.:,.,::::
+225 ,:,:W#.::::,:,.:,:,:.:.::::,:,.:,:,:.:.::::,:,.:,:,:.:.::::,:,.:,:,:.:.::::W#,.:,:,:.:.::::,:,.:,
+226 :::,W#W:W,W:W,W:W:W,W:W:W,W:W,W:W:W,W:W:W,W:W,W:W:W,W:W:W,W:W,W:W:W,W:W:W,WW#,:::::,::::,,.::,:::
+227 :,.:W#:,:.:::::,:,.::,:,:.:::::,:,.::,:,:.:::::,:,.::,:,:.:::::,:,.::,:,:.:W#::,:,.::,:,:.:::::,:
+228 ..:,WW.W:W,W.W:W.W:W:W.W:W,W.W:W.W:W:W.W:W,W.W:W.W:W:W.W:W,W.W:W.W:W:W.W:W,W#,:,..:,::.:::,:.,:,.
+229 ::,.W#,,:::,,:::::,.::,,:::,,:::::,.::,,:::,,:::::,.::,,:::,,:::::,.::,,:::W#:::::,.::,,:::,,::::
+230 ,,::W#W:W:W,W:W.W,W:W,W:W:W,W:W.W,W:W,W:W:W,W:W.W,W:W,W:W:W,W:W.W,W:W,W:W:WW#::.,,:::,::,:.,:::.,
+231 ,::.W#,:.:::.:.:,::.::,:.:::.:.:,::.::,:.:::.:.:,::.::,:.:::.:.:,::.::,:.::W#:.:,::.::,:.:::.:.:,
+232 ::::WW.W,W.W,W:W:W:W,W.W,W.W,W:W:W:W,W.W,W.W,W:W:W:W,W.W,W.W,W:W:W:W,W.W,W.W#:::::::,:.:,,.:,::::
+233 ,.,:W#.,.::::,.:,.,:.:.,.::::,.:,.,:.:.,.::::,.:,.,:.:.,.::::,.:,.,:.:.,.::W#,.:,.,:.:.,.::::,.:,
+234 :.::W#W:W.W:W:W.W.W:W,W:W.W:W:W.W.W:W,W:W.W:W:W.W.W:W,W:W.W:W:W.W.W:W,W:W.WW#:,.:.:::,,::.,:::,.:
+235 ,,.:W#:::::,,:::,,.::::::::,,:::,,.::::::::,,:::,,.::::::::,,:::,,.::::::::W#:::,,.::::::::,,:::,
+236 :,:.Wggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg#,.::,:.,:,.:,:::,.::
+237 .:.,Wg.g,g,g:g,g.g.g:g.g,g,g:g,g.g.g:g.g,g,g:g,g.g.g:g.g,g,g:g,g.g.g:g.g,g,g#:,:.:.,::.,,:,.::,:.
+238 ::::Wggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg#,:,:::::,.:..::.,:,:
+239 WWWWggWgWgWgWgWgWgWgWgWgWgWgWgWgWgWgWgWgWgWgWgWgWgWgWgWgWgWgWgWgWgWgWgWgWgWg#gWWWWWWWWWWWWWWWWWWW
+240 :::::gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggdddd:::::,:,.:,.,::::
+241 ,:,:.gdgdgdgdgdg,g,g.g.g:g:g:g.g,g,g.g.g:g:g:g.g,g,g.g.g:g:g:g.g,g,g.g.g:g:gddddddd:.:.::::,:,.:,
+242 :::,:gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggd,d:dddddd::,,.::,:::
+243 :,.::gdgdgdgdgdgdgdgdg:g:g:g:g:g:g.g:g:g:g:g:g:g:g.g:g:g:g:g:g:g:g.g:g:g:g:gddddddddddddd.:::::,:
+244 ..:,:gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggd,d,d.d,d:dddddd.,:,.
+245 ::,.:gdgdgdgdgdgdgdgdgdgdgdgdgdgdgdgdgdgdgdgdgdgdgdgdgdgdgdgdgdgdgdgdgdgdgdgdddddddddddddddddd:::
+246 ,,:::gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggdddddddddddddddddd:.,
+247 ,::.:gdgdgdgdgdgdgdg:g,g.g:g.g.g,g:g:g,g.g:g.g.g,g:g:g,g.g:g.g.g,g:g:g,g.g:gddd:ddd.ddd:ddd:dd.:,
+248 ::::,gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggddddddddddddddddd::::
+249 ,.,:.:dd.ddd:ddd,ddd.d.d.d:d:d.d,d,d.d.d.d:d:d.d,d,d.d.d.d:d:d.d,d,d.d.d.d:dddddd.ddd:ddd:ddd,.:,
+250 :.:::,,:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd::,.:
+251 ,,.::::::::ddd:ddd.d:d:d:d:d,d:d,d.d:d:d:d:d,d:d,d.d:d:d:d:d,d:d,d.d:d:d:d:d,d:d,dddddd:dddd,:::,
+252 :,:.,:,.:,:::ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:::,.::
+253 .:.,::.,,:,.::,:dddd:d.d,d,d:d,d.d.d:d.d,d,d:d,d.d.d:d.d,d,d:d,d.d.d:d.d,d,d:d,d.d.d:dddd:,.::,:.
+254 .....,:.::..:,.,...dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd.::..:,.,.
+255 ,.::,.,...,...,:,.::,.,...,...,:,.::,.,...,...,:,.::,.,...,...,:,.::,.,...,...,:,.::,.,...,...,:,
+
+# grass 16x64 majority tile (x mod 16, y mod 64)
+.....,.,:.,:,...
+,.,.:.:....,.,:.
+...,....,,:..,..
+.,:..,.,.:.....,
+::.,..:...,::,.,
+..,:..,,..:,,...
+,,...,..,.:,:..:
+,..:..,.:...:.:.
+....,.:.,,:.,...
+,:,.:.:,:....,:.
+.:...,,..:,...,:
+,,:........,,...
+.,.:,.,:.,...,:.
+,..:.,:..:.:....
+.....,:.::..:,.,
+,.::,.,...,...,:
+.....,.,:.,:,...
+,.,.:.:....,.,:.
+...,....,,:..,..
+.,:..,.,.:.....,
+::.,..:...,::,.,
+..,:..,,..:,,...
+,,...,..,.:,:..:
+,..:..,.:...:.:.
+....,.:.,,:.,...
+,:,.:.:,:....,:.
+.:...,,..:,...,:
+,,:........,,...
+.,.:,.,:.,...,:.
+,..:.,:..:.:....
+:::::,.:..::.,:,
+,:..,:,:::,:::,.
+:::::,:,.:,.,:::
+,:,:.:.::::,:,.:
+:::,::::,,.::,::
+:,.::,:,:.:::::,
+..:,::.:::,:.,:,
+::,.::,,:::,,:::
+,,:::,::,:.,:::.
+,::.::,:.:::.:.:
+::::,:.:,,.:,:::
+,.,:.:.,.::::,.:
+:.:::,,::.,:::,.
+,,.::::::::,,:::
+:,:.,:,.:,:::,.:
+.:.,::.,,:,.::,:
+:::::,.:..::.,:,
+,:..,:,:::,:::,.
+:::::,:,.:,.,:::
+,:,:.:.::::,:,.:
+:::,::::,,.::,::
+:,.::,:,:.:::::,
+..:,::.:::,:.,:,
+::,.::,,:::,,:::
+,,:::,::,:.,:::.
+,::.::,:.:::.:.:
+::::,:.:,,.:,:::
+,.,:.:.,.::::,.:
+:.:::,,::.,:::,.
+,,.::::::::,,:::
+:,:.,:,.:,:::,.:
+.:.,::.,,:,.::,:
+.....,:.::..:,.,
+,.::,.,...,...,:

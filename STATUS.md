@@ -1,6 +1,6 @@
 # STATUS — Soccer United (owned by orchestrator)
 
-_Last updated: 2026-12-06 — Round 0 (setup)_
+_Last updated: 2026-12-06 — R1 research done; D (design) + B1 (build) running_
 
 ## Goal
 Browser 90s-style top-down pixel soccer, own WebGL engine (no libraries),
@@ -11,9 +11,9 @@ online multiplayer by room code on a free backend.
 | Phase | State |
 |---|---|
 | 0. Setup (repo layout, fal tool, tracking) | done |
-| 1. Research (games, mechanics, WebGL, netcode, team colours, ref analysis) | pending |
-| 2. Reference & design (fal refs, animation videos → pose data, locked spec) | pending |
-| 3. Build rounds (builders → critics → fix), repeated | pending |
+| 1. Research (games, mechanics, WebGL, netcode, team colours, ref analysis) | done — build contract: `docs/research/SYNTHESIS.md` |
+| 2. Reference & design (fal refs, animation videos → pose data, locked spec) | in progress (workflow D) |
+| 3. Build rounds (builders → critics → fix), repeated | round B1 in progress (S0 contracts, S1 GL+pitch, S5 physics, S9 QA) |
 | 4. Polish, deploy notes, final report | pending |
 
 ## Key facts
@@ -27,7 +27,16 @@ online multiplayer by room code on a free backend.
   package registries. Web search works.
 
 ## Current round
-Round 0 complete. Next: research workflow.
+- **The build contract is `docs/research/SYNTHESIS.md`** (style spec §2, gameplay §3, architecture §4, netcode §5, tools §6, fal plan §7, streams §8).
+- Workflow D (design): fal references I1–I9, animation videos V1–V13 → data/anim clips, docs/design/DESIGN.md, ref/locked/.
+- Workflow B1 (build): S0 contracts → S1 GL core + pitch ‖ S5 physics → S9 QA (refscene scorer) → critics → fixes.
+
+## Carry-over gaps from research critic (docs/research/critic-r1.md)
+- Goal shadow length vs player shadows: one sun doesn't fit both; tune `goalShadowScale` (style critic).
+- Controlled-player marker / P1-P2 indicator design missing → design I8.
+- Rig rest height 13.2 rp vs 12-row poses → fit sizes.
+- Snapshot lacks half/attack-direction → add in S8a.
+- Touch control layout, stamina effect, audio parameters unspecified → S7/S6.
 
 ## Open issues / blockers
 - none
