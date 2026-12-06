@@ -2,14 +2,75 @@
   "_doc": "The rig every clip in data/anim/ is authored and validated against (tools/anim/rig.py, validate.mjs, sheet.py, rast13.py read it; files starting with '_' are not clips). It is data/tuning/anim.json rig.rest_rp with D-CD3 applied (head top 12.8 rp = 13 rows) plus the D-MC3/D-DF4 arm-reach rule. PENDING ADOPTION: data/tuning/anim.json still holds the SYNTHESIS 4.6 values (head top 13.2 = 14 rows at coverage bias >= 0.3); the owner of data/tuning must copy rest_rp and armReach there and the engine animator must apply armReach, then this file can be deleted.",
   "status": "proposal D-CD3 + D-DF4 (D/design-fixer 2026-12-06)",
   "rest_rp": {
-    "pelvis": [0, 5.0], "spine": [0, 7.2], "neck": [0, 8.2], "head": [0, 10.4],
-    "shL": [-3.0, 7.9], "elL": [-3.3, 6.4], "haL": [-3.4, 5.2],
-    "shR": [3.0, 7.9], "elR": [3.3, 6.4], "haR": [3.4, 5.2],
-    "hipL": [-1.0, 4.4], "knL": [-1.0, 2.4], "anL": [-1.0, 0.9],
-    "hipR": [1.0, 4.4], "knR": [1.0, 2.4], "anR": [1.0, 0.9]
+    "pelvis": [
+      0,
+      5.0
+    ],
+    "spine": [
+      0,
+      7.2
+    ],
+    "neck": [
+      0,
+      8.2
+    ],
+    "head": [
+      0,
+      10.4
+    ],
+    "shL": [
+      -3.0,
+      7.9
+    ],
+    "elL": [
+      -3.3,
+      6.4
+    ],
+    "haL": [
+      -3.4,
+      5.2
+    ],
+    "shR": [
+      3.0,
+      7.9
+    ],
+    "elR": [
+      3.3,
+      6.4
+    ],
+    "haR": [
+      3.4,
+      5.2
+    ],
+    "hipL": [
+      -1.0,
+      4.4
+    ],
+    "knL": [
+      -1.0,
+      2.4
+    ],
+    "anL": [
+      -1.0,
+      0.9
+    ],
+    "hipR": [
+      1.0,
+      4.4
+    ],
+    "knR": [
+      1.0,
+      2.4
+    ],
+    "anR": [
+      1.0,
+      0.9
+    ]
   },
   "armReach": {
     "_doc": "D-DF4 (D-MC3 option b): the forearm (elbow->hand) is lengthened by extra_rp * max(0, d.z), d = the unit forearm direction in the character frame after FK. Straight-down and horizontal arms keep the rest 1.2 rp (hand at r6/r7 like the ref); a forearm pointing straight up is 2.0 rp, so a straight arm overhead reaches z 7.9 + 1.53 + 2.0 = 11.4 (the top head row) instead of 10.6. Deterministic: the engine applies the same rule after FK; no per-key data.",
     "extra_rp": 0.8
-  }
+  },
+  "figureDepthScale": 0.5,
+  "_figureDepthScale_doc": "D-DF3 proposal for the renderer (SYNTHESIS 4.5 projects joints with the full oblique matrix relative to the snapped root): project each joint's depth offset from the root (world y) with SY*k instead of SY. k 0.5 keeps the ref's front/back strides inside 12-13 rows (ref obj 0 N run 12 rows, obj 3 S run 13): at k 1 the trailing foot of the run drops 1.5 px below the planted boot in N and the run measures 14-15 rows. Ground contacts and shadows stay at their true ground positions; the at most 1 px of foot float is invisible at 13 px. validate.mjs measures rows with this k; TUNE in the 6.1 fitter."
 }

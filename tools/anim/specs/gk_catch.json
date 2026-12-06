@@ -2,35 +2,74 @@
  "name": "gk_catch",
  "take": "assets/gen/anim/V9_catch_throw/h1",
  "method": "manual",
- "reviewer": "D/clips-keeper-setpiece self-review (contact sheet)",
- "note": "V9 keeper catch, Hailuo-02 take h1 frames 3-13 (step 2, 6 keys = 0.5 s). Legs, pelvis and head from the SAM lift (hybrid depth, keeper-sheet calib f000). ARMS AND SPINE HAND-KEYED: every depth mode (planar/hybrid/3d) put the upper arms out at ~90 deg abduction and lost the reach/cradle, which happens in depth in a front view. Keys: k0 ready (gloves up), k1 reach to the ball, k2 catch contact (event catch), k3 pull in, k4-k5 ball hugged to the chest (hold pose until the throw; holdAutoRelease_s 3).",
+ "reviewer": "D/design-fixer self-review (contact sheet + validate)",
+ "note": "V9 keeper catch, 6 keys = 0.5 s (Hailuo-02 take h1 f3-13: head/neck only). LEGS, PELVIS, SPINE AND ARMS HAND-KEYED (tools/anim/specs/gen/gk_catch_spec.py). The SAM front-view lift sat the keeper down (hips 64-84, knees -38..-52, pelvis -19, a yaw of 14 deg) while the video stands almost upright; legs are now a ready stance (pelvis -10..-12, hips 25-30, knees -35..-42, boots flat). Arms are solved so both gloves sit at x = +-0.85 rp (1.7 rp apart = one ball) in front of the chest: k0 ready, k1 reach, k2 CATCH, k3 pull in, k4-k5 ball hugged (hold pose until the throw; keeper hand IK refines at runtime).",
  "keys": [
   {
    "seg": "assets/gen/anim/V9_catch_throw/h1/seg_gk_catch_hybrid.json",
    "key": 0,
+   "root_xy": [
+    0,
+    0
+   ],
    "set": {
-    "shL": [
-     40,
-     15,
-     0
-    ],
-    "elL": [
-     70,
+    "pelvis": [
+     -10,
      0,
      0
     ],
-    "shR": [
-     40,
-     -15,
+    "hipL": [
+     25,
+     4,
      0
     ],
-    "elR": [
-     70,
+    "knL": [
+     -35,
+     0,
+     0
+    ],
+    "anL": [
+     20,
+     0,
+     0
+    ],
+    "hipR": [
+     25,
+     -4,
+     0
+    ],
+    "knR": [
+     -35,
+     0,
+     0
+    ],
+    "anR": [
+     20,
      0,
      0
     ],
     "spine": [
-     -8,
+     -4,
+     0,
+     0
+    ],
+    "shL": [
+     42.5,
+     -60.0,
+     0
+    ],
+    "elL": [
+     45.5,
+     0,
+     0
+    ],
+    "shR": [
+     42.5,
+     60.0,
+     0
+    ],
+    "elR": [
+     45.5,
      0,
      0
     ]
@@ -39,29 +78,68 @@
   {
    "seg": "assets/gen/anim/V9_catch_throw/h1/seg_gk_catch_hybrid.json",
    "key": 1,
+   "root_xy": [
+    0,
+    0
+   ],
    "set": {
-    "shL": [
-     75,
-     8,
-     0
-    ],
-    "elL": [
-     20,
+    "pelvis": [
+     -12,
      0,
      0
     ],
-    "shR": [
-     75,
-     -8,
+    "hipL": [
+     30,
+     4,
      0
     ],
-    "elR": [
-     20,
+    "knL": [
+     -40,
+     0,
+     0
+    ],
+    "anL": [
+     22,
+     0,
+     0
+    ],
+    "hipR": [
+     30,
+     -4,
+     0
+    ],
+    "knR": [
+     -40,
+     0,
+     0
+    ],
+    "anR": [
+     22,
      0,
      0
     ],
     "spine": [
-     -14,
+     -10,
+     0,
+     0
+    ],
+    "shL": [
+     70.5,
+     -54.0,
+     0
+    ],
+    "elL": [
+     0.0,
+     0,
+     0
+    ],
+    "shR": [
+     70.5,
+     54.0,
+     0
+    ],
+    "elR": [
+     0.0,
      0,
      0
     ]
@@ -70,29 +148,68 @@
   {
    "seg": "assets/gen/anim/V9_catch_throw/h1/seg_gk_catch_hybrid.json",
    "key": 2,
+   "root_xy": [
+    0,
+    0
+   ],
    "set": {
-    "shL": [
-     70,
-     5,
-     0
-    ],
-    "elL": [
-     35,
+    "pelvis": [
+     -12,
      0,
      0
     ],
-    "shR": [
-     70,
-     -5,
+    "hipL": [
+     30,
+     4,
      0
     ],
-    "elR": [
-     35,
+    "knL": [
+     -42,
+     0,
+     0
+    ],
+    "anL": [
+     24,
+     0,
+     0
+    ],
+    "hipR": [
+     30,
+     -4,
+     0
+    ],
+    "knR": [
+     -42,
+     0,
+     0
+    ],
+    "anR": [
+     24,
      0,
      0
     ],
     "spine": [
-     -12,
+     -8,
+     0,
+     0
+    ],
+    "shL": [
+     67.0,
+     -54.5,
+     0
+    ],
+    "elL": [
+     0.0,
+     0,
+     0
+    ],
+    "shR": [
+     67.0,
+     54.5,
+     0
+    ],
+    "elR": [
+     0.0,
      0,
      0
     ]
@@ -101,29 +218,68 @@
   {
    "seg": "assets/gen/anim/V9_catch_throw/h1/seg_gk_catch_hybrid.json",
    "key": 3,
+   "root_xy": [
+    0,
+    0
+   ],
    "set": {
-    "shL": [
-     30,
-     10,
-     0
-    ],
-    "elL": [
-     105,
+    "pelvis": [
+     -10,
      0,
      0
     ],
-    "shR": [
-     30,
-     -10,
+    "hipL": [
+     27,
+     4,
      0
     ],
-    "elR": [
-     105,
+    "knL": [
+     -38,
+     0,
+     0
+    ],
+    "anL": [
+     21,
+     0,
+     0
+    ],
+    "hipR": [
+     27,
+     -4,
+     0
+    ],
+    "knR": [
+     -38,
+     0,
+     0
+    ],
+    "anR": [
+     21,
      0,
      0
     ],
     "spine": [
-     -6,
+     -4,
+     0,
+     0
+    ],
+    "shL": [
+     61.0,
+     -60.0,
+     0
+    ],
+    "elL": [
+     0.5,
+     0,
+     0
+    ],
+    "shR": [
+     61.0,
+     60.0,
+     0
+    ],
+    "elR": [
+     0.5,
      0,
      0
     ]
@@ -132,29 +288,68 @@
   {
    "seg": "assets/gen/anim/V9_catch_throw/h1/seg_gk_catch_hybrid.json",
    "key": 4,
+   "root_xy": [
+    0,
+    0
+   ],
    "set": {
-    "shL": [
-     12,
-     12,
-     0
-    ],
-    "elL": [
-     125,
+    "pelvis": [
+     -10,
      0,
      0
     ],
-    "shR": [
-     12,
-     -12,
+    "hipL": [
+     25,
+     4,
      0
     ],
-    "elR": [
-     125,
+    "knL": [
+     -35,
+     0,
+     0
+    ],
+    "anL": [
+     20,
+     0,
+     0
+    ],
+    "hipR": [
+     25,
+     -4,
+     0
+    ],
+    "knR": [
+     -35,
+     0,
+     0
+    ],
+    "anR": [
+     20,
      0,
      0
     ],
     "spine": [
      -2,
+     0,
+     0
+    ],
+    "shL": [
+     57.5,
+     -60.0,
+     0
+    ],
+    "elL": [
+     0.0,
+     0,
+     0
+    ],
+    "shR": [
+     57.5,
+     60.0,
+     0
+    ],
+    "elR": [
+     0.0,
      0,
      0
     ]
@@ -163,24 +358,43 @@
   {
    "seg": "assets/gen/anim/V9_catch_throw/h1/seg_gk_catch_hybrid.json",
    "key": 5,
+   "root_xy": [
+    0,
+    0
+   ],
    "set": {
-    "shL": [
-     10,
-     12,
-     0
-    ],
-    "elL": [
-     125,
+    "pelvis": [
+     -10,
      0,
      0
     ],
-    "shR": [
-     10,
-     -12,
+    "hipL": [
+     25,
+     4,
      0
     ],
-    "elR": [
-     125,
+    "knL": [
+     -35,
+     0,
+     0
+    ],
+    "anL": [
+     20,
+     0,
+     0
+    ],
+    "hipR": [
+     25,
+     -4,
+     0
+    ],
+    "knR": [
+     -35,
+     0,
+     0
+    ],
+    "anR": [
+     20,
      0,
      0
     ],
@@ -188,11 +402,43 @@
      0,
      0,
      0
+    ],
+    "shL": [
+     56.0,
+     -60.0,
+     0
+    ],
+    "elL": [
+     0.0,
+     0,
+     0
+    ],
+    "shR": [
+     56.0,
+     60.0,
+     0
+    ],
+    "elR": [
+     0.0,
+     0,
+     0
     ]
    }
   }
  ],
  "events": {
-  "catch": 2
+  "catch": 2,
+  "footDownL": [
+   [
+    0,
+    5
+   ]
+  ],
+  "footDownR": [
+   [
+    0,
+    5
+   ]
+  ]
  }
 }

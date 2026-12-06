@@ -2,686 +2,802 @@
  "name": "celeb_kneeslide",
  "take": "assets/gen/anim/V11_kneeslide/h1",
  "method": "manual",
- "reviewer": "D/clips-keeper-setpiece self-review (contact sheet)",
- "note": "V11 celebration B (knee slide). Hailuo-02 take h1 (3/4 front view, fixed camera), frames 2-38 posed every 3rd frame, lifted hybrid with --ground-body and retimed 2:0,38:29 to 30 keys = goalFreeze_s 2.5 (seg_kneeslide_hybrid.json). k0-k8 run-in from the video. From the drop (k9, f13-14) the LEGS AND PELVIS PITCH ARE HAND-KEYED: the 3/4 view hides hip/knee depth and SAM made a seated pose with one leg forward, while the video kneels with the shins trailing. Keys: k9 drop on the knees (hips 20, knees -100), k11-k22 slide leaning back (pelvis rx +35, spine +10, hips 0, knees -125 = thighs 35 deg forward, shins flat on the ground, ankles -60) with the video's arms spread wide, k23-k26 rise to an upright kneel (hips 0, knees -90: thighs vertical, shins flat) with the video's arms up, held to k29. Arms, head, trunk roll/yaw are the video's. Root dx/dy 0: the slide travel belongs to the presentation layer (or root motion if wanted: about 2-3 m in the source).",
+ "reviewer": "D/design-fixer self-review (contact sheet + validate)",
+ "note": "V11 celebration B (knee slide), 30 keys = goalFreeze_s 2.5. Hailuo-02 take h1 (3/4 front, fixed camera) f2-38 lifted hybrid (seg_kneeslide_hybrid.json): ARMS, HEAD and trunk roll/yaw only. D/design-fixer (tools/anim/specs/gen/kneeslide_spec.py): the old run-in was a seated crouch-walk on one planted foot (SAM 3/4 depth artefact), so k0-k8 copy pelvis/legs/root from data/anim/run.json (one cycle + the next left landing, alternating contacts); k9-k10 transition (hips extend, knees drop; arms slerped through the segment) replace the k8->k9 cut; k11 DROP on the knees; k12-k22 slide leaning back (pelvis +35, knees -125, shins flat); k23-k26 rise; k27-k29 upright kneel. Kneeling ankles -75 (feet plantar-flexed, laces down, toes back) so knees and shins rest on the ground. The video itself never knee-slides (it sits down); legs after the run-in are hand-keyed. Root dx/dy 0: slide travel is presentation-layer.",
  "keys": [
   {
    "seg": "assets/gen/anim/V11_kneeslide/h1/seg_kneeslide_hybrid.json",
-   "key": 0
+   "key": 0,
+   "copy": {
+    "clip": "data/anim/run.json",
+    "key": 0,
+    "joints": [
+     "pelvis",
+     "hipL",
+     "knL",
+     "anL",
+     "hipR",
+     "knR",
+     "anR"
+    ],
+    "root": true
+   }
   },
   {
    "seg": "assets/gen/anim/V11_kneeslide/h1/seg_kneeslide_hybrid.json",
-   "key": 1
+   "key": 1,
+   "copy": {
+    "clip": "data/anim/run.json",
+    "key": 1,
+    "joints": [
+     "pelvis",
+     "hipL",
+     "knL",
+     "anL",
+     "hipR",
+     "knR",
+     "anR"
+    ],
+    "root": true
+   }
   },
   {
    "seg": "assets/gen/anim/V11_kneeslide/h1/seg_kneeslide_hybrid.json",
-   "key": 2
+   "key": 2,
+   "copy": {
+    "clip": "data/anim/run.json",
+    "key": 2,
+    "joints": [
+     "pelvis",
+     "hipL",
+     "knL",
+     "anL",
+     "hipR",
+     "knR",
+     "anR"
+    ],
+    "root": true
+   }
   },
   {
    "seg": "assets/gen/anim/V11_kneeslide/h1/seg_kneeslide_hybrid.json",
-   "key": 3
+   "key": 3,
+   "copy": {
+    "clip": "data/anim/run.json",
+    "key": 3,
+    "joints": [
+     "pelvis",
+     "hipL",
+     "knL",
+     "anL",
+     "hipR",
+     "knR",
+     "anR"
+    ],
+    "root": true
+   }
   },
   {
    "seg": "assets/gen/anim/V11_kneeslide/h1/seg_kneeslide_hybrid.json",
-   "key": 4
+   "key": 4,
+   "copy": {
+    "clip": "data/anim/run.json",
+    "key": 4,
+    "joints": [
+     "pelvis",
+     "hipL",
+     "knL",
+     "anL",
+     "hipR",
+     "knR",
+     "anR"
+    ],
+    "root": true
+   }
   },
   {
    "seg": "assets/gen/anim/V11_kneeslide/h1/seg_kneeslide_hybrid.json",
-   "key": 5
+   "key": 5,
+   "copy": {
+    "clip": "data/anim/run.json",
+    "key": 5,
+    "joints": [
+     "pelvis",
+     "hipL",
+     "knL",
+     "anL",
+     "hipR",
+     "knR",
+     "anR"
+    ],
+    "root": true
+   }
   },
   {
    "seg": "assets/gen/anim/V11_kneeslide/h1/seg_kneeslide_hybrid.json",
-   "key": 6
+   "key": 6,
+   "copy": {
+    "clip": "data/anim/run.json",
+    "key": 6,
+    "joints": [
+     "pelvis",
+     "hipL",
+     "knL",
+     "anL",
+     "hipR",
+     "knR",
+     "anR"
+    ],
+    "root": true
+   }
   },
   {
    "seg": "assets/gen/anim/V11_kneeslide/h1/seg_kneeslide_hybrid.json",
-   "key": 7
+   "key": 7,
+   "copy": {
+    "clip": "data/anim/run.json",
+    "key": 7,
+    "joints": [
+     "pelvis",
+     "hipL",
+     "knL",
+     "anL",
+     "hipR",
+     "knR",
+     "anR"
+    ],
+    "root": true
+   }
   },
   {
    "seg": "assets/gen/anim/V11_kneeslide/h1/seg_kneeslide_hybrid.json",
-   "key": 8
+   "key": 8,
+   "copy": {
+    "clip": "data/anim/run.json",
+    "key": 0,
+    "joints": [
+     "pelvis",
+     "hipL",
+     "knL",
+     "anL",
+     "hipR",
+     "knR",
+     "anR"
+    ],
+    "root": true
+   }
+  },
+  {
+   "seg": "assets/gen/anim/V11_kneeslide/h1/seg_kneeslide_hybrid.json",
+   "key": 8.4,
+   "set": {
+    "pelvis": [
+     5.0,
+     -3.7,
+     -9.6
+    ],
+    "hipL": [
+     10.0,
+     8.0,
+     0.0
+    ],
+    "knL": [
+     -55.0,
+     0.0,
+     0.0
+    ],
+    "anL": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "hipR": [
+     -5.0,
+     -8.0,
+     0.0
+    ],
+    "knR": [
+     -85.0,
+     0.0,
+     0.0
+    ],
+    "anR": [
+     -20.0,
+     0.0,
+     0.0
+    ]
+   }
+  },
+  {
+   "seg": "assets/gen/anim/V11_kneeslide/h1/seg_kneeslide_hybrid.json",
+   "key": 8.7,
+   "set": {
+    "pelvis": [
+     10.0,
+     -3.1,
+     -7.4
+    ],
+    "hipL": [
+     12.0,
+     10.0,
+     0.0
+    ],
+    "knL": [
+     -95.0,
+     0.0,
+     0.0
+    ],
+    "anL": [
+     -45.0,
+     0.0,
+     0.0
+    ],
+    "hipR": [
+     12.0,
+     -10.0,
+     0.0
+    ],
+    "knR": [
+     -95.0,
+     0.0,
+     0.0
+    ],
+    "anR": [
+     -45.0,
+     0.0,
+     0.0
+    ]
+   }
   },
   {
    "seg": "assets/gen/anim/V11_kneeslide/h1/seg_kneeslide_hybrid.json",
    "key": 9,
    "set": {
     "pelvis": [
-     10,
+     15.0,
      -3.1,
      -7.4
     ],
     "spine": [
-     0,
+     3.0,
      0.0,
      11.8
     ],
     "hipL": [
-     20,
-     10,
-     0
+     15.0,
+     12.0,
+     0.0
     ],
     "hipR": [
-     20,
-     -10,
-     0
+     15.0,
+     -12.0,
+     0.0
     ],
     "knL": [
-     -100,
-     0,
-     0
+     -110.0,
+     0.0,
+     0.0
     ],
     "knR": [
-     -100,
-     0,
-     0
+     -110.0,
+     0.0,
+     0.0
     ],
     "anL": [
-     -60,
-     0,
-     0
+     -70.0,
+     0.0,
+     0.0
     ],
     "anR": [
-     -60,
-     0,
-     0
+     -70.0,
+     0.0,
+     0.0
     ]
    }
   },
   {
    "seg": "assets/gen/anim/V11_kneeslide/h1/seg_kneeslide_hybrid.json",
-   "key": 10,
+   "key": 9.5,
    "set": {
     "pelvis": [
-     22.5,
+     35.0,
      -2.6,
      -5.5
     ],
     "spine": [
-     5.0,
+     10.0,
      0.0,
      10.2
     ],
     "hipL": [
-     10.0,
-     11.0,
-     0
+     0.0,
+     12.0,
+     0.0
     ],
     "hipR": [
-     10.0,
-     -11.0,
-     0
+     0.0,
+     -12.0,
+     0.0
     ],
     "knL": [
-     -112.5,
-     0,
-     0
+     -125.0,
+     0.0,
+     0.0
     ],
     "knR": [
-     -112.5,
-     0,
-     0
+     -125.0,
+     0.0,
+     0.0
     ],
     "anL": [
-     -60,
-     0,
-     0
+     -75.0,
+     0.0,
+     0.0
     ],
     "anR": [
-     -60,
-     0,
-     0
+     -75.0,
+     0.0,
+     0.0
     ]
    }
   },
   {
    "seg": "assets/gen/anim/V11_kneeslide/h1/seg_kneeslide_hybrid.json",
-   "key": 11,
+   "key": 10.75,
    "set": {
     "pelvis": [
-     35,
+     35.0,
      -2.3,
      -4.1
     ],
     "spine": [
-     10,
+     10.0,
      0.0,
      8.7
     ],
     "hipL": [
-     0,
-     12,
-     0
+     0.0,
+     12.0,
+     0.0
     ],
     "hipR": [
-     0,
-     -12,
-     0
+     0.0,
+     -12.0,
+     0.0
     ],
     "knL": [
-     -125,
-     0,
-     0
+     -125.0,
+     0.0,
+     0.0
     ],
     "knR": [
-     -125,
-     0,
-     0
+     -125.0,
+     0.0,
+     0.0
     ],
     "anL": [
-     -60,
-     0,
-     0
+     -75.0,
+     0.0,
+     0.0
     ],
     "anR": [
-     -60,
-     0,
-     0
+     -75.0,
+     0.0,
+     0.0
     ]
    }
   },
   {
    "seg": "assets/gen/anim/V11_kneeslide/h1/seg_kneeslide_hybrid.json",
-   "key": 12,
+   "key": 12.0,
    "set": {
     "pelvis": [
-     35,
+     35.0,
      -1.9,
      -2.8
     ],
     "spine": [
-     10,
+     10.0,
      0.0,
      7.4
     ],
     "hipL": [
-     0,
-     12,
-     0
+     0.0,
+     12.0,
+     0.0
     ],
     "hipR": [
-     0,
-     -12,
-     0
+     0.0,
+     -12.0,
+     0.0
     ],
     "knL": [
-     -125,
-     0,
-     0
+     -125.0,
+     0.0,
+     0.0
     ],
     "knR": [
-     -125,
-     0,
-     0
+     -125.0,
+     0.0,
+     0.0
     ],
     "anL": [
-     -60,
-     0,
-     0
+     -75.0,
+     0.0,
+     0.0
     ],
     "anR": [
-     -60,
-     0,
-     0
+     -75.0,
+     0.0,
+     0.0
     ]
    }
   },
   {
    "seg": "assets/gen/anim/V11_kneeslide/h1/seg_kneeslide_hybrid.json",
-   "key": 13,
+   "key": 13.25,
    "set": {
     "pelvis": [
-     35,
+     35.0,
      -2.1,
      -3.2
     ],
     "spine": [
-     10,
+     10.0,
      0.0,
      8.3
     ],
     "hipL": [
-     0,
-     12,
-     0
+     0.0,
+     12.0,
+     0.0
     ],
     "hipR": [
-     0,
-     -12,
-     0
+     0.0,
+     -12.0,
+     0.0
     ],
     "knL": [
-     -125,
-     0,
-     0
+     -125.0,
+     0.0,
+     0.0
     ],
     "knR": [
-     -125,
-     0,
-     0
+     -125.0,
+     0.0,
+     0.0
     ],
     "anL": [
-     -60,
-     0,
-     0
+     -75.0,
+     0.0,
+     0.0
     ],
     "anR": [
-     -60,
-     0,
-     0
+     -75.0,
+     0.0,
+     0.0
     ]
    }
   },
   {
    "seg": "assets/gen/anim/V11_kneeslide/h1/seg_kneeslide_hybrid.json",
-   "key": 14,
+   "key": 14.5,
    "set": {
     "pelvis": [
-     35,
+     35.0,
      -2.3,
      -3.8
     ],
     "spine": [
-     10,
+     10.0,
      0.0,
      9.3
     ],
     "hipL": [
-     0,
-     12,
-     0
-    ],
-    "hipR": [
-     0,
-     -12,
-     0
-    ],
-    "knL": [
-     -125,
-     0,
-     0
-    ],
-    "knR": [
-     -125,
-     0,
-     0
-    ],
-    "anL": [
-     -60,
-     0,
-     0
-    ],
-    "anR": [
-     -60,
-     0,
-     0
-    ]
-   }
-  },
-  {
-   "seg": "assets/gen/anim/V11_kneeslide/h1/seg_kneeslide_hybrid.json",
-   "key": 15,
-   "set": {
-    "pelvis": [
-     35,
-     -2.6,
-     -4.5
-    ],
-    "spine": [
-     10,
      0.0,
-     10.0
-    ],
-    "hipL": [
-     0,
-     12,
-     0
+     12.0,
+     0.0
     ],
     "hipR": [
-     0,
-     -12,
-     0
+     0.0,
+     -12.0,
+     0.0
     ],
     "knL": [
-     -125,
-     0,
-     0
+     -125.0,
+     0.0,
+     0.0
     ],
     "knR": [
-     -125,
-     0,
-     0
+     -125.0,
+     0.0,
+     0.0
     ],
     "anL": [
-     -60,
-     0,
-     0
+     -75.0,
+     0.0,
+     0.0
     ],
     "anR": [
-     -60,
-     0,
-     0
+     -75.0,
+     0.0,
+     0.0
     ]
    }
   },
   {
    "seg": "assets/gen/anim/V11_kneeslide/h1/seg_kneeslide_hybrid.json",
-   "key": 16,
+   "key": 15.75,
    "set": {
     "pelvis": [
-     35,
+     35.0,
      -3.1,
      -5.2
     ],
     "spine": [
-     10,
+     10.0,
      0.0,
      10.5
     ],
     "hipL": [
-     0,
-     12,
-     0
+     0.0,
+     12.0,
+     0.0
     ],
     "hipR": [
-     0,
-     -12,
-     0
+     0.0,
+     -12.0,
+     0.0
     ],
     "knL": [
-     -125,
-     0,
-     0
+     -125.0,
+     0.0,
+     0.0
     ],
     "knR": [
-     -125,
-     0,
-     0
+     -125.0,
+     0.0,
+     0.0
     ],
     "anL": [
-     -60,
-     0,
-     0
+     -75.0,
+     0.0,
+     0.0
     ],
     "anR": [
-     -60,
-     0,
-     0
+     -75.0,
+     0.0,
+     0.0
     ]
    }
   },
   {
    "seg": "assets/gen/anim/V11_kneeslide/h1/seg_kneeslide_hybrid.json",
-   "key": 17,
+   "key": 17.0,
    "set": {
     "pelvis": [
-     35,
+     35.0,
      -3.6,
      -5.9
     ],
     "spine": [
-     10,
+     10.0,
      0.0,
      10.9
     ],
     "hipL": [
-     0,
-     12,
-     0
+     0.0,
+     12.0,
+     0.0
     ],
     "hipR": [
-     0,
-     -12,
-     0
+     0.0,
+     -12.0,
+     0.0
     ],
     "knL": [
-     -125,
-     0,
-     0
+     -125.0,
+     0.0,
+     0.0
     ],
     "knR": [
-     -125,
-     0,
-     0
+     -125.0,
+     0.0,
+     0.0
     ],
     "anL": [
-     -60,
-     0,
-     0
+     -75.0,
+     0.0,
+     0.0
     ],
     "anR": [
-     -60,
-     0,
-     0
+     -75.0,
+     0.0,
+     0.0
     ]
    }
   },
   {
    "seg": "assets/gen/anim/V11_kneeslide/h1/seg_kneeslide_hybrid.json",
-   "key": 18,
+   "key": 18.25,
    "set": {
     "pelvis": [
-     35,
+     35.0,
      -3.8,
      -6.0
     ],
     "spine": [
-     10,
+     10.0,
      0.0,
      10.5
     ],
     "hipL": [
-     0,
-     12,
-     0
-    ],
-    "hipR": [
-     0,
-     -12,
-     0
-    ],
-    "knL": [
-     -125,
-     0,
-     0
-    ],
-    "knR": [
-     -125,
-     0,
-     0
-    ],
-    "anL": [
-     -60,
-     0,
-     0
-    ],
-    "anR": [
-     -60,
-     0,
-     0
-    ]
-   }
-  },
-  {
-   "seg": "assets/gen/anim/V11_kneeslide/h1/seg_kneeslide_hybrid.json",
-   "key": 19,
-   "set": {
-    "pelvis": [
-     35,
-     -4.1,
-     -6.1
-    ],
-    "spine": [
-     10,
      0.0,
-     10.1
-    ],
-    "hipL": [
-     0,
-     12,
-     0
+     12.0,
+     0.0
     ],
     "hipR": [
-     0,
-     -12,
-     0
+     0.0,
+     -12.0,
+     0.0
     ],
     "knL": [
-     -125,
-     0,
-     0
+     -125.0,
+     0.0,
+     0.0
     ],
     "knR": [
-     -125,
-     0,
-     0
+     -125.0,
+     0.0,
+     0.0
     ],
     "anL": [
-     -60,
-     0,
-     0
+     -75.0,
+     0.0,
+     0.0
     ],
     "anR": [
-     -60,
-     0,
-     0
+     -75.0,
+     0.0,
+     0.0
     ]
    }
   },
   {
    "seg": "assets/gen/anim/V11_kneeslide/h1/seg_kneeslide_hybrid.json",
-   "key": 20,
+   "key": 19.5,
    "set": {
     "pelvis": [
-     35,
+     35.0,
      -4.2,
      -5.9
     ],
     "spine": [
-     10,
+     10.0,
      0.0,
      9.7
     ],
     "hipL": [
-     0,
-     12,
-     0
+     0.0,
+     12.0,
+     0.0
     ],
     "hipR": [
-     0,
-     -12,
-     0
+     0.0,
+     -12.0,
+     0.0
     ],
     "knL": [
-     -125,
-     0,
-     0
+     -125.0,
+     0.0,
+     0.0
     ],
     "knR": [
-     -125,
-     0,
-     0
+     -125.0,
+     0.0,
+     0.0
     ],
     "anL": [
-     -60,
-     0,
-     0
+     -75.0,
+     0.0,
+     0.0
     ],
     "anR": [
-     -60,
-     0,
-     0
+     -75.0,
+     0.0,
+     0.0
     ]
    }
   },
   {
    "seg": "assets/gen/anim/V11_kneeslide/h1/seg_kneeslide_hybrid.json",
-   "key": 21,
+   "key": 20.75,
    "set": {
     "pelvis": [
-     35,
+     35.0,
      -4.1,
      -5.6
     ],
     "spine": [
-     10,
+     10.0,
      0.0,
      9.3
     ],
     "hipL": [
-     0,
-     12,
-     0
+     0.0,
+     12.0,
+     0.0
     ],
     "hipR": [
-     0,
-     -12,
-     0
+     0.0,
+     -12.0,
+     0.0
     ],
     "knL": [
-     -125,
-     0,
-     0
+     -125.0,
+     0.0,
+     0.0
     ],
     "knR": [
-     -125,
-     0,
-     0
+     -125.0,
+     0.0,
+     0.0
     ],
     "anL": [
-     -60,
-     0,
-     0
+     -75.0,
+     0.0,
+     0.0
     ],
     "anR": [
-     -60,
-     0,
-     0
+     -75.0,
+     0.0,
+     0.0
     ]
    }
   },
   {
    "seg": "assets/gen/anim/V11_kneeslide/h1/seg_kneeslide_hybrid.json",
-   "key": 22,
+   "key": 22.0,
    "set": {
     "pelvis": [
-     35,
+     35.0,
      -4.1,
      -5.4
     ],
     "spine": [
-     10,
+     10.0,
      0.0,
      9.0
     ],
     "hipL": [
-     0,
-     12,
-     0
+     0.0,
+     12.0,
+     0.0
     ],
     "hipR": [
-     0,
-     -12,
-     0
+     0.0,
+     -12.0,
+     0.0
     ],
     "knL": [
-     -125,
-     0,
-     0
+     -125.0,
+     0.0,
+     0.0
     ],
     "knR": [
-     -125,
-     0,
-     0
+     -125.0,
+     0.0,
+     0.0
     ],
     "anL": [
-     -60,
-     0,
-     0
+     -75.0,
+     0.0,
+     0.0
     ],
     "anR": [
-     -60,
-     0,
-     0
+     -75.0,
+     0.0,
+     0.0
     ]
    }
   },
@@ -702,32 +818,32 @@
     "hipL": [
      0.0,
      12.0,
-     0
+     0.0
     ],
     "hipR": [
      0.0,
      -12.0,
-     0
+     0.0
     ],
     "knL": [
      -116.2,
-     0,
-     0
+     0.0,
+     0.0
     ],
     "knR": [
      -116.2,
-     0,
-     0
+     0.0,
+     0.0
     ],
     "anL": [
-     -60,
-     0,
-     0
+     -75.0,
+     0.0,
+     0.0
     ],
     "anR": [
-     -60,
-     0,
-     0
+     -75.0,
+     0.0,
+     0.0
     ]
    }
   },
@@ -748,32 +864,32 @@
     "hipL": [
      0.0,
      12.0,
-     0
+     0.0
     ],
     "hipR": [
      0.0,
      -12.0,
-     0
+     0.0
     ],
     "knL": [
      -107.5,
-     0,
-     0
+     0.0,
+     0.0
     ],
     "knR": [
      -107.5,
-     0,
-     0
+     0.0,
+     0.0
     ],
     "anL": [
-     -60,
-     0,
-     0
+     -75.0,
+     0.0,
+     0.0
     ],
     "anR": [
-     -60,
-     0,
-     0
+     -75.0,
+     0.0,
+     0.0
     ]
    }
   },
@@ -794,32 +910,32 @@
     "hipL": [
      0.0,
      12.0,
-     0
+     0.0
     ],
     "hipR": [
      0.0,
      -12.0,
-     0
+     0.0
     ],
     "knL": [
      -98.8,
-     0,
-     0
+     0.0,
+     0.0
     ],
     "knR": [
      -98.8,
-     0,
-     0
+     0.0,
+     0.0
     ],
     "anL": [
-     -60,
-     0,
-     0
+     -75.0,
+     0.0,
+     0.0
     ],
     "anR": [
-     -60,
-     0,
-     0
+     -75.0,
+     0.0,
+     0.0
     ]
    }
   },
@@ -828,44 +944,44 @@
    "key": 26,
    "set": {
     "pelvis": [
-     0,
+     0.0,
      -2.9,
      -5.5
     ],
     "spine": [
-     0,
+     0.0,
      0.0,
      9.2
     ],
     "hipL": [
-     0,
-     12,
-     0
+     0.0,
+     12.0,
+     0.0
     ],
     "hipR": [
-     0,
-     -12,
-     0
+     0.0,
+     -12.0,
+     0.0
     ],
     "knL": [
-     -90,
-     0,
-     0
+     -90.0,
+     0.0,
+     0.0
     ],
     "knR": [
-     -90,
-     0,
-     0
+     -90.0,
+     0.0,
+     0.0
     ],
     "anL": [
-     -60,
-     0,
-     0
+     -75.0,
+     0.0,
+     0.0
     ],
     "anR": [
-     -60,
-     0,
-     0
+     -75.0,
+     0.0,
+     0.0
     ]
    }
   },
@@ -874,44 +990,44 @@
    "key": 27,
    "set": {
     "pelvis": [
-     0,
+     0.0,
      -2.2,
      -5.2
     ],
     "spine": [
-     0,
+     0.0,
      0.0,
      9.1
     ],
     "hipL": [
-     0,
-     12,
-     0
+     0.0,
+     12.0,
+     0.0
     ],
     "hipR": [
-     0,
-     -12,
-     0
+     0.0,
+     -12.0,
+     0.0
     ],
     "knL": [
-     -90,
-     0,
-     0
+     -90.0,
+     0.0,
+     0.0
     ],
     "knR": [
-     -90,
-     0,
-     0
+     -90.0,
+     0.0,
+     0.0
     ],
     "anL": [
-     -60,
-     0,
-     0
+     -75.0,
+     0.0,
+     0.0
     ],
     "anR": [
-     -60,
-     0,
-     0
+     -75.0,
+     0.0,
+     0.0
     ]
    }
   },
@@ -920,44 +1036,44 @@
    "key": 28,
    "set": {
     "pelvis": [
-     0,
+     0.0,
      -1.3,
      -4.6
     ],
     "spine": [
-     0,
+     0.0,
      0.0,
      8.8
     ],
     "hipL": [
-     0,
-     12,
-     0
+     0.0,
+     12.0,
+     0.0
     ],
     "hipR": [
-     0,
-     -12,
-     0
+     0.0,
+     -12.0,
+     0.0
     ],
     "knL": [
-     -90,
-     0,
-     0
+     -90.0,
+     0.0,
+     0.0
     ],
     "knR": [
-     -90,
-     0,
-     0
+     -90.0,
+     0.0,
+     0.0
     ],
     "anL": [
-     -60,
-     0,
-     0
+     -75.0,
+     0.0,
+     0.0
     ],
     "anR": [
-     -60,
-     0,
-     0
+     -75.0,
+     0.0,
+     0.0
     ]
    }
   },
@@ -966,53 +1082,69 @@
    "key": 29,
    "set": {
     "pelvis": [
-     0,
+     0.0,
      -0.4,
      -3.7
     ],
     "spine": [
-     0,
+     0.0,
      0.0,
      8.2
     ],
     "hipL": [
-     0,
-     12,
-     0
+     0.0,
+     12.0,
+     0.0
     ],
     "hipR": [
-     0,
-     -12,
-     0
+     0.0,
+     -12.0,
+     0.0
     ],
     "knL": [
-     -90,
-     0,
-     0
+     -90.0,
+     0.0,
+     0.0
     ],
     "knR": [
-     -90,
-     0,
-     0
+     -90.0,
+     0.0,
+     0.0
     ],
     "anL": [
-     -60,
-     0,
-     0
+     -75.0,
+     0.0,
+     0.0
     ],
     "anR": [
-     -60,
-     0,
-     0
+     -75.0,
+     0.0,
+     0.0
     ]
    }
   }
  ],
  "events": {
+  "drop": 11,
   "ground": [
-   9,
+   11,
    29
   ],
-  "drop": 9
+  "footDownL": [
+   [
+    0,
+    1
+   ],
+   [
+    8,
+    8
+   ]
+  ],
+  "footDownR": [
+   [
+    4,
+    5
+   ]
+  ]
  }
 }

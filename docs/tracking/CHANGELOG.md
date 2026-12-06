@@ -679,3 +679,83 @@
   - Critic-pack does not show line precision/F1.
   - `style-check --round` with an absolute path writes under `rounds/`.
   - Details in `docs/tracking/rounds/B1/B1.md`.
+
+## D/design-fixer — 2026-12-06
+- **No fal spend** ($0). All fixes are data and tooling. The ledger total is unchanged at $21.79.
+- Critic items 1–3 were already done: I7/I8c removed from ref/locked, and the hud.md marker anchor fixed. I checked that LOCKED.md "Removed", references.md and hud.md §2 / acceptance check 2 agree. ref/locked has no other changes.
+- Rig (D-DF1, D-DF3, D-DF4):
+  - New `data/anim/_rig.json` with the D-CD3 rest, armReach 0.8 and figureDepthScale 0.5.
+  - `tools/anim/rig.py`, `validate.mjs`, `sheet.py` and `rast13.py` now use it.
+  - validate.mjs gets a 13-px row-budget check and armReach-aware bone checks.
+  - Every clip was re-lifted with `tools/anim/clips.sh`. Before any change I checked that clips.sh reproduced the existing data byte-for-byte.
+- Locomotion (D-DF2): new `tools/anim/locofix.py`, applied to run, jog and sprint, with the run fully symmetrized.
+  - **Lean:** −24/−27/−17° → −8.4/−9.2/−5.8°.
+  - **Bounce:** the run's pelvis range is now 4.52–5.12 (was 4.39–5.77).
+  - **footDown:** landing key only (+1 key).
+  - **Jog cycleLength_m:** 3.2 → 1.1 (stance-consistent).
+  - **Rows:** 12–13 in S/N/E for run, jog, sprint and celeb_run. rast13 run N IoU vs the ref is 0.62–0.76 (was 0.43–0.65).
+  - Images: `assets/gen/design-fixer/loco_13px_vs_ref{,_fullshear}.png`.
+- celeb_run: pelvis, legs and root are copied live from run.json (new splice `copy`).
+- shot: the legs are hand-keyed (`specs/gen/shot_spec.py`).
+  - k3 windup: kick hip −35, knee −110, foot behind and up.
+  - k5 contact: kick ankle (y 1.3, z 1.35) beside the plant foot.
+  - Follow-through: hip +62/+72, trunk +6/+8.
+  - Plant leg solved by IK with the boot flat.
+- pass: 10 → 7 keys, windup k0, contact k2 = 0.17 s.
+- gk_catch: ready-stance legs (hips 25–30, knees −35..−42, pelvis −10..−12, no yaw). Arms solved so the gloves sit at x ±0.86–1.17, 1.7–2.3 rp apart, in front of the chest.
+- throwin: symmetric arms, hands ±1.0–1.25 rp apart, release moved to k4 (hands in front of and above the forehead). The windup hands are at z ≈ 10.6, behind the head.
+- celeb_kneeslide:
+  - k0–8 run-in from run.json with alternating contacts.
+  - k9–10 transition keys replace the cut; the shR jump is gone. The largest step left is 96° on shL at k17→18, which is the video's own arm raise.
+  - Drop at k11.
+  - Kneel with ankles −75: shins and knees on the ground, toes back.
+- Verified: `node tools/anim/validate.mjs --all` passes 16/16 clips with 0 errors. I looked at the contact sheets for run, shot, gk_catch, throwin and kneeslide, and at the rast13 13-px sheet.
+- Docs: docs/design/character.md §8, data/anim/README.md, tools/anim/README.md, DECISIONS D-DF1..D-DF6.
+- Open issues:
+  - (1) `data/tuning/anim.json` must adopt `_rig.json`: rest_rp, armReach, plus `locomotion.cycleJog_m` 1.1 and `keys.jog`. The animator must also apply armReach and figureDepthScale; that is src, outside my area.
+  - (2) Foot-plant IK must only run below about 2.4 m/s, because run and sprint skate at the tuned cycle lengths.
+  - (3) Rig limit: hands and a held ball cannot clear the 12.8-rp head top, so the throw-in windup ball is hidden behind the head in S. A held-ball draw-priority rule is proposed.
+  - (4) Shot contact knee is −68° rather than −30°, a consequence of the boot and ball geometry (D-DF6).
+  - (5) jog bounce is 0.62 rp (warning). gk_throw and header have keys at 13.5–13.6 px, inside the tolerance.
+
+## D/design-lead — 2026-12-06
+- **New `docs/design/DESIGN.md`:** the locked design document. It covers:
+  - the locked-reference index (what each file specifies and what not to use it for)
+  - the style amendments
+  - the character and rig summary (the `data/anim/_rig.json` rig wins over SYNTHESIS §4.6)
+  - the kit rules
+  - the 16-clip table with keys, durations, events and an A/B/C quality grade
+  - the S4b runtime rules
+  - a pointer to the HUD spec
+  - 10 open issues with owners
+  - the changes vs SYNTHESIS and which wins
+  - spend
+- **Clip events (D-DL2):**
+  - `data/anim/slide.json`: ground [3,8]. Made by re-lifting with `tools/anim/clips.sh` event frame 14.
+  - `data/anim/fall.json`: ground [2,6], via `tools/anim/specs/fall.json`.
+  - The joint frames are byte-identical; `data/anim/README.md` is updated.
+- **HUD (D-DL3):**
+  - `docs/design/hud.md`: holder box width and priority, radar scale, arrow clamp box, room-code rule, glyph use.
+  - `docs/design/font5x7.txt` gains × … ❚ ✓ (63 glyphs); the preview is regenerated.
+  - New generator `docs/design/gen/hud_mock.py`. It reproduces the old mock with 0 differing pixels. It then rebuilt
+    `hud_mock.png`/`_x3` and `ref/locked/hud_mock.png` with the invented `9 VIDOVIC` in place of the real surname
+    KOVAC. `references.md` is reworded.
+- **`ref/locked/LOCKED.md`:**
+  - the hud_mock line is updated
+  - a precedence section says hud.md overrides I8a/b/d, I1 is for density only, and I6 is shape-only
+- **`docs/design/character.md` §6:** the refscene keeper exception (D-DL4).
+- **Verified:**
+  - `node tools/anim/validate.mjs --all` gives 16/16 ok, 0 errors.
+  - `hud_mock.py --check` gives a 0-pixel diff with the old name.
+  - I looked at the new mock, the font preview, the ref, the ref object sheet, `loco_13px_vs_ref.png` and I4.
+  - fal spend $0; the ledger total is $21.79 of $30.
+- **Open issues:**
+  - `data/tuning/anim.json` still holds the old rig. It needs rest_rp, armReach, figureDepthScale, cycleJog_m 1.1 and
+    the IK speed gate.
+  - The front/back legs merge into a 4-px block (rig radii, 6.1 fitter).
+  - The held-ball-over-head render rule is not built.
+  - Clips not yet fixed: idle head snap, header end snap, dive flight and hands, gk_shuffle re-key, celeb_run arm
+    symmetry.
+  - Kit checks need a 1× render.
+  - The top goal, corner flag and night mode have no pixel mock.
+  - The hud_mock generator could move to tools/qa.

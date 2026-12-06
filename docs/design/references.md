@@ -145,11 +145,11 @@ copied from a game. Our real font is `docs/design/font5x7.txt` (hand-designed in
   rectangle; the team name under each panel; a grey control hint line. The outer light-grey border is off-palette;
   ignore it.
 - **I8c in-game HUD** (nb2_1 chosen for its smaller markers; both variants show P1 both on screen *and* off screen,
-  which was an error in my prompt). Teaches: a top-left holder box "9 KOVAC" (a dark box), a top-right clock "37'",
+  which was an error in my prompt). Teaches: a top-left holder box with a number and surname (a dark box; the AI wrote the surname of real footballers, so the mock now uses the invented `9 VIDOVIC` from data/teams.json), a top-right clock "37'",
   a small yellow ▼ above P1, a blue ▼ above P2, and an edge arrow for an off-screen player. The final, pixel-exact
   design is in `hud.md` §2 and `docs/design/hud_mock.png` (built in code over the ref).
 - **I8d GOAL! + font** (nb2_0 chosen; nb2_1 drops the apostrophe). Teaches: a full-width dark-green (7) band across
-  rows ≈ 96–152, a big "GOAL!" (white, red outline, black shadow) and a subline "1 - 0 KOVAC 37'". The font strip at
+  rows ≈ 96–152, a big "GOAL!" (white, red outline, black shadow) and a subline "1 - 0 <NAME> 37'" (the AI used a real footballer surname; use team-file names only). The font strip at
   the bottom has glitches (M/N swapped), so **do not copy** its glyphs.
 
 Reliability: **layout and hierarchy only**. Sizes, glyphs and colours come from `hud.md`.

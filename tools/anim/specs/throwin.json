@@ -1,30 +1,77 @@
 {
  "name": "throwin",
  "take": "assets/gen/anim/V10_throwin/h2",
- "method": "sam3d+lift",
- "reviewer": "D/clips-keeper-setpiece self-review (contact sheet)",
- "note": "V10 throw-in, Hailuo-02 take h2 (profile, facing left), frames 7-52 posed every 3rd frame, lifted planar (seg_throwin.json) and spliced (10 keys = 0.83 s): k0-k1 ball raised (f7, f10), k2 WINDUP hold key (f16 + hand-added: elbows +50, shoulders +15, trunk arched back 12 deg so the ball sits behind the head; windupHold keeps this key while fire is held), k3-k4 arms coming over (f25, f25-28 mix), k5 RELEASE (f28: arms forward at head height), k6 slerp, k7-k9 follow-through (f46-52: arms forward, trunk folded). Skipped f31-f40, where the video lowers the ball to the waist and pushes it (no clean overhead release in two takes: s1 turned to the camera at the release, h2 dropped the ball). Both feet stay planted (law).",
+ "method": "manual",
+ "reviewer": "D/design-fixer self-review (contact sheet + validate)",
+ "note": "V10 throw-in, 10 keys = 0.83 s. Trunk, legs and head from the Hailuo-02 h2 SAM segment (planar, profile; seg keys 1,2,4,7,7.5,8, 8+14 averaged, 14-16, f31-40 ball drop skipped, both feet planted). D/design-fixer: pelvis/spine yaw and roll zeroed and BOTH ARMS RE-SOLVED (tools/anim/specs/gen/throwin_spec.py) so the hands hold one ball, symmetric at x = +-0.85 rp: k0 ball before the face, k1 lifting, k2 WINDUP (hold key) ball behind the head, k3 over the top, k4 RELEASE above/in front of the forehead, k5-k9 follow-through. Rig limit: with the head sphere r 2.4 and a 2.7-3.5 rp arm (armReach) the hands reach z ~11.3, so the windup ball sits behind the upper head, not clear above it (hidden by the head in the S facing).",
  "keys": [
   {
    "seg": "assets/gen/anim/V10_throwin/h2/seg_throwin.json",
-   "key": 1
+   "key": 1,
+   "set": {
+    "pelvis": [
+     2.7,
+     0,
+     0
+    ],
+    "spine": [
+     0.0,
+     0,
+     0
+    ],
+    "shL": [
+     126.0,
+     -50.0,
+     0
+    ],
+    "elL": [
+     36.0,
+     0,
+     0
+    ],
+    "shR": [
+     126.0,
+     50.0,
+     0
+    ],
+    "elR": [
+     36.0,
+     0,
+     0
+    ]
+   }
   },
   {
    "seg": "assets/gen/anim/V10_throwin/h2/seg_throwin.json",
    "key": 2,
-   "add": {
-    "spine": [
-     5,
+   "set": {
+    "pelvis": [
+     5.1,
      0,
+     0
+    ],
+    "spine": [
+     5.0,
+     0,
+     0
+    ],
+    "shL": [
+     182.5,
+     -40.5,
      0
     ],
     "elL": [
-     20,
+     0.0,
      0,
      0
     ],
+    "shR": [
+     182.5,
+     40.5,
+     0
+    ],
     "elR": [
-     20,
+     0.0,
      0,
      0
     ]
@@ -33,34 +80,34 @@
   {
    "seg": "assets/gen/anim/V10_throwin/h2/seg_throwin.json",
    "key": 4,
-   "add": {
-    "spine": [
-     12,
+   "set": {
+    "pelvis": [
+     7.4,
      0,
      0
     ],
-    "pelvis": [
-     4,
+    "spine": [
+     6.0,
      0,
      0
     ],
     "shL": [
-     15,
+     192.0,
+     -39.5,
+     0
+    ],
+    "elL": [
+     0.0,
      0,
      0
     ],
     "shR": [
-     15,
-     0,
-     0
-    ],
-    "elL": [
-     50,
-     0,
+     192.0,
+     39.5,
      0
     ],
     "elR": [
-     50,
+     0.0,
      0,
      0
     ]
@@ -69,19 +116,34 @@
   {
    "seg": "assets/gen/anim/V10_throwin/h2/seg_throwin.json",
    "key": 7,
-   "add": {
-    "spine": [
-     6,
+   "set": {
+    "pelvis": [
+     -1.0,
      0,
+     0
+    ],
+    "spine": [
+     6.0,
+     0,
+     0
+    ],
+    "shL": [
+     185.0,
+     -42.0,
      0
     ],
     "elL": [
-     25,
+     0.0,
      0,
      0
     ],
+    "shR": [
+     185.0,
+     42.0,
+     0
+    ],
     "elR": [
-     25,
+     0.0,
      0,
      0
     ]
@@ -89,34 +151,275 @@
   },
   {
    "seg": "assets/gen/anim/V10_throwin/h2/seg_throwin.json",
-   "key": 7.5
+   "key": 7.5,
+   "set": {
+    "pelvis": [
+     -4.8,
+     0,
+     0
+    ],
+    "spine": [
+     0.0,
+     0,
+     0
+    ],
+    "shL": [
+     151.0,
+     -43.5,
+     0
+    ],
+    "elL": [
+     8.5,
+     0,
+     0
+    ],
+    "shR": [
+     151.0,
+     43.5,
+     0
+    ],
+    "elR": [
+     8.5,
+     0,
+     0
+    ]
+   }
   },
   {
    "seg": "assets/gen/anim/V10_throwin/h2/seg_throwin.json",
-   "key": 8
-  },
-  {
-   "mix": [
-    5,
-    7
-   ],
-   "t": 0.5
+   "key": 8,
+   "set": {
+    "pelvis": [
+     -8.7,
+     0,
+     0
+    ],
+    "spine": [
+     0.0,
+     0,
+     0
+    ],
+    "shL": [
+     124.5,
+     -47.0,
+     0
+    ],
+    "elL": [
+     10.0,
+     0,
+     0
+    ],
+    "shR": [
+     124.5,
+     47.0,
+     0
+    ],
+    "elR": [
+     10.0,
+     0,
+     0
+    ]
+   }
   },
   {
    "seg": "assets/gen/anim/V10_throwin/h2/seg_throwin.json",
-   "key": 14
+   "key": 8,
+   "set": {
+    "pelvis": [
+     -19.0,
+     0,
+     0
+    ],
+    "spine": [
+     0.0,
+     0,
+     0
+    ],
+    "neck": [
+     8.0,
+     -2.4,
+     0.2
+    ],
+    "head": [
+     7.2,
+     -2.3,
+     -3.0
+    ],
+    "hipL": [
+     42.0,
+     0.2,
+     0.0
+    ],
+    "knL": [
+     -37.7,
+     0.0,
+     0.0
+    ],
+    "anL": [
+     9.7,
+     0.2,
+     -2.3
+    ],
+    "hipR": [
+     37.2,
+     -0.2,
+     0.0
+    ],
+    "knR": [
+     -23.5,
+     0.0,
+     0.0
+    ],
+    "anR": [
+     4.8,
+     -0.4,
+     -1.4
+    ],
+    "shL": [
+     126.0,
+     -50.0,
+     0
+    ],
+    "elL": [
+     6.0,
+     0,
+     0
+    ],
+    "shR": [
+     126.0,
+     50.0,
+     0
+    ],
+    "elR": [
+     6.0,
+     0,
+     0
+    ]
+   }
   },
   {
    "seg": "assets/gen/anim/V10_throwin/h2/seg_throwin.json",
-   "key": 15
+   "key": 14,
+   "set": {
+    "pelvis": [
+     -29.4,
+     0,
+     0
+    ],
+    "spine": [
+     0.0,
+     0,
+     0
+    ],
+    "shL": [
+     128.0,
+     -53.0,
+     0
+    ],
+    "elL": [
+     2.5,
+     0,
+     0
+    ],
+    "shR": [
+     128.0,
+     53.0,
+     0
+    ],
+    "elR": [
+     2.5,
+     0,
+     0
+    ]
+   }
   },
   {
    "seg": "assets/gen/anim/V10_throwin/h2/seg_throwin.json",
-   "key": 16
+   "key": 15,
+   "set": {
+    "pelvis": [
+     -28.4,
+     0,
+     0
+    ],
+    "spine": [
+     0.0,
+     0,
+     0
+    ],
+    "shL": [
+     128.0,
+     -53.0,
+     0
+    ],
+    "elL": [
+     0.5,
+     0,
+     0
+    ],
+    "shR": [
+     128.0,
+     53.0,
+     0
+    ],
+    "elR": [
+     0.5,
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "seg": "assets/gen/anim/V10_throwin/h2/seg_throwin.json",
+   "key": 16,
+   "set": {
+    "pelvis": [
+     -26.9,
+     0,
+     0
+    ],
+    "spine": [
+     0.0,
+     0,
+     0
+    ],
+    "shL": [
+     129.5,
+     -55.0,
+     0
+    ],
+    "elL": [
+     0.0,
+     0,
+     0
+    ],
+    "shR": [
+     129.5,
+     55.0,
+     0
+    ],
+    "elR": [
+     0.0,
+     0,
+     0
+    ]
+   }
   }
  ],
  "events": {
   "windup": 2,
-  "release": 5
+  "release": 4,
+  "footDownL": [
+   [
+    0,
+    9
+   ]
+  ],
+  "footDownR": [
+   [
+    0,
+    9
+   ]
+  ]
  }
 }

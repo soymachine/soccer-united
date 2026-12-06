@@ -13,9 +13,13 @@ spec = {
      {"seg": "<lifted segment json>", "key": 2.5},             # key of a lifted segment (fractional = slerp)
      {"rest": true},                                           # the rig rest pose
      {"mix": [i, j], "t": 0.4},                                # slerp between OUTPUT keys i and j (resolved after)
-     ... any entry may carry "add": {"joint": [rx, ry, rz]}    # hand-keyed local Euler offsets (deg, added)
+     ... any entry may carry "copy": {"clip": "data/anim/run.json", "key": 3, "joints": ["pelvis", "hipL", ...],
+                                       "root": true}           # joints (and root, kept as is: no re-grounding) copied
+                                                               # from another clip key, applied before add/set
+                              "add": {"joint": [rx, ry, rz]}    # hand-keyed local Euler offsets (deg, added)
                               "set": {"joint": [rx, ry, rz]}   # hand-keyed absolute local Euler
                               "lift_rp": 1.5                   # extra root height (flight), rp
+                              "root_xy": [0, 0]                 # override the segment's root dx/dy (rp)
   ],
   "events": {"contact": {"frame": 3, "foot": "R"}, "apex": 3, "ground": [3, 6], ...},
   "footDown": "auto"                                           # boots within 0.35 rp of the ground count as planted
@@ -83,14 +87,20 @@ rest_low = min(REST[12][2], REST[15][2]) - rg['bootRadius_rp']
 frames, fdown, dbg = [], {'L': [], 'R': []}, []
 for i, e in enumerate(S['keys']):
     p = out[i]; rot = np.array(p['rot'], float)
+    cp = e.get('copy')
+    if cp:
+        src = json.load(open(os.path.join(rig.ROOT, cp['clip'])))['frames'][int(cp['key'])]
+        for jn in cp.get('joints', rig.JOINTS): rot[J[jn]] = np.array(src['rot'][J[jn]], float)
     for jn, v in e.get('add', {}).items(): rot[J[jn]] += np.array(v, float)
     for jn, v in e.get('set', {}).items(): rot[J[jn]] = np.array(v, float)
     P, toes, _ = rig.fk(rot, [0, 0, 0], REST)
     boots = {s: min(P[J['an' + s]][2], toes[s][2]) - rg['bootRadius_rp'] for s in 'LR'}
     low = min([boots['L'], boots['R']] + [P[j][2] - r for j, r in RAD.items()])
     dz = rest_low - low + float(e.get('lift_rp', 0))
+    if cp and cp.get('root'): dz = float(src['root'][2])
     for s in 'LR': fdown[s].append(boots[s] + dz - rest_low < 0.35)
-    root = [round(float(p['root'][0]), 3), round(float(p['root'][1]), 3), round(dz, 3)]
+    rxy = e.get('root_xy', p['root'][:2])
+    root = [round(float(rxy[0]), 3), round(float(rxy[1]), 3), round(dz, 3)]
     frames.append({'root': root, 'rot': [[round(float(v), 1) for v in r] for r in rot]})
     dbg.append(p['dbg'])
 # unwrap Euler per joint

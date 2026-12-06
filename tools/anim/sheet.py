@@ -21,7 +21,8 @@ a = ap.parse_args()
 C = json.load(open(a.json)); name = C['name']
 L = json.load(open(os.path.join(a.clip, f'lift_{name}.json')))
 kpn = json.load(open(os.path.join(a.clip, 'kp.json')))['names']; N = {n: i for i, n in enumerate(kpn)}
-REST, TUN = rig.load_rest()
+REST, TUN = rig.load_rest()   # data/anim/_rig.json rest (D-CD3) when present
+_ov = os.path.join(rig.ROOT, 'data', 'anim', '_rig.json'); DK = json.load(open(_ov)).get('figureDepthScale', 1.0) if os.path.exists(_ov) else 1.0
 cell = a.cell; keys = C['frames']; K = len(keys)
 cols = min(K, 12); blocks = (K + cols - 1) // cols
 ROWS = 6
@@ -85,7 +86,7 @@ for k, f in enumerate(keys):
     else:
         world = lambda p: np.array([p[1], -p[0], p[2]]) * m
     pix = np.zeros((26, 20), bool)
-    def px(p): w = world(p); return (10 + SX * w[0], 23 + SY * w[1] - SZ * w[2])
+    def px(p): w = world(p); return (10 + SX * w[0], 23 + SY * DK * w[1] - SZ * w[2])   # DK: figureDepthScale (D-DF3)
     def stamp(p0, p1, r):
         a0, a1 = np.array(px(p0)), np.array(px(p1))
         for t in np.linspace(0, 1, 12):

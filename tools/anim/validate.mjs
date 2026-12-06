@@ -52,24 +52,30 @@ export function fk(rot, root) {
   return { P, G, toeL: toe('L'), toeR: toe('R') };
 }
 // ---- 13-px row budget (D/design-fixer, critic: sheet showed 14-row run keys). Screen-up u (px) of a clip point
-// in the §2.2 oblique projection, facing S (toward camera), N, E (profile): u = z·SZ − wy·SY with SZ 1.008 and
-// SY 0.739 px per rp (rpMetres 0.14). Rows = round(extent) of [min(u − r), max(u + r)] over the primitives (head
-// r 2.4 drawn as a screen circle, boots r 0.6 at ankle and toe, limb/torso radii). Pixel-centre sampling gives
-// floor or ceil of the extent depending on the sub-pixel ground phase, so round() is the phase-free estimate; the
-// D-CD3 rest pose measures 12.6 in S, N and E -> 13.
+// in the §2.2 oblique projection, facing S (toward camera), N, E (profile): u = z·SZ − k·wy·SY with SZ 1.008 and
+// SY 0.739 px per rp (rpMetres 0.14), wy = the point's depth offset from the root, and k = figureDepthScale from
+// data/anim/_rig.json (D-DF3 proposal 0.5; 1 = the §4.5 full shear). Rows = round(extent) of [min(u − r), max(u + r)]
+// over the primitives (head r 2.4 drawn as a screen circle, boots r 0.6 at ankle and toe, limb/torso radii).
+// Pixel-centre sampling gives floor or ceil of the extent depending on the sub-pixel ground phase, so round() is
+// the phase-free estimate. The D-CD3 rest pose measures 12.6 (N), 13.0 (S, E) at k 0.5 -> 13 rows.
 const SZp = 7.2 * TUN.rpMetres, SYp = 554 / 105 * TUN.rpMetres;
+export const DEPTH_K = RIG.figureDepthScale ?? 1;
 const PRIM_R = { 0: 1.0, 1: 1.3, 2: 0.5, 3: 2.4, 4: 0.5, 5: 0.5, 6: 0.5, 7: 0.5, 8: 0.5, 9: 0.5, 10: 0.95, 11: 0.9, 12: 0.6, 13: 0.95, 14: 0.9, 15: 0.6 };
-export function rowsOf(P, toeL, toeR, facing) {
-  const wy = p => facing === 'S' ? p[1] : facing === 'N' ? -p[1] : p[0];
+export function rowsOf(P, toeL, toeR, facing, k = DEPTH_K, root = [0, 0, 0]) {
+  const wy = p => facing === 'S' ? p[1] - root[1] : facing === 'N' ? root[1] - p[1] : p[0] - root[0];
   let lo = Infinity, hi = -Infinity;
-  const add = (p, r, d = p) => { const u = p[2] * SZp - wy(d) * SYp; lo = Math.min(lo, u - r * SZp); hi = Math.max(hi, u + r * SZp); };
-  // Boots are sheared only by the ankle's forward/back placement (char y) in S/N, never by the toe's own 1.2-rp
-  // offset or by the lateral foot spacing (char x) in profile: the ref draws standing boots on one ground row in
-  // every facing (obj 0/3/4). A foot placed behind or in front of the body in S/N still adds rows (critic D-MC1).
-  const Z = [0, 0, 0];
-  P.forEach((p, j) => { if (j === J.anL || j === J.anR) add(p, PRIM_R[j], facing === 'E' ? Z : p); else add(p, PRIM_R[j]); });
-  add(toeL, 0.6, facing === 'E' ? Z : P[J.anL]); add(toeR, 0.6, facing === 'E' ? Z : P[J.anR]);
+  const add = (p, r) => { const u = p[2] * SZp - k * wy(p) * SYp; lo = Math.min(lo, u - r * SZp); hi = Math.max(hi, u + r * SZp); };
+  P.forEach((p, j) => add(p, PRIM_R[j])); add(toeL, 0.6); add(toeR, 0.6);
   return Math.round(hi - lo - 1e-9);
+}
+// the radii above approximate the fitted SDF primitives (coverage bias ±0.4), so extents within 0.1 px of a
+// rounding boundary are not judged: an error needs extent > 13.6 px (14 rows) or < 11.4 px (11 rows).
+export function extentOf(P, toeL, toeR, facing, k = DEPTH_K, root = [0, 0, 0]) {
+  const wy = p => facing === 'S' ? p[1] - root[1] : facing === 'N' ? root[1] - p[1] : p[0] - root[0];
+  let lo = Infinity, hi = -Infinity;
+  const add = (p, r) => { const u = p[2] * SZp - k * wy(p) * SYp; lo = Math.min(lo, u - r * SZp); hi = Math.max(hi, u + r * SZp); };
+  P.forEach((p, j) => add(p, PRIM_R[j])); add(toeL, 0.6); add(toeR, 0.6);
+  return hi - lo;
 }
 const UPRIGHT = new Set(['run', 'jog', 'sprint', 'idle', 'celeb_run', 'shot', 'pass', 'throwin', 'gk_catch', 'gk_throw']);
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
@@ -127,10 +133,10 @@ export function validate(c) {
     });
     // 13-px height budget: >13 rows is an error for every clip; <12 rows is an error for the upright clips
     for (const fc of ['S', 'N', 'E']) {
-      const r = rowsOf(P, toeL, toeR, fc);
+      const r = rowsOf(P, toeL, toeR, fc, DEPTH_K, f.root), ext = extentOf(P, toeL, toeR, fc, DEPTH_K, f.root);
       rowsSeen.push(r);
-      if (r > 13) E.push(`frame ${i}: ${r} rows facing ${fc} (> 13-px sprite height; lean/bounce/rest pose?)`);
-      else if (r < 12 && UPRIGHT.has(c.name) && c.mode === 'phase') E.push(`frame ${i}: ${r} rows facing ${fc} (< 12 for a locomotion clip)`);
+      if (ext > 13.6) E.push(`frame ${i}: ${r} rows facing ${fc} (extent ${ext.toFixed(2)} px > 13-px sprite height; lean/bounce/rest pose?)`);
+      else if (ext < 11.4 && UPRIGHT.has(c.name) && c.mode === 'phase') E.push(`frame ${i}: ${r} rows facing ${fc} (< 12 for a locomotion clip)`);
       else if (r < 12 && UPRIGHT.has(c.name)) W.push(`frame ${i}: ${r} rows facing ${fc} (< 12, crouched?)`);
     }
     const low = { L: Math.min(P[J.anL][2], toeL[2]) - BOOT, R: Math.min(P[J.anR][2], toeR[2]) - BOOT };

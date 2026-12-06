@@ -318,3 +318,26 @@ Open `tools/anim/annotate.html` (it works from `file://`) and select `<take>/fra
 - Raw data lives in `assets/gen/anim/<CLIP>/`: `<take>.mp4`, `<take>.json` (the fal record), `takes.jsonl` (every
   prompt) and the `<take>/` work folder.
 - `assets/gen/anim/_probe/` holds the DWPose and SAM probe images used to choose the pose model.
+
+## Design-fixer pass (D/design-fixer)
+
+- **Rig:** `data/anim/_rig.json` overrides the rest pose of `data/tuning/anim.json`: D-CD3, head top 12.8. It also
+  adds `armReach` (the forearm grows by up to 0.8 rp when it points up) and `figureDepthScale` 0.5, which validate,
+  rast13 and sheet use for their row counts. See docs/design/character.md §8.
+- **`locofix.py`** runs after the lift of run/jog/sprint (`loco` in clips.sh). It symmetrizes the cycle, scales the
+  trunk lean by 0.35 while the legs and head keep their world orientation, re-grounds the stance keys, clamps the
+  bounce to 0.6 rp and keeps the pelvis at or above 4.5. It sets footDown to the landing key only (+1). With
+  `--cycle-m auto` it uses the stance-consistent cycle length. A report goes to `<take>/locofix_<clip>.json`.
+- **`validate.mjs`** adds:
+  - a row budget per key in S/N/E: an extent above 13.6 px is an error, and below 11.4 px is an error for
+    locomotion clips;
+  - armReach-aware bone checks;
+  - `--all` skips files whose names start with `_`.
+- **`splice.py`** adds:
+  - `copy: {clip, key, joints, root}`, which takes joints (and root dz) live from another clip;
+  - `root_xy`, which overrides the segment's root dx/dy.
+- **`specs/gen/*.py`** generate the hand-keyed specs (`clips.sh` runs them before splice):
+  - `shot_spec.py`: windup/contact legs, with the plant leg solved by sagittal IK;
+  - `gk_catch_spec.py`: ready stance and gloves on the ball;
+  - `throwin_spec.py`: symmetric hands from `armsolve.py`, release at k4;
+  - `kneeslide_spec.py`: run.json run-in, transition keys, kneel with shins flat and plantar-flexed feet.

@@ -6,7 +6,9 @@ from PIL import Image
 J=rig.J
 PAL={'.':(112,144,0),'#':(0,0,0),'W':(240,240,240),'s':(240,112,16),'h':(160,64,0),'k':(112,32,16),'g':(144,144,144),'R':(240,0,0),'d':(0,48,0),' ':(112,144,0)}
 SXr=481/68*0.14; SYr=554/105*0.14; SZr=7.2*0.14
-REST_TUN,_=rig.load_rest()
+REST_TUN,_=rig.load_rest()   # data/anim/_rig.json (D-CD3) when present
+_ov=os.path.join(rig.ROOT,'data','anim','_rig.json'); DK=json.load(open(_ov)).get('figureDepthScale',1.0) if os.path.exists(_ov) else 1.0
+if os.environ.get('DK'): DK=float(os.environ['DK'])   # DK=1 reproduces the full §4.5 shear
 PROP={'pelvis':(0,5.0),'spine':(0,7.2),'neck':(0,8.2),'head':(0,10.4),'shL':(-3,7.9),'elL':(-3.3,6.4),'haL':(-3.4,5.2),'shR':(3,7.9),'elR':(3.3,6.4),'haR':(3.4,5.2),'hipL':(-1,4.4),'knL':(-1,2.4),'anL':(-1,0.9),'hipR':(1,4.4),'knR':(1,2.4),'anR':(1,0.9)}
 REST_PROP=np.array([[PROP[n][0],0,PROP[n][1]] for n in rig.JOINTS],float)
 def capsule_pts(a,b,r,step=0.12):
@@ -43,6 +45,7 @@ def render(fr,rest,facing='S',kit=('W','#','W'),hair='#',ss=6,face=True):
   prio={'head':5}
   # projection
   def proj(p):
+    p=p.copy(); p[:,0 if facing in ('E','W') else 1]*=DK   # figureDepthScale on the screen-depth axis only (D-DF3)
     if facing=='S': wx,wy=-p[:,0],p[:,1]
     elif facing=='N': wx,wy=p[:,0],-p[:,1]
     elif facing=='E': wx,wy=p[:,1],p[:,0]   # facing screen-right

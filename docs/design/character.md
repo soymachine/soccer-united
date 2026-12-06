@@ -156,6 +156,9 @@ Ref facts: black hair is **index 3** (#000000, flat). Ginger/brown hair reuses t
   hands (obj 13: `s`/`h`), so gloves are a design addition. Keep them 1 px if the fitter loses the hand read.
 - Shirt colour from the `gkCandidates` search. The ref keeper wears index 7 (the shadow colour). Apply the
   readability guard so a green keeper does not vanish into his own shadow.
+- **Refscene exception (D-DL4):** the ref-scene keeper (obj 13) uses shirt = index 7, glove colour = skin (bare hands,
+  1-px hand point) and the readability guard **off**, so the fixture stays pixel-exact. I6 governs the keeper's
+  shape only (sleeves, glove blob), never its colours in the refscene.
 - The ready pose (I6v) is the keeper idle: knees bent (pelvis −0.8 rp, so 12 rows), hands up at z ≈ 6–7 in front of the
   torso. The ref obj 13 is 13 rows with the hands at r6/r7 at the sides.
 - Hair in I6 is ginger to match the ref keeper (skin-ramp hair).
@@ -171,3 +174,32 @@ Ref facts: black hair is **index 3** (#000000, flat). Ginger/brown hair reuses t
 | I5_turn_a, I5_turn_b | nano-banana-pro/edit ×2 | 0.30 | rejected (not 13-px, broken) |
 | I5_run8_hires | nano-banana-pro/edit | 0.15 | used as data, not locked (wrong facing order, blurred feet) |
 | **total** | | **1.50** | of a $3 budget |
+
+## 8. Rig the clips are authored against (D/design-fixer, 2026-12-06)
+
+`data/anim/_rig.json` is the rig every clip in `data/anim/` is now lifted, spliced and validated against. The
+`tools/anim/` scripts (`rig.py`, `validate.mjs`, `sheet.py`, `rast13.py`) read it in place of
+`data/tuning/anim.json` rig.rest_rp. **It must be adopted by the owner of `data/tuning/anim.json` and the engine
+animator** (open issue). After that the file can go.
+
+| Item | Value | Why |
+|---|---|---|
+| rest_rp | the §2 "Proposed rest" column (D-CD3): head 10.4, top 12.8 | The old 13.2-rp top gave 14-row keys in the run contact sheet |
+| armReach.extra_rp | 0.8: the forearm length is `1.2 + 0.8·max(0, dir.z)` after FK | Raised arms reach z ≈ 11.4, the top head row, instead of 10.6. Hanging and horizontal arms keep the ref's hand rows r6/r7 (D-DF4) |
+| figureDepthScale | 0.5: each joint's depth offset from the snapped root is projected with `SY·0.5` | With the full shear the run measures 14–15 rows in N, and the trailing foot sits 1.5 px under the planted one. The ref draws front/back strides in 12–13 rows (D-DF3) |
+
+**Rig limit, not fixable with these proportions:** the head sphere (r 2.4, top 12.8) is taller than any reach of a
+2.7–3.5 rp arm. Hands and a held ball therefore never clear the head. The throw-in windup puts the ball behind the
+upper head, which the head hides in the S facing. Raised celebration arms show as skin columns beside the head up to
+rows 1–2. A renderer rule could fix the ball: draw a held ball above the head priority during the throw-in windup.
+That rule is proposed, not specified.
+
+**Row budget check:** `node tools/anim/validate.mjs` now measures every key in the S, N and E facings using the
+oblique projection, figureDepthScale and the primitive radii. The tolerance is ±0.1 px around rounding.
+- An extent above 13.6 px (14 rows) is an error for every clip.
+- An extent below 11.4 px is an error for the locomotion clips.
+
+After the fixes:
+- Locomotion and idle measure 12–13 rows, and celeb_run 12–13.
+- gk_throw and header have keys at 13.5–13.6 px.
+- `tools/anim/rast13.py ... tun` gives run S/N/E of 12–13 rows. N IoU against ref obj 0 is 0.62–0.76, up from 0.43–0.65; S IoU is 0.70–0.78. The output is `assets/gen/design-fixer/loco_13px_vs_ref.png`, and `_fullshear.png` shows k = 1 for comparison.

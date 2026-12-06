@@ -59,8 +59,16 @@ function ledgerEntries() {
   if (!fs.existsSync(LEDGER)) return [];
   return fs.readFileSync(LEDGER, 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l));
 }
+// One billable job = one request_id. Each job logs a 'submitted' and a 'completed'
+// row; count each request_id once (rows without one, e.g. failed submits, add est_usd 0).
 function spent() {
-  return ledgerEntries().filter(e => e.status !== 'refused').reduce((s, e) => s + (e.est_usd || 0), 0);
+  const seen = new Map();
+  for (const e of ledgerEntries()) {
+    if (e.status === 'refused') continue;
+    const k = e.request_id || `${e.ts}:${e.label}`;
+    seen.set(k, Math.max(seen.get(k) || 0, e.est_usd || 0));
+  }
+  let s = 0; for (const v of seen.values()) s += v; return s;
 }
 function appendLedger(e) {
   fs.mkdirSync(path.dirname(LEDGER), { recursive: true });
@@ -164,6 +172,6 @@ try {
   else if (cmd === 'run') await run(endpoint, o);
   else if (cmd === 'ledger') {
     const es = ledgerEntries();
-    console.log(JSON.stringify({ runs: es.filter(e => e.status === 'completed').length, spent_est_usd: +spent().toFixed(3), budget_usd: BUDGET }, null, 2));
+    console.log(JSON.stringify({ runs: new Set(es.filter(e => e.request_id).map(e => e.request_id)).size, spent_est_usd: +spent().toFixed(3), budget_usd: BUDGET }, null, 2));
   } else { console.error('usage: fal.mjs info|run|ledger ...'); process.exit(2); }
 } catch (e) { console.error('fal.mjs error:', e.message); process.exit(1); }

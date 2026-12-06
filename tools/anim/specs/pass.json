@@ -2,24 +2,9 @@
  "name": "pass",
  "take": "assets/gen/anim/V5_pass/h2",
  "method": "sam3d+lift",
- "reviewer": "D/clips-outfield self-review (contact sheet)",
- "note": "V5_pass h2 (Hailuo-02) frames 25-34 lifted by SAM (planar, profile). A profile view cannot show the side-foot's hip external rotation, so hipR rz (toe out, up to -45 deg around the contact key 5) is hand-added; everything else is the video. footDown events set by hand (the low swing of the kicking foot passes within the auto threshold).",
+ "reviewer": "D/design-fixer self-review (contact sheet)",
+ "note": "V5_pass h2 (Hailuo-02) frames 25-34 lifted by SAM (planar, profile). A profile view cannot show the side-foot's hip external rotation, so hipR rz (toe out, up to -45 deg around the contact key 5) is hand-added; everything else is the video. footDown events set by hand (the low swing of the kicking foot passes within the auto threshold). D/design-fixer (critic: contact at 0.42 s delays a tap pass): trimmed to 7 keys = 0.58 s: k0 = seg key 2 (deepest backswing, WINDUP), k1 = seg key 3.5 (slerp), k2 = seg key 5 CONTACT (0.17 s after the clip start, so a tap pass starts the clip 2 keys before kickTick), k3-k6 = seg keys 6-9 follow-through. The 3-key approach (seg 0-1) is dropped: the run/jog blend covers it.",
  "keys": [
-  {
-   "seg": "assets/gen/anim/V5_pass/h2/seg_pass.json",
-   "key": 0
-  },
-  {
-   "seg": "assets/gen/anim/V5_pass/h2/seg_pass.json",
-   "key": 1,
-   "add": {
-    "hipR": [
-     0,
-     0,
-     -15
-    ]
-   }
-  },
   {
    "seg": "assets/gen/anim/V5_pass/h2/seg_pass.json",
    "key": 2,
@@ -27,29 +12,18 @@
     "hipR": [
      0,
      0,
-     -30
+     -35
     ]
    }
   },
   {
    "seg": "assets/gen/anim/V5_pass/h2/seg_pass.json",
-   "key": 3,
+   "key": 3.5,
    "add": {
     "hipR": [
      0,
      0,
-     -40
-    ]
-   }
-  },
-  {
-   "seg": "assets/gen/anim/V5_pass/h2/seg_pass.json",
-   "key": 4,
-   "add": {
-    "hipR": [
-     0,
-     0,
-     -45
+     -43
     ]
    }
   },
@@ -110,22 +84,17 @@
   }
  ],
  "events": {
+  "windup": 0,
   "contact": {
-   "frame": 5,
+   "frame": 2,
    "foot": "R"
   },
-  "footDownR": [
-   [
-    0,
-    1
-   ]
-  ],
   "footDownL": [
    [
     0,
-    9
+    6
    ]
   ],
-  "windup": 3
+  "footDownR": []
  }
 }

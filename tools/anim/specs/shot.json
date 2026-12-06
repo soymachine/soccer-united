@@ -1,0 +1,479 @@
+{
+ "name": "shot",
+ "take": "assets/gen/anim/V4_shot/s1",
+ "method": "manual",
+ "reviewer": "D/design-fixer self-review (contact sheet + validate)",
+ "note": "Instep shot, 9 keys = 0.75 s, kick foot L. Arms, spine, neck and head from the SAM lift of V4_shot/s1 f31-39 (seg_shot.json; the pelvis yaw is moved onto the spine). LEGS AND PELVIS HAND-KEYED (tools/anim/specs/gen/shot_spec.py): the video kicks with a backward hop and no backswing, and its contact foot was 3.1 rp up at shin height past the ball (critic D/motion-critic). k0 last stride, k1 plant stride, k2 plant, k3 WINDUP (kick hip -35, knee -110: the pose windupHold freezes), k4 swing, k5 CONTACT at the bottom of the swing, k6-k7 follow-through (hip +62..+72, trunk +6..+8), k8 recover. Plant leg R by sagittal IK, ankle on the ground. Root dx/dy 0 (the sim moves the player).",
+ "keys": [
+  {
+   "seg": "assets/gen/anim/V4_shot/s1/seg_shot.json",
+   "key": 0,
+   "root_xy": [
+    0,
+    0
+   ],
+   "set": {
+    "pelvis": [
+     -8,
+     0,
+     0
+    ],
+    "spine": [
+     0.0,
+     0.0,
+     15.4
+    ],
+    "hipL": [
+     27.8,
+     0,
+     0
+    ],
+    "knL": [
+     -55.5,
+     0,
+     0
+    ],
+    "anL": [
+     35.7,
+     0,
+     0
+    ],
+    "hipR": [
+     40,
+     0,
+     0
+    ],
+    "knR": [
+     -85,
+     0,
+     0
+    ],
+    "anR": [
+     40,
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "seg": "assets/gen/anim/V4_shot/s1/seg_shot.json",
+   "key": 1,
+   "root_xy": [
+    0,
+    0
+   ],
+   "set": {
+    "pelvis": [
+     -8,
+     0,
+     0
+    ],
+    "spine": [
+     0.0,
+     0.0,
+     21.5
+    ],
+    "hipL": [
+     -25,
+     0,
+     0
+    ],
+    "knL": [
+     -60,
+     0,
+     0
+    ],
+    "anL": [
+     -10,
+     0,
+     0
+    ],
+    "hipR": [
+     45,
+     0,
+     0
+    ],
+    "knR": [
+     -35,
+     0,
+     0
+    ],
+    "anR": [
+     15,
+     0,
+     0
+    ]
+   },
+   "lift_rp": 0.3
+  },
+  {
+   "seg": "assets/gen/anim/V4_shot/s1/seg_shot.json",
+   "key": 2,
+   "root_xy": [
+    0,
+    0
+   ],
+   "set": {
+    "pelvis": [
+     -5,
+     0,
+     0
+    ],
+    "spine": [
+     0.0,
+     0.0,
+     25.6
+    ],
+    "hipL": [
+     -28,
+     0,
+     0
+    ],
+    "knL": [
+     -100,
+     0,
+     0
+    ],
+    "anL": [
+     -25,
+     0,
+     0
+    ],
+    "hipR": [
+     45.9,
+     0,
+     0
+    ],
+    "knR": [
+     -33.6,
+     0,
+     0
+    ],
+    "anR": [
+     -7.3,
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "seg": "assets/gen/anim/V4_shot/s1/seg_shot.json",
+   "key": 3,
+   "root_xy": [
+    0,
+    0
+   ],
+   "set": {
+    "pelvis": [
+     -4,
+     0,
+     0
+    ],
+    "spine": [
+     0.0,
+     0.0,
+     26.5
+    ],
+    "hipL": [
+     -35,
+     0,
+     0
+    ],
+    "knL": [
+     -110,
+     0,
+     0
+    ],
+    "anL": [
+     -30,
+     0,
+     0
+    ],
+    "hipR": [
+     45.3,
+     0,
+     0
+    ],
+    "knR": [
+     -44.0,
+     0,
+     0
+    ],
+    "anR": [
+     2.7,
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "seg": "assets/gen/anim/V4_shot/s1/seg_shot.json",
+   "key": 4,
+   "root_xy": [
+    0,
+    0
+   ],
+   "set": {
+    "pelvis": [
+     -3,
+     0,
+     0
+    ],
+    "spine": [
+     0.0,
+     0.0,
+     25.8
+    ],
+    "hipL": [
+     0,
+     0,
+     0
+    ],
+    "knL": [
+     -95,
+     0,
+     0
+    ],
+    "anL": [
+     -30,
+     0,
+     0
+    ],
+    "hipR": [
+     41.8,
+     0,
+     0
+    ],
+    "knR": [
+     -44.7,
+     0,
+     0
+    ],
+    "anR": [
+     5.9,
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "seg": "assets/gen/anim/V4_shot/s1/seg_shot.json",
+   "key": 5,
+   "root_xy": [
+    0,
+    0
+   ],
+   "set": {
+    "pelvis": [
+     0,
+     0,
+     0
+    ],
+    "spine": [
+     0.0,
+     0.0,
+     22.3
+    ],
+    "hipL": [
+     55.3,
+     0,
+     0
+    ],
+    "knL": [
+     -68.5,
+     0,
+     0
+    ],
+    "anL": [
+     -6.8,
+     0,
+     0
+    ],
+    "hipR": [
+     38.8,
+     0,
+     0
+    ],
+    "knR": [
+     -44.7,
+     0,
+     0
+    ],
+    "anR": [
+     5.9,
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "seg": "assets/gen/anim/V4_shot/s1/seg_shot.json",
+   "key": 6,
+   "root_xy": [
+    0,
+    0
+   ],
+   "set": {
+    "pelvis": [
+     6,
+     0,
+     0
+    ],
+    "spine": [
+     0.0,
+     0.0,
+     17.5
+    ],
+    "hipL": [
+     62,
+     0,
+     0
+    ],
+    "knL": [
+     -22,
+     0,
+     0
+    ],
+    "anL": [
+     -30,
+     0,
+     0
+    ],
+    "hipR": [
+     20.0,
+     0,
+     0
+    ],
+    "knR": [
+     -40.5,
+     0,
+     0
+    ],
+    "anR": [
+     14.5,
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "seg": "assets/gen/anim/V4_shot/s1/seg_shot.json",
+   "key": 7,
+   "root_xy": [
+    0,
+    0
+   ],
+   "set": {
+    "pelvis": [
+     8,
+     0,
+     0
+    ],
+    "spine": [
+     0.0,
+     0.0,
+     15.0
+    ],
+    "hipL": [
+     72,
+     0,
+     0
+    ],
+    "knL": [
+     -35,
+     0,
+     0
+    ],
+    "anL": [
+     -20,
+     0,
+     0
+    ],
+    "hipR": [
+     11.2,
+     0,
+     0
+    ],
+    "knR": [
+     -39.0,
+     0,
+     0
+    ],
+    "anR": [
+     19.8,
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "seg": "assets/gen/anim/V4_shot/s1/seg_shot.json",
+   "key": 8,
+   "root_xy": [
+    0,
+    0
+   ],
+   "set": {
+    "pelvis": [
+     4,
+     0,
+     0
+    ],
+    "spine": [
+     0.0,
+     0.0,
+     14.8
+    ],
+    "hipL": [
+     40,
+     0,
+     0
+    ],
+    "knL": [
+     -70,
+     0,
+     0
+    ],
+    "anL": [
+     0,
+     0,
+     0
+    ],
+    "hipR": [
+     14.6,
+     0,
+     0
+    ],
+    "knR": [
+     -48.2,
+     0,
+     0
+    ],
+    "anR": [
+     29.5,
+     0,
+     0
+    ]
+   }
+  }
+ ],
+ "events": {
+  "windup": 3,
+  "contact": {
+   "frame": 5,
+   "foot": "L"
+  },
+  "footDownL": [
+   [
+    0,
+    0
+   ]
+  ],
+  "footDownR": [
+   [
+    2,
+    8
+   ]
+  ]
+ }
+}
