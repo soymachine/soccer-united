@@ -59,7 +59,7 @@
     "deflectSpread_deg": 15
   },
   "ball": {
-    "_doc": "§3.2 Ball / mechanics §4.2. rolling a = −(rollLinear·v + rollConst). drag a = −airDrag·|v|·v.",
+    "_doc": "§3.2 Ball / mechanics §4.2. rolling a = −(rollLinear·v + rollConst). drag a = −airDrag·|v|·v. curlAccel 18 (was 11): S5 tuned so a full shot (32, vz 4) with full side aftertouch bends 5.2 m over 25 m (target 5–6, D-S5-2). playerBody*: ball-vs-player capsule (S5).",
     "radius_m": 0.11,
     "gravity_mps2": 11,
     "airDrag": 0.010,
@@ -75,10 +75,12 @@
     "netAbsorb": 0.1,
     "playerRestitution": 0.3,
     "playerSpread_deg": 15,
+    "playerBodyRadius_m": 0.3,
+    "playerBodyHeight_m": 1.85,
     "spinDecayAir_s": 1.4,
     "spinDecayGround_s": 0.8,
     "groundSpinMul": 0.5,
-    "curlAccel_mps2": 11,
+    "curlAccel_mps2": 18,
     "curlRefSpeed_mps": 25
   },
   "kicks": {

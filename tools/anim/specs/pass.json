@@ -1,0 +1,131 @@
+{
+ "name": "pass",
+ "take": "assets/gen/anim/V5_pass/h2",
+ "method": "sam3d+lift",
+ "reviewer": "D/clips-outfield self-review (contact sheet)",
+ "note": "V5_pass h2 (Hailuo-02) frames 25-34 lifted by SAM (planar, profile). A profile view cannot show the side-foot's hip external rotation, so hipR rz (toe out, up to -45 deg around the contact key 5) is hand-added; everything else is the video. footDown events set by hand (the low swing of the kicking foot passes within the auto threshold).",
+ "keys": [
+  {
+   "seg": "assets/gen/anim/V5_pass/h2/seg_pass.json",
+   "key": 0
+  },
+  {
+   "seg": "assets/gen/anim/V5_pass/h2/seg_pass.json",
+   "key": 1,
+   "add": {
+    "hipR": [
+     0,
+     0,
+     -15
+    ]
+   }
+  },
+  {
+   "seg": "assets/gen/anim/V5_pass/h2/seg_pass.json",
+   "key": 2,
+   "add": {
+    "hipR": [
+     0,
+     0,
+     -30
+    ]
+   }
+  },
+  {
+   "seg": "assets/gen/anim/V5_pass/h2/seg_pass.json",
+   "key": 3,
+   "add": {
+    "hipR": [
+     0,
+     0,
+     -40
+    ]
+   }
+  },
+  {
+   "seg": "assets/gen/anim/V5_pass/h2/seg_pass.json",
+   "key": 4,
+   "add": {
+    "hipR": [
+     0,
+     0,
+     -45
+    ]
+   }
+  },
+  {
+   "seg": "assets/gen/anim/V5_pass/h2/seg_pass.json",
+   "key": 5,
+   "add": {
+    "hipR": [
+     0,
+     0,
+     -45
+    ]
+   }
+  },
+  {
+   "seg": "assets/gen/anim/V5_pass/h2/seg_pass.json",
+   "key": 6,
+   "add": {
+    "hipR": [
+     0,
+     0,
+     -40
+    ]
+   }
+  },
+  {
+   "seg": "assets/gen/anim/V5_pass/h2/seg_pass.json",
+   "key": 7,
+   "add": {
+    "hipR": [
+     0,
+     0,
+     -30
+    ]
+   }
+  },
+  {
+   "seg": "assets/gen/anim/V5_pass/h2/seg_pass.json",
+   "key": 8,
+   "add": {
+    "hipR": [
+     0,
+     0,
+     -20
+    ]
+   }
+  },
+  {
+   "seg": "assets/gen/anim/V5_pass/h2/seg_pass.json",
+   "key": 9,
+   "add": {
+    "hipR": [
+     0,
+     0,
+     -10
+    ]
+   }
+  }
+ ],
+ "events": {
+  "contact": {
+   "frame": 5,
+   "foot": "R"
+  },
+  "footDownR": [
+   [
+    0,
+    1
+   ]
+  ],
+  "footDownL": [
+   [
+    0,
+    9
+   ]
+  ],
+  "windup": 3
+ }
+}

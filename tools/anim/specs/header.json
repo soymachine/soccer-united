@@ -1,0 +1,213 @@
+{
+ "name": "header",
+ "take": "assets/gen/anim/V7_header/s2",
+ "method": "manual",
+ "reviewer": "D/clips-outfield self-review (contact sheet)",
+ "note": "Two header videos failed (V7 s1: pitch background + catches the ball; s2: hops forward, no head contact). Body = the s2 standing jump lifted by SAM (seg_header.json keys 1-10: crouch, take-off, flight, landing); the crouch (k0), the head/trunk snap at the apex (k2-k4), the two-footed landing (k6) and the settle are hand-keyed (the video lands on one foot). Airborne keys 1-5 = 5 frames ~ header.jumpTime_s 0.35 + 1 landing frame; apex lift 3.6 rp = 0.5 m (\u00a73.2 '+0.5 jump').",
+ "keys": [
+  {
+   "rest": true,
+   "set": {
+    "pelvis": [
+     -15,
+     0,
+     0
+    ],
+    "hipL": [
+     55,
+     0,
+     0
+    ],
+    "hipR": [
+     55,
+     0,
+     0
+    ],
+    "knL": [
+     -85,
+     0,
+     0
+    ],
+    "knR": [
+     -85,
+     0,
+     0
+    ],
+    "anL": [
+     30,
+     0,
+     0
+    ],
+    "anR": [
+     30,
+     0,
+     0
+    ],
+    "shL": [
+     -35,
+     0,
+     0
+    ],
+    "shR": [
+     -35,
+     0,
+     0
+    ],
+    "elL": [
+     30,
+     0,
+     0
+    ],
+    "elR": [
+     30,
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "seg": "assets/gen/anim/V7_header/s2/seg_header.json",
+   "key": 3,
+   "lift_rp": 0.75
+  },
+  {
+   "seg": "assets/gen/anim/V7_header/s2/seg_header.json",
+   "key": 4,
+   "lift_rp": 2.3,
+   "add": {
+    "spine": [
+     8,
+     0,
+     0
+    ],
+    "head": [
+     12,
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "seg": "assets/gen/anim/V7_header/s2/seg_header.json",
+   "key": 6,
+   "lift_rp": 3.6,
+   "add": {
+    "spine": [
+     -16,
+     0,
+     0
+    ],
+    "neck": [
+     -10,
+     0,
+     0
+    ],
+    "head": [
+     -22,
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "seg": "assets/gen/anim/V7_header/s2/seg_header.json",
+   "key": 8,
+   "lift_rp": 2.5,
+   "add": {
+    "spine": [
+     -10,
+     0,
+     0
+    ],
+    "head": [
+     -12,
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "seg": "assets/gen/anim/V7_header/s2/seg_header.json",
+   "key": 9,
+   "lift_rp": 1.0
+  },
+  {
+   "rest": true,
+   "set": {
+    "pelvis": [
+     -10,
+     0,
+     0
+    ],
+    "hipL": [
+     40,
+     0,
+     0
+    ],
+    "hipR": [
+     40,
+     0,
+     0
+    ],
+    "knL": [
+     -60,
+     0,
+     0
+    ],
+    "knR": [
+     -60,
+     0,
+     0
+    ],
+    "anL": [
+     20,
+     0,
+     0
+    ],
+    "anR": [
+     20,
+     0,
+     0
+    ],
+    "shL": [
+     10,
+     0,
+     0
+    ],
+    "shR": [
+     10,
+     0,
+     0
+    ],
+    "elL": [
+     30,
+     0,
+     0
+    ],
+    "elR": [
+     30,
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "mix": [
+    6,
+    8
+   ],
+   "t": 0.5
+  },
+  {
+   "rest": true
+  }
+ ],
+ "events": {
+  "apex": 3,
+  "headContact": 3,
+  "airborne": [
+   1,
+   5
+  ]
+ }
+}

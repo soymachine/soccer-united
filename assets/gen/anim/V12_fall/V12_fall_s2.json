@@ -1,0 +1,26 @@
+{
+  "endpoint": "fal-ai/bytedance/seedance/v1/pro/fast/image-to-video",
+  "label": "V12_fall_s2",
+  "request_id": "01a24c63-e405-70f2-a004-8530c4d0942f",
+  "input": {
+    "prompt": "The cartoon footballer jogs to the left in side profile; a defender's foot clips his ankles (not shown) and he trips: he stumbles forward, his body pitches forward and he falls face-down onto the ground, catching himself on his hands, slides a little and lies flat on his front for a moment. Then he pushes up with his hands, brings his knees under him, gets back up onto his feet and stands still facing left. No flips, no jumping. The camera tracks sideways at exactly the same speed as the character, so he stays centred in the frame the whole time. Orthographic-looking long lens, camera height at the hips, no zoom, no cuts. Full body always in frame including both feet. Plain flat light-grey studio background with no floor texture, no props, even soft lighting. Same character, same proportions and same plain kit as the first frame.",
+    "duration": "6",
+    "resolution": "480p",
+    "aspect_ratio": "16:9",
+    "camera_fixed": false,
+    "image_url": "<data-uri 137774b>"
+  },
+  "output": {
+    "video": {
+      "url": "https://v3b.fal.media/files/b/0ab55c45/cUg7uPrxtd3U78nvm_ESA_video.mp4",
+      "content_type": "video/mp4",
+      "file_name": "video.mp4",
+      "file_size": 1650480
+    },
+    "seed": 608601150
+  },
+  "files": [
+    "assets/gen/anim/V12_fall/V12_fall_s2.mp4"
+  ],
+  "seconds": 31.459
+}

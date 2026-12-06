@@ -14,7 +14,7 @@ SYNTHESIS §2, the ref and the spec win. Use them only for the facts that the "t
   model).
 - Quantized versions: `assets/gen/scene-refs/quant/<name>_q.png` (indexed, low-res), `_q_x4.png` (a preview) and
   `_q.json` (the conformity report).
-- Tool: `python3 tools/ref/quantize.py IN --out DIR [--grid auto|WxH] [--extra '#RRGGBB,..'] [--extra-teams ARG,..]`.
+- Tool: `python3 tools/ref/quantize_grid.py IN --out DIR [--grid auto|WxH] [--extra '#RRGGBB,..'] [--extra-teams ARG,..]`.
   - **Grid.** It finds the low-res pixel pitch per axis from the periodicity of the edges between palette indices (a
     Fourier comb, pitch 2–8 px, with a harmonic check) and also finds the grid phase.
   - **Palette mapping.** Each source pixel maps to the nearest palette colour in OKLab. The palette is the 11 ref
@@ -35,10 +35,10 @@ SYNTHESIS §2, the ref and the spec win. Use them only for the facts that the "t
 | I1 midfield | `raw/I1_nb_2.png` | 324×250 | 99.2 % | 0.74 | 0.25 | **chosen, locked** |
 | I2 top goal | `raw/I2_nb_1.png` | 321×250 | 97.9 % | 0.73 | 0.24 | chosen, **not locked** (goal geometry wrong) |
 | I3 corner/throw | `raw/I3_nb_1.png` | 322×250 | 99.1 % | 0.76 | 0.44 | chosen, **not locked** (flag/arc scale wrong) |
-| I7 kit sheet | `raw/I7r_nb_1.png` (+ `raw/I7_nb_1.png` detail) | 322×250 | 99.2 % | 0.76 | 0.40 | **locked** (patterns, readability; scale caveat) |
+| I7 kit sheet | `raw/I7r_nb_1.png` (+ `raw/I7_nb_1.png` detail) | 322×250 | 99.2 % | 0.76 | 0.40 | was locked; **removed** by D/design-critic (1.45x scale) |
 | I8a title | `raw/I8a_nb2_1.png` | 318×256 | 91.9 % (+4 extra) | 0.88 | — | **locked** (layout only) |
 | I8b team select | `raw/I8b_nb2_0.png` | 318×256 | 91.7 % | 0.98 | — | **locked** (layout only) |
-| I8c in-game HUD | `raw/I8c_nb2_1.png` | 318×256 | 96.9 % | 0.85 | 0.32 | **locked** (marker idea; superseded by `hud.md`) |
+| I8c in-game HUD | `raw/I8c_nb2_1.png` | 318×256 | 96.9 % | 0.85 | 0.32 | was locked; **removed** by D/design-critic (contradicts hud_mock) |
 | I8d GOAL + font | `raw/I8d_nb2_0.png` | 318×256 | 93.4 % | 0.88 | 0.57 | **locked** (banner layout only) |
 | I9 night | `raw/I9_nb_1.png` | 320×250 | 97.9 % (+4 extra) | 0.87 | 0.60 | rejected (kept as a negative example) |
 
@@ -109,7 +109,7 @@ Teaches:
 
 Reliability: **low**. Use it only for the pose and flag-material ideas.
 
-### I7: kit sheet (`ref/locked/I7_kits_{raw,q}.png`)
+### I7: kit sheet (`assets/gen/scene-refs/raw/I7r_nb_1.png`; removed from ref/locked by D/design-critic: figures are 18–19 rows, not 12–13)
 The first batch (`I7_nb_0/1`) drew 12 figures at **31 rows**, about 2.4× scale, and nb_1 added a "KIT SHEET" label.
 The retry **`I7r_nb_1`** drew 8 figures in one row at **18–19 rows × 11–12 px**, about 1.45× scale. It was chosen.
 `I7_nb_1` is kept as the larger-scale pattern detail.
@@ -133,7 +133,7 @@ Teaches:
 Reliability: **medium** for pattern legibility. **Low** for scale and anatomy: it is about 1.45× too big, so do not
 fit the rig to it.
 
-### I8: original UI (`ref/locked/I8{a,b,c,d}_*`)
+### I8: original UI (`ref/locked/I8{a,b,d}_*`; I8c removed from ref/locked by D/design-critic)
 Model: **nano-banana-2/edit** (1K), chosen for clean text rendering. All the text is the model's own blocky font, not
 copied from a game. Our real font is `docs/design/font5x7.txt` (hand-designed in this round).
 - **I8a title** (nb2_1 chosen; nb2_0 has centred menu items that look ragged when left-aligned). Teaches: a

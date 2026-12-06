@@ -1,0 +1,26 @@
+{
+  "endpoint": "fal-ai/bytedance/seedance/v1/pro/fast/image-to-video",
+  "label": "V13_shuffle_s1",
+  "request_id": "01a24c61-90ac-7580-928c-ca0783cfcd37",
+  "input": {
+    "prompt": "The goalkeeper stays in a low ready crouch with both gloves up in front of his chest, facing the camera, and side-shuffles: quick small sideways steps to the right of the screen, feet never crossing, then quick sideways steps back to the left, then he stops and sets with both feet planted, knees bent, weight on his toes. Locked-off static camera, orthographic-looking long lens, no zoom, no pan, no cuts. Full body always in frame including both feet. Plain flat light-grey studio background, no props, even soft lighting. Same character, same proportions and same plain kit as the first frame.",
+    "duration": "5",
+    "resolution": "480p",
+    "aspect_ratio": "16:9",
+    "camera_fixed": true,
+    "image_url": "<data-uri 1434682b>"
+  },
+  "output": {
+    "video": {
+      "url": "https://v3b.fal.media/files/b/0ab55c36/gwpUGLDl3XxPwI-LZEwdu_video.mp4",
+      "content_type": "video/mp4",
+      "file_name": "video.mp4",
+      "file_size": 1058494
+    },
+    "seed": 924689130
+  },
+  "files": [
+    "assets/gen/anim/V13_shuffle/V13_shuffle_s1.mp4"
+  ],
+  "seconds": 34.529
+}

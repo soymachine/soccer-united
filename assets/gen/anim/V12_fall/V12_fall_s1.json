@@ -1,0 +1,26 @@
+{
+  "endpoint": "fal-ai/bytedance/seedance/v1/pro/fast/image-to-video",
+  "label": "V12_fall_s1",
+  "request_id": "01a24c61-a189-74f1-af6c-aceec0e5cce3",
+  "input": {
+    "prompt": "The cartoon footballer, in side profile facing left, is tripped: he stumbles forward and falls flat onto the ground on his front, breaking the fall with his hands, lies on the ground for a moment, then pushes himself up with his hands, gets back up onto his feet and stands still facing left. Locked-off static camera, orthographic-looking long lens, no zoom, no pan, no cuts. Full body always in frame including both feet. Plain flat light-grey studio background, no props, even soft lighting. Same character, same proportions and same plain kit as the first frame.",
+    "duration": "6",
+    "resolution": "480p",
+    "aspect_ratio": "16:9",
+    "camera_fixed": true,
+    "image_url": "<data-uri 137774b>"
+  },
+  "output": {
+    "video": {
+      "url": "https://v3b.fal.media/files/b/0ab55c36/V4FNQ4BoqwwyZxC5dPBcG_video.mp4",
+      "content_type": "video/mp4",
+      "file_name": "video.mp4",
+      "file_size": 913897
+    },
+    "seed": 1758524475
+  },
+  "files": [
+    "assets/gen/anim/V12_fall/V12_fall_s1.mp4"
+  ],
+  "seconds": 28.412
+}

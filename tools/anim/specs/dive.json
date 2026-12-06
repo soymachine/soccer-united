@@ -1,0 +1,350 @@
+{
+ "name": "dive",
+ "take": "assets/gen/anim/V8_dive/k1",
+ "method": "sam3d+lift",
+ "reviewer": "D/clips-keeper-setpiece self-review (contact sheet)",
+ "note": "V8 keeper dive to HIS LEFT (screen right in the front view; R = mirror at load). Kling 2.1 take k1, frames 10-38 (step 2) lifted planar (front view, frontal-plane dive). Retimed to 13 keys = diveTime 0.5 s + diveGround 0.6 s: k0 set (f10), k1 take-off (f12), k1-k6 airborne (f12-f34, slow-motion source compressed), k6 touchdown, k7-k12 lying (f36-38 held). Hand edits: both arms hand-keyed (SAM folded the right arm onto the face; the left arm reach projected into depth): k1 arms swinging up, k2-k8 both arms overhead toward his left (shoulder rx 165, ry 22/4, elbows 10), k9-k12 relaxed on the ground; root dx/dy zeroed (the sim moves the keeper at diveSpeed); dz = lowest body point on the ground + hand lift_rp flight profile (peak 3.0 rp = 0.42 m clearance).",
+ "keys": [
+  {
+   "seg": "assets/gen/anim/V8_dive/k1/seg_dive_planar.json",
+   "key": 1,
+   "lift_rp": 0
+  },
+  {
+   "seg": "assets/gen/anim/V8_dive/k1/seg_dive_planar.json",
+   "key": 2,
+   "lift_rp": 0.3,
+   "set": {
+    "shL": [
+     120,
+     25,
+     0
+    ],
+    "shR": [
+     110,
+     5,
+     0
+    ],
+    "elL": [
+     30,
+     0,
+     0
+    ],
+    "elR": [
+     30,
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "seg": "assets/gen/anim/V8_dive/k1/seg_dive_planar.json",
+   "key": 4.2,
+   "lift_rp": 1.8,
+   "set": {
+    "shL": [
+     165,
+     22,
+     0
+    ],
+    "shR": [
+     165,
+     4,
+     0
+    ],
+    "elL": [
+     10,
+     0,
+     0
+    ],
+    "elR": [
+     10,
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "seg": "assets/gen/anim/V8_dive/k1/seg_dive_planar.json",
+   "key": 6.4,
+   "lift_rp": 2.8,
+   "set": {
+    "shL": [
+     165,
+     22,
+     0
+    ],
+    "shR": [
+     165,
+     4,
+     0
+    ],
+    "elL": [
+     10,
+     0,
+     0
+    ],
+    "elR": [
+     10,
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "seg": "assets/gen/anim/V8_dive/k1/seg_dive_planar.json",
+   "key": 8.6,
+   "lift_rp": 3.0,
+   "set": {
+    "shL": [
+     165,
+     22,
+     0
+    ],
+    "shR": [
+     165,
+     4,
+     0
+    ],
+    "elL": [
+     10,
+     0,
+     0
+    ],
+    "elR": [
+     10,
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "seg": "assets/gen/anim/V8_dive/k1/seg_dive_planar.json",
+   "key": 10.8,
+   "lift_rp": 2.0,
+   "set": {
+    "shL": [
+     165,
+     22,
+     0
+    ],
+    "shR": [
+     165,
+     4,
+     0
+    ],
+    "elL": [
+     10,
+     0,
+     0
+    ],
+    "elR": [
+     10,
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "seg": "assets/gen/anim/V8_dive/k1/seg_dive_planar.json",
+   "key": 13,
+   "lift_rp": 0.4,
+   "set": {
+    "shL": [
+     165,
+     22,
+     0
+    ],
+    "shR": [
+     165,
+     4,
+     0
+    ],
+    "elL": [
+     10,
+     0,
+     0
+    ],
+    "elR": [
+     10,
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "seg": "assets/gen/anim/V8_dive/k1/seg_dive_planar.json",
+   "key": 14,
+   "lift_rp": 0,
+   "set": {
+    "shL": [
+     165,
+     22,
+     0
+    ],
+    "shR": [
+     165,
+     4,
+     0
+    ],
+    "elL": [
+     10,
+     0,
+     0
+    ],
+    "elR": [
+     10,
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "seg": "assets/gen/anim/V8_dive/k1/seg_dive_planar.json",
+   "key": 15,
+   "lift_rp": 0,
+   "set": {
+    "shL": [
+     165,
+     22,
+     0
+    ],
+    "shR": [
+     165,
+     4,
+     0
+    ],
+    "elL": [
+     10,
+     0,
+     0
+    ],
+    "elR": [
+     10,
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "seg": "assets/gen/anim/V8_dive/k1/seg_dive_planar.json",
+   "key": 15,
+   "lift_rp": 0,
+   "set": {
+    "shL": [
+     160,
+     25,
+     0
+    ],
+    "shR": [
+     158,
+     6,
+     0
+    ],
+    "elL": [
+     20,
+     0,
+     0
+    ],
+    "elR": [
+     20,
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "seg": "assets/gen/anim/V8_dive/k1/seg_dive_planar.json",
+   "key": 15,
+   "lift_rp": 0,
+   "set": {
+    "shL": [
+     160,
+     25,
+     0
+    ],
+    "shR": [
+     158,
+     6,
+     0
+    ],
+    "elL": [
+     20,
+     0,
+     0
+    ],
+    "elR": [
+     20,
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "seg": "assets/gen/anim/V8_dive/k1/seg_dive_planar.json",
+   "key": 15,
+   "lift_rp": 0,
+   "set": {
+    "shL": [
+     160,
+     25,
+     0
+    ],
+    "shR": [
+     158,
+     6,
+     0
+    ],
+    "elL": [
+     20,
+     0,
+     0
+    ],
+    "elR": [
+     20,
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "seg": "assets/gen/anim/V8_dive/k1/seg_dive_planar.json",
+   "key": 15,
+   "lift_rp": 0,
+   "set": {
+    "shL": [
+     160,
+     25,
+     0
+    ],
+    "shR": [
+     158,
+     6,
+     0
+    ],
+    "elL": [
+     20,
+     0,
+     0
+    ],
+    "elR": [
+     20,
+     0,
+     0
+    ]
+   }
+  }
+ ],
+ "events": {
+  "takeoff": 1,
+  "airborne": [
+   1,
+   6
+  ],
+  "apex": 4,
+  "ground": [
+   6,
+   12
+  ]
+ }
+}

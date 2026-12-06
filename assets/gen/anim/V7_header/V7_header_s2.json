@@ -1,0 +1,26 @@
+{
+  "endpoint": "fal-ai/bytedance/seedance/v1/pro/fast/image-to-video",
+  "label": "V7_header_s2",
+  "request_id": "01a24c63-e41f-7521-92b2-eb584fefc3f7",
+  "input": {
+    "prompt": "The cartoon footballer, in side profile facing left, bends his knees, jumps straight up with both feet, and at the top of the jump nods his head forward hard as if heading a ball that flies past above him; his hands never touch anything, his arms swing out to the sides for balance. He lands on both feet and stands still. The background stays the same plain light-grey studio the whole time, no ball, no pitch, no lines. He stays in side profile facing left. Locked-off static camera, orthographic-looking long lens, no zoom, no pan, no cuts. Full body always in frame including both feet. Plain flat light-grey studio background, no props, even soft lighting. Same character, same proportions and same plain kit as the first frame.",
+    "duration": "5",
+    "resolution": "480p",
+    "aspect_ratio": "16:9",
+    "camera_fixed": true,
+    "image_url": "<data-uri 137774b>"
+  },
+  "output": {
+    "video": {
+      "url": "https://v3b.fal.media/files/b/0ab55c44/TaGqRoRdPtkaRhORBcTgk_video.mp4",
+      "content_type": "video/mp4",
+      "file_name": "video.mp4",
+      "file_size": 908876
+    },
+    "seed": 1605988212
+  },
+  "files": [
+    "assets/gen/anim/V7_header/V7_header_s2.mp4"
+  ],
+  "seconds": 28.715
+}

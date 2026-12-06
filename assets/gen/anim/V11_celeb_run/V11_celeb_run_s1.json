@@ -1,0 +1,26 @@
+{
+  "endpoint": "fal-ai/bytedance/seedance/v1/pro/fast/image-to-video",
+  "label": "V11_celeb_run_s1",
+  "request_id": "01a24c61-90a5-72f1-bade-21bb9dd62d72",
+  "input": {
+    "prompt": "The footballer celebrates a goal: he runs fast in the direction he is facing with both arms raised straight up above his head, fists clenched, mouth open cheering, running with big strides. The camera tracks sideways at exactly the same speed as the character, so he stays centred in the frame the whole time. Orthographic-looking long lens, camera height at the hips, no zoom, no cuts. Full body always in frame including both feet. Plain flat light-grey studio background with no floor texture, no props, even soft lighting. Same character, same proportions and same plain kit as the first frame.",
+    "duration": "5",
+    "resolution": "480p",
+    "aspect_ratio": "16:9",
+    "camera_fixed": false,
+    "image_url": "<data-uri 1396110b>"
+  },
+  "output": {
+    "video": {
+      "url": "https://v3b.fal.media/files/b/0ab55c36/9OhPTpWWiB1-mfeIQx2zC_video.mp4",
+      "content_type": "video/mp4",
+      "file_name": "video.mp4",
+      "file_size": 2477919
+    },
+    "seed": 193011009
+  },
+  "files": [
+    "assets/gen/anim/V11_celeb_run/V11_celeb_run_s1.mp4"
+  ],
+  "seconds": 34.919
+}

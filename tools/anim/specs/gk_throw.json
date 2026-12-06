@@ -1,0 +1,773 @@
+{
+ "name": "gk_throw",
+ "take": "assets/gen/anim/V9_catch_throw/h1",
+ "method": "manual",
+ "reviewer": "D/clips-keeper-setpiece self-review (contact sheet)",
+ "note": "V9 keeper overarm throw, HAND-KEYED from Hailuo-02 take h1 frames 45-63 (step 2 = one key per 2 source frames, 10 keys = 0.83 s). The video turns from front to profile during the throw, so no fixed heading lifts it (camR/body gave a lost right arm and twisted legs; see seg_gk_throw.json). Keys follow the frames: k0 ball hugged (= gk_catch end), k1 ball to the right hand, k2 wind-up side-on with the left arm pointing, k3-k4 arm over the top, k5 RELEASE (arm 30 deg past vertical, f57), k6-k9 follow-through and recovery. Clip forward (+y) = throw direction; the turn to the target is the pelvis rz of k1-k2 (-35 deg) unwinding to +25.",
+ "keys": [
+  {
+   "seg": "assets/gen/anim/V9_catch_throw/h1/seg_gk_throw.json",
+   "key": 0,
+   "set": {
+    "pelvis": [
+     0,
+     0,
+     0
+    ],
+    "spine": [
+     0,
+     0,
+     0
+    ],
+    "neck": [
+     0,
+     0,
+     0
+    ],
+    "head": [
+     0,
+     0,
+     0
+    ],
+    "shL": [
+     12,
+     12,
+     0
+    ],
+    "elL": [
+     125,
+     0,
+     0
+    ],
+    "shR": [
+     12,
+     -12,
+     0
+    ],
+    "elR": [
+     125,
+     0,
+     0
+    ],
+    "hipL": [
+     0,
+     8,
+     0
+    ],
+    "knL": [
+     0,
+     0,
+     0
+    ],
+    "anL": [
+     0,
+     0,
+     0
+    ],
+    "hipR": [
+     0,
+     -8,
+     0
+    ],
+    "knR": [
+     0,
+     0,
+     0
+    ],
+    "anR": [
+     0,
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "seg": "assets/gen/anim/V9_catch_throw/h1/seg_gk_throw.json",
+   "key": 1,
+   "set": {
+    "pelvis": [
+     0,
+     0,
+     -15
+    ],
+    "spine": [
+     -3,
+     0,
+     -5
+    ],
+    "neck": [
+     0,
+     0,
+     0
+    ],
+    "head": [
+     0,
+     0,
+     0
+    ],
+    "shL": [
+     45,
+     15,
+     0
+    ],
+    "elL": [
+     60,
+     0,
+     0
+    ],
+    "shR": [
+     -20,
+     -15,
+     0
+    ],
+    "elR": [
+     40,
+     0,
+     0
+    ],
+    "hipL": [
+     25,
+     5,
+     0
+    ],
+    "knL": [
+     -30,
+     0,
+     0
+    ],
+    "anL": [
+     15.0,
+     0,
+     0
+    ],
+    "hipR": [
+     -5,
+     -5,
+     0
+    ],
+    "knR": [
+     -10,
+     0,
+     0
+    ],
+    "anR": [
+     0,
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "seg": "assets/gen/anim/V9_catch_throw/h1/seg_gk_throw.json",
+   "key": 2,
+   "set": {
+    "pelvis": [
+     0,
+     0,
+     -35
+    ],
+    "spine": [
+     -5,
+     0,
+     -10
+    ],
+    "neck": [
+     0,
+     0,
+     0
+    ],
+    "head": [
+     0,
+     0,
+     0
+    ],
+    "shL": [
+     85,
+     12,
+     0
+    ],
+    "elL": [
+     10,
+     0,
+     0
+    ],
+    "shR": [
+     -70,
+     -15,
+     0
+    ],
+    "elR": [
+     15,
+     0,
+     0
+    ],
+    "hipL": [
+     30,
+     5,
+     0
+    ],
+    "knL": [
+     -15,
+     0,
+     0
+    ],
+    "anL": [
+     0,
+     0,
+     0
+    ],
+    "hipR": [
+     -15,
+     -5,
+     0
+    ],
+    "knR": [
+     -15,
+     0,
+     0
+    ],
+    "anR": [
+     0,
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "seg": "assets/gen/anim/V9_catch_throw/h1/seg_gk_throw.json",
+   "key": 3,
+   "set": {
+    "pelvis": [
+     -2,
+     0,
+     -35
+    ],
+    "spine": [
+     0,
+     0,
+     -10
+    ],
+    "neck": [
+     0,
+     0,
+     0
+    ],
+    "head": [
+     0,
+     0,
+     0
+    ],
+    "shL": [
+     100,
+     15,
+     0
+    ],
+    "elL": [
+     10,
+     0,
+     0
+    ],
+    "shR": [
+     -130,
+     -12,
+     0
+    ],
+    "elR": [
+     10,
+     0,
+     0
+    ],
+    "hipL": [
+     28,
+     5,
+     0
+    ],
+    "knL": [
+     -15,
+     0,
+     0
+    ],
+    "anL": [
+     0,
+     0,
+     0
+    ],
+    "hipR": [
+     -18,
+     -5,
+     0
+    ],
+    "knR": [
+     -20,
+     0,
+     0
+    ],
+    "anR": [
+     0,
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "seg": "assets/gen/anim/V9_catch_throw/h1/seg_gk_throw.json",
+   "key": 4,
+   "set": {
+    "pelvis": [
+     -5,
+     0,
+     -15
+    ],
+    "spine": [
+     -5,
+     0,
+     -5
+    ],
+    "neck": [
+     0,
+     0,
+     0
+    ],
+    "head": [
+     0,
+     0,
+     0
+    ],
+    "shL": [
+     70,
+     15,
+     0
+    ],
+    "elL": [
+     30,
+     0,
+     0
+    ],
+    "shR": [
+     -180,
+     -8,
+     0
+    ],
+    "elR": [
+     5,
+     0,
+     0
+    ],
+    "hipL": [
+     25,
+     5,
+     0
+    ],
+    "knL": [
+     -12,
+     0,
+     0
+    ],
+    "anL": [
+     0,
+     0,
+     0
+    ],
+    "hipR": [
+     -22,
+     -5,
+     0
+    ],
+    "knR": [
+     -25,
+     0,
+     0
+    ],
+    "anR": [
+     0,
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "seg": "assets/gen/anim/V9_catch_throw/h1/seg_gk_throw.json",
+   "key": 5,
+   "set": {
+    "pelvis": [
+     -10,
+     0,
+     10
+    ],
+    "spine": [
+     -15,
+     0,
+     5
+    ],
+    "neck": [
+     0,
+     0,
+     0
+    ],
+    "head": [
+     5,
+     0,
+     0
+    ],
+    "shL": [
+     20,
+     15,
+     0
+    ],
+    "elL": [
+     50,
+     0,
+     0
+    ],
+    "shR": [
+     -210,
+     -5,
+     0
+    ],
+    "elR": [
+     5,
+     0,
+     0
+    ],
+    "hipL": [
+     25,
+     5,
+     0
+    ],
+    "knL": [
+     -10,
+     0,
+     0
+    ],
+    "anL": [
+     0,
+     0,
+     0
+    ],
+    "hipR": [
+     -28,
+     -5,
+     0
+    ],
+    "knR": [
+     -30,
+     0,
+     0
+    ],
+    "anR": [
+     0,
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "seg": "assets/gen/anim/V9_catch_throw/h1/seg_gk_throw.json",
+   "key": 6,
+   "set": {
+    "pelvis": [
+     -12,
+     0,
+     25
+    ],
+    "spine": [
+     -20,
+     0,
+     10
+    ],
+    "neck": [
+     0,
+     0,
+     0
+    ],
+    "head": [
+     5,
+     0,
+     0
+    ],
+    "shL": [
+     0,
+     15,
+     0
+    ],
+    "elL": [
+     40,
+     0,
+     0
+    ],
+    "shR": [
+     -265,
+     -5,
+     0
+    ],
+    "elR": [
+     15,
+     0,
+     0
+    ],
+    "hipL": [
+     22,
+     5,
+     0
+    ],
+    "knL": [
+     -10,
+     0,
+     0
+    ],
+    "anL": [
+     0,
+     0,
+     0
+    ],
+    "hipR": [
+     -30,
+     -5,
+     0
+    ],
+    "knR": [
+     -45,
+     0,
+     0
+    ],
+    "anR": [
+     0,
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "seg": "assets/gen/anim/V9_catch_throw/h1/seg_gk_throw.json",
+   "key": 7,
+   "set": {
+    "pelvis": [
+     -10,
+     0,
+     25
+    ],
+    "spine": [
+     -15,
+     0,
+     8
+    ],
+    "neck": [
+     0,
+     0,
+     0
+    ],
+    "head": [
+     5,
+     0,
+     0
+    ],
+    "shL": [
+     5,
+     12,
+     0
+    ],
+    "elL": [
+     30,
+     0,
+     0
+    ],
+    "shR": [
+     -300,
+     -10,
+     0
+    ],
+    "elR": [
+     20,
+     0,
+     0
+    ],
+    "hipL": [
+     18,
+     5,
+     0
+    ],
+    "knL": [
+     -8,
+     0,
+     0
+    ],
+    "anL": [
+     0,
+     0,
+     0
+    ],
+    "hipR": [
+     -20,
+     -5,
+     0
+    ],
+    "knR": [
+     -50,
+     0,
+     0
+    ],
+    "anR": [
+     0,
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "seg": "assets/gen/anim/V9_catch_throw/h1/seg_gk_throw.json",
+   "key": 8,
+   "set": {
+    "pelvis": [
+     -6,
+     0,
+     15
+    ],
+    "spine": [
+     -8,
+     0,
+     5
+    ],
+    "neck": [
+     0,
+     0,
+     0
+    ],
+    "head": [
+     5,
+     0,
+     0
+    ],
+    "shL": [
+     10,
+     12,
+     0
+    ],
+    "elL": [
+     20,
+     0,
+     0
+    ],
+    "shR": [
+     -330,
+     -10,
+     0
+    ],
+    "elR": [
+     25,
+     0,
+     0
+    ],
+    "hipL": [
+     10,
+     5,
+     0
+    ],
+    "knL": [
+     -5,
+     0,
+     0
+    ],
+    "anL": [
+     0,
+     0,
+     0
+    ],
+    "hipR": [
+     5,
+     -5,
+     0
+    ],
+    "knR": [
+     -35,
+     0,
+     0
+    ],
+    "anR": [
+     0,
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "seg": "assets/gen/anim/V9_catch_throw/h1/seg_gk_throw.json",
+   "key": 9,
+   "set": {
+    "pelvis": [
+     -2,
+     0,
+     5
+    ],
+    "spine": [
+     -3,
+     0,
+     0
+    ],
+    "neck": [
+     0,
+     0,
+     0
+    ],
+    "head": [
+     5,
+     0,
+     0
+    ],
+    "shL": [
+     8,
+     10,
+     0
+    ],
+    "elL": [
+     10,
+     0,
+     0
+    ],
+    "shR": [
+     -350,
+     -10,
+     0
+    ],
+    "elR": [
+     10,
+     0,
+     0
+    ],
+    "hipL": [
+     3,
+     5,
+     0
+    ],
+    "knL": [
+     -3,
+     0,
+     0
+    ],
+    "anL": [
+     0,
+     0,
+     0
+    ],
+    "hipR": [
+     3,
+     -5,
+     0
+    ],
+    "knR": [
+     -5,
+     0,
+     0
+    ],
+    "anR": [
+     0,
+     0,
+     0
+    ]
+   }
+  }
+ ],
+ "events": {
+  "release": 5,
+  "windup": 3
+ }
+}

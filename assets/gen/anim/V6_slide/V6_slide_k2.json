@@ -1,0 +1,22 @@
+{
+  "endpoint": "fal-ai/kling-video/v2.1/standard/image-to-video",
+  "label": "V6_slide_k2",
+  "request_id": "01a24c63-e40a-71f2-9dd0-049bfee863fc",
+  "input": {
+    "prompt": "The cartoon footballer runs to the left and makes a football sliding tackle, feet first: he leans back and drops onto his left hip and thigh, sliding along the ground on his side like a baseball slide, the right leg stretched straight out in front of him low above the ground, the left leg bent under it, the left hand on the ground behind him, the upper body upright and leaning back. He never falls on his front. He slides to a stop and then gets back up onto his feet. Side profile facing left the whole time. The camera tracks sideways at exactly the same speed as the character, so he stays centred in the frame the whole time. Orthographic-looking long lens, camera height at the hips, no zoom, no cuts. Full body always in frame including both feet. Plain flat light-grey studio background with no floor texture, no props, even soft lighting. Same character, same proportions and same plain kit as the first frame.",
+    "duration": "5",
+    "image_url": "<data-uri 137774b>"
+  },
+  "output": {
+    "video": {
+      "url": "https://v3b.fal.media/files/b/0ab55c4c/5iy6fJ-K8gemZ63-HaH6h_s3FIP5S9.mp4",
+      "content_type": "video/mp4",
+      "file_name": "5iy6fJ-K8gemZ63-HaH6h_s3FIP5S9.mp4",
+      "file_size": 1672795
+    }
+  },
+  "files": [
+    "assets/gen/anim/V6_slide/V6_slide_k2.mp4"
+  ],
+  "seconds": 107.077
+}

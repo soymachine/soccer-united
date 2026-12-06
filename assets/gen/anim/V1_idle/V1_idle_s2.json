@@ -1,0 +1,26 @@
+{
+  "endpoint": "fal-ai/bytedance/seedance/v1/pro/fast/image-to-video",
+  "label": "V1_idle_s2",
+  "request_id": "01a24c50-2cf3-72b0-a224-0558ad72dd24",
+  "input": {
+    "prompt": "The cartoon footballer stands still on the spot in a relaxed idle pose, waiting. Both feet stay planted at hip width on the same spots for the whole clip and never step. Only subtle motion: calm breathing with the chest rising and falling, a gentle sway of the hips from one side to the other, a slight knee bend, arms hanging relaxed by his sides with a tiny swing, head looking around a little. He keeps facing the camera and ends in the same pose he started in. Locked-off static camera, orthographic-looking long lens, no zoom, no pan, no cuts. Full body always in frame including both feet. Plain flat light-grey studio background, no props, even soft lighting. Same character, same proportions and same plain kit as the first frame.",
+    "duration": "5",
+    "resolution": "480p",
+    "aspect_ratio": "16:9",
+    "camera_fixed": false,
+    "image_url": "<data-uri 1075850b>"
+  },
+  "output": {
+    "video": {
+      "url": "https://v3b.fal.media/files/b/0ab55bc3/Cm96rOd3vepXzgj_ptlTq_video.mp4",
+      "content_type": "video/mp4",
+      "file_name": "video.mp4",
+      "file_size": 961838
+    },
+    "seed": 726453985
+  },
+  "files": [
+    "assets/gen/anim/V1_idle/V1_idle_s2.mp4"
+  ],
+  "seconds": 28.36
+}

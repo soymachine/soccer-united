@@ -14,6 +14,11 @@
 //   can be paused explicitly. `speed` scales sim time (guest sync 0.98–1.02×,
 //   slow-mo) without changing dt.
 // - Clock and scheduler are injectable, so Node tests drive it with advance().
+// - An exception in step/render does not silently freeze the game: the
+//   real-time frame() catches it, records it in loop.error, calls
+//   onError(err) and STOPS the loop (a half-applied sim step is not safe to
+//   continue). Without onError the error is logged. advance()/stepN() (tests)
+//   let exceptions propagate.
 
 /**
  * @param {object} o
@@ -26,6 +31,7 @@
  * @param {(cb:Function)=>any} [o.raf] scheduler (default requestAnimationFrame)
  * @param {(id:any)=>void} [o.caf]
  * @param {boolean} [o.keepRunningHidden=false]
+ * @param {(err:any)=>void} [o.onError] called once when step/render throws in the RAF loop (the loop stops)
  */
 export function createLoop(o) {
   const hz = o.hz ?? 60;
@@ -47,9 +53,11 @@ export function createLoop(o) {
     set tick(v) { stats.tick = v >>> 0; },
     get running() { return running; },
     get paused() { return paused; },
+    /** The exception that stopped the real-time loop (null while healthy). */
+    error: null,
     start() {
       if (running) return api;
-      running = true; last = -1; acc = 0;
+      running = true; last = -1; acc = 0; api.error = null;
       rafId = raf(frame);
       return api;
     },
@@ -88,7 +96,14 @@ export function createLoop(o) {
     const hidden = typeof document !== 'undefined' && document.hidden && !o.keepRunningHidden;
     const ft = last < 0 || hidden ? 0 : (t - last) / 1000;
     last = t;
-    doFrame(ft);
+    try {
+      doFrame(ft);
+    } catch (err) {
+      api.error = err;
+      api.stop();
+      if (o.onError) o.onError(err); else console.error('[loop] stopped:', err);
+      return;
+    }
     rafId = raf(frame);
   }
 

@@ -9,25 +9,36 @@
 //   any other key is kept in params.raw for scenes/tools (e.g. ?ticks=).
 //
 // QA hook: window.__SU = { ready, error, params, T, teams, layout, loop,
-// scene, gl, canvas }. Playwright waits for __SU.ready === true.
+// scene, gl, glc, canvas, renderer } (renderer.readLowRes() for refcompare). Playwright waits for __SU.ready === true.
 //
 // Scene contract (src/scenes/<name>.js or inline):
 //   export async function create(ctx) → { step?(dt, tick), render?(alpha, frameDt), dispose?() }
-//   ctx = { gl, canvas, T, teams, params, layout, FRAME_W, FRAME_H }
+//   ctx = { gl, glc, canvas, T, teams, params, layout, renderer, present, FRAME_W, FRAME_H }
+//   ctx.renderer is created lazily on first access (the blank scene never
+//   builds the pass graph); renderer timing is on only for ?debug / ?bench.
 //   layout = { scale, x, y, w, h, cw, ch } in device px, top-left origin,
-//   kept current on resize. Until the S1 renderer exists, scenes draw with
-//   `ctx.present(rgb)` (blank frame) — S1 replaces this with its present pass.
+//   kept current on resize. Scenes draw with `ctx.renderer.frame(view)` (the
+//   S1 pass graph, render/renderer.js); `ctx.present(rgb)` is the boot-time
+//   blank fill used only by the 'blank' scene.
+//   Scenes: blank (default), pitch (S1: scrollable pitch, arrow keys),
+//   ref (the ref-frame fixture, data/refscene.json; tools/qa/refscene.mjs).
+//
+// Runtime errors in scene.step/render stop the loop and are surfaced in
+// __SU.error and the #msg overlay (loop.js onError).
 
 import { loadTuning } from './game/tuning.js';
 import { createLoop } from './engine/core/loop.js';
 import { seedFrom } from './engine/math/prng.js';
+import { createGLContext } from './engine/gl/context.js';
+import { createRenderer } from './engine/render/renderer.js';
 
 export const FRAME_W = 320, FRAME_H = 256;
 
 /** Scenes by name. Builders add entries here (lazy imports keep boot small). */
 export const SCENES = {
   blank: async () => ({ create: createBlankScene }),
-  // ref:   () => import('./scenes/ref.js'),     // S1/S9: ref-scene fixture
+  pitch: () => import('./scenes/pitch.js'),      // S1: scrollable pitch (arrow keys)
+  ref: () => import('./scenes/ref.js'),          // ref-scene fixture (pitch now; S2/S3 add figures/goal)
   // match: () => import('./scenes/match.js'),   // S6/S7
 };
 
@@ -69,22 +80,23 @@ async function boot() {
   const params = (SU.params = parseParams(location.search));
   const canvas = (SU.canvas = document.getElementById('screen'));
 
-  // ---- WebGL2 feature check ----
-  const gl = canvas.getContext('webgl2', {
-    antialias: false, alpha: false, depth: false, stencil: false,
-    premultipliedAlpha: false, preserveDrawingBuffer: false, powerPreference: 'high-performance',
-  });
+  // ---- WebGL2 feature check (gl/context.js: attributes, caps, context-loss registry) ----
+  const glc = createGLContext(canvas);
+  const gl = glc?.gl;
   if (!gl) {
     SU.error = 'webgl2';
     showMessage('Soccer United needs WebGL2. Please use a current Chrome, Edge, Firefox or Safari (15+).');
     return;
   }
-  SU.gl = gl;
+  SU.gl = gl; SU.glc = glc;
 
   // ---- Data ----
   const [T, teams] = await Promise.all([
     loadTuning({ base: 'data/tuning/' }),
-    fetch('data/teams.json', { cache: 'no-store' }).then((r) => r.json()),
+    fetch('data/teams.json', { cache: 'no-store' }).then((r) => {
+      if (!r.ok) throw new Error(`data/teams.json: HTTP ${r.status}`);
+      return r.json();
+    }),
   ]);
   SU.T = T; SU.teams = teams;
 
@@ -94,8 +106,11 @@ async function boot() {
   let devW = 0, devH = 0;
   function resize(entryW, entryH) {
     const dpr = window.devicePixelRatio || 1;
-    devW = entryW ?? Math.round(canvas.clientWidth * dpr);
-    devH = entryH ?? Math.round(canvas.clientHeight * dpr);
+    const estW = Math.round(canvas.clientWidth * dpr), estH = Math.round(canvas.clientHeight * dpr);
+    // Prefer the exact device-pixel size from ResizeObserver, but only when it
+    // agrees with CSS size × DPR (some emulated/headless setups report CSS px).
+    devW = entryW != null && Math.abs(entryW - estW) <= 1 ? entryW : estW;
+    devH = entryH != null && Math.abs(entryH - estH) <= 1 ? entryH : estH;
     if (canvas.width !== devW) canvas.width = devW;
     if (canvas.height !== devH) canvas.height = devH;
     Object.assign(layout, computeLayout(devW, devH, T.render.frame.minScale ?? 1));
@@ -123,6 +138,20 @@ async function boot() {
     gl.disable(gl.SCISSOR_TEST);
   }
 
+  // ---- Renderer (S1 pass graph; scenes call renderer.frame(view)) ----
+  // Built on first use so scenes that never render through it (blank) do not
+  // pay for its ~10 GL resources.
+  let renderer = null;
+  const getRenderer = () => renderer || (renderer = createRenderer({ glc, T, layout, timing: params.debug || params.bench }));
+  Object.defineProperty(SU, 'renderer', { get: () => renderer, enumerable: true, configurable: true });
+
+  // GL restore failures (gl/context.js): the renderer stays a no-op; tell the player.
+  glc.onError((err) => {
+    console.error(err);
+    SU.error = String(err?.message || err);
+    showMessage('The graphics context could not be restored. Please reload the page.');
+  });
+
   // ---- Scene ----
   const loader = SCENES[params.scene];
   if (!loader) {
@@ -131,7 +160,7 @@ async function boot() {
     return;
   }
   const mod = await loader();
-  const ctx = { gl, canvas, T, teams, params, layout, present, FRAME_W, FRAME_H };
+  const ctx = { gl, glc, canvas, T, teams, params, layout, present, FRAME_W, FRAME_H, get renderer() { return getRenderer(); } };
   const scene = (SU.scene = await mod.create(ctx));
 
   // ---- Debug overlay ----
@@ -143,13 +172,23 @@ async function boot() {
   const loop = (SU.loop = createLoop({
     hz: T.gameplay.sim?.rate_hz ?? 60,
     step: (dt, tick) => scene.step?.(dt, tick),
+    onError: (err) => {
+      console.error(err);
+      SU.error = String(err?.message || err);
+      showMessage(`Game stopped: ${err?.message || err}`);
+    },
     render: (alpha, frameDt) => {
       scene.render?.(alpha, frameDt);
       if (params.debug) {
         fpsT += frameDt; fpsN++;
-        if (fpsT >= 0.5) { fps = fpsN / fpsT; fpsT = 0; fpsN = 0; }
+        if (fpsT < 0.5) return;           // text is rebuilt with the fps (2×/s), not every frame
+        fps = fpsN / fpsT; fpsT = 0; fpsN = 0;
+        const st = renderer ? renderer.stats : null;
         dbg.textContent = `scene ${params.scene}  seed ${params.seed}\n` +
-          `${layout.cw}x${layout.ch} dev px  scale x${layout.scale}  fps ${fps.toFixed(0)}  tick ${loop.tick}`;
+          `${layout.cw}x${layout.ch} dev px  scale x${layout.scale}  fps ${fps.toFixed(0)}  tick ${loop.tick}\n` +
+          (st ? `draws ${st.drawCalls}  cpu ${st.cpuMs.toFixed(2)} ms` +
+            Object.entries(st.gpuMs).map(([k, v]) => `  ${k} ${v.toFixed(2)}`).join('') : 'renderer off') +
+          (scene.view ? `  cam ${scene.view.camPx}  view ${scene.view.debugView}` : '');
       }
     },
   }));

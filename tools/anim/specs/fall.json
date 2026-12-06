@@ -1,0 +1,135 @@
+{
+ "name": "fall",
+ "take": "assets/gen/anim/V12_fall/s1",
+ "method": "manual",
+ "reviewer": "D/clips-outfield self-review (contact sheet)",
+ "note": "Tackled fall + get up, 11 keys = 0.917 s ~ player.fallAfterFoul_s 0.9. V12 s1 (Seedance) flips backwards before landing prone and s2 switched to a stadium background with a tiny figure, so the trip (k0) is hand-keyed and k1 is a slerp into the SAM-lifted hands-down impact (s1 f12); prone k3-k5 = s1 f14,f16,f46; get-up k6-k10 = s1 f48-f56 every 2nd frame (the 4 s lying in the video is cut). footDown set by hand (only the standing keys; prone feet are not plants). Segments lifted with --no-body-flip (the face check misfires face-down).",
+ "keys": [
+  {
+   "rest": true,
+   "set": {
+    "pelvis": [
+     -30,
+     0,
+     0
+    ],
+    "hipL": [
+     40,
+     0,
+     0
+    ],
+    "knL": [
+     -20,
+     0,
+     0
+    ],
+    "hipR": [
+     -20,
+     0,
+     0
+    ],
+    "knR": [
+     -60,
+     0,
+     0
+    ],
+    "anR": [
+     -20,
+     0,
+     0
+    ],
+    "shL": [
+     75,
+     0,
+     0
+    ],
+    "shR": [
+     60,
+     0,
+     0
+    ],
+    "elL": [
+     20,
+     0,
+     0
+    ],
+    "elR": [
+     25,
+     0,
+     0
+    ],
+    "neck": [
+     10,
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "mix": [
+    0,
+    2
+   ],
+   "t": 0.5
+  },
+  {
+   "seg": "assets/gen/anim/V12_fall/s1/seg_fallA.json",
+   "key": 0
+  },
+  {
+   "seg": "assets/gen/anim/V12_fall/s1/seg_fallA.json",
+   "key": 2
+  },
+  {
+   "seg": "assets/gen/anim/V12_fall/s1/seg_fallA.json",
+   "key": 4
+  },
+  {
+   "seg": "assets/gen/anim/V12_fall/s1/seg_fallB.json",
+   "key": 0
+  },
+  {
+   "seg": "assets/gen/anim/V12_fall/s1/seg_fallB.json",
+   "key": 2
+  },
+  {
+   "seg": "assets/gen/anim/V12_fall/s1/seg_fallB.json",
+   "key": 4
+  },
+  {
+   "seg": "assets/gen/anim/V12_fall/s1/seg_fallB.json",
+   "key": 6
+  },
+  {
+   "seg": "assets/gen/anim/V12_fall/s1/seg_fallB.json",
+   "key": 8
+  },
+  {
+   "seg": "assets/gen/anim/V12_fall/s1/seg_fallB.json",
+   "key": 10
+  }
+ ],
+ "events": {
+  "ground": [
+   3,
+   6
+  ],
+  "getup": 6,
+  "footDownL": [
+   [
+    0,
+    0
+   ],
+   [
+    8,
+    10
+   ]
+  ],
+  "footDownR": [
+   [
+    8,
+    10
+   ]
+  ]
+ }
+}

@@ -1,0 +1,24 @@
+{
+  "endpoint": "fal-ai/minimax/hailuo-02/standard/image-to-video",
+  "label": "V10_throwin_h2",
+  "request_id": "01a24c69-28c8-7e23-bd3b-13beac0aeb35",
+  "input": {
+    "prompt": "The footballer, seen exactly in profile facing left the whole time, holds a white football in both hands, raises it high above and behind his head with both elbows bent and his back arched, then in one fast motion brings both arms forward over his head and releases the ball forward to the left at head height, his arms following through pointing forward and down, upper body bending forward. Both feet stay planted on the ground. He never turns towards the camera. Locked-off static camera, orthographic-looking long lens, no zoom, no pan, no cuts. Full body always in frame including both feet. Plain flat light-grey studio background, no props, even soft lighting. Same character, same proportions and same plain kit as the first frame.",
+    "duration": "6",
+    "resolution": "512P",
+    "prompt_optimizer": false,
+    "image_url": "<data-uri 137774b>"
+  },
+  "output": {
+    "video": {
+      "url": "https://v3b.fal.media/files/b/0ab55c72/anoGd2nxeb0deM0Aa66WV_cvPWeq6A.mp4",
+      "content_type": "video/mp4",
+      "file_name": "anoGd2nxeb0deM0Aa66WV_cvPWeq6A.mp4",
+      "file_size": 133840
+    }
+  },
+  "files": [
+    "assets/gen/anim/V10_throwin/V10_throwin_h2.mp4"
+  ],
+  "seconds": 133.88
+}

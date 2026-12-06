@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>anim annotate — manual 2D keypoints (tools/anim)</title>
+<style>
+  body { margin: 0; font: 13px/1.4 system-ui, sans-serif; background: #222; color: #ddd; display: flex; height: 100vh; }
+  #side { width: 290px; padding: 10px; overflow: auto; background: #2b2b2b; box-sizing: border-box; }
+  #main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+  #wrap { flex: 1; position: relative; overflow: hidden; }
+  canvas { position: absolute; left: 0; top: 0; cursor: crosshair; }
+  #bar { padding: 6px 10px; background: #333; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  #timeline { height: 22px; background: #111; position: relative; cursor: pointer; }
+  .tick { position: absolute; top: 0; width: 3px; height: 22px; }
+  ol { padding-left: 22px; margin: 6px 0; }
+  li { cursor: pointer; padding: 1px 3px; }
+  li.cur { background: #555; color: #fff; }
+  li.done::marker { color: #6c6; }
+  .L { color: #6a8cff; } .R { color: #ff9a40; } .C { color: #ccc; }
+  button, input, select { font: inherit; }
+  kbd { background: #444; padding: 0 4px; border-radius: 3px; }
+  #msg { color: #fc6; min-height: 1.2em; }
+</style>
+</head>
+<body>
+<div id="side">
+  <b>Manual keypoint annotator</b> (SYNTHESIS §6.6)<br>
+  1. <label>Frames: <input type="file" id="files" multiple accept="image/png,image/jpeg"></label>
+  (select <code>&lt;clipdir&gt;/frames/f*.png</code>)<br>
+  2. optional <label>prefill: <input type="file" id="prefill" accept=".json"></label>
+  (<code>kp.json</code> / <code>kp_dw.json</code>)<br>
+  3. click joints in order (auto-advance); drag to move; <kbd>←</kbd>/<kbd>→</kbd> frame, <kbd>Tab</kbd> next joint,
+  <kbd>Del</kbd> clear joint, <kbd>K</kbd> toggle keyed, <kbd>I</kbd> interpolate un-keyed frames, <kbd>+</kbd>/<kbd>-</kbd> zoom.<br>
+  Frames you touch become <i>keyed</i> (green ticks); others are linearly interpolated per joint between keyed neighbours.
+  <ol id="joints"></ol>
+  <button id="export">Export kp.json</button>
+  <div id="msg"></div>
+  <p style="color:#999">Output = the <code>kp.json</code> format of <code>pose.mjs</code> (SAM-3D-Body 70-name order, 2D only, source "manual").
+  Save it as <code>&lt;clipdir&gt;/kp.json</code> and run <code>lift.py … --depth planar --heading camL|camR|body</code>; the clip gets
+  <code>source.method = "manual"</code> if you pass <code>--method manual</code>. No libraries, works from <code>file://</code>.</p>
+</div>
+<div id="main">
+  <div id="bar"><span id="finfo">no frames</span> <button id="prev">◀</button><button id="next">▶</button>
+    <label><input type="checkbox" id="onion" checked> onion (prev frame)</label> <span id="zinfo"></span></div>
+  <div id="wrap"><canvas id="cv"></canvas></div>
+  <div id="timeline"></div>
+</div>
+<script>
+'use strict';
+// 18 clickable joints -> SAM names (eyes = nose, heel = ankle, small toe = big toe are filled on export)
+const JS = [
+  ['nose', 'nose', 'C'], ['neck', 'neck', 'C'], ['earL', 'left-ear', 'L'], ['earR', 'right-ear', 'R'],
+  ['shL', 'left-shoulder', 'L'], ['elL', 'left-elbow', 'L'], ['wrL', 'left-wrist', 'L'],
+  ['shR', 'right-shoulder', 'R'], ['elR', 'right-elbow', 'R'], ['wrR', 'right-wrist', 'R'],
+  ['hipL', 'left-hip', 'L'], ['knL', 'left-knee', 'L'], ['anL', 'left-ankle', 'L'], ['toeL', 'left-big-toe-tip', 'L'],
+  ['hipR', 'right-hip', 'R'], ['knR', 'right-knee', 'R'], ['anR', 'right-ankle', 'R'], ['toeR', 'right-big-toe-tip', 'R'],
+];
+const BONES = [['nose','neck'],['neck','shL'],['shL','elL'],['elL','wrL'],['neck','shR'],['shR','elR'],['elR','wrR'],
+  ['neck','hipL'],['hipL','knL'],['knL','anL'],['anL','toeL'],['neck','hipR'],['hipR','knR'],['knR','anR'],['anR','toeR'],['hipL','hipR'],['earL','nose'],['earR','nose']];
+// SAM-3D-Body keypoint order (70) used by kp.json
+const SAM = ['nose','left-eye','right-eye','left-ear','right-ear','left-shoulder','right-shoulder','left-elbow','right-elbow',
+  'left-hip','right-hip','left-knee','right-knee','left-ankle','right-ankle','left-big-toe-tip','left-small-toe-tip','left-heel',
+  'right-big-toe-tip','right-small-toe-tip','right-heel'];
+for (let i = 21; i < 41; i++) SAM.push('_unused' + i);
+SAM.push('right-wrist'); for (let i = 42; i < 62; i++) SAM.push('_unused' + i);
+SAM.push('left-wrist','left-olecranon','right-olecranon','left-cubital-fossa','right-cubital-fossa','left-acromion','right-acromion','neck');
+const COL = { L: '#4a78ff', R: '#ff8a20', C: '#ddd' };
+
+const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+let frames = [];          // {n, img, kp: {joint: [x,y]}, keyed}
+let cur = 0, cj = 0, zoom = 1, drag = null;
+const $ = id => document.getElementById(id);
+const msg = t => $('msg').textContent = t;
+
+function listJoints() {
+  const ol = $('joints'); ol.innerHTML = '';
+  JS.forEach(([k, , s], i) => {
+    const li = document.createElement('li'); li.textContent = k; li.className = s + (i === cj ? ' cur' : '') + (frames[cur]?.kp[k] ? ' done' : '');
+    li.onclick = () => { cj = i; draw(); }; ol.appendChild(li);
+  });
+}
+function fit() {
+  const w = $('wrap'); if (!frames.length) return;
+  const im = frames[cur].img; const base = Math.min(w.clientWidth / im.width, w.clientHeight / im.height);
+  cv.width = im.width * base * zoom; cv.height = im.height * base * zoom; return base * zoom;
+}
+function scale() { const im = frames[cur].img; return cv.width / im.width; }
+function draw() {
+  if (!frames.length) return; fit(); const s = scale(), f = frames[cur];
+  ctx.drawImage(f.img, 0, 0, cv.width, cv.height);
+  const skel = (kp, alpha) => {
+    ctx.globalAlpha = alpha; ctx.lineWidth = 3;
+    for (const [a, b] of BONES) if (kp[a] && kp[b]) {
+      const side = JS.find(j => j[0] === b)[2]; ctx.strokeStyle = COL[side];
+      ctx.beginPath(); ctx.moveTo(kp[a][0] * s, kp[a][1] * s); ctx.lineTo(kp[b][0] * s, kp[b][1] * s); ctx.stroke();
+    }
+    for (const [k, , side] of JS) if (kp[k]) { ctx.fillStyle = COL[side]; ctx.beginPath(); ctx.arc(kp[k][0] * s, kp[k][1] * s, 4, 0, 7); ctx.fill(); }
+    ctx.globalAlpha = 1;
+  };
+  if ($('onion').checked && cur > 0) skel(frames[cur - 1].kp, 0.3);
+  skel(f.kp, f.keyed ? 1 : 0.6);
+  const k = JS[cj][0]; if (f.kp[k]) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(f.kp[k][0] * s, f.kp[k][1] * s, 8, 0, 7); ctx.stroke(); }
+  $('finfo').textContent = `frame ${f.n} (${cur + 1}/${frames.length}) ${f.keyed ? 'KEYED' : 'interpolated'} — next: ${k}`;
+  $('zinfo').textContent = `zoom ${zoom.toFixed(2)}`;
+  listJoints(); timeline();
+}
+function timeline() {
+  const t = $('timeline'); t.innerHTML = '';
+  frames.forEach((f, i) => {
+    const d = document.createElement('div'); d.className = 'tick';
+    d.style.left = (i / frames.length * 100) + '%'; d.style.background = i === cur ? '#fff' : f.keyed ? '#4c4' : '#555';
+    t.appendChild(d);
+  });
+}
+$('timeline').onclick = e => { if (!frames.length) return; cur = Math.min(frames.length - 1, Math.floor(e.offsetX / e.currentTarget.clientWidth * frames.length)); draw(); };
+function pick(e) { const r = cv.getBoundingClientRect(), s = scale(); return [(e.clientX - r.left) / s, (e.clientY - r.top) / s]; }
+cv.onmousedown = e => {
+  if (!frames.length) return; const p = pick(e), f = frames[cur], s = scale();
+  for (const [k] of JS) if (f.kp[k] && Math.hypot(f.kp[k][0] - p[0], f.kp[k][1] - p[1]) * s < 7) { drag = k; return; }
+  f.kp[JS[cj][0]] = p; f.keyed = true; cj = (cj + 1) % JS.length; draw();
+};
+cv.onmousemove = e => { if (drag) { frames[cur].kp[drag] = pick(e); frames[cur].keyed = true; draw(); } };
+window.onmouseup = () => drag = null;
+function interpolate() {
+  const keyed = frames.map((f, i) => f.keyed ? i : -1).filter(i => i >= 0);
+  if (!keyed.length) return msg('no keyed frames');
+  frames.forEach((f, i) => {
+    if (f.keyed) return;
+    for (const [k] of JS) {
+      const a = [...keyed].reverse().find(j => j < i && frames[j].kp[k]), b = keyed.find(j => j > i && frames[j].kp[k]);
+      if (a !== undefined && b !== undefined) { const u = (i - a) / (b - a); f.kp[k] = [0, 1].map(c => frames[a].kp[k][c] * (1 - u) + frames[b].kp[k][c] * u); }
+      else if (a !== undefined) f.kp[k] = [...frames[a].kp[k]]; else if (b !== undefined) f.kp[k] = [...frames[b].kp[k]];
+    }
+  });
+  msg(`interpolated from ${keyed.length} keyed frames`); draw();
+}
+window.onkeydown = e => {
+  if (!frames.length) return;
+  if (e.key === 'ArrowRight') { cur = Math.min(frames.length - 1, cur + 1); }
+  else if (e.key === 'ArrowLeft') { cur = Math.max(0, cur - 1); }
+  else if (e.key === 'Tab') { e.preventDefault(); cj = (cj + (e.shiftKey ? JS.length - 1 : 1)) % JS.length; }
+  else if (e.key === 'Delete' || e.key === 'Backspace') { delete frames[cur].kp[JS[cj][0]]; }
+  else if (e.key === 'k' || e.key === 'K') { frames[cur].keyed = !frames[cur].keyed; }
+  else if (e.key === 'i' || e.key === 'I') { interpolate(); }
+  else if (e.key === '+' || e.key === '=') { zoom *= 1.25; } else if (e.key === '-') { zoom /= 1.25; }
+  else return;
+  draw();
+};
+$('prev').onclick = () => { cur = Math.max(0, cur - 1); draw(); };
+$('next').onclick = () => { cur = Math.min(frames.length - 1, cur + 1); draw(); };
+$('onion').onchange = draw;
+window.onresize = draw;
+$('files').onchange = async e => {
+  const fs = [...e.target.files].filter(f => /f(\d+)\.(png|jpe?g)$/i.test(f.name)).sort((a, b) => a.name.localeCompare(b.name));
+  frames = await Promise.all(fs.map(f => new Promise(res => {
+    const img = new Image(); img.onload = () => res({ n: +f.name.match(/f(\d+)\./i)[1], img, kp: {}, keyed: false }); img.src = URL.createObjectURL(f);
+  })));
+  cur = 0; cj = 0; msg(`${frames.length} frames loaded`); draw();
+};
+$('prefill').onchange = async e => {
+  const d = JSON.parse(await e.target.files[0].text()); let n = 0;
+  const idx = Object.fromEntries(d.names.map((x, i) => [x, i]));
+  for (const f of frames) {
+    const src = d.frames[f.n]; if (!src) continue; n++;
+    for (const [k, sam] of JS) { const p = src.kp2d[idx[sam]]; if (p && p.every(Number.isFinite)) f.kp[k] = [...p]; }
+  }
+  msg(`prefilled ${n} frames (not keyed: press K or edit to key them)`); draw();
+};
+$('export').onclick = () => {
+  const out = { source: 'manual (tools/anim/annotate.html)', names: SAM, frames: {} };
+  let missing = 0;
+  for (const f of frames) {
+    const kp = f.kp; if (!JS.every(([k]) => kp[k])) { missing++; continue; }
+    const m = { 'left-eye': kp.nose, 'right-eye': kp.nose, 'left-heel': kp.anL, 'right-heel': kp.anR,
+      'left-small-toe-tip': kp.toeL, 'right-small-toe-tip': kp.toeR };
+    for (const [k, sam] of JS) m[sam] = kp[k];
+    out.frames[f.n] = { kp2d: SAM.map(nm => (m[nm] || [0, 0]).map(v => +v.toFixed(2))) };
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(out)], { type: 'application/json' })); a.download = 'kp.json'; a.click();
+  msg(`exported ${Object.keys(out.frames).length} frames` + (missing ? `, skipped ${missing} incomplete (press I to interpolate)` : ''));
+};
+listJoints();
+</script>
+</body>
+</html>

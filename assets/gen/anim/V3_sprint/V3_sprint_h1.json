@@ -1,0 +1,24 @@
+{
+  "endpoint": "fal-ai/minimax/hailuo-02/standard/image-to-video",
+  "label": "V3_sprint_h1",
+  "request_id": "01a24c61-a199-7230-95e8-924594c102af",
+  "input": {
+    "prompt": "The cartoon footballer sprints flat out to the left at full speed: very long powerful strides, a strong forward lean of the whole body, knees driven high, arms pumping hard and bent at the elbows, both feet leave the ground between strides. He stays in pure side profile facing left the whole time and never turns toward the camera. The camera tracks sideways at exactly the same speed as the character, so he stays centred in the frame the whole time. Orthographic-looking long lens, camera height at the hips, no zoom, no cuts. Full body always in frame including both feet. Plain flat light-grey studio background with no floor texture, no props, even soft lighting. Same character, same proportions and same plain kit as the first frame.",
+    "duration": "6",
+    "resolution": "512P",
+    "prompt_optimizer": false,
+    "image_url": "<data-uri 137774b>"
+  },
+  "output": {
+    "video": {
+      "url": "https://v3b.fal.media/files/b/0ab55c3f/RkYyojMVME-4w8mOnSX3G_8nZSa1WU.mp4",
+      "content_type": "video/mp4",
+      "file_name": "RkYyojMVME-4w8mOnSX3G_8nZSa1WU.mp4",
+      "file_size": 314231
+    }
+  },
+  "files": [
+    "assets/gen/anim/V3_sprint/V3_sprint_h1.mp4"
+  ],
+  "seconds": 118.95
+}

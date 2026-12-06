@@ -86,17 +86,20 @@ const PIO2_1 = 1.57079632673412561417e+00;   // first 33 bits of π/2
 const PIO2_2 = 6.07710050630396597660e-11;   // next 33 bits
 const PIO2_2T = 2.02226624879595063154e-21;  // π/2 − (PIO2_1 + PIO2_2)
 
-// Reduction output (module scratch => zero allocations per call).
-let _rHi = 0, _rLo = 0;
-/** Reduce x to r = x − n·π/2 with |r| ≲ π/4; returns n, sets _rHi/_rLo. */
+// Reduction output. A Float64Array, not module `let`s: a double stored into a
+// context slot is boxed (a fresh HeapNumber per write in V8), a typed-array
+// element is not. => zero allocations per call.
+const _red = new Float64Array(2);
+/** Reduce x to r = x − n·π/2 with |r| ≲ π/4; returns n, sets _red = [hi, lo]. */
 function remPio2(x) {
   const n = Math.round(x * INV_PIO2);
   const r0 = x - n * PIO2_1;                 // exact for |n| < 2^20
   const w0 = n * PIO2_2;
   const r = r0 - w0;
   const w = n * PIO2_2T - ((r0 - r) - w0);
-  _rHi = r - w;
-  _rLo = (r - _rHi) - w;
+  const hi = r - w;
+  _red[0] = hi;
+  _red[1] = (r - hi) - w;
   return n;
 }
 
@@ -108,10 +111,10 @@ export function sin(x) {
     return kSin(x, 0);
   }
   const n = remPio2(x) & 3;
-  if (n === 0) return kSin(_rHi, _rLo);
-  if (n === 1) return kCos(_rHi, _rLo);
-  if (n === 2) return -kSin(_rHi, _rLo);
-  return -kCos(_rHi, _rLo);
+  if (n === 0) return kSin(_red[0], _red[1]);
+  if (n === 1) return kCos(_red[0], _red[1]);
+  if (n === 2) return -kSin(_red[0], _red[1]);
+  return -kCos(_red[0], _red[1]);
 }
 
 /** Deterministic cosine. */
@@ -122,10 +125,31 @@ export function cos(x) {
     return kCos(x, 0);
   }
   const n = remPio2(x) & 3;
-  if (n === 0) return kCos(_rHi, _rLo);
-  if (n === 1) return -kSin(_rHi, _rLo);
-  if (n === 2) return -kCos(_rHi, _rLo);
-  return kSin(_rHi, _rLo);
+  if (n === 0) return kCos(_red[0], _red[1]);
+  if (n === 1) return -kSin(_red[0], _red[1]);
+  if (n === 2) return -kCos(_red[0], _red[1]);
+  return kSin(_red[0], _red[1]);
+}
+
+/**
+ * sincos kernel: x = buf[i] → out[o] = sin x, out[o + 1] = cos x (same bits
+ * as sin(x)/cos(x)). No double crosses a call boundary, and there is exactly
+ * one kSin and one kCos call site: with several sites the JIT stops inlining
+ * some and boxes their double returns (an allocation per call in hot loops).
+ */
+function sincosCore(buf, i, out, o) {
+  const x = buf[i];
+  if (x !== x || x === Infinity || x === -Infinity) { out[o] = NaN; out[o + 1] = NaN; return; }
+  let n = 0;
+  if (Math.abs(x) < 0.7853981633974483) {
+    if (Math.abs(x) < 7.450580596923828e-9) { out[o] = x; out[o + 1] = 1; return; }
+    _red[0] = x; _red[1] = 0;
+  } else n = remPio2(x) & 3;
+  const s = kSin(_red[0], _red[1]), c = kCos(_red[0], _red[1]);
+  if (n === 0) { out[o] = s; out[o + 1] = c; }
+  else if (n === 1) { out[o] = c; out[o + 1] = -s; }
+  else if (n === 2) { out[o] = -s; out[o + 1] = -c; }
+  else { out[o] = -c; out[o + 1] = s; }
 }
 
 /**
@@ -133,17 +157,14 @@ export function cos(x) {
  * (default: a shared scratch array — copy the values out before the next call).
  */
 const _sc = [0, 0];
-export function sincos(x, out = _sc) {
-  if (x !== x || x === Infinity || x === -Infinity) { out[0] = NaN; out[1] = NaN; return out; }
-  if (Math.abs(x) < 0.7853981633974483) { out[0] = sin(x); out[1] = cos(x); return out; }
-  const n = remPio2(x) & 3;
-  const s = kSin(_rHi, _rLo), c = kCos(_rHi, _rLo);
-  if (n === 0) { out[0] = s; out[1] = c; }
-  else if (n === 1) { out[0] = c; out[1] = -s; }
-  else if (n === 2) { out[0] = -s; out[1] = -c; }
-  else { out[0] = -c; out[1] = s; }
-  return out;
-}
+const _scx = new Float64Array(1);
+export function sincos(x, out = _sc) { _scx[0] = x; sincosCore(_scx, 0, out, 0); return out; }
+
+/**
+ * In-place sincos on a Float64Array: x = buf[i] → buf[i] = sin x,
+ * buf[i + 1] = cos x. Allocation-free entry for per-tick sim code.
+ */
+export function sincosAt(buf, i) { sincosCore(buf, i, buf, i); }
 
 /** Deterministic tangent (sin/cos; ~2 ulp). */
 export function tan(x) { sincos(x, _sc); return _sc[0] / _sc[1]; }
@@ -162,14 +183,25 @@ const AT0 = 3.33333333333329318027e-01, AT1 = -1.99999999998764832476e-01,
   AT8 = 4.97687799461593236017e-02, AT9 = -3.65315727442169155270e-02,
   AT10 = 1.62858201153657823623e-02;
 
-/** Deterministic arctangent, result in [-π/2, π/2]. */
-export function atan(x) {
-  if (x !== x) return NaN;
+// The kernels work on Float64Array "registers" (argument in, result out) and
+// take/return no doubles: a double passed to or returned from a call that the
+// JIT does not inline is boxed into a fresh HeapNumber, so a hot caller
+// (stepMover) would allocate on every call. atan/atan2 are thin wrappers;
+// atan2To() is the allocation-free entry for hot loops (§4.1 0-alloc budget).
+const _at = new Float64Array(2);
+// Negated constants as literals: `-HALF_PI` on a module const was seen to box
+// a fresh HeapNumber per evaluation in optimized code.
+const NEG_PI = -3.141592653589793, NEG_HALF_PI = -1.5707963267948966;
+
+/** atan kernel: _at[0] = atan(_at[0]). */
+function atanReg() {
+  const x = _at[0];
+  if (x !== x) { _at[0] = NaN; return; }
   let ax = Math.abs(x);
-  if (ax >= 7.378697629483821e19) return x > 0 ? ATANHI[3] + ATANLO[3] : -(ATANHI[3] + ATANLO[3]); // 2^66
+  if (ax >= 7.378697629483821e19) { _at[0] = x > 0 ? ATANHI[3] + ATANLO[3] : -(ATANHI[3] + ATANLO[3]); return; } // 2^66
   let id;
   if (ax < 0.4375) {
-    if (ax < 3.725290298461914e-9) return x; // 2^-28
+    if (ax < 3.725290298461914e-9) return; // 2^-28: atan(x) = x
     id = -1;
   } else if (ax < 1.1875) {
     if (ax < 0.6875) { id = 0; ax = (2 * ax - 1) / (2 + ax); }
@@ -180,35 +212,48 @@ export function atan(x) {
   const z = xx * xx, w = z * z;
   const s1 = z * (AT0 + w * (AT2 + w * (AT4 + w * (AT6 + w * (AT8 + w * AT10)))));
   const s2 = w * (AT1 + w * (AT3 + w * (AT5 + w * (AT7 + w * AT9))));
-  if (id < 0) return x - x * (s1 + s2);
+  if (id < 0) { _at[0] = x - x * (s1 + s2); return; }
   const r = ATANHI[id] - ((ax * (s1 + s2) - ATANLO[id]) - ax);
-  return x < 0 ? -r : r;
+  _at[0] = x < 0 ? -r : r;
 }
 
-/** Deterministic atan2(y, x), result in [-π, π]; IEEE signed-zero semantics. */
-export function atan2(y, x) {
-  if (x !== x || y !== y) return NaN;
-  if (x === 1) return atan(y);
+/** atan2 kernel: _at[0] = atan2(_at[0], _at[1]). */
+function atan2Reg() {
+  const y = _at[0], x = _at[1];
+  if (x !== x || y !== y) { _at[0] = NaN; return; }
+  if (x === 1) { atanReg(); return; }
   const yNeg = y < 0 || (y === 0 && 1 / y < 0);
   const xNeg = x < 0 || (x === 0 && 1 / x < 0);
-  if (y === 0) return xNeg ? (yNeg ? -PI : PI) : y;               // ±0 or ±π
-  if (x === 0) return yNeg ? -HALF_PI : HALF_PI;
+  if (y === 0) { _at[0] = xNeg ? (yNeg ? NEG_PI : PI) : y; return; }   // ±0 or ±π
+  if (x === 0) { _at[0] = yNeg ? NEG_HALF_PI : HALF_PI; return; }
   if (x === Infinity || x === -Infinity) {
     if (y === Infinity || y === -Infinity) {
       const a = x > 0 ? PI / 4 : 3 * PI / 4;
-      return yNeg ? -a : a;
+      _at[0] = yNeg ? -a : a; return;
     }
-    return x > 0 ? (yNeg ? -0 : 0) : (yNeg ? -PI : PI);
+    _at[0] = x > 0 ? (yNeg ? -0 : 0) : (yNeg ? NEG_PI : PI); return;
   }
-  if (y === Infinity || y === -Infinity) return yNeg ? -HALF_PI : HALF_PI;
+  if (y === Infinity || y === -Infinity) { _at[0] = yNeg ? NEG_HALF_PI : HALF_PI; return; }
   const q = Math.abs(y / x);
   let z;
   if (q > 1.152921504606847e18) z = HALF_PI + 0.5 * PI_LO;        // 2^60
   else if (xNeg && q < 8.673617379884035e-19) z = 0;              // 2^-60
-  else z = atan(q);
-  if (!xNeg) return yNeg ? -z : z;
-  return yNeg ? (z - PI_LO) - PI : PI - (z - PI_LO);
+  else { _at[0] = q; atanReg(); z = _at[0]; }
+  if (!xNeg) { _at[0] = yNeg ? -z : z; return; }
+  _at[0] = yNeg ? (z - PI_LO) - PI : PI - (z - PI_LO);
 }
+
+/** Deterministic arctangent, result in [-π/2, π/2]. */
+export function atan(x) { _at[0] = x; atanReg(); return _at[0]; }
+
+/** Deterministic atan2(y, x), result in [-π, π]; IEEE signed-zero semantics. */
+export function atan2(y, x) { _at[0] = y; _at[1] = x; atan2Reg(); return _at[0]; }
+
+/**
+ * atan2(y, x) written to out[i] (out: Float64Array). Same bits as atan2();
+ * returns nothing, so it never boxes a result (use in per-tick sim code).
+ */
+export function atan2To(y, x, out, i) { _at[0] = y; _at[1] = x; atan2Reg(); out[i] = _at[0]; }
 
 /** Deterministic arcsine via atan2 (input clamped to [-1, 1]). */
 export function asin(x) { if (x > 1) x = 1; else if (x < -1) x = -1; return atan2(x, Math.sqrt((1 - x) * (1 + x))); }

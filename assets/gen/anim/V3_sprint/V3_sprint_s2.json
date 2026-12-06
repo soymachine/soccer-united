@@ -1,0 +1,26 @@
+{
+  "endpoint": "fal-ai/bytedance/seedance/v1/pro/fast/image-to-video",
+  "label": "V3_sprint_s2",
+  "request_id": "01a24c65-1294-77c1-867c-a00cc8749112",
+  "input": {
+    "prompt": "The cartoon footballer bursts into an all-out sprint to the left, like a 100 m sprinter: very long bounding strides with a clear flight phase where both feet are off the ground, the whole body leaning forward, the knee of the swinging leg driven up high in front, the rear leg pushing off fully extended behind him, arms pumping hard and bent at 90 degrees. Pure side profile facing left the whole time; he never turns toward the camera. The camera tracks sideways at exactly the same speed as the character, so he stays centred in the frame the whole time. Orthographic-looking long lens, camera height at the hips, no zoom, no cuts. Full body always in frame including both feet. Plain flat light-grey studio background with no floor texture, no props, even soft lighting. Same character, same proportions and same plain kit as the first frame.",
+    "duration": "5",
+    "resolution": "480p",
+    "aspect_ratio": "16:9",
+    "camera_fixed": false,
+    "image_url": "<data-uri 137774b>"
+  },
+  "output": {
+    "video": {
+      "url": "https://v3b.fal.media/files/b/0ab55c4c/usA5c91wVrWgxN0jS3w58_video.mp4",
+      "content_type": "video/mp4",
+      "file_name": "video.mp4",
+      "file_size": 1007441
+    },
+    "seed": 1138763213
+  },
+  "files": [
+    "assets/gen/anim/V3_sprint/V3_sprint_s2.mp4"
+  ],
+  "seconds": 31.218
+}

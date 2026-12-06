@@ -1,0 +1,298 @@
+{
+ "tool": "style-check.mjs",
+ "round": "B1",
+ "scene": "pitch",
+ "cam": [
+  73,
+  315
+ ],
+ "ms": 16603,
+ "scroll": {
+  "directionalStart": [
+   73,
+   267
+  ],
+  "+x": {
+   "pairs": 48,
+   "overlapPx": 3919872,
+   "changedBeyondShift": 0,
+   "worstPair": 0
+  },
+  "-x": {
+   "pairs": 48,
+   "overlapPx": 3919872,
+   "changedBeyondShift": 0,
+   "worstPair": 0
+  },
+  "+y": {
+   "pairs": 48,
+   "overlapPx": 3916800,
+   "changedBeyondShift": 0,
+   "worstPair": 0
+  },
+  "-y": {
+   "pairs": 48,
+   "overlapPx": 3916800,
+   "changedBeyondShift": 0,
+   "worstPair": 0
+  },
+  "diag+": {
+   "pairs": 48,
+   "overlapPx": 3904560,
+   "changedBeyondShift": 0,
+   "worstPair": 0
+  },
+  "diag-": {
+   "pairs": 48,
+   "overlapPx": 3904560,
+   "changedBeyondShift": 0,
+   "worstPair": 0
+  },
+  "fullLengthPanY": {
+   "pairs": 343,
+   "changedBeyondShift": 0,
+   "worstPair": 0,
+   "from": -28,
+   "to": 315
+  },
+  "fullWidthPanX": {
+   "pairs": 202,
+   "changedBeyondShift": 0,
+   "worstPair": 0,
+   "from": -20,
+   "to": 182
+  },
+  "subPixelX": {
+   "steps": 32,
+   "roundedChanges": 8,
+   "spuriousChanges": 0,
+   "changedBeyondShift": 0
+  },
+  "anchor_5_m7": {
+   "n": 78435,
+   "bad": 0
+  }
+ },
+ "scale": [
+  {
+   "w": 320,
+   "h": 256,
+   "dpr": 1,
+   "screenshot": [
+    320,
+    256
+   ],
+   "canvasDev": [
+    320,
+    256
+   ],
+   "scale": 1,
+   "frameAt": [
+    0,
+    0
+   ],
+   "framePx": 81920,
+   "frameMismatch": 0,
+   "blockNonUniform": 0,
+   "letterboxMismatch": 0
+  },
+  {
+   "w": 640,
+   "h": 512,
+   "dpr": 1,
+   "screenshot": [
+    640,
+    512
+   ],
+   "canvasDev": [
+    640,
+    512
+   ],
+   "scale": 2,
+   "frameAt": [
+    0,
+    0
+   ],
+   "framePx": 327680,
+   "frameMismatch": 0,
+   "blockNonUniform": 0,
+   "letterboxMismatch": 0
+  },
+  {
+   "w": 960,
+   "h": 768,
+   "dpr": 1,
+   "screenshot": [
+    960,
+    768
+   ],
+   "canvasDev": [
+    960,
+    768
+   ],
+   "scale": 3,
+   "frameAt": [
+    0,
+    0
+   ],
+   "framePx": 737280,
+   "frameMismatch": 0,
+   "blockNonUniform": 0,
+   "letterboxMismatch": 0
+  },
+  {
+   "w": 1280,
+   "h": 1024,
+   "dpr": 1,
+   "screenshot": [
+    1280,
+    1024
+   ],
+   "canvasDev": [
+    1280,
+    1024
+   ],
+   "scale": 4,
+   "frameAt": [
+    0,
+    0
+   ],
+   "framePx": 1310720,
+   "frameMismatch": 0,
+   "blockNonUniform": 0,
+   "letterboxMismatch": 0
+  },
+  {
+   "w": 1000,
+   "h": 700,
+   "dpr": 1,
+   "screenshot": [
+    1000,
+    700
+   ],
+   "canvasDev": [
+    1000,
+    700
+   ],
+   "scale": 2,
+   "frameAt": [
+    180,
+    94
+   ],
+   "framePx": 327680,
+   "frameMismatch": 0,
+   "blockNonUniform": 0,
+   "letterboxMismatch": 0
+  },
+  {
+   "w": 1366,
+   "h": 768,
+   "dpr": 1,
+   "screenshot": [
+    1366,
+    768
+   ],
+   "canvasDev": [
+    1366,
+    768
+   ],
+   "scale": 3,
+   "frameAt": [
+    203,
+    0
+   ],
+   "framePx": 737280,
+   "frameMismatch": 0,
+   "blockNonUniform": 0,
+   "letterboxMismatch": 0
+  },
+  {
+   "w": 1920,
+   "h": 1080,
+   "dpr": 1,
+   "screenshot": [
+    1920,
+    1080
+   ],
+   "canvasDev": [
+    1920,
+    1080
+   ],
+   "scale": 4,
+   "frameAt": [
+    320,
+    28
+   ],
+   "framePx": 1310720,
+   "frameMismatch": 0,
+   "blockNonUniform": 0,
+   "letterboxMismatch": 0
+  },
+  {
+   "w": 640,
+   "h": 512,
+   "dpr": 1.5,
+   "screenshot": [
+    960,
+    768
+   ],
+   "canvasDev": [
+    960,
+    768
+   ],
+   "scale": 3,
+   "frameAt": [
+    0,
+    0
+   ],
+   "framePx": 737280,
+   "frameMismatch": 0,
+   "blockNonUniform": 0,
+   "letterboxMismatch": 0
+  },
+  {
+   "w": 640,
+   "h": 512,
+   "dpr": 2,
+   "screenshot": [
+    1280,
+    1024
+   ],
+   "canvasDev": [
+    1280,
+    1024
+   ],
+   "scale": 4,
+   "frameAt": [
+    0,
+    0
+   ],
+   "framePx": 1310720,
+   "frameMismatch": 0,
+   "blockNonUniform": 0,
+   "letterboxMismatch": 0
+  },
+  {
+   "w": 853,
+   "h": 600,
+   "dpr": 1.25,
+   "screenshot": [
+    1066,
+    750
+   ],
+   "canvasDev": [
+    1066,
+    750
+   ],
+   "scale": 2,
+   "frameAt": [
+    213,
+    119
+   ],
+   "framePx": 327680,
+   "frameMismatch": 0,
+   "blockNonUniform": 0,
+   "letterboxMismatch": 0
+  }
+ ]
+}

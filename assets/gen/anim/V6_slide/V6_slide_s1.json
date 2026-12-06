@@ -1,0 +1,26 @@
+{
+  "endpoint": "fal-ai/bytedance/seedance/v1/pro/fast/image-to-video",
+  "label": "V6_slide_s1",
+  "request_id": "01a24c61-a186-7ea1-a323-3b66cf5f18ce",
+  "input": {
+    "prompt": "The cartoon footballer runs to the left, then throws himself into a sliding tackle: he drops onto his left hip and slides along the ground feet first, the leading right leg stretched out straight and low in front of him, the left leg bent underneath, one hand touching the ground behind him. He slides to a stop, then quickly gets back up onto his feet and stands. He stays in side profile facing left. The camera tracks sideways at exactly the same speed as the character, so he stays centred in the frame the whole time. Orthographic-looking long lens, camera height at the hips, no zoom, no cuts. Full body always in frame including both feet. Plain flat light-grey studio background with no floor texture, no props, even soft lighting. Same character, same proportions and same plain kit as the first frame.",
+    "duration": "5",
+    "resolution": "480p",
+    "aspect_ratio": "16:9",
+    "camera_fixed": false,
+    "image_url": "<data-uri 137774b>"
+  },
+  "output": {
+    "video": {
+      "url": "https://v3b.fal.media/files/b/0ab55c36/0TzZvR1WbvkbaSSwl1QUr_video.mp4",
+      "content_type": "video/mp4",
+      "file_name": "video.mp4",
+      "file_size": 952159
+    },
+    "seed": 1120941512
+  },
+  "files": [
+    "assets/gen/anim/V6_slide/V6_slide_s1.mp4"
+  ],
+  "seconds": 28.546
+}

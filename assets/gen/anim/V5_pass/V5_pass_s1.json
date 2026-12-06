@@ -1,0 +1,26 @@
+{
+  "endpoint": "fal-ai/bytedance/seedance/v1/pro/fast/image-to-video",
+  "label": "V5_pass_s1",
+  "request_id": "01a24c61-a18d-70e1-afb5-77dbbed7c85d",
+  "input": {
+    "prompt": "The cartoon footballer, in pure side profile facing left, stands behind a white football lying on the ground in front of him, takes one step forward and passes the ball along the ground with the inside of his right foot: a short backswing with the foot turned outward, a controlled swing, contact with the inside of the foot, a short low follow-through, then he puts the foot down and stands still. He stays in side profile facing left. Locked-off static camera, orthographic-looking long lens, no zoom, no pan, no cuts. Full body always in frame including both feet. Plain flat light-grey studio background, no props, even soft lighting. Same character, same proportions and same plain kit as the first frame.",
+    "duration": "5",
+    "resolution": "480p",
+    "aspect_ratio": "16:9",
+    "camera_fixed": true,
+    "image_url": "<data-uri 137774b>"
+  },
+  "output": {
+    "video": {
+      "url": "https://v3b.fal.media/files/b/0ab55c36/WkeweU9npjxN5Rzh76RQ4_video.mp4",
+      "content_type": "video/mp4",
+      "file_name": "video.mp4",
+      "file_size": 900789
+    },
+    "seed": 116806385
+  },
+  "files": [
+    "assets/gen/anim/V5_pass/V5_pass_s1.mp4"
+  ],
+  "seconds": 28.437
+}

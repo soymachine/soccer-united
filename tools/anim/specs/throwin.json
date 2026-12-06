@@ -1,0 +1,122 @@
+{
+ "name": "throwin",
+ "take": "assets/gen/anim/V10_throwin/h2",
+ "method": "sam3d+lift",
+ "reviewer": "D/clips-keeper-setpiece self-review (contact sheet)",
+ "note": "V10 throw-in, Hailuo-02 take h2 (profile, facing left), frames 7-52 posed every 3rd frame, lifted planar (seg_throwin.json) and spliced (10 keys = 0.83 s): k0-k1 ball raised (f7, f10), k2 WINDUP hold key (f16 + hand-added: elbows +50, shoulders +15, trunk arched back 12 deg so the ball sits behind the head; windupHold keeps this key while fire is held), k3-k4 arms coming over (f25, f25-28 mix), k5 RELEASE (f28: arms forward at head height), k6 slerp, k7-k9 follow-through (f46-52: arms forward, trunk folded). Skipped f31-f40, where the video lowers the ball to the waist and pushes it (no clean overhead release in two takes: s1 turned to the camera at the release, h2 dropped the ball). Both feet stay planted (law).",
+ "keys": [
+  {
+   "seg": "assets/gen/anim/V10_throwin/h2/seg_throwin.json",
+   "key": 1
+  },
+  {
+   "seg": "assets/gen/anim/V10_throwin/h2/seg_throwin.json",
+   "key": 2,
+   "add": {
+    "spine": [
+     5,
+     0,
+     0
+    ],
+    "elL": [
+     20,
+     0,
+     0
+    ],
+    "elR": [
+     20,
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "seg": "assets/gen/anim/V10_throwin/h2/seg_throwin.json",
+   "key": 4,
+   "add": {
+    "spine": [
+     12,
+     0,
+     0
+    ],
+    "pelvis": [
+     4,
+     0,
+     0
+    ],
+    "shL": [
+     15,
+     0,
+     0
+    ],
+    "shR": [
+     15,
+     0,
+     0
+    ],
+    "elL": [
+     50,
+     0,
+     0
+    ],
+    "elR": [
+     50,
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "seg": "assets/gen/anim/V10_throwin/h2/seg_throwin.json",
+   "key": 7,
+   "add": {
+    "spine": [
+     6,
+     0,
+     0
+    ],
+    "elL": [
+     25,
+     0,
+     0
+    ],
+    "elR": [
+     25,
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "seg": "assets/gen/anim/V10_throwin/h2/seg_throwin.json",
+   "key": 7.5
+  },
+  {
+   "seg": "assets/gen/anim/V10_throwin/h2/seg_throwin.json",
+   "key": 8
+  },
+  {
+   "mix": [
+    5,
+    7
+   ],
+   "t": 0.5
+  },
+  {
+   "seg": "assets/gen/anim/V10_throwin/h2/seg_throwin.json",
+   "key": 14
+  },
+  {
+   "seg": "assets/gen/anim/V10_throwin/h2/seg_throwin.json",
+   "key": 15
+  },
+  {
+   "seg": "assets/gen/anim/V10_throwin/h2/seg_throwin.json",
+   "key": 16
+  }
+ ],
+ "events": {
+  "windup": 2,
+  "release": 5
+ }
+}

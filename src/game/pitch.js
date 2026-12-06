@@ -65,11 +65,11 @@ export const GOAL = {
 export const PX = {
   width: 481, length: 554, halfway: 277,
   centreSpot: [241, 277],
-  centreCircle: { cx: 241, cy: 277, rx: 64, ry: 50 },     // [?] rx tuned by S1 to match the D-arc runs
+  centreCircle: { cx: 241, cy: 277, rx: 63.5, ry: 50 },   // rx 63.5 reproduces the ref D-arc runs exactly (S1, D-S1-1)
   penaltyBox: { x0: 98, x1: 383, y0: 467 },                 // bottom box: sides x0/x1 for y y0..554
   goalArea: { x0: 178, x1: 303, y0: 525 },
   penaltySpot: [241, 496],
-  dArc: { cx: 241, cy: 496, rx: 64, ry: 50, yMax: 466 },    // drawn only where y < 467
+  dArc: { cx: 241, cy: 496, rx: 63.5, ry: 50, yMax: 466 },  // drawn only where y < 467
   cornerArc: { rx: 7, ry: 5 },
   posts: [205, 276],                                        // post columns (mouth 72 px incl.)
   crossbarHeight: 18,                                       // px above the goal line

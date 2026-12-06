@@ -1,0 +1,26 @@
+{
+  "endpoint": "fal-ai/bytedance/seedance/v1/pro/fast/image-to-video",
+  "label": "V2_run_s1",
+  "request_id": "01a24c4d-f47c-7400-b5eb-7071529969be",
+  "input": {
+    "prompt": "The cartoon footballer, seen exactly from the side in profile facing left, starts jogging to the left and within one second speeds up into a steady athletic run, continuing to run at a constant speed for the rest of the clip. Natural running cycle: knees lift, heels kick back, arms bent at 90 degrees swing opposite to the legs, slight forward lean. He keeps running in a straight line in pure side view and never turns towards the camera. The camera tracks sideways at exactly the same speed as the character, so he stays centred in the frame the whole time. Orthographic-looking long lens, camera height at the hips, no zoom, no cuts. Full body always in frame including both feet. Plain flat light-grey studio background with no floor texture, no props, even soft lighting. Same character, same proportions and same plain kit as the first frame.",
+    "duration": "5",
+    "resolution": "480p",
+    "aspect_ratio": "16:9",
+    "camera_fixed": false,
+    "image_url": "<data-uri 137774b>"
+  },
+  "output": {
+    "video": {
+      "url": "https://v3b.fal.media/files/b/0ab55bb5/_pn6bnV83nGvORzW2Jhz0_video.mp4",
+      "content_type": "video/mp4",
+      "file_name": "video.mp4",
+      "file_size": 978465
+    },
+    "seed": 89150172
+  },
+  "files": [
+    "assets/gen/anim/V2_run/V2_run_s1.mp4"
+  ],
+  "seconds": 31.565
+}

@@ -1,0 +1,24 @@
+{
+  "endpoint": "fal-ai/minimax/hailuo-02/standard/image-to-video",
+  "label": "V8_dive_h1",
+  "request_id": "01a24c61-906c-70d2-a5b0-460f053adfb8",
+  "input": {
+    "prompt": "The goalkeeper bends his knees, then dives explosively sideways to his own left, towards the right side of the screen: he pushes off his left foot, his body flies horizontally and flat through the air at hip height with both arms fully stretched out above his head towards the right, then he lands on his side on the ground and lies there stretched out for a moment. One single dive at real-time speed, he stays facing the camera. Locked-off static camera, orthographic-looking long lens, no zoom, no pan, no cuts. Full body always in frame including both feet. Plain flat light-grey studio background, no props, even soft lighting. Same character, same proportions and same plain kit as the first frame.",
+    "duration": "6",
+    "resolution": "512P",
+    "prompt_optimizer": false,
+    "image_url": "<data-uri 1434682b>"
+  },
+  "output": {
+    "video": {
+      "url": "https://v3b.fal.media/files/b/0ab55c55/BUVYWmu2k5fW34qmJ-aVw_fFlbs4Dx.mp4",
+      "content_type": "video/mp4",
+      "file_name": "BUVYWmu2k5fW34qmJ-aVw_fFlbs4Dx.mp4",
+      "file_size": 190470
+    }
+  },
+  "files": [
+    "assets/gen/anim/V8_dive/V8_dive_h1.mp4"
+  ],
+  "seconds": 344.58
+}

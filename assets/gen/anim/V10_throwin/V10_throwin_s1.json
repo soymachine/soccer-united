@@ -1,0 +1,26 @@
+{
+  "endpoint": "fal-ai/bytedance/seedance/v1/pro/fast/image-to-video",
+  "label": "V10_throwin_s1",
+  "request_id": "01a24c61-90a1-7ce3-95ae-a11ea6d21270",
+  "input": {
+    "prompt": "The footballer, seen exactly in profile facing left, picks up a white football with both hands, lifts it up and back behind his head with both arms bent and his back arched, both feet planted on the ground side by side, then whips both arms forward over his head and throws the ball forward to the left, follow-through with both arms pointing forward, feet stay on the ground. Locked-off static camera, orthographic-looking long lens, no zoom, no pan, no cuts. Full body always in frame including both feet. Plain flat light-grey studio background, no props, even soft lighting. Same character, same proportions and same plain kit as the first frame.",
+    "duration": "5",
+    "resolution": "480p",
+    "aspect_ratio": "16:9",
+    "camera_fixed": true,
+    "image_url": "<data-uri 137774b>"
+  },
+  "output": {
+    "video": {
+      "url": "https://v3b.fal.media/files/b/0ab55c35/QWknwyyWrrWsGY7Vw0T20_video.mp4",
+      "content_type": "video/mp4",
+      "file_name": "video.mp4",
+      "file_size": 937043
+    },
+    "seed": 145660437
+  },
+  "files": [
+    "assets/gen/anim/V10_throwin/V10_throwin_s1.mp4"
+  ],
+  "seconds": 28.73
+}

@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<!--
+  physics.html — S5 physics debug plotter for critics (2D canvas; QA tool only).
+  Serve the repo (node tools/qa/serve.mjs) and open /tools/qa/physics.html[?preset=aftertouch].
+  Runs the real engine modules (src/engine/physics/*) with data/tuning/gameplay.json and plots:
+    - top-down view of the whole pitch (true metric aspect, not the game's squashed projection)
+    - zoomed top-down view of the bottom goal (posts, net box)
+    - side view: distance along the path vs height (z ×2)
+  Markers: ● bounce, ✕ post/bar, ■ net, ◆ player. Numbers per trajectory in the table.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Soccer United — physics debug</title>
+<style>
+  body { margin: 0; background: #1b1b1b; color: #ddd; font: 12px/1.35 monospace; }
+  header { padding: 6px 10px; background: #262626; display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+  header label { display: inline-flex; gap: 4px; align-items: center; }
+  input[type=range] { width: 90px; }
+  #wrap { display: flex; gap: 10px; padding: 10px; align-items: flex-start; }
+  canvas { background: #305a10; image-rendering: pixelated; }
+  table { border-collapse: collapse; margin: 0 10px 10px; }
+  td, th { padding: 1px 8px; border-bottom: 1px solid #333; text-align: right; }
+  th { color: #aaa; }
+  .sw { display: inline-block; width: 10px; height: 10px; }
+</style>
+</head>
+<body>
+<header>
+  <label>preset <select id="preset">
+    <option value="flights">flight table</option>
+    <option value="rolls">roll table</option>
+    <option value="aftertouch">aftertouch (curl / lift / dip)</option>
+    <option value="posts">post / bar fan (32 m/s)</option>
+    <option value="net">net: shots in + outside netting</option>
+    <option value="players">ball vs players</option>
+    <option value="custom">custom</option>
+  </select></label>
+  <span id="custom">
+    <label>v <input id="v" type="range" min="2" max="34" step="0.5" value="30"><b id="vv"></b></label>
+    <label>vz <input id="vz" type="range" min="0" max="14" step="0.5" value="4"><b id="vzv"></b></label>
+    <label>angle <input id="ang" type="range" min="-180" max="180" step="1" value="90"><b id="angv"></b></label>
+    <label>side <input id="side" type="range" min="-1" max="1" step="0.1" value="1"><b id="sidev"></b></label>
+    <label>fwd <input id="fwd" type="range" min="-1" max="1" step="0.1" value="0"><b id="fwdv"></b></label>
+    <label>x <input id="sx" type="range" min="0" max="68" step="0.5" value="34"><b id="sxv"></b></label>
+    <label>y <input id="sy" type="range" min="40" max="104" step="0.5" value="80"><b id="syv"></b></label>
+  </span>
+  <span id="status"></span>
+</header>
+<div id="wrap">
+  <canvas id="top" width="300" height="470"></canvas>
+  <div>
+    <canvas id="goal" width="520" height="220"></canvas><br>
+    <canvas id="sideview" width="520" height="200" style="margin-top:8px"></canvas>
+  </div>
+</div>
+<table id="tbl"></table>
+<script type="module">
+import { makeTuning } from '../../src/game/tuning.js';
+import { makeBall, createMatch } from '../../src/game/state.js';
+import { GOAL, CX, LENGTH, WIDTH } from '../../src/game/pitch.js';
+import { makeBallParams, kickBall, applyAftertouch, createContacts, CONTACT, isGrounded } from '../../src/engine/physics/ball.js';
+import { createGoals, stepBallTick } from '../../src/engine/physics/collide.js';
+import { mulberry32 } from '../../src/engine/math/prng.js';
+
+const $ = (id) => document.getElementById(id);
+const gameplay = await (await fetch('../../data/tuning/gameplay.json', { cache: 'no-store' })).json();
+const T = makeTuning({ gameplay });
+const P = makeBallParams(T);
+const GOALS = createGoals(GOAL, CX, LENGTH);
+const COLORS = ['#ffffff', '#ffd040', '#40d0ff', '#ff6060', '#80ff80', '#ff80ff', '#ffa040', '#a0a0ff', '#c0ffc0', '#ffc0c0'];
+
+/**
+ * Simulate one kick. k = { x, y, z?, vx, vy, vz, side?, fwd?, label, players? }.
+ * Aftertouch stick is given relative to the kick (side = along the left normal, fwd = along the kick).
+ */
+function simulate(k, secs = 7) {
+  const b = makeBall(); b.x = k.x; b.y = k.y; b.z = k.z ?? 0;
+  kickBall(b, k.vx, k.vy, k.vz, 1, 0);
+  const d = [b.at.dx, b.at.dy], n = [d[1], -d[0]];
+  const sx = (k.fwd ?? 0) * d[0] + (k.side ?? 0) * n[0], sy = (k.fwd ?? 0) * d[1] + (k.side ?? 0) * n[1];
+  const pts = [[b.x, b.y, b.z, 0]], marks = [];
+  const c = createContacts(), rng = mulberry32(5);
+  let apex = 0, dist = 0, firstLand = null, t = 0, bendAt25 = null;
+  const x0 = b.x, y0 = b.y;
+  for (let i = 0; i < secs * 60; i++) {
+    applyAftertouch(b, sx, sy, P, 1 / 60);
+    const px = b.x, py = b.y;
+    stepBallTick(b, P, GOALS, k.players ?? null, -1, -1, rng, c);
+    t += 1 / 60;
+    dist += Math.hypot(b.x - px, b.y - py);
+    pts.push([b.x, b.y, b.z, dist]);
+    if (b.z > apex) apex = b.z;
+    for (let j = 0; j < c.n; j++) {
+      const e = c.list[j];
+      marks.push([e.kind, e.x, e.y, e.z, dist]);
+      if (e.kind === CONTACT.BOUNCE && !firstLand) firstLand = [Math.hypot(e.x - x0, e.y - y0), t];
+    }
+    const along = (b.x - x0) * d[0] + (b.y - y0) * d[1];
+    if (bendAt25 === null && along >= 25) bendAt25 = (b.x - x0) * n[0] + (b.y - y0) * n[1];
+    if (isGrounded(b) && b.vx === 0 && b.vy === 0) break;
+  }
+  return { k, pts, marks, apex, dist, firstLand, t, bendAt25, end: [b.x, b.y], flags: b.flags };
+}
+
+const dirKick = (x, y, angDeg, v, vz, extra = {}) => {
+  const a = (angDeg * Math.PI) / 180;
+  return { x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz, ...extra };
+};
+
+const PRESETS = {
+  flights: () => [[30, 2.5], [30, 5], [24, 8], [22, 10], [16, 12], [12, 13], [18, 6]]
+    .map(([v, vz], i) => dirKick(4 + i * 9.5, 102, -90, v, vz, { label: `${v}/${vz}` })),
+  rolls: () => [6, 10, 14, 18, 22, 26, 32].map((v, i) => dirKick(4 + i * 9.5, 104, -90, v, 0, { label: `roll ${v}` })),
+  aftertouch: () => [
+    dirKick(34, 72, 90, 32, 4, { side: 1, label: 'shot curl L' }),
+    dirKick(34, 72, 90, 32, 4, { side: -1, label: 'shot curl R' }),
+    dirKick(34, 72, 90, 32, 4, { label: 'shot none' }),
+    dirKick(34, 72, 90, 30, 5, { fwd: -1, label: 'lift' }),
+    dirKick(34, 72, 90, 30, 5, { fwd: 1, label: 'dip' }),
+    dirKick(20, 60, 60, 14, 0, { side: 1, label: 'pass curl' }),
+  ],
+  posts: () => {
+    const g = GOALS[1], out = [];
+    for (let i = 0; i < 9; i++) {
+      const tx = g.xL - 0.24 + i * 0.06, x = CX - 6, y = LENGTH - 14;
+      const a = Math.atan2(LENGTH - y, tx - x) * 180 / Math.PI;
+      out.push(dirKick(x, y, a, 32, 0.8, { label: `post +${(tx - g.xL).toFixed(2)}` }));
+    }
+    const tf = 9 / 30;                                   // reach the bar line from 9 m out
+    out.push(dirKick(CX + 2, LENGTH - 9, 90, 30, (g.barZ - P.r) / tf + 0.5 * P.g * tf, { label: 'bar' }));
+    return out;
+  },
+  net: () => [
+    dirKick(30, 90, 80, 32, 2, { label: 'in low' }),
+    dirKick(40, 92, 100, 28, 5.6, { label: 'in high' }),
+    dirKick(26, 95, 53, 32, 1.4, { label: 'in angled' }),
+    dirKick(14, 105.8, 0, 32, 1, { label: 'side net' }),
+    dirKick(36, 112, -90, 30, 2, { label: 'back net' }),
+    dirKick(33, 103.5, 90, 1.32, 10, { label: 'lob on roof' }),
+  ],
+  players: () => {
+    const st = createMatch({ seed: 1 });
+    for (const p of st.players) { p.x = -99; p.y = -99; }
+    [[30, 86], [36, 88], [33, 95]].forEach(([x, y], i) => { st.players[i + 1].x = x; st.players[i + 1].y = y; });
+    return [dirKick(32, 70, 88, 20, 0, { label: 'roll into body', players: st.players }),
+      dirKick(36, 70, 92, 26, 2.5, { label: 'shot into body', players: st.players }),
+      dirKick(28, 80, 80, 16, 0, { label: 'pass', players: st.players })];
+  },
+  custom: () => [dirKick(+$('sx').value, +$('sy').value, +$('ang').value, +$('v').value, +$('vz').value,
+    { side: +$('side').value, fwd: +$('fwd').value, label: 'custom' })],
+};
+
+// ---------------------------------------------------------------------------
+// Drawing
+// ---------------------------------------------------------------------------
+function drawPitch(ctx, map, s) {
+  ctx.strokeStyle = '#d8d8d8'; ctx.lineWidth = 1;
+  const line = (pts) => { ctx.beginPath(); pts.forEach(([x, y], i) => { const [a, b] = map(x, y); i ? ctx.lineTo(a, b) : ctx.moveTo(a, b); }); ctx.stroke(); };
+  line([[0, 0], [WIDTH, 0], [WIDTH, LENGTH], [0, LENGTH], [0, 0]]);
+  line([[0, LENGTH / 2], [WIDTH, LENGTH / 2]]);
+  for (const e of [0, 1]) {
+    const y = e ? LENGTH : 0, sg = e ? -1 : 1;
+    line([[CX - 20.15, y], [CX - 20.15, y + sg * 16.5], [CX + 20.15, y + sg * 16.5], [CX + 20.15, y]]);
+    line([[CX - 8.85, y], [CX - 8.85, y + sg * 5.5], [CX + 8.85, y + sg * 5.5], [CX + 8.85, y]]);
+    const g = GOALS[e];
+    ctx.strokeStyle = '#a0a0a0';
+    line([[g.xL, g.lineY], [g.xL, g.lineY + g.s * g.depth], [g.xR, g.lineY + g.s * g.depth], [g.xR, g.lineY]]);
+    ctx.fillStyle = '#ffffff';
+    for (const px of [g.xL, g.xR]) { const [a, b] = map(px, g.lineY); const r = Math.max(1.5, GOAL.postRadius * s); ctx.fillRect(a - r, b - r, 2 * r, 2 * r); }
+    ctx.strokeStyle = '#d8d8d8';
+  }
+}
+function drawMark(ctx, kind, a, b, col) {
+  ctx.fillStyle = col; ctx.strokeStyle = col;
+  if (kind === CONTACT.BOUNCE) { ctx.beginPath(); ctx.arc(a, b, 2.2, 0, 7); ctx.fill(); }
+  else if (kind === CONTACT.POST || kind === CONTACT.BAR) { ctx.beginPath(); ctx.moveTo(a - 4, b - 4); ctx.lineTo(a + 4, b + 4); ctx.moveTo(a + 4, b - 4); ctx.lineTo(a - 4, b + 4); ctx.stroke(); }
+  else if (kind === CONTACT.NET) ctx.fillRect(a - 2.5, b - 2.5, 5, 5);
+  else { ctx.beginPath(); ctx.moveTo(a, b - 4); ctx.lineTo(a + 4, b); ctx.lineTo(a, b + 4); ctx.lineTo(a - 4, b); ctx.fill(); }
+}
+function plotTop(cv, runs, x0, y0, s, withPlayers) {
+  const ctx = cv.getContext('2d');
+  ctx.fillStyle = '#305a10'; ctx.fillRect(0, 0, cv.width, cv.height);
+  const map = (x, y) => [(x - x0) * s, (y - y0) * s];
+  drawPitch(ctx, map, s);
+  if (withPlayers) {
+    ctx.fillStyle = '#d03030';
+    for (const p of withPlayers) { const [a, b] = map(p.x, p.y); ctx.beginPath(); ctx.arc(a, b, Math.max(2, P.bodyR * s), 0, 7); ctx.fill(); }
+  }
+  runs.forEach((r, i) => {
+    const col = COLORS[i % COLORS.length];
+    ctx.strokeStyle = col; ctx.lineWidth = 1.2; ctx.beginPath();
+    r.pts.forEach(([x, y, z], j) => {
+      const [a, b] = map(x, y);
+      j ? ctx.lineTo(a, b) : ctx.moveTo(a, b);
+    });
+    ctx.stroke();
+    // airborne segments thicker
+    ctx.lineWidth = 3; ctx.globalAlpha = 0.45; ctx.beginPath();
+    let on = false;
+    r.pts.forEach(([x, y, z]) => { const [a, b] = map(x, y); if (z > 0) { on ? ctx.lineTo(a, b) : ctx.moveTo(a, b); on = true; } else on = false; });
+    ctx.stroke(); ctx.globalAlpha = 1; ctx.lineWidth = 1;
+    for (const [kind, x, y] of r.marks) { const [a, b] = map(x, y); drawMark(ctx, kind, a, b, col); }
+  });
+}
+function plotSide(cv, runs) {
+  const ctx = cv.getContext('2d'), W = cv.width, Hh = cv.height;
+  const maxD = Math.max(20, ...runs.map((r) => r.dist)), maxZ = Math.max(3, ...runs.map((r) => r.apex));
+  const sx = (W - 40) / maxD, sz = Math.min(2 * sx, (Hh - 30) / maxZ);
+  ctx.fillStyle = '#202820'; ctx.fillRect(0, 0, W, Hh);
+  const map = (d, z) => [30 + d * sx, Hh - 15 - z * sz];
+  ctx.strokeStyle = '#555'; ctx.fillStyle = '#888';
+  for (let d = 0; d <= maxD; d += 5) { const [a] = map(d, 0); ctx.beginPath(); ctx.moveTo(a, Hh - 15); ctx.lineTo(a, 5); ctx.stroke(); ctx.fillText(`${d}`, a + 1, Hh - 3); }
+  for (let z = 0; z <= maxZ; z += 1) { const [, b] = map(0, z); ctx.fillText(`${z}m`, 2, b + 3); }
+  const [, bar] = map(0, GOAL.crossbarZ); ctx.strokeStyle = '#a0a0a0'; ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.moveTo(30, bar); ctx.lineTo(W, bar); ctx.stroke(); ctx.setLineDash([]);
+  runs.forEach((r, i) => {
+    const col = COLORS[i % COLORS.length];
+    ctx.strokeStyle = col; ctx.beginPath();
+    r.pts.forEach(([, , z, d], j) => { const [a, b] = map(d, z); j ? ctx.lineTo(a, b) : ctx.moveTo(a, b); });
+    ctx.stroke();
+    for (const [kind, , , z, d] of r.marks) { const [a, b] = map(d, z); drawMark(ctx, kind, a, b, col); }
+  });
+  ctx.fillStyle = '#ccc'; ctx.fillText(`side view: distance along path (m) vs height (z ×${(sz / sx).toFixed(1)}), dashed = crossbar`, 34, 12);
+}
+function table(runs) {
+  const f = (v, d = 2) => (v === null || v === undefined ? '—' : v.toFixed(d));
+  let h = '<tr><th></th><th>kick</th><th>v0</th><th>vz0</th><th>1st land m</th><th>1st land s</th><th>apex m</th><th>path m</th><th>bend@25 m</th><th>contacts</th><th>end</th></tr>';
+  runs.forEach((r, i) => {
+    const k = r.k, v = Math.hypot(k.vx, k.vy);
+    const cnt = {}; for (const [kind] of r.marks) cnt[kind] = (cnt[kind] ?? 0) + 1;
+    const cs = Object.entries(cnt).map(([kk, n]) => `${['', 'bounce', 'post', 'bar', 'net', 'player'][kk]}×${n}`).join(' ');
+    h += `<tr><td><span class="sw" style="background:${COLORS[i % COLORS.length]}"></span></td><td>${k.label}</td><td>${f(v, 1)}</td><td>${f(k.vz, 1)}</td>`
+      + `<td>${f(r.firstLand?.[0])}</td><td>${f(r.firstLand?.[1], 3)}</td><td>${f(r.apex)}</td><td>${f(r.dist)}</td><td>${f(r.bendAt25)}</td><td>${cs}</td>`
+      + `<td>${f(r.end[0], 1)},${f(r.end[1], 1)}${r.flags & 1 ? ' IN_NET' : ''}</td></tr>`;
+  });
+  $('tbl').innerHTML = h;
+}
+
+function render() {
+  const name = $('preset').value;
+  $('custom').style.display = name === 'custom' ? '' : 'none';
+  for (const id of ['v', 'vz', 'ang', 'side', 'fwd', 'sx', 'sy']) $(`${id}v`).textContent = $(id).value;
+  const kicks = PRESETS[name]();
+  const t0 = performance.now();
+  const runs = kicks.map((k) => simulate(k));
+  const ms = performance.now() - t0;
+  const players = kicks[0].players?.filter((p) => p.x > -50);
+  plotTop($('top'), runs, -3, -3, 300 / 74, players);
+  plotTop($('goal'), runs, CX - 13, LENGTH - 7, 20, players);
+  plotSide($("sideview"), runs);
+  table(runs);
+  $('status').textContent = `${runs.length} kicks simulated in ${ms.toFixed(1)} ms · curlAccel ${P.curlAccel} · g ${P.g} · 120 Hz substeps`;
+  window.__PHYS = { ready: true, runs: runs.map((r) => ({ label: r.k.label, firstLand: r.firstLand, apex: r.apex, bend: r.bendAt25, end: r.end, flags: r.flags })) };
+}
+
+const q = new URLSearchParams(location.search);
+if (q.get('preset')) $('preset').value = q.get('preset');
+document.querySelectorAll('select, input').forEach((el) => el.addEventListener('input', render));
+render();
+</script>
+</body>
+</html>

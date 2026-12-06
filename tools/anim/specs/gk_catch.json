@@ -1,0 +1,198 @@
+{
+ "name": "gk_catch",
+ "take": "assets/gen/anim/V9_catch_throw/h1",
+ "method": "manual",
+ "reviewer": "D/clips-keeper-setpiece self-review (contact sheet)",
+ "note": "V9 keeper catch, Hailuo-02 take h1 frames 3-13 (step 2, 6 keys = 0.5 s). Legs, pelvis and head from the SAM lift (hybrid depth, keeper-sheet calib f000). ARMS AND SPINE HAND-KEYED: every depth mode (planar/hybrid/3d) put the upper arms out at ~90 deg abduction and lost the reach/cradle, which happens in depth in a front view. Keys: k0 ready (gloves up), k1 reach to the ball, k2 catch contact (event catch), k3 pull in, k4-k5 ball hugged to the chest (hold pose until the throw; holdAutoRelease_s 3).",
+ "keys": [
+  {
+   "seg": "assets/gen/anim/V9_catch_throw/h1/seg_gk_catch_hybrid.json",
+   "key": 0,
+   "set": {
+    "shL": [
+     40,
+     15,
+     0
+    ],
+    "elL": [
+     70,
+     0,
+     0
+    ],
+    "shR": [
+     40,
+     -15,
+     0
+    ],
+    "elR": [
+     70,
+     0,
+     0
+    ],
+    "spine": [
+     -8,
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "seg": "assets/gen/anim/V9_catch_throw/h1/seg_gk_catch_hybrid.json",
+   "key": 1,
+   "set": {
+    "shL": [
+     75,
+     8,
+     0
+    ],
+    "elL": [
+     20,
+     0,
+     0
+    ],
+    "shR": [
+     75,
+     -8,
+     0
+    ],
+    "elR": [
+     20,
+     0,
+     0
+    ],
+    "spine": [
+     -14,
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "seg": "assets/gen/anim/V9_catch_throw/h1/seg_gk_catch_hybrid.json",
+   "key": 2,
+   "set": {
+    "shL": [
+     70,
+     5,
+     0
+    ],
+    "elL": [
+     35,
+     0,
+     0
+    ],
+    "shR": [
+     70,
+     -5,
+     0
+    ],
+    "elR": [
+     35,
+     0,
+     0
+    ],
+    "spine": [
+     -12,
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "seg": "assets/gen/anim/V9_catch_throw/h1/seg_gk_catch_hybrid.json",
+   "key": 3,
+   "set": {
+    "shL": [
+     30,
+     10,
+     0
+    ],
+    "elL": [
+     105,
+     0,
+     0
+    ],
+    "shR": [
+     30,
+     -10,
+     0
+    ],
+    "elR": [
+     105,
+     0,
+     0
+    ],
+    "spine": [
+     -6,
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "seg": "assets/gen/anim/V9_catch_throw/h1/seg_gk_catch_hybrid.json",
+   "key": 4,
+   "set": {
+    "shL": [
+     12,
+     12,
+     0
+    ],
+    "elL": [
+     125,
+     0,
+     0
+    ],
+    "shR": [
+     12,
+     -12,
+     0
+    ],
+    "elR": [
+     125,
+     0,
+     0
+    ],
+    "spine": [
+     -2,
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "seg": "assets/gen/anim/V9_catch_throw/h1/seg_gk_catch_hybrid.json",
+   "key": 5,
+   "set": {
+    "shL": [
+     10,
+     12,
+     0
+    ],
+    "elL": [
+     125,
+     0,
+     0
+    ],
+    "shR": [
+     10,
+     -12,
+     0
+    ],
+    "elR": [
+     125,
+     0,
+     0
+    ],
+    "spine": [
+     0,
+     0,
+     0
+    ]
+   }
+  }
+ ],
+ "events": {
+  "catch": 2
+ }
+}

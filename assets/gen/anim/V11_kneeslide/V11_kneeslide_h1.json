@@ -1,0 +1,24 @@
+{
+  "endpoint": "fal-ai/minimax/hailuo-02/standard/image-to-video",
+  "label": "V11_kneeslide_h1",
+  "request_id": "01a24c61-90ac-7a01-8864-4912b1536f00",
+  "input": {
+    "prompt": "The footballer celebrates a goal: he takes two quick running steps forward, drops onto both knees and slides forward along the ground on his knees, leaning back with both arms spread wide and fists clenched, shouting with joy, then stays kneeling upright with both arms raised. Locked-off static camera, orthographic-looking long lens, no zoom, no pan, no cuts. Full body always in frame including both feet. Plain flat light-grey studio background, no props, even soft lighting. Same character, same proportions and same plain kit as the first frame.",
+    "duration": "6",
+    "resolution": "512P",
+    "prompt_optimizer": false,
+    "image_url": "<data-uri 1396110b>"
+  },
+  "output": {
+    "video": {
+      "url": "https://v3b.fal.media/files/b/0ab55c59/NMRusHK5Gt5pH7B6iiYuw_el9M5l0O.mp4",
+      "content_type": "video/mp4",
+      "file_name": "NMRusHK5Gt5pH7B6iiYuw_el9M5l0O.mp4",
+      "file_size": 191767
+    }
+  },
+  "files": [
+    "assets/gen/anim/V11_kneeslide/V11_kneeslide_h1.mp4"
+  ],
+  "seconds": 384.509
+}

@@ -66,7 +66,7 @@ const KICKOFF_442 = [
   [34, 102.5],
   [10, 88], [26, 90], [42, 90], [58, 88],
   [10, 72], [26, 74], [42, 74], [58, 72],
-  [28, 58], [40, 58],
+  [24, 60], [44, 60],
 ];
 const ROLE_442 = ['GK', 'DF', 'DF', 'DF', 'DF', 'MF', 'MF', 'MF', 'MF', 'FW', 'FW'];
 const DEFAULT_ATTR = Object.freeze({ speed: 5, shooting: 5, passing: 5, tackling: 5, keeping: 5 });

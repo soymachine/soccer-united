@@ -1,0 +1,26 @@
+{
+  "endpoint": "fal-ai/bytedance/seedance/v1/pro/fast/image-to-video",
+  "label": "V4_shot_s1",
+  "request_id": "01a24c61-a190-7c63-b6cf-cd56966a6d56",
+  "input": {
+    "prompt": "The cartoon footballer, in pure side profile facing left, stands behind a white football lying on the ground in front of him, takes two quick steps forward and strikes a powerful shot with the laces of his right foot: he plants his left foot beside the ball, swings the kicking leg far back with the knee bent, whips it through, kicks the ball away to the left, and the kicking leg follows through high in front of him, arms out wide for balance. Then he puts the foot down and stands still. He stays in side profile facing left. Locked-off static camera, orthographic-looking long lens, no zoom, no pan, no cuts. Full body always in frame including both feet. Plain flat light-grey studio background, no props, even soft lighting. Same character, same proportions and same plain kit as the first frame.",
+    "duration": "5",
+    "resolution": "480p",
+    "aspect_ratio": "16:9",
+    "camera_fixed": true,
+    "image_url": "<data-uri 137774b>"
+  },
+  "output": {
+    "video": {
+      "url": "https://v3b.fal.media/files/b/0ab55c37/qACTsdFWOb4Ef206xkq2g_video.mp4",
+      "content_type": "video/mp4",
+      "file_name": "video.mp4",
+      "file_size": 912680
+    },
+    "seed": 1687395661
+  },
+  "files": [
+    "assets/gen/anim/V4_shot/V4_shot_s1.mp4"
+  ],
+  "seconds": 43.246
+}

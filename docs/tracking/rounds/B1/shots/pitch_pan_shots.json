@@ -1,0 +1,49 @@
+{
+ "tool": "shot.mjs",
+ "scene": "pitch",
+ "seed": 1,
+ "params": {
+  "cam": "73,315"
+ },
+ "tape": null,
+ "shots": [
+  {
+   "tick": 0,
+   "png": "docs/tracking/rounds/B1/shots/pitch_pan_t0.png",
+   "up": "docs/tracking/rounds/B1/shots/pitch_pan_t0_x3.png",
+   "sha1": "52cdef08e0a2"
+  },
+  {
+   "tick": 30,
+   "png": "docs/tracking/rounds/B1/shots/pitch_pan_t30.png",
+   "up": "docs/tracking/rounds/B1/shots/pitch_pan_t30_x3.png",
+   "sha1": "4ee4d0837000"
+  },
+  {
+   "tick": 60,
+   "png": "docs/tracking/rounds/B1/shots/pitch_pan_t60.png",
+   "up": "docs/tracking/rounds/B1/shots/pitch_pan_t60_x3.png",
+   "sha1": "70f86541dfed"
+  },
+  {
+   "tick": 120,
+   "png": "docs/tracking/rounds/B1/shots/pitch_pan_t120.png",
+   "up": "docs/tracking/rounds/B1/shots/pitch_pan_t120_x3.png",
+   "sha1": "db5129362405"
+  }
+ ],
+ "video": {
+  "file": "docs/tracking/rounds/B1/shots/pitch_pan.mp4",
+  "frames": 121,
+  "fps": 60,
+  "ticks": [
+   0,
+   120,
+   1
+  ]
+ },
+ "warnings": [],
+ "deterministic": true,
+ "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+ "console": []
+}

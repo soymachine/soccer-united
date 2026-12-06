@@ -1,0 +1,23 @@
+{
+  "endpoint": "fal-ai/dwpose",
+  "label": "dw_side",
+  "request_id": "01a24c4b-b8a2-78d1-8feb-265717fdba60",
+  "input": {
+    "draw_mode": "body-pose",
+    "image_url": "<data-uri 137774b>"
+  },
+  "output": {
+    "image": {
+      "url": "https://v3b.fal.media/files/b/0ab55baa/jyuW9zZGt0mZnK9A1Mq2v.png",
+      "content_type": "image/png",
+      "file_name": null,
+      "file_size": null,
+      "width": 896,
+      "height": 512
+    }
+  },
+  "files": [
+    "assets/gen/anim/_probe/dw_side.png"
+  ],
+  "seconds": 70.484
+}

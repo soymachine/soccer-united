@@ -1,0 +1,22 @@
+{
+  "endpoint": "fal-ai/kling-video/v2.1/standard/image-to-video",
+  "label": "V8_dive_k1",
+  "request_id": "01a24c69-28b0-7d63-bfc1-b111ece20948",
+  "input": {
+    "prompt": "Football goalkeeper save: from his ready crouch he immediately takes one quick side step and launches himself sideways towards the right side of the screen, diving horizontally, body fully stretched and parallel to the ground in mid-air, rolled onto his side, both arms extended together beyond his head towards the right, legs trailing; he lands on his right hip and side on the ground at the right of the frame and stays lying on his side. No vertical jump, a fast low lateral dive. Locked-off static camera, orthographic-looking long lens, no zoom, no pan, no cuts. Full body always in frame including both feet. Plain flat light-grey studio background, no props, even soft lighting. Same character, same proportions and same plain kit as the first frame.",
+    "duration": "5",
+    "image_url": "<data-uri 1434682b>"
+  },
+  "output": {
+    "video": {
+      "url": "https://v3b.fal.media/files/b/0ab55c73/CpbgvXMBR67P_FNzE59Z3_FHPj5gEG.mp4",
+      "content_type": "video/mp4",
+      "file_name": "CpbgvXMBR67P_FNzE59Z3_FHPj5gEG.mp4",
+      "file_size": 2607465
+    }
+  },
+  "files": [
+    "assets/gen/anim/V8_dive/V8_dive_k1.mp4"
+  ],
+  "seconds": 149.069
+}

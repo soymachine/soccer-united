@@ -1,0 +1,90 @@
+{
+ "tool": "refscene.mjs",
+ "fixture": "data/refscene.json",
+ "time": "2026-12-06T17:56:10.999Z",
+ "scene": "ref",
+ "fallback": null,
+ "warnings": [],
+ "features": {
+  "pitch": true,
+  "characters": false,
+  "props": false,
+  "shadow": false,
+  "ball": false
+ },
+ "sceneReport": {
+  "fixture": "data/refscene.json",
+  "camPx": [
+   73,
+   315
+  ],
+  "goal": "n/a",
+  "ball": "n/a",
+  "figures": [
+   {
+    "refObj": 0,
+    "status": "n/a",
+    "reason": "characters pass not implemented yet (S2)"
+   },
+   {
+    "refObj": 1,
+    "status": "n/a",
+    "reason": "characters pass not implemented yet (S2)"
+   },
+   {
+    "refObj": 2,
+    "status": "n/a",
+    "reason": "characters pass not implemented yet (S2)"
+   },
+   {
+    "refObj": 3,
+    "status": "n/a",
+    "reason": "characters pass not implemented yet (S2)"
+   },
+   {
+    "refObj": 4,
+    "status": "n/a",
+    "reason": "characters pass not implemented yet (S2)"
+   },
+   {
+    "refObj": 5,
+    "status": "n/a",
+    "reason": "characters pass not implemented yet (S2)"
+   },
+   {
+    "refObj": 6,
+    "status": "n/a",
+    "reason": "characters pass not implemented yet (S2)"
+   },
+   {
+    "refObj": 8,
+    "status": "n/a",
+    "reason": "characters pass not implemented yet (S2)"
+   },
+   {
+    "refObj": 9,
+    "status": "n/a",
+    "reason": "characters pass not implemented yet (S2)"
+   },
+   {
+    "refObj": 10,
+    "status": "n/a",
+    "reason": "characters pass not implemented yet (S2)"
+   },
+   {
+    "refObj": 13,
+    "status": "n/a",
+    "reason": "characters pass not implemented yet (S2)"
+   }
+  ]
+ },
+ "passes": [
+  "pitch",
+  "resolve",
+  "present"
+ ],
+ "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+ "software": true,
+ "console": [],
+ "ms": 530
+}

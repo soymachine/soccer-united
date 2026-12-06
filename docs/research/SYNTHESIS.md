@@ -478,9 +478,11 @@ src/engine/
   anim/animator.js    per-character layers: base clip (+ crossfade), phase-synced locomotion blend, additive (lean, look),
                       IK post-pass, pose quantization (stepped)
   anim/ik.js          two-bone analytic IK with pole vector; foot-plant lock; reach target (ball contact, keeper hands)
-  physics/ball.js     stepBall(ball, dt, env): gravity, quadratic drag, rolling, spin/curl, bounce; returns contacts
+  physics/ball.js     stepBall(ball, P, dt, contacts): gravity, quadratic drag, rolling, spin/curl, bounce; fills the
+                      preallocated contacts list (amended B1, D-S5-4: no per-call allocation)
   physics/collide.js  sphere vs capsule (posts/bar), sphere vs net volume, sphere vs player body capsule, ground
-  physics/kinematic.js stepMover(p, desiredVel, params, dt): accel/decel/turn-rate limited 2D motion; separation
+  physics/kinematic.js stepMover(p, desiredVx, desiredVy, params, dt): accel/decel/turn-rate limited 2D motion;
+                      separateMovers(players, S, dt) (amended B1, D-S5-4)
   input/input.js      keyboard/gamepad/touch → InputFrame per local controller; edge detection; key remap
   audio/audio.js      WebAudio graph; synth.js procedural SFX (kick, bounce, post, whistle, net) + crowd bed
   debug/overlay.js    tuning sliders (from JSON schema), stats (fps, ms per pass, draws), net graph

@@ -1,0 +1,24 @@
+{
+  "endpoint": "fal-ai/minimax/hailuo-02/standard/image-to-video",
+  "label": "V1_idle_h1",
+  "request_id": "01a24c4d-f476-7cf2-bcdd-a2747e2ef7e0",
+  "input": {
+    "prompt": "The cartoon footballer stands in a relaxed ready stance on the spot, waiting for play: he breathes visibly, shifts his weight slowly from one foot to the other, knees slightly bent, arms hanging loosely and swinging a little, small bounce on the balls of his feet. He stays on the same spot, keeps the same three-quarter view and never walks away or turns around. Locked-off static camera, orthographic-looking long lens, no zoom, no pan, no cuts. Full body always in frame including both feet. Plain flat light-grey studio background, no props, even soft lighting. Same character, same proportions and same plain kit as the first frame.",
+    "duration": "6",
+    "resolution": "512P",
+    "prompt_optimizer": false,
+    "image_url": "<data-uri 1396110b>"
+  },
+  "output": {
+    "video": {
+      "url": "https://v3b.fal.media/files/b/0ab55bbd/Zt0tLO4BJseD5623yC6td_FB4Ch6Wc.mp4",
+      "content_type": "video/mp4",
+      "file_name": "Zt0tLO4BJseD5623yC6td_FB4Ch6Wc.mp4",
+      "file_size": 173707
+    }
+  },
+  "files": [
+    "assets/gen/anim/V1_idle/V1_idle_h1.mp4"
+  ],
+  "seconds": 112.833
+}

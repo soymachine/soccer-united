@@ -43,7 +43,7 @@ the ref is at `docs/design/hud_mock.png` (×3: `hud_mock_x3.png`; also in `ref/l
 ### 1.1 Goal banner (sequence)
 - **t = 0** (the goal event): a band of index 7 fills rows **96..151**, with rows 95 and 152 black (3). The band is
   full width.
-- **Line 1:** `GOAL!` at scale ×3 (glyph 15×21, outline 9, shadow +1,+1), centred. Its width is 87 px, at x 116,
+- **Line 1:** `GOAL!` at scale ×3 (glyph 15×21, outline 9, shadow +1,+1), centred. Its width is 87 px, at x 117 (= 160 − floor(87/2)),
   y 102.
 - **Line 2** (from t = 0.5 s): `<home> <h>-<a> <away>` at ×1, centred, y 130. **Line 3:** `<NAME> <min>'` at ×1,
   centred, y 140.
@@ -71,12 +71,15 @@ P1 (solid, U1 yellow)     P2 (hollow, U2 cyan)
 ```
 - Two cues separate the players: **colour and fill**. Solid vs hollow keeps them distinct for colour-blind players
   and on any kit.
-- **Anchor:** apex pixel `(hx, ty − 2)`, where `hx` is the head centre column (rounded) and `ty` is the top row of
-  the figure's silhouette in this frame. So the marker occupies rows `ty−6..ty−3` and columns `hx−3..hx+3`. Its
-  bottom row is 2 px above the hair, so it never touches the figure.
+- **Anchor (corrected by D/design-critic to match `hud_mock.png`):** let `gy` be the screen row of the figure's
+  snapped ground point (the boot row) and `hx` the head-centre column (rounded). The marker ink occupies rows
+  **`gy−18..gy−15`** (apex at `(hx, gy−15)`) and columns `hx−3..hx+3`, and its shadow reaches row `gy−14`. For a
+  13-row frame (top row `ty = gy−12`) the apex is at `ty−3` and two rows (the shadow row and one empty row) separate it
+  from the hair. For a 12-row frame (`ty = gy−11`) there are 3 rows of separation. That is intended: the marker is
+  fixed to the root and does not bob.
   - It is drawn in the HUD pass, so it is never occluded and never casts a shadow on the pitch.
-  - It is anchored on the figure's **ground point**, projected and rounded with the same camera snap, plus a fixed
-    `−(13+6)` rows. So it does not bob with the run cycle. Use the height class offset (±1).
+  - It is anchored on the figure's **ground point**, projected and rounded with the same camera snap, at the fixed
+    rows above. So it does not bob with the run cycle. Add the height-class offset (±1 row).
   - When the player is airborne (header, dive), the marker follows the root, not the head.
 - **Blink (ticks at 60 Hz):**
   - Steady on while controlled.
@@ -88,7 +91,7 @@ P1 (solid, U1 yellow)     P2 (hollow, U2 cyan)
 - **Ball-holder hint for the CPU team:** none. The holder box covers it.
 - **Off-screen arrow:** when the marker anchor's figure root is outside the visible frame (x < 0 or x > 319 or
   y < 8 or y > 255), draw an edge arrow instead of the marker.
-  - Pointing right (P1 solid / P2 hollow; mirror and rotate the shape for the other edges, 7×5 when horizontal):
+  - Pointing right (P1 solid / P2 hollow, 5×7; mirror it for the left edge and rotate it to 7×5 for the top and bottom edges):
     ```
     P1        P2
     #....     #....
@@ -267,10 +270,10 @@ shown only when the first input is a touch (`pointerType === 'touch'`) and hidde
 
 ## 5. Acceptance checks (for S7 / critics)
 
-1. A HUD screenshot over the ref-scene fixture uses only base indices plus U1/U2: `tools/ref/quantize.py --grid
+1. A HUD screenshot over the ref-scene fixture uses only base indices plus U1/U2: `tools/ref/quantize_grid.py --grid
    320x256 --extra '#F0E040,#40C0F0'` on the low-res readback should report 100 % within dE 0.03.
-2. The marker sits exactly 2 rows above the hair for the 12- and 13-row figures, and never moves relative to the
-   root during a run cycle (diff 60 frames).
+2. The marker ink sits at rows gy−18..gy−15 relative to the snapped ground row (2 clear rows above the hair of a
+   13-row frame, 3 above a 12-row frame), and never moves relative to the root during a run cycle (diff 60 frames).
 3. With P1 moved out of view, the arrow appears within 1 tick on the correct edge, clamped inside x 3..311 and
    y 18..247.
 4. Every glyph in `font5x7.txt` is 5×7; the text width formula holds; no shadow pixel overwrites ink.

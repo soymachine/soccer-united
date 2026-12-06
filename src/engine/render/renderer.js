@@ -1,0 +1,218 @@
+// renderer.js — the frame pass graph (SYNTHESIS §4.4 [LOCK order]):
+//
+//   P0  shadow      → mask     R8 322×258 (MAX blend)          [S3 adds the pass; cleared to 0 here]
+//   P1a pitch       → gbuf     RGBA8UI (ramp, level, objId, flags) + depth24 texture
+//   P1b props       → gbuf                                      [S3]
+//   P1c characters  → gbuf                                      [S2]
+//   P1d particles   → gbuf                                      [optional]
+//   P2  resolve     → resolve  RGBA8 322×258, 100% palette colours
+//   P3  hud         → resolve                                   [S7]
+//   P4  present     → canvas   integer upscale + letterbox
+//
+// Passes are { name, draw(fc), dispose?() }. The renderer binds the pass's
+// target before draw() (passes may rebind), clears every target once per
+// frame, times each pass on the GPU when possible and counts draw calls.
+// Other streams insert their passes with addPass(pass, { after: 'pitch' }).
+//
+//   const r = createRenderer({ glc, T, layout });
+//   r.frame(view);                // RenderView (§4.3): camPx, pitch, debugView, ...
+//   r.readLowRes()                // Uint8Array(320·256·4) RGBA, top-down (QA only: forces a GPU sync)
+//   r.readGBuffer()               // { ramp, level, id, flags } Uint8Arrays 320·256, top-down (QA only)
+//   r.stats                       // { frames, drawCalls, cpuMs, gpuMs: {pass: ms}, gpuTimer, timing, renderer }
+//   r.setTiming(on)               // CPU prep + GPU pass timing (off by default; main.js turns it on
+//                                 // for ?debug / ?bench). Off = no clock reads, no queries.
+//   r.debugView = 'grid'          // dev override of view.debugView (applied via fc, view is never mutated)
+//
+// Steady-state frame() allocates nothing (SYNTHESIS §4.1): fc is reused, the
+// pitch pass caches its ramp ids, and timing (performance.now() returns a
+// boxed double) only runs when enabled.
+//   r.palette                     // PaletteBuilder (add kit colours / ramps; re-uploaded automatically)
+//   r.projection(out)             // world m → clip matrix for the current camPx (3D passes)
+
+import { createTarget, createDataTexture, createEmptyVAO } from '../gl/target.js';
+import { createGpuTimer } from '../gl/timer.js';
+import { createPalette, RAMP_LEVELS } from './palette.js';
+import { matrix } from './projection.js';
+import { createPitchPass } from './passes/pitch.js';
+import { createResolvePass } from './passes/resolve.js';
+import { createPresentPass } from './passes/present.js';
+
+/** Which target each named pass draws into (null = canvas). Unknown names default to 'gbuf'. */
+export const PASS_TARGETS = {
+  shadow: 'mask', pitch: 'gbuf', props: 'gbuf', characters: 'gbuf', particles: 'gbuf',
+  resolve: 'resolve', hud: 'resolve', present: null,
+};
+
+/**
+ * @param {{ glc:object, T:object, layout:object }} o
+ *   glc: gl/context.js context; T: tuning (T.render); layout: live present layout from main.js
+ */
+export function createRenderer({ glc, T, layout, timing = false }) {
+  const gl = glc.gl;
+  const R = T.render;
+  const FW = R.frame.width_px, FH = R.frame.height_px, M = R.frame.margin_px;
+  const TW = FW + 2 * M, TH = FH + 2 * M;
+
+  const targets = {
+    mask: createTarget(glc, { name: 'mask', w: TW, h: TH, color: 'r8' }),
+    gbuf: createTarget(glc, { name: 'gbuf', w: TW, h: TH, color: 'rgba8ui', depth: 'texture' }),
+    resolve: createTarget(glc, { name: 'resolve', w: TW, h: TH, color: 'rgba8' }),
+  };
+
+  const palette = createPalette(R.palette);
+  let rampVersion = -1;
+  const rampTex = createDataTexture(glc, { name: 'ramps', w: RAMP_LEVELS, h: palette.rampCount, format: 'rgba8', data: palette.rampTexels() });
+  rampVersion = palette.version;
+
+  const vao = createEmptyVAO(glc);
+  const timer = createGpuTimer(glc, { enabled: timing });
+  let timeCpu = !!timing;
+  const proj = new Float32Array(16);
+  const projOpts = { w: TW, h: TH, margin: M };
+
+  const passes = [
+    createPitchPass(glc, { margin: M }),
+    createResolvePass(glc, { margin: M }),
+    createPresentPass(glc, { margin: M }),
+  ];
+
+  const stats = {
+    frames: 0, drawCalls: 0, cpuMs: 0, gpuMs: timer.ms,
+    get gpuTimer() { return timer.available; },
+    /** True when CPU prep / GPU pass timing is on (cpuMs stays 0 otherwise). */
+    get timing() { return timeCpu; },
+    get renderer() { return glc.caps.renderer; },
+    get software() { return glc.caps.software; },
+    lostFrames: 0,
+  };
+
+  const clearU = new Uint32Array(4), clearF = new Float32Array(4);
+
+  /** Per-frame context handed to every pass (one object, reused: no per-frame allocation). */
+  const fc = {
+    gl, glc, targets, palette, rampTex, layout, proj, stats,
+    view: null,
+    /** Effective debug view this frame: renderer.debugView override, else view.debugView. */
+    debugView: 'none',
+    letterboxRGB: R.frame.letterboxRGB || [0, 0, 0],
+    frameSize: [FW, FH], margin: M,
+    drawFullscreen() { gl.bindVertexArray(vao.value); gl.drawArrays(gl.TRIANGLES, 0, 3); stats.drawCalls++; },
+    drawArrays(mode, first, count) { gl.drawArrays(mode, first, count); stats.drawCalls++; },
+    drawArraysInstanced(mode, first, count, n) { gl.drawArraysInstanced(mode, first, count, n); stats.drawCalls++; },
+    drawElements(mode, count, type, offset) { gl.drawElements(mode, count, type, offset); stats.drawCalls++; },
+    drawElementsInstanced(mode, count, type, offset, n) { gl.drawElementsInstanced(mode, count, type, offset, n); stats.drawCalls++; },
+  };
+
+  function clearTargets() {
+    gl.disable(gl.SCISSOR_TEST);
+    targets.mask.bind();
+    clearF.fill(0); gl.clearBufferfv(gl.COLOR, 0, clearF);
+    targets.gbuf.bind();
+    clearU.fill(0); gl.clearBufferuiv(gl.COLOR, 0, clearU);
+    gl.depthMask(true);
+    clearF[0] = 1; gl.clearBufferfv(gl.DEPTH, 0, clearF);
+    targets.resolve.bind();
+    clearF.fill(0); clearF[3] = 1; gl.clearBufferfv(gl.COLOR, 0, clearF);
+  }
+
+  function bindFor(pass) {
+    const tn = pass.target !== undefined ? pass.target : (pass.name in PASS_TARGETS ? PASS_TARGETS[pass.name] : 'gbuf');
+    if (tn) targets[tn].bind(); else { gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, layout.cw, layout.ch); }
+  }
+
+  const renderer = {
+    targets, palette, stats, passes, timer,
+    /** Optional override of view.debugView (dev keys). */
+    debugView: null,
+
+    /** Render one frame. view: RenderView (§4.3); needs integer camPx. */
+    frame(view) {
+      if (glc.lost || glc.failed) { stats.lostFrames++; return; }
+      const t0 = timeCpu ? performance.now() : 0;
+      if (palette.version !== rampVersion) {
+        rampTex.update(palette.rampTexels(), RAMP_LEVELS, palette.rampCount);
+        rampVersion = palette.version;
+      }
+      fc.view = view;
+      fc.debugView = renderer.debugView || view.debugView || 'none';
+      matrix(view.camPx, proj, projOpts);
+      stats.drawCalls = 0;
+      timer.collect();
+      clearTargets();
+      for (let i = 0; i < passes.length; i++) {
+        const p = passes[i];
+        if (p.enabled === false) continue;
+        bindFor(p);
+        timer.begin(p.name);
+        p.draw(fc);
+        timer.end();
+      }
+      gl.bindVertexArray(null);
+      stats.frames++;
+      if (timeCpu) stats.cpuMs = performance.now() - t0;
+    },
+
+    /** Turn CPU prep timing and GPU pass timing on/off. */
+    setTiming(on) {
+      timeCpu = !!on;
+      timer.enabled = timeCpu;
+      if (!timeCpu) stats.cpuMs = 0;
+    },
+
+    /** Insert a pass: { before: 'name' } or { after: 'name' } (default: before 'resolve'). */
+    addPass(pass, { before, after } = {}) {
+      let i;
+      if (after) i = passes.findIndex((p) => p.name === after) + 1;
+      else i = passes.findIndex((p) => p.name === (before || 'resolve'));
+      if (i < 0 || (after && i === 0)) throw new Error(`addPass: anchor pass '${after || before}' not found`);
+      passes.splice(i, 0, pass);
+      return pass;
+    },
+    removePass(name) {
+      const i = passes.findIndex((p) => p.name === name);
+      if (i >= 0) passes.splice(i, 1)[0].dispose?.();
+    },
+    getPass(name) { return passes.find((p) => p.name === name) || null; },
+
+    /** World metres → clip matrix for the given integer camera (copy into out). */
+    projection(out = new Float32Array(16), camPx = fc.view?.camPx || [0, 0]) {
+      return matrix(camPx, out, projOpts);
+    },
+
+    /** QA: the exact 320×256 palette image (RGBA, top-down rows). Forces a GPU sync. */
+    readLowRes() {
+      const out = new Uint8Array(FW * FH * 4);
+      if (glc.lost || glc.failed) return out;
+      const tmp = new Uint8Array(FW * FH * 4);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, targets.resolve.fbo);
+      gl.pixelStorei(gl.PACK_ALIGNMENT, 1);
+      gl.readPixels(M, M, FW, FH, gl.RGBA, gl.UNSIGNED_BYTE, tmp);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      const row = FW * 4;
+      for (let y = 0; y < FH; y++) out.set(tmp.subarray((FH - 1 - y) * row, (FH - y) * row), y * row);
+      return out;
+    },
+
+    /** QA: the G-buffer channels (top-down). */
+    readGBuffer() {
+      const n = FW * FH, raw = new Uint32Array(n * 4);
+      const res = { ramp: new Uint8Array(n), level: new Uint8Array(n), id: new Uint8Array(n), flags: new Uint8Array(n) };
+      if (glc.lost || glc.failed) return res;
+      gl.bindFramebuffer(gl.FRAMEBUFFER, targets.gbuf.fbo);
+      gl.readPixels(M, M, FW, FH, gl.RGBA_INTEGER, gl.UNSIGNED_INT, raw);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      for (let y = 0; y < FH; y++) for (let x = 0; x < FW; x++) {
+        const s = ((FH - 1 - y) * FW + x) * 4, d = y * FW + x;
+        res.ramp[d] = raw[s]; res.level[d] = raw[s + 1]; res.id[d] = raw[s + 2]; res.flags[d] = raw[s + 3];
+      }
+      return res;
+    },
+
+    dispose() {
+      for (const p of passes) p.dispose?.();
+      for (const t of Object.values(targets)) t.dispose();
+      rampTex.dispose(); vao.dispose(); timer.dispose();
+    },
+  };
+  return renderer;
+}

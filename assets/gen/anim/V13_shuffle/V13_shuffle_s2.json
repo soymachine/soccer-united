@@ -1,0 +1,26 @@
+{
+  "endpoint": "fal-ai/bytedance/seedance/v1/pro/fast/image-to-video",
+  "label": "V13_shuffle_s2",
+  "request_id": "01a24c69-2924-7e12-91f1-507f8dc419d3",
+  "input": {
+    "prompt": "The goalkeeper keeps facing the camera in a low ready crouch with both gloves up in front of his chest and side-steps continuously towards the right side of the screen: the right foot steps out sideways, the left foot closes in behind it, again and again, feet never crossing, knees bent, staying low, quick small lateral shuffle steps. The camera tracks sideways at exactly the same speed as the character, so he stays centred in the frame the whole time. Orthographic-looking long lens, camera height at the hips, no zoom, no cuts. Full body always in frame including both feet. Plain flat light-grey studio background with no floor texture, no props, even soft lighting. Same character, same proportions and same plain kit as the first frame.",
+    "duration": "5",
+    "resolution": "480p",
+    "aspect_ratio": "16:9",
+    "camera_fixed": false,
+    "image_url": "<data-uri 1434682b>"
+  },
+  "output": {
+    "video": {
+      "url": "https://v3b.fal.media/files/b/0ab55c6b/F1UPbAE1Avn6bkH7N3-BC_video.mp4",
+      "content_type": "video/mp4",
+      "file_name": "video.mp4",
+      "file_size": 1058791
+    },
+    "seed": 1402726496
+  },
+  "files": [
+    "assets/gen/anim/V13_shuffle/V13_shuffle_s2.mp4"
+  ],
+  "seconds": 64.299
+}

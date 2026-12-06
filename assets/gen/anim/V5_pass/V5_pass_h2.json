@@ -1,0 +1,24 @@
+{
+  "endpoint": "fal-ai/minimax/hailuo-02/standard/image-to-video",
+  "label": "V5_pass_h2",
+  "request_id": "01a24c63-e408-7d10-8f9c-90a70d35b916",
+  "input": {
+    "prompt": "The cartoon footballer stands in side profile facing left with a white football already lying on the ground right in front of his feet. He makes a firm side-foot pass: he swings his right leg back with the foot turned outward, then sweeps it forward across his body and strikes the ball with the inside of his foot; the ball shoots away fast along the ground to the left and out of the frame. Short follow-through, then he puts the foot down and stands still in side profile facing left. Locked-off static camera, orthographic-looking long lens, no zoom, no pan, no cuts. Full body always in frame including both feet. Plain flat light-grey studio background, no props, even soft lighting. Same character, same proportions and same plain kit as the first frame.",
+    "duration": "6",
+    "resolution": "512P",
+    "prompt_optimizer": false,
+    "image_url": "<data-uri 137774b>"
+  },
+  "output": {
+    "video": {
+      "url": "https://v3b.fal.media/files/b/0ab55c4d/IXoq2de-CnXOjkEG98dgH_bciFuylz.mp4",
+      "content_type": "video/mp4",
+      "file_name": "IXoq2de-CnXOjkEG98dgH_bciFuylz.mp4",
+      "file_size": 79597
+    }
+  },
+  "files": [
+    "assets/gen/anim/V5_pass/V5_pass_h2.mp4"
+  ],
+  "seconds": 112.905
+}
