@@ -759,3 +759,617 @@
   - Kit checks need a 1× render.
   - The top goal, corner flag and night mode have no pixel mock.
   - The hud_mock generator could move to tools/qa.
+
+## B2/S3-props-shadows — 2026-12-06
+- **New files:**
+  - `src/engine/light/sun.js`: the sun at normalize(−0.55, −0.21, 1), shadow projection helpers, the `goalShadowScale` knob and a night-mode per-light channel hook.
+  - `src/engine/render/goal.js`: analytic goal and flag model with CPU and GLSL twins, plus PROP_IDS.
+  - `src/engine/render/ball.js`: the icosahedron ball impostor.
+  - `src/engine/render/passes/shadow.js`: P0 mask pass. Casters implement `{ castShadow(enc) }`. Built-in casters cover the goals, flags, ball and characters (joint capsules).
+  - `src/engine/render/passes/props.js`: both goals and the corner flags, with per-pixel depth.
+  - `src/engine/render/passes/ball.js`: the ball pass.
+  - `src/game/view/ball.js`: rolling and spin rotation for the ball.
+  - `tests/s3-props.test.mjs`: 11 tests.
+- **Changed files:**
+  - `renderer.js`: the mask target is now RGBA8; shadow, props and ball are default passes (merged with S2's characters pass).
+  - `passes/pitch.js`: per-light channels; `setCoverRamps` is the night hook.
+  - `gbuffer.js`: BAYER2 phase (D-S3-1).
+  - `data/tuning/render.json`: light, shadow, props and ball keys.
+  - `src/scenes/pitch.js`: `?props=1` and `?ball=x,y,z|demo`.
+  - `tools/qa/refscene.mjs`: the ball feature flag.
+  - `src/README.md`: the S3 section.
+  - `DECISIONS.md`: D-S3-1..4.
+- **Why:** stream S3 of SYNTHESIS §2.4–§2.7 and §4.4. Goals, flags, ball and every shadow are rendered procedurally.
+- **Verified with `node tools/qa/refscene.mjs --score`** (with S2's characters):
+  - goal block rows 218–255: 98.87% exact (full rows 99.65%)
+  - ball: 100% exact, IoU 1.0
+  - shadow IoU: 0.7595
+  - overall: 99.44%
+  - palette: 100%
+  - lines: 100%
+  - grass: 99.97%
+  - sprite shadow IoU mean: 0.62 (it depends on S2's poses)
+- **Verified with `tests/s3-props.test.mjs`**, all 11 passing:
+  - the net shadow carries the 2×2 mesh
+  - the GPU output equals the CPU twin on goal pixels
+  - the airborne ball shadow is offset by round(0.55·z·SX) px
+  - the top goal and the flags draw
+- **Full `node --test`:** 98/101. The 3 failures are the sim golden hashes (determinism, state, physics tape). They come from concurrent state/physics edits; none of those tests touch render code.
+- **Open issues:**
+  - Per-sprite shadow IoU is 0.62, below the 0.75 target. It is pose-limited (S2) and needs a radius/pose fit after the S2 poses settle.
+  - The non-uniform goal shadow scale [1.72, 2.28] needs critic sign-off.
+  - One pixel mismatches at x = 134, row 239.
+  - The denser side-net patterns of the ref are not reproduced; the side nets are solid.
+  - Night mode is a hook only; no floodlight casters exist yet.
+  - The match scene must set `view.goals`, `view.flags` and `view.ball` (via `createBallView`).
+  - Golden hashes need re-recording by the sim owner.
+
+## B2/S6a-sim — 2026-12-06
+- **D-ORC-4 (110 m / 580 px):**
+  - Files: `src/game/pitch.js`, `data/refscene.json`, `tools/qa/physics.html`, `src/README.md`, tests (pitch, state, qa-tools, render, browser-pitch, determinism, physics).
+  - `node tools/qa/refscene.mjs`: **grass 100%, lines 100%, dArc 100%, palette 100%**. Render agents can rely on cam [73, 341] and tile offset [7, 43].
+- **S6 sim (new):**
+  - Core: `src/game/sim.js`, `control.js`, `actions.js`, `rules.js`, `teams.js`, `events.js`, `common.js`, `camera.js`.
+  - AI: `src/game/ai/{intercept,team,keeper}.js`.
+  - Data: `data/formations.json` (4-4-2, 4-3-3, 5-3-2, 3-5-2, 4-5-1).
+  - Scene: `src/scenes/match.js`.
+  - `state.js`: form/ctl/aux, EVENT_KINDS net/deflect, kick-off from slots.
+  - `kinematic.js` + `gameplay.json`: separationMinDistFrac. `ai.json`: 4-5-1 added to the available formations.
+  - `src/main.js`: one line, `match` uncommented in SCENES. This is outside my area; I did it because the task asks for a playable scene.
+- **Why:** stream S6 (SYNTHESIS §3, §4.1/4.3/4.8). The sim is a pure `step(state, inputs, T)` using dmath/prng only, and every set piece resolves.
+- **Tests:**
+  - New `tests/sim.test.mjs` (15 tests):
+    - 600-tick tape golden 2470531573, plus clone-and-continue reproducibility
+    - tap → pass with control moving to the receiver
+    - hold → shot power monotone, holdMax → power 1
+    - aftertouch bend: L vs R differs by >4 m (measured 7.2 m)
+    - dribble keeps the ball for 1.5 s
+    - slide from behind → foul: free kick outside the box, penalty inside
+    - throw-in / goal kick / corner go to the right team
+    - goal → kick-off by the conceding team
+    - halftime swaps ends
+    - 3 full AI matches end with the longest set piece < 8 s
+    - an idle human still finishes a match
+    - human-vs-CPU smoke
+  - New `tests/teams.test.mjs` (6 tests): formations, kick-off slots, mirroring, kits, camera limits and follow.
+  - New `tests/browser-match.test.mjs`: Chromium and Node give identical sim hashes over 1200 ticks; `?scene=match` plays to `end` with no console errors.
+  - Shared helper `tests/helpers/sim-tape.mjs`; scripted bot in `tests/helpers/sim-harness.mjs`.
+  - Full `node --test`: **134/134 pass**, including lint (camera.js has 3 `lint-allow` presentation lines).
+- **Numbers:**
+  - Human-vs-CPU smoke (easy, BRA–SCO, seed 1): 1–2. Seeds 1–8 give 1–2, 1–4, 0–0, 0–2, 0–4, 1–3, 0–3, 1–2.
+  - AI vs AI, 10 seeds, normal:
+    - 6.3 goals per match, a shot every 7.8 s, save rate 0.72
+    - set-piece dead time: median 1.17 s, max 1.5 s; no ball stuck still
+    - 17 fouls, 8 cards
+    - outs: 24 goal kicks, 6 corners, 1 throw-in
+  - About 0.02 ms per tick in Node; a full match in Chromium takes ~0.7 s for 20k ticks.
+- **Open issues:**
+  - Team 0 scores more: 43–20 over these 10 seeds, about 55% over 90 seeds. Likely an index-order effect in possession/steal loops; it needs a fairness pass.
+  - Throw-ins are rare (the AI rarely plays the ball over the touchline). The AI scores a lot (6.3 per match, above target); it needs tuning together with the HUD/feel critic.
+  - The scripted bot is weak: the human loses at normal difficulty (D-S6-7).
+  - S8a codec: it must include `form`, `ctl` and `aux` (D-S6-2).
+  - A human keeper is AI-driven during penalties and open play, except while holding the ball. There is no wall jump and no keeper control for a human.
+  - Render-owned:
+    - `src/scenes/pitch.js` defaults to cam 73,315 and `tools/qa/critic-pack` uses cam 73,315. The ref frame is now 73,341.
+    - The match scene draws players as 2D debug markers. B3 should hook characters in via `scene.setViewHook` (view/match).
+
+## B2/S2-characters — 2026-12-06
+- **What changed:**
+  - New `src/engine/anim/skeleton.js`: 16-joint FK, local XYZ Euler, height classes, toWorld, yaw quantization.
+  - New `src/engine/render/passes/characters.js`: SDF impostors in one instanced draw. Kit patterns: stripes, hoops, sash, checks 1×1|2×2, halves, sleeves. 5×5 head, 6 hair styles, 1-px eyes/nose/mouth.
+  - `renderer.js`: registers the characters pass (P1c). S3's edits are preserved.
+  - New `src/game/view/characters.js`: kit, keeper, skin and hair ramps; OKLab readability guard; CharacterDraw posing with hysteresis.
+  - Rewritten `src/scenes/ref.js`: the 11 figures, and `report()` bboxes/heights.
+  - New `src/scenes/ref-poses.js` (the fitted poses) and `src/scenes/chars.js` (turntable and kits gallery, plus the QA `figure()` API).
+  - Tuning: `data/tuning/anim.json` (rig adoption, D-S2-2) and `data/tuning/render.json` (`characters.shape` fitted; `checkSize`; `facingHysteresis_deg`).
+  - Tests: `tests/characters.test.mjs`, `tests/browser-characters.test.mjs`.
+  - Tools: `tools/qa/charfit.mjs` (fitter) plus a row in `tools/qa/README.md`. Also an S2 section in `src/README.md`.
+  - Outside my area: one line in `src/main.js` (`chars:` scene entry).
+- **Why:** this is stream S2 (SYNTHESIS §8, DESIGN.md §3–4). Characters are rendered procedurally, with no sprites.
+- **How verified:**
+  - `node tools/qa/refscene.mjs --score`: sprites **11/11 pass**, exact 81.70%, IoU 0.878. Per object (exact / IoU):
+    - 0: 92 / 0.95
+    - 1: 83 / 0.91
+    - 2: 85 / 0.82
+    - 3: 85 / 0.86
+    - 4: 81 / 0.90
+    - 5: 76 / 0.85
+    - 6: 83 / 0.96
+    - 8: 82 / 0.86
+    - 9: 76 / 0.87
+    - 10: 78 / 0.87
+    - 13: 78 / 0.82
+  - Same run: palette 100%, grass 99.97%, lines 100%.
+  - Heights: the upright ref figures are 12–13 px and equal the ref. The slide is 8 px against the ref's 9.
+  - Flicker (`scene.figure`, 1° steps over 360°, idle and run):
+    - quantized facing: 0 mask changes inside a step
+    - continuous yaw: at most 1 px bbox-edge change per step
+    - hysteresis: a ±3° oscillation at a boundary keeps its step (Node test)
+  - The characters pass makes 1 draw call for 11 figures.
+  - `node --test`: the 7 new Node tests and 3 new browser tests pass. The remaining failures are b2-game's: camera.js lint and the sim golden hashes.
+  - Screenshots: `docs/tracking/rounds/scratch/shots/chars_t30_x3.png` and `chars_t5_x3.png`.
+- **Open issues:**
+  - Idle/standing proportions are tuned on run poses:
+    - idle front shows 2 shirt rows, no sock row and 2 boot rows (ref: 3 / 1 / 1)
+    - idle facings W/NW measure 14 rows (a 1-px hair nub); run facings are 12–13
+    - a row-budget term for standing poses in charfit is the next step
+  - The ball is drawn by S3. Shadow pixels from S3 shift the sprite exact %.
+  - The `ponytail` style currently renders as `long`. The held-ball/keeper-glove rule is not done: the ref keeper is bare-handed and gloves use ramp 8 in kits.
+  - The fixture yaws for obj 4/6 are wrong (D-S2-3). Someone who owns `data/refscene.json` should update them.
+  - The match scene still draws debug markers. B3 should feed `game/view/characters.js` draws into it (≤ 26 per frame; maxCharacters).
+
+## B2/S8a-net-core — 2026-12-06
+- **What changed (files)**
+  - `src/net/codec.js` (new). Covers SNAPSHOT 215 B, INPUT 25 B (8× redundancy), PING 9 B, PONG 17 B, and a binary FULL keyframe (about 2.7 KB, exact, includes form/ctl/aux/rng per D-S6-2). Also adds `snapshotQuantize`, the grid on which the snapshot round trip is exact.
+    - The half/attack-direction field (STATUS carry-over) is in byte 11 as half−1, next to phase, restart team and restart present.
+    - Byte 33 is the aftertouch age.
+    - The host's InputFrame rides in the spare flag bits of players 0..6.
+    - The size is still 215 B (D-S8-2).
+  - `src/net/loopback.js` (new). A deterministic simulated link (mulberry32 seed, virtual clock).
+    - 'u' has latency ± jitter, loss, reorder and dup.
+    - 'r' is reliable and ordered; a "loss" costs one RTT.
+    - Buffers and packet records are pooled.
+  - `src/net/sync.js` (new). Host-authoritative `createHost` / `createGuest` / `wireLoopback` (D-S8-1..6).
+    - Host: guest input ring, repeat-held on a miss, late presses forced once, snapshot every tick (30 Hz on request), FULL on phase change and at 2 Hz, events as reliable JSON, `lead+`, pause after 2 s of silence.
+    - Guest: lead with time dilation, prediction by rebasing on the snapshot and re-running the S6 `sim.step`, a decaying visual offset (snaps above 2 m), an interpolation buffer for remote entities (lerp, shortest-arc facing, Hermite ball, ≤ 6 ticks of extrapolation), a predicted dribble ball with a trap blend, and a 30 Hz rate request at high RTT.
+  - `data/tuning/gameplay.json`: new `net` block.
+  - `src/scenes/match.js`: `?net=loopback` dev mode (`&lat &jit &loss &reorder &hostcpu=1 &netview=host`).
+    - Host and guest run in one page; you play the guest on the P1 keys and the host human uses the P2 keys.
+    - A NET status line shows rtt, lead, D and offset.
+    - The view hook, ball and camera follow the shown state; QA hook `__SU.match.net`.
+  - Tests: `tests/net.test.mjs` (12 tests), `tests/browser-net.test.mjs`, `tests/helpers/net-harness.mjs`.
+  - Docs: `src/README.md` (net section) and `docs/tracking/DECISIONS.md` (D-S8-1..6).
+- **Why:** stream S8a (SYNTHESIS §5, §8; netcode.md §7). The predicted state has to come from the same sim the host runs, so the guest calls `sim.step` itself and no locomotion code is duplicated.
+- **How verified**
+  - `node --test tests/net.test.mjs`: 12/12 pass.
+    - Snapshot 215 B and input 25 B.
+    - The snapshot round trip is exact on the grid for 8 tape states: decoding into a clone gives a deepEqual state and the same hash; re-encoding gives identical bytes.
+    - Half and phase round-trip in both halves.
+    - FULL is deepEqual and gives the same hash.
+    - Loopback: same seed gives the same deliveries; loss 4–6 %; delay within 75 ± 15 ms; 'r' loses nothing and keeps order.
+    - Host late-press unit tests: no invented press, one forced press, never applied twice.
+  - Acceptance, using the S6 sim and the scripted bot on both human slots (the guest bot sees only `guest.view`), BRA–SCO:
+    - **RTT 150 ms (75 ± 15 one-way), 5 % loss, 7200 ticks:** prediction error p50 0.002, p95 0.110, p99 0.58 m (n 3183). Presses 52/52 applied (0 lost). Dribble ball–foot max 1.06 m over 349 frames. Guest 0.44 ms per frame.
+    - **RTT 300 ms, 3600 ticks:** p95 0.248 m, presses 14/14, dribble max 0.97 m.
+    - **Seed sweep, 6 seeds at RTT 150:** p95 0.05–0.11 m, dribble max ≤ 1.12 m.
+    - **Other link and frame-rate settings:** 10 % loss + 20 % reorder gives p95 0.015; 20 % loss gives 0.059; 40 ± 40 ms jitter gives 0.095 (1 forced press, 0 lost). Frame rates of 144, 50 and 30 fps give p95 0.06, 0.12 and 0.15.
+    - **Determinism:** two identical runs produce identical host and guest hashes and identical error arrays.
+  - `tests/browser-net.test.mjs` (Chromium): `?scene=match&net=loopback` runs 1800 ticks.
+    - The guest leads by 7 ticks, RTT 136 ms, and the largest host–guest player gap in the view is 0.75 m.
+    - No page errors. A screenshot shows the NET line.
+  - Full `node --test`: 168/174 pass. The 6 failures are in `tests/ai.test.mjs` (new, carrier, AI golden and alloc) and in the `sim.test.mjs` golden/smoke. They come from concurrent uncommitted edits to `src/game/ai/*`, `actions.js` and `sim.js` by another agent (files touched 19:13–19:17). They fail with my `gameplay.json` change reverted too, and no S8a file touches the sim.
+- **Open issues**
+  - Re-run `tests/net.test.mjs` once the concurrent AI/sim changes land. The thresholds have margin (p95 0.11 against 0.3), but they depend on sim behaviour.
+  - The guest's first second has about 10–20 input misses at the host while the RTT is unknown (startup).
+  - S8b: broker, rtc, room, and the PING/PONG pre-match clock (the codec is ready), plus `bufferedAmount` back-pressure on the 'u' channel.
+  - `tests/lint.test.mjs` does not scan `src/net`. The prediction path uses only the sim and dmath `exp`, but adding `src/net` to DIRS would enforce it. That file is outside my area.
+  - Remaining per-frame allocation: events and the 'lead+'/'rate' messages are JSON, and copying a FULL into the loopback allocates once per size. A rough heap delta is about 3 KB per frame over host + guest + about 10 re-sim ticks, and most of it looks like the sim itself. There is no alloc-probe test for net yet.
+  - A guest kick is not predicted: the ball launches when the snapshot arrives. Kick animation and sound on the press are left to B3/S7.
+
+## B2/S4b-anim-runtime — 2026-12-06
+- **Files (new):**
+  - `src/engine/anim/clip.js`: validate, compile, library, mirror at load, sampling, Euler↔quat helpers.
+  - `src/engine/anim/animator.js`: per-character layers, crossfade, lean, look-at, plant, kick and hands IK.
+  - `src/engine/anim/ik.js`: two-bone IK on joint positions, armReach-aware arm solve.
+  - `src/scenes/anim.js`: the `?scene=anim` clip viewer.
+  - `tests/anim.test.mjs` (13 tests) and `tests/browser-anim.test.mjs` (2 subtests).
+- **Files (changed):**
+  - `src/game/view/characters.js`: `resolveFace()`; `cv.pose` accepts a posed skeleton (`pose`, `faceResolved`).
+  - `data/tuning/anim.json`: `stepped`, `locomotion.blend_mps`, `blendAccel_mps2`, `idleSmooth`, lean/look-at keys, plant/kick/hands IK keys.
+  - `src/README.md`: new S4b section.
+  - `docs/tracking/DECISIONS.md`: D-S4b-1..4.
+  - Outside my area: one line in `src/main.js` registering the `anim` scene, as S2 did for `chars`.
+- **Why:** stream S4b (SYNTHESIS §4.7, §8; DESIGN.md §5 runtime rules) and the B1 motion-critic notes (lean, foot skate, backswing, short arms).
+- **Verification:**
+  - `node --test tests/anim.test.mjs`: 13/13 pass.
+    - All 16 clips plus 2 mirrors load. Integer keys match the `validate.mjs` FK to < 1e-4 rp. `dive_R` FK is an exact x-mirror.
+    - **Foot slide at a jog:** 1,096 stances (8 facings × 0.6–2.3 m/s, snapped root). Max 0.22 px on the ground; on screen (E/W) 0.37 px. Limit 0.5 px.
+    - **Kick contact:** 242 cases (shot and pass, 8 facings, 5 ball offsets, leads 0.1/0.25/0.5 s, windupHold + release, a kick out of a jog). The contact key lands at the kick tick, and the worst boot–ball gap is 0.20 px. Limit 1 px.
+    - **Crossfades:** every clip, from 0/1.5/6/8.5 m/s, stepped and smooth, including the fade back. Worst per-frame excess is 27.1°. Limit 30°. A hard cut would pop 100°+.
+    - **Lean:** 12° max. S head drop is 0.19 px at full lean, against 0.72 px unscaled.
+    - **Look-at:** clamps at 60°.
+    - **Keeper catch:** hands within 1.5 px of the ball.
+    - **Allocation:** ≈ 3.4 B per update (child process, 20k updates). Limit 8 B.
+  - `tests/browser-anim.test.mjs` (Chromium): every clip renders with no page errors, and 9 figures are drawn in one instanced draw.
+    - Pause and step: one step is 1/12 s.
+    - Run heights: S/E/W 12–13 rows; N 12–14.
+    - The shot contact key shows with kick IK at 1.0.
+  - `refscene.mjs --score` is unchanged: sprites 11/11, exact 81.70%, IoU 0.878, palette 100%.
+  - Sheets viewed: `docs/tracking/rounds/scratch-s4b/sheet_{shot_pass,keeper,loco}.png`. The backswing is visible at shot k3, the ball meets the foot at contact, and the dive and its mirror go to opposite sides.
+  - Full `node --test`: 172/177 pass. The 5 failures are in `tests/ai.test.mjs` and `tests/sim.test.mjs` (the b2-game workflow's concurrent work), and none of them load anim or render code.
+- **Open issues:**
+  - **Run/sprint skate:** this follows DESIGN (no plant IK above 2.4 m/s). The run stance slides 3.3 px at 3 m/s and 5.2 px at 5 m/s, because the clip's stance-consistent cycle is ≈ 2.0 m against the 4.0 m tuning. Fixing it needs a data/tuning decision: a shorter cycle means a higher cadence.
+  - **N/S drawn-foot drift (D-S4b-2):** figureDepthScale makes the drawn planted foot drift up to 1.9 px per stance in N/S while the shadow stays locked. A renderer change is proposed: compress depth around the planted foot.
+  - **N run is 14 rows on some keys,** with no lean. It comes from the S2 shape and clip combination (S2/fitter).
+  - **Clip data defects** are handled at runtime only, not edited:
+    - idle head twitch: hidden by `idleSmooth` and look-at;
+    - header end snap: hidden by the crossfade.
+  - **Clip defects still open** (re-key needed):
+    - kneeslide arm step of 123° at k17→18; the fade does not cover in-clip steps;
+    - dive flight only 0.4 rp high; the far hand cannot reach a ball 1.2 m to the side, since the root does not travel in the clip;
+    - gk_shuffle crossed feet.
+  - **Throw-in:** the windup hands reach z 10.6 rp, behind the head. A held ball over the head still needs the S2 draw-priority rule; there is no held-ball hand IK yet.
+  - **Not done:** hit-react spin, and torso twist toward the aim.
+  - **B3 integration:** the match scene must create one animator per player and map sim state to `play()`/`release()` with `contactIn_s` from the kick tick. It should pass the snapped root and the resolved facing.
+
+## B2/style-critic — 2026-12-06
+- **Files:** new `tools/qa/facings.mjs` (8-facing × clip × key × height-class sweep via `chars` scene `figure()`; heights, widths, 1° flicker), one row in `tools/qa/README.md`. Outputs: `docs/tracking/rounds/B2/critic-pack.{md,json}`, `B2/refcompare/*`, `B2/style/{chars,kits*}_t*.png`, `B2/style/facings.json`. No src changes (reviewer).
+- **Why:** strict style review of S2/S3/S4b against `ref/soccer_ref.png`.
+- **Verification (critic-pack --round B2 --prev-round B1):** palette 100% (=), lines 100% (precision 93.2→100%), D-arc 100%, spot 100%, grass 99.97% (+0.06 pp; all 23 non-matching px are sprite spill outside the bboxes: 19 shadow px below figures, 4 px obj 6 arm at x 63–64; grass texture itself 100%), goal rows 218–255 98.87% (42/3724 px), shadow IoU 0.7625, sprites 11/11 pass, exact 81.70%, IoU 0.878, sprite shadow IoU 0.632 (target 0.75, FAIL), ball 12/12 exact, histogram L1 0.005. `node --test` 174/177 (3 fails = sim/AI golden hashes, b2-game).
+- **Findings — ref figures (row-by-row char grids, ref vs render):**
+  - Front-view row budget wrong on obj 1/3/8/9/10: shirt 2 rows (ref 3), shorts start 1 row early, legs 2–3 rows, **no sock row** (ref W/R sock row at r11), boots 2 rows (ref 1). E.g. obj 3 rows 66–69 ref `od.ob / ob / WW / KK`, render `odod / oKb / KKK / KK`.
+  - Front face: ref r2 `KoobK` (hair frames both cheeks), r3 `.Wog.` (lit eye W, nose, shaded eye g), r4 `oKb` chin/mouth. Render r2 `Koobd` (shaded-side hair → skin d), r3 gains a stray `d` at the shaded side and a sleeve/shoulder px 2 cols left, r4 chin skin lost (`WWWWKKW`). obj 9/10 r3 renders hair/dark (`dbbgd`) over the eye row.
+  - Ginger hair ramp too bright: hair px o/b/d ref 4/7/2 vs render 10/2/1 (obj 8, 9), 4/7/4 vs 8/4/4 (obj 4), keeper 3/8/5 vs 9/5/4. Ref ginger is mostly b with a 1-px o highlight on the lit (left) edge.
+  - Hands missing: front-run obj 1/3/8 lose the `o` (lit) and `b` (shaded) hand px one row below the sleeve; obj 0 back view right hand 1 row too high (arms short).
+  - obj 0 back: left boot raised 1 row (r13–14 `oK/KK` vs ref `ob/WW`), sock missing. obj 6: torso/arm 1 px left of ref (cols 63–64 spill), hair overlaps collar row 116, socks row 123 black instead of R. obj 2: left arm a 3-px horizontal bar on row 45, head 4 px wide on top row (ref 3). obj 5 slide: raised leg (ref rows 90–93 `o/bR/RR/R` up-left) not drawn at all; 76.2% exact. Keeper obj 13: legs collapse (render `ooob/KKKK/KKWK` rows 204–206 vs ref `od.WW/ob.KK/WW.sss`), ref's 1-px (0,48,0) column left of the head rows 195–198 absent.
+  - **Player shadows too big:** outfield ref 12–19 px in 3 rows (root..root+2, parallelogram 7–8 px long), render 22–32 px in 4–5 rows, 9–10 px long, starting 1 px further left; per-figure exact-mask IoU 0.27–0.55. Total shadow px ref 699 / render 822. Shape/slope is right, extent is ~+1 row and +1–2 px.
+  - Goal: 42 px off — the side-net shadow right of the goal (x 204–222, rows 240–254) and left (x 133–150, rows 241–251) is solid `s` where the ref keeps a mesh dither (`s.s.` holes on every other row); post-shadow px at (134,239)/(205,239) `s` vs ref `g`.
+- **Findings — chars turntable / kits (1×):**
+  - Facings sweep (class 1): idle 13 rows except **W and NW = 14** (fails the 13.6-px rule); run 10/64 key·facings at 14 rows (NW/N/NE keys 2, 3, 6, 7); class 2 idle reaches 15 rows, run 15 (DESIGN: ±1 row). Run widths up to 11 px (NW k3, NE k7) vs 8–9 spec. Idle profile E/W: bbox 5 px but body only 3 px wide under a 5-px head (lollipop; spec 5–6).
+  - Flicker: 0 — 1 distinct mask over ±20° around each of the 8 steps (quantized idle).
+  - Idle front face reads as a mask: the eye row renders black (`KKjK`/`lKrK`) instead of W/g eyes on every kit page; run front is correct (`Wog`).
+  - Kits: vstripes (ARG) front show only 2 white columns over a 9-px torso (`mmmWmWmmm`), back view fine. **Checks (CRO) do not read as checks**: 1×1 gives 1–2 W px per 7-px torso row (≈20% W, expected 50%); `checks=2` gives a white central bar. Pattern is sampled in rig-uv (`pattern2`, characters.js:148), which does not land on whole screen px. NED orange shirt vs orange skin merges (reads bare-chested). Curly hair renders as a 1×1 checker (looks like a check cap). Dark kits (navy dE 0.36, black, MEX green dE 0.131–0.178, keeper light green 0.129) pass the ≥0.10 guard; MEX/keeper green are marginal on the 96,144,0 band.
+  - Match scene: still only ball + markings (no players), as builders noted.
+- **Open issues (for S2/S3 owners):** front row-budget + sock row; idle face features; hand px; ginger ramp thresholds; slide raised leg; keeper legs; shadow extent (−1 row, −1–2 px); goal side-net shadow dither; W/NW idle and N run 14 rows; checks/stripes in screen-px space; NED skin/shirt clash guard (skin–kit dE).
+
+## B2/motion-critic — 2026-12-06
+- **Files (review only, no src edits):** `tools/qa/motion-sheet.mjs` (new: ?scene=anim capture, 8 facings × anim frames at 1×/×4, main-figure strip + GIF, G-buffer bbox metrics), `tools/qa/motion-metrics.mjs` (new: Node-only numbers in DRAWN px = depth × figureDepthScale, root snapped), `tests/motion-critic.test.mjs` (3 regression guards + 5 `todo` open defects), `tools/qa/README.md` (2 rows). Output: `docs/tracking/rounds/B2/motion/` (18 clips × `_sheet_x1/_x4.png`, `_main_x4.png/.gif`, `readability_{kicks,ground,gk,loco}_ESN_x5.png`, `metrics.json`, `motion-metrics.json`).
+- **Why:** B2 motion review of S4b + S2 + S3 (foot slide, crossfade pops, kick contact, 1× readability, lean, arms overhead, dive) against `assets/gen/anim/*/sheet_*.png`.
+- **Verified OK:** lean head shift ≤ 0.37 px in all 8 facings (S 0.19, N −0.05; B1 lean defect fixed). Jog plant IK: ground point ≤ 0.22 world px, E/W drawn ≤ 0.37 px. Kick 3-D boot–ball gap 0.00 px at the contact key in 8 facings (shot, pass). Figure heights upright 12–13 rows (N/NW/NE run 12–14, idle SW/W/NW 13–14, header E 15 airborne). One instanced draw. `node --test`: 178 pass, 3 fail (ai/sim golden + alloc, b2-game area), 5 todo (mine).
+- **Defects (numbers, owner):**
+  1. **Throw-in has no arms overhead** [anim data]: hands max −1.83 rp below head top (raw clip: hand z 10.2–10.8 vs head centre 10.2–10.4 rp), 1.2–2.0 drawn rows below the head top in every facing; source sheet V10 shows ball held above head. At 1× S/N the throw-in reads as standing. Plus entry fade jumps 6.1 px/anim frame (interior 1.5).
+  2. **Dive** [anim data + animator]: pelvis max 0.78 m vs 0.70 rest (+0.08 m, no flight; source k2–k5 airborne horizontal); hands lateral 0.97 m. No get-up: end crossfade lying→standing moves a tracked point 7.9 px per anim frame (S bbox h 5→13 in one frame); other clip ends: gk_throw 6.4–6.6, kneeslide 4.8–5.4, shot 3.6–3.7, fall/slide/header ≤ 1.7 px/anim frame (6 m/s run reference: 1.5 S, 3.2 E).
+  3. **Run/sprint skate** [design decision, D-S4b]: drawn slide per stance run 3 m/s 3.2–4.3 px, 4.5 m/s 4.7–5.6 px, sprint 6–7.5 m/s 5.2–7.2 px (stepped keys + no plant IK > 2.4 m/s).
+  4. **Jog N/S drawn drift** [renderer, S2]: world 0.17 px but drawn 1.0–1.9 px in N/S/diagonals at 1.5–2.3 m/s (figureDepthScale around root, not the planted foot) — S4b's acceptance only checks world + E/W.
+  5. **Kick drawn offset** [renderer]: 3-D contact exact, but drawn boot sits 1.4–2.6 px above the drawn ball centre in SE/S/SW (pass S 2.58 px) because the ball uses SY and the boot SY·0.5; at 0.42 m ahead that is 1.1 px of the gap. Visible as boot touching the top of the ball, acceptable but not "≤ 1 px".
+  6. **1× readability:** shot/pass/slide/header/fall readable in E/W profile (shot w 5→10 px, slide w 12, header shadow detaches). Weak in S/N: shot/pass h and silhouette unchanged (13 rows), slide S only 13→11 rows; gk_catch ≈ idle in all facings (w 4–5, h 13 — needs the ball in hands); throw-in see 1.
+  7. **Shot end** returns to idle at 3.6–3.7 px/anim frame (ends on follow-through); header snaps to rest k7–8 (DESIGN open).
+  8. **Run N passing keys** (k3, k7, k8): torso becomes an 8-px-wide white bar with legs merged (shoulder x ±3.2 + arms) — reads as a block in N.
+- **Open issues:** throwin/dive re-key + dive get-up (anim data owner); depth-scale around the planted foot (renderer); held-ball hand IK; decide run skate tolerance; `todo` tests in `tests/motion-critic.test.mjs` flip to normal when fixed. gk_shuffle/celeb_run sheets are at 1.5/5 m/s (the viewer default speed 0 freezes phase-loop actions — minor viewer note).
+
+## B2/S6b-ai — 2026-12-06
+- **Files:**
+  - New: `src/game/ai/{util,lanes,shape,roles,carrier,keeper,setpiece}.js`, `tools/qa/fun.mjs`, `tests/ai.test.mjs` (14 tests), `docs/tracking/rounds/B2/fun.{md,json}`.
+  - Rewritten: `src/game/ai/team.js` (entry point `aiThink`) and `src/game/ai/keeper.js`.
+  - Edited:
+    - `src/game/sim.js`: `ctx.ai` hook, `reqErr`, `initAI`.
+    - `src/game/actions.js`: restart `pick()` honours `reqTo`; CPU pass error; keeper fingertip miss; steal uses `levelOf`.
+    - `data/tuning/ai.json`: sections roles, carrier, utility, lanes, keeper and setPieces, plus new level knobs.
+    - `data/tuning/gameplay.json`: `keeper.edgeFrom/edgeMiss/edgeRefSpeed_mps`, targeted edits only; the S8a `net` section is untouched.
+    - `src/README.md`, `tests/sim.test.mjs` (golden re-record).
+- **Why:** SYNTHESIS §3.4–3.6. The changes cover:
+  - team shape: formation shifted by the ball, a shared defensive line, support spots chosen by lane, rotating forward runs
+  - pressing and goal-side marking that cuts the ball-side lane
+  - utility-based carrier: shoot, pass (lead passes and lanes), dribble, cross or clear
+  - keeper: arc positioning, 1-v-1 narrowing, rushing out, reaction-delayed late dives, distribution
+  - set-piece AI
+  - per-team difficulty (D-S6b-1..8)
+
+  The S6a AI had 280 possession swings per match and 31 % pass completion. The new AI has about 100 swings and 72 % completion.
+- **Verified:**
+  - `node tools/qa/fun.mjs --matches 20 --round B2`: **PASS**. 3.4 goals per match (H34 / A34), 0 stuck, median restart dead time 0.97 s, 20.4 s per shot, save rate 0.55, 72 % pass completion, AI p99 0.05 ms per tick (mean 0.004).
+  - Held-out seeds: 101 PASS (G3.15, 20.1 s per shot, save 0.54) and 201 PASS (G2.75, 22.1 s per shot, save 0.54).
+  - Scripted bot vs CPU, 16 matches per level, bot goals for–against: easy 15–6, normal 17–18, hard 3–37.
+  - `node --test`: 181 pass, 0 fail, 5 todo (motion-critic). Goldens re-recorded: `GOLDEN_AI_3600` = 889052069 and `GOLDEN_HASH_600` = 100546720.
+  - The S6a human-vs-CPU smoke test (easy BRA–SCO) passes unchanged.
+- **Open issues:**
+  - About 5 KB per tick of HeapNumber boxing in physics/movePlayers. The AI's share is about 1.4 KB (D-S6b-8).
+  - `hard` is very strong against the weak scripted bot.
+  - Corners (0.45 per match) and throw-ins (about 3 per match) are rare, so play is quite central.
+  - The longest stretch without a shot is about 100–118 s in some matches.
+  - Tuning was searched on half 150 s; check it at other match lengths.
+  - The render side needs no changes for the AI.
+
+## B2/fun-critic — 2026-12-06
+- **Role:** gameplay/fun critic (review only; no `src/` edits).
+- **Files added:**
+  - `tools/qa/fun-critic.mjs`: scripted human input tapes against the real sim, covering latency, dribble/trap, shooting grid, slide tackles, forced set pieces, human-vs-CPU, lopsided AI-vs-AI and extras. Output is `docs/tracking/rounds/B2/fun-critic.json`.
+  - `tools/qa/fun-play.mjs`: real-time Playwright keyboard play in `?scene=match`. Output is `docs/tracking/rounds/scratch/fun-play/`.
+  - `tests/fun-critic.test.mjs`: 2 guards and 4 `todo` tests for the open defects.
+  - Also generated `docs/tracking/rounds/scratch/fun-play/kbd*.png` and `kbd.gif` with `shot.mjs` and a keyboard tape.
+- **§3.6 acceptance** (`node tools/qa/fun.mjs`, 20 matches, normal): **PASS**. This reproduces the S6b numbers exactly:
+
+  | Check | Result |
+  |---|---|
+  | Goals per match | 3.4 (home 34, away 34) |
+  | Stuck states | 0 |
+  | Median restart dead time | 0.97 s (max 1.75 s) |
+  | Time per shot | 20.4 s |
+  | Save rate | 0.55 |
+  | AI time, p99 | 0.06 ms |
+
+- **Good:**
+  - **Input latency.**
+    - Tap pass, hold shot, chip and throw-in kick on the release tick (0 ticks). A lob kicks on the press tick. A slide starts 1 tick after the press.
+    - Real-time Playwright keyboard: 1 tick (9 ms) from keyup to kick; kick-off tap 3 ticks from keydown.
+  - **Dribbling.**
+    - The ball is never lost on a straight run, 90° turns every 0.67 s, a 45° zigzag or stop-and-go.
+    - Ball-to-foot distance: max 1.07 m, mean 0.83–1.03 m.
+    - A 180° reversal at speed loses the ball on the next tick, which is intended (§3.2).
+  - **Set pieces.** All 10 forced restarts (throw-in, corner, goal kick, free kick and penalty, for each team) resolve.
+    - CPU taker: 56 ticks (74 for a penalty).
+    - Human tap: 23 ticks.
+    - Idle human: 242 ticks (the 4 s auto-take).
+    - The full flow kick-off → goal → kick-off → half-time → kick-off → end completes.
+  - **AI out of play.** 6 of 103,735 open-play ticks have a player more than 1 m outside the lines (worst 1.5 m; sent-off players excluded).
+- **Defects:**
+  1. **One-sided "locked" matches.** In 4 of the 20 fun.mjs matches one team takes **0 shots** (seeds 5, 10, 11, 19).
+     - That team has more possession (59–75 %) and makes about 148 passes, but its median ball progress is 42–43 m from its own goal line.
+     - The opponent makes only 30–34 passes and wins the ball high (mean regain 68–74 m), so it takes every shot.
+     - Seed 5 per half: ball in the FRA end 0–2 % of the time in both halves.
+     - The result is a press/sterile-possession lock that is not driven by team tier (NGA, tier 2, beat FRA, tier 1, 5–0).
+  2. **Shooting is nearly deterministic.**
+     - In the 180-cell grid (5 distances × 3 x positions × 3 hold times × 4 aims, 10 seeds, 8 different keepers), **146 of 180 cells give the same result on every seed** (52 always score, 94 never score). Keeper attributes and RNG barely matter.
+     - Exploits:
+       - A near-post shot from 8 m wide (x 22) scores 40 of 40 on normal and hard.
+       - A human penalty into the corner scores 40 of 40 (centre: 0 of 40; CPU taker: 26 of 40).
+     - Close range is broken: with a far-post aim, 1-v-1 shots from 8 m and 11 m score 0 of 10 from x 22 and from x 28.
+       - Cause: the shot windup (up to 0.6 s) is taken at full running speed, so the shooter runs into the keeper. At x 30, 11 m, hold 36, the player ran 4 m and the ball deflected off the keeper on the kick tick.
+     - Goal rate by distance: 8 m 0.32, 11 m 0.45, 16 m 0.44, 22 m 0.41, 28 m 0.28. Long shots are almost as good as close ones.
+     - Goal rate by aim:
+       - centre: 0.19
+       - far post: 0.28
+       - far post with curl: 0.45
+       - near post: 0.60
+       Skill does matter: curl and aiming at a post both raise the goal rate.
+  3. **Slide fairness.** Human slide at a CPU carrier, 40 seeds, average referee (fouls shown as share of slides):
+
+     | Slide from | Fouls | Cards | Ball won |
+     |---|---|---|---|
+     | Side | 34 (85 %) | 10 | 6 |
+     | Diagonal front | 32 (80 %) | 9 | 8 |
+     | Behind | 27 (68 %) | 3 | 13 |
+     | Front | 14 (35 %) | 1 | 26 |
+
+     The body check (radius + 0.36) is wider than the ball check (radius + 0.11), so a body contact registers before the ball and side slides are body-first (foul p ≈ 0.65). Side slides are worse than slides from behind, which is backwards for a 90s arcade game.
+     The CPU commits 0–1 fouls per match against the scripted human; the human's team commits 1–7.
+  4. **Slow passing.** A 14 m/s ground pass takes 140 ticks (2.3 s) to reach a receiver 20 m away; a 10 m/s pass never gets there. This is slow for "fast arcade".
+  5. **Weak difficulty scaling and too little variance.**
+     - A human running straight at goal from the centre spot keeps the ball for a median of 191 ticks on easy, 86 on normal and 130 on hard. Hard lets you keep it longer than normal.
+     - Normal and hard give the same result on all 30 seeds (p90 equals the median).
+     - Scripted bot vs CPU: normal 0–6 (ENG–FRA), hard 1–8.
+  6. **QA gap:** `shot.mjs` low-res captures of `scene=match` show no players, because they are drawn on the 2D overlay that `readLowRes` does not capture. Visual review of the match needs a page screenshot until B3 hooks characters in.
+- **Verified:**
+  - `node tools/qa/fun-critic.mjs --json docs/tracking/rounds/B2/fun-critic.json` (deterministic).
+  - `node tools/qa/fun-play.mjs --seed 3`: 0 console errors.
+  - `node --test`: 212 tests, 197 pass, 0 fail, 15 todo (4 of the todo tests are mine; the others belong to other agents). One earlier run had 2 transient failures while other agents were editing at the same time.
+- **Open issues (for S6 owners):** defects 1–5 above. Defect 6 is for the render/B3 owners.
+
+## B2/net-determinism-critic — 2026-12-06
+- **Role:** reviewer for net and determinism. No `src/` edits.
+- **Files added:**
+  - `tests/critic-b2-net.test.mjs` (16 tests; 5 are `todo` and carry the measured numbers)
+  - `tests/helpers/critic-b2-net.mjs`:
+    - `exactHash`: FNV over the IEEE-754 bits of every MatchState field. `hashState` rounds to the net grid, so it cannot show 1-ulp drift.
+    - `runAiMatch`: runs a match and is browser-safe.
+    - `recordingSim` and `replayLog`: log the inputs and replay them.
+    - `runNetCritic`: host and guest over the loopback, with reorder bursts, a 5 % duplicate rate and an outage that cuts the link 5 ticks into a shot hold.
+  - `tools/qa/critic-b2-alloc.mjs`: heap use per tick and step time, with modes `sim`, `ai` and `net`.
+- **Passes (11):**
+  - **Lint:** no banned call in `src/game` (minus `view/`) or `src/net` (23 files). Banned: transcendental `Math.*`, `Math.random`, `**`, `Date`, `performance.now`. The only lint-allow lines are `camera.js:32,58,60`, which are presentation code.
+  - **Codec fuzz:**
+    - 3000 random quantized states give exactly the same fields, re-encoded bytes and meta.
+    - FULL is bit-exact, including a decode into a state built from a different setup. Its size is 2896–2916 B.
+    - Boundaries: grid ends, clamping, no −0, ±π facing, u32 tick wrap, score clamp at 255, saturating timers.
+    - INPUT fuzz: 2000 packets of 25 B, including pre-start and truncated packets.
+  - **FULL continuation:** a FULL keyframe taken at tick 2500 and run in a fresh sim stays bit-identical for 1200 more ticks.
+  - **Node vs Chromium:** the AI match (ENG–FRA, seed 11) gives identical exact hashes every 600 ticks over 3600 ticks. Its grid hash is 889052069, equal to `GOLDEN_AI_3600`.
+  - **Loopback, RTT 250 ms:** 125 ± 25 ms one-way, 10 % loss, 5 % duplicates, and a 1 s burst every 5 s that holds 60 % of packets for up to 120 ms. Over 3 seeds × 3600 ticks:
+
+    | Measure | Result |
+    |---|---|
+    | Presses applied | 18/18, 15/15, 18/18 |
+    | p95 prediction error | 0.194, 0.185, 0.405 m |
+    | p99 prediction error | 0.89–1.35 m |
+    | Max prediction error | 2.3 m |
+
+    The host state equals the replay of its input log, and all ~126 FULL keyframes per run equal the host state at their tick.
+    Over 12 runs (dup and bursts each on or off), p95 was 0.09–0.41 m. The test asserts < 0.5 m; the §8 target of 0.3 m is for RTT 150.
+  - **Loopback, RTT 500 ms:** p95 0.43 m, p99 1.45 m, presses 11/11, host equals replay.
+  - **10-minute net match:** 36 060 ticks. Host equals replay at every minute, 1241/1241 keyframes are exact, presses 209/209, p95 0.319 m. The max error is 18.9 m (a reconcile snap).
+  - **Step time:** sim + AI mean 0.02–0.05 ms, p99 0.12–0.19 ms, within the 0.3 ms budget.
+  - **Outage:** a 3 s guest outage leaves the host paused for 61 ticks, then it resumes. No press is lost and the host equals replay.
+- **Findings (all `todo`):**
+  1. **Phantom full-power shot (S8a host + control).** The guest holds fire 0.2 s and the link drops before the release arrives. The host repeats "held" fire and `control.js` auto-releases at `holdMax_s`, firing a power 1.0 shot 37 ticks after the last real input. Fix: while guest inputs are missing, do not advance `ctl.fireT`, or treat a long gap as a release at the last known hold time.
+  2. **Lead never comes back down after an outage (S8a guest).** Lead goes 6.1 → 9.2 ticks (+50 ms of input delay) for the rest of the match, because `leadExtra` from `lead+` only increments. After reconnect the guest also runs up to 49 ticks ahead for about 1.5 s (9 jumps) and the host first uses a real input 60–85 ticks later. While paused, the host's snapshots keep the same tick, so the guest's `hostOffset` goes stale. Fix: decay `leadExtra`, and re-anchor the clock on resume (a FULL keyframe plus a forced re-aim).
+  3. **Allocation:**
+     - `state.copyInto` allocates 6.3–7.2 KB per call, though its doc says zero. Likely cause: keyed `for…in` stores box doubles.
+     - The guest calls it about 15 times per frame, so `host.tick` + `guest.frame` allocates **110 KB per frame** (the S8a summary said about 3 KB). In the alloc tool (which runs a 6000-tick warm-up first, then times 3600 frames) p99 frame time was 0.9–1.0 ms on its own and 5.5 ms during the full `node --test` run, with max 14 ms.
+     - The sim + AI step allocates 2.2–3.3 KB per tick (aiThink about 1.3 KB), against the "no allocation per tick" contract.
+  4. **Loopback tool:** `loss: 1` on the reliable channel loops forever (`while (rng.float() < 1)`).
+  5. **Lint gap:** `tests/lint.test.mjs` still does not scan `src/net`. The critic test covers it for now.
+- **Verified:** `node --test` gives 212 tests, 197 pass, 0 fail, 15 todo (5 of them mine). `node --test tests/critic-b2-net.test.mjs` takes about 45 s.
+- **Open issues:** findings 1–3 are for the S8a/S6 owners (`src/net/sync.js`, `src/game/state.js`, `src/game/control.js`).
+
+## B2/perf-critic — 2026-12-06
+- **Scope:** reviewer only; no `src/` change. Load measured: `?scene=match&cpu=1&seed=1` (AI vs AI) with all 22 players drawn as animated characters (animator + `cv.pose` per player through `scene.setViewHook`, until B3 ships view/match), plus ball, both goals, flags and all shadows. Headless SwiftShader, host load average about 10 from the concurrent b2-game workflow.
+- **Files:**
+  - `tools/qa/perf-chars.mjs` (new): the 22-figure bench. It adds draws per pass, allocation per pass, anim-only and sim-only allocation, a CPU split, and a 3× context loss/restore leak and image check. Writes `docs/tracking/rounds/B2/perf-chars.json`.
+  - `tools/qa/alloc-sites.mjs` (new): CDP sampling heap profiler that ranks allocation sites in B/frame.
+  - `tools/qa/perf.mjs`:
+    - New `params`, `prepare` and `after` hooks for the two new tools.
+    - **Alloc-probe fix:** the 600-frame windows contained scavenges and under-reported a 25 kB/frame load as 0.6–3 kB. Windows are now 60 frames, the heap is read every frame, and any window where the heap drops is rejected.
+    - The noise floor (16 B, from the heap read itself) is subtracted before the budget check, and the slack defaults to 8 B (D-ORC-5). Before this, `pitch` failed at 16 B.
+  - `tools/qa/README.md`: perf notes updated.
+  - `tests/perf-critic-b2.test.mjs` (new):
+    - pass: the characters pass is 1 draw for 22 figures.
+    - pass: 2 context-loss cycles keep the resource count and the image identical.
+    - todo: `renderer.frame` allocates ≤ 8 B.
+- **Results** (`perf-chars.mjs`, 20–60 s runs):
+
+| Measure | Result | Budget |
+|---|---|---|
+| fps | 59.8–59.9 in 3 runs, 53.9 in the 60 s run under host load | 60 |
+| Frame p95 | 16.8–16.9 ms; 30.1 ms in the 60 s run | — |
+| Render prep p95 (`stats.cpuMs`) | 0.33 ms in 3 runs, 4.8 ms under load (p50 0.33) | 1 ms |
+| Tight-loop CPU p95 | anim/pose hook for 22 figures 0.075 ms, `frame()` 0.075 ms | — |
+| Draw calls per frame | 7 (one each: shadow, pitch, props, ball, characters, resolve, present) | 20 |
+| Characters pass | **1 instanced draw for 22 figures** | 1 |
+| Context loss ×3 | resources 21→21, `failed` false, glError 0, 320×256 image hash identical after every restore; renderer create/dispose ×5 returns to 21 | no leak |
+| Allocation, steady state | **FAIL** (details below) | 0 B + 8 B slack |
+
+- **Allocation per frame (FAIL):**
+  - `renderer.frame` allocates 25.1–25.6 kB/frame.
+  - By pass:
+    - shadow: **19.1 kB**
+    - characters: **5.9 kB**
+    - ball: 72 B
+    - props: 40 B
+    - pitch, resolve, present and the renderer core: 0
+  - Animators plus `cv.pose` for 22 figures: 33 B/frame (1.5 B per figure). This is OK.
+  - Sim step: 6.7 kB (b2-game's area, already a todo in `sim.test`).
+  - Real-time total: about 33 kB/frame, 82 GCs in 60 s.
+  - Top sites from `alloc-sites.mjs`:
+    - `characterCaster.castShadow` (`passes/shadow.js:321`): doubles boxed across the non-inlined `e.project` / `e.capsule` → `push(16 args)` calls. That is 14 primitives × 22 figures.
+    - `packOne` (`passes/characters.js:376`) + `boxPoints`: `put(base, t, x, y, z)` is called about 30× per figure with double args.
+    - `Math.hypot` ×88/frame (`characters.js:395`, about 23 B per call).
+    - `DataTexture.update` → `formatOf` array destructure per call (`gl/target.js:120`).
+- **Code review** (`render/`, `anim/`, `light/`):
+  - Interface drift from SYNTHESIS §4.3/§4.4 (none of it is documented as an amendment):
+    - RenderView `goals` is `[{end}]`, not `{y, mirror}`.
+    - CharacterDraw `joints` is 18×3 and carries the extra fields `axes`, `restZ`, `kind`, `objId`, `ramps.glove`.
+    - The ball is its own pass, +1 draw; §4.4 says characters + ball in one instanced draw.
+    - The animator is `play()` + `update(dt, inp)`, not the `update(dt, {clip, t})` form.
+  - Dead code:
+    - `clip.js` `slerp`, `rotToQuats`, `quatsToRot` (D-S4b-1 dropped slerp).
+    - `shadow.js` imports `../goal.js` twice.
+    - `animator.js` `stepKey(k)` is called with 2 arguments.
+  - Per-frame string work: `PATTERNS.indexOf` / `HAIR_STYLES.indexOf` per figure per frame in `packOne`; these could be resolved when the draw is created.
+  - Layering: `engine/render/*` imports `game/pitch.js` (6 files). It is the single source for the 110 m change, but it is an engine→game dependency.
+- **Verified:** `node --test` gives 212 tests: 197 pass, 0 fail, 15 todo (1 of them mine). The screenshot shows 22 animated figures with shadows, a goal and a flag (no file kept).
+- **Open issues (render owners):**
+  1. Make `characterCaster` and `packOne` allocation-free. Pass the per-primitive values through a Float64Array scratch (the D-ORC-5 pattern in `animator.js`) or write `data[]` inline. Replace `Math.hypot` with `Math.sqrt`. Hoist `formatOf` out of `DataTexture.update`. Then turn the todo in `tests/perf-critic-b2.test.mjs` into a pass.
+  2. Update SYNTHESIS §4.3 or DECISIONS for the contract drift listed above.
+  3. GPU ms is unmeasured: SwiftShader has no timer query. Measure on real hardware with `--gpu`.
+
+## B2/B2-fix-anim — 2026-12-06
+- **Changed:** `src/engine/anim/animator.js` (per-clip fadeIn/fadeOut, per-clip armReach exception on an animator-owned rig copy, `heldBall(out)`, run-speed plant lock on the dominant clip with a cyclic stance index, boot-above-ground clamp, stepKey call fix), `src/engine/anim/clip.js` (compiles `fadeIn_s`/`fadeOut_s`/`armReach_rp`/`events.hold`; removed dead `slerp`/`rotToQuats`/`quatsToRot`), `src/engine/render/passes/shadow.js` (duplicate `../goal.js` import removed), `src/scenes/anim.js` (held ball drawn between the hands and thrown after release; phase actions default to 1.5 / 5 m/s), `data/tuning/anim.json` (cycleRun/Sprint 2.4, ik.runPlantKeys 2), clips `throwin` (k0–k4 arms re-solved, armReach_rp 3.8, fadeIn 0.4, hold), `dive` (root z k1–k5 raised, hands converged on k2–k12, fadeOut 0.4), `shot` (k9 recovery, fadeOut 0.2), `gk_catch`/`gk_throw` (hold), `run`/`sprint`/`celeb_run` (cycleLength_m 2.4); tests `anim.test.mjs` (+2), `motion-critic.test.mjs` (4 todos → 5 passing tests), `browser-anim.test.mjs` (throw-in 16-row exception), `tuning.test.mjs` (cycleRun spot value). Decisions D-FA1..3.
+- **Why:** B2 motion/style critic issues (throw-in arms, dive flight/end pop, run skate, shot end, viewer freeze, contract drift, dead code).
+- **Verified (tools/qa/motion-metrics.mjs, before → after):** throw-in hand − head top −1.83 → +1.35 rp, rows above head per facing −2.0..−1.2 → +1.2..+2.0; throw-in entry 6.1 → ≤ 3.4 px/anim frame; dive pelvis +0.08 → +0.35 m, hands 8.0 → 2.8 rp apart, dive end 7.9 → ≤ 2.4 px/anim frame; shot end 3.6–3.7 → ≤ 0.9; run skate 4.3/5.6 → 1.91/1.98 px, sprint 7.2/7.1 → 1.6/2.31 px; jog guard unchanged (world ≤ 0.02 px), kick 3-D gap 0, lean ≤ 0.37 px (unchanged). `validate.mjs --all` 16/16 ok. `node --test` 216: 201 pass, 6 fail = 5 b2-game sim/AI/golden-hash + browser-anim (fixed after the run: now pass), 9 todo; targeted rerun anim/motion/browser-anim/tuning/perf-critic/browser-characters 38 pass 0 fail. Motion sheets (throwin, dive) viewed: arms over the head with the ball, dive airborne with detached shadow, gradual get-up. Refscene uses static clip keys with unchanged rotations (not affected; the current score shift comes from concurrent render/pitch edits).
+- **Open issues:** (1) `tools/anim/validate.mjs` should honour `armReach_rp` and allow the throw-in row exception. (2) The match scene must call `animator.heldBall` to place the ball during throw-ins / keeper holds (b2-game). (3) Not done (minor): S/N readability of shot/pass/slide, gk_catch silhouette beyond the held ball, N-facing run passing-key width. (4) The dive arms cannot meet beyond the head with 2.7–3.5 rp arms (rig limit); they converge to 2.8 rp. (5) Run release at k4→k5 is a 4.2-px single-frame step (the throw itself). (6) jog N/S depth drift (D-S4b-2) still todo.
+
+## B2/B2-fix-net — 2026-12-06
+- **Changed:**
+  - `src/net/sync.js`:
+    - host: synthetic fire release after missReleaseTicks misses, plus old-hold suppression (D-FN1); lead-/leadLevel mirror and silent-link-aware lead checks (D-FN2); resume() sends resync + FULL keyframe (D-FN3); stats synthReleases/leadDowns/resyncs/maxMissRun.
+    - guest: handles `lead-` and `resync`; RTT outlier filter; restart-safe re-sim in stepW (D-FN4); measure() counts each snapshot tick once.
+  - `src/net/loopback.js`: reliable retransmits capped at 50, so loss = 1 no longer loops forever.
+  - `data/tuning/gameplay.json`: net.missReleaseTicks 10, net.leadDown_s 10.
+  - `tests/critic-b2-net.test.mjs`: 2 todos turned into passing tests, plus a loss = 1 loopback test.
+  - `tests/net.test.mjs`: +2 tests (synthetic release / no phantom second press; lead± bounds).
+  - DECISIONS D-FN1..4.
+- **Why:** B2 net critic issues: 2 majors (phantom full-power shot, lead stuck after an outage) and 2 minors (loopback loss = 1 hang, RTT-250 error tail).
+- **Verified (critic measurements, before → after):**
+  - Outage run (`critic-b2-net` outage):
+    - silent-guest shot power 1.0 (37 ticks after the last real input) → 0.20 (15 ticks after);
+    - lead 6.1 → 9.2 became 6.1 → 6.1 ticks (leadExtra 3 → 0);
+    - real input after reconnect 60 → 11 ticks; guest jumps 9 → 1; presses applied = made.
+  - Loopback loss = 1: terminates, with 50 retransmits per packet.
+  - 10-min RTT 250 run: p95 0.319 → 0.142–0.199 m, max 18.87 → 4.3–4.5 m. Every keyframe exact (1248/1248), host = replay, presses 169/169.
+  - Same-moment A/B over 12 seeds (original vs final sync.js, same sim):
+    - RTT 250: mean p95 0.168 → 0.135 m, p99 0.92 → 0.98, mean max 3.20 → 2.29, worst 5.77 → 3.71;
+    - RTT 500: mean p95 0.715 → 0.592, p99 2.61 → 2.22, worst 18.5 → 8.2.
+  - Critic single seeds RTT 250 p95 0.155/0.105/0.227 (was 0.194/0.185/0.405).
+  - The RTT 500 single seed moves 0.43–0.68 between runs. This is trajectory chaos plus concurrent sim edits; the 12-seed means are the comparison.
+  - `node --test` net + critic-b2-net + browser-net + lint: 34 tests, 31 pass, 0 fail, 3 todo.
+  - Full suite: 218 tests, 206 pass, 3 fail, 9 todo. The 3 failures are sim golden-hash/smoke tests: `ai.test` AI-vs-AI golden, `sim.test` tape golden, human-vs-CPU smoke. Another agent is editing `src/game/actions.js`, `control.js` and `ai.json` in parallel. The failures persist with my gameplay.json keys removed, and the sim is untouched by this change.
+- **Open issues:**
+  1. Golden hashes need re-recording by whoever owns the concurrent sim change.
+  2. RTT-250 p99 is still about 0.7–1.3 m. The remaining tail is in-play divergence: slides and tackles the guest predicts differently, and host-side miss-held sticks.
+  3. Stale far-future guest inputs received just before a resync jump are kept by the host ("already known"). Harmless in tests (11 ticks to real input), but they could be overwritten by newer sendMs.
+  4. The net-frame allocation todo (copyInto) is not addressed here.
+
+## B2/B2-fix-render — 2026-12-06
+- **Files:** `src/engine/render/passes/shadow.js` (enc.S/enc.emit scratch path, inlined character caster, fv uniforms, `offsetScale`), `src/engine/render/passes/characters.js` (allocation-free packOne, cached pattern/hair ids, screen-grid shirt patterns, hair toon thresholds `hairLit`, curly 2×1 dither, `sockPrio` knob), `src/engine/render/passes/ball.js` (inlined depth key, fv uniforms), `src/engine/render/renderer.js` (ramp sync before every pass), `src/engine/gl/target.js` (DataTexture formats resolved once), `src/game/view/characters.js` (shirt-vs-skin guard, `resolveFace` heap-number table, stable draw shape), `data/tuning/render.json` (shadow.character refit, `characters.skinClashDE`, `shape.hairLit`), `tools/qa/charfit.mjs` (fits `sockPrio`), new `tests/characters-b2fix.test.mjs` (3 tests, 5 subtests), `src/README.md` (encoder note), DECISIONS D-FR1..4.
+- **Blockers (alloc, D-ORC-5):** perf-chars per-pass probe before → after: shadow 19,100 → 0, characters 5,900 → 0, ball 72 → 0, props 40 → 0 B/frame (net of the 16 B floor); `resolveFace` ×22 480 → 0; renderer.frame (frameOnly) 25,100–25,600 → 388 B/frame median, which is JIT warm-up: a longer probe falls to 0 net after ~4k frames, hook + frame steady 33 B (animator, not in my list). alloc-sites ranking: castShadow 19.5 kB and packOne 7.8 kB gone. Still 1 instanced draw for 22 figures, 7 draws/frame, 59.9 fps, prep p95 0.215 ms; context loss ×3: 21 → 21 resources, same image.
+- **Shadows (major):** caster radii / yScale / origin refit by coordinate descent on (whole-frame shadow IoU + sprite shadow IoU), grass and sprite exact as guards. Shadow IoU 0.7625 → 0.8248, sprite shadow IoU 0.632 → 0.735 (target 0.75, still short), shadow px 822 → 790 (ref 699), grass 99.969 → 99.984 % (23 → 12 off px). `offsetScale` (shorter sun offset for players) tested 0.84–1.16: no gain, left at [1, 1].
+- **Idle face (major):** root cause was not the head pitch. The `char:face` ramp is defined lazily inside the characters pass, after the frame-start ramp upload, so single-frame captures (all kit pages) resolved the eyes from a stale table → black. The renderer now re-syncs ramps before every pass. Kits page 0 front idle eye row `KKgK` → `K W g grey` (lit eye, nose, shaded eye). A head-pitch levelling variant cost −0.43 pp sprite exact and was removed.
+- **Minors done:** ginger hair `hairLit {t0 0.55, t1 1.05}`: obj 4 hair o/b/d now mostly b with a 1-px o (sprite exact +0.21 pp). CRO checks / ARG stripes on the screen grid: front checks rows `RRRWKWRRR / RRWRWRWRR` (was 1–2 W px per row), ARG front 3 W columns. Curly hair 2×1-cell dither instead of a 1×1 checker. Skin guard (`skinClashDE` 0.08 vs every lit skin tone): only NED changes (home F05030 → D03010, away shirt2 F06000 → C03000). DataTexture.update no longer allocates.
+- **Ref scene (refscene --score):** palette 100 %, lines 100 %, D-arc 100 %, spot 100 %, goal 98.87 % (=), sprite exact 81.70 → 83.17 %, silhouette IoU 0.878 (=), 11/11 pass, histogram L1 0.0051 → 0.0039. Per figure: obj 2 84.7 → 83.3 % and obj 6 83.3 → 81.7 % (shadow edge), all others equal or up.
+- **Tests:** `node --test` 223 tests, 208 pass, 6 fail, 9 todo. All 6 fails are b2-game sim/AI tests (keeper, set pieces, AI golden hash, AI cost, fun acceptance, scripted-tape golden hash); none touch render code. New tests: skin guard, caster emit path, a ramp defined inside a pass resolves in the same frame, CRO checks alternate.
+- **Tried and reverted (metric got worse):** side-net shadow coverage 0.75/0.5/0.25 (goal 98.87 → 97.6/97.4/96.8 %; the ref mesh is 4-periodic, bayer2 cannot express it). Sock band priority + boot start offset (best sprite exact −0.3 pp; `sockPrio` kept at 0 as a knob for the pose refit). Depth-squash pivot at the planted foot: N-facing jog drift only 1.39 → 1.21 px, because double support needs both feet fixed; applied to the ref poses it cost −6 pp exact.
+- **Open issues:** front-view row budget (sock row, 1-row boots, 3-row shirt) needs a `charfit pose` refit of `src/scenes/ref-poses.js` with a row-budget term; shape-only fit (sockPrio added) gained +0.2 pp. Hair cap on the shaded cheek (`Koobd`), slide raised leg (obj 5, 76.2 %), keeper legs, obj 2 arm bar, obj 6 1-px left, missing front-run hands. N-facing heights 14 rows, run width 11 px, idle profile torso 3 px. Jog drawn-foot drift (needs a height-blended depth scale for animated figures, not one pivot). Drawn kick contact SE/S/SW (ball pass vs figureDepthScale). Goal side-net mesh needs a 4×4 pattern. Animator 33 B/frame (anim22). MEX/keeper green stay marginal vs the darkest grass (dE 0.13, above the 0.10 guard).
+
+## B2/B2-fix-game — 2026-12-06
+- **Files:**
+  - Sim and actions: src/game/{state,sim,actions,control,common}.js.
+  - AI: src/game/ai/{keeper,carrier,team,util}.js.
+  - Physics: src/engine/physics/kinematic.js.
+  - Scene: src/scenes/match.js (exposes `__SU.match.overlay`).
+  - Tuning: data/tuning/{gameplay,ai}.json.
+  - QA tools: tools/qa/shot.mjs (`--overlay`, on by default), tools/qa/fun.mjs (`funChecks.eachTeam2Shots`, report only).
+  - Tests: tests/{ai,sim,state,lint,fun-critic,critic-b2-net}.test.mjs.
+- **Why:** to fix the critic issues: lopsided matches, keeper exploits, wind-up run-in, side-slide fouls, slow passes, difficulty scaling, invisible players in shot.mjs, copyInto and sim allocation, and lint not covering src/net. Decisions D-B2F-1..6.
+- **Verification (before → after):**
+  - **Slide fouls (40 seeds):**
+
+    | Case | Before | After |
+    |---|---|---|
+    | Side | 85 % | 32.5 % |
+    | Front | 35 % | 5 % |
+    | Behind | 68 % | 25 % |
+    | Diagonal front | 80 % | 27.5 % |
+
+  - **Wind-up:** a held shot now moves at 0.5× speed.
+  - **Penalties:**
+    - Human corner: 40/40 → 32/40.
+    - Human centre: 0/40 → ~0.75.
+    - CPU taker: 0.75.
+  - **Shot grid:** cells with the same result on every seed 146 → 130.
+  - **Human pass kick → trap:**
+
+    | Distance | Before | After |
+    |---|---|---|
+    | 10 m | 1.25 s | 0.58 s |
+    | 20 m | 3.98 s | 1.28 s |
+    | 30 m | never | 1.90 s |
+
+  - **Bot vs CPU (seeds 1–3):**
+    - Before: normal 0–6, hard 1–8.
+    - After: easy 1–0 / 0–0 / 0–0, normal 2–1 / 2–0 / 0–0, hard 0–1 / 0–1 / 0–2. CPU shots and conceded goals are monotonic by level (new test).
+  - **Fun acceptance (20 matches):**
+    - Before: 3.4 goals/match, home/away 34/34, zero-shot matches 4/20.
+    - After: 2.65 goals/match, home/away 26/27, 23.4 s per shot, save rate 0.51, restart dead median 1.02 s, pass. Zero-shot matches 2/20; both teams take at least 2 shots in 18/20.
+  - **Fun acceptance (100 matches):** 2.76 goals/match, zero-shot matches 10/100.
+  - **Allocation:**
+    - copyInto: 6.3–7.2 KB → ~6 B per call.
+    - Net loop (host.tick + guest.frame): 110 KB → ~3.3 KB per frame; p99 5.5 → 0.35 ms.
+    - aiThink alloc test passes.
+  - **shot.mjs:** composites the 2D overlay, so match players are visible; output stays deterministic.
+  - **Lint:** now covers src/net and passes.
+  - **Tests:** `node --test` 228 tests, 224 pass, 0 fail, 4 todo.
+- **Tried and reverted:**
+  - Fast pass table for the CPU too: §3.6 shots fell to 3.6–5.5 per match.
+  - Keeper narrowFrac 0.22: made the shot grid worse.
+- **Open issues:**
+  - Sim alloc is still ~2–4 KB/tick, mainly keeperThink (~1.1 KB) and collideGoal (~0.9 KB). Test kept as todo.
+  - Straight-run retention is not monotonic (easy 173 / normal 86 / hard 130 ticks). Losses are body deflections, not challenges; test kept as todo.
+  - Home/away goals are asymmetric over 100 matches (117/159). This also happens with the old keeper code, so it is likely pre-existing.
+  - The x28 d8 near-post cell scores 20/20 only against the probe's teleported keeper; a settled keeper allows 0–4/20. fun-critic.mjs should settle the keeper first (tools area, not changed).
+  - CPU passes stay slow until the AI pass utility is retuned for the fast table.
+  - Zero-shot matches 10/100.
+
+## B2/B2g-verify — 2026-12-06
+- **Files:** docs/tracking/rounds/B2/B2-game.md (new). No src, data or test changes.
+- **Why:** final verification of the game half of B2 (110 m pitch, S6 sim/AI, S8a net core) against SYNTHESIS §8.
+- **Verification:**
+  - `node --test`: 228 tests, 224 pass, 0 fail, 4 todo.
+  - fun.mjs, 20 matches at normal: PASS.
+    - 2.65 goals/match, 0 stuck states, restart dead median 1.02 s.
+    - 23.38 s per shot, save rate 0.51, AI p99 0.04 ms.
+    - 100 matches: 2.76 goals/match, pass.
+    - easy: 1.65 goals/match, 29.6 s per shot, **fail**. hard: pass.
+  - Net, RTT 150 ±15 with 5 % loss: p95 prediction error 0.006 m, presses 34/34, dribble max 1.06 m. Codec 215/25 B, exact.
+  - Net, 10-minute match: 1270 keyframes exact.
+  - Node and Chromium hashes are identical over 3600 ticks.
+  - refscene: palette 100 %, lines 100/100/100 %, goal 98.87 %, shadow IoU 0.825, sprites 83.2 % / 0.878.
+    - Grass is 100 % pitch-only but 99.98 % in the full scene (12 px).
+- **Open issues:**
+  - Sim allocation is 2–4.6 KB/tick.
+  - easy AI-vs-AI fails §3.6.
+  - Zero-shot matches 10/100.
+  - Home/away goals 117/159.
+  - Run retention is not monotonic by difficulty.
+  - CPU passes are slow and there are no penalties.
+  - The 12 grass px in the full scene and the renderer allocation belong to b2-render.
+  - Full list in B2-game.md, "Carry-over to B3".

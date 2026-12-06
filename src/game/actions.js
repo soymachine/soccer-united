@@ -1,0 +1,659 @@
+// actions.js — what players do to the ball (SYNTHESIS §3.1–§3.3, §4.8 steps 4
+// and 6): kicks (pass with the targeting cone, shot with goal assist, chip,
+// lob/cross, clearance, keeper throw/punt, throw-in and every set-piece kick),
+// the dribble spring, slide tackles and fouls, headers/volleys, keeper dives,
+// saves and catches, and possession (trap, dribble loss, auto-steal).
+//
+// Requests come from control.js (humans) and ai/* (CPU) as intents on the sim
+// context: ctx.req[i] (REQ kind), ctx.reqDir[i] (aim angle, rad),
+// ctx.reqPow[i] (0..1, or −1 = tap) and ctx.reqTo[i] (receiver, −1 = choose,
+// −2 = AI cross into the box). They are executed in player index order.
+//
+// Deterministic: dmath + the match PRNG (state.rngState) only, consumed in a
+// fixed order. Allocation-free except event records.
+
+import { kickBall } from '../engine/physics/ball.js';
+import { rand } from '../engine/math/prng.js';
+import { BALL_FLAGS, AT_NEVER } from './state.js';
+import { CX, GOAL, defendedEnd, attackedEnd, inPenaltyBox, penaltySpot } from './pitch.js';
+import { emit } from './events.js';
+import { levelOf } from './ai/util.js';
+import {
+  REQ, cos, sin, atan2, wrapAngle, DEG, sqrt, abs, clamp, lerp, lerp2, dist, distToSeg, isScripted, isBusy,
+  attackGoalY, attackAngle, isGK, setControl, planSpeed,
+} from './common.js';
+
+const HELD = BALL_FLAGS.HELD;
+const TAN12 = 0.21255656167002213;          // tan(12°), shot goal-assist cone
+const KICK_ACT_S = 0.25;                     // 'kick' act duration (follow-through)
+const KICKER_IGNORE_S = 0.25;                // the kicker cannot touch the ball again for this long
+const _ps = new Float64Array(4);             // scratch (penalty spot, open-goal target)
+
+// ---------------------------------------------------------------------------
+// Kicks
+// ---------------------------------------------------------------------------
+
+/**
+ * Launch the ball from player i. Clears possession/HELD, records the touch,
+ * opens the aftertouch window (human kickers: their slot may bend it), marks
+ * shots for the statistics, ends a set piece (ctx.taken) and emits 'kick'.
+ */
+export function kick(ctx, state, i, vx, vy, vz, type, power, atMult = 1) {
+  const b = state.ball, p = state.players[i], aux = state.aux;
+  b.flags &= ~HELD;
+  b.owner = -1;
+  kickBall(b, vx, vy, vz, atMult, i);
+  b.lastTouch = i; b.lastTeam = p.team;
+  aux.kickId = i; aux.kickT = 0; aux.passTo = -1; aux.shot = 0;
+  aux.noDirect = type === 'throwin' ? i + 1 : 0;
+  // shot statistics: a shot-type kick heading at the mouth (±2 m) within 40 m
+  if (type === 'shot' || type === 'volley' || type === 'header' || type === 'penalty') {
+    const gy = attackGoalY(p.team, state.half), dy = gy - b.y;
+    if (vy * dy > 0 && abs(dy) < 40) {
+      const xAt = b.x + (vx * dy) / vy;
+      if (abs(xAt - CX) < GOAL.halfWidth + 2) {
+        aux.shot = p.team + 1;
+        if (p.team === 0) aux.shots0++; else aux.shots1++;
+      }
+    }
+  }
+  p.act = 'kick'; p.actT = 0;
+  if (p.ctrl >= 0) state.ctl[p.ctrl].atKicker = i;
+  if (state.phase !== 'play') ctx.taken = 1;
+  emit(ctx.events, state.tick, 'kick', 'by', i, 'team', p.team, 'type', type, 'power', power);
+}
+
+/** Kick along an angle with horizontal speed v and vertical speed vz. */
+export function kickAlong(ctx, state, i, ang, v, vz, type, power, atMult = 1) {
+  kick(ctx, state, i, cos(ang) * v, sin(ang) * v, vz, type, power, atMult);
+}
+
+/**
+ * Pass scorer (§3.1): best team-mate inside ±cone of `ang`, between passMin
+ * and maxDist: score = ang/cone + dist/40·w.dist + risk·w.risk − fwd·w.fwd
+ * (lowest wins). risk = how close the nearest opponent is to the pass line
+ * (1 at 0 m, 0 beyond 3 m); fwd = progress toward the attacked goal / 40.
+ * Keepers are never chosen. Returns the player index or −1.
+ */
+export function choosePass(ctx, state, i, ang, coneDeg, maxDist) {
+  const C = ctx.T.gameplay.controls, w = C.passScore, p = state.players[i];
+  const sgn = attackedEnd(p.team, state.half) === 1 ? 1 : -1;
+  const cone = coneDeg * DEG;
+  let best = -1, bestS = 1e9;
+  for (let j = 0; j < state.players.length; j++) {
+    const q = state.players[j];
+    if (j === i || q.team !== p.team || q.sentOff || isGK(j) || isScripted(q.act)) continue;
+    const dx = q.x - p.x, dy = q.y - p.y, d = sqrt(dx * dx + dy * dy);
+    if (d < C.passMin_m || d > maxDist) continue;
+    const da = abs(wrapAngle(atan2(dy, dx) - ang));
+    if (da > cone) continue;
+    let risk = 0;
+    for (let k = 0; k < state.players.length; k++) {
+      const o = state.players[k];
+      if (o.team === p.team || o.sentOff) continue;
+      const r = 1 - distToSeg(o.x, o.y, p.x, p.y, q.x, q.y) / 3;
+      if (r > risk) risk = r;
+    }
+    const s = da / cone + (d / 40) * w.dist + risk * w.risk - ((dy * sgn) / 40) * w.fwd;
+    if (s < bestS) { bestS = s; best = j; }
+  }
+  return best;
+}
+
+/**
+ * Ground pass to team-mate j, leading him by his velocity:
+ * v0 = clamp(v0PerM·d + v0Base, v0Min, v0Max) (§3.2; humans use the faster
+ * kicks.pass.human table, B2-fix-game). Human passers hand
+ * control to the receiver. Optional speed range / vz override (throw-ins).
+ */
+export function passToPlayer(ctx, state, i, j, type = 'pass', vMin = 0, vMax = 0, vz = 0) {
+  const p = state.players[i], q = state.players[j], b = state.ball, K = passTable(ctx, p);
+  const lo = vMin || K.v0Min_mps, hi = vMax || K.v0Max_mps;
+  let tx = q.x, ty = q.y, v0 = lo;
+  for (let it = 0; it < 2; it++) {         // lead the receiver (two fixed-point iterations)
+    const d = dist(b.x, b.y, tx, ty);
+    v0 = clamp(K.v0PerM * d + K.v0Base_mps, lo, hi);
+    const t = d / (0.75 * v0);
+    tx = clamp(q.x + q.vx * t, 1, 67); ty = q.y + q.vy * t;
+  }
+  // CPU pass error (ai level.passSigma_deg, drawn by the AI into ctx.reqErr)
+  const err = p.ctrl < 0 && ctx.reqErr ? ctx.reqErr[i] : 0;
+  kickAlong(ctx, state, i, atan2(ty - b.y, tx - b.x) + err, v0, vz, type, -1);
+  state.aux.passTo = j;
+  if (p.ctrl >= 0 && ctx.T.ai.switching.toReceiverAfterPass) setControl(state, p.ctrl, j);
+}
+
+/** Pass speed table for player p: kicks.pass, or kicks.pass.human for a human passer. */
+function passTable(ctx, p) {
+  const K = ctx.T.gameplay.kicks.pass;
+  return p.ctrl >= 0 && K.human ? K.human : K;
+}
+
+/**
+ * Shot direction with goal assist for human shooters (§3.2: ±12° within 30 m): if the aim ray
+ * crosses the goal line within halfWidth + tan12°·dist of the centre, it is
+ * pulled inside the posts (0.5 m in).
+ */
+export function assistedAim(ctx, state, i, ang) {
+  const S = ctx.T.gameplay.kicks.shot, p = state.players[i], b = state.ball;
+  if (p.ctrl < 0) return ang;                      // assist is for humans; the CPU aims with level.aimSigma
+  const gy = attackGoalY(p.team, state.half), dy0 = gy - b.y;
+  const d = dist(b.x, b.y, CX, gy);
+  if (d > S.goalAssistRange_m) return ang;
+  const dx = cos(ang), dy = sin(ang);
+  if (dy * dy0 <= 1e-6) return ang;
+  const xAt = b.x + (dx * dy0) / dy;
+  if (abs(xAt - CX) > GOAL.halfWidth + TAN12 * d) return ang;
+  const tx = clamp(xAt, CX - GOAL.halfWidth + 0.5, CX + GOAL.halfWidth - 0.5);
+  return atan2(dy0, tx - b.x);
+}
+
+/** Shot with power p ∈ [0,1] (§3.2): vxy 18→32 × (0.8 + 0.04·shooting), vz 1.5→4. */
+export function shoot(ctx, state, i, ang, pw, type = 'shot', atMult = 1) {
+  const S = ctx.T.gameplay.kicks.shot, p = state.players[i];
+  const v = lerp2(S.vxy_mps, pw) * (S.attrBase + S.attrPerPoint * p.attr.shooting);
+  kickAlong(ctx, state, i, assistedAim(ctx, state, i, ang), v, lerp2(S.vz_mps, pw), type, pw, atMult);
+}
+
+/** Lofted ball to a point with launch vz: flight time 2·vz/g, vxy = d/t (×1.08 for drag). */
+export function loftTo(ctx, state, i, tx, ty, vz, vMin, vMax, type) {
+  const b = state.ball, g = ctx.BP.g;
+  const d = dist(b.x, b.y, tx, ty), t = (2 * vz) / g;
+  kickAlong(ctx, state, i, atan2(ty - b.y, tx - b.x), clamp((d / t) * 1.08, vMin, vMax), vz, type, -1);
+}
+
+/**
+ * Long ball (CPU direct play, B2-fix-game): lofted at kicks.long.vz to where
+ * team-mate j will be after the flight (his velocity × flight time),
+ * with the CPU pass aim error. passTo = j.
+ */
+export function longBall(ctx, state, i, j) {
+  const L = ctx.T.gameplay.kicks.long, q = state.players[j], b = state.ball;
+  if (j < 0 || q.sentOff) return;
+  const t = (2 * L.vz_mps) / ctx.BP.g;
+  const tx = clamp(q.x + q.vx * t * L.lead, 2, 66), ty = q.y + q.vy * t * L.lead;
+  const err = state.players[i].ctrl < 0 && ctx.reqErr ? ctx.reqErr[i] : 0;
+  const d = dist(b.x, b.y, tx, ty);
+  kickAlong(ctx, state, i, atan2(ty - b.y, tx - b.x) + err, clamp((d / t) * 1.08, L.vxy_mps[0], L.vxy_mps[1]), L.vz_mps, 'lob', -1);
+  state.aux.passTo = j;
+}
+
+/** AI cross / corner delivery: toward the penalty spot of the attacked end ± spread. */
+export function crossIntoBox(ctx, state, i, vz) {
+  const M = ctx.T.gameplay.match, p = state.players[i];
+  penaltySpot(attackedEnd(p.team, state.half), _ps);
+  const off = (rand(state) - 0.5) * 2 * M.cornerSpotSpread_m;
+  const deep = (rand(state) - 0.3) * 4 * (attackedEnd(p.team, state.half) === 1 ? 1 : -1);
+  loftTo(ctx, state, i, _ps[0] + off, _ps[1] + deep, vz, 10, 26, 'cross');
+}
+
+// ---------------------------------------------------------------------------
+// Requests (§4.8 step 4)
+// ---------------------------------------------------------------------------
+
+/** Execute every pending request in player index order, then clear them. */
+export function executeRequests(ctx, state) {
+  const K = ctx.T.gameplay.kicks, C = ctx.T.gameplay.controls;
+  for (let i = 0; i < state.players.length; i++) {
+    const k = ctx.req[i];
+    if (k === REQ.NONE) continue;
+    ctx.req[i] = REQ.NONE;
+    const p = state.players[i], b = state.ball, ang = ctx.reqDir[i], pw = ctx.reqPow[i];
+    if (p.sentOff) continue;
+    const owns = b.owner === i;
+    switch (k) {
+      case REQ.PASS: {
+        if (!owns) break;
+        const j = ctx.reqTo[i] >= 0 ? ctx.reqTo[i] : choosePass(ctx, state, i, ang, C.passCone_deg, C.passMax_m);
+        if (j >= 0) passToPlayer(ctx, state, i, j);
+        else kickAlong(ctx, state, i, ang, passTable(ctx, p).free_mps, 0, 'pass', -1);
+        break;
+      }
+      case REQ.SHOT: if (owns) shoot(ctx, state, i, ang, pw); break;
+      case REQ.CHIP: if (owns) kickAlong(ctx, state, i, ang, lerp2(K.chip.vxy_mps, 0.5), lerp2(K.chip.vz_mps, 0.5), 'chip', pw); break;
+      case REQ.LOB: if (owns) kickAlong(ctx, state, i, ang, lerp2(K.lob.vxy_mps, pw), lerp2(K.lob.vz_mps, pw), 'lob', pw); break;
+      case REQ.CROSS: if (owns) crossIntoBox(ctx, state, i, K.cross.vz_mps); break;
+      case REQ.LONG: if (owns) longBall(ctx, state, i, ctx.reqTo[i]); break;
+      case REQ.CLEAR: if (owns) kickAlong(ctx, state, i, ang, lerp2(K.hoof.vxy_mps, rand(state)), K.hoof.vz_mps[0], 'clear', -1); break;
+      case REQ.GKTHROW: {
+        if (!owns) break;
+        const j = ctx.reqTo[i] >= 0 ? ctx.reqTo[i] : choosePass(ctx, state, i, ang, 60, 32);
+        if (j >= 0) {
+          const q = state.players[j];
+          kickAlong(ctx, state, i, atan2(q.y - b.y, q.x - b.x), K.gkThrow.v_mps, K.gkThrow.vz_mps, 'gkthrow', -1);
+          state.aux.passTo = j;
+        } else kickAlong(ctx, state, i, ang, K.gkThrow.v_mps, K.gkThrow.vz_mps, 'gkthrow', -1);
+        break;
+      }
+      case REQ.PUNT: if (owns) kickAlong(ctx, state, i, ang, K.punt.v_mps, K.punt.vz_mps, 'punt', -1); break;
+      case REQ.SLIDE: if (!isBusy(p) && !owns) startSlide(ctx, state, i, ang); break;
+      case REQ.HEADER: if (!isBusy(p) && b.owner < 0) startHeader(ctx, state, i, ang); break;
+      case REQ.RESTART:
+        if (state.restart && state.restart.takerId === i && state.phase === state.restart.kind) restartKick(ctx, state, i, ang, pw);
+        break;
+      default: break;
+    }
+  }
+}
+
+/** Restart pass receiver: the AI's chosen mate (ctx.reqTo ≥ 0), else the pass cone. */
+function pick(ctx, state, i, ang, cone, maxD) {
+  const j = ctx.reqTo[i];
+  if (j >= 0 && state.players[j].team === state.players[i].team && !state.players[j].sentOff) return j;
+  return choosePass(ctx, state, i, ang, cone, maxD);
+}
+
+/** Set-piece kick by the taker (§3.5). pw < 0 = tap. */
+export function restartKick(ctx, state, i, ang, pw) {
+  const K = ctx.T.gameplay.kicks, A = ctx.T.gameplay.aftertouch, b = state.ball, p = state.players[i];
+  const tap = pw < 0, pp = tap ? 0 : pw, ai = p.ctrl < 0;
+  switch (state.restart.kind) {
+    case 'kickoff': {
+      const j = tap ? pick(ctx, state, i, ang, 180, 25) : -1;
+      if (j >= 0) passToPlayer(ctx, state, i, j);
+      else kickAlong(ctx, state, i, ang, 16 + 6 * pp, 4 + 4 * pp, 'pass', pp);
+      break;
+    }
+    case 'throw': {
+      b.z = 1.5;                                   // from the hands
+      const j = tap ? pick(ctx, state, i, ang, K.throwIn.aimSpread_deg, 25) : -1;
+      if (j >= 0) passToPlayer(ctx, state, i, j, 'throwin', K.throwIn.tap_mps, K.throwIn.v_mps[1], K.throwIn.vz_mps[0]);
+      else kickAlong(ctx, state, i, ang, tap ? K.throwIn.tap_mps : lerp2(K.throwIn.v_mps, pp), lerp2(K.throwIn.vz_mps, pp), 'throwin', pp);
+      if (state.aux.noDirect === 0) state.aux.noDirect = i + 1;
+      break;
+    }
+    case 'corner': {
+      if (ai || ctx.reqTo[i] === -2) { crossIntoBox(ctx, state, i, K.lob.vz_mps[1]); break; }
+      const j = tap ? pick(ctx, state, i, ang, 45, 25) : -1;
+      if (j >= 0) passToPlayer(ctx, state, i, j);
+      else kickAlong(ctx, state, i, ang, lerp(14, 24, pp), lerp(6, 10, pp), 'cross', pp);
+      break;
+    }
+    case 'goalkick': {
+      const j = tap ? pick(ctx, state, i, ang, 70, 30) : -1;
+      if (j >= 0) passToPlayer(ctx, state, i, j);
+      else kickAlong(ctx, state, i, ang, K.punt.v_mps * (0.8 + 0.2 * pp), K.hoof.vz_mps[0], 'punt', pp);
+      break;
+    }
+    case 'freekick': {
+      const j = tap ? pick(ctx, state, i, ang, 45, 35) : -1;
+      if (j >= 0) passToPlayer(ctx, state, i, j);
+      else if (tap) kickAlong(ctx, state, i, ang, 14, 0, 'pass', -1);
+      else shoot(ctx, state, i, ang, pp);
+      break;
+    }
+    case 'penalty': {
+      shoot(ctx, state, i, ang, tap ? 0.4 : pp, 'penalty', A.penaltyMul);
+      // AI keeper guesses at the kick: 1/3 left, 1/3 stay, 1/3 right (§3.5)
+      const G = ctx.T.gameplay.match.penaltyKeeperAiGuess, r = rand(state);
+      state.aux.penDive = r < G[0] ? -1 : r < G[0] + G[1] ? 0 : 1;
+      break;
+    }
+    default: kickAlong(ctx, state, i, ang, 14, 0, 'pass', -1);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Acts with scripted motion (slide, header, dive, down) — §4.8 step 4
+// ---------------------------------------------------------------------------
+
+/** Knock a player down for `dur` s (act 'down'; actDir holds the duration while down). */
+export function knockDown(p, dur) { p.act = 'down'; p.actT = 0; p.actDir = dur; }
+
+/** Start a slide tackle along ang: v0 = max(v, slideMinV) + slideBoost (§3.2). */
+export function startSlide(ctx, state, i, ang) {
+  const Tk = ctx.T.gameplay.tackle, p = state.players[i], bit = 1 << i;
+  const v0 = (sqrt(p.vx * p.vx + p.vy * p.vy) > Tk.slideMinV_mps ? sqrt(p.vx * p.vx + p.vy * p.vy) : Tk.slideMinV_mps) + Tk.slideBoost_mps;
+  p.act = 'slide'; p.actT = 0; p.actDir = ang; p.face = ang;
+  p.vx = cos(ang) * v0; p.vy = sin(ang) * v0;
+  state.aux.slideBall &= ~bit; state.aux.slideBody &= ~bit;
+  emit(ctx.events, state.tick, 'tackle', 'by', i, 'victim', -1, 'won', 0, 'slide', 1);
+}
+
+/** Start a header (or volley/diving header when the ball is further away) aimed at ang. */
+export function startHeader(ctx, state, i, ang) {
+  const H = ctx.T.gameplay.header, p = state.players[i], b = state.ball;
+  const d = dist(p.x, p.y, b.x, b.y);
+  p.act = 'header'; p.actT = 0; p.actDir = ang;
+  state.aux.actHit &= ~(1 << i);
+  if (d > 1.2) {                                   // diving header: lunge at the ball
+    const a = atan2(b.y - p.y, b.x - p.x);
+    p.face = a; p.vx = cos(a) * H.divingSpeed_mps; p.vy = sin(a) * H.divingSpeed_mps;
+  } else { p.vx *= 0.3; p.vy *= 0.3; }
+}
+
+/** Advance every scripted act and act timer by one tick. */
+export function stepActs(ctx, state) {
+  const dt = ctx.dt, G = ctx.T.gameplay, Tk = G.tackle, H = G.header, Kp = G.keeper;
+  for (let i = 0; i < state.players.length; i++) {
+    const p = state.players[i];
+    if (p.sentOff) continue;
+    p.actT += dt;
+    switch (p.act) {
+      case 'kick': if (p.actT >= KICK_ACT_S) p.act = 'idle'; break;
+      case 'slide': {
+        const s = sqrt(p.vx * p.vx + p.vy * p.vy), ns = s - Tk.slideDecel_mps2 * dt;
+        const k = ns > 0 && s > 1e-9 ? ns / s : 0;
+        p.vx *= k; p.vy *= k; p.x += p.vx * dt; p.y += p.vy * dt;
+        slideContacts(ctx, state, i);
+        if (p.actT >= Tk.slideDuration_s) knockDown(p, Tk.downTime_s);
+        break;
+      }
+      case 'down':
+        p.vx *= 0.85; p.vy *= 0.85; p.x += p.vx * dt; p.y += p.vy * dt;
+        if (p.actT >= p.actDir) { p.act = 'idle'; p.actT = 0; p.actDir = p.face; p.vx = 0; p.vy = 0; }
+        break;
+      case 'header': {
+        const diving = p.vx * p.vx + p.vy * p.vy > 9;
+        p.x += p.vx * dt; p.y += p.vy * dt;
+        if (!diving) { p.vx *= 0.8; p.vy *= 0.8; }
+        headerContact(ctx, state, i, diving);
+        if (diving && p.actT >= H.divingTime_s) knockDown(p, H.divingDown_s);
+        else if (!diving && p.actT >= H.jumpTime_s) p.act = 'idle';
+        break;
+      }
+      case 'dive':
+        p.x += p.vx * dt; p.y += p.vy * dt;
+        if (p.actT >= Kp.diveTime_s) knockDown(p, Kp.diveGround_s);
+        break;
+      case 'catch': if (p.actT >= 0.3) p.act = state.ball.owner === i ? 'hold' : 'idle'; break;
+      case 'hold': case 'throwin': if (state.ball.owner !== i) p.act = 'idle'; break;
+      case 'celebrate': if (state.phase !== 'goal') p.act = 'idle'; break;
+      default: break;
+    }
+  }
+}
+
+/**
+ * Slide hitbox (capsule p → p + dir·hitboxLength, r hitboxRadius): ball first
+ * or body (foul check). The body test reaches further (+0.36 m) than the ball
+ * test (+ball radius), so a slide that meets the man and the ball on the same
+ * tick, or the ball within tackle.ballFirstSlack_m of the hitbox, counts as
+ * ball-first (B2-fix-game: side slides were 85 % fouls because the body was
+ * always "first").
+ */
+function slideContacts(ctx, state, i) {
+  const Tk = ctx.T.gameplay.tackle, p = state.players[i], b = state.ball, aux = state.aux, bit = 1 << i;
+  const dx = cos(p.actDir), dy = sin(p.actDir);
+  const ex = p.x + dx * Tk.hitboxLength_m, ey = p.y + dy * Tk.hitboxLength_m;
+  const ballOk = !(aux.slideBall & bit) && !(b.flags & HELD) && b.z < 0.5;
+  const ballD = ballOk ? distToSeg(b.x, b.y, p.x, p.y, ex, ey) : 1e9;
+  if (ballD < Tk.hitboxRadius_m + ctx.BP.r) { if (slideWinBall(ctx, state, i)) return; }
+  if (aux.slideBody & bit) return;
+  for (let j = 0; j < state.players.length; j++) {
+    const q = state.players[j];
+    if (q.team === p.team || q.sentOff || q.act === 'down' || q.act === 'slide') continue;
+    if (distToSeg(q.x, q.y, p.x, p.y, ex, ey) >= Tk.hitboxRadius_m + 0.36) continue;
+    aux.slideBody |= bit;
+    if (aux.slideBall & bit) return;               // won the ball first: fair
+    const along = dx * cos(q.face) + dy * sin(q.face);
+    const behind = along > 0.5 ? 1 : 0;             // sliding into his back
+    const side = along >= -0.5 && along <= 0.5 ? 1 : 0;
+    const ref = Tk.refereeMul[aux.ref] ?? 1, tck = Tk.foulPerTackling * p.attr.tackling;
+    // a slide aimed through the ball (it lies on the rest of the slide's path, or within
+    // ballFirstSlack_m of the hitbox) wins it unless the clip is called (foulBase + foulThroughBehind from behind)
+    if (ballOk && (b.owner === j || b.owner < 0) && (ballD < Tk.hitboxRadius_m + Tk.ballFirstSlack_m || slideReaches(ctx, p, b, dx, dy))) {
+      if (rand(state) >= (Tk.foulBase + Tk.foulThroughBehind * behind - tck) * ref) { slideWinBall(ctx, state, i); return; }
+    }
+    const pf = (Tk.foulBase + Tk.foulBodyFirst * (side ? Tk.foulSideMul : 1) + Tk.foulBehind * behind - tck) * ref;
+    if (rand(state) < pf) {
+      const sp = sqrt(p.vx * p.vx + p.vy * p.vy);
+      ctx.foulBy = i; ctx.foulOn = j; ctx.foulX = q.x; ctx.foulY = q.y;
+      ctx.foulSev = 0.1 + 0.5 * behind + sp / 30 + 0.6 * rand(state);   // yellow > 1.2 (mostly from behind), red > 1.8 or 2nd yellow
+      knockDown(q, ctx.T.gameplay.player.fallAfterFoul_s);
+      if (b.owner === j) b.owner = -1;
+    } else if (b.owner === j) {
+      // fair body challenge: the ball spills loose
+      b.owner = -1; b.vx = q.vx * 0.5 + cos(p.actDir) * 3; b.vy = q.vy * 0.5 + sin(p.actDir) * 3;
+      b.lastTouch = i; b.lastTeam = p.team;
+      aux.noOwnId = j; aux.noOwnT = 0.3;
+      emit(ctx.events, state.tick, 'tackle', 'by', i, 'victim', j, 'won', 1, 'slide', 1);
+    }
+    return;
+  }
+}
+
+/** True if the ball lies on the rest of the slide's path (stopping distance + hitbox, within the hitbox radius). */
+function slideReaches(ctx, p, b, dx, dy) {
+  const Tk = ctx.T.gameplay.tackle;
+  const rx = b.x - p.x, ry = b.y - p.y, s = rx * dx + ry * dy, perp = abs(rx * dy - ry * dx);
+  const v2 = p.vx * p.vx + p.vy * p.vy, rest = v2 / (2 * Tk.slideDecel_mps2) + Tk.hitboxLength_m;
+  return s > 0 && s < rest && perp < Tk.hitboxRadius_m + ctx.BP.r;
+}
+
+/** Slide meets the ball: knock it 8–12 m/s, steered ±60° by the stick (human) or toward the attack (AI). False for a team-mate's ball. */
+function slideWinBall(ctx, state, i) {
+  const p = state.players[i], b = state.ball, aux = state.aux, bit = 1 << i;
+  aux.slideBall |= bit;
+  const victim = b.owner;
+  if (b.owner >= 0 && state.players[b.owner].team === p.team && b.owner !== i) return false;  // never tackle a team-mate
+  const K = ctx.T.gameplay.kicks.tackleKnock;
+  let steer = p.actDir;
+  if (p.ctrl >= 0 && ctx.stickMag[p.ctrl] > 0) steer = ctx.stickAng[p.ctrl];
+  else if (p.ctrl < 0) steer = attackAngle(p.team, state.half) + (rand(state) - 0.5) * 2 * K.steer_deg * DEG;
+  const lim = K.steer_deg * DEG, da = wrapAngle(steer - p.actDir);
+  const a = p.actDir + (da > lim ? lim : da < -lim ? -lim : da);
+  const v = lerp2(K.v_mps, rand(state)), vz = lerp2(K.vz_mps, rand(state));
+  b.owner = -1;
+  kickBall(b, cos(a) * v, sin(a) * v, vz, 0, i);
+  b.at.t = AT_NEVER;
+  b.lastTouch = i; b.lastTeam = p.team;
+  aux.kickId = i; aux.kickT = 0; aux.passTo = -1; aux.shot = 0; aux.noDirect = 0;
+  if (victim >= 0 && victim !== i) { aux.noOwnId = victim; aux.noOwnT = 0.3; }
+  emit(ctx.events, state.tick, 'tackle', 'by', i, 'victim', victim, 'won', 1, 'slide', 1);
+  return true;
+}
+
+/** Header / volley contact during a 'header' act (one contact per act). */
+function headerContact(ctx, state, i, diving) {
+  const G = ctx.T.gameplay, p = state.players[i], b = state.ball, aux = state.aux, bit = 1 << i;
+  if ((aux.actHit & bit) || b.owner >= 0 || (b.flags & HELD)) return;
+  const reach = diving ? 1.1 : 0.9;
+  if (dist(p.x, p.y, b.x, b.y) > reach || b.z > G.header.headZ_m[1] + G.header.jumpBoost_m - ctx.BP.r) return;
+  aux.actHit |= bit;
+  const aim = assistedAim(ctx, state, i, p.actDir);
+  if (b.z < G.controls.volleyMaxZ_m - ctx.BP.r && !diving) {
+    const S = G.kicks.shot, V = G.kicks.volley;
+    const sp = (rand(state) - 0.5) * 2 * V.spread_deg * DEG;
+    const v = lerp2(S.vxy_mps, 0.7) * V.shotMul * (S.attrBase + S.attrPerPoint * p.attr.shooting);
+    kickAlong(ctx, state, i, aim + sp, v, 1 + rand(state), 'volley', 0.7);
+  } else {
+    const Hk = G.kicks.header;
+    const toGoal = dist(b.x, b.y, CX, attackGoalY(p.team, state.half));
+    const vz = toGoal < 22 ? lerp(Hk.vz_mps[0], 1, rand(state)) : lerp(1, Hk.vz_mps[1], rand(state));
+    kickAlong(ctx, state, i, aim, lerp2(Hk.v_mps, rand(state)), vz, 'header', 0.6);
+  }
+  p.act = 'header';                                // keep the header act running (kick() set 'kick')
+}
+
+// ---------------------------------------------------------------------------
+// Keeper: dives, saves, catches (§3.2 Keeper)
+// ---------------------------------------------------------------------------
+
+/** Start a keeper dive along ang (7.5 m/s for diveTime, then diveGround on the floor). */
+export function startDive(ctx, state, i, ang) {
+  const K = ctx.T.gameplay.keeper, p = state.players[i];
+  p.act = 'dive'; p.actT = 0; p.actDir = ang;
+  const v = K.diveSpeed_mps * (K.diveAttrBase + K.diveAttrPerPoint * p.attr.keeping);   // better keepers dive further
+  p.vx = cos(ang) * v; p.vy = sin(ang) * v;
+}
+
+/**
+ * Keeper saves, before the ball moves (step 4): a ball whose path this tick
+ * passes within reach of a keeper inside his own box (standing: bodyReach,
+ * jump catch up to jumpCatchZ; diving: bodyReach + 0.2, up to 1.9 m) is
+ * caught (p = clamp(catchBase − v/catchSpeedDiv − off/catchOffDiv) × keeping)
+ * or parried (0.5·v at 30–70° out). Slow balls are simply gathered. A ball
+ * beyond edgeFrom·reach may slip past (edgeMiss × edge fraction × v/edgeRefSpeed).
+ */
+export function keeperSaves(ctx, state) {
+  const K = ctx.T.gameplay.keeper, b = state.ball, aux = state.aux, dt = ctx.dt;
+  if (b.owner >= 0 || (b.flags & HELD) || state.phase !== 'play') return;
+  for (let t = 0; t < 2; t++) {
+    const i = t * 11, p = state.players[i];
+    if (p.sentOff || p.act === 'down' || p.act === 'kick') continue;
+    if (aux.kickId === i && aux.kickT < 0.4) continue;
+    if (aux.noOwnId === i && aux.noOwnT > 0) continue;
+    const end = defendedEnd(t, state.half);
+    if (!inPenaltyBox(p.x, p.y, end)) continue;
+    const diving = p.act === 'dive';
+    const R = (K.bodyReach_m + (diving ? 0.2 : 0)) * (K.reachAttrBase + K.reachAttrPerPoint * p.attr.keeping);
+    const zMax = diving ? 1.9 : K.jumpCatchZ_m - 0.6;
+    if (b.z > zMax) continue;
+    const off = distToSeg(p.x, p.y, b.x, b.y, b.x + b.vx * dt, b.y + b.vy * dt);
+    if (off > R) continue;
+    const v = sqrt(b.vx * b.vx + b.vy * b.vy + b.vz * b.vz);
+    const shot = aux.shot === 2 - t;                 // a shot by the other team
+    // fingertips (S6b): a fast ball near the edge of reach can squeeze past (one roll per ball)
+    const edge = (off - K.edgeFrom * R) / (R * (1 - K.edgeFrom));
+    if (edge > 0 && v >= 6 && K.edgeMiss > 0 && rand(state) < edge * K.edgeMiss * clamp(v / K.edgeRefSpeed_mps, 0, 1.5)) {
+      aux.noOwnId = i; aux.noOwnT = 0.2;
+      return;
+    }
+    let pc = v < 6 ? 1 : clamp(K.catchBase - v / K.catchSpeedDiv_mps - off / K.catchOffDiv_m, K.catchClamp[0], K.catchClamp[1]);
+    pc *= 0.8 + 0.04 * p.attr.keeping;
+    if (shot) { if (t === 0) aux.saves0++; else aux.saves1++; if (t === 0) aux.onTgt1++; else aux.onTgt0++; }
+    if (v < 6 || rand(state) < pc) {
+      catchBall(ctx, state, i);
+      if (shot || v >= 6) emit(ctx.events, state.tick, 'save', 'gk', i, 'team', t, 'catch', 1);
+    } else {
+      // parry: 0.5·v, 30–70° away from the goal line, to the side the ball was going
+      const into = end === 1 ? -1 : 1;
+      const side = b.vx > 0 ? 1 : b.vx < 0 ? -1 : (rand(state) < 0.5 ? -1 : 1);
+      const ang = lerp2(K.parryAngle_deg, rand(state)) * DEG;          // from the goal line
+      const s = K.parrySpeedMul * sqrt(b.vx * b.vx + b.vy * b.vy);
+      b.vx = side * cos(ang) * s; b.vy = into * sin(ang) * s; b.vz = 1.5 + 1.5 * rand(state);
+      b.spin = 0; b.at.t = AT_NEVER;
+      b.lastTouch = i; b.lastTeam = t;
+      aux.kickId = i; aux.kickT = 0; aux.noOwnId = i; aux.noOwnT = 0.5; aux.shot = 0; aux.noDirect = 0;
+      emit(ctx.events, state.tick, 'save', 'gk', i, 'team', t, 'catch', 0);
+    }
+    return;
+  }
+}
+
+/** Keeper i takes the ball in his hands (HELD). A human on his team takes control of him. */
+export function catchBall(ctx, state, i) {
+  const b = state.ball, p = state.players[i], aux = state.aux;
+  b.owner = i; b.flags |= HELD; b.vx = 0; b.vy = 0; b.vz = 0; b.spin = 0; b.at.t = AT_NEVER;
+  b.lastTouch = i; b.lastTeam = p.team;
+  p.act = 'catch'; p.actT = 0; p.vx = 0; p.vy = 0;
+  aux.holdT = 0; aux.shot = 0; aux.passTo = -1; aux.noDirect = 0;
+  for (let s = 0; s < 2; s++) {
+    const c = state.ctrlOf[s];
+    if (c >= 0 && state.players[c].team === p.team) setControl(state, s, i);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Dribble (before the ball step) and possession (after it) — §3.2 Dribble
+// ---------------------------------------------------------------------------
+
+/**
+ * Dribble spring for the owner: target = p + facing·lead(speed),
+ * v_ball = v_p + (target − ball)·stiffness. Lead 0.65 m still → 0.95 m at top speed.
+ */
+export function dribble(ctx, state) {
+  const b = state.ball;
+  if (b.owner < 0 || (b.flags & HELD)) return;
+  const D = ctx.T.gameplay.dribble, p = state.players[b.owner];
+  if (isScripted(p.act)) return;
+  const s = sqrt(p.vx * p.vx + p.vy * p.vy), top = planSpeed(ctx.T, p);
+  const lead = D.leadStill_m + (D.leadTop_m - D.leadStill_m) * clamp(s / top, 0, 1);
+  const tx = p.x + cos(p.face) * lead, ty = p.y + sin(p.face) * lead;
+  b.vx = p.vx + (tx - b.x) * D.stiffness_hz;
+  b.vy = p.vy + (ty - b.y) * D.stiffness_hz;
+  if (b.z < 0.05) { b.z = 0; b.vz = 0; }
+  b.at.t = AT_NEVER;
+}
+
+/** Dribble loss on a sharp reverse at speed (§3.2): ball runs on at 1.4·v, 0.25 s no-own. */
+export function loseOnReverse(ctx, state, i) {
+  const D = ctx.T.gameplay.dribble, p = state.players[i], b = state.ball, dvx = ctx.ivx[i], dvy = ctx.ivy[i];
+  const s = sqrt(p.vx * p.vx + p.vy * p.vy), ds = sqrt(dvx * dvx + dvy * dvy);
+  if (ds < 1e-6 || s < D.loseSpeedFrac * planSpeed(ctx.T, p) * ctx.T.gameplay.player.withBallMul) return;
+  const c = (p.vx * dvx + p.vy * dvy) / (s * ds);
+  if (c > cos(D.loseReverse_deg * DEG)) return;
+  b.owner = -1;
+  b.vx = p.vx * (1 + D.loseImpulseMul); b.vy = p.vy * (1 + D.loseImpulseMul);
+  state.aux.noOwnId = i; state.aux.noOwnT = D.noOwnAfterLose_s;
+}
+
+/**
+ * Possession after the ball moved (§4.8 step 6): HELD balls follow the
+ * holder; an owner loses the ball beyond ownDist or above ownMaxZ; a loose
+ * ball is trapped by the nearest eligible player within trapDist if the
+ * relative speed allows (else physics already deflected it); a keeper in his
+ * box gathers balls up to head height; auto-steal every 0.1 s.
+ */
+export function possession(ctx, state) {
+  const G = ctx.T.gameplay, D = G.dribble, Tk = G.tackle, b = state.ball, aux = state.aux, dt = ctx.dt;
+  aux.kickT += dt;
+  if (aux.noOwnT > 0) aux.noOwnT -= dt;
+  if (b.owner >= 0) {
+    const o = state.players[b.owner];
+    if (b.flags & HELD) {
+      b.x = o.x + cos(o.face) * 0.3; b.y = o.y + sin(o.face) * 0.3; b.z = o.act === 'throwin' ? 1.7 : 0.9;
+      b.vx = 0; b.vy = 0; b.vz = 0;
+      aux.holdT += dt;
+      return;
+    }
+    if (o.sentOff || isScripted(o.act) || b.z > D.ownMaxZ_m || dist(o.x, o.y, b.x, b.y) > D.ownDist_m) b.owner = -1;
+  }
+  if (state.phase !== 'play') return;
+  if (b.owner < 0) {
+    let best = -1, bd = 1e9;
+    for (let j = 0; j < state.players.length; j++) {
+      const q = state.players[j];
+      if (q.sentOff || isScripted(q.act)) continue;
+      if (aux.kickId === j && aux.kickT < KICKER_IGNORE_S) continue;
+      if (aux.noOwnId === j && aux.noOwnT > 0) continue;
+      const d = dist(q.x, q.y, b.x, b.y);
+      const gkBox = isGK(j) && inPenaltyBox(q.x, q.y, defendedEnd(q.team, state.half));
+      if (gkBox ? (d > 1.0 || b.z > 2.0) : (d > D.trapDist_m || b.z > D.ownMaxZ_m)) continue;
+      if (d < bd) { bd = d; best = j; }
+    }
+    if (best >= 0) {
+      const q = state.players[best];
+      if (isGK(best) && inPenaltyBox(q.x, q.y, defendedEnd(q.team, state.half))) {
+        const shot = aux.shot === 2 - q.team;
+        if (shot) { if (q.team === 0) { aux.saves0++; aux.onTgt1++; } else { aux.saves1++; aux.onTgt0++; } }
+        catchBall(ctx, state, best);
+        if (shot) emit(ctx.events, state.tick, 'save', 'gk', best, 'team', q.team, 'catch', 1);
+      } else {
+        const rvx = b.vx - q.vx, rvy = b.vy - q.vy;
+        const thr = lerp2(D.trapRelSpeedByAttr_mps, clamp((q.attr.passing - 1) / 9, 0, 1));
+        if (rvx * rvx + rvy * rvy <= thr * thr) gain(state, best);
+      }
+    }
+  }
+  // auto-steal (every autoStealInterval): opponents within range of the ball
+  const every = Math.round(Tk.autoStealInterval_s / dt);
+  if (b.owner >= 0 && !(b.flags & HELD) && state.tick % every === 0) {
+    const o = state.players[b.owner];
+    for (let j = 0; j < state.players.length; j++) {
+      const q = state.players[j];
+      if (q.team === o.team || q.sentOff || isBusy(q)) continue;
+      if (dist(q.x, q.y, b.x, b.y) > Tk.autoStealRange_m) continue;
+      let pr = clamp(Tk.autoStealBase + Tk.autoStealPerPoint * (q.attr.tackling - o.attr.passing), Tk.autoStealClamp[0], Tk.autoStealClamp[1]);
+      if (q.ctrl < 0) pr *= levelOf(ctx, state, q.team).stealMul;
+      if (rand(state) < pr) {
+        const victim = b.owner;
+        gain(state, j);
+        aux.noOwnId = victim; aux.noOwnT = 0.3;
+        emit(ctx.events, state.tick, 'tackle', 'by', j, 'victim', victim, 'won', 1, 'slide', 0);
+        break;
+      }
+    }
+  }
+}
+
+/** Player j gains possession (dribble). */
+function gain(state, j) {
+  const b = state.ball, q = state.players[j], aux = state.aux;
+  b.owner = j; b.lastTouch = j; b.lastTeam = q.team;
+  b.vx = q.vx; b.vy = q.vy; b.vz = 0; if (b.z < 0.2) b.z = 0; b.spin = 0; b.at.t = AT_NEVER;
+  q.act = 'dribble'; q.actT = 0;
+  aux.passTo = -1; aux.shot = 0;
+  if (aux.noDirect && aux.noDirect !== j + 1) aux.noDirect = 0;
+}

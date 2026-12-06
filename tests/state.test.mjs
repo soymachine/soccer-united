@@ -8,7 +8,9 @@ const PLAYER_KEYS = ['id', 'team', 'num', 'role', 'x', 'y', 'vx', 'vy', 'face', 
 
 test('createMatch returns exactly the §4.3 shape', () => {
   const s = S.createMatch({ seed: 7 });
-  assert.deepEqual(Object.keys(s).sort(), ['ball', 'clock', 'ctrlOf', 'half', 'phase', 'phaseT', 'players', 'restart', 'rngState', 'score', 'tick'].sort());
+  // §4.3 keys + the S6 bookkeeping (form, ctl, aux; B2/S6a-sim)
+  assert.deepEqual(Object.keys(s).sort(), ['aux', 'ball', 'clock', 'ctl', 'ctrlOf', 'form', 'half', 'phase', 'phaseT', 'players', 'restart', 'rngState', 'score', 'tick'].sort());
+  assert.deepEqual(Object.keys(s.aux), [...S.AUX_KEYS]); assert.deepEqual(Object.keys(s.ctl[0]), [...S.CTL_KEYS]);
   assert.equal(s.tick, 0); assert.equal(s.phase, 'kickoff'); assert.equal(s.half, 1);
   assert.deepEqual(s.score, [0, 0]); assert.equal(s.rngState, 7);
   assert.deepEqual(Object.keys(s.ball).sort(), ['at', 'flags', 'lastTeam', 'lastTouch', 'owner', 'spin', 'vx', 'vy', 'vz', 'x', 'y', 'z'].sort());
@@ -29,9 +31,9 @@ test('createMatch returns exactly the §4.3 shape', () => {
 test('kick-off layout: own halves, 9.15 m rule, taker at the ball', () => {
   const s = S.createMatch({ seed: 1, kickoffTeam: 1 });
   for (const p of s.players) {
-    const own = p.team === 0 ? p.y >= 52.5 : p.y <= 52.5; // team 0 defends the bottom goal in half 1
+    const own = p.team === 0 ? p.y >= 55 : p.y <= 55; // team 0 defends the bottom goal in half 1
     assert.ok(own, `player ${p.id} in own half (${p.x}, ${p.y})`);
-    if (p.team === 0) assert.ok(Math.hypot(p.x - 34, p.y - 52.5) >= 9.15, `defender ${p.id} outside the circle`);
+    if (p.team === 0) assert.ok(Math.hypot(p.x - 34, p.y - 55) >= 9.15, `defender ${p.id} outside the circle`);
   }
   const taker = s.players[s.restart.takerId];
   assert.equal(taker.team, 1);
@@ -103,5 +105,24 @@ test('InputFrame codec: 2 bytes, round-trip, vector helpers', () => {
 test('makeEvent shape', () => {
   const e = S.makeEvent(120, 'kick', { player: 9, power: 0.5 });
   assert.deepEqual(e, { t: 120, kind: 'kick', player: 9, power: 0.5 });
-  assert.ok(S.EVENT_KINDS.includes('goal') && S.EVENT_KINDS.length === 11);
+  assert.ok(S.EVENT_KINDS.includes('goal') && S.EVENT_KINDS.length === 13);   // + net, deflect (B2/S6a)
+});
+
+test('copyInto (B2-fix-game): a played match copies exactly, restart null ↔ object reuses one object', async () => {
+  const { loadData, matchSetup } = await import('./helpers/sim-harness.mjs');
+  const { createSim } = await import('../src/game/sim.js');
+  const D = loadData();
+  const st = S.createMatch(matchSetup(D.teams, { seed: 5, home: 'ENG', away: 'FRA', humans: [null, null] })), sim = createSim(D.T);
+  for (let i = 0; i < 2500; i++) sim.step(st, [null, null]);
+  const c = S.clone(st);
+  assert.deepEqual(c, JSON.parse(JSON.stringify(st)));
+  const d = S.clone(st), keepR = { kind: 'throw', team: 1, x: 0, y: 40, takerId: 15 };
+  d.restart = keepR;
+  const src = S.clone(st); src.restart = null;
+  S.copyInto(d, src); assert.equal(d.restart, null);
+  src.restart = { kind: 'corner', team: 0, x: 68, y: 110, takerId: 7 };
+  S.copyInto(d, src);
+  assert.equal(d.restart, keepR, 'the parked restart object is reused');
+  assert.deepEqual(d.restart, src.restart);
+  assert.equal(S.hashState(d), S.hashState(src));
 });

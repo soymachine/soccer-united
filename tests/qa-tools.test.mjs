@@ -43,7 +43,7 @@ test('png: encode/decode round-trip and the palette ref decodes to the 11 colour
 });
 
 test('refscene.json: 11 figures + ball, consistent screen/world positions and base-palette kits', () => {
-  assert.deepEqual(fixture.camPx, [73, 315]);
+  assert.deepEqual(fixture.camPx, [73, 341]);   // D-ORC-4: 110 m pitch (bottom goal line at py 580)
   assert.equal(fixture.figures.length, 11);
   assert.equal(new Set(fixture.figures.map((f) => f.refObj)).size, 11);
   assert.equal(fixture.figures.filter((f) => f.kind === 'keeper').length, 1);

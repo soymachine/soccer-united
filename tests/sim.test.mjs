@@ -1,0 +1,273 @@
+// S6 sim tests (B2/S6a-sim): golden hash over a scripted input tape,
+// reproducibility, controls (tap pass / hold shot / aftertouch / dribble /
+// slide fouls), rules (outs, goals, halves, set pieces resolve), and the
+// human-vs-CPU smoke over a full match at accelerated time.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { loadData, tapeInput, makeBot, matchSetup } from './helpers/sim-harness.mjs';
+import { createMatch, hashState, clone, inputFromVector, createInput } from '../src/game/state.js';
+import { createSim, step } from '../src/game/sim.js';
+import { NUM_PLAYERS } from '../src/game/state.js';
+
+const { T, teams } = loadData();
+const RESTARTS = new Set(['kickoff', 'throw', 'corner', 'goalkick', 'freekick', 'penalty']);
+
+function newMatch(o = {}) {
+  return createMatch(matchSetup(teams, { seed: 1, home: 'ENG', away: 'FRA', humans: [{ team: 0 }, null], ...o }));
+}
+
+// ---------------------------------------------------------------------------
+// Determinism
+// ---------------------------------------------------------------------------
+const GOLDEN_HASH_600 = 1149432041; // recorded with tools: node --test tests/sim.test.mjs (re-record on any intended sim change; B2-fix-game D-B2F-1, was 100546720)
+
+function runTape(n, st = newMatch({ seed: 42, humans: [{ team: 0 }, { team: 1 }] }), sim = createSim(T), from = 0) {
+  const a = createInput(), b = createInput(), inputs = [a, b];
+  for (let t = from; t < from + n; t++) { tapeInput(0, t, a); tapeInput(1, t, b); sim.step(st, inputs); }
+  return st;
+}
+
+test('golden hash: 600 ticks of the scripted tape (two humans)', () => {
+  const st = runTape(600);
+  assert.equal(st.tick, 600);
+  assert.equal(hashState(st) >>> 0, GOLDEN_HASH_600, `got ${hashState(st) >>> 0}`);
+});
+
+test('reproducible: same tape → same hash; clone mid-way and continue → same hash', () => {
+  const h1 = hashState(runTape(600));
+  const st = runTape(300), c = clone(st);
+  runTape(300, st, createSim(T), 300);
+  runTape(300, c, createSim(T), 300);
+  assert.equal(hashState(st), h1);
+  assert.equal(hashState(c), h1);
+});
+
+test('step(state, inputs, T) matches a createSim context', () => {
+  const a = newMatch({ seed: 9 }), b = newMatch({ seed: 9 }), sim = createSim(T), inp = [createInput(), null];
+  for (let t = 0; t < 400; t++) { tapeInput(0, t, inp[0]); sim.step(a, inp); step(b, inp, T); }
+  assert.equal(hashState(a), hashState(b));
+});
+
+// ---------------------------------------------------------------------------
+// Scenario helpers: kick off, then place players and ball by hand
+// ---------------------------------------------------------------------------
+function live(seed = 1, o = {}) {
+  const st = newMatch({ seed, ...o }), sim = createSim(T);
+  for (let k = 0; k < 2000 && st.phase !== 'play'; k++) sim.step(st, [null, null]);
+  assert.equal(st.phase, 'play');
+  return { st, sim };
+}
+function put(p, x, y, face = 0) { p.x = x; p.y = y; p.vx = 0; p.vy = 0; p.face = face; p.act = 'idle'; p.actT = 0; }
+function give(st, i, sim) {
+  const p = st.players[i], b = st.ball;
+  b.owner = i; b.flags = 0; b.x = p.x + Math.cos(p.face) * 0.4; b.y = p.y + Math.sin(p.face) * 0.4;
+  b.z = 0; b.vx = 0; b.vy = 0; b.vz = 0; b.lastTouch = i; b.lastTeam = p.team;
+  st.aux.kickId = -1; st.aux.noOwnT = 0;
+  if (p.ctrl < 0 && p.team === 0) { st.players[st.ctrlOf[0]].ctrl = -1; st.ctrlOf[0] = i; p.ctrl = 0; }
+}
+/** Park a team far from (x, y): every outfield player to the far touchline strip. */
+function clear(st, team, y0) { for (let k = 1; k < 11; k++) put(st.players[team * 11 + k], 2 + k * 0.8, y0); }
+const UP = -Math.PI / 2;
+function run(st, sim, n, inputFn) {
+  const evs = [], inp = [createInput(), null];
+  for (let t = 0; t < n; t++) {
+    inputFn?.(t, inp[0]);
+    for (const e of sim.step(st, inp)) evs.push({ ...e });
+  }
+  return evs;
+}
+const stickUp = (fireTicks) => (t, o) => inputFromVector(0, -1, t < fireTicks, false, o);
+
+// ---------------------------------------------------------------------------
+// Controls
+// ---------------------------------------------------------------------------
+test('tap fire = ground pass to a team-mate in the cone; control follows the receiver', () => {
+  const { st, sim } = live(3);
+  clear(st, 1, 5);
+  const i = st.ctrlOf[0], mate = 7;
+  put(st.players[i], 34, 70, UP); put(st.players[mate], 35, 55); give(st, i);
+  let ctrlAtKick = -1;
+  const ev = run(st, sim, 40, (t, o) => {
+    if (ctrlAtKick < 0 && st.players[i].act === 'kick') ctrlAtKick = st.ctrlOf[0];
+    inputFromVector(0, t < 4 ? -1 : 0, t < 3, false, o);
+  });
+  const k = ev.find((e) => e.kind === 'kick' && e.by === i);
+  assert.ok(k, 'a kick');
+  assert.equal(k.type, 'pass');
+  assert.ok(ctrlAtKick !== i && ctrlAtKick >= 1 && ctrlAtKick < 11, `human control moved to the receiver (${ctrlAtKick})`);
+});
+
+test('hold fire = shot; power grows with hold time; holdMax auto-releases at power 1', () => {
+  const shot = (ticks) => {
+    const { st, sim } = live(3);
+    clear(st, 1, 5); put(st.players[11], 60, 2);     // keeper out of the way
+    const i = st.ctrlOf[0];
+    put(st.players[i], 34, 30, UP); give(st, i);
+    const ev = run(st, sim, 60, stickUp(ticks));
+    const k = ev.find((e) => e.kind === 'kick' && e.by === i);
+    return k;
+  };
+  const a = shot(14), b = shot(30), c = shot(59);
+  for (const k of [a, b, c]) { assert.ok(k); assert.equal(k.type, 'shot'); }
+  assert.ok(a.power < b.power && b.power < c.power, `${a.power} < ${b.power} < ${c.power}`);
+  assert.equal(c.power, 1);
+});
+
+test('aftertouch: the stick after a shot bends it (left vs right)', () => {
+  const bend = (dx) => {
+    const { st, sim } = live(3);
+    clear(st, 1, 80); put(st.players[11], 60, 2);
+    const i = st.ctrlOf[0];
+    put(st.players[i], 34, 40, UP); give(st, i);
+    let kicked = -1;
+    run(st, sim, 80, (t, o) => {
+      if (kicked < 0 && st.players[i].act === 'kick') kicked = t;
+      if (kicked < 0) inputFromVector(0, -1, t < 30, false, o);
+      else inputFromVector(dx, 0, false, false, o);
+    });
+    return st.ball.x;
+  };
+  const l = bend(-1), r = bend(1);
+  assert.ok(r - l > 4, `bend left ${l.toFixed(2)} vs right ${r.toFixed(2)}`);
+});
+
+test('dribbling keeps the ball at the feet while running', () => {
+  const { st, sim } = live(3);
+  clear(st, 1, 5); clear(st, 0, 100);
+  const i = st.ctrlOf[0];
+  put(st.players[i], 34, 90, UP); give(st, i);
+  let lost = 0;
+  run(st, sim, 90, (t, o) => { inputFromVector(0, -1, false, false, o); if (st.ball.owner !== i) lost++; });
+  assert.equal(lost, 0);
+  assert.ok(st.players[i].y < 82, `ran ${90 - st.players[i].y} m`);
+});
+
+test('slide into an opponent from behind: foul → free kick, in the own box → penalty', () => {
+  const tryFoul = (vy) => {
+    for (let seed = 1; seed <= 40; seed++) {
+      const { st, sim } = live(seed);
+      clear(st, 1, 5); st.aux.ref = 2;
+      const i = st.ctrlOf[0], v = 20;
+      put(st.players[v], 34, vy, Math.PI / 2); give(st, v);
+      put(st.players[i], 34, vy - 2.2, Math.PI / 2);
+      const ev = run(st, sim, 90, (t, o) => inputFromVector(0, 1, t === 1, false, o));
+      if (ev.some((e) => e.kind === 'foul')) {
+        const f = ev.find((e) => e.kind === 'foul');
+        assert.equal(f.by, i);
+        return { st, f };
+      }
+    }
+    return null;
+  };
+  const fk = tryFoul(60);
+  assert.ok(fk, 'a foul within 40 seeds');
+  assert.equal(fk.f.penalty, 0);
+  assert.ok(fk.st.phase === 'freekick' || fk.st.phase === 'play', fk.st.phase);
+  const pk = tryFoul(100);
+  assert.ok(pk, 'a foul in the box within 40 seeds');
+  assert.equal(pk.f.penalty, 1);
+});
+
+// ---------------------------------------------------------------------------
+// Rules
+// ---------------------------------------------------------------------------
+function loose(st, x, y, vx, vy, team) {
+  const b = st.ball;
+  b.owner = -1; b.flags = 0; b.x = x; b.y = y; b.z = 0; b.vx = vx; b.vy = vy; b.vz = 0;
+  b.lastTouch = team * 11 + 5; b.lastTeam = team; st.aux.kickId = -1;
+}
+function untilPhase(st, sim, n = 240) {
+  for (let k = 0; k < n && st.phase === 'play'; k++) sim.step(st, [null, null]);
+  return st.phase;
+}
+
+test('out of play → throw-in / goal kick / corner for the right team', () => {
+  // over the touchline, last touch team 0 → throw-in to team 1
+  let { st, sim } = live(5); clear(st, 0, 50); clear(st, 1, 50);
+  loose(st, 67.5, 50, 12, 0, 0);
+  assert.equal(untilPhase(st, sim), 'throw'); assert.equal(st.restart.team, 1);
+  // team 0 attacks the top goal in half 1: wide of the top posts, last touch 0 → goal kick 1
+  ({ st, sim } = live(5)); clear(st, 0, 50); clear(st, 1, 50);
+  loose(st, 15, 1, 0, -12, 0);
+  assert.equal(untilPhase(st, sim), 'goalkick'); assert.equal(st.restart.team, 1);
+  // over team 0's own goal line (bottom), last touch 0 → corner 1
+  ({ st, sim } = live(5)); clear(st, 0, 50); clear(st, 1, 50);
+  loose(st, 55, 109, 0, 12, 0);
+  assert.equal(untilPhase(st, sim), 'corner'); assert.equal(st.restart.team, 1);
+});
+
+test('goal → score, freeze, kick-off by the conceding team', () => {
+  const { st, sim } = live(5); clear(st, 1, 50);
+  put(st.players[11], 60, 3);
+  loose(st, 34, 4, 0, -20, 0);
+  const evs = [];
+  for (let k = 0; k < 600 && st.phase !== 'kickoff'; k++) for (const e of sim.step(st, [null, null])) evs.push(e.kind);
+  assert.ok(evs.includes('goal'));
+  assert.deepEqual(st.score, [1, 0]);
+  assert.equal(st.phase, 'kickoff');
+  assert.equal(st.restart.team, 1);
+});
+
+test('halftime swaps ends; the other team kicks off the second half', () => {
+  const st = newMatch({ seed: 2, humans: [null, null], halfLength_s: 15 }), sim = createSim(T);
+  const first = st.restart.team;
+  let sawHT = false;
+  for (let k = 0; k < 20000 && !(st.half === 2 && st.phase === 'kickoff'); k++) { sim.step(st, [null, null]); if (st.phase === 'halftime') sawHT = true; }
+  assert.ok(sawHT);
+  assert.equal(st.half, 2);
+  assert.equal(st.restart.team, 1 - first);
+  assert.ok(st.players[0].y < 20, `team 0 keeper at the top goal in half 2 (y ${st.players[0].y})`);
+  assert.ok(st.players[11].y > 90, `team 1 keeper at the bottom goal (y ${st.players[11].y})`);
+});
+
+test('full AI matches end; every set piece resolves in time; nobody stalls', () => {
+  for (const seed of [1, 2, 3]) {
+    const st = newMatch({ seed, humans: [null, null] }), sim = createSim(T);
+    let maxDead = 0, deadT = 0, n = 0;
+    while (st.phase !== 'end' && n++ < 30000) {
+      const ev = sim.step(st, [null, null]);
+      deadT = RESTARTS.has(st.phase) ? deadT + 1 / 60 : 0;
+      if (deadT > maxDead) maxDead = deadT;
+      assert.ok(ev.length < 64);
+    }
+    assert.equal(st.phase, 'end', `seed ${seed} ended`);
+    assert.ok(maxDead < 8, `seed ${seed}: longest set piece ${maxDead.toFixed(2)} s`);
+    for (const p of st.players) assert.ok(Number.isFinite(p.x) && Number.isFinite(p.y));
+  }
+});
+
+test('a human who never touches the controls still gets through a match (auto-take)', () => {
+  const st = newMatch({ seed: 4, halfLength_s: 40 }), sim = createSim(T);
+  let n = 0;
+  while (st.phase !== 'end' && n++ < 20000) sim.step(st, [createInput(), null]);
+  assert.equal(st.phase, 'end');
+});
+
+// ---------------------------------------------------------------------------
+// Human vs CPU smoke (scripted bot through InputFrames only)
+// ---------------------------------------------------------------------------
+test('human-vs-CPU smoke: the scripted human scores and concedes over three full matches (normal)', () => {
+  // B2-fix-game: was one easy match (seed 1); with difficulty-scaled CPU challenges the easy CPU
+  // rarely scores against the bot, so the smoke runs three normal matches and sums the goals
+  const D = loadData();
+  const goals = [0, 0];
+  let ticks = 0, ms = 0;
+  for (const [seed, home, away] of [[1, 'BRA', 'SCO'], [2, 'ENG', 'FRA'], [3, 'SCO', 'BRA']]) {
+    const st = createMatch(matchSetup(D.teams, { seed, home, away, humans: [{ team: 0 }, null] }));
+    const sim = createSim(D.T), bot = makeBot(0), inp = [null, null];
+    const t0 = performance.now();
+    while (st.phase !== 'end' && st.tick < 40000) { inp[0] = bot(st); sim.step(st, inp); }
+    ms += performance.now() - t0; ticks += st.tick;
+    assert.equal(st.phase, 'end');
+    goals[0] += st.score[0]; goals[1] += st.score[1];
+  }
+  assert.ok(goals[0] >= 1, `human scored (${goals})`);
+  assert.ok(goals[1] >= 1, `human conceded (${goals})`);
+  assert.ok(ms / ticks < 0.5, `${(ms / ticks).toFixed(3)} ms per tick`);
+});
+
+test('no NaN and bounded entities after the smoke tape', () => {
+  const st = runTape(1200);
+  assert.equal(st.players.length, NUM_PLAYERS);
+  for (const v of [st.ball.x, st.ball.y, st.ball.z]) assert.ok(Number.isFinite(v));
+});

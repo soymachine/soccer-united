@@ -15,6 +15,10 @@ default; `--gpu` skips the software flags). Output goes to
 | Video | `node tools/qa/shot.mjs --scene pitch --video --from 0 --to 300 [--every 2 --fps 30 --format gif]` | `shots/<name>.mp4` / `.gif` |
 | Perf | `node tools/qa/perf.mjs [--seconds 60] [--prev old/perf.json]` | `perf.json` |
 | Critic pack | `node tools/qa/critic-pack.mjs --round R [--prev-round P] [--perf-seconds 20] [--tests] [--net]` | `critic-pack.md`, `critic-pack.json` + all of the above |
+| Character fitter (S2) | `node tools/qa/charfit.mjs global\|pose\|gp\|keys\|yaw [iters] [objs] --out fit.json` | `fit.json` ({ shape, rig, poses } to copy into render.json / ref-poses.js) |
+| Motion sheets (B2 motion critic) | `node tools/qa/motion-sheet.mjs [--clips a,b] [--speeds clip=v,...] [--stepped 0] [--gif 0]` | `<clip>_sheet_x1/_x4.png` (8 facings × anim frames), `<clip>_main_x4.png/.gif`, `metrics.json` (G-buffer bboxes) in `docs/tracking/rounds/B2/motion/` |
+| Motion metrics (B2 motion critic) | `node tools/qa/motion-metrics.mjs [--out f.json]` (Node only, <1 s) | drawn-px foot slide, kick contact (3-D and drawn), transition jumps (start/interior/end), hands vs head top, dive flight, lean head shift |
+| Facings sweep (style critic) | `node tools/qa/facings.mjs --round R [--clips idle,run] [--classes 0,1,2]` | `style/facings.json` (body rows/px per clip·key·facing·height class, 1° flicker count per step) |
 
 `node tools/qa/<tool>.mjs --help` prints the full usage from the file header.
 
@@ -87,6 +91,11 @@ Runs `?scene=match&bench=1&seed=1` (60 s AI vs AI) once S6/S7 add that scene;
 until then it falls back to the pitch scene with a scripted camera pan. Budgets
 come from `data/tuning/render.json → budgets` (§4.1): draws ≤ 20, sim p95 ≤ 1.5 ms,
 render prep p95 ≤ 1 ms, GPU p95 ≤ 2 ms (n/a without the timer query; headless
-SwiftShader has none), 0 allocations/frame (sync probe: `gc()`, 600 × step+render,
-heap delta / 600, 64 B slack). In headless SwiftShader fps/GPU numbers are not
+SwiftShader has none), 0 allocations/frame (sync probe: `gc()`, 60 × step+render,
+heap delta / 60, median of 7 windows; windows with a scavenge inside are rejected
+because they under-report; `--alloc-slack` B tolerated).
+`perf-chars.mjs` runs the same bench on `?scene=match&cpu=1` with all 22 players
+drawn as animated characters (it installs a view hook until B3's view/match.js
+exists) and adds per-pass allocation, draws per pass (characters must be 1) and
+a 3× context-loss leak/restore check. In headless SwiftShader fps/GPU numbers are not
 representative of real hardware.

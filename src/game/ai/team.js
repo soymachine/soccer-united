@@ -1,0 +1,143 @@
+// ai/team.js — CPU entry point (SYNTHESIS §3.4–§3.5, §4.8 step 2).
+//
+// aiThink(ctx, state) writes the intents (ctx.ivx/ivy desired velocity,
+// ctx.req* one action request) of every player no human controls. It is a
+// pure function of the state, the tuning and the match PRNG; nothing is
+// allocated (scratch lives in ctx.aiw, ai/roles.js initAI).
+//
+//   dead ball            → ai/setpiece.js deadPhase (positions + the taker)
+//   open play, per tick:
+//     roles               ai/roles.js   (CHASE / PRESS / MARK / RECEIVE)
+//     shared line         ai/shape.js   prepareShape
+//     keeper              ai/keeper.js
+//     carrier             ai/carrier.js (utility: shoot / pass / dribble / cross / clear)
+//     off the ball        here: chase or receive (with headers/volleys; a
+//                         chaser near the carrier jockeys until his
+//                         difficulty-scaled challenge window commits),
+//                         press, mark goal-side (cutting the lane to the ball),
+//                         support (shape.supportTarget) or return to shape
+// Difficulty (T.ai.level, §3.4 table) acts through decisionInterval_s,
+// decisionNoise, aimSigma_deg, passSigma_deg, stealMul, slideRate_perS,
+// cpuSpeedMul and keeperReaction_s.
+
+import { rand } from '../../engine/math/prng.js';
+import { CX } from '../pitch.js';
+import { REQ, cos, atan2, sqrt, abs, dist, isScripted, isGK, isBusy, attackGoalY, attackAngle, ownGoalY } from '../common.js';
+import { keeperThink } from './keeper.js';
+import { carrier } from './carrier.js';
+import { deadPhase } from './setpiece.js';
+import { ROLE, assignRoles, initAI } from './roles.js';
+import { prepareShape, formationTarget, supportTarget } from './shape.js';
+import { request, moveToT, levelOf } from './util.js';
+
+export { initAI, formationTarget, ROLE };
+
+const _t = new Float64Array(2);
+const AI_HEADER_MAX_V = 20;      // m/s: faster balls are blocked by the body, not headed (CPU, D-S6-4)
+
+/** AI intents for every player not controlled by a human (§4.8 step 2). */
+export function aiThink(ctx, state) {
+  const b = state.ball;
+  if (!ctx.aiw) initAI(ctx);
+  if (state.phase !== 'play') { prepareShape(ctx, state, state.restart ? state.restart.team : -1); deadPhase(ctx, state); return; }
+  const poss = b.owner >= 0 ? state.players[b.owner].team : -1;
+  assignRoles(ctx, state, poss);
+  prepareShape(ctx, state, poss);
+  for (let i = 0; i < state.players.length; i++) {
+    const p = state.players[i];
+    if (p.ctrl >= 0 || p.sentOff) continue;
+    ctx.ivx[i] = 0; ctx.ivy[i] = 0;
+    if (isScripted(p.act)) continue;
+    if (isGK(i)) { keeperThink(ctx, state, i); continue; }
+    if (b.owner === i) { carrier(ctx, state, i); continue; }
+    offBall(ctx, state, i, poss);
+  }
+}
+
+function offBall(ctx, state, i, poss) {
+  const A = ctx.T.ai, b = state.ball, p = state.players[i], w = ctx.aiw;
+  switch (w.role[i]) {
+    case ROLE.CHASE: case ROLE.RECEIVE: {
+      if (poss === 1 - p.team && jockey(ctx, state, i)) { maybeSlide(ctx, state, i, poss); return; }
+      const k = ctx.ttk[i];
+      _t[0] = ctx.path[k * 3]; _t[1] = ctx.path[k * 3 + 1];
+      moveToT(ctx, state, i, _t, true, 0);
+      const ex = p.x - b.x, ey = p.y - b.y, d = sqrt(ex * ex + ey * ey), zc = b.z + ctx.BP.r, C = ctx.T.gameplay.controls;
+      // no header straight back at a ball that was just played (stops "header tennis")
+      if (b.owner < 0 && zc >= C.airBallZ_m[0] && zc <= C.airBallZ_m[1] && d < 1.6 && !isBusy(p) &&
+          state.aux.kickT >= A.roles.headerGap_s && b.vx * b.vx + b.vy * b.vy < AI_HEADER_MAX_V * AI_HEADER_MAX_V) {
+        request(ctx, i, REQ.HEADER, headerAim(ctx, state, i), 1, -1);
+      } else maybeSlide(ctx, state, i, poss);
+      return;
+    }
+    case ROLE.PRESS: {
+      // goal-side of the carrier, closing the way to the goal
+      const o = state.players[b.owner];
+      const ogy = ownGoalY(p.team, state.half), dx = CX - o.x, dy = ogy - o.y, l = sqrt(dx * dx + dy * dy) || 1;
+      _t[0] = o.x + (dx / l) * A.roles.pressGoalSide_m; _t[1] = o.y + (dy / l) * A.roles.pressGoalSide_m;
+      moveToT(ctx, state, i, _t, true, 0);
+      maybeSlide(ctx, state, i, poss);
+      return;
+    }
+    case ROLE.MARK: {
+      // goal-side of the man, pulled toward the ball to cut the pass lane
+      const o = state.players[w.markOf[i]];
+      const ogy = ownGoalY(p.team, state.half), dx = CX - o.x, dy = ogy - o.y, l = sqrt(dx * dx + dy * dy) || 1;
+      const g = A.roles.markGoalSide_m, c = A.roles.markBallSide;
+      const mx = o.x + (dx / l) * g, my = o.y + (dy / l) * g;
+      _t[0] = mx + (b.x - mx) * c; _t[1] = my + (b.y - my) * c;
+      moveToT(ctx, state, i, _t, true, 0);
+      return;
+    }
+    default:
+      if (poss === p.team) supportTarget(ctx, state, i, _t);
+      else formationTarget(ctx, state, i, poss, _t);
+      moveToT(ctx, state, i, _t, false, A.roles.returnSprintBeyond_m);
+  }
+}
+
+/**
+ * Challenge timing (B2-fix-game): a chaser close to the opposing carrier
+ * jockeys level.jockey_m goal-side of him and only commits to the ball in
+ * challenge windows (ai.roles.challengeWindow_s) whose hash < level.challengeCommit.
+ * The hash is a stateless function of (window, player, match), so CPU
+ * challenges vary in timing without extra state, and harder levels commit
+ * more often and stand off closer. Returns true while jockeying.
+ */
+function jockey(ctx, state, i) {
+  const A = ctx.T.ai, b = state.ball, p = state.players[i], o = state.players[b.owner];
+  const qx = p.x - o.x, qy = p.y - o.y;
+  if (qx * qx + qy * qy > A.roles.jockeyRange_m * A.roles.jockeyRange_m) return false;
+  const lv = levelOf(ctx, state, p.team);
+  const W = Math.max(1, Math.round(A.roles.challengeWindow_s / ctx.dt));
+  if (windowHash(((state.tick + i * 11) / W) | 0, i, state.aux.firstKick + state.aux.ref * 2) < lv.challengeCommit) return false;
+  const ogy = ownGoalY(p.team, state.half), dx = CX - o.x, dy = ogy - o.y, l = sqrt(dx * dx + dy * dy) || 1;
+  _t[0] = o.x + (dx / l) * lv.jockey_m; _t[1] = o.y + (dy / l) * lv.jockey_m;
+  moveToT(ctx, state, i, _t, true, 0);
+  return true;
+}
+
+/** Stateless hash of (window, player, salt) → [0, 1). */
+function windowHash(w, i, salt) {
+  let h = Math.imul(w ^ Math.imul(i + 1, 0x9e3779b1) ^ Math.imul(salt + 7, 0x7feb352d), 0x85ebca6b);
+  h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); h ^= h >>> 16;
+  return (h >>> 0) / 4294967296;
+}
+
+/** Header/volley aim: at goal when within 30 m of it, else upfield. */
+function headerAim(ctx, state, i) {
+  const p = state.players[i], agy = attackGoalY(p.team, state.half);
+  return abs(agy - p.y) < 30 ? atan2(agy - p.y, CX - p.x) : attackAngle(p.team, state.half);
+}
+
+/** CPU slide tackle near an opposing carrier (rate level.slideRate_perS, from in front/side). */
+function maybeSlide(ctx, state, i, poss) {
+  const b = state.ball, p = state.players[i];
+  if (poss !== 1 - p.team || b.z > 0.3 || isBusy(p)) return;
+  const d = dist(p.x, p.y, b.x, b.y);
+  if (d > 2.4 || d < 0.5) return;
+  const toBall = atan2(b.y - p.y, b.x - p.x);
+  if (cos(toBall - p.face) < 0.7) return;
+  if (rand(state) >= levelOf(ctx, state, p.team).slideRate_perS * ctx.dt) return;
+  request(ctx, i, REQ.SLIDE, atan2(b.y + b.vy * 0.12 - p.y, b.x + b.vx * 0.12 - p.x), 1, -1);
+}

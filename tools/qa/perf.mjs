@@ -19,11 +19,12 @@
 //   EXT_disjoint_timer_query is present), draw calls, frame interval, JS heap
 //   (performance.memory, precise), long tasks (PerformanceObserver).
 // Allocation (budget: 0 per frame): after the real-time run a synchronous probe
-// warms, then runs --alloc-windows (default 7, min 5) windows of gc() + 600 ×
-// (scene.step + scene.render) and reports the MEDIAN heap delta / 600
-// (allocBytesPerFrame). A single window right after gc() is inflated by one-off
+// warms, then runs --alloc-windows (default 7, min 5) windows of gc() + N
+// (default 60) × (scene.step + scene.render) and reports the MEDIAN heap delta
+// / N (allocBytesPerFrame). Windows with a scavenge inside them (the heap drops
+// between two frames) are rejected and retried: they under-report (B2 perf critic). A single window right after gc() is inflated by one-off
 // V8 work, so it is never used alone. The same windows over an empty loop give
-// noiseFloor, reported next to it; --alloc-slack B (default 0) is tolerated. The real-time heap sawtooth estimate (sum of
+// noiseFloor, reported next to it and subtracted for the budget; --alloc-slack B (default 8, D-ORC-5) is tolerated. The real-time heap sawtooth estimate (sum of
 // positive per-frame deltas, includes browser rAF noise) and the GC count are
 // reported too (allocBytesPerFrameRealtime, gcCount).
 //
@@ -112,7 +113,7 @@ export async function bench(o) {
   const srv = await startServer({ isolate: true });
   const browser = await launchBrowser({ gpu: !!o.gpu, extraArgs: ['--enable-precise-memory-info', '--js-flags=--expose-gc'] });
   try {
-    let s = await openScene(browser, srv.url, { scene: out.scene, bench: '1', seed }, { viewport: o.viewport || { width: 1280, height: 720 } });
+    let s = await openScene(browser, srv.url, { scene: out.scene, bench: '1', seed, ...(o.params || {}) }, { viewport: o.viewport || { width: 1280, height: 720 } });
     if (!s.ok) {
       out.warnings.push(`scene=${out.scene} unavailable (${s.error}); falling back to scene=pitch with a scripted camera pan (no sim/AI load)`);
       await s.page.close();
@@ -121,6 +122,9 @@ export async function bench(o) {
       if (!s.ok) throw new Error(`fallback scene=pitch failed: ${s.error}`);
     }
     const { page } = s;
+    // Optional scene preparation before the probe is installed (e.g. perf-chars.mjs
+    // installs a 22-figure character view hook on the match scene).
+    if (o.prepare) out.prepare = await o.prepare(page);
     const probe = await page.evaluate(installProbe, { maxFrames: MAX_FRAMES, pan: !!out.fallback });
     out.probe = probe;
     const info = await describe(page);
@@ -159,27 +163,39 @@ export async function bench(o) {
       // (same method as tools/qa/alloc-probe.mjs). The same windows over an
       // empty loop give the measurement noise floor, reported separately.
       const windows = (fn) => {
-        for (let i = 0; i < 120; i++) fn(i);
+        // Warm up (JIT), then W windows of gc() + N frames. The heap is read
+        // after every frame into a preallocated array: a window in which the
+        // heap ever DROPS had a scavenge inside it, which hides the bytes
+        // allocated before it, so it is rejected and retried (≤ 4·W tries).
+        // (B2 perf critic: the old 600-frame windows let scavenges in and
+        // under-reported a 27.8 kB/frame load as ~0.6–3 kB/frame.)
+        for (let i = 0; i < 1200; i++) fn(i);
         window.gc();
-        for (let i = 0; i < 120; i++) fn(i);
-        const w = [];
-        for (let k = 0; k < W; k++) {
+        for (let i = 0; i < 600; i++) fn(i);
+        const w = [], hs = new Float64Array(N + 1);
+        let rejected = 0;
+        for (let k = 0; w.length < W && k < 4 * W; k++) {
           window.gc();
-          const h0 = performance.memory.usedJSHeapSize;
-          for (let i = 0; i < N; i++) fn(i);
-          w.push((performance.memory.usedJSHeapSize - h0) / N);
+          hs[0] = performance.memory.usedJSHeapSize;
+          for (let i = 0; i < N; i++) { fn(i); hs[i + 1] = performance.memory.usedJSHeapSize; }
+          let drop = false;
+          for (let i = 1; i <= N; i++) if (hs[i] < hs[i - 1]) { drop = true; break; }
+          if (drop) { rejected++; continue; }
+          w.push((hs[N] - hs[0]) / N);
         }
         const sorted = w.slice().sort((x, y) => x - y);
         const r1 = (v) => Math.round(v * 10) / 10;
-        return { median: r1(sorted[W >> 1]), windows: w.map(r1) };
+        return { median: w.length ? r1(sorted[w.length >> 1]) : null, windows: w.map(r1), rejected };
       };
       const game = windows((i) => { st(dt, i); rd(1, dt); });
       let acc = 0;
       const floor = windows((i) => { acc += i; });
       if (timing) r.setTiming(true);
-      return { frames: N, windowsN: W, bytesPerFrame: game.median, windows: game.windows,
+      return { frames: N, windowsN: W, bytesPerFrame: game.median, windows: game.windows, rejectedWindows: game.rejected,
         noiseFloor: floor.median, noiseWindows: floor.windows, timingOff: timing, acc };
-    }, { N: 600, W: Math.max(5, o.allocWindows ?? 7) });
+    }, { N: o.allocFrames ?? 60, W: Math.max(5, o.allocWindows ?? 7) });
+    // Optional extra probes on the same page (perf-chars.mjs: render-only allocation, context loss).
+    if (o.after) out.after = await o.after(page);
     out.console = s.console;
     await page.close();
 
@@ -212,16 +228,18 @@ export async function bench(o) {
     const st = out.stats;
     // pass: true / false, or null = unmeasured (reported as such, never as a pass).
     const chk = (v, lim) => (v === null || v === undefined ? null : v <= lim);
-    const slack = o.allocSlack ?? 0;
+    const slack = o.allocSlack ?? 8;   // D-ORC-5: 8 B/frame slack
     out.budgets = {
       drawCalls: { limit: budgets.drawCalls, value: st.drawCalls?.max ?? null, pass: chk(st.drawCalls?.max, budgets.drawCalls) },
       simMs: { limit: budgets.simMs, value: st.simMsPerFrame?.p95 ?? null, stat: 'p95 per frame', pass: chk(st.simMsPerFrame?.p95, budgets.simMs) },
       renderPrepMs: { limit: budgets.renderPrepMs, value: st.renderPrepMs?.p95 ?? null, stat: 'p95', pass: chk(st.renderPrepMs?.p95, budgets.renderPrepMs) },
       gpuMs: { limit: budgets.gpuMs, value: st.gpuMs?.p95 ?? null, stat: 'p95 sum of passes', pass: chk(st.gpuMs?.p95, budgets.gpuMs), note: info.gpuTimer ? undefined : 'no EXT_disjoint_timer_query (headless/software)' },
-      allocs: { limit: budgets.allocsPerFrame, value: st.allocBytesPerFrame,
-        unit: `bytes/frame (sync probe: median of ${syncAlloc?.windowsN ?? '?'} windows of gc() + 600 × step+render)`,
+      // value = probe median minus its noise floor (the per-frame heap read itself, ~16 B)
+      allocs: { limit: budgets.allocsPerFrame, raw: st.allocBytesPerFrame,
+        value: st.allocBytesPerFrame == null ? null : Math.max(0, Math.round((st.allocBytesPerFrame - (syncAlloc?.noiseFloor ?? 0)) * 10) / 10),
+        unit: `bytes/frame (sync probe: median of ${syncAlloc?.windowsN ?? '?'} GC-free windows of gc() + ${syncAlloc?.frames ?? '?'} × step+render)`,
         noiseFloor: syncAlloc ? syncAlloc.noiseFloor : null, slack,
-        pass: chk(st.allocBytesPerFrame, budgets.allocsPerFrame + slack) },
+        pass: st.allocBytesPerFrame == null ? null : chk(Math.max(0, st.allocBytesPerFrame - (syncAlloc?.noiseFloor ?? 0)), budgets.allocsPerFrame + slack) },
     };
     for (const b of Object.values(out.budgets)) if (b.pass === null) b.status = 'unmeasured';
     // Overall verdict: 'pass' only when every budget was measured and met;
@@ -267,7 +285,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const outFile = path.resolve(ROOT, a.out || `docs/tracking/rounds/${a.round || 'scratch'}/perf.json`);
   try {
     const r = await bench({ seconds: Number(a.seconds ?? 60), seed: a.seed ?? 1, scene: a.scene, out: outFile, prev: a.prev && path.resolve(a.prev),
-      warmup: Number(a.warmup ?? 1), gpu: !!a.gpu, allocWindows: a['alloc-windows'] !== undefined ? Number(a['alloc-windows']) : undefined, allocSlack: a['alloc-slack'] !== undefined ? Number(a['alloc-slack']) : undefined });
+      warmup: Number(a.warmup ?? 1), gpu: !!a.gpu, allocWindows: a['alloc-windows'] !== undefined ? Number(a['alloc-windows']) : undefined, allocFrames: a['alloc-frames'] !== undefined ? Number(a['alloc-frames']) : undefined, allocSlack: a['alloc-slack'] !== undefined ? Number(a['alloc-slack']) : undefined });
     console.log(summaryLine(r));
     for (const w of r.warnings) console.log(`warning: ${w}`);
     if (r.delta) console.log(`delta vs ${r.prev.file}: ${JSON.stringify(r.delta)}`);

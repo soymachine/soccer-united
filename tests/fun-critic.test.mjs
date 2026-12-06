@@ -1,0 +1,114 @@
+// B2 fun critic — gameplay regression guards + open fun defects as `todo`.
+// Passing guards fail the suite if they regress; `todo` tests document the
+// defects found by tools/qa/fun-critic.mjs (numbers in docs/tracking/rounds/B2/
+// fun-critic.json) and start passing once fixed.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { loadData } from './helpers/sim-harness.mjs';
+import { createMatch, inputFromVector, createInput } from '../src/game/state.js';
+import { createSim } from '../src/game/sim.js';
+import { award } from '../src/game/rules.js';
+import { matchSetup } from '../src/game/teams.js';
+import { CX } from '../src/game/pitch.js';
+import { attackGoalY } from '../src/game/common.js';
+
+const { T, teams } = loadData();
+const UP = -Math.PI / 2;
+const KEEPERS = ['FRA', 'BRA', 'ITA', 'SCO', 'NGA', 'USA', 'ARG', 'DEN'];
+
+function live(seed, o = {}) {
+  const st = createMatch(matchSetup(teams, { seed, home: 'ENG', away: 'FRA', humans: [{ team: 0 }, null], ...o })), sim = createSim(T);
+  for (let k = 0; k < 2000 && st.phase !== 'play'; k++) sim.step(st, [null, null]);
+  return { st, sim };
+}
+function put(p, x, y, face = 0) { p.x = x; p.y = y; p.vx = 0; p.vy = 0; p.face = face; p.act = 'idle'; p.actT = 0; }
+function give(st, i) {
+  const p = st.players[i], b = st.ball;
+  b.owner = i; b.flags = 0; b.x = p.x + Math.cos(p.face) * 0.4; b.y = p.y + Math.sin(p.face) * 0.4; // lint-allow: test
+  b.z = 0; b.vx = 0; b.vy = 0; b.vz = 0; b.lastTouch = i; b.lastTeam = p.team; b.spin = 0;
+  st.aux.kickId = -1; st.aux.noOwnT = 0;
+}
+function run(st, sim, n, fn) {
+  const evs = [], inp = [createInput(), null];
+  for (let t = 0; t < n; t++) {
+    inp[0].fire = false; inp[0].fire2 = false; inp[0].mag = 0;
+    fn?.(t, inp[0]);
+    for (const e of sim.step(st, inp)) evs.push({ ...e, t });
+    if (evs.some((e) => e.kind === 'goal')) break;
+  }
+  return evs;
+}
+
+// ---------------------------------------------------------------------------
+// Guards (pass today)
+// ---------------------------------------------------------------------------
+test('guard: tap pass / hold shot fire on the release tick (0 ticks release→kick)', () => {
+  for (const [hold, type] of [[2, 'pass'], [24, 'shot']]) {
+    const { st, sim } = live(3);
+    for (let k = 1; k < 11; k++) put(st.players[11 + k], 2 + k, 5);
+    const i = st.ctrlOf[0];
+    put(st.players[i], 34, 70, UP); put(st.players[7], 35, 55); give(st, i);
+    const ev = run(st, sim, 40, (t, o) => inputFromVector(0, -1, t < hold, false, o));
+    const k = ev.find((e) => e.kind === 'kick' && e.by === i);
+    assert.ok(k, `kick for hold ${hold}`);
+    assert.equal(k.type, type);
+    assert.equal(k.t - hold, 0, `release→kick ${k.t - hold} ticks`);
+  }
+});
+
+test('guard: every restart resolves within 5 s with an idle human and with no humans', () => {
+  for (const humans of [undefined, [null, null]]) {
+    for (const [kind, team, x, y] of [['throw', 0, 0, 40], ['corner', 1, 68, 110], ['goalkick', 0, 25, 104.5], ['freekick', 1, 34, 80], ['penalty', 0, CX, 11]]) {
+      const { st, sim } = live(7, humans ? { humans } : {});
+      award(sim, st, kind, team, x, y);
+      let n = 0;
+      while (st.phase === kind && n < 300) { sim.step(st, [createInput(), null]); n++; }
+      assert.notEqual(st.phase, kind, `${kind} t${team} still waiting after ${n} ticks`);
+    }
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Former open defects (todo until B2-fix-game)
+// ---------------------------------------------------------------------------
+function penalty(seed, sx) {
+  const { st, sim } = live(seed, { away: KEEPERS[seed % 8] });
+  award(sim, st, 'penalty', 0, CX, 11);
+  const ev = run(st, sim, 400, (t, o) => { if (st.phase === 'penalty' && st.phaseT > 0.4) inputFromVector(sx, -1, st.phaseT < 0.7, false, o); });
+  return ev.some((e) => e.kind === 'goal' && e.team === 0);
+}
+test('fixed: a human penalty into the corner is not a sure goal (was 40/40; B2-fix-game: keeper 0 consumed the dive guess)', () => {
+  let g = 0; for (let s = 1; s <= 20; s++) g += penalty(s, 0.45) ? 1 : 0;
+  assert.ok(g <= 17, `corner penalties scored ${g}/20`);
+});
+
+function shot(seed, x, dy, hold, tx) {
+  const { st, sim } = live(seed, { away: KEEPERS[seed % 8] });
+  for (let k = 1; k < 11; k++) put(st.players[11 + k], 2 + k, 100);
+  const i = st.ctrlOf[0], gy = attackGoalY(0, st.half), y = gy + dy, ax = tx - x, ay = gy - y;
+  put(st.players[i], x, y, Math.atan2(ay, ax)); give(st, i); // lint-allow: test
+  const ev = run(st, sim, 240, (t, o) => { if (t <= hold) inputFromVector(ax, ay, t < hold, false, o); });
+  return ev.some((e) => e.kind === 'goal' && e.team === 0);
+}
+test('fixed: 1-v-1 from 11 m, far-corner aim, scores sometimes but not always (x 28, was 0/10)', () => {
+  let g = 0; for (let s = 0; s < 10; s++) g += shot(100 + s, 28, 11, 26, CX + 4.7) ? 1 : 0;
+  assert.ok(g >= 2 && g <= 9, `goals ${g}/10`);
+});
+test('fixed: the same near-post shot from 8 m wide is not a sure goal (x 22, was 10/10)', () => {
+  let g = 0; for (let s = 0; s < 10; s++) g += shot(100 + s, 22, 8, 16, CX - 4.7) ? 1 : 0;
+  assert.ok(g <= 8, `goals ${g}/10`);
+});
+
+test('fixed: a side slide that reaches the ball is mostly fair (foul rate ≤ 40 %, was 34/40 = 85 %)', () => {
+  let fouls = 0;
+  for (let seed = 1; seed <= 20; seed++) {
+    const { st, sim } = live(seed); st.aux.ref = 1;
+    for (let k = 1; k < 11; k++) put(st.players[11 + k], 2 + k * 0.8, 5);
+    const i = st.ctrlOf[0], v = 20;
+    put(st.players[v], 34, 50, Math.PI / 2); give(st, v);
+    put(st.players[i], 36.2, 50, Math.PI);
+    const ev = run(st, sim, 90, (t, o) => { const b = st.ball, p = st.players[i]; inputFromVector(b.x - p.x, b.y - p.y, t === 1, false, o); });
+    if (ev.some((e) => e.kind === 'foul')) fouls++;
+  }
+  assert.ok(fouls <= 8, `fouls ${fouls}/20`);
+});

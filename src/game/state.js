@@ -9,7 +9,7 @@
 //
 // Conventions
 //  - Units: metres, seconds, m/s, radians. World axes per pitch.js
-//    (x across 0..68, y along 0..105 increasing down-screen, z up).
+//    (x across 0..68, y along 0..110 increasing down-screen, z up; D-ORC-4).
 //  - Angles (`face`, `actDir`, InputFrame.ang): 0 = +x (screen right),
 //    +π/2 = +y (screen down), i.e. atan2(dy, dx) in world axes.
 //  - Player index 0..10 = team 0 (0 = GK), 11..21 = team 1 (11 = GK).
@@ -26,7 +26,8 @@ import { CX, CY, LENGTH, defendedEnd } from './pitch.js';
 export const PHASES = Object.freeze(['kickoff', 'play', 'goal', 'throw', 'corner', 'goalkick', 'freekick', 'penalty', 'halftime', 'end']);
 export const ACTS = Object.freeze(['idle', 'run', 'dribble', 'windup', 'kick', 'slide', 'down', 'header', 'dive', 'catch', 'hold', 'throwin', 'celebrate']);
 export const ROLES = Object.freeze(['GK', 'DF', 'MF', 'FW']);
-export const EVENT_KINDS = Object.freeze(['kick', 'bounce', 'post', 'goal', 'out', 'foul', 'card', 'whistle', 'save', 'tackle', 'phase']);
+export const EVENT_KINDS = Object.freeze(['kick', 'bounce', 'post', 'goal', 'out', 'foul', 'card', 'whistle', 'save', 'tackle', 'phase',
+  'net', 'deflect']);   // B2/S6a: + net (ball hits a net panel), deflect (ball off a player body)
 /** Restart kinds (MatchState.restart.kind) — the set-piece phases. */
 export const RESTART_KINDS = Object.freeze(['kickoff', 'throw', 'corner', 'goalkick', 'freekick', 'penalty']);
 /** ball.flags bits. */
@@ -58,17 +59,63 @@ export const eventKindIndex = (k) => indexOf(EVENT_KINDS, k);
 export const teamOf = (playerIndex) => (playerIndex < TEAM_SIZE ? 0 : 1);
 
 // ---------------------------------------------------------------------------
-// Default kick-off layout (placeholder until data/formations.json, S6).
-// Positions for a team defending the BOTTOM goal, metres; GK first, then the
-// order of the 4-4-2 starters (DF×4, MF×4, FW×2). Mirrored for the top end.
+// Default kick-off layout (fallback when no formation layouts are given; the
+// sim uses data/formations.json via teams.js kickoffSlots). [x, d] for a team
+// defending the BOTTOM goal: x across, d = metres from its own goal line.
+// GK first, then the 4-4-2 starters (DF×4, MF×4, FW×2). Mirrored for the top end.
 // ---------------------------------------------------------------------------
 const KICKOFF_442 = [
-  [34, 102.5],
-  [10, 88], [26, 90], [42, 90], [58, 88],
-  [10, 72], [26, 74], [42, 74], [58, 72],
-  [24, 60], [44, 60],
+  [34, 2.5],
+  [10, 17], [26, 15], [42, 15], [58, 17],
+  [10, 33], [26, 31], [42, 31], [58, 33],
+  [24, 45], [44, 45],
 ];
 const ROLE_442 = ['GK', 'DF', 'DF', 'DF', 'DF', 'MF', 'MF', 'MF', 'MF', 'FW', 'FW'];
+
+// ---------------------------------------------------------------------------
+// Sim bookkeeping added by S6 (B2/S6a-sim). Plain numbers/booleans so the
+// state stays serialisable; hashed in a fixed order (CTL_KEYS, AUX_KEYS).
+// ---------------------------------------------------------------------------
+/**
+ * Per human slot control state (src/game/control.js):
+ *  fireT     s the fire button has been held with the ball (−1 = not charging)
+ *  prevFire/prevFire2  last tick's buttons (edge detection)
+ *  atKicker  player index whose kick this slot may aftertouch (−1 none)
+ *  switchT   s since the last control switch (hysteresis, HUD blink)
+ *  aim       set-piece aim angle (rad) while this slot's player is the taker
+ */
+export const CTL_KEYS = Object.freeze(['fireT', 'prevFire', 'prevFire2', 'atKicker', 'switchT', 'aim']);
+export function makeCtl() { return { fireT: -1, prevFire: false, prevFire2: false, atKicker: -1, switchT: 0, aim: 0 }; }
+
+/**
+ * Match bookkeeping (src/game/rules.js, actions.js, ai/*). All numbers.
+ *  started    0 until the sim has run its first tick (formation kick-off placement)
+ *  ref        referee strictness index into gameplay.tackle.refereeMul (from the seed)
+ *  halfLen    s per half for this match (0 = gameplay.match.halfLength_s)
+ *  firstKick  team that kicked off half 1
+ *  kickId/kickT    last kicker and s since the kick (kicker ignores the ball briefly)
+ *  noOwnId/noOwnT  player who may not take possession until noOwnT ≤ 0 (dribble loss, parry)
+ *  passTo     intended receiver of the last pass (−1 none)
+ *  noDirect   1 while a throw-in has not been touched by another player (cannot score directly)
+ *  takeT      s the AI taker waits before taking the current set piece
+ *  holdT      s the keeper has held the ball
+ *  react0/1   keeper reaction timers per team (s a threatening shot has been seen)
+ *  penDive    AI keeper penalty guess (−1 left, 0 stay, 1 right; 9 = none)
+ *  slideBall/slideBody/actHit  per-player bitmasks for the current slide/header (one contact each)
+ *  shot       1 while the last kick was a shot that has not yet been saved/scored/missed
+ *  shots0/1 onTgt0/1 saves0/1 fouls0/1   match statistics (HUD, acceptance)
+ *  stillT     s the ball has not moved in play (stuck watchdog)
+ */
+export const AUX_KEYS = Object.freeze(['started', 'ref', 'halfLen', 'firstKick', 'kickId', 'kickT', 'noOwnId', 'noOwnT',
+  'passTo', 'noDirect', 'takeT', 'holdT', 'react0', 'react1', 'penDive', 'slideBall', 'slideBody', 'actHit', 'shot',
+  'shots0', 'shots1', 'onTgt0', 'onTgt1', 'saves0', 'saves1', 'fouls0', 'fouls1', 'stillT']);
+export function makeAux(setup = {}, rngState = 0) {
+  const a = {};
+  for (const k of AUX_KEYS) a[k] = 0;
+  a.ref = rngState % 3; a.halfLen = setup.halfLength_s ?? 0; a.firstKick = setup.kickoffTeam ?? 0;
+  a.kickId = -1; a.noOwnId = -1; a.passTo = -1; a.penDive = 9;
+  return a;
+}
 const DEFAULT_ATTR = Object.freeze({ speed: 5, shooting: 5, passing: 5, tackling: 5, keeping: 5 });
 
 /** One player record (all fields of §4.3). */
@@ -125,7 +172,11 @@ export function createMatch(setup = {}) {
     ball: makeBall(),
     players: [],
     ctrlOf: [-1, -1],
+    form: [setup.formations?.[0] ?? '4-4-2', setup.formations?.[1] ?? '4-4-2'],   // formation names (data/formations.json)
+    ctl: [makeCtl(), makeCtl()],
+    aux: null,
   };
+  state.aux = makeAux(setup, state.rngState);
   for (let i = 0; i < NUM_PLAYERS; i++) state.players.push(makePlayer(i));
 
   // Team data (numbers, roles, attributes) when provided.
@@ -158,18 +209,25 @@ export function createMatch(setup = {}) {
  * ball on the centre spot. The kicking team's first forward (index 9) stands
  * at the ball as taker. Usable by rules.js for every kick-off.
  */
-export function placeForKickoff(state, kickoffTeam) {
+export function placeForKickoff(state, kickoffTeam, layouts = null) {
   for (let i = 0; i < NUM_PLAYERS; i++) {
     const p = state.players[i];
     const k = i % TEAM_SIZE;
     const bottom = defendedEnd(p.team, state.half) === 1;
-    let [x, y] = KICKOFF_442[k];
+    // layouts[team][k] = [x, d] (d = m from own goal line, bottom-goal frame; teams.js kickoffSlots)
+    const L = layouts?.[p.team]?.[k];
+    const xd = L || KICKOFF_442[k];
+    let x = xd[0], y = LENGTH - xd[1];
     if (!bottom) { x = 68 - x; y = LENGTH - y; }
+    if (p.sentOff) { x = -4; y = CY + (p.team ? 3 : -3) + k * 0.2; }  // sent-off players stay off the pitch
     p.x = x; p.y = y; p.vx = 0; p.vy = 0;
     p.face = bottom ? -PI / 2 : PI / 2;            // face the opponent goal
     p.act = 'idle'; p.actT = 0; p.actDir = p.face;
   }
-  const taker = state.players[kickoffTeam * TEAM_SIZE + 9];
+  // taker: the first forward still on the pitch (slot 9, 10, then backwards)
+  let tk = kickoffTeam * TEAM_SIZE + 9;
+  for (const k of [9, 10, 8, 7, 6, 5, 4, 3, 2, 1]) if (!state.players[kickoffTeam * TEAM_SIZE + k].sentOff) { tk = kickoffTeam * TEAM_SIZE + k; break; }
+  const taker = state.players[tk];
   const bottom = defendedEnd(kickoffTeam, state.half) === 1;
   taker.x = CX; taker.y = CY + (bottom ? 0.6 : -0.6);
   const b = state.ball;
@@ -180,24 +238,100 @@ export function placeForKickoff(state, kickoffTeam) {
 }
 
 // ---------------------------------------------------------------------------
-// Clone / copy (generic over plain data so S6 additions are covered)
+// Clone / copy. MatchState gets a specialised field-by-field copy (B2-fix-game:
+// the generic keyed copy boxed every double, ~6.5 KB per call, and the guest
+// copies ~15 states per frame). Anything else (or a state with unknown extra
+// top-level fields) falls back to the generic plain-data copy.
+// Adding a MatchState field: add it to makeX/copyMatch below (state.test
+// compares copyInto/clone against a JSON round trip of a played match).
 // ---------------------------------------------------------------------------
-/** Deep clone of plain data (objects, arrays, typed arrays, primitives). */
+const MATCH_KEYS = 14;            // tick phase phaseT clock half score rngState restart ball players ctrlOf form ctl aux
+const _spareRestart = new WeakMap();   // dst → restart object kept while dst.restart is null (no realloc)
+
+/** True if v has exactly the MatchState shape copyMatch knows. */
+function isMatchState(v) {
+  if (!v || typeof v !== 'object' || !Array.isArray(v.players) || !v.ball || !v.aux || !v.ctl || !v.form) return false;
+  let n = 0;
+  for (const k in v) if (k) n++;   // fast-mode objects: enum cache, no allocation
+  return n === MATCH_KEYS;
+}
+
+/** Deep clone of plain data (objects, arrays, typed arrays, primitives). MatchStates keep the createMatch shapes. */
 export function clone(v) {
+  if (isMatchState(v)) return copyMatch(emptyMatch(v), v);
+  return cloneGeneric(v);
+}
+function cloneGeneric(v) {
   if (v === null || typeof v !== 'object') return v;
   if (ArrayBuffer.isView(v)) return v.slice();
-  if (Array.isArray(v)) { const a = new Array(v.length); for (let i = 0; i < v.length; i++) a[i] = clone(v[i]); return a; }
+  if (Array.isArray(v)) { const a = new Array(v.length); for (let i = 0; i < v.length; i++) a[i] = cloneGeneric(v[i]); return a; }
   const o = {};
-  for (const k in v) o[k] = clone(v[k]);
+  for (const k in v) o[k] = cloneGeneric(v[k]);
   return o;
 }
 
+/** A MatchState skeleton with the same object shapes (hidden classes) as createMatch. */
+function emptyMatch(src) {
+  const st = {
+    tick: 0, phase: 'kickoff', phaseT: 0, clock: 0, half: 1, score: [0, 0], rngState: 0,
+    restart: null, ball: makeBall(), players: [], ctrlOf: [-1, -1], form: ['', ''],
+    ctl: [makeCtl(), makeCtl()], aux: makeAux({}, 0),
+  };
+  for (let i = 0; i < src.players.length; i++) st.players.push(makePlayer(i));
+  return st;
+}
+function makeRestart() { return { kind: 'kickoff', team: 0, x: 0, y: 0, takerId: -1 }; }
+
 /**
- * Copy src into dst in place, reusing dst's nested objects/arrays where the
- * shapes match (zero allocations in steady state). Returns dst. Use for the
- * loop's prev/cur double buffer and for prediction rewinds.
+ * Copy src into dst in place, reusing dst's nested objects/arrays. Returns
+ * dst. Zero allocations in steady state for MatchStates (a null restart keeps
+ * dst's restart object aside for reuse). Use for the loop's prev/cur double
+ * buffer and for prediction rewinds.
  */
 export function copyInto(dst, src) {
+  if (isMatchState(src) && isMatchState(dst) && dst.players.length === src.players.length) return copyMatch(dst, src);
+  return copyGeneric(dst, src);
+}
+
+function copyMatch(d, s) {
+  d.tick = s.tick; d.phase = s.phase; d.phaseT = s.phaseT; d.clock = s.clock; d.half = s.half;
+  d.score[0] = s.score[0]; d.score[1] = s.score[1]; d.rngState = s.rngState;
+  const sr = s.restart;
+  if (sr) {
+    let r = d.restart;
+    if (!r) { r = _spareRestart.get(d); if (!r) r = makeRestart(); d.restart = r; }
+    r.kind = sr.kind; r.team = sr.team; r.x = sr.x; r.y = sr.y; r.takerId = sr.takerId;
+  } else if (d.restart) { _spareRestart.set(d, d.restart); d.restart = null; }
+  const sb = s.ball, db = d.ball;
+  db.x = sb.x; db.y = sb.y; db.z = sb.z; db.vx = sb.vx; db.vy = sb.vy; db.vz = sb.vz; db.spin = sb.spin;
+  db.owner = sb.owner; db.lastTouch = sb.lastTouch; db.lastTeam = sb.lastTeam; db.flags = sb.flags;
+  const sa = sb.at, da = db.at;
+  da.t = sa.t; da.dx = sa.dx; da.dy = sa.dy; da.kicker = sa.kicker; da.mult = sa.mult;
+  for (let i = 0; i < s.players.length; i++) {
+    const p = s.players[i], q = d.players[i];
+    q.id = p.id; q.team = p.team; q.num = p.num; q.role = p.role;
+    q.x = p.x; q.y = p.y; q.vx = p.vx; q.vy = p.vy; q.face = p.face;
+    q.act = p.act; q.actT = p.actT; q.actDir = p.actDir; q.stamina = p.stamina; q.card = p.card; q.sentOff = p.sentOff;
+    q.ctrl = p.ctrl;
+    const pa = p.attr, qa = q.attr;
+    qa.speed = pa.speed; qa.shooting = pa.shooting; qa.passing = pa.passing; qa.tackling = pa.tackling; qa.keeping = pa.keeping;
+  }
+  d.ctrlOf[0] = s.ctrlOf[0]; d.ctrlOf[1] = s.ctrlOf[1];
+  d.form[0] = s.form[0]; d.form[1] = s.form[1];
+  for (let k = 0; k < 2; k++) {
+    const c = s.ctl[k], e = d.ctl[k];
+    e.fireT = c.fireT; e.prevFire = c.prevFire; e.prevFire2 = c.prevFire2; e.atKicker = c.atKicker; e.switchT = c.switchT; e.aim = c.aim;
+  }
+  const x = s.aux, y = d.aux;
+  y.started = x.started; y.ref = x.ref; y.halfLen = x.halfLen; y.firstKick = x.firstKick; y.kickId = x.kickId; y.kickT = x.kickT;
+  y.noOwnId = x.noOwnId; y.noOwnT = x.noOwnT; y.passTo = x.passTo; y.noDirect = x.noDirect; y.takeT = x.takeT; y.holdT = x.holdT;
+  y.react0 = x.react0; y.react1 = x.react1; y.penDive = x.penDive; y.slideBall = x.slideBall; y.slideBody = x.slideBody;
+  y.actHit = x.actHit; y.shot = x.shot; y.shots0 = x.shots0; y.shots1 = x.shots1; y.onTgt0 = x.onTgt0; y.onTgt1 = x.onTgt1;
+  y.saves0 = x.saves0; y.saves1 = x.saves1; y.fouls0 = x.fouls0; y.fouls1 = x.fouls1; y.stillT = x.stillT;
+  return d;
+}
+
+function copyGeneric(dst, src) {
   if (Array.isArray(src)) {
     dst.length = src.length;
     for (let i = 0; i < src.length; i++) dst[i] = copyValue(dst[i], src[i]);
@@ -213,8 +347,8 @@ function copyValue(d, s) {
     if (d && d.constructor === s.constructor && d.length === s.length) { d.set(s); return d; }
     return s.slice();
   }
-  if (Array.isArray(s)) return copyInto(Array.isArray(d) ? d : [], s);
-  return copyInto(d && typeof d === 'object' && !Array.isArray(d) && !ArrayBuffer.isView(d) ? d : {}, s);
+  if (Array.isArray(s)) return copyGeneric(Array.isArray(d) ? d : [], s);
+  return copyGeneric(d && typeof d === 'object' && !Array.isArray(d) && !ArrayBuffer.isView(d) ? d : {}, s);
 }
 
 // ---------------------------------------------------------------------------
@@ -276,6 +410,15 @@ export function hashState(state) {
     h.q(a.speed, 16).q(a.shooting, 16).q(a.passing, 16).q(a.tackling, 16).q(a.keeping, 16);
   }
   h.i32(state.ctrlOf[0]).i32(state.ctrlOf[1]);
+  // S6 bookkeeping (absent in pre-S6 states: hashed as a 0 marker)
+  if (state.form) h.u32(1).str(state.form[0]).str(state.form[1]); else h.u32(0);
+  if (state.ctl) {
+    for (let s = 0; s < 2; s++) {
+      const c = state.ctl[s];
+      h.q(c.fireT, Q.TIME).bool(c.prevFire).bool(c.prevFire2).i32(c.atKicker).q(c.switchT, Q.TIME).q(c.aim, Q.TIME);
+    }
+  } else h.u32(0);
+  if (state.aux) { const a = state.aux; for (let i = 0; i < AUX_KEYS.length; i++) h.q(a[AUX_KEYS[i]], Q.TIME); } else h.u32(0);
   return h.value;
 }
 

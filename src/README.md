@@ -8,8 +8,8 @@ so parallel builders can rely on them. Owner of the S0 modules: B1/S0-contracts.
 
 | Topic | Convention |
 |---|---|
-| World axes | metres; **x** across 0..68 from the left touchline, **y** along 0..105 from the TOP goal line (increases down the screen), **z** up |
-| Ends | end 0 = top goal (y = 0), end 1 = bottom goal (y = 105). Team 0 defends end 1 in half 1; ends swap every half (`pitch.defendedEnd`) |
+| World axes | metres; **x** across 0..68 from the left touchline, **y** along 0..110 from the TOP goal line (D-ORC-4: 110 m / 580 px) (increases down the screen), **z** up |
+| Ends | end 0 = top goal (y = 0), end 1 = bottom goal (y = 110). Team 0 defends end 1 in half 1; ends swap every half (`pitch.defendedEnd`) |
 | Angles | radians, `0 = +x` (screen right), `+π/2 = +y` (screen down), i.e. `atan2(dy, dx)`. InputFrame `ang` is the same angle in 1/256 turns |
 | Players | index 0..10 team 0 (0 = GK), 11..21 team 1 (11 = GK); `teamOf(i)` |
 | World px | `px = SX·x`, `py = SY·y − SZ·z`; a metric value falls on pixel `round(S·v)` (`pitch.pxCol/pxRow`) |
@@ -134,9 +134,9 @@ Debug plotter for critics: `/tools/qa/physics.html?preset=flights|rolls|aftertou
 SX SY SZ RIG_PX_M worldToPx(x, y, z, out) depthKey(y, z) pxCol(x) pxRow(y)
 WIDTH LENGTH CX CY CENTRE_CIRCLE_R PENALTY_BOX GOAL_AREA PENALTY_SPOT_DIST CORNER_ARC_R
 GOAL = { halfWidth: 5.0, postRadius: 0.06, crossbarZ: 2.5, depth: 1.7, backBarZ: 1.65 }
-PX = { width 481, length 554, halfway 277, centreSpot, centreCircle{cx,cy,rx,ry}, penaltyBox{x0,x1,y0},
+PX = { width 481, length 580, halfway 290, centreSpot, centreCircle{cx,cy,rx,ry}, penaltyBox{x0,x1,y0},
        goalArea{x0,x1,y0}, penaltySpot, dArc{cx,cy,rx,ry,yMax}, cornerArc, posts [205,276],
-       crossbarHeight 18, grassTileOffset [7,5], refFrameOrigin [73,315] }   // bottom half; mirrorPxY(py)
+       crossbarHeight 18, grassTileOffset [7,43], refFrameOrigin [73,341] }   // bottom half; mirrorPxY(py)
 goalLineY(end) intoPitch(end) penaltySpot(end) corner(end, side) goalKickSpot(end, side) postCentres(end)
 defendedEnd(team, half) attackedEnd(team, half) attackDirY(team, half)
 inPitch(x,y) inPenaltyBox(x,y,end) inGoalArea(x,y,end) halfOf(y)
@@ -173,6 +173,114 @@ MatchState (exact keys; plain data, JSON-serialisable):
 Enum strings are stored as strings; their **list order is part of the hash/codec contract (append only)**.
 Adding a field to MatchState: add it to `hashState` (fixed position) and tell S8a (codec) in your changelog.
 `step(state, inputs, T) → Event[]` lives in `game/sim.js` (S6) and must follow the §4.8 order.
+S6 added `state.form` (formation names), `state.ctl[2]` (CTL_KEYS: fire hold, previous buttons, aftertouch
+kicker, switch timer, set-piece aim) and `state.aux` (AUX_KEYS: kick/no-own timers, pass target, throw-in
+"no direct goal", hold timer, keeper reaction, penalty guess, slide/header hit masks, shot statistics,
+stillness timer). All are hashed in key order; the S8a codec must carry them (D-S6-2).
+
+### S6 sim modules (owner B2/S6a-sim)
+```js
+import { createSim, step, retune } from './game/sim.js';
+const sim = createSim(T);              // per-T scratch: intents, prediction, physics params, events
+const ev = sim.step(state, [inp0, inp1]);   // or step(state, inputs, T) (cached ctx per T)
+// ev is REUSED until the next step; records { tick, kind, ...data } with kind ∈ EVENT_KINDS
+```
+- `sim.js` — §4.8 order: predict (ai/intercept) → humans (control: aftertouch first) → AI (`ctx.ai` =
+  ai/team aiThink) → movers → actions (requests, acts, keeper saves, dribble) → ball tick + contact events →
+  possession → rules → tick++.
+- `control.js` — tap = pass (< 0.12 s), hold = shot (power 0→1 to 0.6 s), back+tap = chip, B = lob,
+  no ball: header/volley | slide | switch; aftertouch for 0.30 s; auto-switch (min time-to-ball,
+  margin 0.4 s, never away from a player ≤ 4 m from the ball); human keeper only while he holds the ball.
+- `actions.js` — kicks (pass cone + lead, assisted shot for humans only, chip, lob, cross, clear, keeper
+  throw/punt, every restart kick), dribble spring + loss on a sharp reverse, slide/foul, header/volley,
+  keeper dive/save/catch, possession/trap/auto-steal. Requests: `common.REQ`.
+- `rules.js` — phases kickoff/play/goal/throw/corner/goalkick/freekick/penalty/halftime/end; every
+  restart ends on the taker's kick (`ctx.taken`) and is forced after 7 s; halves `gameplay.match.halfLength_s`
+  (or the setup's `halfLength_s`), no stoppage time; cards by foul severity; penalty in the box.
+- `events.js` — `CONTACT_EVENT` (physics CONTACT → EVENT_KINDS: bounce, post (bar flag), net, deflect)
+  and `emit(out, tick, kind, k1, v1, …)`. Data fields per kind are listed in the file header.
+- `teams.js` — `attachFormations(T, formationsJson)`, `formationOf(T, name)`, slot frame
+  `toWorld(team, half, x, d)` (d = m from own goal line), `kickoffSlots`, `pickKits` (OKLab ΔE < 0.12 →
+  away kit), `matchSetup(teamsJson, { home, away, seed, halfLength_s, humans, formations })`.
+- `camera.js` — presentation only: `createCamera(T, {w, h})` → `reset(state)`, `update(state, dt)`,
+  `snap(alpha, out)` (camera.json lead/deadzone/follow/clamp, integer snap with hysteresis).
+- `ai/*` — CPU players (S6b, owner B2/S6b-ai; tuning `data/tuning/ai.json`). Entry `ai/team.js
+  aiThink(ctx, state)` (sim step 2; `ctx.ai` so tools can wrap it), workspace `ctx.aiw` (`ai/roles.js initAI`).
+  All are pure functions of (state, T, match PRNG), recomputed every tick (no stored AI memory except
+  the carrier's committed dribble direction in `p.actDir` and the keeper's `aux.react0/1`):
+  - `intercept.js` ball path (0.05 s × 3 s) + time-to-ball per player (`ctx.ttb/ttk`).
+  - `roles.js` CHASE / PRESS / MARK / RECEIVE per tick (`ctx.aiw.role`, `markOf`).
+  - `shape.js` `prepareShape` (shared defensive line per team), `formationTarget(ctx, state, i, poss, out)`,
+    `supportTarget` (open-lane side step, rotating forward runs).
+  - `lanes.js` `laneMargin(ctx, state, team, x0, y0, x1, y1, vAvg)` → integer ms (opponent − ball time),
+    `marginToP`, `leadTarget`, `passSpeed`.
+  - `util.js` `posValue` / `shotXG` (xG-unit value model), `levelOf(ctx, state, team)` (difficulty: CPU
+    team = selected level, a human's AI mates = `ai.matesLevel`), `moveTo`, `request`, `gauss`, `aimNoise`.
+  - `carrier.js` utility decision every `level.decisionInterval_s`: shoot / pass / dribble / cross / clear.
+  - `keeper.js` arc positioning, 1-v-1 narrowing, rush, reaction-delayed dives, distribution, penalty guess.
+  - `setpiece.js` dead-ball positions (box set-ups held, wall held, throw-in options) and the CPU taker.
+  - QA: `node tools/qa/fun.mjs [--matches 20]` → `docs/tracking/rounds/B2/fun.{md,json}` (§3.6 acceptance);
+    `tests/ai.test.mjs` (includes the 20-match acceptance).
+- `data/formations.json`: 4-4-2, 4-3-3, 5-3-2, 3-5-2, 4-5-1 (slot 0 = GK; `{tag, role, x, d}`).
+- Scene `?scene=match` (`scenes/match.js`): `&home=&away=&half=&cpu=1&p2=1&diff=&form=a,b`
+  (`&net=loopback&lat=&jit=&loss=&reorder=&hostcpu=1&netview=host`: S8a host + guest in one page); P1 arrows +
+  Space/X (fire), Z (B); P2 WASD + F/G; gamepads 0/1. Players are debug markers on a 2D overlay until
+  B3 installs `scene.setViewHook(fn(view, state, prev, alpha, frameDt))`. QA: `__SU.match`.
+
+## net (S8a, owner B2/S8a-net-core)
+
+Host-authoritative 60 Hz netcode (SYNTHESIS §5, netcode.md §7). Transport-agnostic: each side gets
+`send(channel, data)` (`'u'` unreliable/unordered, `'r'` reliable/ordered) and is fed packets with
+`receive(channel, data)`. The loopback link and (S8b) the WebRTC data channels both fit.
+
+### `codec.js` — binary packets (little-endian DataView, caller-owned buffers)
+```js
+MSG = { SNAPSHOT: 1, INPUT: 2, PING: 3, PONG: 4, FULL: 5 }   SNAPSHOT_BYTES 215  INPUT_BYTES 25  INPUT_REDUNDANCY 8
+encodeSnapshot(state, { ackInput, echoMs, eventSeq, hostInput?, atWindow? }, guestSlot = 1, out?) → Uint8Array(215)
+decodeSnapshot(bytes, state, guestSlot = 1, meta?) → meta { tick, ackInput, echoMs, eventSeq, hostInput }
+snapshotQuantize(state)        // snaps every carried field to the codec grid (exact round trip on it)
+encodeInputPacket(newestTick, sendMs, ackSnap, ring /*2 B per tick*/, mask, out?) → Uint8Array(25)
+decodeInputPacket(bytes, out?) → { newestTick, sendMs, ackSnap, n, data }
+createFullEncoder().encode(state) / encodeFull(state) → FULL keyframe (~2.7 KB, every field exact, form/ctl/aux)
+decodeFull(bytes, state)  fullTick(bytes)  snapshotTick(bytes)  encodePing/encodePong/decodePingPong
+qPos/dPos qZ/dZ qVel/dVel qAng/dAng qSpin/dSpin   // the scalar grid
+```
+SNAPSHOT byte 11 = phase (bits 0-3) | half−1 (bits 4-5) | restart.team (bit 6) | restart present (bit 7):
+the half gives the attack direction (`pitch.attackDirY`). Byte 33 = aftertouch age in ticks (255 = none).
+Player flags bits 6-7 of players 0..6 carry the host's InputFrame (14 bits) so the guest can predict
+the host's player. The decode writes only carried fields; hidden state (stamina, attr, aux, ctl, rng,
+restart x/y/taker, other players' velocities) comes from FULL keyframes.
+
+### `loopback.js` — simulated link (deterministic)
+```js
+const link = createLoopback({ latencyMs /*one-way*/, jitterMs, loss, reorder, reorderMs, dup, seed });
+link.a.onmessage = (ch, data) => …; link.b.send('u' | 'r', bytes | string); link.advance(nowMs);
+link.a.stats  link.inFlight  link.configure({ latencyMs, … })
+```
+'u': drop with `loss`, delay latency ± jitter (uniform), extra hold-back with `reorder`, duplicates with
+`dup`. 'r': never lost (a "loss" costs one RTT), in order. Payloads are copied into pooled buffers; the
+receiver's view is valid only during onmessage.
+
+### `sync.js` — host and guest
+```js
+const host = createHost({ T, state, send, guestSlot = 1, sim? });
+host.receive(ch, data); host.tick(localInput, nowMs) → events | null (paused)
+host.stats { guestMisses, lateInputs, forcedPresses, guestRises, snapshots, keyframes, leadUps, … }  host.link 'ok'|'warn'|'paused'
+const guest = createGuest({ T, state /*createMatch(same setup)*/, send, guestSlot = 1, now?: () => ms, recordErrors? });
+guest.receive(ch, data); guest.frame(nowMs, input) → ticks advanced
+guest.view   // MatchState to render: others interpolated D ticks back, own player predicted (+ offset), dribble ball predicted
+guest.events // reliable sim events {t:'ev', id, tick, kind, …} for sounds; drain it
+guest.rtt guest.jitter guest.lead guest.interpDelay guest.offset guest.dribbling guest.stats { predErr?, maxErr, presses, … }
+wireLoopback(link, hostOpts, guestOpts) → { host, guest }
+```
+Host: missing guest input → repeat the last one with held buttons (no edge invented); a press that
+arrives late is applied on the next tick (once). Snapshot every tick (every 2nd when the guest asks
+for 30 Hz at RTT > 170 ms), FULL keyframe on phase change and at `net.keyframe_hz` (2), events as
+reliable JSON, `lead+` when > 2 % of inputs were missing over 2 s, pause after 2 s of silence.
+Guest: leads the host by ceil((RTT/2 + 2J)/tick) + 1 (+lead+) ticks with ±2 % time dilation; on each
+new snapshot it rebases (predicted state at that tick + snapshot fields, or an exact keyframe) and
+re-runs the S6 `sim.step` with its own inputs up to its tick (the host slot gets the last host input
+from the snapshot, buttons released). Tuning: `gameplay.json net`. Dev page: `?scene=match&net=loopback`.
 
 ### `tuning.js`
 ```js
@@ -198,7 +306,7 @@ Pass graph (SYNTHESIS §4.4, order locked). Targets are 322×258 (320×256 + 1-p
 
 | Pass | Target | Owner | Notes |
 |---|---|---|---|
-| `shadow` (P0) | `mask` R8 | S3 | cleared to 0 every frame; pitch reads it: shadowed iff `mask > bayer2(worldPx)` |
+| `shadow` (P0) | `mask` RGBA8 | S3 | one channel per light (R = sun), MAX blend; cleared to 0 every frame; pitch: shadowed iff `mask[c] > bayer2(worldPx)` |
 | `pitch` (P1a) | `gbuf` RGBA8UI + depth tex | S1 | TILE64 grass, analytic lines/arcs/spots; **does not write depth** (ground = far plane, depth cleared to 1) |
 | `props`, `characters`, `particles` (P1b–d) | `gbuf` | S3/S2 | write `uvec4(ramp, level, objId, flags)` + depth (`projection.depth01(key)`) |
 | `resolve` (P2) | `resolve` RGBA8 | S1 | ramp lookup → palette RGB (100% palette); debug views |
@@ -240,6 +348,34 @@ r.palette, r.targets, r.debugView ('none'|'ramp'|'level'|'mask'|'depth'|'ids'|'g
 - Scene `?scene=pitch[&cam=x,y][&view=grid][&markings=0]`: arrows scroll (Shift fast), V cycles debug views, M toggles
   markings; `__SU.scene.setCam(x, y)`.
 
+## engine/light, render props/ball/shadow (S3, owner B2/S3-props-shadows)
+
+- `light/sun.js`: `createSun(T.render.light)` → `{ dir /* normalize(-0.55,-0.21,1) */, perMetrePx, shadowPoint(x,y,z,out),
+  shadowPx, offsetPx, goalShadowScale /* number | [sx, sy] */, goalNetShadowZScale, lambert, ndotl }`;
+  `sunInScreenFrame(L)`; `lights(cfg, sun)` night hook (`light.night.enabled` + `floodlights[]` take channels 1..3,
+  `MAX_LIGHTS` 4); `pointLightShadow`.
+- `render/goal.js`: analytic goal + corner flag on the pixel grid (CPU twins `goalPixel`, `flagPixel`,
+  `goalShadowCoverage` used by tests; GLSL twins in include `"goal"`). `PROP_IDS = { GOAL0: 240, GOAL1: 241,
+  FLAG0: 242.., BALL: 250 }`. `FLAG = { poleRows: 11, pennantW: 4, pennantH: 3 }`.
+- `render/ball.js`: ball impostor model (r 2 px, truncated-icosahedron panels, view frame), `panelAxesView(q, out)`,
+  `ballPixel` CPU twin, include `"ball"`. Identity rotation = the ref 4×4 pattern.
+- `passes/shadow.js` (P0, target `mask`): casters are `{ castShadow(enc) }`; register with
+  `r.getPass('shadow').addCaster(c)` / `removeCaster(c)`. Encoder (world px, y down, all allocation-free):
+  `enc.project(x,y,z,out)` (sun → ground world px), `enc.projectPx`, `enc.perMetrePx`,
+  `enc.disc(cx,cy,r,cov,ys)`, `enc.capsule(x0,y0,x1,y1,r,cov,ys)`, `enc.quad(...)`, `enc.goal(end)`, `enc.flag(fx,fy)`;
+  hot casters write the 16 instance values into `enc.S` (Float64Array) and call `enc.emit(kind)` instead —
+  double arguments through non-inlined calls are boxed (~16 B each; B2-fix-render, D-FR1);
+  `cov` 0..1 is compared with bayer2 (1 = solid, 0.5 = checker). Built-in casters: `view.goals`, `view.flags`,
+  `view.ball` (airborne disc, offset round(0.55·z·SX), round(0.21·z·SY) px) and `characterCaster(T)` (capsules over
+  `c.joints` with the true sun; radii `render.shadow.character`). Sets `fc.lightCount`.
+- `passes/props.js` (P1b): `view.goals [{end: 0|1}]`, `view.flags true | [[fx,fy],..]`; ramps `goal` [3,8,4], `flag`
+  [`props.flagPennantIndex`]; writes gl_FragDepth from the depth key, discards net holes.
+- `passes/ball.js`: `view.ball = { x,y,z,rot } | { groundWorldPx:[x,y], z, rot } | { pos_m }` (+ `hidden`); ramp `ball`.
+- `game/view/ball.js`: `createBallView(T).update(stateBall, dt, alpha, prev)` → RenderView.ball with a rolling
+  quaternion (ω = (−vy, vx)/rollRadius on the ground, spin about z). Presentation only.
+- `createRenderer({ ..., props: false })` drops shadow/props/ball. Scene `?scene=pitch&props=1&ball=x,y,z|demo`.
+- `gbuffer.js` exports `BAYER2` = [0.125, 0.875, 0.625, 0.375] (index `((y&1)<<1)|(x&1)`, phase fitted to the ref, D-S3-1).
+
 ## main.js — boot and scenes
 Query params: `?scene=<name>` (default `blank`), `?seed=<u32|string>` (default random),
 `?debug`, `?bench`; all others are in `params.raw` (e.g. `?ticks=` for `tools/qa/shot.mjs`).
@@ -268,3 +404,48 @@ determinism lint, state/pitch/tuning/core contracts, and two Playwright tests (s
 is missing): Chromium-vs-Node bit-identity of the shared workload `tests/helpers/det-vectors.mjs`,
 and the boot/present smoke test at 5 viewport sizes. `tests/helpers/browser.mjs` has a static
 server and a Chromium launcher for further browser tests.
+
+## engine/anim/skeleton, characters pass, game/view/characters (S2, owner B2/S2-characters)
+
+```js
+import { createRig, createPose, fk, toWorld, rotFromFrame, yawStepOf } from './engine/anim/skeleton.js';
+const rig = createRig(T.anim);                    // 16 joints, rest from anim.json rig.rest_rp, armReach, figureDepthScale 0.5
+fk(rig, rotFromFrame(clip.frames[k]), frame.root, pose, heightClass);   // local XYZ Euler, R = Rx·Ry·Rz; 18 points (+ toes)
+toWorld(rig, pose, face, joints54, axes27);       // char frame → world metres (face 0 = +x, π/2 = toward the viewer)
+
+import { createCharacterView } from './game/view/characters.js';
+const cv = createCharacterView({ T, palette: renderer.palette });
+const d = cv.createDraw(); d.objId = 40;          // CharacterDraw (§4.3 render contract)
+d.ramps = { ...cv.kitRamps(team.kits.home, 'BRA:home'), skin: cv.skinRamp(2), hair: cv.hairRamp('blond'), glove: cv.skinRamp(2) };
+cv.pose(d, { x, y, face, rot, root, heightClass, hysteresis: true });   // 8-step facing (+6° hysteresis), allocation-free
+view.characters.push(d);                          // characters pass: ONE instanced draw of SDF impostors (≤ 26 figures)
+```
+Kit patterns: plain, vstripes, hoops, sash, checks (render.json `characters.checkSize` 1|2), halves, sleeves.
+Hair styles: short, long, bald, afro, ponytail (= long for now), curly. `cv.readable(rgb)` = the OKLab grass guard.
+Dev scenes: `?scene=ref` (11 ref figures, `report()` bboxes), `?scene=chars` (turntable; `&mode=kits&page=N`).
+
+## engine/anim clip/animator/ik, `?scene=anim` (S4b, owner B2/S4b-anim-runtime)
+
+```js
+import { loadClipLibrary, createClipLibrary, sampleClip } from './engine/anim/clip.js';
+const lib = await loadClipLibrary();              // fetch + validate + compile data/anim/*.json; dive_R, gk_shuffle_R mirrored at load
+// (Node/tools: createClipLibrary({ name: json, … }); bad files land in lib.errors, never throw)
+sampleClip(lib.get('run'), key, rot48, root3, stepped);   // fractional key, Euler-component interpolation (D-S4b-1), loops wrap
+
+import { createAnimator, pickCelebration } from './engine/anim/animator.js';
+const an = createAnimator({ lib, T });             // one per character; T.anim (+ T.gameplay.ball.radius_m)
+an.play('shot', { contactIn_s });                 // contact key lands exactly contactIn_s from now (windup compressed ≤ 2.5×)
+an.release(contactIn_s);                          // after windupHold (update({hold:true}) freezes the windup key)
+an.play('gk_catch', { contactIn_s, holdEnd: true }); an.stop();
+const f = cv.resolveFace(draw, face, true);        // the DRAWN facing (quantized + hysteresis) — the animator must use it
+an.update(dt, { speed, face: f, x: snappedX, y: snappedY, ball, lookAt, accel, hold, heightClass, ikTargets });
+cv.pose(draw, { x, y, face: f, faceResolved: true, pose: an.pose });
+```
+Layers per update: speed-blended locomotion (`anim.json locomotion.blend_mps`, shared phase by distance) or an action
+clip (stepped at animFps) → rate-limited crossfade (≤ 30°/frame) → lean (≤ 12°, ×(cos² + 0.3 sin²) of the facing) and
+head look-at (±60°) → FK → IK (foot plant < 2.4 m/s, kick foot on the ball around the contact key, keeper hands
+around catch/apex, explicit targets). `x/y` should be the snapped render root (`round(SX·x)/SX`) so planted feet
+stay on their pixel. Allocation ≈ 3 B/update (V8 boxes doubles passed to non-inlined calls: hot-path helpers take
+`Float64Array` argument blocks — `ik.js` `solveLeg(pose, side, [tx,ty,tz,w])`, miss in `IK_MISS[0]`).
+Dev scene `?scene=anim&clip=<name|loco>&speed=&face=0..7&rate=&pause=1&stepped=0&ik=0&accel=` — clip viewer with
+a DOM panel, ×4 loupe, keys Space/./[ ]/−+/C/S/I/Z, QA API `set()`, `stepFrames(n)`, `state()`, `measure()`.

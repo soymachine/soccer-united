@@ -3,6 +3,10 @@
 //   grass   ramp 'grass:<type>', level = TILE64 index (0 grassA, 1 grassDark, 2 grassB)
 //   lines   ramp 'line', level 0 (white) / 1 (grey spot corners)
 //   shadow  ramp 'shadow' where mask > bayer2(worldPx)      (mask from pass P0)
+//           Night-mode hook (§2.5): the mask has one channel per light
+//           (fc.lightCount, set by the shadow pass); k = number of covered
+//           channels picks ramp coverRamps[k − 1] (default: 'shadow' for any k;
+//           setCoverRamps() installs per-count ramps, e.g. darker grass).
 // The pitch is the far plane: depth is not written (cleared to 1.0).
 //
 // Everything is world-anchored on integer world px, so the camera scrolls
@@ -94,7 +98,9 @@ uniform int uTargetH;        // target height (for the y flip)
 uniform ivec2 uTileOff;      // (7, 5)
 uniform highp usampler2D uTile;   // 16×64 R8UI
 uniform highp isampler2D uEll;    // 64×2 R32I ellipse extents
-uniform sampler2D uMask;     // shadow mask R8 (P0), same size as the target
+uniform sampler2D uMask;     // shadow mask RGBA8 (P0, one channel per light), same size as the target
+uniform int uLights;         // active mask channels (1 = sun)
+uniform ivec4 uCoverRamp;    // ramp id when 1..4 channels cover the pixel
 uniform int uMarkings;
 uniform int uRampGrass, uRampShadow, uRampLine;
 // Locked geometry (bottom half, world px)
@@ -154,8 +160,11 @@ void main() {
     if (m != 0) { ramp = uint(uRampLine); level = uint(m - 1); }
   }
   uint flags = FLAG_GROUND;
-  float mask = texelFetch(uMask, t, 0).r;
-  if (mask > bayer2(w + ivec2(1 << 20))) { ramp = uint(uRampShadow); level = 0u; flags |= FLAG_SHADOW; }
+  vec4 mask = texelFetch(uMask, t, 0);
+  float th = bayer2(w + ivec2(1 << 20));
+  int covered = 0;
+  for (int c = 0; c < 4; c++) if (c < uLights && mask[c] > th) covered++;
+  if (covered > 0) { ramp = uint(uCoverRamp[covered - 1]); level = 0u; flags |= FLAG_SHADOW; }
   oG = uvec4(ramp, level, 0u, flags);
 }`;
 
@@ -175,6 +184,9 @@ export function createPitchPass(glc, { margin = 1, geometry = PX } = {}) {
   const offRestore = glc.onRestore(() => { staticDirty = true; grassType = null; });
   // Cached grass ramp id: recomputed only when view.pitch.type or the palette changes.
   let grassType = null, grassVersion = -1, rampGrass = 0, rampShadow = 0, rampLine = 0;
+  // Night-mode hook: ramp names per number of covered light channels (null = 'shadow').
+  let coverNames = null;
+  const coverIds = new Int32Array(4);
 
   /**
    * Set the marking geometry (world px, bottom-half table in the shape of
@@ -214,12 +226,18 @@ export function createPitchPass(glc, { margin = 1, geometry = PX } = {}) {
     rampGrass = palette.hasRamp(name) ? palette.ramp(name) : palette.ramp('grass:normal');
     rampShadow = palette.ramp('shadow');
     rampLine = palette.ramp('line');
+    for (let k = 0; k < 4; k++) {
+      const n = coverNames && coverNames[Math.min(k, coverNames.length - 1)];
+      coverIds[k] = n && palette.hasRamp(n) ? palette.ramp(n) : rampShadow;
+    }
     grassType = type; grassVersion = palette.version;
   }
 
   return {
     name: 'pitch',
     setGeometry,
+    /** Night-mode hook: ramp names used when 1..4 light channels cover a pixel (null = 'shadow'). */
+    setCoverRamps(names) { coverNames = names ? names.slice(0, 4) : null; grassType = null; },
     get geometry() { return geo; },
     draw(fc) {
       const { view, targets, palette } = fc;
@@ -235,6 +253,8 @@ export function createPitchPass(glc, { margin = 1, geometry = PX } = {}) {
       gl.uniform1i(u.uRampGrass, rampGrass);
       gl.uniform1i(u.uRampShadow, rampShadow);
       gl.uniform1i(u.uRampLine, rampLine);
+      gl.uniform1i(u.uLights, fc.lightCount || 1);
+      gl.uniform4i(u.uCoverRamp, coverIds[0], coverIds[1], coverIds[2], coverIds[3]);
       bindTexture(gl, 0, tile.tex, u.uTile);
       bindTexture(gl, 1, ellTex.tex, u.uEll);
       bindTexture(gl, 2, targets.mask.color, u.uMask);

@@ -1,11 +1,11 @@
 {
  "fallback": null,
  "features": {
-  "ball": false,
-  "characters": false,
+  "ball": true,
+  "characters": true,
   "pitch": true,
-  "props": false,
-  "shadow": false
+  "props": true,
+  "shadow": true
  },
  "histogram": {
   "ref": [
@@ -23,21 +23,21 @@
    0
   ],
   "render": [
-   29880,
-   20336,
-   30547,
-   0,
-   1153,
-   0,
-   0,
-   0,
-   4,
-   0,
-   0,
+   29339,
+   19702,
+   29212,
+   334,
+   1506,
+   73,
+   79,
+   820,
+   726,
+   84,
+   45,
    0
   ]
  },
- "histogramL1": 0.057959,
+ "histogramL1": 0.003931,
  "images": [
   "diff_x4.png",
   "side_by_side_x2.png",
@@ -64,9 +64,9 @@
   "round": "scratch"
  },
  "overall": {
-  "match": 79343,
+  "match": 81532,
   "n": 81920,
-  "value": 0.968542
+  "value": 0.995264
  },
  "palette": {
   "n": 81920,
@@ -81,39 +81,36 @@
    "value": 1.0
   },
   "goal": {
-   "match": 2063,
+   "match": 3682,
    "n": 3724,
-   "na": "props pass missing (goal frame/net not rendered)",
-   "value": null
+   "value": 0.988722
   },
   "goalRows": {
-   "match": 10499,
+   "match": 12118,
    "n": 12160,
-   "na": "props pass missing",
-   "value": null
+   "value": 0.996546
   },
   "grass": {
-   "match": 74807,
+   "match": 74866,
    "n": 74878,
-   "value": 0.999052
+   "value": 0.99984
   },
   "lines": {
-   "extraPx": 71,
-   "f1": 0.964834,
+   "extraPx": 0,
+   "f1": 1.0,
    "match": 974,
    "n": 974,
-   "precision": 0.932057,
-   "renderPx": 1045,
+   "precision": 1.0,
+   "renderPx": 974,
    "value": 1.0
   },
   "shadow": {
-   "iou": 0.0,
-   "match": 0,
-   "n": 699,
-   "na": "no shadow casters rendered (shadow/characters passes missing)",
+   "iou": 0.824755,
+   "match": 673,
+   "n": 816,
    "refPx": 699,
-   "renderPx": 0,
-   "value": null
+   "renderPx": 790,
+   "value": 0.824755
   },
   "spot": {
    "match": 9,
@@ -133,17 +130,16 @@
     184,
     17
    ],
-   "exact": null,
+   "exact": 0.928571,
    "n": 168,
-   "na": "characters pass missing (figure not rendered)",
    "name": "obj00_white",
    "refBodyPx": 63,
    "refObj": 0,
    "refShadowPx": 15,
-   "renderBodyPx": 12,
-   "renderShadowPx": 0,
-   "shadowIoU": null,
-   "silhouetteIoU": null
+   "renderBodyPx": 64,
+   "renderShadowPx": 20,
+   "shadowIoU": 0.75,
+   "silhouetteIoU": 0.953846
   },
   {
    "bbox": [
@@ -152,17 +148,16 @@
     41,
     39
    ],
-   "exact": null,
+   "exact": 0.857143,
    "n": 168,
-   "na": "characters pass missing (figure not rendered)",
    "name": "obj01_red",
    "refBodyPx": 63,
    "refObj": 1,
    "refShadowPx": 15,
-   "renderBodyPx": 0,
-   "renderShadowPx": 0,
-   "shadowIoU": null,
-   "silhouetteIoU": null
+   "renderBodyPx": 61,
+   "renderShadowPx": 18,
+   "shadowIoU": 0.833333,
+   "silhouetteIoU": 0.907692
   },
   {
    "bbox": [
@@ -171,17 +166,16 @@
     286,
     54
    ],
-   "exact": null,
+   "exact": 0.833333,
    "n": 150,
-   "na": "characters pass missing (figure not rendered)",
    "name": "obj02_red",
    "refBodyPx": 55,
    "refObj": 2,
    "refShadowPx": 13,
-   "renderBodyPx": 0,
-   "renderShadowPx": 0,
-   "shadowIoU": null,
-   "silhouetteIoU": null
+   "renderBodyPx": 65,
+   "renderShadowPx": 18,
+   "shadowIoU": 0.631579,
+   "silhouetteIoU": 0.818182
   },
   {
    "bbox": [
@@ -190,17 +184,16 @@
     217,
     70
    ],
-   "exact": null,
+   "exact": 0.886905,
    "n": 168,
-   "na": "characters pass missing (figure not rendered)",
    "name": "obj03_white",
    "refBodyPx": 61,
    "refObj": 3,
    "refShadowPx": 16,
-   "renderBodyPx": 0,
-   "renderShadowPx": 0,
-   "shadowIoU": null,
-   "silhouetteIoU": null
+   "renderBodyPx": 67,
+   "renderShadowPx": 17,
+   "shadowIoU": 0.941176,
+   "silhouetteIoU": 0.855072
   },
   {
    "bbox": [
@@ -209,17 +202,16 @@
     183,
     96
    ],
-   "exact": null,
+   "exact": 0.814815,
    "n": 135,
-   "na": "characters pass missing (figure not rendered)",
    "name": "obj04_red",
    "refBodyPx": 54,
    "refObj": 4,
    "refShadowPx": 15,
-   "renderBodyPx": 0,
-   "renderShadowPx": 0,
-   "shadowIoU": null,
-   "silhouetteIoU": null
+   "renderBodyPx": 56,
+   "renderShadowPx": 15,
+   "shadowIoU": 0.666667,
+   "silhouetteIoU": 0.896552
   },
   {
    "bbox": [
@@ -228,17 +220,16 @@
     152,
     100
    ],
-   "exact": null,
+   "exact": 0.762238,
    "n": 143,
-   "na": "characters pass missing (figure not rendered)",
    "name": "obj05_red",
    "refBodyPx": 53,
    "refObj": 5,
    "refShadowPx": 19,
-   "renderBodyPx": 0,
-   "renderShadowPx": 0,
-   "shadowIoU": null,
-   "silhouetteIoU": null
+   "renderBodyPx": 49,
+   "renderShadowPx": 22,
+   "shadowIoU": 0.708333,
+   "silhouetteIoU": 0.854545
   },
   {
    "bbox": [
@@ -247,17 +238,16 @@
     73,
     126
    ],
-   "exact": null,
+   "exact": 0.816667,
    "n": 120,
-   "na": "characters pass missing (figure not rendered)",
    "name": "obj06_red",
    "refBodyPx": 55,
    "refObj": 6,
    "refShadowPx": 12,
-   "renderBodyPx": 0,
-   "renderShadowPx": 0,
-   "shadowIoU": null,
-   "silhouetteIoU": null
+   "renderBodyPx": 55,
+   "renderShadowPx": 15,
+   "shadowIoU": 0.6875,
+   "silhouetteIoU": 0.964286
   },
   {
    "bbox": [
@@ -266,17 +256,16 @@
     15,
     172
    ],
-   "exact": null,
+   "exact": 0.869048,
    "n": 168,
-   "na": "characters pass missing (figure not rendered)",
    "name": "obj08_white",
    "refBodyPx": 61,
    "refObj": 8,
    "refShadowPx": 16,
-   "renderBodyPx": 0,
-   "renderShadowPx": 0,
-   "shadowIoU": null,
-   "silhouetteIoU": null
+   "renderBodyPx": 67,
+   "renderShadowPx": 17,
+   "shadowIoU": 0.941176,
+   "silhouetteIoU": 0.855072
   },
   {
    "bbox": [
@@ -285,17 +274,16 @@
     180,
     173
    ],
-   "exact": null,
+   "exact": 0.779221,
    "n": 154,
-   "na": "characters pass missing (figure not rendered)",
    "name": "obj09_white",
    "refBodyPx": 61,
    "refObj": 9,
    "refShadowPx": 16,
-   "renderBodyPx": 0,
-   "renderShadowPx": 0,
-   "shadowIoU": null,
-   "silhouetteIoU": null
+   "renderBodyPx": 66,
+   "renderShadowPx": 15,
+   "shadowIoU": 0.631579,
+   "silhouetteIoU": 0.867647
   },
   {
    "bbox": [
@@ -304,17 +292,16 @@
     126,
     192
    ],
-   "exact": null,
+   "exact": 0.798701,
    "n": 154,
-   "na": "characters pass missing (figure not rendered)",
    "name": "obj10_white",
    "refBodyPx": 61,
    "refObj": 10,
    "refShadowPx": 16,
-   "renderBodyPx": 0,
-   "renderShadowPx": 0,
-   "shadowIoU": null,
-   "silhouetteIoU": null
+   "renderBodyPx": 66,
+   "renderShadowPx": 15,
+   "shadowIoU": 0.631579,
+   "silhouetteIoU": 0.867647
   },
   {
    "bbox": [
@@ -323,17 +310,16 @@
     177,
     208
    ],
-   "exact": null,
+   "exact": 0.802198,
    "n": 182,
-   "na": "characters pass missing (figure not rendered)",
    "name": "obj13_keeper",
    "refBodyPx": 73,
    "refObj": 13,
    "refShadowPx": 12,
-   "renderBodyPx": 0,
-   "renderShadowPx": 0,
-   "shadowIoU": null,
-   "silhouetteIoU": null
+   "renderBodyPx": 76,
+   "renderShadowPx": 13,
+   "shadowIoU": 0.666667,
+   "silhouetteIoU": 0.817073
   },
   {
    "bbox": [
@@ -342,43 +328,42 @@
     167,
     191
    ],
-   "exact": null,
+   "exact": 1.0,
    "n": 16,
-   "na": "ball not rendered",
    "name": "ball",
    "refBodyPx": 12,
    "refObj": 12,
-   "renderBodyPx": 0,
+   "renderBodyPx": 12,
    "shadowIoU": null,
-   "silhouetteIoU": null
+   "silhouetteIoU": 1.0
   }
  ],
  "summary": {
   "checks": {
    "dArc": true,
-   "goal": null,
+   "goal": true,
    "grass": false,
    "lines": true,
-   "linesF1": false,
+   "linesF1": true,
    "palette": true,
-   "shadowIoU": null,
+   "shadowIoU": true,
    "spot": true
   },
   "dArc": 1.0,
-  "goal": null,
-  "grass": 0.999052,
-  "histogramL1": 0.057959,
+  "goal": 0.988722,
+  "grass": 0.99984,
+  "histogramL1": 0.003931,
   "lines": 1.0,
-  "linesF1": 0.964834,
-  "linesPrecision": 0.932057,
-  "overall": 0.968542,
+  "linesF1": 1.0,
+  "linesPrecision": 1.0,
+  "overall": 0.995264,
   "palette": 1.0,
-  "shadowIoU": null,
+  "shadowIoU": 0.824755,
   "spot": 1.0,
-  "spriteExactMean": null,
-  "spriteIoUMean": null,
-  "spriteShadowIoUMean": null,
-  "spritesPassing": 0,
+  "spriteExactMean": 0.831713,
+  "spriteIoUMean": 0.877965,
+  "spriteShadowIoUMean": 0.735417,
+  "spritesPassing": 11,
   "spritesTotal": 11,
   "thresholds": {
    "dArc": 1.0,

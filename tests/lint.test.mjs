@@ -11,7 +11,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const DIRS = ['src/game', 'src/engine/physics', 'src/engine/math'];
+const DIRS = ['src/game', 'src/engine/physics', 'src/engine/math', 'src/net'];   // src/net: the guest re-runs the sim inside sync.js
 const BANNED = /\bMath\s*\.\s*(sin|cos|tan|asin|acos|atan|atan2|sinh|cosh|tanh|asinh|acosh|atanh|exp|expm1|log|log1p|log2|log10|pow|hypot|cbrt|random)\b/;
 const POW_OP = /\*\*/;
 

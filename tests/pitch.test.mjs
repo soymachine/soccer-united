@@ -8,6 +8,8 @@ test('projection constants (§2.2)', () => {
   assert.equal(P.SX, 481 / 68); assert.equal(P.SY, 554 / 105); assert.equal(P.SZ, 7.2);
   assert.ok(Math.abs(320 / P.SX - 45.24) < 0.01 && Math.abs(256 / P.SY - 48.52) < 0.01);
   assert.deepEqual(P.worldToPx(68, 105, 0), [481, 554]);
+  // D-ORC-4: 110 m pitch, 580 px, halfway 290, SY unchanged
+  assert.equal(P.LENGTH, 110); assert.equal(P.PX.length, 580); assert.equal(P.PX.halfway, 290);
   assert.equal(P.worldToPx(0, 0, P.GOAL.crossbarZ)[1], -18);
 });
 
@@ -37,19 +39,19 @@ test('ends and attack direction switch at half-time', () => {
 
 test('area tests', () => {
   const r = 0.11;
-  assert.ok(P.inPitch(0, 0) && P.inPitch(68, 105) && !P.inPitch(-0.01, 50));
-  assert.ok(P.inPenaltyBox(34, 100, 1) && !P.inPenaltyBox(34, 100, 0) && P.inPenaltyBox(34, 5, 0));
-  assert.ok(!P.inPenaltyBox(10, 100, 1));
-  assert.ok(P.inGoalArea(34, 104, 1) && !P.inGoalArea(34, 98, 1));
-  assert.equal(P.ballOut(34, 105 + r * 0.5, r), null, 'ball on the line is in');
-  assert.equal(P.ballOut(34, 105 + r * 1.01, r), 'end1');
+  assert.ok(P.inPitch(0, 0) && P.inPitch(68, 110) && !P.inPitch(-0.01, 50));
+  assert.ok(P.inPenaltyBox(34, 105, 1) && !P.inPenaltyBox(34, 105, 0) && P.inPenaltyBox(34, 5, 0));
+  assert.ok(!P.inPenaltyBox(10, 105, 1));
+  assert.ok(P.inGoalArea(34, 109, 1) && !P.inGoalArea(34, 103, 1));
+  assert.equal(P.ballOut(34, 110 + r * 0.5, r), null, 'ball on the line is in');
+  assert.equal(P.ballOut(34, 110 + r * 1.01, r), 'end1');
   assert.equal(P.ballOut(-0.2, 50, r), 'side');
   assert.equal(P.ballOut(34, -0.2, r), 'end0');
-  assert.ok(P.isGoal(34, 105.2, 1, r, 1) && P.isGoal(30, -0.2, 0, r, 0));
-  assert.ok(!P.isGoal(34, 105.05, 1, r, 1), 'not wholly over');
-  assert.ok(!P.isGoal(39.5, 105.2, 1, r, 1), 'outside the posts');
-  assert.ok(!P.isGoal(34, 105.2, 2.6, r, 1), 'over the bar');
-  assert.ok(P.inGoalVolume(34, 106, 1, 1) && !P.inGoalVolume(34, 106.8, 1, 1) && !P.inGoalVolume(34, 106.6, 2.4, 1));
+  assert.ok(P.isGoal(34, 110.2, 1, r, 1) && P.isGoal(30, -0.2, 0, r, 0));
+  assert.ok(!P.isGoal(34, 110.05, 1, r, 1), 'not wholly over');
+  assert.ok(!P.isGoal(39.5, 110.2, 1, r, 1), 'outside the posts');
+  assert.ok(!P.isGoal(34, 110.2, 2.6, r, 1), 'over the bar');
+  assert.ok(P.inGoalVolume(34, 111, 1, 1) && !P.inGoalVolume(34, 111.8, 1, 1) && !P.inGoalVolume(34, 111.6, 2.4, 1));
   assert.equal(P.netRoofZ(0), 2.5); assert.equal(P.netRoofZ(P.GOAL.depth), 1.65);
-  assert.deepEqual(P.penaltySpot(0), [34, 11]); assert.deepEqual(P.corner(1, 1), [68, 105]);
+  assert.deepEqual(P.penaltySpot(0), [34, 11]); assert.deepEqual(P.corner(1, 1), [68, 110]);
 });

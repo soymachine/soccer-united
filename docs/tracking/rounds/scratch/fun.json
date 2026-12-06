@@ -1,0 +1,1164 @@
+{
+ "args": {
+  "matches": 20,
+  "seed0": 1,
+  "half": 150,
+  "difficulty": "normal",
+  "round": "scratch",
+  "quiet": true,
+  "out": null,
+  "json": null
+ },
+ "summary": {
+  "matches": 20,
+  "goalsPerMatch": 3.15,
+  "homeGoals": 38,
+  "awayGoals": 25,
+  "shotsPerMatch": 16.2,
+  "secondsPerShot": 18.06,
+  "shotAccuracy": 0.53,
+  "savesPerMatch": 5.5,
+  "saveRate": 0.64,
+  "possessionSwingsPerMatch": 103.25,
+  "passesPerMatch": 187.25,
+  "passCompletion": 0.73,
+  "thirdsShare": [
+   0.31,
+   0.36,
+   0.33
+  ],
+  "homePossession": 0.5,
+  "setPiecesPerMatch": {
+   "kickoff": 4.15,
+   "throw": 2.4,
+   "corner": 0.55,
+   "goalkick": 1.45,
+   "freekick": 1.5,
+   "penalty": 0.15
+  },
+  "restartDeadMedian_s": 0.98,
+  "restartDeadMax_s": 1.62,
+  "stuckStates": 0,
+  "stillMax_s": 1.62,
+  "longestNoShot_s": 112.18,
+  "foulsPerMatch": 1.65,
+  "stepMsPerTick": 0.0144,
+  "aiMsPerTick": 0.0045,
+  "aiP99MsPerTick": 0.06,
+  "acceptance": {
+   "goals": {
+    "value": 3.15,
+    "target": "2–8",
+    "pass": true
+   },
+   "stuck": {
+    "value": 0,
+    "target": "0",
+    "pass": true
+   },
+   "restartDead": {
+    "value": 0.98,
+    "target": "≤ 3 s median",
+    "pass": true
+   },
+   "shotRate": {
+    "value": 18.06,
+    "target": "≤ 25 s per shot",
+    "pass": true
+   },
+   "saveRate": {
+    "value": 0.64,
+    "target": "0.45–0.70",
+    "pass": true
+   },
+   "aiBudget": {
+    "value": 0.06,
+    "target": "≤ 0.3 ms p99 (22 players)",
+    "pass": true
+   }
+  },
+  "pass": true
+ },
+ "matches": [
+  {
+   "seed": 1,
+   "home": "BRA",
+   "away": "ENG",
+   "score": [
+    2,
+    3
+   ],
+   "goals": 5,
+   "shots": [
+    4,
+    11
+   ],
+   "onTarget": [
+    2,
+    7
+   ],
+   "saves": [
+    4,
+    0
+   ],
+   "savesEv": 4,
+   "swings": 94,
+   "passes": 188,
+   "passesOk": 143,
+   "thirds": [
+    116.06666666666136,
+    109.34999999999508,
+    68.28333333333075
+   ],
+   "possT": [
+    144.63333333334057,
+    147.86666666667648
+   ],
+   "setPieces": {
+    "kickoff": 6,
+    "throw": 1,
+    "corner": 0,
+    "goalkick": 2,
+    "freekick": 2,
+    "penalty": 0
+   },
+   "stuck": 0,
+   "stuckMax": 1.4666666666666663,
+   "longestNoShot": 39.84999999999774,
+   "playS": 293.70000000006155,
+   "fouls": 2,
+   "cards": 2,
+   "stepMs": 0.02413241898714412,
+   "aiMsPerTick": 0.007885245250611541,
+   "ticks": 19213,
+   "aiP99Ms": 0.06,
+   "deadMedian": 0.81
+  },
+  {
+   "seed": 2,
+   "home": "DEN",
+   "away": "NED",
+   "score": [
+    3,
+    1
+   ],
+   "goals": 4,
+   "shots": [
+    4,
+    5
+   ],
+   "onTarget": [
+    3,
+    3
+   ],
+   "saves": [
+    2,
+    0
+   ],
+   "savesEv": 2,
+   "swings": 101,
+   "passes": 165,
+   "passesOk": 117,
+   "thirds": [
+    55.4666666666648,
+    161.91666666668766,
+    70.44999999999729
+   ],
+   "possT": [
+    127.89999999999402,
+    158.7333333333518
+   ],
+   "setPieces": {
+    "kickoff": 5,
+    "throw": 5,
+    "corner": 0,
+    "goalkick": 2,
+    "freekick": 3,
+    "penalty": 0
+   },
+   "stuck": 0,
+   "stuckMax": 1.4499999999999997,
+   "longestNoShot": 104.38333333334106,
+   "playS": 287.8333333334002,
+   "fouls": 3,
+   "cards": 2,
+   "stepMs": 0.015427728831387395,
+   "aiMsPerTick": 0.004979885032081925,
+   "ticks": 19014,
+   "aiP99Ms": 0.03,
+   "deadMedian": 1.02
+  },
+  {
+   "seed": 3,
+   "home": "NGA",
+   "away": "FRA",
+   "score": [
+    2,
+    0
+   ],
+   "goals": 2,
+   "shots": [
+    13,
+    5
+   ],
+   "onTarget": [
+    6,
+    2
+   ],
+   "saves": [
+    2,
+    4
+   ],
+   "savesEv": 6,
+   "swings": 109,
+   "passes": 150,
+   "passesOk": 87,
+   "thirds": [
+    24.53333333333322,
+    145.98333333334165,
+    114.43333333332812
+   ],
+   "possT": [
+    149.53333333334447,
+    134.19999999999894
+   ],
+   "setPieces": {
+    "kickoff": 3,
+    "throw": 5,
+    "corner": 1,
+    "goalkick": 2,
+    "freekick": 3,
+    "penalty": 1
+   },
+   "stuck": 0,
+   "stuckMax": 1.4999999999999996,
+   "longestNoShot": 67.1499999999962,
+   "playS": 284.9500000000695,
+   "fouls": 4,
+   "cards": 3,
+   "stepMs": 0.014608435754189946,
+   "aiMsPerTick": 0.004615849860335215,
+   "ticks": 18616,
+   "aiP99Ms": 0.02,
+   "deadMedian": 1.18
+  },
+  {
+   "seed": 4,
+   "home": "NGA",
+   "away": "COL",
+   "score": [
+    3,
+    0
+   ],
+   "goals": 3,
+   "shots": [
+    13,
+    6
+   ],
+   "onTarget": [
+    10,
+    3
+   ],
+   "saves": [
+    3,
+    8
+   ],
+   "savesEv": 11,
+   "swings": 106,
+   "passes": 190,
+   "passesOk": 130,
+   "thirds": [
+    72.38333333333051,
+    155.60000000001597,
+    66.56666666666418
+   ],
+   "possT": [
+    136.41666666666737,
+    156.91666666668368
+   ],
+   "setPieces": {
+    "kickoff": 4,
+    "throw": 0,
+    "corner": 0,
+    "goalkick": 1,
+    "freekick": 2,
+    "penalty": 1
+   },
+   "stuck": 0,
+   "stuckMax": 1.6166666666666658,
+   "longestNoShot": 67.88333333336539,
+   "playS": 294.5500000000608,
+   "fouls": 3,
+   "cards": 0,
+   "stepMs": 0.013901031092213662,
+   "aiMsPerTick": 0.0043685020993888745,
+   "ticks": 18815,
+   "aiP99Ms": 0.02,
+   "deadMedian": 0.82
+  },
+  {
+   "seed": 5,
+   "home": "ITA",
+   "away": "ARG",
+   "score": [
+    1,
+    0
+   ],
+   "goals": 1,
+   "shots": [
+    6,
+    8
+   ],
+   "onTarget": [
+    3,
+    4
+   ],
+   "saves": [
+    4,
+    2
+   ],
+   "savesEv": 6,
+   "swings": 118,
+   "passes": 146,
+   "passesOk": 89,
+   "thirds": [
+    86.86666666666302,
+    157.91666666668448,
+    38.33333333333244
+   ],
+   "possT": [
+    147.96666666667656,
+    133.94999999999874
+   ],
+   "setPieces": {
+    "kickoff": 2,
+    "throw": 6,
+    "corner": 2,
+    "goalkick": 1,
+    "freekick": 5,
+    "penalty": 0
+   },
+   "stuck": 0,
+   "stuckMax": 1.4166666666666665,
+   "longestNoShot": 61.21666666670674,
+   "playS": 283.11666666673784,
+   "fouls": 5,
+   "cards": 2,
+   "stepMs": 0.013630779497203675,
+   "aiMsPerTick": 0.00426986827387753,
+   "ticks": 18417,
+   "aiP99Ms": 0.02,
+   "deadMedian": 1.15
+  },
+  {
+   "seed": 6,
+   "home": "USA",
+   "away": "MEX",
+   "score": [
+    2,
+    0
+   ],
+   "goals": 2,
+   "shots": [
+    2,
+    16
+   ],
+   "onTarget": [
+    2,
+    7
+   ],
+   "saves": [
+    7,
+    0
+   ],
+   "savesEv": 7,
+   "swings": 83,
+   "passes": 199,
+   "passesOk": 154,
+   "thirds": [
+    164.16666666668945,
+    82.96666666666324,
+    47.849999999998566
+   ],
+   "possT": [
+    188.41666666670875,
+    105.36666666666197
+   ],
+   "setPieces": {
+    "kickoff": 3,
+    "throw": 3,
+    "corner": 0,
+    "goalkick": 1,
+    "freekick": 0,
+    "penalty": 0
+   },
+   "stuck": 0,
+   "stuckMax": 1.4166666666666665,
+   "longestNoShot": 92.63333333340705,
+   "playS": 294.9833333333937,
+   "fouls": 0,
+   "cards": 0,
+   "stepMs": 0.013299028255264293,
+   "aiMsPerTick": 0.00402019553072627,
+   "ticks": 18616,
+   "aiP99Ms": 0.02,
+   "deadMedian": 0.94
+  },
+  {
+   "seed": 7,
+   "home": "SCO",
+   "away": "POL",
+   "score": [
+    5,
+    0
+   ],
+   "goals": 5,
+   "shots": [
+    18,
+    1
+   ],
+   "onTarget": [
+    9,
+    0
+   ],
+   "saves": [
+    0,
+    4
+   ],
+   "savesEv": 4,
+   "swings": 92,
+   "passes": 205,
+   "passesOk": 159,
+   "thirds": [
+    75.48333333333034,
+    80.04999999999674,
+    135.5666666666667
+   ],
+   "possT": [
+    129.249999999995,
+    160.60000000001995
+   ],
+   "setPieces": {
+    "kickoff": 6,
+    "throw": 1,
+    "corner": 1,
+    "goalkick": 3,
+    "freekick": 1,
+    "penalty": 1
+   },
+   "stuck": 0,
+   "stuckMax": 1.5166666666666662,
+   "longestNoShot": 54.61666666666356,
+   "playS": 291.1000000000639,
+   "fouls": 2,
+   "cards": 1,
+   "stepMs": 0.013212267839483689,
+   "aiMsPerTick": 0.0038210817675517045,
+   "ticks": 19213,
+   "aiP99Ms": 0.02,
+   "deadMedian": 0.92
+  },
+  {
+   "seed": 8,
+   "home": "URU",
+   "away": "ARG",
+   "score": [
+    4,
+    1
+   ],
+   "goals": 5,
+   "shots": [
+    10,
+    1
+   ],
+   "onTarget": [
+    4,
+    1
+   ],
+   "saves": [
+    0,
+    0
+   ],
+   "savesEv": 0,
+   "swings": 131,
+   "passes": 170,
+   "passesOk": 103,
+   "thirds": [
+    22.116666666666692,
+    149.20000000001087,
+    120.28333333332779
+   ],
+   "possT": [
+    133.01666666666466,
+    157.38333333335072
+   ],
+   "setPieces": {
+    "kickoff": 6,
+    "throw": 4,
+    "corner": 0,
+    "goalkick": 2,
+    "freekick": 1,
+    "penalty": 0
+   },
+   "stuck": 0,
+   "stuckMax": 1.4333333333333331,
+   "longestNoShot": 73.63333333336143,
+   "playS": 291.60000000006346,
+   "fouls": 1,
+   "cards": 1,
+   "stepMs": 0.013569562379638774,
+   "aiMsPerTick": 0.004373563004216014,
+   "ticks": 19213,
+   "aiP99Ms": 0.02,
+   "deadMedian": 0.96
+  },
+  {
+   "seed": 9,
+   "home": "POR",
+   "away": "COL",
+   "score": [
+    4,
+    2
+   ],
+   "goals": 6,
+   "shots": [
+    9,
+    4
+   ],
+   "onTarget": [
+    7,
+    3
+   ],
+   "saves": [
+    1,
+    3
+   ],
+   "savesEv": 4,
+   "swings": 105,
+   "passes": 209,
+   "passesOk": 154,
+   "thirds": [
+    53.39999999999825,
+    98.78333333332901,
+    143.50000000000634
+   ],
+   "possT": [
+    107.93333333332849,
+    186.5500000000406
+   ],
+   "setPieces": {
+    "kickoff": 7,
+    "throw": 2,
+    "corner": 0,
+    "goalkick": 1,
+    "freekick": 1,
+    "penalty": 0
+   },
+   "stuck": 0,
+   "stuckMax": 1.2333333333333338,
+   "longestNoShot": 77.34999999999386,
+   "playS": 295.6833333333931,
+   "fouls": 1,
+   "cards": 1,
+   "stepMs": 0.013468127549969088,
+   "aiMsPerTick": 0.004059941840098915,
+   "ticks": 19412,
+   "aiP99Ms": 0.02,
+   "deadMedian": 0.8
+  },
+  {
+   "seed": 10,
+   "home": "POR",
+   "away": "CRO",
+   "score": [
+    1,
+    1
+   ],
+   "goals": 2,
+   "shots": [
+    14,
+    8
+   ],
+   "onTarget": [
+    7,
+    5
+   ],
+   "saves": [
+    4,
+    6
+   ],
+   "savesEv": 10,
+   "swings": 94,
+   "passes": 204,
+   "passesOk": 162,
+   "thirds": [
+    134.94999999999953,
+    35.633333333332594,
+    123.26666666666095
+   ],
+   "possT": [
+    165.9500000000242,
+    126.69999999999409
+   ],
+   "setPieces": {
+    "kickoff": 3,
+    "throw": 3,
+    "corner": 1,
+    "goalkick": 1,
+    "freekick": 0,
+    "penalty": 0
+   },
+   "stuck": 0,
+   "stuckMax": 1.4666666666666663,
+   "longestNoShot": 35.41666666668088,
+   "playS": 293.8500000000614,
+   "fouls": 0,
+   "cards": 0,
+   "stepMs": 0.013935693704340365,
+   "aiMsPerTick": 0.004300549204985626,
+   "ticks": 18616,
+   "aiP99Ms": 0.02,
+   "deadMedian": 0.92
+  },
+  {
+   "seed": 11,
+   "home": "IRL",
+   "away": "CMR",
+   "score": [
+    3,
+    0
+   ],
+   "goals": 3,
+   "shots": [
+    15,
+    3
+   ],
+   "onTarget": [
+    8,
+    1
+   ],
+   "saves": [
+    1,
+    5
+   ],
+   "savesEv": 6,
+   "swings": 91,
+   "passes": 203,
+   "passesOk": 157,
+   "thirds": [
+    57.466666666664686,
+    77.66666666666355,
+    156.20000000001644
+   ],
+   "possT": [
+    129.13333333332824,
+    160.9666666666869
+   ],
+   "setPieces": {
+    "kickoff": 4,
+    "throw": 2,
+    "corner": 2,
+    "goalkick": 2,
+    "freekick": 1,
+    "penalty": 0
+   },
+   "stuck": 0,
+   "stuckMax": 1.4,
+   "longestNoShot": 49.55000000001158,
+   "playS": 291.33333333339704,
+   "fouls": 1,
+   "cards": 0,
+   "stepMs": 0.013018128195588636,
+   "aiMsPerTick": 0.0038087923465323897,
+   "ticks": 18815,
+   "aiP99Ms": 0.02,
+   "deadMedian": 1.08
+  },
+  {
+   "seed": 12,
+   "home": "ESP",
+   "away": "ENG",
+   "score": [
+    1,
+    3
+   ],
+   "goals": 4,
+   "shots": [
+    10,
+    12
+   ],
+   "onTarget": [
+    6,
+    5
+   ],
+   "saves": [
+    2,
+    5
+   ],
+   "savesEv": 8,
+   "swings": 108,
+   "passes": 186,
+   "passesOk": 134,
+   "thirds": [
+    74.64999999999705,
+    112.51666666666156,
+    111.3833333333283
+   ],
+   "possT": [
+    130.5833333333294,
+    166.80000000002488
+   ],
+   "setPieces": {
+    "kickoff": 5,
+    "throw": 0,
+    "corner": 1,
+    "goalkick": 0,
+    "freekick": 0,
+    "penalty": 0
+   },
+   "stuck": 0,
+   "stuckMax": 1.4499999999999997,
+   "longestNoShot": 41.49999999999893,
+   "playS": 298.55000000005714,
+   "fouls": 0,
+   "cards": 0,
+   "stepMs": 0.01340480004207425,
+   "aiMsPerTick": 0.00423309566634996,
+   "ticks": 19014,
+   "aiP99Ms": 0.02,
+   "deadMedian": 0.8
+  },
+  {
+   "seed": 13,
+   "home": "USA",
+   "away": "SWE",
+   "score": [
+    1,
+    0
+   ],
+   "goals": 1,
+   "shots": [
+    12,
+    0
+   ],
+   "onTarget": [
+    8,
+    0
+   ],
+   "saves": [
+    0,
+    7
+   ],
+   "savesEv": 7,
+   "swings": 105,
+   "passes": 190,
+   "passesOk": 142,
+   "thirds": [
+    11.566666666666821,
+    130.1499999999957,
+    156.1500000000164
+   ],
+   "possT": [
+    105.64999999999529,
+    191.01666666671082
+   ],
+   "setPieces": {
+    "kickoff": 2,
+    "throw": 0,
+    "corner": 0,
+    "goalkick": 0,
+    "freekick": 2,
+    "penalty": 0
+   },
+   "stuck": 0,
+   "stuckMax": 1.183333333333334,
+   "longestNoShot": 112.18333333333952,
+   "playS": 297.8666666667244,
+   "fouls": 2,
+   "cards": 1,
+   "stepMs": 0.01360687967638594,
+   "aiMsPerTick": 0.004349113102024661,
+   "ticks": 18417,
+   "aiP99Ms": 0.02,
+   "deadMedian": 0.82
+  },
+  {
+   "seed": 14,
+   "home": "ITA",
+   "away": "CMR",
+   "score": [
+    0,
+    3
+   ],
+   "goals": 3,
+   "shots": [
+    6,
+    7
+   ],
+   "onTarget": [
+    2,
+    4
+   ],
+   "saves": [
+    1,
+    2
+   ],
+   "savesEv": 3,
+   "swings": 100,
+   "passes": 206,
+   "passesOk": 161,
+   "thirds": [
+    145.7833333333415,
+    72.66666666666383,
+    78.16666666666352
+   ],
+   "possT": [
+    187.15000000004108,
+    108.2666666666618
+   ],
+   "setPieces": {
+    "kickoff": 4,
+    "throw": 0,
+    "corner": 1,
+    "goalkick": 1,
+    "freekick": 1,
+    "penalty": 0
+   },
+   "stuck": 0,
+   "stuckMax": 1.2166666666666672,
+   "longestNoShot": 65.11666666667485,
+   "playS": 296.61666666672556,
+   "fouls": 1,
+   "cards": 0,
+   "stepMs": 0.013044629657188432,
+   "aiMsPerTick": 0.0038820840818488164,
+   "ticks": 18815,
+   "aiP99Ms": 0.02,
+   "deadMedian": 0.81
+  },
+  {
+   "seed": 15,
+   "home": "GER",
+   "away": "CRO",
+   "score": [
+    0,
+    2
+   ],
+   "goals": 2,
+   "shots": [
+    7,
+    11
+   ],
+   "onTarget": [
+    3,
+    5
+   ],
+   "saves": [
+    3,
+    3
+   ],
+   "savesEv": 6,
+   "swings": 123,
+   "passes": 159,
+   "passesOk": 105,
+   "thirds": [
+    80.7999999999967,
+    110.28333333332836,
+    102.73333333332879
+   ],
+   "possT": [
+    148.46666666667696,
+    144.16666666667354
+   ],
+   "setPieces": {
+    "kickoff": 3,
+    "throw": 2,
+    "corner": 0,
+    "goalkick": 1,
+    "freekick": 2,
+    "penalty": 0
+   },
+   "stuck": 0,
+   "stuckMax": 1.4166666666666665,
+   "longestNoShot": 49.51666666670607,
+   "playS": 293.8166666667281,
+   "fouls": 2,
+   "cards": 0,
+   "stepMs": 0.013694856897292674,
+   "aiMsPerTick": 0.004455088579717557,
+   "ticks": 18616,
+   "aiP99Ms": 0.02,
+   "deadMedian": 0.92
+  },
+  {
+   "seed": 16,
+   "home": "GER",
+   "away": "BEL",
+   "score": [
+    0,
+    2
+   ],
+   "goals": 2,
+   "shots": [
+    0,
+    14
+   ],
+   "onTarget": [
+    0,
+    8
+   ],
+   "saves": [
+    6,
+    0
+   ],
+   "savesEv": 6,
+   "swings": 98,
+   "passes": 186,
+   "passesOk": 133,
+   "thirds": [
+    192.48333333337865,
+    94.71666666666258,
+    0
+   ],
+   "possT": [
+    189.8666666667099,
+    96.14999999999583
+   ],
+   "setPieces": {
+    "kickoff": 3,
+    "throw": 7,
+    "corner": 0,
+    "goalkick": 2,
+    "freekick": 1,
+    "penalty": 0
+   },
+   "stuck": 0,
+   "stuckMax": 1.4666666666666663,
+   "longestNoShot": 73.71666666672533,
+   "playS": 287.20000000006746,
+   "fouls": 1,
+   "cards": 0,
+   "stepMs": 0.01501268301461111,
+   "aiMsPerTick": 0.0047521017941529,
+   "ticks": 18616,
+   "aiP99Ms": 0.02,
+   "deadMedian": 1.19
+  },
+  {
+   "seed": 17,
+   "home": "DEN",
+   "away": "JPN",
+   "score": [
+    2,
+    3
+   ],
+   "goals": 5,
+   "shots": [
+    9,
+    8
+   ],
+   "onTarget": [
+    3,
+    4
+   ],
+   "saves": [
+    1,
+    1
+   ],
+   "savesEv": 2,
+   "swings": 93,
+   "passes": 228,
+   "passesOk": 188,
+   "thirds": [
+    117.68333333332794,
+    48.33333333333187,
+    128.88333333332804
+   ],
+   "possT": [
+    162.10000000002114,
+    131.59999999999687
+   ],
+   "setPieces": {
+    "kickoff": 6,
+    "throw": 3,
+    "corner": 0,
+    "goalkick": 0,
+    "freekick": 1,
+    "penalty": 0
+   },
+   "stuck": 0,
+   "stuckMax": 1.4166666666666665,
+   "longestNoShot": 40.30000000001645,
+   "playS": 294.90000000006046,
+   "fouls": 1,
+   "cards": 0,
+   "stepMs": 0.013456973715713316,
+   "aiMsPerTick": 0.003920292562328108,
+   "ticks": 19213,
+   "aiP99Ms": 0.02,
+   "deadMedian": 0.8
+  },
+  {
+   "seed": 18,
+   "home": "BRA",
+   "away": "POL",
+   "score": [
+    0,
+    2
+   ],
+   "goals": 2,
+   "shots": [
+    6,
+    16
+   ],
+   "onTarget": [
+    2,
+    7
+   ],
+   "saves": [
+    5,
+    2
+   ],
+   "savesEv": 7,
+   "swings": 107,
+   "passes": 169,
+   "passesOk": 125,
+   "thirds": [
+    116.76666666666132,
+    82.14999999999662,
+    90.34999999999616
+   ],
+   "possT": [
+    146.48333333334205,
+    141.58333333333815
+   ],
+   "setPieces": {
+    "kickoff": 3,
+    "throw": 2,
+    "corner": 1,
+    "goalkick": 4,
+    "freekick": 2,
+    "penalty": 0
+   },
+   "stuck": 0,
+   "stuckMax": 1.4499999999999997,
+   "longestNoShot": 89.48333333340454,
+   "playS": 289.26666666673225,
+   "fouls": 2,
+   "cards": 1,
+   "stepMs": 0.014075009669101845,
+   "aiMsPerTick": 0.0044864560055916354,
+   "ticks": 18616,
+   "aiP99Ms": 0.02,
+   "deadMedian": 1.08
+  },
+  {
+   "seed": 19,
+   "home": "ESP",
+   "away": "MEX",
+   "score": [
+    1,
+    1
+   ],
+   "goals": 2,
+   "shots": [
+    5,
+    5
+   ],
+   "onTarget": [
+    4,
+    3
+   ],
+   "saves": [
+    2,
+    3
+   ],
+   "savesEv": 6,
+   "swings": 105,
+   "passes": 212,
+   "passesOk": 148,
+   "thirds": [
+    110.14999999999503,
+    112.71666666666155,
+    71.11666666666392
+   ],
+   "possT": [
+    158.16666666668468,
+    134.6499999999993
+   ],
+   "setPieces": {
+    "kickoff": 3,
+    "throw": 2,
+    "corner": 0,
+    "goalkick": 1,
+    "freekick": 2,
+    "penalty": 0
+   },
+   "stuck": 0,
+   "stuckMax": 1.4499999999999997,
+   "longestNoShot": 91.01666666666279,
+   "playS": 293.9833333333946,
+   "fouls": 2,
+   "cards": 2,
+   "stepMs": 0.014246003599054573,
+   "aiMsPerTick": 0.004255652718091765,
+   "ticks": 18616,
+   "aiP99Ms": 0.02,
+   "deadMedian": 0.98
+  },
+  {
+   "seed": 20,
+   "home": "IRL",
+   "away": "JPN",
+   "score": [
+    3,
+    1
+   ],
+   "goals": 4,
+   "shots": [
+    9,
+    11
+   ],
+   "onTarget": [
+    5,
+    6
+   ],
+   "saves": [
+    5,
+    2
+   ],
+   "savesEv": 7,
+   "swings": 102,
+   "passes": 180,
+   "passesOk": 139,
+   "thirds": [
+    122.84999999999431,
+    80.96666666666336,
+    92.4166666666627
+   ],
+   "possT": [
+    144.00000000000674,
+    151.0000000000123
+   ],
+   "setPieces": {
+    "kickoff": 5,
+    "throw": 0,
+    "corner": 1,
+    "goalkick": 2,
+    "freekick": 0,
+    "penalty": 0
+   },
+   "stuck": 0,
+   "stuckMax": 1.3666666666666667,
+   "longestNoShot": 66.83333333332955,
+   "playS": 296.2333333333926,
+   "fouls": 0,
+   "cards": 0,
+   "stepMs": 0.01527983370148311,
+   "aiMsPerTick": 0.004482238929209037,
+   "ticks": 19014,
+   "aiP99Ms": 0.02,
+   "deadMedian": 0.8
+  }
+ ]
+}

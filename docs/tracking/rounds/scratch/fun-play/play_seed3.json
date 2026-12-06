@@ -1,0 +1,113 @@
+{
+ "seed": 3,
+ "trials": [
+  {
+   "trial": 0,
+   "mode": "tap",
+   "ownedAtPress": false,
+   "pressTick": 161,
+   "releaseTick": 164,
+   "kickTick": 184,
+   "releaseToKickTicks": 20,
+   "pressToKickTicks": 23,
+   "msFromRelease": 322,
+   "phaseAfter": "play"
+  },
+  {
+   "trial": 1,
+   "mode": "hold",
+   "result": "never got the ball in 6 s"
+  },
+  {
+   "trial": 2,
+   "mode": "tap",
+   "ownedAtPress": false,
+   "pressTick": 764,
+   "releaseTick": 767,
+   "kickTick": 790,
+   "releaseToKickTicks": 23,
+   "pressToKickTicks": 26,
+   "msFromRelease": 360,
+   "phaseAfter": "play"
+  },
+  {
+   "trial": 3,
+   "mode": "hold",
+   "ownedAtPress": false,
+   "pressTick": 1101,
+   "releaseTick": 1128,
+   "kickTick": 1128,
+   "releaseToKickTicks": 0,
+   "pressToKickTicks": 27,
+   "msFromRelease": 0,
+   "phaseAfter": "play"
+  },
+  {
+   "trial": 4,
+   "mode": "tap",
+   "ownedAtPress": true,
+   "pressTick": 1183,
+   "releaseTick": 1186,
+   "kickTick": 1187,
+   "releaseToKickTicks": 1,
+   "pressToKickTicks": 4,
+   "msFromRelease": 9,
+   "phaseAfter": "play"
+  },
+  {
+   "trial": 5,
+   "mode": "hold",
+   "result": "never got the ball in 6 s"
+  }
+ ],
+ "start": {
+  "tick": 35,
+  "phase": "kickoff",
+  "i": 9,
+  "own": -1,
+  "team": -1,
+  "kicks": 0,
+  "tackles": 0,
+  "px": 34,
+  "py": 55.6,
+  "bx": 34,
+  "by": 55,
+  "act": "idle",
+  "score": "0-0",
+  "half": 1,
+  "restartTaker": 9
+ },
+ "kickoffTap": {
+  "ticksFromKeydown": 3
+ },
+ "kickoffWait": {
+  "tick": 35,
+  "ms": 0
+ },
+ "final": {
+  "tick": 1604,
+  "phase": "play",
+  "i": 10,
+  "own": -1,
+  "team": -1,
+  "kicks": 17,
+  "tackles": 5,
+  "px": 26.55070817010182,
+  "py": 17.39230699255426,
+  "bx": 38.15212046635305,
+  "by": 12.839969585395366,
+  "act": "run",
+  "score": "0-0",
+  "half": 1,
+  "restartTaker": -1
+ },
+ "eventsCount": {
+  "kick": 17,
+  "phase": 1,
+  "deflect": 22,
+  "bounce": 2,
+  "tackle": 5
+ },
+ "screenshot": "docs/tracking/rounds/scratch/fun-play/play_seed3.png",
+ "console": []
+}

@@ -1,0 +1,2294 @@
+{
+ "latency": {
+  "tapPass_hold1": {
+   "type": "pass",
+   "pressToKick_ticks": 1,
+   "releaseToKick_ticks": 0
+  },
+  "tapPass_hold3": {
+   "type": "pass",
+   "pressToKick_ticks": 3,
+   "releaseToKick_ticks": 0
+  },
+  "tapPass_hold6": {
+   "type": "pass",
+   "pressToKick_ticks": 6,
+   "releaseToKick_ticks": 0
+  },
+  "shot_hold10": {
+   "type": "shot",
+   "power": 0.06,
+   "pressToKick_ticks": 10,
+   "releaseToKick_ticks": 0
+  },
+  "shot_hold24": {
+   "type": "shot",
+   "power": 0.55,
+   "pressToKick_ticks": 24,
+   "releaseToKick_ticks": 0
+  },
+  "shot_hold36": {
+   "type": "shot",
+   "power": 0.97,
+   "pressToKick_ticks": 36,
+   "releaseToKick_ticks": 0
+  },
+  "lob": {
+   "type": "lob",
+   "pressToKick_ticks": 0
+  },
+  "backTapChip": {
+   "type": "chip",
+   "pressToKick_ticks": 2,
+   "releaseToKick_ticks": 0
+  },
+  "slide_pressToAct_ticks": 1,
+  "throwIn_tap": {
+   "humanIsTaker": true,
+   "pressToKick_ticks": 2,
+   "type": "throwin"
+  }
+ },
+ "dribble": {
+  "straight_3s": {
+   "ticks": 180,
+   "lostAtTick": -1,
+   "ballFootMax_m": 1.07,
+   "ballFootMean_m": 1.03,
+   "endSpeed_mps": 8.76,
+   "moved_m": 24.98
+  },
+  "turn90_every40": {
+   "ticks": 200,
+   "lostAtTick": -1,
+   "ballFootMax_m": 1.07,
+   "ballFootMean_m": 1,
+   "endSpeed_mps": 8.76,
+   "moved_m": 21.09
+  },
+  "zigzag45_every20": {
+   "ticks": 200,
+   "lostAtTick": -1,
+   "ballFootMax_m": 1.04,
+   "ballFootMean_m": 0.97,
+   "endSpeed_mps": 8.76,
+   "moved_m": 22.24
+  },
+  "reverse180_at_60": {
+   "ticks": 120,
+   "lostAtTick": 61,
+   "ballFootMax_m": 1.07,
+   "ballFootMean_m": 0.95,
+   "endSpeed_mps": 9.52,
+   "moved_m": 1.77
+  },
+  "stop_and_go": {
+   "ticks": 180,
+   "lostAtTick": -1,
+   "ballFootMax_m": 1.06,
+   "ballFootMean_m": 0.83,
+   "endSpeed_mps": 0,
+   "moved_m": 11.77
+  },
+  "trap": [
+   {
+    "v_mps": 10,
+    "trapped": false,
+    "ticks": -1
+   },
+   {
+    "v_mps": 14,
+    "trapped": true,
+    "ticks": 140
+   },
+   {
+    "v_mps": 18,
+    "trapped": true,
+    "ticks": 89
+   },
+   {
+    "v_mps": 22,
+    "trapped": true,
+    "ticks": 67
+   }
+  ]
+ },
+ "shooting": {
+  "grid": [
+   {
+    "x": 22,
+    "d": 8,
+    "hold": 16,
+    "mode": "centre",
+    "goal": 0,
+    "save": 1
+   },
+   {
+    "x": 22,
+    "d": 8,
+    "hold": 16,
+    "mode": "far",
+    "goal": 0,
+    "save": 1
+   },
+   {
+    "x": 22,
+    "d": 8,
+    "hold": 16,
+    "mode": "farCurl",
+    "goal": 0,
+    "save": 0.5
+   },
+   {
+    "x": 22,
+    "d": 8,
+    "hold": 16,
+    "mode": "near",
+    "goal": 1,
+    "save": 0
+   },
+   {
+    "x": 22,
+    "d": 8,
+    "hold": 26,
+    "mode": "centre",
+    "goal": 0,
+    "save": 0.7
+   },
+   {
+    "x": 22,
+    "d": 8,
+    "hold": 26,
+    "mode": "far",
+    "goal": 0,
+    "save": 0.7
+   },
+   {
+    "x": 22,
+    "d": 8,
+    "hold": 26,
+    "mode": "farCurl",
+    "goal": 0,
+    "save": 0.4
+   },
+   {
+    "x": 22,
+    "d": 8,
+    "hold": 26,
+    "mode": "near",
+    "goal": 1,
+    "save": 0
+   },
+   {
+    "x": 22,
+    "d": 8,
+    "hold": 36,
+    "mode": "centre",
+    "goal": 0,
+    "save": 1
+   },
+   {
+    "x": 22,
+    "d": 8,
+    "hold": 36,
+    "mode": "far",
+    "goal": 0,
+    "save": 1
+   },
+   {
+    "x": 22,
+    "d": 8,
+    "hold": 36,
+    "mode": "farCurl",
+    "goal": 0,
+    "save": 0.8
+   },
+   {
+    "x": 22,
+    "d": 8,
+    "hold": 36,
+    "mode": "near",
+    "goal": 1,
+    "save": 0
+   },
+   {
+    "x": 28,
+    "d": 8,
+    "hold": 16,
+    "mode": "centre",
+    "goal": 0,
+    "save": 0.6
+   },
+   {
+    "x": 28,
+    "d": 8,
+    "hold": 16,
+    "mode": "far",
+    "goal": 0,
+    "save": 0.6
+   },
+   {
+    "x": 28,
+    "d": 8,
+    "hold": 16,
+    "mode": "farCurl",
+    "goal": 0,
+    "save": 0.4
+   },
+   {
+    "x": 28,
+    "d": 8,
+    "hold": 16,
+    "mode": "near",
+    "goal": 1,
+    "save": 0
+   },
+   {
+    "x": 28,
+    "d": 8,
+    "hold": 26,
+    "mode": "centre",
+    "goal": 0,
+    "save": 0.5
+   },
+   {
+    "x": 28,
+    "d": 8,
+    "hold": 26,
+    "mode": "far",
+    "goal": 0,
+    "save": 0.5
+   },
+   {
+    "x": 28,
+    "d": 8,
+    "hold": 26,
+    "mode": "farCurl",
+    "goal": 0,
+    "save": 0.5
+   },
+   {
+    "x": 28,
+    "d": 8,
+    "hold": 26,
+    "mode": "near",
+    "goal": 1,
+    "save": 0
+   },
+   {
+    "x": 28,
+    "d": 8,
+    "hold": 36,
+    "mode": "centre",
+    "goal": 0,
+    "save": 1
+   },
+   {
+    "x": 28,
+    "d": 8,
+    "hold": 36,
+    "mode": "far",
+    "goal": 0,
+    "save": 1
+   },
+   {
+    "x": 28,
+    "d": 8,
+    "hold": 36,
+    "mode": "farCurl",
+    "goal": 0,
+    "save": 1
+   },
+   {
+    "x": 28,
+    "d": 8,
+    "hold": 36,
+    "mode": "near",
+    "goal": 1,
+    "save": 0
+   },
+   {
+    "x": 34,
+    "d": 8,
+    "hold": 16,
+    "mode": "centre",
+    "goal": 0,
+    "save": 0.4
+   },
+   {
+    "x": 34,
+    "d": 8,
+    "hold": 16,
+    "mode": "far",
+    "goal": 1,
+    "save": 0
+   },
+   {
+    "x": 34,
+    "d": 8,
+    "hold": 16,
+    "mode": "farCurl",
+    "goal": 1,
+    "save": 0
+   },
+   {
+    "x": 34,
+    "d": 8,
+    "hold": 16,
+    "mode": "near",
+    "goal": 1,
+    "save": 0
+   },
+   {
+    "x": 34,
+    "d": 8,
+    "hold": 26,
+    "mode": "centre",
+    "goal": 0.3,
+    "save": 1
+   },
+   {
+    "x": 34,
+    "d": 8,
+    "hold": 26,
+    "mode": "far",
+    "goal": 0.6,
+    "save": 0.4
+   },
+   {
+    "x": 34,
+    "d": 8,
+    "hold": 26,
+    "mode": "farCurl",
+    "goal": 0.6,
+    "save": 0.4
+   },
+   {
+    "x": 34,
+    "d": 8,
+    "hold": 26,
+    "mode": "near",
+    "goal": 0.6,
+    "save": 0.4
+   },
+   {
+    "x": 34,
+    "d": 8,
+    "hold": 36,
+    "mode": "centre",
+    "goal": 0.6,
+    "save": 0.9
+   },
+   {
+    "x": 34,
+    "d": 8,
+    "hold": 36,
+    "mode": "far",
+    "goal": 0,
+    "save": 1
+   },
+   {
+    "x": 34,
+    "d": 8,
+    "hold": 36,
+    "mode": "farCurl",
+    "goal": 0,
+    "save": 1
+   },
+   {
+    "x": 34,
+    "d": 8,
+    "hold": 36,
+    "mode": "near",
+    "goal": 0,
+    "save": 1
+   },
+   {
+    "x": 22,
+    "d": 11,
+    "hold": 16,
+    "mode": "centre",
+    "goal": 0,
+    "save": 0.5
+   },
+   {
+    "x": 22,
+    "d": 11,
+    "hold": 16,
+    "mode": "far",
+    "goal": 0,
+    "save": 0
+   },
+   {
+    "x": 22,
+    "d": 11,
+    "hold": 16,
+    "mode": "farCurl",
+    "goal": 0,
+    "save": 0
+   },
+   {
+    "x": 22,
+    "d": 11,
+    "hold": 16,
+    "mode": "near",
+    "goal": 0,
+    "save": 0.5
+   },
+   {
+    "x": 22,
+    "d": 11,
+    "hold": 26,
+    "mode": "centre",
+    "goal": 0.6,
+    "save": 0.4
+   },
+   {
+    "x": 22,
+    "d": 11,
+    "hold": 26,
+    "mode": "far",
+    "goal": 0,
+    "save": 0
+   },
+   {
+    "x": 22,
+    "d": 11,
+    "hold": 26,
+    "mode": "farCurl",
+    "goal": 0,
+    "save": 0
+   },
+   {
+    "x": 22,
+    "d": 11,
+    "hold": 26,
+    "mode": "near",
+    "goal": 0.6,
+    "save": 0.4
+   },
+   {
+    "x": 22,
+    "d": 11,
+    "hold": 36,
+    "mode": "centre",
+    "goal": 0.1,
+    "save": 0.9
+   },
+   {
+    "x": 22,
+    "d": 11,
+    "hold": 36,
+    "mode": "far",
+    "goal": 0,
+    "save": 0
+   },
+   {
+    "x": 22,
+    "d": 11,
+    "hold": 36,
+    "mode": "farCurl",
+    "goal": 0,
+    "save": 0
+   },
+   {
+    "x": 22,
+    "d": 11,
+    "hold": 36,
+    "mode": "near",
+    "goal": 0.1,
+    "save": 0.9
+   },
+   {
+    "x": 28,
+    "d": 11,
+    "hold": 16,
+    "mode": "centre",
+    "goal": 0.6,
+    "save": 0.4
+   },
+   {
+    "x": 28,
+    "d": 11,
+    "hold": 16,
+    "mode": "far",
+    "goal": 0,
+    "save": 1
+   },
+   {
+    "x": 28,
+    "d": 11,
+    "hold": 16,
+    "mode": "farCurl",
+    "goal": 0.5,
+    "save": 0.5
+   },
+   {
+    "x": 28,
+    "d": 11,
+    "hold": 16,
+    "mode": "near",
+    "goal": 1,
+    "save": 0
+   },
+   {
+    "x": 28,
+    "d": 11,
+    "hold": 26,
+    "mode": "centre",
+    "goal": 0.1,
+    "save": 0.9
+   },
+   {
+    "x": 28,
+    "d": 11,
+    "hold": 26,
+    "mode": "far",
+    "goal": 0,
+    "save": 1
+   },
+   {
+    "x": 28,
+    "d": 11,
+    "hold": 26,
+    "mode": "farCurl",
+    "goal": 0.4,
+    "save": 0.6
+   },
+   {
+    "x": 28,
+    "d": 11,
+    "hold": 26,
+    "mode": "near",
+    "goal": 1,
+    "save": 0
+   },
+   {
+    "x": 28,
+    "d": 11,
+    "hold": 36,
+    "mode": "centre",
+    "goal": 0.4,
+    "save": 0.6
+   },
+   {
+    "x": 28,
+    "d": 11,
+    "hold": 36,
+    "mode": "far",
+    "goal": 0.4,
+    "save": 0.6
+   },
+   {
+    "x": 28,
+    "d": 11,
+    "hold": 36,
+    "mode": "farCurl",
+    "goal": 0.4,
+    "save": 0.6
+   },
+   {
+    "x": 28,
+    "d": 11,
+    "hold": 36,
+    "mode": "near",
+    "goal": 1,
+    "save": 0
+   },
+   {
+    "x": 34,
+    "d": 11,
+    "hold": 16,
+    "mode": "centre",
+    "goal": 0,
+    "save": 0.5
+   },
+   {
+    "x": 34,
+    "d": 11,
+    "hold": 16,
+    "mode": "far",
+    "goal": 1,
+    "save": 0
+   },
+   {
+    "x": 34,
+    "d": 11,
+    "hold": 16,
+    "mode": "farCurl",
+    "goal": 1,
+    "save": 0
+   },
+   {
+    "x": 34,
+    "d": 11,
+    "hold": 16,
+    "mode": "near",
+    "goal": 1,
+    "save": 0
+   },
+   {
+    "x": 34,
+    "d": 11,
+    "hold": 26,
+    "mode": "centre",
+    "goal": 0,
+    "save": 0.8
+   },
+   {
+    "x": 34,
+    "d": 11,
+    "hold": 26,
+    "mode": "far",
+    "goal": 1,
+    "save": 0
+   },
+   {
+    "x": 34,
+    "d": 11,
+    "hold": 26,
+    "mode": "farCurl",
+    "goal": 1,
+    "save": 0
+   },
+   {
+    "x": 34,
+    "d": 11,
+    "hold": 26,
+    "mode": "near",
+    "goal": 1,
+    "save": 0
+   },
+   {
+    "x": 34,
+    "d": 11,
+    "hold": 36,
+    "mode": "centre",
+    "goal": 0,
+    "save": 1
+   },
+   {
+    "x": 34,
+    "d": 11,
+    "hold": 36,
+    "mode": "far",
+    "goal": 1,
+    "save": 0
+   },
+   {
+    "x": 34,
+    "d": 11,
+    "hold": 36,
+    "mode": "farCurl",
+    "goal": 1,
+    "save": 0
+   },
+   {
+    "x": 34,
+    "d": 11,
+    "hold": 36,
+    "mode": "near",
+    "goal": 1,
+    "save": 0
+   },
+   {
+    "x": 22,
+    "d": 16,
+    "hold": 16,
+    "mode": "centre",
+    "goal": 1,
+    "save": 0
+   },
+   {
+    "x": 22,
+    "d": 16,
+    "hold": 16,
+    "mode": "far",
+    "goal": 1,
+    "save": 0
+   },
+   {
+    "x": 22,
+    "d": 16,
+    "hold": 16,
+    "mode": "farCurl",
+    "goal": 0,
+    "save": 1
+   },
+   {
+    "x": 22,
+    "d": 16,
+    "hold": 16,
+    "mode": "near",
+    "goal": 0.5,
+    "save": 0.5
+   },
+   {
+    "x": 22,
+    "d": 16,
+    "hold": 26,
+    "mode": "centre",
+    "goal": 0.6,
+    "save": 0.4
+   },
+   {
+    "x": 22,
+    "d": 16,
+    "hold": 26,
+    "mode": "far",
+    "goal": 0.6,
+    "save": 0.4
+   },
+   {
+    "x": 22,
+    "d": 16,
+    "hold": 26,
+    "mode": "farCurl",
+    "goal": 1,
+    "save": 0
+   },
+   {
+    "x": 22,
+    "d": 16,
+    "hold": 26,
+    "mode": "near",
+    "goal": 1,
+    "save": 0
+   },
+   {
+    "x": 22,
+    "d": 16,
+    "hold": 36,
+    "mode": "centre",
+    "goal": 0,
+    "save": 0.4
+   },
+   {
+    "x": 22,
+    "d": 16,
+    "hold": 36,
+    "mode": "far",
+    "goal": 0,
+    "save": 0.4
+   },
+   {
+    "x": 22,
+    "d": 16,
+    "hold": 36,
+    "mode": "farCurl",
+    "goal": 0,
+    "save": 0.4
+   },
+   {
+    "x": 22,
+    "d": 16,
+    "hold": 36,
+    "mode": "near",
+    "goal": 1,
+    "save": 0
+   },
+   {
+    "x": 28,
+    "d": 16,
+    "hold": 16,
+    "mode": "centre",
+    "goal": 0,
+    "save": 1
+   },
+   {
+    "x": 28,
+    "d": 16,
+    "hold": 16,
+    "mode": "far",
+    "goal": 0,
+    "save": 0
+   },
+   {
+    "x": 28,
+    "d": 16,
+    "hold": 16,
+    "mode": "farCurl",
+    "goal": 0,
+    "save": 0
+   },
+   {
+    "x": 28,
+    "d": 16,
+    "hold": 16,
+    "mode": "near",
+    "goal": 0.5,
+    "save": 0.5
+   },
+   {
+    "x": 28,
+    "d": 16,
+    "hold": 26,
+    "mode": "centre",
+    "goal": 0,
+    "save": 0.4
+   },
+   {
+    "x": 28,
+    "d": 16,
+    "hold": 26,
+    "mode": "far",
+    "goal": 0,
+    "save": 0
+   },
+   {
+    "x": 28,
+    "d": 16,
+    "hold": 26,
+    "mode": "farCurl",
+    "goal": 0,
+    "save": 0
+   },
+   {
+    "x": 28,
+    "d": 16,
+    "hold": 26,
+    "mode": "near",
+    "goal": 1,
+    "save": 0
+   },
+   {
+    "x": 28,
+    "d": 16,
+    "hold": 36,
+    "mode": "centre",
+    "goal": 0,
+    "save": 0.5
+   },
+   {
+    "x": 28,
+    "d": 16,
+    "hold": 36,
+    "mode": "far",
+    "goal": 0,
+    "save": 0
+   },
+   {
+    "x": 28,
+    "d": 16,
+    "hold": 36,
+    "mode": "farCurl",
+    "goal": 0,
+    "save": 0
+   },
+   {
+    "x": 28,
+    "d": 16,
+    "hold": 36,
+    "mode": "near",
+    "goal": 1,
+    "save": 0
+   },
+   {
+    "x": 34,
+    "d": 16,
+    "hold": 16,
+    "mode": "centre",
+    "goal": 0,
+    "save": 1
+   },
+   {
+    "x": 34,
+    "d": 16,
+    "hold": 16,
+    "mode": "far",
+    "goal": 0,
+    "save": 0.5
+   },
+   {
+    "x": 34,
+    "d": 16,
+    "hold": 16,
+    "mode": "farCurl",
+    "goal": 0.5,
+    "save": 0.5
+   },
+   {
+    "x": 34,
+    "d": 16,
+    "hold": 16,
+    "mode": "near",
+    "goal": 0,
+    "save": 0.5
+   },
+   {
+    "x": 34,
+    "d": 16,
+    "hold": 26,
+    "mode": "centre",
+    "goal": 0,
+    "save": 0.4
+   },
+   {
+    "x": 34,
+    "d": 16,
+    "hold": 26,
+    "mode": "far",
+    "goal": 1,
+    "save": 0
+   },
+   {
+    "x": 34,
+    "d": 16,
+    "hold": 26,
+    "mode": "farCurl",
+    "goal": 1,
+    "save": 0
+   },
+   {
+    "x": 34,
+    "d": 16,
+    "hold": 26,
+    "mode": "near",
+    "goal": 1,
+    "save": 0
+   },
+   {
+    "x": 34,
+    "d": 16,
+    "hold": 36,
+    "mode": "centre",
+    "goal": 0,
+    "save": 0.4
+   },
+   {
+    "x": 34,
+    "d": 16,
+    "hold": 36,
+    "mode": "far",
+    "goal": 1,
+    "save": 0
+   },
+   {
+    "x": 34,
+    "d": 16,
+    "hold": 36,
+    "mode": "farCurl",
+    "goal": 1,
+    "save": 0
+   },
+   {
+    "x": 34,
+    "d": 16,
+    "hold": 36,
+    "mode": "near",
+    "goal": 1,
+    "save": 0
+   },
+   {
+    "x": 22,
+    "d": 22,
+    "hold": 16,
+    "mode": "centre",
+    "goal": 1,
+    "save": 0
+   },
+   {
+    "x": 22,
+    "d": 22,
+    "hold": 16,
+    "mode": "far",
+    "goal": 0,
+    "save": 0
+   },
+   {
+    "x": 22,
+    "d": 22,
+    "hold": 16,
+    "mode": "farCurl",
+    "goal": 1,
+    "save": 0
+   },
+   {
+    "x": 22,
+    "d": 22,
+    "hold": 16,
+    "mode": "near",
+    "goal": 1,
+    "save": 0
+   },
+   {
+    "x": 22,
+    "d": 22,
+    "hold": 26,
+    "mode": "centre",
+    "goal": 0.4,
+    "save": 0.6
+   },
+   {
+    "x": 22,
+    "d": 22,
+    "hold": 26,
+    "mode": "far",
+    "goal": 0,
+    "save": 0
+   },
+   {
+    "x": 22,
+    "d": 22,
+    "hold": 26,
+    "mode": "farCurl",
+    "goal": 1,
+    "save": 0
+   },
+   {
+    "x": 22,
+    "d": 22,
+    "hold": 26,
+    "mode": "near",
+    "goal": 0.4,
+    "save": 0.6
+   },
+   {
+    "x": 22,
+    "d": 22,
+    "hold": 36,
+    "mode": "centre",
+    "goal": 0,
+    "save": 0.4
+   },
+   {
+    "x": 22,
+    "d": 22,
+    "hold": 36,
+    "mode": "far",
+    "goal": 0,
+    "save": 0
+   },
+   {
+    "x": 22,
+    "d": 22,
+    "hold": 36,
+    "mode": "farCurl",
+    "goal": 0,
+    "save": 0
+   },
+   {
+    "x": 22,
+    "d": 22,
+    "hold": 36,
+    "mode": "near",
+    "goal": 0,
+    "save": 0.4
+   },
+   {
+    "x": 28,
+    "d": 22,
+    "hold": 16,
+    "mode": "centre",
+    "goal": 0.4,
+    "save": 0.6
+   },
+   {
+    "x": 28,
+    "d": 22,
+    "hold": 16,
+    "mode": "far",
+    "goal": 0.4,
+    "save": 0.6
+   },
+   {
+    "x": 28,
+    "d": 22,
+    "hold": 16,
+    "mode": "farCurl",
+    "goal": 0,
+    "save": 0.5
+   },
+   {
+    "x": 28,
+    "d": 22,
+    "hold": 16,
+    "mode": "near",
+    "goal": 1,
+    "save": 0
+   },
+   {
+    "x": 28,
+    "d": 22,
+    "hold": 26,
+    "mode": "centre",
+    "goal": 1,
+    "save": 0
+   },
+   {
+    "x": 28,
+    "d": 22,
+    "hold": 26,
+    "mode": "far",
+    "goal": 1,
+    "save": 0
+   },
+   {
+    "x": 28,
+    "d": 22,
+    "hold": 26,
+    "mode": "farCurl",
+    "goal": 1,
+    "save": 0
+   },
+   {
+    "x": 28,
+    "d": 22,
+    "hold": 26,
+    "mode": "near",
+    "goal": 0.6,
+    "save": 0.4
+   },
+   {
+    "x": 28,
+    "d": 22,
+    "hold": 36,
+    "mode": "centre",
+    "goal": 0,
+    "save": 0.9
+   },
+   {
+    "x": 28,
+    "d": 22,
+    "hold": 36,
+    "mode": "far",
+    "goal": 0,
+    "save": 0.9
+   },
+   {
+    "x": 28,
+    "d": 22,
+    "hold": 36,
+    "mode": "farCurl",
+    "goal": 0.7,
+    "save": 0.3
+   },
+   {
+    "x": 28,
+    "d": 22,
+    "hold": 36,
+    "mode": "near",
+    "goal": 0.9,
+    "save": 0.1
+   },
+   {
+    "x": 34,
+    "d": 22,
+    "hold": 16,
+    "mode": "centre",
+    "goal": 0,
+    "save": 1
+   },
+   {
+    "x": 34,
+    "d": 22,
+    "hold": 16,
+    "mode": "far",
+    "goal": 1,
+    "save": 0
+   },
+   {
+    "x": 34,
+    "d": 22,
+    "hold": 16,
+    "mode": "farCurl",
+    "goal": 1,
+    "save": 0
+   },
+   {
+    "x": 34,
+    "d": 22,
+    "hold": 16,
+    "mode": "near",
+    "goal": 1,
+    "save": 0
+   },
+   {
+    "x": 34,
+    "d": 22,
+    "hold": 26,
+    "mode": "centre",
+    "goal": 0,
+    "save": 1
+   },
+   {
+    "x": 34,
+    "d": 22,
+    "hold": 26,
+    "mode": "far",
+    "goal": 0,
+    "save": 0
+   },
+   {
+    "x": 34,
+    "d": 22,
+    "hold": 26,
+    "mode": "farCurl",
+    "goal": 0,
+    "save": 0
+   },
+   {
+    "x": 34,
+    "d": 22,
+    "hold": 26,
+    "mode": "near",
+    "goal": 0,
+    "save": 0
+   },
+   {
+    "x": 34,
+    "d": 22,
+    "hold": 36,
+    "mode": "centre",
+    "goal": 0,
+    "save": 0.4
+   },
+   {
+    "x": 34,
+    "d": 22,
+    "hold": 36,
+    "mode": "far",
+    "goal": 0,
+    "save": 0
+   },
+   {
+    "x": 34,
+    "d": 22,
+    "hold": 36,
+    "mode": "farCurl",
+    "goal": 0,
+    "save": 0
+   },
+   {
+    "x": 34,
+    "d": 22,
+    "hold": 36,
+    "mode": "near",
+    "goal": 0,
+    "save": 0
+   },
+   {
+    "x": 22,
+    "d": 28,
+    "hold": 16,
+    "mode": "centre",
+    "goal": 0,
+    "save": 1
+   },
+   {
+    "x": 22,
+    "d": 28,
+    "hold": 16,
+    "mode": "far",
+    "goal": 0,
+    "save": 1
+   },
+   {
+    "x": 22,
+    "d": 28,
+    "hold": 16,
+    "mode": "farCurl",
+    "goal": 0.3,
+    "save": 0.5
+   },
+   {
+    "x": 22,
+    "d": 28,
+    "hold": 16,
+    "mode": "near",
+    "goal": 0,
+    "save": 1
+   },
+   {
+    "x": 22,
+    "d": 28,
+    "hold": 26,
+    "mode": "centre",
+    "goal": 0,
+    "save": 0.5
+   },
+   {
+    "x": 22,
+    "d": 28,
+    "hold": 26,
+    "mode": "far",
+    "goal": 0,
+    "save": 0.5
+   },
+   {
+    "x": 22,
+    "d": 28,
+    "hold": 26,
+    "mode": "farCurl",
+    "goal": 0.7,
+    "save": 0
+   },
+   {
+    "x": 22,
+    "d": 28,
+    "hold": 26,
+    "mode": "near",
+    "goal": 0,
+    "save": 0.5
+   },
+   {
+    "x": 22,
+    "d": 28,
+    "hold": 36,
+    "mode": "centre",
+    "goal": 0,
+    "save": 0.4
+   },
+   {
+    "x": 22,
+    "d": 28,
+    "hold": 36,
+    "mode": "far",
+    "goal": 0,
+    "save": 0.4
+   },
+   {
+    "x": 22,
+    "d": 28,
+    "hold": 36,
+    "mode": "farCurl",
+    "goal": 0.6,
+    "save": 0.4
+   },
+   {
+    "x": 22,
+    "d": 28,
+    "hold": 36,
+    "mode": "near",
+    "goal": 0,
+    "save": 0.4
+   },
+   {
+    "x": 28,
+    "d": 28,
+    "hold": 16,
+    "mode": "centre",
+    "goal": 0,
+    "save": 1
+   },
+   {
+    "x": 28,
+    "d": 28,
+    "hold": 16,
+    "mode": "far",
+    "goal": 0,
+    "save": 1
+   },
+   {
+    "x": 28,
+    "d": 28,
+    "hold": 16,
+    "mode": "farCurl",
+    "goal": 1,
+    "save": 0
+   },
+   {
+    "x": 28,
+    "d": 28,
+    "hold": 16,
+    "mode": "near",
+    "goal": 0,
+    "save": 0.6
+   },
+   {
+    "x": 28,
+    "d": 28,
+    "hold": 26,
+    "mode": "centre",
+    "goal": 1,
+    "save": 0
+   },
+   {
+    "x": 28,
+    "d": 28,
+    "hold": 26,
+    "mode": "far",
+    "goal": 1,
+    "save": 0
+   },
+   {
+    "x": 28,
+    "d": 28,
+    "hold": 26,
+    "mode": "farCurl",
+    "goal": 1,
+    "save": 0
+   },
+   {
+    "x": 28,
+    "d": 28,
+    "hold": 26,
+    "mode": "near",
+    "goal": 1,
+    "save": 0
+   },
+   {
+    "x": 28,
+    "d": 28,
+    "hold": 36,
+    "mode": "centre",
+    "goal": 0.4,
+    "save": 0.6
+   },
+   {
+    "x": 28,
+    "d": 28,
+    "hold": 36,
+    "mode": "far",
+    "goal": 0.4,
+    "save": 0.6
+   },
+   {
+    "x": 28,
+    "d": 28,
+    "hold": 36,
+    "mode": "farCurl",
+    "goal": 1,
+    "save": 0
+   },
+   {
+    "x": 28,
+    "d": 28,
+    "hold": 36,
+    "mode": "near",
+    "goal": 0,
+    "save": 0.4
+   },
+   {
+    "x": 34,
+    "d": 28,
+    "hold": 16,
+    "mode": "centre",
+    "goal": 0,
+    "save": 1
+   },
+   {
+    "x": 34,
+    "d": 28,
+    "hold": 16,
+    "mode": "far",
+    "goal": 0,
+    "save": 1
+   },
+   {
+    "x": 34,
+    "d": 28,
+    "hold": 16,
+    "mode": "farCurl",
+    "goal": 0,
+    "save": 0.6
+   },
+   {
+    "x": 34,
+    "d": 28,
+    "hold": 16,
+    "mode": "near",
+    "goal": 0,
+    "save": 1
+   },
+   {
+    "x": 34,
+    "d": 28,
+    "hold": 26,
+    "mode": "centre",
+    "goal": 0,
+    "save": 1
+   },
+   {
+    "x": 34,
+    "d": 28,
+    "hold": 26,
+    "mode": "far",
+    "goal": 0,
+    "save": 1
+   },
+   {
+    "x": 34,
+    "d": 28,
+    "hold": 26,
+    "mode": "farCurl",
+    "goal": 1,
+    "save": 0
+   },
+   {
+    "x": 34,
+    "d": 28,
+    "hold": 26,
+    "mode": "near",
+    "goal": 0,
+    "save": 1
+   },
+   {
+    "x": 34,
+    "d": 28,
+    "hold": 36,
+    "mode": "centre",
+    "goal": 0,
+    "save": 0.6
+   },
+   {
+    "x": 34,
+    "d": 28,
+    "hold": 36,
+    "mode": "far",
+    "goal": 0,
+    "save": 0.6
+   },
+   {
+    "x": 34,
+    "d": 28,
+    "hold": 36,
+    "mode": "farCurl",
+    "goal": 0.6,
+    "save": 0.4
+   },
+   {
+    "x": 34,
+    "d": 28,
+    "hold": 36,
+    "mode": "near",
+    "goal": 0,
+    "save": 0.6
+   }
+  ],
+  "byDist": {
+   "8": 0.32,
+   "11": 0.45,
+   "16": 0.44,
+   "22": 0.41,
+   "28": 0.28
+  },
+  "byMode": {
+   "centre": 0.19,
+   "far": 0.28,
+   "farCurl": 0.45,
+   "near": 0.6
+  },
+  "byHold": {
+   "16": 0.38,
+   "26": 0.47,
+   "36": 0.29
+  },
+  "cellsAlways": 52,
+  "cellsNever": 94,
+  "cells": 180,
+  "repeatExploit": {
+   "normal_x22_d8_h16_near": 1,
+   "hard_x22_d8_h16_near": 1,
+   "normal_x22_d8_h26_near": 1,
+   "hard_x22_d8_h26_near": 1,
+   "normal_x22_d8_h36_near": 1,
+   "hard_x22_d8_h36_near": 1,
+   "normal_x28_d8_h16_near": 1,
+   "hard_x28_d8_h16_near": 1
+  }
+ },
+ "tackles": {
+  "front": {
+   "n": 40,
+   "won": 26,
+   "foul": 14,
+   "miss": 0,
+   "cards": 1
+  },
+  "side": {
+   "n": 40,
+   "won": 6,
+   "foul": 34,
+   "miss": 0,
+   "cards": 10
+  },
+  "behind": {
+   "n": 40,
+   "won": 13,
+   "foul": 27,
+   "miss": 0,
+   "cards": 3
+  },
+  "diagFront": {
+   "n": 40,
+   "won": 8,
+   "foul": 32,
+   "miss": 0,
+   "cards": 9
+  }
+ },
+ "setpieces": {
+  "idle:throw:t0": {
+   "takerHuman": true,
+   "toPlay_ticks": 242,
+   "kick": "throwin",
+   "then": "play"
+  },
+  "idle:throw:t1": {
+   "takerHuman": false,
+   "toPlay_ticks": 56,
+   "kick": "throwin",
+   "then": "goalkick"
+  },
+  "idle:corner:t0": {
+   "takerHuman": true,
+   "toPlay_ticks": 242,
+   "kick": "cross",
+   "then": "play"
+  },
+  "idle:corner:t1": {
+   "takerHuman": false,
+   "toPlay_ticks": 56,
+   "kick": "cross",
+   "then": "play"
+  },
+  "idle:goalkick:t0": {
+   "takerHuman": true,
+   "toPlay_ticks": 242,
+   "kick": "pass",
+   "then": "goalkick"
+  },
+  "idle:goalkick:t1": {
+   "takerHuman": false,
+   "toPlay_ticks": 56,
+   "kick": "pass",
+   "then": "play"
+  },
+  "idle:freekick:t0": {
+   "takerHuman": true,
+   "toPlay_ticks": 242,
+   "kick": "pass",
+   "then": "play"
+  },
+  "idle:freekick:t1": {
+   "takerHuman": false,
+   "toPlay_ticks": 56,
+   "kick": "pass",
+   "then": "goal t1"
+  },
+  "idle:penalty:t0": {
+   "takerHuman": true,
+   "toPlay_ticks": 242,
+   "kick": "penalty",
+   "then": "play"
+  },
+  "idle:penalty:t1": {
+   "takerHuman": false,
+   "toPlay_ticks": 74,
+   "kick": "penalty",
+   "then": "goal t1"
+  },
+  "tap:throw:t0": {
+   "takerHuman": true,
+   "toPlay_ticks": 23,
+   "kick": "throwin",
+   "then": "play"
+  },
+  "tap:throw:t1": {
+   "takerHuman": false,
+   "toPlay_ticks": 56,
+   "kick": "throwin",
+   "then": "goalkick"
+  },
+  "tap:corner:t0": {
+   "takerHuman": true,
+   "toPlay_ticks": 23,
+   "kick": "cross",
+   "then": "play"
+  },
+  "tap:corner:t1": {
+   "takerHuman": false,
+   "toPlay_ticks": 56,
+   "kick": "cross",
+   "then": "play"
+  },
+  "tap:goalkick:t0": {
+   "takerHuman": true,
+   "toPlay_ticks": 23,
+   "kick": "pass",
+   "then": "goal t1"
+  },
+  "tap:goalkick:t1": {
+   "takerHuman": false,
+   "toPlay_ticks": 56,
+   "kick": "pass",
+   "then": "play"
+  },
+  "tap:freekick:t0": {
+   "takerHuman": true,
+   "toPlay_ticks": 23,
+   "kick": "pass",
+   "then": "play"
+  },
+  "tap:freekick:t1": {
+   "takerHuman": false,
+   "toPlay_ticks": 56,
+   "kick": "pass",
+   "then": "goal t1"
+  },
+  "tap:penalty:t0": {
+   "takerHuman": true,
+   "toPlay_ticks": 23,
+   "kick": "penalty",
+   "then": "play"
+  },
+  "tap:penalty:t1": {
+   "takerHuman": false,
+   "toPlay_ticks": 74,
+   "kick": "penalty",
+   "then": "goal t1"
+  },
+  "none:throw:t0": {
+   "takerHuman": false,
+   "toPlay_ticks": 56,
+   "kick": "throwin",
+   "then": "play"
+  },
+  "none:throw:t1": {
+   "takerHuman": false,
+   "toPlay_ticks": 56,
+   "kick": "throwin",
+   "then": "play"
+  },
+  "none:corner:t0": {
+   "takerHuman": false,
+   "toPlay_ticks": 56,
+   "kick": "cross",
+   "then": "play"
+  },
+  "none:corner:t1": {
+   "takerHuman": false,
+   "toPlay_ticks": 56,
+   "kick": "cross",
+   "then": "play"
+  },
+  "none:goalkick:t0": {
+   "takerHuman": false,
+   "toPlay_ticks": 56,
+   "kick": "pass",
+   "then": "play"
+  },
+  "none:goalkick:t1": {
+   "takerHuman": false,
+   "toPlay_ticks": 56,
+   "kick": "pass",
+   "then": "play"
+  },
+  "none:freekick:t0": {
+   "takerHuman": false,
+   "toPlay_ticks": 56,
+   "kick": "shot",
+   "then": "play"
+  },
+  "none:freekick:t1": {
+   "takerHuman": false,
+   "toPlay_ticks": 56,
+   "kick": "pass",
+   "then": "play"
+  },
+  "none:penalty:t0": {
+   "takerHuman": false,
+   "toPlay_ticks": 74,
+   "kick": "penalty",
+   "then": "goal t0"
+  },
+  "none:penalty:t1": {
+   "takerHuman": false,
+   "toPlay_ticks": 74,
+   "kick": "penalty",
+   "then": "goal t1"
+  },
+  "flow_goal_halftime_end": {
+   "phases": "kickoff(242) → play(190) → goal(151) → kickoff(48) → play(1008) → goal(151) → kickoff(241) → play(2) → halftime(121) → kickoff(48) → play(1200)",
+   "goalsSeen": 2,
+   "ended": true,
+   "maxKickoffTicks": 242
+  }
+ },
+ "matches": [
+  {
+   "lvl": "easy",
+   "seed": 1,
+   "home": "BRA",
+   "away": "SCO",
+   "mode": "bot",
+   "score": "1–1",
+   "ended": true,
+   "stillMax_s": 1.35,
+   "deadMax_s": 1.37,
+   "ticksWithPlayerOutside": 0,
+   "maxPlayersOutside": 0,
+   "foulsByCPU": 0,
+   "foulsByHumanTeam": 3,
+   "kicks": "41/155",
+   "shots": "10/3"
+  },
+  {
+   "lvl": "easy",
+   "seed": 2,
+   "home": "ENG",
+   "away": "FRA",
+   "mode": "bot",
+   "score": "1–0",
+   "ended": true,
+   "stillMax_s": 1.32,
+   "deadMax_s": 1.33,
+   "ticksWithPlayerOutside": 0,
+   "maxPlayersOutside": 0,
+   "foulsByCPU": 0,
+   "foulsByHumanTeam": 4,
+   "kicks": "41/170",
+   "shots": "7/1"
+  },
+  {
+   "lvl": "easy",
+   "seed": 3,
+   "home": "SCO",
+   "away": "BRA",
+   "mode": "bot",
+   "score": "1–1",
+   "ended": true,
+   "stillMax_s": 1.1,
+   "deadMax_s": 1.1,
+   "ticksWithPlayerOutside": 0,
+   "maxPlayersOutside": 0,
+   "foulsByCPU": 0,
+   "foulsByHumanTeam": 3,
+   "kicks": "47/148",
+   "shots": "6/2"
+  },
+  {
+   "lvl": "normal",
+   "seed": 1,
+   "home": "BRA",
+   "away": "SCO",
+   "mode": "bot",
+   "score": "1–1",
+   "ended": true,
+   "stillMax_s": 1.5,
+   "deadMax_s": 1.5,
+   "ticksWithPlayerOutside": 0,
+   "maxPlayersOutside": 0,
+   "foulsByCPU": 0,
+   "foulsByHumanTeam": 6,
+   "kicks": "56/151",
+   "shots": "8/2"
+  },
+  {
+   "lvl": "normal",
+   "seed": 2,
+   "home": "ENG",
+   "away": "FRA",
+   "mode": "bot",
+   "score": "0–6",
+   "ended": true,
+   "stillMax_s": 1.5,
+   "deadMax_s": 1.5,
+   "ticksWithPlayerOutside": 0,
+   "maxPlayersOutside": 0,
+   "foulsByCPU": 0,
+   "foulsByHumanTeam": 7,
+   "kicks": "53/127",
+   "shots": "6/16"
+  },
+  {
+   "lvl": "normal",
+   "seed": 3,
+   "home": "SCO",
+   "away": "BRA",
+   "mode": "bot",
+   "score": "0–0",
+   "ended": true,
+   "stillMax_s": 1.5,
+   "deadMax_s": 1.5,
+   "ticksWithPlayerOutside": 0,
+   "maxPlayersOutside": 0,
+   "foulsByCPU": 0,
+   "foulsByHumanTeam": 5,
+   "kicks": "42/147",
+   "shots": "5/2"
+  },
+  {
+   "lvl": "hard",
+   "seed": 1,
+   "home": "BRA",
+   "away": "SCO",
+   "mode": "bot",
+   "score": "1–1",
+   "ended": true,
+   "stillMax_s": 1.35,
+   "deadMax_s": 1.35,
+   "ticksWithPlayerOutside": 0,
+   "maxPlayersOutside": 0,
+   "foulsByCPU": 0,
+   "foulsByHumanTeam": 4,
+   "kicks": "28/176",
+   "shots": "7/1"
+  },
+  {
+   "lvl": "hard",
+   "seed": 2,
+   "home": "ENG",
+   "away": "FRA",
+   "mode": "bot",
+   "score": "1–8",
+   "ended": true,
+   "stillMax_s": 1.63,
+   "deadMax_s": 1.63,
+   "ticksWithPlayerOutside": 5,
+   "maxPlayersOutside": 1,
+   "foulsByCPU": 1,
+   "foulsByHumanTeam": 5,
+   "kicks": "59/115",
+   "shots": "2/20"
+  },
+  {
+   "lvl": "hard",
+   "seed": 3,
+   "home": "SCO",
+   "away": "BRA",
+   "mode": "bot",
+   "score": "0–0",
+   "ended": true,
+   "stillMax_s": 1.4,
+   "deadMax_s": 1.4,
+   "ticksWithPlayerOutside": 0,
+   "maxPlayersOutside": 0,
+   "foulsByCPU": 0,
+   "foulsByHumanTeam": 1,
+   "kicks": "38/173",
+   "shots": "3/1"
+  },
+  {
+   "lvl": "normal",
+   "seed": 5,
+   "home": "ENG",
+   "away": "FRA",
+   "mode": "idle",
+   "score": "0–5",
+   "ended": true,
+   "stillMax_s": 4.03,
+   "deadMax_s": 4.02,
+   "ticksWithPlayerOutside": 0,
+   "maxPlayersOutside": 0,
+   "foulsByCPU": 0,
+   "foulsByHumanTeam": 0,
+   "kicks": "22/81",
+   "shots": "0/16"
+  }
+ ],
+ "lopsided": [
+  {
+   "seed": 5,
+   "home": "NGA",
+   "away": "FRA",
+   "score": "5–0",
+   "half1": {
+    "shots": [
+     5,
+     0
+    ],
+    "goals": [
+     1,
+     0
+    ],
+    "yHist": [
+     19,
+     39,
+     40,
+     2,
+     0
+    ],
+    "poss": [
+     49,
+     51
+    ],
+    "gkHold": [
+     0,
+     0
+    ]
+   },
+   "half2": {
+    "shots": [
+     7,
+     0
+    ],
+    "goals": [
+     4,
+     0
+    ],
+    "yHist": [
+     0,
+     1,
+     20,
+     38,
+     41
+    ],
+    "poss": [
+     29,
+     71
+    ],
+    "gkHold": [
+     0,
+     0
+    ]
+   },
+   "team0AttacksH1": "top(y=0)"
+  },
+  {
+   "seed": 10,
+   "home": "ARG",
+   "away": "ITA",
+   "score": "3–0",
+   "half1": {
+    "shots": [
+     11,
+     0
+    ],
+    "goals": [
+     1,
+     0
+    ],
+    "yHist": [
+     53,
+     28,
+     18,
+     0,
+     0
+    ],
+    "poss": [
+     38,
+     62
+    ],
+    "gkHold": [
+     0,
+     0
+    ]
+   },
+   "half2": {
+    "shots": [
+     9,
+     0
+    ],
+    "goals": [
+     2,
+     0
+    ],
+    "yHist": [
+     0,
+     2,
+     13,
+     47,
+     39
+    ],
+    "poss": [
+     25,
+     75
+    ],
+    "gkHold": [
+     0,
+     73
+    ]
+   },
+   "team0AttacksH1": "top(y=0)"
+  },
+  {
+   "seed": 11,
+   "home": "MEX",
+   "away": "USA",
+   "score": "0–4",
+   "half1": {
+    "shots": [
+     0,
+     2
+    ],
+    "goals": [
+     0,
+     1
+    ],
+    "yHist": [
+     0,
+     2,
+     36,
+     48,
+     14
+    ],
+    "poss": [
+     67,
+     33
+    ],
+    "gkHold": [
+     0,
+     0
+    ]
+   },
+   "half2": {
+    "shots": [
+     0,
+     7
+    ],
+    "goals": [
+     0,
+     3
+    ],
+    "yHist": [
+     32,
+     41,
+     19,
+     8,
+     0
+    ],
+    "poss": [
+     63,
+     37
+    ],
+    "gkHold": [
+     0,
+     0
+    ]
+   },
+   "team0AttacksH1": "top(y=0)"
+  },
+  {
+   "seed": 19,
+   "home": "CRO",
+   "away": "POR",
+   "score": "0–2",
+   "half1": {
+    "shots": [
+     0,
+     14
+    ],
+    "goals": [
+     0,
+     0
+    ],
+    "yHist": [
+     0,
+     0,
+     17,
+     35,
+     47
+    ],
+    "poss": [
+     63,
+     37
+    ],
+    "gkHold": [
+     219,
+     0
+    ]
+   },
+   "half2": {
+    "shots": [
+     0,
+     2
+    ],
+    "goals": [
+     0,
+     2
+    ],
+    "yHist": [
+     21,
+     34,
+     22,
+     13,
+     10
+    ],
+    "poss": [
+     59,
+     41
+    ],
+    "gkHold": [
+     0,
+     0
+    ]
+   },
+   "team0AttacksH1": "top(y=0)"
+  },
+  {
+   "seed": 1,
+   "home": "BRA",
+   "away": "ENG",
+   "score": "3–3",
+   "half1": {
+    "shots": [
+     11,
+     0
+    ],
+    "goals": [
+     2,
+     0
+    ],
+    "yHist": [
+     34,
+     45,
+     16,
+     5,
+     0
+    ],
+    "poss": [
+     43,
+     57
+    ],
+    "gkHold": [
+     0,
+     0
+    ]
+   },
+   "half2": {
+    "shots": [
+     2,
+     9
+    ],
+    "goals": [
+     1,
+     3
+    ],
+    "yHist": [
+     28,
+     19,
+     35,
+     13,
+     5
+    ],
+    "poss": [
+     51,
+     49
+    ],
+    "gkHold": [
+     72,
+     0
+    ]
+   },
+   "team0AttacksH1": "top(y=0)"
+  }
+ ],
+ "extra": {
+  "straightRunKeep_easy": {
+   "medianTicks": 191,
+   "p90Ticks": 299,
+   "keptAll600": 0
+  },
+  "straightRunKeep_normal": {
+   "medianTicks": 86,
+   "p90Ticks": 86,
+   "keptAll600": 0
+  },
+  "straightRunKeep_hard": {
+   "medianTicks": 130,
+   "p90Ticks": 135,
+   "keptAll600": 0
+  },
+  "penalty_cpu": 0.65,
+  "penalty_humanCentre": 0,
+  "penalty_humanCorner": 1,
+  "aiOutOfPlay": {
+   "openPlayTicks": 103735,
+   "ticksWithPlayerOver1mOutside": 6,
+   "maxPlayers": 1,
+   "worst_m": 1.51
+  }
+ }
+}

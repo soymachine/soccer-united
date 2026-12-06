@@ -1,0 +1,129 @@
+// teams.js — team data (data/teams.json) and formations (data/formations.json)
+// for the sim and the menus (SYNTHESIS §3.4, §4.2).
+//
+// The sim reads formations through the tuning object: attachFormations(T, json)
+// stores the table in T.formations (the sim falls back to a built-in 4-4-2).
+// Formation slot frame (formations.json _doc): a team defending the BOTTOM
+// goal; x across (0..68, +x = the team's right), d = metres from its own goal
+// line. toWorld() maps a slot to world metres for either end.
+//
+// Kit clash: if the two home shirts are closer than OKLab ΔE 0.12 the away
+// team wears its away kit (SYNTHESIS §2.6/§4.2). Presentation-side helpers;
+// nothing here runs per tick except homeOf/toWorld (allocation-free).
+
+import { deltaE, hexToRgb } from '../engine/math/oklab.js';
+import { CX, CY, LENGTH, WIDTH, CENTRE_CIRCLE_R, defendedEnd } from './pitch.js';
+import { TEAM_SIZE, ROLES } from './state.js';
+
+/** Built-in fallback (same numbers as data/formations.json "4-4-2"). */
+export const DEFAULT_FORMATIONS = Object.freeze({
+  '4-4-2': { slots: [
+    { tag: 'GK', role: 'GK', x: 34, d: 2 },
+    { tag: 'RB', role: 'DF', x: 56, d: 20 }, { tag: 'CB', role: 'DF', x: 41, d: 15 },
+    { tag: 'CB', role: 'DF', x: 27, d: 15 }, { tag: 'LB', role: 'DF', x: 12, d: 20 },
+    { tag: 'RM', role: 'MF', x: 58, d: 38 }, { tag: 'CM', role: 'MF', x: 41, d: 33 },
+    { tag: 'CM', role: 'MF', x: 27, d: 33 }, { tag: 'LM', role: 'MF', x: 10, d: 38 },
+    { tag: 'ST', role: 'FW', x: 40, d: 50 }, { tag: 'ST', role: 'FW', x: 28, d: 50 },
+  ] },
+});
+export const KIT_CLASH_DE = 0.12;
+
+/** Validate and store a parsed data/formations.json in T (T.formations). Returns T. */
+export function attachFormations(T, json) {
+  const f = json?.formations ?? json;
+  for (const [name, F] of Object.entries(f)) {
+    if (!Array.isArray(F.slots) || F.slots.length !== TEAM_SIZE) throw new Error(`formations: ${name} needs ${TEAM_SIZE} slots`);
+    if (F.slots[0].role !== 'GK') throw new Error(`formations: ${name} slot 0 must be the GK`);
+    for (const s of F.slots) {
+      if (!ROLES.includes(s.role)) throw new Error(`formations: ${name} bad role ${s.role}`);
+      if (!(s.x >= 0 && s.x <= WIDTH && s.d >= 0 && s.d <= CY)) throw new Error(`formations: ${name} slot ${s.tag} outside the own half`);
+    }
+  }
+  T.formations = f;
+  return T;
+}
+
+/** Load data/formations.json with a reader (fetch-based in the browser, fs in Node). */
+export async function loadFormations(readJson, path = 'data/formations.json') { return readJson(path); }
+
+/** Formation table entry by name (falls back to the default 4-4-2). */
+export function formationOf(T, name) {
+  const F = T?.formations ?? DEFAULT_FORMATIONS;
+  return F[name] ?? F['4-4-2'] ?? DEFAULT_FORMATIONS['4-4-2'];
+}
+
+/**
+ * Slot (x, d) → world metres for a team in a half. Writes out[0..1] (array
+ * or typed array at offset o). Allocation-free.
+ */
+export function toWorld(team, half, x, d, out, o = 0) {
+  if (defendedEnd(team, half) === 1) { out[o] = x; out[o + 1] = LENGTH - d; }
+  else { out[o] = WIDTH - x; out[o + 1] = d; }
+  return out;
+}
+
+/** Home position (world metres, ball on the centre spot) of player index i. */
+export function homeOf(T, state, i, out, o = 0) {
+  const p = state.players[i];
+  const slot = formationOf(T, state.form?.[p.team]).slots[i % TEAM_SIZE];
+  return toWorld(p.team, state.half, slot.x, slot.d, out, o);
+}
+
+/**
+ * Kick-off layout for a formation: [[x, d] × 11] in the slot frame, clamped to
+ * the own half (d ≤ 54) and with everyone outside the centre circle (+0.5 m);
+ * state.placeForKickoff then puts the kicking team's taker on the ball.
+ */
+export function kickoffSlots(T, name) {
+  const R = CENTRE_CIRCLE_R + 0.5, half = CY;
+  return formationOf(T, name).slots.map((s) => {
+    let x = s.x, d = Math.min(s.d, half - 1);
+    const dx = x - CX, dd = d - half, l = Math.sqrt(dx * dx + dd * dd);
+    if (l < R) {
+      if (l < 1e-6) { d = half - R; }
+      else { x = CX + (dx / l) * R; d = half + (dd / l) * R; }
+    }
+    return [x, d];
+  });
+}
+
+/** Both teams' kick-off layouts for a state (by state.form). */
+export function kickoffLayouts(T, state) {
+  return [kickoffSlots(T, state.form?.[0]), kickoffSlots(T, state.form?.[1])];
+}
+
+/** Find a team in teams.json by code (case-insensitive) or index. */
+export function findTeam(teamsJson, codeOrIndex) {
+  const list = teamsJson?.teams ?? [];
+  if (typeof codeOrIndex === 'number') return list[codeOrIndex] ?? null;
+  const c = String(codeOrIndex || '').toUpperCase();
+  return list.find((t) => t.code === c) ?? null;
+}
+
+/** Kit choice: home vs away, switching the away side's kit on a shirt clash. */
+export function pickKits(teamA, teamB) {
+  const shirt = (t, k) => hexToRgb((t?.kits?.[k]?.q12?.shirt) ?? t?.kits?.[k]?.shirt ?? '#F0F0F0');
+  const clash = deltaE(shirt(teamA, 'home'), shirt(teamB, 'home'));
+  return { kits: ['home', clash < KIT_CLASH_DE && teamB?.kits?.away ? 'away' : 'home'], deltaE: clash };
+}
+
+/**
+ * Setup object for state.createMatch from teams.json codes.
+ * @param {object} teamsJson parsed data/teams.json
+ * @param {object} o { home, away, seed, halfLength_s, humans, kickoffTeam, formations }
+ */
+export function matchSetup(teamsJson, o = {}) {
+  const a = findTeam(teamsJson, o.home ?? 0) ?? findTeam(teamsJson, 0);
+  let b = findTeam(teamsJson, o.away ?? 1) ?? findTeam(teamsJson, 1);
+  if (a && b && a === b) b = findTeam(teamsJson, (teamsJson.teams.indexOf(a) + 1) % teamsJson.teams.length);
+  const k = pickKits(a, b);
+  return {
+    seed: o.seed ?? 1,
+    teams: [a, b],
+    kits: k.kits,
+    formations: o.formations ?? [a?.formation ?? '4-4-2', b?.formation ?? '4-4-2'],
+    halfLength_s: o.halfLength_s,
+    humans: o.humans ?? [{ team: 0 }, null],
+    kickoffTeam: o.kickoffTeam ?? 0,
+  };
+}

@@ -21,6 +21,11 @@
 // `inputs` go to scene.setInputs(p) when the scene has it (match scenes, S6);
 // otherwise they are reported as ignored.
 //
+// Overlay: scenes that draw on a 2D overlay canvas of the frame size (the
+// match scene's player debug markers + score line, until a character view
+// hook draws players into the GL frame) are composited over the low-res frame
+// (exact pixels, deterministic). --overlay 0 captures the GL frame only.
+//
 // Output (default docs/tracking/rounds/scratch/shots/): <name>_t<tick>.png
 // (exact low-res) and <name>_t<tick>_x<scale>.png, plus shots.json (hashes,
 // warnings). --video pipes raw frames to ffmpeg (nearest upscale) and writes
@@ -33,6 +38,33 @@ import { ROOT, FRAME_W, FRAME_H, parseArgs, ensureDir, rel, startServer, launchB
 import { encodePNG, upscale } from './lib/png.mjs';
 
 const sha = (b) => crypto.createHash('sha1').update(b).digest('hex').slice(0, 12);
+
+/**
+ * readLowRes + the scene's 2D overlay canvas (window.__SU.match.overlay, same
+ * FRAME_W×FRAME_H size) alpha-composited on top (B2-fix-game: match-scene
+ * players were invisible in captures). Without an overlay: readLowRes as is.
+ */
+async function readFrame(page, overlay) {
+  const px = await readLowRes(page);
+  if (!overlay) return px;
+  const b64 = await page.evaluate(([w, h]) => {
+    const ov = (window.__su || window.__SU)?.match?.overlay;
+    if (!ov || ov.width !== w || ov.height !== h) return null;
+    const d = ov.getContext('2d').getImageData(0, 0, w, h).data;
+    let s = '';
+    for (let i = 0; i < d.length; i += 0x8000) s += String.fromCharCode.apply(null, d.subarray(i, i + 0x8000));
+    return btoa(s);
+  }, [FRAME_W, FRAME_H]);
+  if (b64 === null) return px;
+  const ov = new Uint8Array(Buffer.from(b64, 'base64'));
+  for (let i = 0; i < px.length; i += 4) {
+    const a = ov[i + 3];
+    if (a === 0) continue;
+    for (let c = 0; c < 3; c++) px[i + c] = Math.round((ov[i + c] * a + px[i + c] * (255 - a)) / 255);
+    px[i + 3] = 255;
+  }
+  return px;
+}
 
 /** Collect repeated --param k=v (parseArgs keeps the last; read argv directly). */
 function collectParams(argv) {
@@ -68,7 +100,7 @@ export async function shoot(o) {
       for (const t of [...ticks].sort((a, b) => a - b)) {
         const st = await stepTo(page, t, o.tape);
         for (const w of st.warnings) if (!report.warnings.includes(w)) report.warnings.push(w);
-        frames.push({ tick: st.tick, px: await readLowRes(page) });
+        frames.push({ tick: st.tick, px: await readFrame(page, o.overlay) });
       }
       return frames;
     };
@@ -113,7 +145,7 @@ export async function shoot(o) {
       for (let t = v.from; t <= v.to; t += v.every) {
         const st = await stepTo(a.page, t, o.tape);
         for (const w of st.warnings) if (!report.warnings.includes(w)) report.warnings.push(w);
-        const px = await readLowRes(a.page);
+        const px = await readFrame(a.page, o.overlay);
         if (!ff.stdin.write(Buffer.from(px.buffer, px.byteOffset, px.byteLength))) await new Promise((r) => ff.stdin.once('drain', r));
         n++;
       }
@@ -144,7 +176,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     ticks: a.ticks ? String(a.ticks).split(',').map(Number).filter(Number.isFinite) : (a.video ? [] : [0]),
     tape: tapePath ? JSON.parse(fs.readFileSync(tapePath, 'utf8')) : null, tapePath: tapePath && rel(tapePath),
     scale: Number(a.scale || 3), outDir: a.out || `docs/tracking/rounds/${a.round || 'scratch'}/shots`, name: a.name,
-    check: !!a.check, gpu: !!a.gpu,
+    check: !!a.check, gpu: !!a.gpu, overlay: a.overlay === undefined ? true : !['0', 'false', 'no'].includes(String(a.overlay)),
     video: a.video ? { from: Number(a.from ?? 0), to: Number(a.to ?? 180), every: Number(a.every ?? 1), fps: Number(a.fps ?? 60), format: a.format || 'mp4' } : null,
   };
   try {

@@ -398,7 +398,7 @@ test('separation: overlapping movers spread, never closer than one radius', () =
 // ---------------------------------------------------------------------------
 // Determinism and budget
 // ---------------------------------------------------------------------------
-const GOLDEN = { final: 4179011015 };   // re-recorded B1-fix-phys (D-S5-4: trapezoid flight, D-S5-5: separation)
+const GOLDEN = { final: 2398105908 };   // re-recorded B2/S6a-sim (D-ORC-4 110 m pitch + kick-off layout from the [x, d] slot frame, D-S6-2); before: 4179011015 (B1-fix-phys)
 test('determinism: scenario tape is repeatable and matches the golden hash', (t) => {
   const a = runPhysicsScenario(RAW), b = runPhysicsScenario(RAW);
   assert.deepEqual(a.tape, b.tape);

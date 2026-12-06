@@ -1,0 +1,23 @@
+{
+ "tool": "shot.mjs",
+ "scene": "match",
+ "seed": "3",
+ "params": {
+  "home": "ENG",
+  "away": "FRA"
+ },
+ "tape": "../../../tmp/claude-0/s/576036631552/scratchpad/tape.json",
+ "shots": [],
+ "video": {
+  "file": "docs/tracking/rounds/scratch/fun-play/kbd.gif",
+  "frames": 151,
+  "fps": 30,
+  "ticks": [
+   30,
+   330,
+   2
+  ]
+ },
+ "warnings": [],
+ "deterministic": null
+}

@@ -1,0 +1,361 @@
+{
+ "tool": "perf.mjs",
+ "time": "2026-12-06T19:52:32.408Z",
+ "seed": 1,
+ "seconds": 30,
+ "scene": "match",
+ "fallback": null,
+ "warnings": [
+  "software renderer (SwiftShader): frame rate and GPU time are not representative of real hardware"
+ ],
+ "prepare": {
+  "ok": true,
+  "figures": 22,
+  "clips": 18
+ },
+ "probe": {
+  "hasMem": true,
+  "hasStep": true,
+  "hasRender": true,
+  "pan": false,
+  "crossOriginIsolated": true,
+  "timerResolutionMs": 0.005
+ },
+ "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+ "software": true,
+ "gpuTimer": false,
+ "passes": [
+  "shadow",
+  "pitch",
+  "props",
+  "ball",
+  "characters",
+  "resolve",
+  "present"
+ ],
+ "layout": {
+  "cw": 1280,
+  "ch": 720,
+  "scale": 2
+ },
+ "after": {
+  "passDraws": {
+   "shadow": 1,
+   "pitch": 1,
+   "props": 1,
+   "ball": 1,
+   "characters": 1,
+   "resolve": 1,
+   "present": 1
+  },
+  "charDraws": 1,
+  "totalDraws": 7,
+  "characters": 22,
+  "charPassCount": 22,
+  "cpuMs": {
+   "hookMedian": 0.055,
+   "hookP95": 0.085,
+   "frameMedian": 0.04,
+   "frameP95": 0.08,
+   "prepTotalP95": 0.155
+  },
+  "allocRenderOnly": {
+   "median": 25621.3,
+   "windows": [
+    25622,
+    25621.3,
+    25621.3,
+    25621.3,
+    25621.3,
+    25621.3,
+    25621.3
+   ],
+   "rejected": 0
+  },
+  "allocAnimOnly": {
+   "median": 49,
+   "windows": [
+    49,
+    49,
+    49,
+    49,
+    49,
+    49,
+    49
+   ],
+   "rejected": 0
+  },
+  "allocFrameOnly": {
+   "median": 25444.3,
+   "windows": [
+    25444.3,
+    25444.3,
+    25444.3,
+    25444.3,
+    25444.3,
+    25444.3,
+    25444.3
+   ],
+   "rejected": 0
+  },
+  "allocSimStep": {
+   "median": 9360.2,
+   "windows": [
+    9966.6,
+    9762.5,
+    9659.9,
+    9360.2,
+    8905.1,
+    8428.9,
+    9228.5
+   ],
+   "rejected": 3
+  },
+  "allocSceneRender": {
+   "median": 25581.6,
+   "windows": [
+    25788.5,
+    25581.6,
+    25581.6,
+    25581.6,
+    25581.6,
+    25581.6,
+    25581.6
+   ],
+   "rejected": 0
+  },
+  "allocPerPass": {
+   "shadow": 19172.3,
+   "pitch": 16,
+   "props": 56,
+   "ball": 88,
+   "characters": 5864.1,
+   "resolve": 16,
+   "present": 16
+  },
+  "allocFrameNoPasses": 16,
+  "allocAnimUpdateOnly": {
+   "median": 16,
+   "windows": [
+    16,
+    16,
+    16,
+    16,
+    16,
+    16,
+    16
+   ],
+   "rejected": 0
+  },
+  "allocPoseOnly": {
+   "median": 16,
+   "windows": [
+    16,
+    16,
+    16,
+    16,
+    16,
+    16,
+    16
+   ],
+   "rejected": 0
+  },
+  "allocResolveFaceOnly": {
+   "median": 544,
+   "windows": [
+    544,
+    544,
+    544,
+    544,
+    544,
+    544,
+    544
+   ],
+   "rejected": 0
+  },
+  "allocNoise": {
+   "median": 16,
+   "windows": [
+    16,
+    16,
+    16,
+    16,
+    16,
+    16,
+    16
+   ],
+   "rejected": 0
+  },
+  "acc": 911490,
+  "ctxLoss": {
+   "ok": true,
+   "before": {
+    "res": 21,
+    "hash": 3686543717,
+    "hash2": 3686543717
+   },
+   "cycles": [
+    {
+     "lost": true,
+     "restored": true,
+     "failed": false,
+     "restoreErrors": [],
+     "resourceCount": 21,
+     "lostFramesDelta": 1,
+     "glError": 0,
+     "hash": 3686543717,
+     "restoreCount": 1
+    },
+    {
+     "lost": true,
+     "restored": true,
+     "failed": false,
+     "restoreErrors": [],
+     "resourceCount": 21,
+     "lostFramesDelta": 1,
+     "glError": 0,
+     "hash": 3686543717,
+     "restoreCount": 2
+    },
+    {
+     "lost": true,
+     "restored": true,
+     "failed": false,
+     "restoreErrors": [],
+     "resourceCount": 21,
+     "lostFramesDelta": 1,
+     "glError": 0,
+     "hash": 3686543717,
+     "restoreCount": 3
+    }
+   ],
+   "sameImage": true,
+   "noLeak": true
+  }
+ },
+ "console": [],
+ "frames": 1797,
+ "wallSeconds": 30.07,
+ "fps": 59.8,
+ "stats": {
+  "frameMs": {
+   "mean": 16.7031,
+   "p50": 16.665,
+   "p95": 16.895,
+   "p99": 19.235,
+   "max": 68.57,
+   "n": 1796
+  },
+  "simMsPerFrame": {
+   "mean": 0.1649,
+   "p50": 0.145,
+   "p95": 0.235,
+   "p99": 0.38,
+   "max": 11.86,
+   "n": 1797
+  },
+  "simMsPerStep": 0.1645,
+  "stepsPerFrame": {
+   "mean": 1.0022,
+   "p50": 1,
+   "p95": 1,
+   "p99": 1,
+   "max": 4,
+   "n": 1797
+  },
+  "renderPrepMs": {
+   "mean": 0.2306,
+   "p50": 0.21,
+   "p95": 0.325,
+   "p99": 0.46,
+   "max": 4.21,
+   "n": 1797
+  },
+  "gpuMs": null,
+  "gpuMsPerPass": null,
+  "drawCalls": {
+   "mean": 7,
+   "p50": 7,
+   "p95": 7,
+   "p99": 7,
+   "max": 7,
+   "n": 1797
+  },
+  "longTasks": 2,
+  "longTaskMs": 369,
+  "jsHeapStartMB": 7.14,
+  "jsHeapEndMB": 9.74,
+  "jsHeapDeltaMB": 2.59,
+  "allocBytesPerFrame": 33879.1,
+  "allocSync": {
+   "frames": 60,
+   "windowsN": 7,
+   "bytesPerFrame": 33879.1,
+   "windows": [
+    34238.6,
+    34210.5,
+    34384.8,
+    33879.1,
+    33791.1,
+    33121.7,
+    33364.9
+   ],
+   "rejectedWindows": 1,
+   "noiseFloor": 16,
+   "noiseWindows": [
+    19,
+    16,
+    16,
+    16,
+    16,
+    16,
+    16
+   ],
+   "timingOff": true,
+   "acc": 911490
+  },
+  "allocBytesPerFrameRealtime": 49745,
+  "gcCount": 60,
+  "droppedFrames": 3
+ },
+ "budgets": {
+  "drawCalls": {
+   "limit": 20,
+   "value": 7,
+   "pass": true
+  },
+  "simMs": {
+   "limit": 1.5,
+   "value": 0.235,
+   "stat": "p95 per frame",
+   "pass": true
+  },
+  "renderPrepMs": {
+   "limit": 1,
+   "value": 0.325,
+   "stat": "p95",
+   "pass": true
+  },
+  "gpuMs": {
+   "limit": 2,
+   "value": null,
+   "stat": "p95 sum of passes",
+   "pass": null,
+   "note": "no EXT_disjoint_timer_query (headless/software)",
+   "status": "unmeasured"
+  },
+  "allocs": {
+   "limit": 0,
+   "value": 33879.1,
+   "unit": "bytes/frame (sync probe: median of 7 GC-free windows of gc() + 60 × step+render)",
+   "noiseFloor": 16,
+   "slack": 8,
+   "pass": false
+  }
+ },
+ "unmeasured": [
+  "gpuMs"
+ ],
+ "verdict": "fail",
+ "pass": false
+}

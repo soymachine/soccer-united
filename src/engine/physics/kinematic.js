@@ -25,7 +25,7 @@
 // Mover objects are sim players: { x, y, vx, vy, face, sentOff? }. Angles use
 // the sim convention atan2(dy, dx). Deterministic: dmath only, no allocation.
 
-import { atan2To, sincosAt, wrapAngle, DEG } from '../math/dmath.js';
+import { atan2To, sincosAt, DEG, PI, TAU } from '../math/dmath.js';
 
 const sqrt = Math.sqrt;
 // Scratch for dmath results: [0] sin, [1] cos, [2] desired heading. A typed
@@ -54,6 +54,7 @@ export function makeMoverParams(T, speedAttr = 5, withBall = false, extraMul = 1
   out.reverseTurn = pl.reverseTurn_deg * DEG;
   out.reverseSpeedMul = pl.reverseSpeedMul;
   out.snapSpeed = 1.0;                              // m/s: below this the facing snaps (no turn limit)
+  if (out.dt === undefined) out.dt = 1 / 60;        // stepMoverV time step (set by the caller)
   return out;
 }
 
@@ -62,7 +63,7 @@ export function makeSeparationParams(T, out = {}) {
   const pl = T.gameplay.player;
   out.radius = pl.bodyRadius_m;
   out.push = pl.separationPush_mps2;
-  out.minDistFrac = 0.8;                            // hard floor: centres ≥ 0.8 × (2·radius) apart (D-S5-5)
+  out.minDistFrac = pl.separationMinDistFrac ?? 0.8; // hard floor: centres ≥ 0.8 × (2·radius) apart (D-S5-5; tuning since B2)
   out.iterations = 3;                               // hard-floor relaxation passes (crowds)
   return out;
 }
@@ -72,6 +73,25 @@ export function makeSeparationParams(T, out = {}) {
  * (magnitude clamped to P.topSpeed). Integrates position. Returns MOVER bits.
  */
 export function stepMover(p, dvx, dvy, P, dt) {
+  _dv[0] = dvx; _dv[1] = dvy;
+  const keep = P.dt;
+  P.dt = dt;
+  const f = moverCore(p, _dv, 0, _dv, 1, P);
+  P.dt = keep;
+  return f;
+}
+const _dv = new Float64Array(2);
+
+/**
+ * stepMover for hot loops: the desired velocity is read from typed arrays
+ * (vx[i], vy[i]) and dt from P.dt, so no double crosses a call boundary
+ * (V8 boxes double arguments of non-inlined calls: ~1 KB/tick for 22
+ * players). Same behaviour as stepMover. P.dt must be set.
+ */
+export function stepMoverV(p, vx, vy, i, P) { return moverCore(p, vx, i, vy, i, P); }
+
+function moverCore(p, ax, ia, ay, iy, P) {
+  const dvx = ax[ia], dvy = ay[iy], dt = P.dt;
   let flags = 0;
   let ds = sqrt(dvx * dvx + dvy * dvy);
   let speed = sqrt(p.vx * p.vx + p.vy * p.vy);
@@ -82,7 +102,8 @@ export function stepMover(p, dvx, dvy, P, dt) {
     if (speed < P.snapSpeed) {
       p.face = want;
     } else {
-      const d = wrapAngle(want - p.face);
+      let d = want - p.face;                        // wrapAngle inlined (no boxed return)
+      if (!(d > -PI && d <= PI)) { d -= TAU * Math.floor((d + PI) / TAU); if (d <= -PI) d += TAU; }
       const ad = d < 0 ? -d : d;
       if (ad > P.reverseTurn) {
         p.face = want;
@@ -90,7 +111,12 @@ export function stepMover(p, dvx, dvy, P, dt) {
         flags |= MOVER.REVERSED;
       } else {
         const maxStep = P.turnRate * dt;
-        p.face = ad <= maxStep ? want : wrapAngle(p.face + (d > 0 ? maxStep : -maxStep));
+        if (ad <= maxStep) p.face = want;
+        else {
+          let f = p.face + (d > 0 ? maxStep : -maxStep);
+          if (!(f > -PI && f <= PI)) { f -= TAU * Math.floor((f + PI) / TAU); if (f <= -PI) f += TAU; }
+          p.face = f;
+        }
       }
     }
     // speed toward the desired speed under accel/decel limits

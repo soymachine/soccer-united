@@ -1,8 +1,10 @@
 // renderer.js — the frame pass graph (SYNTHESIS §4.4 [LOCK order]):
 //
-//   P0  shadow      → mask     R8 322×258 (MAX blend)          [S3 adds the pass; cleared to 0 here]
+//   P0  shadow      → mask     RGBA8 322×258, one channel per light (R = sun), MAX blend
+//                                                               [S3 passes/shadow.js; cleared to 0 here]
 //   P1a pitch       → gbuf     RGBA8UI (ramp, level, objId, flags) + depth24 texture
-//   P1b props       → gbuf                                      [S3]
+//   P1b props       → gbuf     goals + corner flags              [S3 passes/props.js]
+//       ball        → gbuf     ball impostor                     [S3 passes/ball.js]
 //   P1c characters  → gbuf                                      [S2]
 //   P1d particles   → gbuf                                      [optional]
 //   P2  resolve     → resolve  RGBA8 322×258, 100% palette colours
@@ -34,6 +36,10 @@ import { createGpuTimer } from '../gl/timer.js';
 import { createPalette, RAMP_LEVELS } from './palette.js';
 import { matrix } from './projection.js';
 import { createPitchPass } from './passes/pitch.js';
+import { createShadowPass } from './passes/shadow.js';
+import { createPropsPass } from './passes/props.js';
+import { createBallPass } from './passes/ball.js';
+import { createCharactersPass } from './passes/characters.js';
 import { createResolvePass } from './passes/resolve.js';
 import { createPresentPass } from './passes/present.js';
 
@@ -47,14 +53,14 @@ export const PASS_TARGETS = {
  * @param {{ glc:object, T:object, layout:object }} o
  *   glc: gl/context.js context; T: tuning (T.render); layout: live present layout from main.js
  */
-export function createRenderer({ glc, T, layout, timing = false }) {
+export function createRenderer({ glc, T, layout, timing = false, props = true }) {
   const gl = glc.gl;
   const R = T.render;
   const FW = R.frame.width_px, FH = R.frame.height_px, M = R.frame.margin_px;
   const TW = FW + 2 * M, TH = FH + 2 * M;
 
   const targets = {
-    mask: createTarget(glc, { name: 'mask', w: TW, h: TH, color: 'r8' }),
+    mask: createTarget(glc, { name: 'mask', w: TW, h: TH, color: 'rgba8' }),   // RGBA: per-light shadow channels (§2.5)
     gbuf: createTarget(glc, { name: 'gbuf', w: TW, h: TH, color: 'rgba8ui', depth: 'texture' }),
     resolve: createTarget(glc, { name: 'resolve', w: TW, h: TH, color: 'rgba8' }),
   };
@@ -64,14 +70,27 @@ export function createRenderer({ glc, T, layout, timing = false }) {
   const rampTex = createDataTexture(glc, { name: 'ramps', w: RAMP_LEVELS, h: palette.rampCount, format: 'rgba8', data: palette.rampTexels() });
   rampVersion = palette.version;
 
+  /** Re-upload the ramp table when the palette changed (integer compare when not). */
+  function syncRamps() {
+    if (palette.version === rampVersion) return;
+    rampTex.update(palette.rampTexels(), RAMP_LEVELS, palette.rampCount);
+    rampVersion = palette.version;
+  }
+
   const vao = createEmptyVAO(glc);
   const timer = createGpuTimer(glc, { enabled: timing });
   let timeCpu = !!timing;
   const proj = new Float32Array(16);
   const projOpts = { w: TW, h: TH, margin: M };
 
+  // S3 passes (shadow P0, props P1b, ball) are part of the default graph; they
+  // draw nothing unless the RenderView has goals / flags / ball / casters.
   const passes = [
+    ...(props ? [createShadowPass(glc, { T, margin: M })] : []),   // P0 (S3): shadow mask, before the pitch reads it
     createPitchPass(glc, { margin: M }),
+    ...(props ? [createPropsPass(glc, { T, margin: M, palette })] : []),    // P1b (S3): goals + corner flags
+    ...(props ? [createBallPass(glc, { T, margin: M, palette })] : []),     // P1b' (S3): ball impostor
+    createCharactersPass(glc, { T, margin: M }),   // P1c (S2): draws view.characters, no-op when empty
     createResolvePass(glc, { margin: M }),
     createPresentPass(glc, { margin: M }),
   ];
@@ -95,6 +114,8 @@ export function createRenderer({ glc, T, layout, timing = false }) {
     /** Effective debug view this frame: renderer.debugView override, else view.debugView. */
     debugView: 'none',
     letterboxRGB: R.frame.letterboxRGB || [0, 0, 0],
+    /** Active shadow-mask channels this frame (1 = sun only); set by the shadow pass (night-mode hook). */
+    lightCount: 1,
     frameSize: [FW, FH], margin: M,
     drawFullscreen() { gl.bindVertexArray(vao.value); gl.drawArrays(gl.TRIANGLES, 0, 3); stats.drawCalls++; },
     drawArrays(mode, first, count) { gl.drawArrays(mode, first, count); stats.drawCalls++; },
@@ -129,11 +150,9 @@ export function createRenderer({ glc, T, layout, timing = false }) {
     frame(view) {
       if (glc.lost || glc.failed) { stats.lostFrames++; return; }
       const t0 = timeCpu ? performance.now() : 0;
-      if (palette.version !== rampVersion) {
-        rampTex.update(palette.rampTexels(), RAMP_LEVELS, palette.rampCount);
-        rampVersion = palette.version;
-      }
+      syncRamps();
       fc.view = view;
+      fc.lightCount = 1;
       fc.debugView = renderer.debugView || view.debugView || 'none';
       matrix(view.camPx, proj, projOpts);
       stats.drawCalls = 0;
@@ -142,6 +161,9 @@ export function createRenderer({ glc, T, layout, timing = false }) {
       for (let i = 0; i < passes.length; i++) {
         const p = passes[i];
         if (p.enabled === false) continue;
+        // a pass may define ramps lazily (characters: the face ramp, kits): upload
+        // them before any later pass (resolve) reads the ramp table this frame
+        syncRamps();
         bindFor(p);
         timer.begin(p.name);
         p.draw(fc);

@@ -26,7 +26,7 @@ test('spot-check SYNTHESIS §2–§3 values', async () => {
     'gameplay.tackle.slideDecel_mps2': 18, 'gameplay.keeper.diveSpeed_mps': 7.5, 'gameplay.match.halfLength_s': 150,
     'camera.follow_hz': 7, 'camera.leadMax_px': 48, 'camera.clampMargin_px.top': 28, 'camera.snapHysteresis_px': 0.6,
     'render.frame.width_px': 320, 'render.frame.height_px': 256, 'render.light.sunDir.0': -0.55, 'render.shadow.shadowIndex': 7,
-    'anim.animFps_hz': 12, 'anim.locomotion.cycleRun_m': 4, 'anim.rig.headRadius_rp': 2.4,
+    'anim.animFps_hz': 12, 'anim.locomotion.cycleRun_m': 2.4 /* D-FA2 (was 4.0) */, 'anim.rig.headRadius_rp': 2.4,
     'ai.levels.hard.aimSigma_deg': 2.5, 'ai.roles.repick_s': 0.2,
   };
   for (const [p, v] of Object.entries(expect)) assert.equal(get(T, p), v, p);

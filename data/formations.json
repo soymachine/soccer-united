@@ -1,0 +1,82 @@
+{
+  "_doc": "Formation tables (SYNTHESIS §3.4, S6). Slot frame: a team DEFENDING THE BOTTOM GOAL and attacking up the screen; x = metres across from the left touchline (0..68, so +x is the team's RIGHT), d = metres from the team's OWN goal line (0..110). The top-end team is mirrored (x' = 68 − x, y = d). 11 slots in the order GK, then the rest; slot k is filled by the k-th starter of the team (GK, DF, MF, FW order from data/teams.json) and gets the slot's role. 'home' positions are for the ball on the centre spot; AI target = home + (ball − centre)·ai.formations.follow, shifted by attackShift/defendShift. Kick-off positions clamp d to the own half and keep everyone but the taker outside the centre circle (src/game/teams.js kickoffSlots).",
+  "version": 1,
+  "default": "4-4-2",
+  "formations": {
+    "4-4-2": {
+      "slots": [
+        { "tag": "GK", "role": "GK", "x": 34, "d": 2 },
+        { "tag": "RB", "role": "DF", "x": 56, "d": 20 },
+        { "tag": "CB", "role": "DF", "x": 41, "d": 15 },
+        { "tag": "CB", "role": "DF", "x": 27, "d": 15 },
+        { "tag": "LB", "role": "DF", "x": 12, "d": 20 },
+        { "tag": "RM", "role": "MF", "x": 58, "d": 38 },
+        { "tag": "CM", "role": "MF", "x": 41, "d": 33 },
+        { "tag": "CM", "role": "MF", "x": 27, "d": 33 },
+        { "tag": "LM", "role": "MF", "x": 10, "d": 38 },
+        { "tag": "ST", "role": "FW", "x": 40, "d": 50 },
+        { "tag": "ST", "role": "FW", "x": 28, "d": 50 }
+      ]
+    },
+    "4-3-3": {
+      "slots": [
+        { "tag": "GK", "role": "GK", "x": 34, "d": 2 },
+        { "tag": "RB", "role": "DF", "x": 56, "d": 20 },
+        { "tag": "CB", "role": "DF", "x": 41, "d": 15 },
+        { "tag": "CB", "role": "DF", "x": 27, "d": 15 },
+        { "tag": "LB", "role": "DF", "x": 12, "d": 20 },
+        { "tag": "RCM", "role": "MF", "x": 46, "d": 34 },
+        { "tag": "CM", "role": "MF", "x": 34, "d": 30 },
+        { "tag": "LCM", "role": "MF", "x": 22, "d": 34 },
+        { "tag": "RW", "role": "FW", "x": 56, "d": 50 },
+        { "tag": "CF", "role": "FW", "x": 34, "d": 52 },
+        { "tag": "LW", "role": "FW", "x": 12, "d": 50 }
+      ]
+    },
+    "5-3-2": {
+      "slots": [
+        { "tag": "GK", "role": "GK", "x": 34, "d": 2 },
+        { "tag": "RWB", "role": "DF", "x": 60, "d": 24 },
+        { "tag": "RCB", "role": "DF", "x": 46, "d": 14 },
+        { "tag": "CB", "role": "DF", "x": 34, "d": 12 },
+        { "tag": "LCB", "role": "DF", "x": 22, "d": 14 },
+        { "tag": "LWB", "role": "DF", "x": 8, "d": 24 },
+        { "tag": "RCM", "role": "MF", "x": 48, "d": 34 },
+        { "tag": "CM", "role": "MF", "x": 34, "d": 30 },
+        { "tag": "LCM", "role": "MF", "x": 20, "d": 34 },
+        { "tag": "ST", "role": "FW", "x": 40, "d": 50 },
+        { "tag": "ST", "role": "FW", "x": 28, "d": 50 }
+      ]
+    },
+    "3-5-2": {
+      "slots": [
+        { "tag": "GK", "role": "GK", "x": 34, "d": 2 },
+        { "tag": "RCB", "role": "DF", "x": 48, "d": 15 },
+        { "tag": "CB", "role": "DF", "x": 34, "d": 12 },
+        { "tag": "LCB", "role": "DF", "x": 20, "d": 15 },
+        { "tag": "RM", "role": "MF", "x": 60, "d": 36 },
+        { "tag": "RCM", "role": "MF", "x": 46, "d": 32 },
+        { "tag": "CM", "role": "MF", "x": 34, "d": 28 },
+        { "tag": "LCM", "role": "MF", "x": 22, "d": 32 },
+        { "tag": "LM", "role": "MF", "x": 8, "d": 36 },
+        { "tag": "ST", "role": "FW", "x": 40, "d": 50 },
+        { "tag": "ST", "role": "FW", "x": 28, "d": 50 }
+      ]
+    },
+    "4-5-1": {
+      "slots": [
+        { "tag": "GK", "role": "GK", "x": 34, "d": 2 },
+        { "tag": "RB", "role": "DF", "x": 56, "d": 20 },
+        { "tag": "CB", "role": "DF", "x": 41, "d": 15 },
+        { "tag": "CB", "role": "DF", "x": 27, "d": 15 },
+        { "tag": "LB", "role": "DF", "x": 12, "d": 20 },
+        { "tag": "RM", "role": "MF", "x": 58, "d": 36 },
+        { "tag": "RCM", "role": "MF", "x": 46, "d": 32 },
+        { "tag": "CM", "role": "MF", "x": 34, "d": 28 },
+        { "tag": "LCM", "role": "MF", "x": 22, "d": 32 },
+        { "tag": "LM", "role": "MF", "x": 10, "d": 36 },
+        { "tag": "ST", "role": "FW", "x": 34, "d": 50 }
+      ]
+    }
+  }
+}

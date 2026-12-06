@@ -104,6 +104,8 @@ export function createDataTexture(glc, o) {
   const gl = glc.gl;
   let data = o.data || null;
   let w = o.w, h = o.h;
+  // GL enums resolved once (update() runs every frame: no per-call array)
+  const [ifmt, fmt, type] = formatOf(gl, o.format);
   const res = glc.resource({
     name: `data:${o.name || o.format}`,
     create: (g) => makeTexture(g, o.format, w, h, data),
@@ -117,7 +119,6 @@ export function createDataTexture(glc, o) {
     update(next, nw = w, nh = h) {
       data = next;
       if (glc.lost) { w = nw; h = nh; return; }
-      const [ifmt, fmt, type] = formatOf(gl, o.format);
       gl.bindTexture(gl.TEXTURE_2D, res.value);
       gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
       if (nw !== w || nh !== h) { w = nw; h = nh; gl.texImage2D(gl.TEXTURE_2D, 0, ifmt, w, h, 0, fmt, type, data); }

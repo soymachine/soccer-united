@@ -2,11 +2,12 @@
 // DECISIONS D4–D6) in world metres AND world pixels, plus area tests.
 //
 // World frame: x across the pitch from the left touchline (0..68 m),
-// y along the pitch from the TOP goal line (0..105 m, increasing down the
-// screen), z up. End 0 = top goal (y = 0), end 1 = bottom goal (y = 105).
+// y along the pitch from the TOP goal line (0..110 m, increasing down the
+// screen), z up. End 0 = top goal (y = 0), end 1 = bottom goal (y = 110).
+// Length 110 m / 580 px per D-ORC-4 (D-S1-2): SY stays 554/105 px/m.
 //
 // World px: origin = top-left line pixel (left touchline ∩ top goal line);
-// the pitch is 481 × 554 world px between line pixels. Every metric constant
+// the pitch is 481 × 580 world px between line pixels. Every metric constant
 // below rounds to exactly the locked pixel in PX (tests/pitch.test.mjs).
 //
 // Everything here is [LOCK]; change only through a DECISIONS entry.
@@ -15,7 +16,7 @@
 // Projection (oblique cabinet orthographic, §2.2)
 // ---------------------------------------------------------------------------
 export const SX = 481 / 68;    // px per m across        (7.0735)
-export const SY = 554 / 105;   // px per m along          (5.2762)
+export const SY = 554 / 105;   // px per m along          (5.2762) — unchanged by D-ORC-4
 export const SZ = 7.2;         // px per m of height (drawn straight up)
 export const RIG_PX_M = 0.14;  // 1 rig px = 0.14 m (§2.2, §4.6)
 
@@ -35,9 +36,9 @@ export function depthKey(y, z) { return SZ * y + SY * z; }
 // Pitch in metres
 // ---------------------------------------------------------------------------
 export const WIDTH = 68;            // m, touchline to touchline
-export const LENGTH = 105;          // m, goal line to goal line
+export const LENGTH = 110;          // m, goal line to goal line (D-ORC-4; FIFA max)
 export const CX = WIDTH / 2;        // 34 m, centre x
-export const CY = LENGTH / 2;       // 52.5 m, halfway line
+export const CY = LENGTH / 2;       // 55 m, halfway line
 export const CENTRE_CIRCLE_R = 9.15; // m (rules: kick-off / wall distance)
 
 export const PENALTY_BOX = { width: 40.3, depth: 16.5 };   // m
@@ -59,22 +60,22 @@ export const GOAL = {
 
 // ---------------------------------------------------------------------------
 // The same features in world px (§2.3 table). Bottom half; the top half
-// mirrors with y' = 554 − y. Arc centre x = 241 is deliberately 0.5 px off
+// mirrors with y' = 580 − y. Arc centre x = 241 is deliberately 0.5 px off
 // the box centre (240.5), as in the ref.
 // ---------------------------------------------------------------------------
 export const PX = {
-  width: 481, length: 554, halfway: 277,
-  centreSpot: [241, 277],
-  centreCircle: { cx: 241, cy: 277, rx: 63.5, ry: 50 },   // rx 63.5 reproduces the ref D-arc runs exactly (S1, D-S1-1)
-  penaltyBox: { x0: 98, x1: 383, y0: 467 },                 // bottom box: sides x0/x1 for y y0..554
-  goalArea: { x0: 178, x1: 303, y0: 525 },
-  penaltySpot: [241, 496],
-  dArc: { cx: 241, cy: 496, rx: 63.5, ry: 50, yMax: 466 },  // drawn only where y < 467
+  width: 481, length: 580, halfway: 290,
+  centreSpot: [241, 290],
+  centreCircle: { cx: 241, cy: 290, rx: 63.5, ry: 50 },   // rx 63.5 reproduces the ref D-arc runs exactly (S1, D-S1-1)
+  penaltyBox: { x0: 98, x1: 383, y0: 493 },                 // bottom box: sides x0/x1 for y y0..580
+  goalArea: { x0: 178, x1: 303, y0: 551 },
+  penaltySpot: [241, 522],
+  dArc: { cx: 241, cy: 522, rx: 63.5, ry: 50, yMax: 492 },  // drawn only where y < 493
   cornerArc: { rx: 7, ry: 5 },
   posts: [205, 276],                                        // post columns (mouth 72 px incl.)
   crossbarHeight: 18,                                       // px above the goal line
-  grassTileOffset: [7, 5],                                  // idx = TILE64[(py+5)&63][(px+7)&15]
-  refFrameOrigin: [73, 315],                                // ref screen (0,0) = world px (73,315)
+  grassTileOffset: [7, 43],                                 // idx = TILE64[(py+43)&63][(px+7)&15]; phase anchored to the bottom goal line (≡ 5 − 26, D-S1-2)
+  refFrameOrigin: [73, 341],                                // ref screen (0,0) = world px (73,341)
 };
 /** Mirror a bottom-half world-px y to the top half. */
 export const mirrorPxY = (py) => PX.length - py;

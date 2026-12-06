@@ -1,8 +1,7 @@
 // S1 acceptance in headless Chromium (skips without Playwright):
-//  - ?scene=pitch at the ref camera (world px 73,315) vs ref/soccer_ref.png:
-//    palette 100%, line pixels 100% (incl. D arc + spot), grass exact except
-//    the known centre-circle conflict (DECISIONS D-S1-2), and 100%/100% with
-//    the 110 m geometry variant;
+//  - ?scene=pitch at the ref camera (world px 73,341 on the 110 m / 580 px
+//    pitch, D-ORC-4) vs ref/soccer_ref.png: palette 100%, line pixels 100%
+//    (incl. D arc + spot), grass 100%;
 //  - present is an exact integer upscale of readLowRes at ×1..×6;
 //  - the camera scrolls the pitch as a rigid integer block;
 //  - context loss → restore renders the identical frame;
@@ -71,7 +70,7 @@ test('pitch scene reproduces the ref grass and lines; present, scroll, context l
   if (!browser) return t.skip('playwright/chromium unavailable');
   const srv = await serve();
   try {
-    const { page, errors } = await open(browser, `${srv.url}/index.html?scene=pitch&cam=73,315&seed=1`);
+    const { page, errors } = await open(browser, `${srv.url}/index.html?scene=pitch&cam=73,341&seed=1`);
     const ref = await page.evaluate(async () => {
       const img = new Image(); img.src = 'ref/soccer_ref.png'; await img.decode();
       const c = new OffscreenCanvas(320, 256), g = c.getContext('2d'); g.drawImage(img, 0, 0);
@@ -79,32 +78,14 @@ test('pitch scene reproduces the ref grass and lines; present, scroll, context l
     });
     assert.equal(toIndex(ref).filter((v) => v < 0).length, 0, 'ref decodes to the 11 colours');
 
-    // ---- ref comparison (locked 105 m geometry) ----
+    // ---- ref comparison (110 m / 580 px geometry, D-ORC-4): 100% / 100% ----
     const a = await lowRes(page);
     const s = score(a, ref);
-    t.diagnostic(`locked: grass ${s.grassOk}/${s.grass}, lines ${s.lineOk}/${s.line}, D arc ${s.arcOk}/${s.arc}, off-palette ${s.offPalette}`);
+    t.diagnostic(`110 m: grass ${s.grassOk}/${s.grass}, lines ${s.lineOk}/${s.line}, D arc ${s.arcOk}/${s.arc}, off-palette ${s.offPalette}`);
     assert.equal(s.offPalette, 0, 'palette 100%');
     assert.equal(s.lineOk, s.line, 'line pixels 100%');
     assert.equal(s.arc, 87); assert.equal(s.arcOk, 87, 'D arc 100%');
-    // Known conflict (D-S1-2): the locked 554-px pitch puts the centre circle's
-    // bottom arc on screen rows 0–12, where the ref has plain grass.
-    assert.ok(s.bad.every(([, y]) => y <= 12), 'only centre-circle rows differ');
-    assert.ok(s.grassOk / s.grass > 0.999);
-
-    // ---- 110 m variant (580 px): 100% / 100% ----
-    await page.evaluate(() => {
-      const P = __SU.renderer.getPass('pitch'), g = P.geometry, d = 26;
-      P.setGeometry({ ...g, length: 580, halfway: 290, centreSpot: [241, 290],
-        penaltyBox: { ...g.penaltyBox, y0: g.penaltyBox.y0 + d }, goalArea: { ...g.goalArea, y0: g.goalArea.y0 + d },
-        penaltySpot: [241, g.penaltySpot[1] + d] });
-      __SU.scene.view.pitch.tileOffset = [7, 5 - d];
-      __SU.scene.limits.y1 = 400; __SU.scene.setCam(73, 315 + d);
-    });
-    await frames(page);
-    const s110 = score(await lowRes(page), ref);
-    t.diagnostic(`110 m: grass ${s110.grassOk}/${s110.grass}, lines ${s110.lineOk}/${s110.line}`);
-    assert.equal(s110.grassOk, s110.grass, 'grass 100% (110 m)');
-    assert.equal(s110.lineOk, s110.line, 'lines 100% (110 m)');
+    assert.equal(s.grassOk, s.grass, 'grass 100%');
     await page.close();
 
     // ---- rigid integer scroll + draw calls ----

@@ -1,0 +1,399 @@
+{
+ "fallback": null,
+ "features": {
+  "ball": true,
+  "characters": true,
+  "pitch": true,
+  "props": true,
+  "shadow": true
+ },
+ "histogram": {
+  "ref": [
+   29373,
+   19738,
+   29278,
+   285,
+   1508,
+   85,
+   84,
+   731,
+   727,
+   89,
+   22,
+   0
+  ],
+  "render": [
+   29339,
+   19702,
+   29212,
+   334,
+   1506,
+   73,
+   79,
+   820,
+   726,
+   84,
+   45,
+   0
+  ]
+ },
+ "histogramL1": 0.003931,
+ "images": [
+  "diff_x4.png",
+  "side_by_side_x2.png",
+  "crops/obj00_white_x8.png",
+  "crops/obj01_red_x8.png",
+  "crops/obj02_red_x8.png",
+  "crops/obj03_white_x8.png",
+  "crops/obj04_red_x8.png",
+  "crops/obj05_red_x8.png",
+  "crops/obj06_red_x8.png",
+  "crops/obj08_white_x8.png",
+  "crops/obj09_white_x8.png",
+  "crops/obj10_white_x8.png",
+  "crops/obj13_keeper_x8.png",
+  "crops/ball_x8.png",
+  "crops/goal_x4.png",
+  "crops/dArc_x4.png",
+  "crops/spot_x8.png"
+ ],
+ "inputs": {
+  "fixture": "data/refscene.json",
+  "img": "docs/tracking/rounds/B2/refcompare/render.png",
+  "ref": "ref/soccer_ref.png",
+  "round": "B2"
+ },
+ "overall": {
+  "match": 81532,
+  "n": 81920,
+  "value": 0.995264
+ },
+ "palette": {
+  "n": 81920,
+  "onPalette": 81920,
+  "value": 1.0
+ },
+ "prev": {
+  "dArc": 1.0,
+  "goal": null,
+  "grass": 0.999052,
+  "histogramL1": 0.057959,
+  "lines": 1.0,
+  "linesF1": 0.964834,
+  "linesPrecision": 0.932057,
+  "overall": 0.968542,
+  "palette": 1.0,
+  "shadowIoU": null,
+  "spot": 1.0,
+  "spriteExactMean": null,
+  "spriteIoUMean": null,
+  "spriteShadowIoUMean": null,
+  "spritesPassing": 0,
+  "spritesTotal": 11
+ },
+ "regions": {
+  "dArc": {
+   "match": 2163,
+   "n": 2163,
+   "recall": 1.0,
+   "value": 1.0
+  },
+  "goal": {
+   "match": 3682,
+   "n": 3724,
+   "value": 0.988722
+  },
+  "goalRows": {
+   "match": 12118,
+   "n": 12160,
+   "value": 0.996546
+  },
+  "grass": {
+   "match": 74866,
+   "n": 74878,
+   "value": 0.99984
+  },
+  "lines": {
+   "extraPx": 0,
+   "f1": 1.0,
+   "match": 974,
+   "n": 974,
+   "precision": 1.0,
+   "renderPx": 974,
+   "value": 1.0
+  },
+  "shadow": {
+   "iou": 0.824755,
+   "match": 673,
+   "n": 816,
+   "refPx": 699,
+   "renderPx": 790,
+   "value": 0.824755
+  },
+  "spot": {
+   "match": 9,
+   "n": 9,
+   "value": 1.0
+  }
+ },
+ "size": [
+  320,
+  256
+ ],
+ "sprites": [
+  {
+   "bbox": [
+    173,
+    4,
+    184,
+    17
+   ],
+   "exact": 0.928571,
+   "n": 168,
+   "name": "obj00_white",
+   "refBodyPx": 63,
+   "refObj": 0,
+   "refShadowPx": 15,
+   "renderBodyPx": 64,
+   "renderShadowPx": 20,
+   "shadowIoU": 0.75,
+   "silhouetteIoU": 0.953846
+  },
+  {
+   "bbox": [
+    30,
+    26,
+    41,
+    39
+   ],
+   "exact": 0.857143,
+   "n": 168,
+   "name": "obj01_red",
+   "refBodyPx": 63,
+   "refObj": 1,
+   "refShadowPx": 15,
+   "renderBodyPx": 61,
+   "renderShadowPx": 18,
+   "shadowIoU": 0.833333,
+   "silhouetteIoU": 0.907692
+  },
+  {
+   "bbox": [
+    277,
+    40,
+    286,
+    54
+   ],
+   "exact": 0.833333,
+   "n": 150,
+   "name": "obj02_red",
+   "refBodyPx": 55,
+   "refObj": 2,
+   "refShadowPx": 13,
+   "renderBodyPx": 65,
+   "renderShadowPx": 18,
+   "shadowIoU": 0.631579,
+   "silhouetteIoU": 0.818182
+  },
+  {
+   "bbox": [
+    206,
+    57,
+    217,
+    70
+   ],
+   "exact": 0.886905,
+   "n": 168,
+   "name": "obj03_white",
+   "refBodyPx": 61,
+   "refObj": 3,
+   "refShadowPx": 16,
+   "renderBodyPx": 67,
+   "renderShadowPx": 17,
+   "shadowIoU": 0.941176,
+   "silhouetteIoU": 0.855072
+  },
+  {
+   "bbox": [
+    175,
+    82,
+    183,
+    96
+   ],
+   "exact": 0.814815,
+   "n": 135,
+   "name": "obj04_red",
+   "refBodyPx": 54,
+   "refObj": 4,
+   "refShadowPx": 15,
+   "renderBodyPx": 56,
+   "renderShadowPx": 15,
+   "shadowIoU": 0.666667,
+   "silhouetteIoU": 0.896552
+  },
+  {
+   "bbox": [
+    140,
+    90,
+    152,
+    100
+   ],
+   "exact": 0.762238,
+   "n": 143,
+   "name": "obj05_red",
+   "refBodyPx": 53,
+   "refObj": 5,
+   "refShadowPx": 19,
+   "renderBodyPx": 49,
+   "renderShadowPx": 22,
+   "shadowIoU": 0.708333,
+   "silhouetteIoU": 0.854545
+  },
+  {
+   "bbox": [
+    66,
+    112,
+    73,
+    126
+   ],
+   "exact": 0.816667,
+   "n": 120,
+   "name": "obj06_red",
+   "refBodyPx": 55,
+   "refObj": 6,
+   "refShadowPx": 12,
+   "renderBodyPx": 55,
+   "renderShadowPx": 15,
+   "shadowIoU": 0.6875,
+   "silhouetteIoU": 0.964286
+  },
+  {
+   "bbox": [
+    4,
+    159,
+    15,
+    172
+   ],
+   "exact": 0.869048,
+   "n": 168,
+   "name": "obj08_white",
+   "refBodyPx": 61,
+   "refObj": 8,
+   "refShadowPx": 16,
+   "renderBodyPx": 67,
+   "renderShadowPx": 17,
+   "shadowIoU": 0.941176,
+   "silhouetteIoU": 0.855072
+  },
+  {
+   "bbox": [
+    170,
+    160,
+    180,
+    173
+   ],
+   "exact": 0.779221,
+   "n": 154,
+   "name": "obj09_white",
+   "refBodyPx": 61,
+   "refObj": 9,
+   "refShadowPx": 16,
+   "renderBodyPx": 66,
+   "renderShadowPx": 15,
+   "shadowIoU": 0.631579,
+   "silhouetteIoU": 0.867647
+  },
+  {
+   "bbox": [
+    116,
+    179,
+    126,
+    192
+   ],
+   "exact": 0.798701,
+   "n": 154,
+   "name": "obj10_white",
+   "refBodyPx": 61,
+   "refObj": 10,
+   "refShadowPx": 16,
+   "renderBodyPx": 66,
+   "renderShadowPx": 15,
+   "shadowIoU": 0.631579,
+   "silhouetteIoU": 0.867647
+  },
+  {
+   "bbox": [
+    165,
+    195,
+    177,
+    208
+   ],
+   "exact": 0.802198,
+   "n": 182,
+   "name": "obj13_keeper",
+   "refBodyPx": 73,
+   "refObj": 13,
+   "refShadowPx": 12,
+   "renderBodyPx": 76,
+   "renderShadowPx": 13,
+   "shadowIoU": 0.666667,
+   "silhouetteIoU": 0.817073
+  },
+  {
+   "bbox": [
+    164,
+    188,
+    167,
+    191
+   ],
+   "exact": 1.0,
+   "n": 16,
+   "name": "ball",
+   "refBodyPx": 12,
+   "refObj": 12,
+   "renderBodyPx": 12,
+   "shadowIoU": null,
+   "silhouetteIoU": 1.0
+  }
+ ],
+ "summary": {
+  "checks": {
+   "dArc": true,
+   "goal": true,
+   "grass": false,
+   "lines": true,
+   "linesF1": true,
+   "palette": true,
+   "shadowIoU": true,
+   "spot": true
+  },
+  "dArc": 1.0,
+  "goal": 0.988722,
+  "grass": 0.99984,
+  "histogramL1": 0.003931,
+  "lines": 1.0,
+  "linesF1": 1.0,
+  "linesPrecision": 1.0,
+  "overall": 0.995264,
+  "palette": 1.0,
+  "shadowIoU": 0.824755,
+  "spot": 1.0,
+  "spriteExactMean": 0.831713,
+  "spriteIoUMean": 0.877965,
+  "spriteShadowIoUMean": 0.735417,
+  "spritesPassing": 11,
+  "spritesTotal": 11,
+  "thresholds": {
+   "dArc": 1.0,
+   "goal": 0.9,
+   "grass": 1.0,
+   "lines": 1.0,
+   "linesF1": 1.0,
+   "palette": 1.0,
+   "shadowIoU": 0.75,
+   "spot": 1.0,
+   "spriteExact": 0.7,
+   "spriteIoU": 0.8
+  }
+ }
+}

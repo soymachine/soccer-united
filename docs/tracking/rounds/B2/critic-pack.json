@@ -1,0 +1,483 @@
+{
+ "round": "B2",
+ "time": "2026-12-06T20:33:38.922Z",
+ "steps": {
+  "refscene": {
+   "ok": true,
+   "scene": "ref",
+   "fallback": null,
+   "features": {
+    "pitch": true,
+    "characters": true,
+    "props": true,
+    "shadow": true,
+    "ball": true
+   },
+   "warnings": [],
+   "console": [],
+   "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+   "ms": 1533
+  },
+  "score": {
+   "ok": true,
+   "summary": {
+    "checks": {
+     "dArc": true,
+     "goal": true,
+     "grass": false,
+     "lines": true,
+     "linesF1": true,
+     "palette": true,
+     "shadowIoU": true,
+     "spot": true
+    },
+    "dArc": 1,
+    "goal": 0.988722,
+    "grass": 0.99984,
+    "histogramL1": 0.003931,
+    "lines": 1,
+    "linesF1": 1,
+    "linesPrecision": 1,
+    "overall": 0.995264,
+    "palette": 1,
+    "shadowIoU": 0.824755,
+    "spot": 1,
+    "spriteExactMean": 0.831713,
+    "spriteIoUMean": 0.877965,
+    "spriteShadowIoUMean": 0.735417,
+    "spritesPassing": 11,
+    "spritesTotal": 11,
+    "thresholds": {
+     "dArc": 1,
+     "goal": 0.9,
+     "grass": 1,
+     "lines": 1,
+     "linesF1": 1,
+     "palette": 1,
+     "shadowIoU": 0.75,
+     "spot": 1,
+     "spriteExact": 0.7,
+     "spriteIoU": 0.8
+    }
+   },
+   "prev": {
+    "dArc": 1,
+    "goal": null,
+    "grass": 0.999052,
+    "histogramL1": 0.057959,
+    "lines": 1,
+    "linesF1": 0.964834,
+    "linesPrecision": 0.932057,
+    "overall": 0.968542,
+    "palette": 1,
+    "shadowIoU": null,
+    "spot": 1,
+    "spriteExactMean": null,
+    "spriteIoUMean": null,
+    "spriteShadowIoUMean": null,
+    "spritesPassing": 0,
+    "spritesTotal": 11
+   },
+   "sprites": [
+    {
+     "bbox": [
+      173,
+      4,
+      184,
+      17
+     ],
+     "exact": 0.928571,
+     "n": 168,
+     "name": "obj00_white",
+     "refBodyPx": 63,
+     "refObj": 0,
+     "refShadowPx": 15,
+     "renderBodyPx": 64,
+     "renderShadowPx": 20,
+     "shadowIoU": 0.75,
+     "silhouetteIoU": 0.953846
+    },
+    {
+     "bbox": [
+      30,
+      26,
+      41,
+      39
+     ],
+     "exact": 0.857143,
+     "n": 168,
+     "name": "obj01_red",
+     "refBodyPx": 63,
+     "refObj": 1,
+     "refShadowPx": 15,
+     "renderBodyPx": 61,
+     "renderShadowPx": 18,
+     "shadowIoU": 0.833333,
+     "silhouetteIoU": 0.907692
+    },
+    {
+     "bbox": [
+      277,
+      40,
+      286,
+      54
+     ],
+     "exact": 0.833333,
+     "n": 150,
+     "name": "obj02_red",
+     "refBodyPx": 55,
+     "refObj": 2,
+     "refShadowPx": 13,
+     "renderBodyPx": 65,
+     "renderShadowPx": 18,
+     "shadowIoU": 0.631579,
+     "silhouetteIoU": 0.818182
+    },
+    {
+     "bbox": [
+      206,
+      57,
+      217,
+      70
+     ],
+     "exact": 0.886905,
+     "n": 168,
+     "name": "obj03_white",
+     "refBodyPx": 61,
+     "refObj": 3,
+     "refShadowPx": 16,
+     "renderBodyPx": 67,
+     "renderShadowPx": 17,
+     "shadowIoU": 0.941176,
+     "silhouetteIoU": 0.855072
+    },
+    {
+     "bbox": [
+      175,
+      82,
+      183,
+      96
+     ],
+     "exact": 0.814815,
+     "n": 135,
+     "name": "obj04_red",
+     "refBodyPx": 54,
+     "refObj": 4,
+     "refShadowPx": 15,
+     "renderBodyPx": 56,
+     "renderShadowPx": 15,
+     "shadowIoU": 0.666667,
+     "silhouetteIoU": 0.896552
+    },
+    {
+     "bbox": [
+      140,
+      90,
+      152,
+      100
+     ],
+     "exact": 0.762238,
+     "n": 143,
+     "name": "obj05_red",
+     "refBodyPx": 53,
+     "refObj": 5,
+     "refShadowPx": 19,
+     "renderBodyPx": 49,
+     "renderShadowPx": 22,
+     "shadowIoU": 0.708333,
+     "silhouetteIoU": 0.854545
+    },
+    {
+     "bbox": [
+      66,
+      112,
+      73,
+      126
+     ],
+     "exact": 0.816667,
+     "n": 120,
+     "name": "obj06_red",
+     "refBodyPx": 55,
+     "refObj": 6,
+     "refShadowPx": 12,
+     "renderBodyPx": 55,
+     "renderShadowPx": 15,
+     "shadowIoU": 0.6875,
+     "silhouetteIoU": 0.964286
+    },
+    {
+     "bbox": [
+      4,
+      159,
+      15,
+      172
+     ],
+     "exact": 0.869048,
+     "n": 168,
+     "name": "obj08_white",
+     "refBodyPx": 61,
+     "refObj": 8,
+     "refShadowPx": 16,
+     "renderBodyPx": 67,
+     "renderShadowPx": 17,
+     "shadowIoU": 0.941176,
+     "silhouetteIoU": 0.855072
+    },
+    {
+     "bbox": [
+      170,
+      160,
+      180,
+      173
+     ],
+     "exact": 0.779221,
+     "n": 154,
+     "name": "obj09_white",
+     "refBodyPx": 61,
+     "refObj": 9,
+     "refShadowPx": 16,
+     "renderBodyPx": 66,
+     "renderShadowPx": 15,
+     "shadowIoU": 0.631579,
+     "silhouetteIoU": 0.867647
+    },
+    {
+     "bbox": [
+      116,
+      179,
+      126,
+      192
+     ],
+     "exact": 0.798701,
+     "n": 154,
+     "name": "obj10_white",
+     "refBodyPx": 61,
+     "refObj": 10,
+     "refShadowPx": 16,
+     "renderBodyPx": 66,
+     "renderShadowPx": 15,
+     "shadowIoU": 0.631579,
+     "silhouetteIoU": 0.867647
+    },
+    {
+     "bbox": [
+      165,
+      195,
+      177,
+      208
+     ],
+     "exact": 0.802198,
+     "n": 182,
+     "name": "obj13_keeper",
+     "refBodyPx": 73,
+     "refObj": 13,
+     "refShadowPx": 12,
+     "renderBodyPx": 76,
+     "renderShadowPx": 13,
+     "shadowIoU": 0.666667,
+     "silhouetteIoU": 0.817073
+    },
+    {
+     "bbox": [
+      164,
+      188,
+      167,
+      191
+     ],
+     "exact": 1,
+     "n": 16,
+     "name": "ball",
+     "refBodyPx": 12,
+     "refObj": 12,
+     "renderBodyPx": 12,
+     "shadowIoU": null,
+     "silhouetteIoU": 1
+    }
+   ],
+   "line": "score: palette 100.00% | overall 99.53% | grass 99.98% | lines 100.00% (prec 100.00%, F1 100.00%) | dArc 100.00% | spot 100.00% | goal 98.87% | shadowIoU 0.8248 | sprites exact 83.17% IoU 0.8780 (11/11 pass) | histL1 0.0039",
+   "ms": 319
+  },
+  "shots": {
+   "ok": true,
+   "list": [
+    {
+     "name": "pitch_refcam",
+     "scene": "pitch",
+     "ok": true,
+     "shots": [
+      {
+       "tick": 0,
+       "png": "docs/tracking/rounds/B2/shots/pitch_refcam_t0.png",
+       "up": "docs/tracking/rounds/B2/shots/pitch_refcam_t0_x3.png",
+       "sha1": "4583d0136320"
+      }
+     ],
+     "video": null,
+     "deterministic": null,
+     "warnings": []
+    },
+    {
+     "name": "pitch_pan",
+     "scene": "pitch",
+     "ok": true,
+     "shots": [
+      {
+       "tick": 0,
+       "png": "docs/tracking/rounds/B2/shots/pitch_pan_t0.png",
+       "up": "docs/tracking/rounds/B2/shots/pitch_pan_t0_x3.png",
+       "sha1": "4583d0136320"
+      },
+      {
+       "tick": 30,
+       "png": "docs/tracking/rounds/B2/shots/pitch_pan_t30.png",
+       "up": "docs/tracking/rounds/B2/shots/pitch_pan_t30_x3.png",
+       "sha1": "80ba65784d2b"
+      },
+      {
+       "tick": 60,
+       "png": "docs/tracking/rounds/B2/shots/pitch_pan_t60.png",
+       "up": "docs/tracking/rounds/B2/shots/pitch_pan_t60_x3.png",
+       "sha1": "c293aacc5264"
+      },
+      {
+       "tick": 120,
+       "png": "docs/tracking/rounds/B2/shots/pitch_pan_t120.png",
+       "up": "docs/tracking/rounds/B2/shots/pitch_pan_t120_x3.png",
+       "sha1": "7579e9b14901"
+      }
+     ],
+     "video": {
+      "file": "docs/tracking/rounds/B2/shots/pitch_pan.mp4",
+      "frames": 121,
+      "fps": 60,
+      "ticks": [
+       0,
+       120,
+       1
+      ]
+     },
+     "deterministic": true,
+     "warnings": []
+    },
+    {
+     "name": "pitch_centre",
+     "scene": "pitch",
+     "ok": true,
+     "shots": [
+      {
+       "tick": 0,
+       "png": "docs/tracking/rounds/B2/shots/pitch_centre_t0.png",
+       "up": "docs/tracking/rounds/B2/shots/pitch_centre_t0_x3.png",
+       "sha1": "69fb40522630"
+      }
+     ],
+     "video": null,
+     "deterministic": null,
+     "warnings": []
+    },
+    {
+     "name": "match",
+     "scene": "match",
+     "ok": true,
+     "shots": [
+      {
+       "tick": 0,
+       "png": "docs/tracking/rounds/B2/shots/match_t0.png",
+       "up": "docs/tracking/rounds/B2/shots/match_t0_x3.png",
+       "sha1": "beda9709ac54"
+      },
+      {
+       "tick": 300,
+       "png": "docs/tracking/rounds/B2/shots/match_t300.png",
+       "up": "docs/tracking/rounds/B2/shots/match_t300_x3.png",
+       "sha1": "df1c8fa3741f"
+      },
+      {
+       "tick": 900,
+       "png": "docs/tracking/rounds/B2/shots/match_t900.png",
+       "up": "docs/tracking/rounds/B2/shots/match_t900_x3.png",
+       "sha1": "e1cb8340d3fd"
+      }
+     ],
+     "video": {
+      "file": "docs/tracking/rounds/B2/shots/match.mp4",
+      "frames": 301,
+      "fps": 30,
+      "ticks": [
+       0,
+       600,
+       2
+      ]
+     },
+     "deterministic": null,
+     "warnings": []
+    }
+   ],
+   "ms": 19681
+  },
+  "perf": {
+   "ok": true,
+   "line": "perf: match 1197 frames 59.7 fps | frame p95 21.145 ms | sim p95 0.255 ms [ok] | prep p95 3.225 ms [OVER] | gpu p95 n/a [unmeasured] | draws max 6 [ok] | alloc ~2528.9 B/frame (floor 16), 18 GCs [OVER] | long tasks 1 | heap Δ 1.18 MB",
+   "budgets": {
+    "drawCalls": {
+     "limit": 20,
+     "value": 6,
+     "pass": true
+    },
+    "simMs": {
+     "limit": 1.5,
+     "value": 0.255,
+     "stat": "p95 per frame",
+     "pass": true
+    },
+    "renderPrepMs": {
+     "limit": 1,
+     "value": 3.225,
+     "stat": "p95",
+     "pass": false
+    },
+    "gpuMs": {
+     "limit": 2,
+     "value": null,
+     "stat": "p95 sum of passes",
+     "pass": null,
+     "note": "no EXT_disjoint_timer_query (headless/software)",
+     "status": "unmeasured"
+    },
+    "allocs": {
+     "limit": 0,
+     "raw": 2528.9,
+     "value": 2512.9,
+     "unit": "bytes/frame (sync probe: median of 7 GC-free windows of gc() + 60 × step+render)",
+     "noiseFloor": 16,
+     "slack": 8,
+     "pass": false
+    }
+   },
+   "pass": false,
+   "verdict": "fail",
+   "unmeasured": [
+    "gpuMs"
+   ],
+   "delta": {
+    "fps": -0.2,
+    "frameMsP95": 4.365,
+    "simMsP95": 0.25,
+    "renderPrepMsP95": 3.11,
+    "gpuMsP95": null,
+    "drawCallsMax": 3,
+    "allocBytesPerFrame": 2526.5
+   },
+   "warnings": [
+    "software renderer (SwiftShader): frame rate and GPU time are not representative of real hardware"
+   ],
+   "fps": 59.7,
+   "scene": "match",
+   "fallback": null,
+   "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+   "ms": 22655
+  }
+ },
+ "prevRound": "B1",
+ "totalMs": 44189
+}

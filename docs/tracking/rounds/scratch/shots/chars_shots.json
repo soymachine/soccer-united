@@ -1,0 +1,22 @@
+{
+ "tool": "shot.mjs",
+ "scene": "chars",
+ "seed": 1,
+ "params": {
+  "mode": "kits"
+ },
+ "tape": null,
+ "shots": [
+  {
+   "tick": 5,
+   "png": "docs/tracking/rounds/scratch/shots/chars_t5.png",
+   "up": "docs/tracking/rounds/scratch/shots/chars_t5_x3.png",
+   "sha1": "6622b0fccbc0"
+  }
+ ],
+ "video": null,
+ "warnings": [],
+ "deterministic": null,
+ "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+ "console": []
+}

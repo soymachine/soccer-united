@@ -1,0 +1,161 @@
+// ai/setpiece.js — CPU behaviour while the ball is dead (SYNTHESIS §3.5):
+// kick-off, throw-in, corner, goal kick, free kick, penalty and the goal
+// celebration walk-back.
+//
+// Positioning (every AI player not taking the kick):
+//   goal       walk back to the home position
+//   kickoff / penalty  stay where rules.js placed them
+//   corner     players rules.setupCorner put in the box (4 attackers, 4
+//              markers) hold; everyone else takes his formation spot
+//   freekick   the wall (defenders within wallHold_m of the ball) holds;
+//              near goal the attacking FW/MF move into box spots
+//   throw      the two nearest team-mates offer short options
+//   goalkick   formation spots (the taking team in its attacking shape)
+//   Opponents of the taking team always keep wallDistance from the ball.
+// Taker (after aux.takeT): lane-checked short options or the long ball:
+//   kickoff  short pass; throw: best lane-safe mate, else a long throw up the
+//   line; corner: short (shortCorner chance, if a mate is free) or a cross to
+//   the spot ± spread; goal kick: short to a free defender or a long punt;
+//   free kick: shot within freeKickShoot_m, else the best pass, else a ball
+//   into the box; penalty: a corner of the goal with half aim noise.
+
+import { rand } from '../../engine/math/prng.js';
+import { CX, LENGTH, WIDTH, inPenaltyBox, attackedEnd } from '../pitch.js';
+import { homeOf } from '../teams.js';
+import { defaultAim } from '../control.js';
+import { REQ, openGoal, atan2, sqrt, abs, dist, DEG, isScripted, isGK, attackAngle, attackGoalY, attackSign, clamp } from '../common.js';
+import { request, moveTo, aimNoise, posValue, nearestOpp } from './util.js';
+import { laneMargin, leadTarget, marginToP } from './lanes.js';
+import { formationTarget } from './shape.js';
+
+const _t = new Float64Array(4);
+
+/** Intents of every AI player while the ball is dead (any phase but 'play'). */
+export function deadPhase(ctx, state) {
+  const r = state.restart, b = state.ball, M = ctx.T.gameplay.match, S = ctx.T.ai.setPieces;
+  let off1 = -1, off2 = -1;                   // throw-in: the two nearest mates offer
+  if (r && state.phase === 'throw') {
+    let d1 = 1e9, d2 = 1e9;
+    for (let j = r.team * 11 + 1; j < r.team * 11 + 11; j++) {
+      const q = state.players[j];
+      if (j === r.takerId || q.sentOff) continue;
+      const d = dist(q.x, q.y, r.x, r.y);
+      if (d < d1) { off2 = off1; d2 = d1; off1 = j; d1 = d; } else if (d < d2) { off2 = j; d2 = d; }
+    }
+  }
+  for (let i = 0; i < state.players.length; i++) {
+    const p = state.players[i];
+    if (p.ctrl >= 0 || p.sentOff) continue;
+    ctx.ivx[i] = 0; ctx.ivy[i] = 0;
+    if (isScripted(p.act) || state.phase === 'halftime' || state.phase === 'end') continue;
+    if (state.phase === 'goal') {
+      if (p.act === 'celebrate') continue;
+      homeOf(ctx.T, state, i, _t, 0);
+      moveTo(ctx, state, i, _t[0], _t[1], false, 1e9);
+      continue;
+    }
+    if (!r) continue;
+    if (r.takerId === i) {
+      p.face = defaultAim(state, p.team);
+      if (state.phaseT >= state.aux.takeT) takeRestart(ctx, state, i);
+      continue;
+    }
+    if (state.phase === 'penalty' || state.phase === 'kickoff') continue;
+    if (isGK(i)) { homeOf(ctx.T, state, i, _t, 0); moveTo(ctx, state, i, _t[0], _t[1], false, 1e9); continue; }
+    const mine = p.team === r.team;
+    // hold set-up positions
+    if (state.phase === 'corner' && inPenaltyBox(p.x, p.y, attackedEnd(r.team, state.half))) continue;
+    if (state.phase === 'freekick' && !mine && dist(p.x, p.y, b.x, b.y) < S.wallHold_m) continue;
+    if (state.phase === 'throw' && (i === off1 || i === off2)) {
+      // short option: 9 m into the pitch, ± 7 m along the line
+      const into = r.x < CX ? 1 : -1, along = (i === off1 ? 1 : -1) * attackSign(r.team, state.half);
+      _t[0] = clamp(r.x + into * S.throwOfferIn_m, 2, WIDTH - 2);
+      _t[1] = clamp(r.y + along * S.throwOfferAlong_m, 2, LENGTH - 2);
+      moveTo(ctx, state, i, _t[0], _t[1], false, 6);
+      continue;
+    }
+    formationTarget(ctx, state, i, r.team, _t);
+    if (mine && state.phase === 'freekick' && p.role !== 'DF') {
+      const gy = attackGoalY(p.team, state.half);
+      if (abs(gy - b.y) < S.freeKickBox_m) { _t[1] = gy - attackSign(p.team, state.half) * (8 + (i % 3) * 3); _t[0] = CX + ((i % 4) - 1.5) * 5; }
+    }
+    if (!mine) {             // keep the distance from the ball
+      const dx = _t[0] - b.x, dy = _t[1] - b.y, d = sqrt(dx * dx + dy * dy), R = M.wallDistance_m + 0.5;
+      if (d < R) { const k = d > 1e-6 ? R / d : 0; _t[0] = b.x + (d > 1e-6 ? dx * k : 0); _t[1] = b.y + (d > 1e-6 ? dy * k : R); }
+    }
+    moveTo(ctx, state, i, _t[0], _t[1], false, 15);
+  }
+}
+
+/**
+ * Best lane-safe pass target for the taker (ground pass speeds); returns
+ * the player index or −1 if nobody reaches minP. maxD limits the distance.
+ */
+function safeMate(ctx, state, i, maxD, minP) {
+  const p = state.players[i], b = state.ball, team = p.team;
+  let best = -1, bu = -1e9;
+  for (let j = team * 11 + 1; j < team * 11 + 11; j++) {
+    const q = state.players[j];
+    if (j === i || q.sentOff || isScripted(q.act)) continue;
+    const d = dist(b.x, b.y, q.x, q.y);
+    if (d < 5 || d > maxD) continue;
+    const v0 = leadTarget(ctx, state, b.x, b.y, j, _t, 2);
+    const pp = marginToP(ctx, laneMargin(ctx, state, team, b.x, b.y, _t[2], _t[3], v0 * ctx.T.ai.lanes.ballSpeedFrac));
+    if (pp < minP) continue;
+    const u = pp + posValue(ctx, team, state.half, q.x, q.y) * 2 + 0.05 * clamp(nearestOpp(state, team, q.x, q.y), 0, 8);
+    if (u > bu) { bu = u; best = j; }
+  }
+  return best;
+}
+
+/** CPU set-piece decision (§3.5). */
+function takeRestart(ctx, state, i) {
+  const r = state.restart, S = ctx.T.ai.setPieces, p = state.players[i], b = state.ball, team = p.team;
+  const att = attackAngle(team, state.half), gy = attackGoalY(team, state.half);
+  switch (r.kind) {
+    case 'kickoff': {
+      const j = safeMate(ctx, state, i, 25, 0.5);
+      request(ctx, i, REQ.RESTART, att, -1, j);
+      break;
+    }
+    case 'throw': {
+      const j = safeMate(ctx, state, i, 22, S.throwMinP);
+      if (j >= 0) request(ctx, i, REQ.RESTART, atan2(state.players[j].y - b.y, state.players[j].x - b.x), -1, j);
+      else {
+        // long throw down the line (hold = up to 16 m/s)
+        const perp = r.x < CX ? 0 : Math.PI, a = perp + (att - perp) * 0.75;
+        request(ctx, i, REQ.RESTART, a, 0.8, -1);
+      }
+      break;
+    }
+    case 'corner': {
+      const j = rand(state) < S.shortCorner ? safeMate(ctx, state, i, 18, 0.75) : -1;
+      if (j >= 0) request(ctx, i, REQ.RESTART, att, -1, j);
+      else request(ctx, i, REQ.RESTART, defaultAim(state, team), 0.8, -2);
+      break;
+    }
+    case 'goalkick': {
+      const j = rand(state) < S.shortGoalKick ? safeMate(ctx, state, i, 30, 0.8) : -1;
+      if (j >= 0) request(ctx, i, REQ.RESTART, att, -1, j);
+      else request(ctx, i, REQ.RESTART, att + (rand(state) - 0.5) * S.goalKickSpread_deg * DEG, 0.9, -1);
+      break;
+    }
+    case 'freekick': {
+      if (dist(b.x, b.y, CX, gy) < S.freeKickShoot_m) {
+        openGoal(state, team, b.x, b.y, gy, 0.6, _t, 0);
+        request(ctx, i, REQ.RESTART, atan2(gy - b.y, _t[0] - b.x) + aimNoise(ctx, state, 1, team), 0.85, -1);
+        break;
+      }
+      const j = safeMate(ctx, state, i, 35, 0.6);
+      if (j >= 0) request(ctx, i, REQ.RESTART, att, -1, j);
+      else request(ctx, i, REQ.RESTART, att, -1, -1);          // tap: the pass cone picks someone
+      break;
+    }
+    case 'penalty': {
+      const side = rand(state) < 0.5 ? -1 : 1, tx = CX + side * (1.5 + 2.4 * rand(state));
+      request(ctx, i, REQ.RESTART, atan2(gy - b.y, tx - b.x) + aimNoise(ctx, state, 0.5, team), 0.6 + 0.3 * rand(state), -1);
+      break;
+    }
+    default: request(ctx, i, REQ.RESTART, att, -1, -1);
+  }
+}

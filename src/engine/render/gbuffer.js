@@ -10,7 +10,10 @@
 //
 // The include provides (all world-anchored, so dithers never swim):
 //   const uint FLAG_GROUND, FLAG_SHADOW, FLAG_DITHER, FLAG_HIGHLIGHT
-//   float bayer2(ivec2 p)   2×2 ordered thresholds 0.125/0.625/0.875/0.375 (partial shadow coverage)
+//   float bayer2(ivec2 p)   2×2 ordered thresholds (partial shadow coverage), world px (x,y) parity:
+//                           (even,even) .125, (odd,even) .875, (even,odd) .625, (odd,odd) .375 —
+//                           phase calibrated on the ref net shadow (coverage 0.75 leaves the
+//                           (odd x, even y) pixel lit, ref rows 249–253; DECISIONS D-S3-1)
 //   float bayer4(ivec2 p)   4×4 ordered thresholds (k + 0.5) / 16 (FLAG_DITHER levels)
 //   ivec2 targetToScreen(ivec2 t, int targetH)            target texel (bottom-up) → screen px (top-down)
 //   ivec2 targetToWorld(ivec2 t, int targetH, ivec2 cam)   → world px
@@ -22,14 +25,19 @@ import { registerInclude } from '../gl/program.js';
 /** G-buffer flag bits (alpha channel). */
 export const FLAGS = Object.freeze({ GROUND: 1, SHADOW: 2, DITHER: 4, HIGHLIGHT: 8 });
 
-/** GLSL source of the "gbuffer" include (generated from FLAGS). */
+/** bayer2 thresholds indexed by ((y & 1) << 1) | (x & 1) of the world px (see the header). */
+export const BAYER2 = Object.freeze([0.125, 0.875, 0.625, 0.375]);
+/** JS twin of the GLSL bayer2() (world px, any sign). */
+export const bayer2 = (x, y) => BAYER2[((y & 1) << 1) | (x & 1)];
+
+/** GLSL source of the "gbuffer" include (generated from FLAGS and BAYER2). */
 export const GBUFFER_GLSL = [
   ...Object.entries(FLAGS).map(([k, v]) => `const uint FLAG_${k} = ${v}u;`),
   `
-// 2×2 ordered threshold for partial shadow coverage (net 0.25 / 0.75).
+// 2×2 ordered threshold for partial shadow coverage (net 0.25 / 0.75), world px.
 float bayer2(ivec2 p) {
   int b = ((p.y & 1) << 1 | (p.x & 1));
-  return b == 0 ? 0.125 : b == 1 ? 0.625 : b == 2 ? 0.875 : 0.375;
+  return b == 0 ? ${BAYER2[0].toFixed(3)} : b == 1 ? ${BAYER2[1].toFixed(3)} : b == 2 ? ${BAYER2[2].toFixed(3)} : ${BAYER2[3].toFixed(3)};
 }
 // 4×4 ordered threshold in (0, 1) for continuous (FLAG_DITHER) levels.
 const float GB_B4[16] = float[16](0.,8.,2.,10., 12.,4.,14.,6., 3.,11.,1.,9., 15.,7.,13.,5.);

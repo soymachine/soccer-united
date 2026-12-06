@@ -1,0 +1,41 @@
+{
+ "tool": "shot.mjs",
+ "scene": "match",
+ "seed": 1,
+ "params": {},
+ "tape": null,
+ "shots": [
+  {
+   "tick": 0,
+   "png": "docs/tracking/rounds/B2/shots/match_t0.png",
+   "up": "docs/tracking/rounds/B2/shots/match_t0_x3.png",
+   "sha1": "beda9709ac54"
+  },
+  {
+   "tick": 300,
+   "png": "docs/tracking/rounds/B2/shots/match_t300.png",
+   "up": "docs/tracking/rounds/B2/shots/match_t300_x3.png",
+   "sha1": "df1c8fa3741f"
+  },
+  {
+   "tick": 900,
+   "png": "docs/tracking/rounds/B2/shots/match_t900.png",
+   "up": "docs/tracking/rounds/B2/shots/match_t900_x3.png",
+   "sha1": "e1cb8340d3fd"
+  }
+ ],
+ "video": {
+  "file": "docs/tracking/rounds/B2/shots/match.mp4",
+  "frames": 301,
+  "fps": 30,
+  "ticks": [
+   0,
+   600,
+   2
+  ]
+ },
+ "warnings": [],
+ "deterministic": null,
+ "renderer": null,
+ "console": []
+}

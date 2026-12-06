@@ -39,7 +39,9 @@ export const SCENES = {
   blank: async () => ({ create: createBlankScene }),
   pitch: () => import('./scenes/pitch.js'),      // S1: scrollable pitch (arrow keys)
   ref: () => import('./scenes/ref.js'),          // ref-scene fixture (pitch now; S2/S3 add figures/goal)
-  // match: () => import('./scenes/match.js'),   // S6/S7
+  chars: () => import('./scenes/chars.js'),      // S2: character turntable + kit gallery
+  anim: () => import('./scenes/anim.js'),        // S4b: animation clip viewer (clip, speed, facing, ×1/×4, pause/step)
+  match: () => import('./scenes/match.js'),      // S6: playable match (sim + camera; debug markers until B3 characters)
 };
 
 // ---------------------------------------------------------------------------

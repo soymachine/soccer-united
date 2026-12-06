@@ -55,7 +55,7 @@ export async function renderRefScene() {
       characters: ref && has('characters'),
       props: ref && has('props'),
       shadow: ref && has('shadow'),
-      ball: ref && has('characters'),     // the ball is an impostor in the characters pass (§4.4)
+      ball: ref && (has('ball') || has('characters')),   // S3 ball pass (passes/ball.js); older builds drew it in characters
     };
     meta.sceneReport = info.sceneReport;   // the ref scene may list figures it could not pose (n/a)
     meta.passes = info.passes;

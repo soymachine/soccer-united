@@ -1,0 +1,215 @@
+// ai/keeper.js — CPU goalkeeper (SYNTHESIS §3.2 Keeper, §3.4, §3.5).
+//
+//  - Positioning on the arc: on the line toward the ball from the point where
+//    the bisector of the post angle meets the goal line (near-post bias from
+//    wide angles, B2-fix-game), at r = min(posMax, posPerDist·dist), clamped
+//    to the goal width ± 1 m.
+//  - Narrowing (1-v-1): an opposing carrier inside keeper.narrowDist_m with no
+//    defender between him and the goal → the keeper comes off his line to
+//    narrowFrac of the way (capped at narrowMax_m), cutting the angle.
+//  - Rush: a loose or opposing ball inside rushDist with no team-mate closer
+//    → charge it (gathering is actions.possession inside the box).
+//  - Shots: once a ball heading for the mouth has been seen for the reaction
+//    time (team level.keeperReaction_s × (1.3 − 0.06·keeping), ± reactJitter
+//    drawn per shot), predict the closest approach of its path (not past the
+//    goal line); dive at that point (actions.startDive) if it is out of
+//    standing reach but within bodyReach + diveReach, else step across. The
+//    dive starts when the time to the line < reach time + diveSlack_s +
+//    (1 − level.keeperRead)·earlyDive_s: a reading (hard) keeper dives late
+//    and is not fooled by aftertouch bend, an easy one commits early.
+//    Saves and catches themselves: actions.keeperSaves.
+//  - Distribution after keeper.hold_s: throw to the team-mate with the best
+//    lane-safe value within throwMax_m, else punt toward the forwards.
+//  - Penalty: the guess made at the kick (aux.penDive) is dived at once.
+
+import { rand } from '../../engine/math/prng.js';
+import { atan2To } from '../../engine/math/dmath.js';
+import { BALL_FLAGS } from '../state.js';
+import { CX, GOAL, WIDTH, LENGTH, defendedEnd, goalLineY, intoPitch } from '../pitch.js';
+import { startDive } from '../actions.js';
+import { REQ, atan2, sqrt, abs, clamp, dist, attackAngle, DEG, isScripted } from '../common.js';
+import { posValue, nearestOpp, levelOf } from './util.js';
+import { laneMargin, marginToP } from './lanes.js';
+
+export function keeperThink(ctx, state, i) {
+  const K = ctx.T.gameplay.keeper, KA = ctx.T.ai.keeper, p = state.players[i], b = state.ball, aux = state.aux, dt = ctx.dt;
+  const team = p.team, end = defendedEnd(team, state.half), gy = goalLineY(end), into = intoPitch(end);
+  ctx.ivx[i] = 0; ctx.ivy[i] = 0;
+  if (p.act === 'dive' || p.act === 'down' || p.act === 'kick' || p.act === 'catch') return;
+
+  // ---- holding the ball: distribute ----
+  if (b.owner === i && (b.flags & BALL_FLAGS.HELD)) {
+    if (aux.holdT < KA.hold_s) return;
+    distribute(ctx, state, i);
+    return;
+  }
+
+  // ---- penalty guess (set by actions.restartKick at the kick) ----
+  // (only the keeper facing the kick: aiThink visits keeper 0 first, B2-fix-game)
+  if (aux.penDive !== 9 && aux.kickId >= 0 && state.players[aux.kickId].team !== team) {
+    const g = aux.penDive; aux.penDive = 9;
+    if (g !== 0) { startDive(ctx, state, i, g > 0 ? 0 : Math.PI); return; }
+  }
+
+  let tx, ty, speed = K.moveSpeed_mps;
+
+  // ---- shot coming? ----
+  const vxy2 = b.vx * b.vx + b.vy * b.vy;
+  let threat = false;
+  if (b.owner < 0 && vxy2 > 64 && b.vy * into < 0) {
+    const tl = (gy - b.y) / b.vy;
+    const xAt = b.x + b.vx * tl;
+    if (tl > 0 && tl < 2 && abs(xAt - CX) < GOAL.halfWidth + 1.5) threat = true;
+  }
+  if (threat) {
+    // reaction timer per team (named fields, not aux[key]: keyed double stores box in V8)
+    // per-shot reaction jitter (B2-fix-game): the timer starts at ±reactJitter·reaction, drawn
+    // once when the threat appears, so the same shot is not always saved / always scored
+    const lv = levelOf(ctx, state, team), reaction = lv.keeperReaction_s * (1.3 - 0.06 * p.attr.keeping);
+    _s[0] = reaction; startReaction(ctx, state, team);
+    let seen;
+    if (team === 0) seen = aux.react0 += dt; else seen = aux.react1 += dt;
+    const tk = (p.y - b.y) / b.vy;
+    const px = b.x + b.vx * (tk > 0 ? tk : 0);
+    if (seen >= reaction && tk > 0) {
+      // closest approach of the ball's ground path to the keeper (not past the goal line):
+      // diving at that point cuts a shot across him instead of chasing it along his line
+      const sp = sqrt(vxy2), ux = b.vx / sp, uy = b.vy / sp;
+      let sAl = (p.x - b.x) * ux + (p.y - b.y) * uy;
+      const sLine = (gy - b.y) / uy;
+      if (sAl > sLine) sAl = sLine;
+      const tc = sAl / sp, cx = b.x + ux * sAl - p.x, cy = b.y + uy * sAl - p.y;
+      const off = sqrt(cx * cx + cy * cy);
+      const zAt = b.z + b.vz * tc - 0.5 * ctx.BP.g * tc * tc;
+      // dive as late as still reaches the ball (reads bent / aftertouched shots better than diving early)
+      // level.keeperRead 0 → dives as soon as he has reacted (a bent shot fools him), 1 → at the last moment
+      const need = (off - K.bodyReach_m) / K.diveSpeed_mps + KA.diveSlack_s + (1 - lv.keeperRead) * KA.earlyDive_s;
+      if (tc > 0 && off > K.bodyReach_m * 0.8 && off < K.bodyReach_m + K.diveReach_m + 0.3 && tc < need && zAt < 2.2) {
+        atan2To(cy, cx, _s, 1);
+        startDive(ctx, state, i, _s[1]);
+        return;
+      }
+    }
+    // before the reaction time he only shuffles toward the ball's line
+    tx = seen >= reaction ? px : p.x + (px - p.x) * 0.3;
+    ty = gy + into * clamp(abs(p.y - gy), 0.5, K.posMax_m);
+    speed = K.moveSpeed_mps * 1.3;
+  } else {
+    // reading a shooter's wind-up near goal: the reaction clock already runs (at readWindup rate),
+    // so a long telegraphed wind-up is easier to save than a snap shot (B2-fix-game)
+    const o = b.owner >= 0 ? state.players[b.owner] : null;
+    const ox = o ? o.x - CX : 0, oy = o ? o.y - gy : 0;
+    if (o && o.team !== team && o.act === 'windup' && ox * ox + oy * oy < KA.readWindupDist_m * KA.readWindupDist_m) {
+      _s[0] = levelOf(ctx, state, team).keeperReaction_s * (1.3 - 0.06 * p.attr.keeping);
+      startReaction(ctx, state, team);
+      if (team === 0) aux.react0 += dt * KA.readWindup; else aux.react1 += dt * KA.readWindup;
+    } else if (team === 0) aux.react0 = 0; else aux.react1 = 0;
+    const gbx = b.x - CX, gby = b.y - gy, dBall = sqrt(gbx * gbx + gby * gby);
+    const theirs = b.owner >= 0 ? state.players[b.owner].team !== team : b.lastTeam !== team || vxy2 < 4;
+    // ---- rush a loose / opposing ball close to goal ----
+    let rush = false;
+    if (theirs && dBall < K.rushDist_m && b.z < 1 && (b.owner < 0 || clearRun(state, team))) {
+      const mx = p.x - b.x, my = p.y - b.y, dMe = sqrt(mx * mx + my * my);
+      // a dribbled ball is only rushed when the keeper is close to it; from further out he
+      // narrows the angle instead (rushing from 10 m left the near post open, B2-fix-game)
+      rush = b.owner < 0 || dMe < KA.rushCarrier_m;
+      for (let j = team * 11 + 1; rush && j < team * 11 + 11; j++) {
+        const q = state.players[j];
+        const qx = q.x - b.x, qy = q.y - b.y;
+        if (!q.sentOff && sqrt(qx * qx + qy * qy) < dMe) rush = false;
+      }
+    }
+    if (rush) { tx = b.x; ty = b.y; speed = ctx.T.gameplay.player.topSpeed_mps; }
+    else {
+      // on the arc around the point where the bisector of the post angle (as seen from the
+      // ball) meets the goal line, at min(posMax, posPerDist·dist): from a wide angle the
+      // keeper covers the near post instead of standing on the line to the goal centre
+      bisectX(b.x, b.y, gy);
+      let ax = _s[2];
+      // from wide, lean further to the near post (its shots arrive soonest): nearPostBias × wideness
+      const wide = clamp((abs(b.x - CX) - GOAL.halfWidth) / KA.nearPostWide_m, 0, 1);
+      ax += ((b.x < CX ? CX - GOAL.halfWidth + 0.5 : CX + GOAL.halfWidth - 0.5) - ax) * KA.nearPostBias * wide;
+      const dx = b.x - ax, dy = b.y - gy, d = sqrt(dx * dx + dy * dy);
+      let r = Math.min(K.posMax_m, K.posPerDist * d);
+      // 1-v-1: an opposing carrier through on goal → come out and narrow the angle
+      if (b.owner >= 0 && theirs && d < KA.narrowDist_m && clearRun(state, team)) {
+        r = Math.min(KA.narrowMax_m, d * KA.narrowFrac);
+        speed = K.moveSpeed_mps * 1.2;
+      }
+      const k = d > 1e-6 ? r / d : 0;
+      tx = ax + dx * k; ty = gy + (d > 1e-6 ? dy * k : into);
+      if ((ty - gy) * into < 0.5) ty = gy + into * 0.5;
+      tx = clamp(tx, CX - GOAL.halfWidth - 1, CX + GOAL.halfWidth + 1);
+    }
+  }
+  const dx = tx - p.x, dy = ty - p.y, d = sqrt(dx * dx + dy * dy);
+  if (d < 0.15) { p.face = atan2(b.y - p.y, b.x - p.x); return; }
+  const v = Math.min(speed, d * 6);
+  ctx.ivx[i] = (dx / d) * v; ctx.ivy[i] = (dy / d) * v;
+}
+
+// scratch: [0] reaction time for startReaction, [1] dive angle, [2] bisectX result
+const _s = new Float64Array(3);
+
+/** Start the per-shot reaction clock (aux.react0/1 == 0 → ± reactJitter·reaction, one PRNG draw). */
+function startReaction(ctx, state, team) {
+  const aux = state.aux, reaction = _s[0];   // reaction time passed in _s[0] (no boxed double argument)
+  if ((team === 0 ? aux.react0 : aux.react1) !== 0) return;
+  const j = (rand(state) - 0.5) * 2 * ctx.T.ai.keeper.reactJitter * reaction;
+  if (team === 0) aux.react0 = j; else aux.react1 = j;
+}
+
+/** x where the bisector of the angle between the two posts, seen from (x, y), crosses the goal line gy → _s[2]. */
+function bisectX(x, y, gy) {
+  const dy = gy - y;
+  if (abs(dy) < 0.5) { _s[2] = clamp(x, CX - GOAL.halfWidth, CX + GOAL.halfWidth); return; }
+  const lx = CX - GOAL.halfWidth - x, rx = CX + GOAL.halfWidth - x;
+  const ll = sqrt(lx * lx + dy * dy), lr = sqrt(rx * rx + dy * dy);
+  const ux = lx / ll + rx / lr, uy = dy / ll + dy / lr;
+  _s[2] = x + (ux * dy) / uy;
+}
+
+/** No defender of `team` within 1.5 m of the line from the ball to `team`'s goal centre (segment distance inlined: no boxed doubles). */
+function clearRun(state, team) {
+  const b = state.ball, gy = goalLineY(defendedEnd(team, state.half));
+  const sx = CX - b.x, sy = gy - b.y, l2 = sx * sx + sy * sy;
+  for (let j = team * 11 + 1; j < team * 11 + 11; j++) {
+    const q = state.players[j];
+    if (q.sentOff || isScripted(q.act)) continue;
+    let t = l2 > 1e-12 ? ((q.x - b.x) * sx + (q.y - b.y) * sy) / l2 : 0;
+    t = t < 0 ? 0 : t > 1 ? 1 : t;
+    const ex = b.x + sx * t - q.x, ey = b.y + sy * t - q.y;
+    if (ex * ex + ey * ey < 2.25) return false;
+  }
+  return true;
+}
+
+/** Throw to the best lane-safe team-mate within reach, else punt upfield toward the forwards. */
+function distribute(ctx, state, i) {
+  const KA = ctx.T.ai.keeper, Kk = ctx.T.gameplay.kicks, p = state.players[i], b = state.ball, team = p.team;
+  const att = attackAngle(team, state.half);
+  let best = -1, bu = KA.throwMinU;
+  const vAvg = Kk.gkThrow.v_mps * ctx.T.ai.lanes.ballSpeedFrac;
+  for (let j = team * 11 + 1; j < team * 11 + 11; j++) {
+    const q = state.players[j];
+    if (q.sentOff || isScripted(q.act)) continue;
+    const d = dist(b.x, b.y, q.x, q.y);
+    if (d < 6 || d > KA.throwMax_m) continue;
+    const pp = marginToP(ctx, laneMargin(ctx, state, team, b.x, b.y, q.x, q.y, vAvg));
+    const free = clamp((nearestOpp(state, team, q.x, q.y) - 2) / 6, 0, 1);
+    const u = pp * (0.5 + 0.5 * free) + posValue(ctx, team, state.half, q.x, q.y);
+    if (u > bu) { bu = u; best = j; }
+  }
+  if (best >= 0 && rand(state) < KA.throwChance) {
+    ctx.req[i] = REQ.GKTHROW; ctx.reqTo[i] = best; ctx.reqDir[i] = att;
+  } else {
+    // punt: toward the more advanced forward's side, with a little spread
+    let fx = 0, n = 0;
+    for (let j = team * 11 + 1; j < team * 11 + 11; j++) { const q = state.players[j]; if (!q.sentOff && q.role === 'FW') { fx += q.x; n++; } }
+    const aimX = n ? clamp(fx / n, 12, WIDTH - 12) : CX;
+    const sgnY = att > 0 ? 1 : -1, landY = b.y + sgnY * 48;
+    ctx.req[i] = REQ.PUNT; ctx.reqTo[i] = -1;
+    ctx.reqDir[i] = atan2(clamp(landY, 5, LENGTH - 5) - b.y, aimX - b.x) + (rand(state) - 0.5) * KA.puntSpread_deg * DEG;
+  }
+  ctx.reqPow[i] = 1;
+}

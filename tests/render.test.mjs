@@ -17,9 +17,9 @@ function apply(m, x, y, z) {
 }
 
 test('projection matrix maps world metres onto target pixels (oblique, integer camera)', () => {
-  const cam = [73, 315], W = 322, H = 258, M = 1;
+  const cam = [73, 341], W = 322, H = 258, M = 1;
   const m = Pr.matrix(cam, new Float32Array(16), { w: W, h: H, margin: M });
-  for (const [x, y, z] of [[0, 0, 0], [34, 94, 0], [34, 105, 2.5], [10.3, 77.7, 1.1]]) {
+  for (const [x, y, z] of [[0, 0, 0], [34, 94, 0], [34, 110, 2.5], [10.3, 77.7, 1.1]]) {
     const [cx, cy, cz] = apply(m, x, y, z);
     const tx = (cx + 1) / 2 * W, ty = (1 - cy) / 2 * H;   // target px, top-down
     const p = Pr.worldToPx(x, y, z);
@@ -32,7 +32,7 @@ test('projection matrix maps world metres onto target pixels (oblique, integer c
   assert.ok(Pr.depth01(Pr.depthKey(50, 1)) < Pr.depth01(Pr.depthKey(50, 0)));
   const yG = 50 + 0, z = 2; // point at (y=50+SZ·z/SY, z) projects onto the ground pixel of y=50
   assert.ok(Pr.depth01(Pr.depthKey(yG + Pr.SZ * z / Pr.SY, z)) < Pr.depth01(Pr.depthKey(yG, 0)));
-  assert.deepEqual(Pr.worldToScreen(34, 105, 0, cam), [241 - 73, 554 - 315]);
+  assert.deepEqual(Pr.worldToScreen(34, 105, 0, cam), [241 - 73, 554 - 341]);
 });
 
 test('shadowGround follows the locked sun (+0.55·z, +0.21·z)', () => {
@@ -77,8 +77,8 @@ test('TILE64 is the exact ref grass tile (analysis.json)', () => {
   const t = tileIndices();
   assert.equal(t.length, 1024);
   assert.ok(t.every((v) => v <= 2));
-  // world-anchored phase: ref screen (0,0) = world (73,315) → tile (0,0)
-  assert.equal((315 + PX.grassTileOffset[1]) & 63, 0);
+  // world-anchored phase: ref screen (0,0) = world (73,341) → tile (0,0) (D-ORC-4)
+  assert.equal((341 + PX.grassTileOffset[1]) & 63, 0);
   assert.equal((73 + PX.grassTileOffset[0]) & 15, 0);
 });
 
