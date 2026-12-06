@@ -1,0 +1,2 @@
+{"ts":"2026-12-06T15:54:44.897Z","endpoint":"fal-ai/flux/schnell","label":"smoke_test","est_usd":0.01,"status":"submitted","request_id":"01a24c10-9516-7132-b418-e32d0c35c35d"}
+{"ts":"2026-12-06T15:54:48.644Z","endpoint":"fal-ai/flux/schnell","label":"smoke_test","est_usd":0.01,"status":"completed","request_id":"01a24c10-9516-7132-b418-e32d0c35c35d","files":["../../../tmp/claude-0/s/576036631552/scratchpad/fal/smoke/smoke_test.jpg"]}
