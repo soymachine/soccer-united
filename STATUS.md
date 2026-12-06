@@ -1,6 +1,6 @@
 # STATUS — Soccer United (owned by orchestrator)
 
-_Last updated: 2026-12-06 — B1 + D done; B2 running as two workflows (b2-render, b2-game)_
+_Last updated: 2026-12-06 — B2 done (224 pass / 0 fail / 4 todo); B3 running_
 
 ## Goal
 Browser 90s-style top-down pixel soccer, own WebGL engine (no libraries),
@@ -13,7 +13,7 @@ online multiplayer by room code on a free backend.
 | 0. Setup (repo layout, fal tool, tracking) | done |
 | 1. Research (games, mechanics, WebGL, netcode, team colours, ref analysis) | done — build contract: `docs/research/SYNTHESIS.md` |
 | 2. Reference & design (fal refs, animation videos → pose data, locked spec) | done — entry point `docs/design/DESIGN.md`; rig `data/anim/_rig.json`; 15 clips in `data/anim/`; fal spend $10.95/$30 |
-| 3. Build rounds (builders → critics → fix), repeated | B1 done (report `docs/tracking/rounds/B1/B1.md`); B2 running: b2-render (S2, S3, S4b) ‖ b2-game (110 m pitch, S6 sim/AI, S8a net core) |
+| 3. Build rounds (builders → critics → fix), repeated | B1 done (report `docs/tracking/rounds/B1/B1.md`); B1, B2 done (reports `docs/tracking/rounds/B*/`); ref scene 99.53% exact, sprites 83%/IoU 0.878, goal 98.9%; fun + net core pass. B3 running: b3-front (match integration, S7 camera/HUD/menus/audio/replay) ‖ b3-net (S8b rooms/WebRTC, sim alloc, balance) |
 | 4. Polish, deploy notes, final report | pending |
 
 ## Key facts
