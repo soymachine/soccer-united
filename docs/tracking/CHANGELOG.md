@@ -1942,3 +1942,25 @@
   6. Human-vs-CPU event rate is low, and there are 0 direct FK goals.
   7. Net max prediction error after a rejoin (0.89 m) and under loss (1.27 m) is likely from re-spots.
   8. RELAY fallback, cf-worker, guest pause, continue-vs-CPU and spectators are not built. Cross-NAT/TURN is untested.
+
+## B3/B3f-verify — 2026-12-07
+- **What changed (files)**: new report `docs/tracking/rounds/B3/B3-front.md`. New artefacts are in `docs/tracking/rounds/B3/front-verify/`: `perf-game.json`, `ux-play/`, `ux-play2/` (keyboard + pad play-through, videos), `motion-metrics.json`, `style/facings.json`, `replay/`, `audio/` and `front/`. The B3 critic pack was regenerated: `rounds/B3/critic-pack.{md,json}`, `refcompare/`, `shots/` and `perf.json`; the earlier pack is in git HEAD. No `src/` or test changes.
+- **Why**: final verification of the B3 front half against SYNTHESIS §8: S2/S3 final gates, S4b and S7.
+- **Verification**
+  - `node --test`: 304 tests, 301 pass, 1 fail, 2 todo. The first run, while b3-net was mid-edit, gave 296/5/2.
+  - Refscene: palette 100 %, overall 99.62 %, goal 98.87 %, shadow IoU 0.841, sprite exact 87.30 % (final gate 85 %: pass), sprite IoU 0.888 (final 0.90: fail), per-sprite shadow 0.793, 11/11 sprites. No locked metric went down vs B2. The critic pack took 42.1 s.
+  - Perf on the match scene: 59.8 fps, prep p50/p95 0.245/0.41 ms (B2 3.2), sim p95 0.355 ms, 7 draws, alloc 758 B/frame (B2 2513).
+  - Perf on the real game (`go=match cpu=1`, 30 s): 59.8 fps, prep 0.255/0.425 ms, 8 draws, alloc 1821 B/frame. Allocation is the only failing budget.
+  - Keyboard flow, two real-time runs: 10/10 hops ok, 51–102 ms each, 0 errors. Goal → replay → play took 10.45 s. Pause, half time, full time 1-0, main menu and play again all work. Audio was locked until the first key, then running.
+  - Pad: every menu, pause and resume step passed. The stick moved P1 +7.03 m in 1 s of live play (scratch probe).
+  - S4b: drawn jog slide ≤ 0.40 px (B2 1.0), kick 3-D gap 0. Facings: idle 13 rows in all 8 facings, run 2/64 at 14 rows (B2 10/64), flicker 1 mask per step.
+  - replay-shots: frame equality 59/60.
+  - audio-render: 19 voices, peaks 0.07–0.97.
+- **Open issues**:
+  - `match-view.test` fails because seed 5 no longer produces a throw-in with the rebalanced sim. Seeds 1, 4, 6, 7 and 8 do. Fix by scanning seeds.
+  - S2 IoU 0.888 is below the 0.90 final gate (obj02 0.815, obj05, obj03, obj13).
+  - replay-shots frame equality is 59/60 on the new goal tick.
+  - Allocation is still over budget; it is sim-dominated (b3-net).
+  - `teams.pickKits` 0.12 vs `resolveKits` 0.20 (b3-net).
+  - The ux-play pad-stick probe fires during the kick-off hold and reads 0, so the tool needs a fix.
+  - GPU ms is unmeasured.
