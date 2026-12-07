@@ -424,6 +424,14 @@ Kit patterns: plain, vstripes, hoops, sash, checks (render.json `characters.chec
 Hair styles: short, long, bald, afro, ponytail (= long for now), curly. `cv.readable(rgb)` = the OKLab grass guard.
 Dev scenes: `?scene=ref` (11 ref figures, `report()` bboxes), `?scene=chars` (turntable; `&mode=kits&page=N`).
 
+Row budget (B3/sprite-refit, D-B3S-1/2): figures are drawn with the depth squash pivoting on the ankles
+(`anim.json rig.figureDepthPivot_m`, `projection.figurePivotPx`; `rig.depthPivot`, also applied by
+`animator.heldBall`), the head centre snapped to the pixel grid (`shape.headSnap` 1 = x+y, 2 = y), 1-row
+boots with the sock above (`shape.bootH`), arms within `shape.armMaxX_px` of the spine column. Pass extras:
+`pass.setDepthPivot(m)` (live), `pass.setShape({ debugPrim: 1 })` (QA: G-buffer objId = 200 + primitive id,
+see `tools/qa/lib/charfit-core.mjs primGrid`). Fitting: `tools/qa/charfit.mjs gp|anneal …` then
+`tools/qa/charfit-apply.mjs fit.json [--rig]`.
+
 ## engine/anim clip/animator/ik, `?scene=anim` (S4b, owner B2/S4b-anim-runtime)
 
 ```js
@@ -449,3 +457,15 @@ stay on their pixel. Allocation ≈ 3 B/update (V8 boxes doubles passed to non-i
 `Float64Array` argument blocks — `ik.js` `solveLeg(pose, side, [tx,ty,tz,w])`, miss in `IK_MISS[0]`).
 Dev scene `?scene=anim&clip=<name|loco>&speed=&face=0..7&rate=&pause=1&stepped=0&ik=0&accel=` — clip viewer with
 a DOM panel, ×4 loupe, keys Space/./[ ]/−+/C/S/I/Z, QA API `set()`, `stepFrames(n)`, `state()`, `measure()`.
+
+## S7 front end: HUD, menus, input (B3/S7-hud-menus)
+
+| Module | API |
+|---|---|
+| `engine/render/font.js` | 5×7 font (embedded `font5x7.js`, generated from `docs/design/font5x7.txt` by `tools/qa/gen-font.mjs`) + the indexed HUD layer: `createLayer()` → `{ px: Uint8Array(320·256) (0 transparent, palette index + 1, 255 HOLE), dim, zoom, zoomN, used, version, clear() }`; `drawText(L, s, x, y, ink, { scale, outline, shadow, limit, dy })`, `drawTextC/drawTextR`, `textWidth(s, k)` = (6·len − 1)·k, `fillRect` (idx −1 = transparent), `strokeRect`, `panel`, `shape/drawShape/mirrorX/mirrorY/rotCCW/trim`. Shadow pass before ink (hud.md §0). |
+| `engine/render/passes/hud.js` | P3 `hud` pass (after `resolve`, target `resolve`): composites `view.hudLayer` with the palette colour table; `layer.dim` = remap floor(c/2/16)·16; up to 2 zoom windows (the real render ×k, team-select kit figures). No-op without `view.hudLayer`. |
+| `game/hud.js` | `createHud({ T, setup, palette })` → `update(state, events)` per tick; `draw(L, { state, prev, alpha, camPx, roots, replay, paused, radar, quickRestarts, net })`; `drawCard(L, 'half'|'full', state, tick)`; `stats`; QA helpers `markerAt/arrowAt/holderAt/clockAt`. Registers U1/U2 in the palette. Ticks, not wall time. |
+| `game/menus.js` | `createMenus({ teams, options, env })` → `go(screen)`, `handle(navEvent)`, `tick()`, `draw(L)`; screens title, play, options, controls, create, join, teams, pause, half, full. `loadOptions/saveOptions` (localStorage `su.options`), `OPTION_DEFS`, `codeSymbols/formatCode/roomErrorText`. Talks to the scene through `env.actions(kind, data)`. |
+| `engine/input/` | `index.js createInput({ getFrameRect, leftHanded })` → `poll()`, `drainNav(fn)` (up down left right fire back pause char paste tap), `player(slot, out)` ({dx, dy, fire, fire2}), `setMode('menu'|'play')`, `textEntry(on)`; `keyboard.js` (by `KeyboardEvent.code`), `gamepad.js` (standard mapping, nav auto-repeat), `touch.js` (`computeTouchLayout`, `quantizeStick` (16 sectors), DOM overlay canvas per hud.md §4). |
+| `scenes/game.js` | **default scene**: title → menus → match → HT/FT → menus; online via `net/room.js`. `scene.onEvents(fn(events, state, 'match'|'demo'))` per tick for audio/director. Each match gets its own renderer (`scene.renderer` = the one on screen; `__SU.renderer` follows it). QA `__SU.game`. Params `?go=match|teams|play|options`, `?home=&away=`, `?p2=1`, `?broker=` (self-hosted broker). |
+| `scenes/play.js` | `createPlay({ T, teams, renderer, input, lib, cfg | session })` → `step()` (events), `render(alpha, layer, hudOpts, extra)`; local sim or an online room session; figures from `game/view/match.js`. |

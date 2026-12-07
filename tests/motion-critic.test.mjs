@@ -33,7 +33,7 @@ test('guard: lean moves the head ≤ 0.4 px in any facing (no N/S silhouette bre
   for (const v of Object.values(M.lean)) assert.ok(Math.abs(v) <= 0.4, String(v));
 });
 
-test('open: jog drawn foot slide ≤ 0.5 px in N/S facings (depth-scale drift, now ≤ 1.9 px)', { todo: 'S4b/S2: plant drift from figureDepthScale' }, () => {
+test('fixed (B3/sprite-refit, rig.figureDepthPivot_m): jog drawn foot slide ≤ 0.5 px in all facings (was 1.0 px N/S)', () => {
   for (const v of Object.values(M.slide.jog)) assert.ok(worst(v, 'screenPx') <= 0.5, JSON.stringify(v));
 });
 

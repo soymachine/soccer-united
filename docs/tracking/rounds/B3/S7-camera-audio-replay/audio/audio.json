@@ -1,0 +1,97 @@
+{
+ "voices": {
+  "kick_0.2": {
+   "peak": 0.576,
+   "rms": 0.1087,
+   "dur_s": 0.11
+  },
+  "kick_1": {
+   "peak": 0.965,
+   "rms": 0.1784,
+   "dur_s": 0.16
+  },
+  "header": {
+   "peak": 0.495,
+   "rms": 0.1022,
+   "dur_s": 0.07
+  },
+  "throw": {
+   "peak": 0.073,
+   "rms": 0.0113,
+   "dur_s": 0.04
+  },
+  "bounce": {
+   "peak": 0.336,
+   "rms": 0.0756,
+   "dur_s": 0.08
+  },
+  "post_0": {
+   "peak": 0.734,
+   "rms": 0.0676,
+   "dur_s": 0.66
+  },
+  "post_1": {
+   "peak": 0.645,
+   "rms": 0.0677,
+   "dur_s": 0.65
+  },
+  "net": {
+   "peak": 0.202,
+   "rms": 0.028,
+   "dur_s": 0.27
+  },
+  "tackle": {
+   "peak": 0.256,
+   "rms": 0.0531,
+   "dur_s": 0.12
+  },
+  "catch": {
+   "peak": 0.353,
+   "rms": 0.0809,
+   "dur_s": 0.07
+  },
+  "whistle_foul": {
+   "peak": 0.322,
+   "rms": 0.1431,
+   "dur_s": 0.23
+  },
+  "whistle_goal": {
+   "peak": 0.327,
+   "rms": 0.1552,
+   "dur_s": 0.76
+  },
+  "whistle_end": {
+   "peak": 0.327,
+   "rms": 0.1453,
+   "dur_s": 1.81
+  },
+  "blip_move": {
+   "peak": 0.077,
+   "rms": 0.0192,
+   "dur_s": 0.04
+  },
+  "blip_ok": {
+   "peak": 0.082,
+   "rms": 0.0186,
+   "dur_s": 0.09
+  },
+  "blip_back": {
+   "peak": 0.081,
+   "rms": 0.0184,
+   "dur_s": 0.09
+  },
+  "rewind": {
+   "peak": 0.095,
+   "rms": 0.0128,
+   "dur_s": 0.39
+  }
+ },
+ "crowd": {
+  "bedRms": 0.0122,
+  "attackRms": 0.05,
+  "roarRms": 0.0945,
+  "oohRms": 0.0531,
+  "peak": 0.394
+ },
+ "errors": []
+}

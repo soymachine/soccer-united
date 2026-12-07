@@ -20,9 +20,10 @@
 import { CX, CY, WIDTH, LENGTH } from '../pitch.js';
 import { homeOf, formationOf } from '../teams.js';
 import { clamp, attackSign, ownGoalY, attackGoalY } from '../common.js';
-import { laneMargin } from './lanes.js';
+import { laneMarginR } from './lanes.js';
 
 const _h = new Float64Array(2);
+const _r = new Float64Array(5);      // laneMarginR argument register (no boxed doubles)
 
 /** Shared defensive-line depth (m from own goal) for both teams this tick. */
 export function prepareShape(ctx, state, poss) {
@@ -96,7 +97,8 @@ export function supportTarget(ctx, state, i, out) {
   let bx = out[0], bm = -1e9;
   for (let k = -1; k <= 1; k++) {
     const x = clamp(out[0] + k * A.supportShift_m, 2, WIDTH - 2);
-    const m = laneMargin(ctx, state, t, b.x, b.y, x, out[1], L.supportSpeed_mps) - (k === 0 ? 0 : A.supportStay_s * 1000);
+    _r[0] = b.x; _r[1] = b.y; _r[2] = x; _r[3] = out[1]; _r[4] = L.supportSpeed_mps;
+    const m = laneMarginR(ctx, state, t, _r, 0) - (k === 0 ? 0 : A.supportStay_s * 1000);
     if (m > bm) { bm = m; bx = x; }
   }
   out[0] = bx;

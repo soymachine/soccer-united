@@ -18,18 +18,23 @@
 //           Z = fire2 (lob / switch); P2 WASD + F/G. Gamepad 0 → P1, 1 → P2
 //           (left stick/d-pad, A = fire, B = fire2).
 //
-// Rendering stays THIN and isolated for B3: the S1/S3 passes draw the pitch,
-// goals, flags and the ball (view/ball.js); players are debug markers on a 2D
-// overlay canvas until a character hook is installed with
-// scene.setViewHook(fn(view, state, prev, alpha, frameDt)) (B3: view/match).
-// QA: __SU.match = { state, sim, T, events (counts by kind), stepN(n), setup }.
+// Rendering: the S1/S3 passes draw the pitch, goals, flags and the ball; the
+// 22 animated figures come from game/view/match.js (B3/match-view), installed
+// as the default view hook (scene.setViewHook(fn(view, state, prev, alpha,
+// frameDt)) replaces it; setViewHook(null) falls back to the debug markers).
+// &chars=0 disables the figures (debug markers instead). The 2D overlay's
+// player markers are drawn only with ?debug (or without figures); the
+// controlled-player marker stays on the overlay until the S7 HUD draws it.
+// QA: __SU.match = { state, sim, T, events (counts by kind), stepN(n), setup, view (match view) }.
 
-import { createMatch, copyInto, inputFromVector, createInput } from '../game/state.js';
+import { createMatch, copyInto, inputFromVector, createInput, phaseIndex } from '../game/state.js';
 import { createSim } from '../game/sim.js';
 import { attachFormations, matchSetup } from '../game/teams.js';
 import { applyOptions } from '../game/tuning.js';
 import { createCamera } from '../game/camera.js';
 import { createBallView } from '../game/view/ball.js';
+import { createMatchView } from '../game/view/match.js';
+import { loadClipLibrary } from '../engine/anim/clip.js';
 import { SX, SY, PX } from '../game/pitch.js';
 import { gameMinute } from '../game/rules.js';
 import { createLoopback } from '../net/loopback.js';
@@ -111,6 +116,16 @@ export async function create(ctx) {
     goals: [{ end: 0 }, { end: 1 }], flags: true, characters: [], ball: null, hud: [], debugView: 'none',
   };
   let viewHook = null;
+  const viewMs = new Float64Array(1);
+  // ---- B3/match-view: animated figures (default hook)
+  let mv = null;
+  if (q.chars !== '0' && ctx.renderer) {
+    const lib = await loadClipLibrary();
+    mv = createMatchView({ T, palette: ctx.renderer.palette, lib, setup });
+    // ?bench / ?debug: time the view update (tools/qa/perf.mjs viewMs); a Float64Array slot, no boxing
+    if (params.bench || params.debug) viewHook = (v, s, p, a) => { const t0 = performance.now(); mv.update(v, s, p, a); viewMs[0] = performance.now() - t0; };
+    else viewHook = (v, s, p, a) => { mv.update(v, s, p, a); };
+  }
 
   // ---- debug-marker overlay (2D canvas over the GL canvas) ----
   const ov = document.createElement('canvas');
@@ -119,12 +134,22 @@ export async function create(ctx) {
   document.body.appendChild(ov);
   const g2 = ov.getContext('2d');
   const kitCol = setup.teams.map((t, i) => t?.kits?.[setup.kits[i]]?.shirt ?? (i ? '#2050f0' : '#f04020'));
+  // score line: rasterized into a small canvas only when its text changes (no per-frame strings)
+  const codes = setup.teams.map((t) => t?.code || t?.short || '?');
+  const sl = document.createElement('canvas');
+  sl.width = 112; sl.height = 9;
+  const gs2 = sl.getContext('2d');
+  let slKey = -1, styleKey = -1;
   function drawOverlay(alpha) {
     const dpr = window.devicePixelRatio || 1;
-    Object.assign(ov.style, { left: `${layout.x / dpr}px`, top: `${layout.y / dpr}px`, width: `${layout.w / dpr}px`, height: `${layout.h / dpr}px` });
+    const sk = layout.x * 1e6 + layout.y * 1e3 + layout.w + layout.h * 1e-3 + dpr * 1e-7;
+    if (sk !== styleKey) {
+      styleKey = sk;
+      Object.assign(ov.style, { left: `${layout.x / dpr}px`, top: `${layout.y / dpr}px`, width: `${layout.w / dpr}px`, height: `${layout.h / dpr}px` });
+    }
     g2.clearRect(0, 0, FRAME_W, FRAME_H);
     const cx = view.camPx[0], cy = view.camPx[1];
-    if (!viewHook) {
+    if (!viewHook || params.debug) {
       for (let i = 0; i < shown.players.length; i++) {
         const p = shown.players[i], o = shownPrev.players[i];
         if (p.sentOff) continue;
@@ -134,11 +159,24 @@ export async function create(ctx) {
         if (shown.ctrlOf.includes(i)) { g2.fillStyle = '#ffff40'; g2.fillRect(x - 1, y - 10, 3, 2); }
         if (p.act === 'down' || p.act === 'slide' || p.act === 'dive') { g2.fillStyle = '#000'; g2.fillRect(x - 3, y - 1, 7, 1); }
       }
+    } else if (mv) {
+      // stopgap controlled-player marker (hud.md §2 position: rows gy−18..gy−15) until the S7 HUD draws it
+      for (let s = 0; s < 2; s++) {
+        const c = shown.ctrlOf[s];
+        if (c < 0 || shown.players[c].sentOff) continue;
+        const d = mv.draws[c], x = d.rootPx[0] - cx, y = d.rootPx[1] - cy;
+        g2.fillStyle = s ? '#40c0ff' : '#ffff40';
+        g2.fillRect(x - 1, y - 18, 3, 2); g2.fillRect(x, y - 16, 1, 1);
+      }
     }
-    g2.fillStyle = '#000'; g2.fillRect(0, 0, 112, 9);
-    g2.fillStyle = '#fff'; g2.font = '8px monospace'; g2.textBaseline = 'top';
-    const s = setup.teams.map((t) => t?.code || t?.short || '?');
-    g2.fillText(`${s[0]} ${shown.score[0]}-${shown.score[1]} ${s[1]}  ${gameMinute(shown, T) | 0}'  ${shown.phase}`, 2, 1);
+    const min = gameMinute(shown, T) | 0, key = ((shown.score[0] * 64 + shown.score[1]) * 256 + min) * 32 + phaseIndex(shown.phase);
+    if (key !== slKey) {
+      slKey = key;
+      gs2.fillStyle = '#000'; gs2.fillRect(0, 0, 112, 9);
+      gs2.fillStyle = '#fff'; gs2.font = '8px monospace'; gs2.textBaseline = 'top';
+      gs2.fillText(`${codes[0]} ${shown.score[0]}-${shown.score[1]} ${codes[1]}  ${min}'  ${shown.phase}`, 2, 1);
+    }
+    g2.drawImage(sl, 0, 0);
     if (net) {
       const gs = net.guest;
       g2.fillStyle = '#000'; g2.fillRect(0, FRAME_H - 9, 200, 9);
@@ -164,16 +202,16 @@ export async function create(ctx) {
     cam.update(shown, sim.dt);
   }
   // overlay: the 2D debug-marker canvas (FRAME_W×FRAME_H), composited by tools/qa/shot.mjs over readLowRes
-  window.__SU && (window.__SU.match = { state, prev, sim, T, setup, events: counts, stepN, cam, net, shown, overlay: ov });
+  window.__SU && (window.__SU.match = { state, prev, sim, T, setup, events: counts, stepN, cam, net, shown, overlay: ov, view: mv });
 
   return {
-    view, state, cam, net,
+    view, state, cam, net, matchView: mv, viewMs,
     setViewHook(fn) { viewHook = fn; },
     step() { if (state.phase !== 'end') tick(); },
     render(alpha, frameDt) {
       cam.snap(alpha, view.camPx);
-      view.ball = bv.update(shown.ball, frameDt || 0, alpha, shownPrev.ball);
       if (viewHook) viewHook(view, shown, shownPrev, alpha, frameDt);
+      else { view.ball = bv.update(shown.ball, frameDt || 0, alpha, shownPrev.ball); view.characters.length = 0; }
       ctx.renderer.frame(view);
       drawOverlay(alpha);
     },

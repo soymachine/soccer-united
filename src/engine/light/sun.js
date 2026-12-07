@@ -38,6 +38,7 @@ export function createSun(cfg = {}) {
   const d = cfg.sunDir || [-0.55, -0.21, 1.0];
   const n = Math.hypot(d[0], d[1], d[2]) || 1;
   const L = [d[0] / n, d[1] / n, d[2] / n];
+  const GS = new Float64Array(2);   // goalPerMetrePx scratch
   if (!(L[2] > 1e-6)) throw new Error('sun must be above the horizon (sunDir z > 0)');
   // ground offset per metre of height (metres and world px)
   const kx = -L[0] / L[2], ky = -L[1] / L[2];
@@ -62,8 +63,10 @@ export function createSun(cfg = {}) {
     offsetPx(z, out = [0, 0]) { out[0] = kx * SX * z; out[1] = ky * SY * z; return out; },
     /** Goal-caster offset per metre of height (world px), goalShadowScale applied. */
     goalPerMetrePx(out = [0, 0]) {
-      const s = sun.goalShadowScale, sx = Array.isArray(s) ? s[0] : s, sy = Array.isArray(s) ? s[1] : s;
-      out[0] = kx * SX * sx; out[1] = ky * SY * sy; return out;
+      // per-axis scale through a Float64Array: a number|array phi boxed 2 doubles per call (B3/match-view)
+      const s = sun.goalShadowScale;
+      if (typeof s === 'number') { GS[0] = s; GS[1] = s; } else { GS[0] = s[0]; GS[1] = s[1]; }
+      out[0] = kx * SX * GS[0]; out[1] = ky * SY * GS[1]; return out;
     },
     /** Toon level of a surface normal N (unit, world axes): ambient + kd·max(N·L, 0). */
     lambert(nx, ny, nz, ambient = 0.35, kd = 0.75) {

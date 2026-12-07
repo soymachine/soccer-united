@@ -19,7 +19,7 @@ function newMatch(o = {}) {
 // ---------------------------------------------------------------------------
 // Determinism
 // ---------------------------------------------------------------------------
-const GOLDEN_HASH_600 = 1149432041; // recorded with tools: node --test tests/sim.test.mjs (re-record on any intended sim change; B2-fix-game D-B2F-1, was 100546720)
+const GOLDEN_HASH_600 = 1174017488; // recorded with tools: node --test tests/sim.test.mjs (re-record on any intended sim change; B3/sim-alloc-balance D-B3-SAB-3, was 1149432041)
 
 function runTape(n, st = newMatch({ seed: 42, humans: [{ team: 0 }, { team: 1 }] }), sim = createSim(T), from = 0) {
   const a = createInput(), b = createInput(), inputs = [a, b];

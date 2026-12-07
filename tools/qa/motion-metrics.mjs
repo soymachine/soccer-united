@@ -5,7 +5,8 @@
 //   node tools/qa/motion-metrics.mjs [--out docs/tracking/rounds/B2/motion/motion-metrics.json]
 //
 // Everything is measured in DRAWN screen px, i.e. the way the character pass
-// projects joints: x = SX·dx, y = SY·figureDepthScale·dy − SZ·z (D-DF3), with
+// projects joints: x = SX·dx, y = SY·k·dy − SZ·z + pivot (D-DF3; k = figureDepthScale,
+// pivot = rig.figureDepthPivot_m ankle pivot, projection.js figurePivotPx), with
 // the root snapped to integer px like the renderer. Ground truth (shadow,
 // ball, sim contact) is drawn with the full SY. Sections:
 //   slide     per locomotion speed and facing: worst drawn-ankle drift during a
@@ -26,6 +27,7 @@ import { createClipLibrary, inRanges } from '../../src/engine/anim/clip.js';
 import { createAnimator, alignKeyOf } from '../../src/engine/anim/animator.js';
 import { J, NJ } from '../../src/engine/anim/skeleton.js';
 import { SX, SY, SZ } from '../../src/game/pitch.js';
+import { figurePivotPx } from '../../src/engine/render/projection.js';
 
 const args = parseArgs();
 const read = (p) => JSON.parse(fs.readFileSync(path.join(ROOT, p), 'utf8'));
@@ -34,7 +36,17 @@ const JSONS = Object.fromEntries(fs.readdirSync(path.join(ROOT, 'data/anim')).fi
   .map((f) => [f.slice(0, -5), read(`data/anim/${f}`)]));
 const lib = createClipLibrary(JSONS);
 const DT = 1 / 60, RP = 0.14;
-const SYK = SY * T.anim.rig.figureDepthScale;
+const DSC = T.anim.rig.figureDepthScale, SYK = SY * DSC;
+const PIV = process.env.MM_PIVOT != null ? +process.env.MM_PIVOT : (T.anim.rig.figureDepthPivot_m ?? 0);
+const WP = new Float64Array(2);
+/** The characters pass's depth-pivot offset (px) for the animator's current pose (figurePivotPx). */
+function pivotOf(an, face) {
+  const P = an.pose.P;
+  if (P[J.head * 3 + 2] * RP < (T.anim.rig.figureDepthPivotMinHeadZ_m ?? 0)) return 0;   // lying: root pivot
+  an.charToWorld(0, P[J.anL * 3 + 1], face, WP); const yL = WP[1];   // forward-only ankle offsets (no lateral bob)
+  an.charToWorld(0, P[J.anR * 3 + 1], face, WP); const yR = WP[1];
+  return figurePivotPx(yL, P[J.anL * 3 + 2] * RP, yR, P[J.anR * 3 + 2] * RP, DSC, PIV);
+}
 const HEAD_R = T.anim.rig.headRadius_rp;
 const BALL_R = T.gameplay.ball.radius_m;
 const FACES = ['E', 'SE', 'S', 'SW', 'W', 'NW', 'N', 'NE'];
@@ -44,7 +56,7 @@ const W = new Float64Array(2);
 /** Drawn screen px (relative to the snapped root px) of char-frame point (x, y, z) rp. */
 function drawn(an, x, y, z, face, out = [0, 0]) {
   an.charToWorld(x, y, face, W);
-  out[0] = SX * W[0]; out[1] = SYK * W[1] - SZ * z * RP;
+  out[0] = SX * W[0]; out[1] = SYK * W[1] - SZ * z * RP + pivotOf(an, face);   // same as the characters pass
   return out;
 }
 const jp = (an, j, face) => { const P = an.pose.P; return drawn(an, P[j * 3], P[j * 3 + 1], P[j * 3 + 2], face); };

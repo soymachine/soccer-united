@@ -4,9 +4,9 @@
     "_doc": "Formation tables live in data/formations.json. ai/shape.js: x = home.x + (ball.x − CX)·follow[0] (× attackWidthMul / defendWidthMul about the centre); depth = home.d + (ballDepth − 55)·follow[1] ± attackShift/defendShift. Defenders share one line (home DF depth moved the same way, × lineAttackMul of attackShift in possession, ≥ minLineDepth, ≤ lineMax, lineBehindBall_m goal-side of the ball when not in possession); MF/FW stay within line + minGap … line + maxSpan.",
     "available": ["4-4-2", "4-3-3", "5-3-2", "3-5-2", "4-5-1"],
     "default": "4-4-2",
-    "follow": [0.35, 0.55],
-    "attackShift_m": 12,
-    "defendShift_m": 8,
+    "follow": [0.35, 0.4],
+    "attackShift_m": 16,
+    "defendShift_m": 4,
     "minLineDepth_m": 6,
     "lineAttackMul": 0.6,
     "lineBehindBall_m": 3,
@@ -37,15 +37,16 @@
     "supportStay_s": 0.15,
     "headerGap_s": 0.3,
     "jockeyRange_m": 3.5,
-    "challengeWindow_s": 0.5
+    "challengeWindow_s": 0.5,
+    "boxSlideMul": 4
   },
   "carrier": {
     "_doc": "ai/carrier.js: decisions every level.decisionInterval_s by utility (ai.utility). Shots only with open cone ≥ shootOpenCone or inside alwaysShoot_m. Pass candidates passMin..passMax m, at most backPassMax_m backwards. Dribble looks dribbleLook_m ahead in dribbleDirections directions (± 90°), plus a turn back when pressed within passIfPressed_m (not within noTurnBackDepth_m of the own goal line). Shot power = shotPowerBase + dist·shotPowerPerM + 0..0.2. Shot aim noise σ = level.aimSigma × (shotNoiseBase + shotNoisePerPow·power).",
-    "shootRange_m": 24,
+    "shootRange_m": 30,
     "shootOpenCone": 0.24,
     "passIfPressed_m": 3,
-    "crossZone_m": 20,
-    "crossTouchline_m": 12,
+    "crossZone_m": 26,
+    "crossTouchline_m": 16,
     "crossVz_mps": 8,
     "dribbleDirections": 7,
     "alwaysShoot_m": 10,
@@ -70,13 +71,13 @@
     "valueRange_m": 42,
     "mouthRef_rad": 0.6,
     "xgAt0": 1.25,
-    "xgFalloff_m": 19.3,
+    "xgFalloff_m": 23,
     "xgBlockedW": 0.25,
     "shootMul": 1.022,
     "shotCost": 0.0,
     "openBonus": 0.043,
     "freeRange_m": 6,
-    "lossMul": 1.0,
+    "lossMul": 1.5,
     "passCost": 0.037,
     "keepBase": 0.491,
     "keepPerS": 0.9,
@@ -92,7 +93,7 @@
     "longFreeMin_m": 2,
     "longFreeRange_m": 8,
     "longPClamp": [0.1, 0.8],
-    "longCost": -0.03,
+    "longCost": -0.06,
     "longPressRelief": 0.5
   },
   "lanes": {
@@ -178,9 +179,9 @@
       "keeperReaction_s": 0.12,
       "decisionNoise": 0.01,
       "passSigma_deg": 1.5,
-      "keeperRead": 0.7,
-      "jockey_m": 0.6,
-      "challengeCommit": 1.0
+      "keeperRead": 0.5,
+      "jockey_m": 0.9,
+      "challengeCommit": 0.6
     }
   }
 }

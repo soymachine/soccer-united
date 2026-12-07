@@ -73,3 +73,24 @@ export function matrix(camPx, out = new Float32Array(16), { w = 322, h = 258, ma
   out[15] = 1;
   return out;
 }
+
+/**
+ * Figure depth pivot (B3, extends D-DF3): figures are drawn with their depth
+ * offsets squashed by figureDepthScale k around a PIVOT on the ground instead
+ * of around the snapped root, i.e. every joint's screen y gets the constant
+ * (1 − k)·SY·pivotY. The pivot is the weighted ground y (metres, root-relative)
+ * of the two ankles, weight 1 for the lower ankle fading to 0 at zRange_m above
+ * it, so a planted foot is drawn on its TRUE ground row (no drawn foot drift
+ * while the root slides past it; the kicking boot's planted partner holds the
+ * figure where the ball is) and the stride keeps its squashed 12–13 rows.
+ * Callers pass FORWARD-only ankle y (the lateral hip offset removed), so a
+ * stride across the screen does not bob the figure on alternate steps.
+ * Returns the offset in screen px; zRange ≤ 0 → 0 (the B2 root pivot).
+ */
+export function figurePivotPx(yL, zL, yR, zR, scale, zRange) {
+  if (!(zRange > 0)) return 0;
+  const zm = zL < zR ? zL : zR;
+  let wL = 1 - (zL - zm) / zRange, wR = 1 - (zR - zm) / zRange;
+  if (wL < 0) wL = 0; if (wR < 0) wR = 0;
+  return (1 - scale) * SY * (wL * yL + wR * yR) / (wL + wR);
+}

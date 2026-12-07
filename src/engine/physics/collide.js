@@ -212,7 +212,10 @@ function capsuleContact(b, P, isPlayer, rng) {
   }
 
   // ---- resolve ----
-  const r = P.r, e = isPlayer ? P.playerE : P.postE, spread = isPlayer ? P.playerSpread : P.postSpread;
+  // both loads unconditional: a post hit must not reach a property load that only player
+  // contacts ever executed (no type feedback → deopt, B3/sim-alloc-balance)
+  const ePl = P.playerE, ePo = P.postE, sPl = P.playerSpread, sPo = P.postSpread;
+  const r = P.r, e = isPlayer ? ePl : ePo, spread = isPlayer ? sPl : sPo;
   const t = W[T];
   let cx = p0x + dx * t, cy = p0y + dy * t, cz = p0z + dz * t;
   let nx = cx - W[QX], ny = cy - W[QY], nz = cz - W[QZ];
@@ -309,7 +312,19 @@ export function collideGoal(b, P, g, rng, contacts) {
   if ((p0y < gy0 && y1 < gy0) || (p0y > gy1 && y1 > gy1)) return 0;
   if ((p0x < g.xL - m && x1 < g.xL - m) || (p0x > g.xR + m && x1 > g.xR + m)) return 0;
   if (p0z > g.barZ + m && z1 > g.barZ + m) return 0;
+  return collideGoalNear(b, P, g, rng, contacts);
+}
 
+/**
+ * Narrow phase of collideGoal (the ball's path overlaps the goal's box).
+ * A separate function on purpose (B3/sim-alloc-balance): the broad phase above
+ * runs 4× per tick and must stay optimized. V8 re-optimizes a function after a
+ * deopt only once it has executed ~3000× its bytecode size, so a big function
+ * that usually returns after the first few lines (as collideGoal did) ran
+ * un-optimized — boxing every double — for minutes after any deopt.
+ */
+function collideGoalNear(b, P, g, rng, contacts) {
+  const r = P.r, p0x = W[P0X], p0y = W[P0Y], p0z = W[P0Z];
   let hits = 0;
   // posts (vertical) and bar (horizontal)
   for (let k = 0; k < 3; k++) {

@@ -1,16 +1,46 @@
 {
-  "_doc": "Camera [TUNE values; LOCK integer snapping] from SYNTHESIS §2.8 (D11). Units: _px world pixels, _s seconds, _hz exponential follow rate (1/s), _pxps px/s. target = ballGroundPx + clampLen(ballVelPx·lead_s, leadMax_px) + attackBiasY_px. Ball height is ignored.",
-  "lead_s": 0.30,
+  "_doc": "Camera [TUNE values; LOCK integer snapping] from SYNTHESIS §2.8 (D11). Units: _px world pixels, _s seconds, _hz exponential follow rate (1/s), _pxps px/s. target = ballGroundPx + clampLen(ballVelPx·lead_s, leadMax_px) + attackBiasY_px. Ball height is ignored. leadSmooth_hz low-passes the lead/attack bias (no jolt on a kick); snapReverse_px: the snapped camera steps against the direction of its last move only once the float is this far away (no 1-px ping-pong); resting on a clamp edge it leaves only a full pixel in.",
+  "lead_s": 0.3,
   "leadMax_px": 48,
+  "leadSmooth_hz": 6,
   "attackBiasY_px": 12,
   "deadzone_px": [12, 10],
   "follow_hz": 7,
   "followShot_hz": 10,
   "followScripted_hz": 3,
   "maxSpeed_pxps": 900,
-  "clampMargin_px": { "side": 20, "top": 28, "bottom": 16 },
+  "clampMargin_px": {
+    "side": 20,
+    "top": 28,
+    "bottom": 16
+  },
   "snapHysteresis_px": 0.6,
+  "snapReverse_px": 1.6,
   "scriptedPan_s": 0.7,
   "holdOnScorer": true,
-  "radar": { "_doc": "optional, off by default (§2.9)", "enabled": false, "size_px": [40, 52], "anchor": "bottom-right" }
+  "radar": {
+    "_doc": "optional, off by default (§2.9)",
+    "enabled": false,
+    "size_px": [40, 52],
+    "anchor": "bottom-right"
+  },
+  "intro": {
+    "_doc": "match start: the view starts over the kick-off team's own goal and pans to the centre spot (ease-in-out)",
+    "pan_s": 1.4,
+    "fromGoal": true
+  },
+  "director": {
+    "_doc": "game/director.js. Goal: banner (hud T_BANNER 2.0 s) with the camera on the scorer, then rewind_s of tape rewind (the buffer played backwards, noise bars), the replay, then return_s of noise back to live. Restart pans use scriptedPan_s.",
+    "rewind_s": 0.5,
+    "return_s": 0.2,
+    "panPhases": ["kickoff", "throw", "corner", "goalkick", "freekick", "penalty"]
+  },
+  "replay": {
+    "_doc": "game/replay.js ring buffer + goal replay (SYNTHESIS §2.9): replay_s of play shown, ending afterGoal_s after the goal tick; the last slow_s play at slowRate (0.5×). B3-fix-ui: 8 s/2 s → 5 s/1.5 s (10.0 → 6.5 s of wall time per goal; FIRE:SKIP shown). bufferExtra_s covers the banner before the replay starts.",
+    "replay_s": 5,
+    "afterGoal_s": 1.0,
+    "slow_s": 1.5,
+    "slowRate": 0.5,
+    "bufferExtra_s": 2.5
+  }
 }

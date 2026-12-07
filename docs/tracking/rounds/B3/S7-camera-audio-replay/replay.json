@@ -1,0 +1,61 @@
+{
+ "seed": 11,
+ "errors": [],
+ "match": {
+  "home": "BRA",
+  "away": "ARG"
+ },
+ "goal": {
+  "tick": 1908,
+  "scorer": 21,
+  "i": 1907
+ },
+ "phaseTicks": {
+  "banner": 119,
+  "rewind": 30,
+  "replay": 600,
+  "return": 12,
+  "live": 83
+ },
+ "frameEquality": {
+  "equal": 60,
+  "compared": 60,
+  "note": "replayed whole-tick frames vs the live frame of the same tick (HUD off), for ticks captured live in this run (banner time)"
+ },
+ "camera": {
+  "modes": [
+   "focus",
+   "follow",
+   "pan"
+  ],
+  "kickoffPanAt": 812
+ },
+ "director": {
+  "stats": {
+   "replays": 1,
+   "skipped": 0,
+   "pans": 3,
+   "sounds": {
+    "kick": 24,
+    "whistle": 4,
+    "bounce": 24,
+    "throw": 1,
+    "header": 21,
+    "net": 4
+   }
+  },
+  "replay": {
+   "recorded": 2110,
+   "views": 881,
+   "evDropped": 0
+  },
+  "win": {
+   "start": 1489,
+   "end": 1968,
+   "slowFrom": 1849,
+   "pos": 1969
+  }
+ },
+ "console": [],
+ "video": "docs/tracking/rounds/B3/S7-camera-audio-replay/goal_x2.mp4"
+}

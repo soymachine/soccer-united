@@ -120,6 +120,7 @@
     "targetBend_m": [5, 6],
     "targetBendOver_m": 25
   },
+  "shotBlock": { "_doc": "B3/sim-alloc-balance: a shot that hits an outfield defender goes behind for a corner with outChance (sim.js contact loop → actions.deflectBehind); same fields as keeper.parryOut.", "outChance": 0.5, "angle_deg": [10, 35], "speedMul": 0.75, "vz_mps": [7.5, 10] },
   "tackle": {
     "_doc": "§3.2 Tackle. slide v0 = max(v, slideMinV) + slideBoost. foul p = base + bodyFirst·w (× foulSideMul for a side-on contact) + behind·w − tck·perTck, × referee strictness (picked per match from refereeMul). A body contact while the ball is within ballFirstSlack_m of the hitbox or on the rest of the slide's path wins the ball unless the clip is called: p = (base + foulThroughBehind·behind − tck·perTck) × referee (B2-fix-game).",
     "slideMinV_mps": 6,
@@ -136,6 +137,8 @@
     "autoStealPerPoint": 0.025,
     "autoStealClamp": [0.03, 0.4],
     "foulBase": 0.15,
+    "boxStealFoulP": 0.5,
+    "aerialFoulP": 0.1,
     "foulBodyFirst": 0.6,
     "foulSideMul": 0.6,
     "ballFirstSlack_m": 0.5,
@@ -164,8 +167,10 @@
     "catchClamp": [0.1, 0.95],
     "parrySpeedMul": 0.5,
     "parryAngle_deg": [30, 70],
+    "parryOutChance": 0.9,
+    "parryOut": { "_doc": "B3/sim-alloc-balance: a parry tipped round the post (parryOutChance) goes behind for a corner: actions.deflectBehind (angle from the goal line, capped to clear the post + 1 m; speed × speedMul; lofted vz over heads).", "angle_deg": [12, 30], "speedMul": 0.7, "vz_mps": [6.5, 9] },
     "rushDist_m": 16,
-    "rushFoulP": 0.1,
+    "rushFoulP": 0.4,
     "holdAutoRelease_s": 3,
     "edgeFrom": 0.5,
     "edgeMiss": 0.75,

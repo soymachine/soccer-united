@@ -1,11 +1,23 @@
 // common.js — small deterministic helpers shared by the sim modules
 // (sim, control, actions, rules, ai/*). dmath only, no allocation.
 
-import { cos, sin, atan2, wrapAngle, DEG } from '../engine/math/dmath.js';
+import { cos, sin, atan2, atan2To, sincosAt, wrapAngle, DEG } from '../engine/math/dmath.js';
 import { CX, GOAL, LENGTH, WIDTH, attackedEnd, defendedEnd, goalLineY } from './pitch.js';
 import { TEAM_SIZE } from './state.js';
 
-export { cos, sin, atan2, wrapAngle, DEG };
+export { cos, sin, atan2, wrapAngle, DEG, sincosAt };
+
+// ---------------------------------------------------------------------------
+// Register-file forms (B3/sim-alloc-balance). V8 boxes every double that is
+// passed to or returned from a call it does not inline (a fresh HeapNumber,
+// SYNTHESIS §4.1 "0 allocations per tick"); big callers run out of inlining
+// budget, so hot sim code passes doubles through Float64Arrays instead:
+//   atan2R(R, i):   R[i] = atan2(R[i], R[i + 1])        (y, x in; angle out)
+//   sincosAt(R, i): R[i], R[i + 1] = sin, cos of R[i]   (dmath)
+// Same dmath kernels, same bits as atan2()/sin()/cos().
+// ---------------------------------------------------------------------------
+/** R[i] = atan2(R[i], R[i + 1]); only an object and a Smi cross the call. */
+export function atan2R(R, i) { atan2To(R[i], R[i + 1], R, i); }
 export const sqrt = Math.sqrt;
 export const abs = (v) => (v < 0 ? -v : v);
 export const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
@@ -87,24 +99,42 @@ export function humanSlotOf(state, team) {
  * fraction 0..1 and writes the best open target x into out[o].
  */
 export function openGoal(state, team, x, y, gy, block, out, o) {
+  _og[0] = x; _og[1] = y; _og[2] = block;
+  openGoalR(state, team, gy, _og, 0);
+  out[o] = _og[3];
+  return _og[4];
+}
+const _og = new Float64Array(5);
+/**
+ * openGoal in registers (B3/sim-alloc-balance): (R[o], R[o + 1]) = shooter,
+ * R[o + 2] = block distance → R[o + 3] = best open target x, R[o + 4] = open
+ * fraction. The segment distance is written inline (88 tests per call).
+ */
+export function openGoalR(state, team, gy, R, o) {
+  const x = R[o], y = R[o + 1], block = R[o + 2];
   let open = 0, best = -1, bestScore = -1e9;
   const hw = GOAL.halfWidth - 0.6;
+  const gk = state.players[gkOf(1 - team)];
   for (let k = 0; k < 8; k++) {
     const tx = CX - hw + (2 * hw * k) / 7;
     let clear = true;
+    // = distToSeg(q, (x, y) → (tx, gy)) < block for any opponent q
+    const ex = tx - x, ey = gy - y, l2 = ex * ex + ey * ey;
     for (let j = 0; j < state.players.length; j++) {
       const q = state.players[j];
       if (q.team === team || q.sentOff) continue;
-      if (distToSeg(q.x, q.y, x, y, tx, gy) < block) { clear = false; break; }
+      let t = l2 > 1e-12 ? ((q.x - x) * ex + (q.y - y) * ey) / l2 : 0;
+      t = t < 0 ? 0 : t > 1 ? 1 : t;
+      const dx = x + ex * t - q.x, dy = y + ey * t - q.y;
+      if (sqrt(dx * dx + dy * dy) < block) { clear = false; break; }
     }
     if (clear) {
       open++;
       // prefer far-from-keeper targets
-      const gk = state.players[gkOf(1 - team)];
-      const sc = abs(tx - gk.x);
+      const sc = tx - gk.x < 0 ? gk.x - tx : tx - gk.x;
       if (sc > bestScore) { bestScore = sc; best = tx; }
     }
   }
-  out[o] = best < 0 ? CX : best;
-  return open / 8;
+  R[o + 3] = best < 0 ? CX : best;
+  R[o + 4] = open / 8;
 }

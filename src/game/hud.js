@@ -1,0 +1,439 @@
+// hud.js — the in-play HUD (docs/design/hud.md §1–2, §3.6–3.7), drawn into
+// the indexed HUD layer (engine/render/font.js) that the GL hud pass
+// composites over the resolved frame. Presentation only: reads MatchState and
+// sim events, never feeds the sim. All timings are in sim ticks (60 Hz, from
+// state.tick) so the HUD is deterministic in replays and tests.
+//
+//   const hud = createHud({ T, setup, palette });   // setup = teams.matchSetup(...)
+//   hud.update(state, events);                       // once per sim tick (stats, banner, blink clocks)
+//   hud.draw(L, { state, prev, alpha, camPx, replay, paused, radar, quickRestarts, net });
+//   hud.drawCard(L, 'half' | 'full', state, tick);   // half-time / full-time panel (menus add items)
+//   hud.stats                                         // { shots, onTarget, poss, corners, fouls, scorers }
+//
+// Elements: ball-holder name box, clock, score strip (stoppages), P1/P2
+// controlled-player markers (solid yellow / hollow cyan, blink rules §2),
+// off-screen edge arrows with the player digit, radar (option), online link
+// bars, GOAL! banner (wipe + letter drop, scorer line), set-piece captions,
+// REPLAY tag. Pixel rules for the parts the mock defines (holder box, clock,
+// markers, right-edge arrow) match ref/locked/hud_mock.png exactly
+// (tests/hud.test.mjs).
+
+import {
+  drawText, drawTextC, drawTextR, textWidth, fillRect, strokeRect, panel, shape, drawShape,
+  mirrorX, mirrorY, rotCCW, trim, INK, SHADOW,
+} from '../engine/render/font.js';
+import { hexToRgb, deltaE } from '../engine/math/oklab.js';
+import { SX, SY, PX } from './pitch.js';
+import { gameMinute } from './rules.js';
+
+/** UI palette slots (hud.md §0): P1 yellow, P2 cyan. */
+export const UI_COLOURS = Object.freeze({ U1: [240, 224, 64], U2: [64, 192, 240] });
+export const IDX = Object.freeze({ BLACK: 3, WHITE: 4, PANEL: 7, GREY: 8, RED: 9 });
+
+// ---- shapes (hud.md §2) ----
+export const MARK_SOLID = shape(['#######', '.#####.', '..###..', '...#...']);
+export const MARK_HOLLOW = shape(['#######', '.#...#.', '..#.#..', '...#...']);
+const ARROW_SOLID_R = shape(['#....', '##...', '###..', '####.', '###..', '##...', '#....']);
+const ARROW_HOLLOW_R = shape(['#....', '##...', '#.#..', '#..#.', '#.#..', '##...', '#....']);
+/** Edge arrows [solid, hollow] × { r, l, u, d }, trimmed to their ink (right: 4×7, up: 7×4). */
+export const ARROWS = [ARROW_SOLID_R, ARROW_HOLLOW_R].map((a) => {
+  const r = trim(a), u = trim(rotCCW(a));
+  return { r, l: mirrorX(r), u, d: mirrorY(u) };
+});
+
+// ---- timings (ticks, hud.md) ----
+export const T_HOLDER_AFTER = 60;        // holder box stays 1.0 s after a loss
+export const T_SWITCH_BLINK = 24;        // 4 on / 4 off after a control switch
+export const T_BANNER = 120;             // GOAL! banner holds 2.0 s
+export const T_BANNER_LINE2 = 30;        // line 2/3 from 0.5 s
+export const T_CAPTION = 48;             // set-piece captions 0.8 s
+export const T_STOPPAGE_STRIP = 60;      // dead time ≥ 1 s shows the score strip
+export const BANNER_ROWS = [96, 151];
+export const CAPTION_ROWS = [112, 135];
+export const RADAR = Object.freeze({ x0: 276, y0: 200, x1: 315, y1: 251 });
+export const ARROW_CLAMP = Object.freeze({ x0: 2, x1: 317, y0: 18, y1: 253 });
+
+/** Kick types that are shots when they are struck (others count only when they end in a save / goal). */
+const SHOT_KICKS = new Set(['shot', 'volley', 'chip', 'penalty']);
+
+const clampI = (v, a, b) => (v < a ? a : v > b ? b : v);
+/** Radar px (D-DL3: same scale on both axes, 40×48 pitch letterboxed in the 40×52 box). */
+const radarX = (wx) => RADAR.x0 + Math.floor(wx * 40 / PX.width);
+const clampRX = (v) => clampI(v, RADAR.x0 + 1, RADAR.x1 - 2);
+const clampRY = (v) => clampI(v, RADAR.y0 + 3, RADAR.y0 + 47);
+const radarY = (wy) => RADAR.y0 + 2 + Math.floor(wy * 48 / PX.length);
+
+/** Starters in the sim's order (GK, DF, MF, FW, as state.createMatch picks them). */
+export function startersOf(team) {
+  if (!team || !Array.isArray(team.players)) return null;
+  const st = team.players.filter((p) => p.starter);
+  const by = (pos) => st.filter((p) => p.pos === pos);
+  const order = [...by('GK'), ...by('DF'), ...by('MF'), ...by('FW')];
+  return order.length >= 11 ? order.slice(0, 11) : null;
+}
+
+/** HUD-safe name: ASCII, uppercase, ≤ 12 chars. */
+export function hudName(p) {
+  const s = (p?.shortAscii || p?.short || p?.name || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase();
+  return s.replace(/[^A-Z0-9 .'-]/g, '').slice(0, 12);
+}
+
+/**
+ * @param {{ T:object, setup:object, palette?:object }} o
+ *   setup: teams.matchSetup result ({ teams, kits }); palette: renderer palette
+ *   (UI colours and shirt colours are registered in it).
+ */
+export function createHud({ T, setup, palette = null }) {
+  const teams = setup?.teams || [null, null];
+  const codes = teams.map((t, i) => (t?.code || (i ? 'AWY' : 'HOM')).slice(0, 3));
+  const add = (name, rgb) => { try { return palette ? palette.add(name, rgb) : -1; } catch { return -1; } };
+  const U = [add('ui:U1', UI_COLOURS.U1), add('ui:U2', UI_COLOURS.U2)];
+  const panelRGB = palette ? palette.colours[IDX.PANEL] : [0, 48, 0];
+
+  // per-player names / height classes and per-team shirt colours
+  const names = new Array(22).fill(''), heights = new Array(22).fill(1);
+  const shirt = [IDX.WHITE, IDX.WHITE], holderInk = [IDX.WHITE, IDX.WHITE], gkShirt = [IDX.GREY, IDX.GREY];
+  for (let t = 0; t < 2; t++) {
+    const xi = startersOf(teams[t]);
+    if (xi) xi.forEach((p, k) => { names[t * 11 + k] = hudName(p); heights[t * 11 + k] = p.look?.height ?? 1; });
+    const kit = teams[t]?.kits?.[setup?.kits?.[t] || 'home'];
+    const hex = kit?.q12?.shirt || kit?.shirt;
+    if (hex) {
+      const rgb = hexToRgb(hex), i = add(`kit:${codes[t]}:shirt`, rgb);
+      if (i >= 0) { shirt[t] = i; if (deltaE(rgb, panelRGB) >= 0.25) holderInk[t] = i; }
+    }
+    const gk = teams[t]?.gk, gkHex = gk?.q12 || gk?.shirt;
+    if (typeof gkHex === 'string') { const i = add(`gk:${codes[t]}:shirt`, hexToRgb(gkHex)); if (i >= 0) gkShirt[t] = i; }
+  }
+
+  const stats = {
+    shots: [0, 0], onTarget: [0, 0], possTicks: [0, 0], corners: [0, 0], fouls: [0, 0],
+    scorers: [],                        // { team (credited), id, name, min, own }
+    poss() { const a = stats.possTicks[0], b = stats.possTicks[1], n = a + b; return n ? [Math.round(100 * a / n), 100 - Math.round(100 * a / n)] : [50, 50]; },
+  };
+
+  // ---- tick-clock state ----
+  const s = {
+    tick: 0,
+    lastOwner: -1, lostTick: -1e9,
+    ctrl: [-1, -1], switchTick: [-1e9, -1e9],
+    banner: null,                       // { t0, line2, line3 }
+    caption: null,                      // { t0, text }
+    halfShown: 1,
+  };
+  const quickDefault = { throw: true, corner: true, goalkick: true, freekick: true };
+  // shot bookkeeping: shotOpen[t] = team t's last kick was already counted as a shot
+  const shotOpen = [false, false];
+  let lastKickTeam = -1;
+  /** A save / goal by team t: on target, and a shot if the kick that led to it was not counted yet. */
+  function onTarget(t) {
+    stats.onTarget[t]++;
+    if (!(lastKickTeam === t && shotOpen[t])) stats.shots[t]++;
+    shotOpen[t] = false;                 // one shot → at most one on-target (rebounds need a new kick)
+  }
+  let quickRestarts = true;
+
+  function minuteOf(state) {
+    const half = state.half || 1, gm = gameMinute(state, T);
+    return Math.min(half * T.gameplay.match.gameMinutesPerHalf, Math.floor(gm) + 1);
+  }
+
+  const CAPTIONS = { penalty: 'PENALTY', freekick: 'FREE KICK', corner: 'CORNER', throw: 'THROW-IN', goalkick: 'GOAL KICK', offside: 'OFFSIDE' };
+
+  /** Once per sim tick, after sim.step: events = the array step() returned. */
+  function update(state, events) {
+    s.tick = state.tick;
+    const b = state.ball;
+    if (b.owner >= 0) { s.lastOwner = b.owner; s.lostTick = 1e9; stats.possTicks[state.players[b.owner].team]++; }
+    else if (s.lostTick === 1e9) s.lostTick = state.tick;
+    for (let k = 0; k < 2; k++) {
+      const c = state.ctrlOf[k];
+      if (c !== s.ctrl[k]) { if (s.ctrl[k] >= 0 && c >= 0) s.switchTick[k] = state.tick; s.ctrl[k] = c; }
+    }
+    if (!events) return;
+    for (let i = 0; i < events.length; i++) {
+      const e = events[i];
+      switch (e.kind) {
+        case 'kick':
+          // a shot-type kick counts at once; any other kick (header, free kick, pass…) that
+          // ends in a save or a goal is counted then (onTarget), so ON TARGET ≤ SHOTS (B3-fix-ui)
+          shotOpen[e.team] = SHOT_KICKS.has(e.type);
+          if (shotOpen[e.team]) stats.shots[e.team]++;
+          lastKickTeam = e.team;
+          break;
+        case 'save': onTarget(1 - e.team); break;
+        case 'out': if (e.type === 'corner') stats.corners[e.team]++; break;
+        case 'foul': if (e.by >= 0) stats.fouls[state.players[e.by].team]++; break;
+        case 'goal': {
+          const min = minuteOf(state);
+          const nm = names[e.scorer] || '';
+          stats.scorers.push({ team: e.team, id: e.scorer, name: nm, min, own: !!e.own });
+          if (!e.own) onTarget(e.team);
+          s.banner = {
+            t0: state.tick,
+            line2: `${codes[0]} ${state.score[0]}-${state.score[1]} ${codes[1]}`,
+            line3: e.own ? `OWN GOAL ${nm}` : `${nm} ${min}'`,
+          };
+          s.caption = null;
+          break;
+        }
+        case 'phase': {
+          const txt = CAPTIONS[e.phase];
+          if (txt && !(quickRestarts && quickDefault[e.phase])) s.caption = { t0: state.tick, text: txt };
+          break;
+        }
+        default: break;
+      }
+    }
+  }
+
+  // ---- drawing helpers ----
+  /** Screen position of player i (interpolated, root snapped like the figures). */
+  const pos = [0, 0];
+  let roots = null;   // optional CharacterDraws (view/match.js mv.draws): rootPx = the figure's snapped ground point
+  function screenOf(state, prev, alpha, i, cam) {
+    const d = roots && roots[i];
+    if (d && d.rootPx) { pos[0] = d.rootPx[0] - cam[0]; pos[1] = d.rootPx[1] - cam[1]; return pos; }
+    const p = state.players[i], o = prev ? prev.players[i] : p;
+    const x = o.x + (p.x - o.x) * alpha, y = o.y + (p.y - o.y) * alpha;
+    pos[0] = Math.round(SX * x) - cam[0];
+    pos[1] = Math.round(SY * y) - cam[1];
+    return pos;
+  }
+
+  /** Marker / arrow for human slot k (0 = P1 solid U1, 1 = P2 hollow U2). */
+  function drawMarker(L, state, prev, alpha, cam, k, tick) {
+    const id = state.ctrlOf[k];
+    if (id < 0) return;
+    const ink = U[k] >= 0 ? U[k] : IDX.WHITE;
+    const p = state.players[id];
+    const sp = screenOf(state, prev, alpha, id, cam), x = sp[0], gy0 = sp[1];
+    const gy = gy0 - ((heights[id] ?? 1) - 1);          // height-class offset (±1 row)
+    // (x, gy0 are copied out of the shared pos scratch before any other call)
+    if (x < 0 || x > 319 || gy0 < 8 || gy0 > 255) { drawArrow(L, x, gy0, k, ink, tick); return; }
+    if (p.sentOff) return;
+    // blink rules (hud.md §2)
+    const sw = tick - s.switchTick[k];
+    const down = p.act === 'down';
+    if (down && (tick & 15) >= 8) return;               // stunned: 8 on / 8 off
+    if (!down && sw >= 0 && sw < T_SWITCH_BLINK && (sw & 7) >= 4) return;   // switch: 4 on / 4 off
+    drawShape(L, k ? MARK_HOLLOW : MARK_SOLID, x - 3, gy - 18, ink);
+  }
+
+  /** Edge arrow + digit (hud.md §2, D-DL3): the 12×8 (or 8×14) box is clamped inside ARROW_CLAMP. */
+  function drawArrow(L, x, y, k, ink, tick) {
+    if ((tick % 45) >= 30) return;                      // 30 on / 15 off
+    const A = ARROWS[k], digit = k ? '2' : '1', C = ARROW_CLAMP;
+    const ox = x < 0 ? -x : x > 319 ? x - 319 : 0;
+    const oy = y < 8 ? 8 - y : y > 255 ? y - 255 : 0;
+    if (ox >= oy) {
+      // horizontal edge: box = digit 5 + gap 2 + arrow 4 + shadow 1 = 12 wide, 8 tall
+      const top = clampI(y - 3, C.y0, C.y1 - 7);
+      if (x > 319) {
+        const ax = C.x1 - 1 - (A.r.w - 1);              // arrow ink ends at 316, shadow 317
+        drawText(L, digit, ax - 2 - 5, top, ink);
+        drawShape(L, A.r, ax, top, ink);
+      } else {
+        drawShape(L, A.l, C.x0, top, ink);
+        drawText(L, digit, C.x0 + A.l.w + 2, top, ink);
+      }
+    } else {
+      // vertical edge: box = arrow 4 + gap 2 + digit 7 + shadow 1 = 14 tall, 8 wide
+      const left = clampI(x - 3, C.x0, C.x1 - 7);
+      if (y > 255) {
+        const ay = C.y1 - 1 - (A.d.h - 1);
+        drawText(L, digit, left + 1, ay - 2 - 7, ink);
+        drawShape(L, A.d, left, ay, ink);
+      } else {
+        drawShape(L, A.u, left, C.y0, ink);
+        drawText(L, digit, left + 1, C.y0 + A.u.h + 2, ink);
+      }
+    }
+  }
+
+  /** Box with 2-px padding around one line of text at (tx, 6): rows 4..15 (hud.md §1). */
+  function textBox(L, str, tx, ink) {
+    const w = textWidth(str);
+    fillRect(L, tx - 2, 4, tx + w + 2, 15, IDX.PANEL);
+    drawText(L, str, tx, 6, ink);
+  }
+
+  let scoreA = -1, scoreB = -1, scoreStr = '';
+  function scoreText(state) {   // cached: rebuilt only when the score changes
+    if (state.score[0] !== scoreA || state.score[1] !== scoreB) { scoreA = state.score[0]; scoreB = state.score[1]; scoreStr = `${codes[0]} ${scoreA}-${scoreB} ${codes[1]}`; }
+    return scoreStr;
+  }
+
+  function stripShown(state, paused) {
+    if (paused) return true;
+    const ph = state.phase, dead = (state.phaseT || 0) * 60 >= T_STOPPAGE_STRIP;
+    if (ph === 'halftime' || ph === 'end') return true;
+    if (ph === 'goal') return !s.banner || state.tick - s.banner.t0 >= T_BANNER;
+    if (ph === 'throw' || ph === 'corner' || ph === 'goalkick' || ph === 'freekick' || ph === 'penalty' || ph === 'kickoff') return dead;
+    return false;
+  }
+
+  let clockMin = -1, clockStr = '';
+  function clockText(state) {
+    if (state.phase === 'halftime') return 'HT';
+    if (state.phase === 'end') return 'FT';
+    const m = minuteOf(state);
+    if (m !== clockMin) { clockMin = m; clockStr = `${m}'`; }
+    return clockStr;
+  }
+  let holderId = -1, holderStr = '';
+  function holderText(id, state) {
+    if (id !== holderId) { holderId = id; holderStr = `${state.players[id].num} ${names[id] || ''}`.trimEnd(); }
+    return holderStr;
+  }
+
+  function drawBanner(L, state, tick) {
+    const B = s.banner, t = tick - B.t0;
+    if (t < 0 || t >= T_BANNER) return;
+    // wipe: 32 px per tick from the centre outwards (5 ticks to full width)
+    const half = Math.min(160, 32 * (t + 1));
+    fillRect(L, 160 - half, BANNER_ROWS[0], 159 + half, BANNER_ROWS[1], IDX.PANEL);
+    fillRect(L, 160 - half, BANNER_ROWS[0] - 1, 159 + half, BANNER_ROWS[0] - 1, SHADOW);
+    fillRect(L, 160 - half, BANNER_ROWS[1] + 1, 159 + half, BANNER_ROWS[1] + 1, SHADOW);
+    if (t < 5) return;
+    // letters drop in one at a time, every 3 ticks (each falls 6 px over 3 ticks)
+    const n = Math.min(5, 1 + Math.floor((t - 5) / 3));
+    for (let i = 0; i < 5; i++) bannerDy[i] = 0;
+    const last = n - 1, lt = (t - 5) - 3 * last;
+    if (lt < 3) bannerDy[last] = -6 + 2 * lt;
+    bannerOpts.limit = n;
+    drawText(L, 'GOAL!', 117, 102, IDX.WHITE, bannerOpts);
+    if (t >= T_BANNER_LINE2) {
+      drawTextC(L, B.line2, 130, IDX.WHITE);
+      drawTextC(L, B.line3, 140, IDX.WHITE);
+    }
+  }
+  const bannerDy = new Int8Array(5);
+  const bannerOpts = { scale: 3, limit: 5, dy: bannerDy };
+  const BIG2 = { scale: 2 };
+
+  function drawCaption(L, tick) {
+    const C = s.caption, t = tick - C.t0;
+    if (t < 0 || t >= T_CAPTION) { s.caption = null; return; }
+    fillRect(L, 0, CAPTION_ROWS[0], 319, CAPTION_ROWS[1], IDX.PANEL);
+    fillRect(L, 0, CAPTION_ROWS[0] - 1, 319, CAPTION_ROWS[0] - 1, SHADOW);
+    fillRect(L, 0, CAPTION_ROWS[1] + 1, 319, CAPTION_ROWS[1] + 1, SHADOW);
+    drawTextC(L, C.text, 117, IDX.WHITE, BIG2);
+  }
+
+  /** Radar (hud.md §1, D-DL3): same scale on both axes, pitch 40×48 letterboxed in 40×52. */
+  function drawRadar(L, state, cam) {
+    const R = RADAR;
+    fillRect(L, R.x0, R.y0, R.x1, R.y1, IDX.PANEL);
+    const py0 = R.y0 + 2, py1 = R.y0 + 49;
+    strokeRect(L, R.x0, py0, R.x1, py1, IDX.GREY);
+    fillRect(L, R.x0, R.y0 + 26, R.x1, R.y0 + 26, IDX.GREY);   // halfway line
+    const rx = radarX, ry = radarY;
+    // camera view rect
+    const vx0 = rx(cam[0]), vy0 = ry(cam[1]), vx1 = rx(cam[0] + 319), vy1 = ry(cam[1] + 255);
+    const cx0 = Math.max(R.x0, vx0), cx1 = Math.min(R.x1, vx1), cy0 = Math.max(R.y0, vy0), cy1 = Math.min(R.y1, vy1);
+    if (cx0 <= cx1 && cy0 <= cy1) strokeRect(L, cx0, cy0, cx1, cy1, IDX.WHITE);
+    for (let i = 0; i < state.players.length; i++) {
+      const p = state.players[i];
+      if (p.sentOff) continue;
+      const col = i % 11 === 0 ? gkShirt[p.team] : shirt[p.team];
+      const x = clampRX(rx(p.x * SX)), y = clampRY(ry(p.y * SY));
+      fillRect(L, x, y, x + 1, y + 1, col);
+    }
+    const b = state.ball;
+    fillRect(L, clampRX(rx(b.x * SX)), clampRY(ry(b.y * SY)), clampRX(rx(b.x * SX)), clampRY(ry(b.y * SY)), IDX.WHITE);
+  }
+
+  /** Online link bars (hud.md §1). net = { rtt (ms), stalledMs }. */
+  function drawNet(L, net, tick) {
+    const stalled = (net.stalledMs || 0) > 500;
+    if (stalled && (tick & 31) >= 16) { /* blink off */ } else {
+      const ink = net.rtt < 120 ? IDX.WHITE : net.rtt >= 250 ? IDX.RED : IDX.GREY;
+      fillRect(L, 4, 251, 4, 251, ink); fillRect(L, 6, 249, 6, 251, ink); fillRect(L, 8, 247, 8, 251, ink);
+    }
+    if (stalled) drawTextC(L, 'WAITING...', 120, IDX.WHITE);
+  }
+
+  /**
+   * Draw the in-play HUD into layer L (does not clear it).
+   * o = { state, prev, alpha, camPx, replay, paused, radar, quickRestarts, net, markers (default true),
+   *       roots (CharacterDraw[] whose rootPx anchors the markers, as drawn) }
+   */
+  function draw(L, o) {
+    const state = o.state, tick = state.tick, cam = o.camPx;
+    roots = o.roots || null;
+    quickRestarts = o.quickRestarts !== false;
+    if (o.replay) {
+      if ((tick % 60) < 30) drawText(L, 'REPLAY', 6, 6, IDX.WHITE);
+      drawTextR(L, 'FIRE:SKIP', 314, 6, IDX.GREY);      // the clock's place (no clock in a replay; B3-fix-ui)
+    } else {
+      if (o.markers !== false) for (let k = 0; k < 2; k++) drawMarker(L, state, o.prev, o.alpha ?? 1, cam, k, tick);
+      const strip = stripShown(state, o.paused);
+      if (strip) {
+        const str = scoreText(state), w = textWidth(str);
+        textBox(L, str, 160 - Math.floor(w / 2), IDX.WHITE);
+      } else {
+        const b = state.ball;
+        const id = b.owner >= 0 ? b.owner : (tick - s.lostTick < T_HOLDER_AFTER ? s.lastOwner : -1);
+        if (id >= 0) textBox(L, holderText(id, state), 6, holderInk[state.players[id].team]);
+      }
+      drawTextR(L, clockText(state), 314, 6, IDX.WHITE);
+    }
+    if (o.radar) drawRadar(L, state, cam);
+    // banner / captions are live-only: a replayed tick must not re-show them (director.js),
+    // and the pause panel hides them (an undimmed empty band around it, B3-fix-ui)
+    if (s.caption && !o.replay && !o.paused) drawCaption(L, tick);
+    if (s.banner && !o.replay && !o.paused) drawBanner(L, state, tick);
+    if (o.net) drawNet(L, o.net, tick);
+  }
+
+  /** Half-time / full-time panel (hud.md §3.6, §3.7). Menus draw the items on top. */
+  function drawCard(L, kind, state, tick) {
+    panel(L, 40, 40, 279, kind === 'full' ? 223 : 215);   // full time: +8 rows so the 2nd item row (y 212) sits inside
+    drawTextC(L, kind === 'half' ? 'HALF TIME' : 'FULL TIME', 48, IDX.WHITE, { scale: 2 });
+    const sc = `${state.score[0]} - ${state.score[1]}`;
+    drawTextC(L, sc, 72, IDX.WHITE, { scale: 3 });
+    const scx = 160 - Math.floor(textWidth(sc, 3) / 2);
+    drawText(L, codes[0], scx, 100, IDX.GREY);
+    drawTextR(L, codes[1], scx + textWidth(sc, 3) - 1, 100, IDX.GREY);
+    const poss = stats.poss();
+    const rows = kind === 'half'
+      ? [['SHOTS', stats.shots], ['ON TARGET', stats.onTarget], ['POSSESSION %', poss], ['CORNERS', stats.corners], ['FOULS', stats.fouls]]
+      : [['SHOTS', stats.shots], ['POSSESSION %', poss], ['FOULS', stats.fouls]];
+    const y0 = kind === 'half' ? 120 : 164;
+    rows.forEach(([lab, v], i) => {
+      const y = y0 + 12 * i;
+      drawTextR(L, String(v[0]), 120, y, IDX.WHITE);
+      drawTextC(L, lab, y, IDX.GREY);
+      drawText(L, String(v[1]), 200, y, IDX.WHITE);
+    });
+    if (kind === 'full') {
+      for (let t = 0; t < 2; t++) {
+        const list = stats.scorers.filter((g) => g.team === t);
+        list.slice(0, list.length > 4 ? 3 : 4).forEach((g, i) => {
+          const str = g.own ? `${g.name} OG ${g.min}'` : `${g.name} ${g.min}'`;
+          if (t === 0) drawText(L, str, 48, 112 + 9 * i, IDX.WHITE); else drawTextR(L, str, 271, 112 + 9 * i, IDX.WHITE);
+        });
+        if (list.length > 4) {
+          const more = `+${list.length - 3} MORE`;
+          if (t === 0) drawText(L, more, 48, 112 + 27, IDX.GREY); else drawTextR(L, more, 271, 112 + 27, IDX.GREY);
+        }
+      }
+    } else if ((tick % 60) < 40) drawTextC(L, 'PRESS FIRE', 200, IDX.WHITE);
+  }
+
+  return {
+    update, draw, drawCard, stats, codes, names, U, shirt,
+    /** Marker for slot k at head column hx / snapped ground row gy (QA, mock check). */
+    markerAt(L, k, hx, gy) { drawShape(L, k ? MARK_HOLLOW : MARK_SOLID, hx - 3, gy - 18, U[k] >= 0 ? U[k] : IDX.WHITE); },
+    /** Edge arrow for slot k whose figure root is at screen (x, y) off-screen (QA). */
+    arrowAt(L, k, x, y, tick = 0) { drawArrow(L, x, y, k, U[k] >= 0 ? U[k] : IDX.WHITE, tick); },
+    /** Holder box / clock as drawn in play (QA, mock check). */
+    holderAt(L, str, team = 0) { textBox(L, str, 6, holderInk[team]); },
+    clockAt(L, str) { drawTextR(L, str, 314, 6, IDX.WHITE); },
+    /** Internal clocks (tests). */
+    _s: s,
+    minuteOf,
+    scoreText,
+  };
+}

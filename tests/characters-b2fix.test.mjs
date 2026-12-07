@@ -58,7 +58,8 @@ test('characterCaster: enc.S / enc.emit carries the projected limb capsules', ()
   const CS = T.render.shadow.character, o = CS.origin_px || [0.5, 0.5], os = CS.offsetScale || [1, 1];
   const k = sun.offsetPx(1, [0, 0]);
   const hx = SX * ((100 + o[0]) / SX + joints[9]) + k[0] * os[0] * joints[11];
-  const hy = SY * ((200 + o[1]) / SY + joints[10]) + k[1] * os[1] * joints[11];
+  const yd = CS.yDepthScale ?? 1;   // B3: ground-y depth scale of the joints (shadow feet under the drawn feet)
+  const hy = SY * ((200 + o[1]) / SY + yd * joints[10]) + k[1] * os[1] * joints[11];
   assert.ok(Math.abs(prims[13][5] - hx) < 1e-9 && Math.abs(prims[13][6] - hy) < 1e-9, 'head disc centre');
   // every capsule's bounding rect contains both end points
   for (const p of prims.slice(0, 13)) {

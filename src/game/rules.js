@@ -16,7 +16,7 @@
 // Phase changes emit 'phase' events; restarts 'whistle'/'out'/'foul'/'card'.
 
 import { rand } from '../engine/math/prng.js';
-import { BALL_FLAGS, AT_NEVER, placeForKickoff, TEAM_SIZE } from './state.js';
+import { BALL_FLAGS, AT_NEVER, placeForKickoff, TEAM_SIZE, makeRestartRec } from './state.js';
 import {
   CX, WIDTH, LENGTH, GOAL, GOAL_AREA, ballOut, isGoal, defendedEnd, attackedEnd, goalLineY, intoPitch,
   inPenaltyBox, penaltySpot, corner, goalKickSpot, PENALTY_BOX,
@@ -102,7 +102,7 @@ export function award(ctx, state, kind, team, x, y) {
   aux.takeT = (kind === 'penalty' ? 1.2 : 0.9) + 0.6 * rand(state);
   const taker = chooseTaker(state, kind, team, x, y);
   if (state.restart) { const r = state.restart; r.kind = kind; r.team = team; r.x = x; r.y = y; r.takerId = taker; }
-  else state.restart = { kind, team, x, y, takerId: taker };
+  else state.restart = makeRestartRec(kind, team, x, y, taker);
   setPhase(ctx, state, kind);
 
   // taker behind the ball, facing the default aim
@@ -290,7 +290,7 @@ function goalScored(ctx, state, team) {
   b.owner = -1; b.flags &= ~BALL_FLAGS.HELD;
   // the conceding team kicks off next (restart record reused as "next kick-off team")
   if (state.restart) { state.restart.kind = 'kickoff'; state.restart.team = 1 - team; state.restart.takerId = -1; }
-  else state.restart = { kind: 'kickoff', team: 1 - team, x: CX, y: LENGTH / 2, takerId: -1 };
+  else state.restart = makeRestartRec('kickoff', 1 - team, CX, LENGTH / 2, -1);
   if (scorer >= 0 && !own) { const p = state.players[scorer]; p.act = 'celebrate'; p.actT = 0; }
   setPhase(ctx, state, 'goal');
 }

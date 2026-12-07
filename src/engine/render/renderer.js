@@ -8,7 +8,7 @@
 //   P1c characters  → gbuf                                      [S2]
 //   P1d particles   → gbuf                                      [optional]
 //   P2  resolve     → resolve  RGBA8 322×258, 100% palette colours
-//   P3  hud         → resolve                                   [S7]
+//   P3  hud         → resolve  view.hudLayer, dim, zoom windows   [S7 passes/hud.js]
 //   P4  present     → canvas   integer upscale + letterbox
 //
 // Passes are { name, draw(fc), dispose?() }. The renderer binds the pass's
@@ -42,6 +42,7 @@ import { createBallPass } from './passes/ball.js';
 import { createCharactersPass } from './passes/characters.js';
 import { createResolvePass } from './passes/resolve.js';
 import { createPresentPass } from './passes/present.js';
+import { createHudPass } from './passes/hud.js';
 
 /** Which target each named pass draws into (null = canvas). Unknown names default to 'gbuf'. */
 export const PASS_TARGETS = {
@@ -92,6 +93,7 @@ export function createRenderer({ glc, T, layout, timing = false, props = true })
     ...(props ? [createBallPass(glc, { T, margin: M, palette })] : []),     // P1b' (S3): ball impostor
     createCharactersPass(glc, { T, margin: M }),   // P1c (S2): draws view.characters, no-op when empty
     createResolvePass(glc, { margin: M }),
+    createHudPass(glc, { margin: M, width: FW, height: FH }),   // P3 (S7): view.hudLayer (no-op without it)
     createPresentPass(glc, { margin: M }),
   ];
 

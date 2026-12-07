@@ -3,7 +3,7 @@
 // (data/tuning/render.json → budgets).
 //
 //   node tools/qa/perf.mjs [--seconds 60] [--seed 1] [--scene match] [--out file.json]
-//        [--prev file.json] [--warmup 1] [--gpu]
+//        [--prev file.json] [--warmup 1] [--gpu] [--param k=v ...]  (extra URL params, e.g. cpu=1)
 //
 // Loads index.html?scene=match&bench=1&seed=<seed> (60 s AI-vs-AI at a fixed
 // seed once S6/S7 provide the match scene). If the scene does not exist yet it
@@ -47,7 +47,7 @@ function installProbe({ maxFrames, pan }) {
   const P = (window.__PERF = {
     n: 0, max: maxFrames, on: false,
     frame: new Float64Array(maxFrames), sim: new Float64Array(maxFrames), steps: new Uint16Array(maxFrames),
-    prep: new Float64Array(maxFrames), gpu: new Float64Array(maxFrames), draws: new Uint16Array(maxFrames),
+    prep: new Float64Array(maxFrames), view: new Float64Array(maxFrames), gpu: new Float64Array(maxFrames), draws: new Uint16Array(maxFrames),
     heap: new Float64Array(maxFrames), gpuPass: {}, longTasks: 0, longTaskMs: 0, simAcc: 0, stepAcc: 0, last: -1, t: 0,
   });
   const now = () => performance.now();
@@ -78,6 +78,7 @@ function installProbe({ maxFrames, pan }) {
       P.frame[i] = P.last < 0 ? 0 : t - P.last;
       P.sim[i] = P.simAcc; P.steps[i] = P.stepAcc;
       P.prep[i] = r?.stats?.cpuMs ?? 0;
+      P.view[i] = sc.viewMs ? sc.viewMs[0] : 0;   // scene view-hook time (match: game/view/match.js), when exposed
       P.draws[i] = r?.stats?.drawCalls ?? 0;
       let g = 0;
       const gm = gpuOn ? r.stats.gpuMs : null;   // only touch it when timing exists (for-in may allocate)
@@ -140,7 +141,7 @@ export async function bench(o) {
       const P = window.__PERF; P.on = false;
       const sl = (a) => Array.from(a.subarray(0, P.n));
       const S = window.__su || window.__SU;
-      return { n: P.n, frame: sl(P.frame), sim: sl(P.sim), steps: sl(P.steps), prep: sl(P.prep), gpu: sl(P.gpu), draws: sl(P.draws), heap: sl(P.heap),
+      return { n: P.n, frame: sl(P.frame), sim: sl(P.sim), steps: sl(P.steps), prep: sl(P.prep), view: sl(P.view), gpu: sl(P.gpu), draws: sl(P.draws), heap: sl(P.heap),
         longTasks: P.longTasks, longTaskMs: P.longTaskMs, gpuPass: { ...(S.renderer?.stats?.gpuMs || {}) }, heapEnd: performance.memory?.usedJSHeapSize ?? 0 };
     });
     const wall = (Date.now() - t0) / 1000;
@@ -213,6 +214,8 @@ export async function bench(o) {
       simMsPerStep: totalSteps ? Math.round((raw.sim.reduce((a, b) => a + b, 0) / totalSteps) * 10000) / 10000 : null,
       stepsPerFrame: stats(raw.steps),
       renderPrepMs: stats(raw.prep),
+      viewMs: stats(raw.view),
+      prepPlusViewMs: stats(raw.prep.map((v, k) => v + raw.view[k])),
       gpuMs: info.gpuTimer ? stats(raw.gpu) : null,
       gpuMsPerPass: info.gpuTimer ? raw.gpuPass : null,
       drawCalls: stats(raw.draws),
@@ -285,7 +288,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const outFile = path.resolve(ROOT, a.out || `docs/tracking/rounds/${a.round || 'scratch'}/perf.json`);
   try {
     const r = await bench({ seconds: Number(a.seconds ?? 60), seed: a.seed ?? 1, scene: a.scene, out: outFile, prev: a.prev && path.resolve(a.prev),
-      warmup: Number(a.warmup ?? 1), gpu: !!a.gpu, allocWindows: a['alloc-windows'] !== undefined ? Number(a['alloc-windows']) : undefined, allocFrames: a['alloc-frames'] !== undefined ? Number(a['alloc-frames']) : undefined, allocSlack: a['alloc-slack'] !== undefined ? Number(a['alloc-slack']) : undefined });
+      warmup: Number(a.warmup ?? 1), gpu: !!a.gpu, allocWindows: a['alloc-windows'] !== undefined ? Number(a['alloc-windows']) : undefined, allocFrames: a['alloc-frames'] !== undefined ? Number(a['alloc-frames']) : undefined, allocSlack: a['alloc-slack'] !== undefined ? Number(a['alloc-slack']) : undefined,
+      params: [].concat(a.param || []).reduce((m, kv) => { const [k, v] = String(kv).split('='); m[k] = v ?? '1'; return m; }, {}) });
     console.log(summaryLine(r));
     for (const w of r.warnings) console.log(`warning: ${w}`);
     if (r.delta) console.log(`delta vs ${r.prev.file}: ${JSON.stringify(r.delta)}`);

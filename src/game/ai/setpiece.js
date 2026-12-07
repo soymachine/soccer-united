@@ -20,11 +20,11 @@
 //   into the box; penalty: a corner of the goal with half aim noise.
 
 import { rand } from '../../engine/math/prng.js';
-import { CX, LENGTH, WIDTH, inPenaltyBox, attackedEnd } from '../pitch.js';
+import { CX, LENGTH, WIDTH, objInPenaltyBox, attackedEnd } from '../pitch.js';
 import { homeOf } from '../teams.js';
 import { defaultAim } from '../control.js';
 import { REQ, openGoal, atan2, sqrt, abs, dist, DEG, isScripted, isGK, attackAngle, attackGoalY, attackSign, clamp } from '../common.js';
-import { request, moveTo, aimNoise, posValue, nearestOpp } from './util.js';
+import { request, moveToT, aimNoise, posValue, nearestOpp } from './util.js';
 import { laneMargin, leadTarget, marginToP } from './lanes.js';
 import { formationTarget } from './shape.js';
 
@@ -39,7 +39,7 @@ export function deadPhase(ctx, state) {
     for (let j = r.team * 11 + 1; j < r.team * 11 + 11; j++) {
       const q = state.players[j];
       if (j === r.takerId || q.sentOff) continue;
-      const d = dist(q.x, q.y, r.x, r.y);
+      const ex = r.x - q.x, ey = r.y - q.y, d = sqrt(ex * ex + ey * ey);
       if (d < d1) { off2 = off1; d2 = d1; off1 = j; d1 = d; } else if (d < d2) { off2 = j; d2 = d; }
     }
   }
@@ -51,7 +51,7 @@ export function deadPhase(ctx, state) {
     if (state.phase === 'goal') {
       if (p.act === 'celebrate') continue;
       homeOf(ctx.T, state, i, _t, 0);
-      moveTo(ctx, state, i, _t[0], _t[1], false, 1e9);
+      moveToT(ctx, state, i, _t, false, 1e9);
       continue;
     }
     if (!r) continue;
@@ -61,17 +61,17 @@ export function deadPhase(ctx, state) {
       continue;
     }
     if (state.phase === 'penalty' || state.phase === 'kickoff') continue;
-    if (isGK(i)) { homeOf(ctx.T, state, i, _t, 0); moveTo(ctx, state, i, _t[0], _t[1], false, 1e9); continue; }
+    if (isGK(i)) { homeOf(ctx.T, state, i, _t, 0); moveToT(ctx, state, i, _t, false, 1e9); continue; }
     const mine = p.team === r.team;
     // hold set-up positions
-    if (state.phase === 'corner' && inPenaltyBox(p.x, p.y, attackedEnd(r.team, state.half))) continue;
-    if (state.phase === 'freekick' && !mine && dist(p.x, p.y, b.x, b.y) < S.wallHold_m) continue;
+    if (state.phase === 'corner' && objInPenaltyBox(p, attackedEnd(r.team, state.half))) continue;
+    if (state.phase === 'freekick' && !mine) { const wx = b.x - p.x, wy = b.y - p.y; if (sqrt(wx * wx + wy * wy) < S.wallHold_m) continue; }
     if (state.phase === 'throw' && (i === off1 || i === off2)) {
       // short option: 9 m into the pitch, ± 7 m along the line
       const into = r.x < CX ? 1 : -1, along = (i === off1 ? 1 : -1) * attackSign(r.team, state.half);
       _t[0] = clamp(r.x + into * S.throwOfferIn_m, 2, WIDTH - 2);
       _t[1] = clamp(r.y + along * S.throwOfferAlong_m, 2, LENGTH - 2);
-      moveTo(ctx, state, i, _t[0], _t[1], false, 6);
+      moveToT(ctx, state, i, _t, false, 6);
       continue;
     }
     formationTarget(ctx, state, i, r.team, _t);
@@ -83,7 +83,7 @@ export function deadPhase(ctx, state) {
       const dx = _t[0] - b.x, dy = _t[1] - b.y, d = sqrt(dx * dx + dy * dy), R = M.wallDistance_m + 0.5;
       if (d < R) { const k = d > 1e-6 ? R / d : 0; _t[0] = b.x + (d > 1e-6 ? dx * k : 0); _t[1] = b.y + (d > 1e-6 ? dy * k : R); }
     }
-    moveTo(ctx, state, i, _t[0], _t[1], false, 15);
+    moveToT(ctx, state, i, _t, false, 15);
   }
 }
 

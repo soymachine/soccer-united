@@ -189,6 +189,24 @@ export function createCharacterView({ T, palette, rigOverride = null }) {
   }
 
   /**
+   * resolveFace for a facing stored in an object field (`obj.face`, e.g. a
+   * MatchState player): same result as resolveFace(d, obj.face, hysteresis),
+   * but the double is read here instead of being passed as an argument
+   * (a computed/loaded double crossing a non-inlined call is boxed, D-ORC-5).
+   */
+  function resolveFaceOf(d, obj, hysteresis = false) {
+    const face = obj.face;
+    let step = yawStepOf(face, steps);
+    if (hysteresis && d.yawStep !== step) {
+      let diff = face - STEP_ANGLES[d.yawStep];
+      diff -= 2 * Math.PI * Math.round(diff / (2 * Math.PI));
+      if (Math.abs(diff) < Math.PI / steps + hyst) step = d.yawStep;
+    }
+    d.yawStep = step;
+    return STEP_ANGLES[step];
+  }
+
+  /**
    * Pose a draw (allocation-free).
    * s = { x, y (metres, ground point under the pelvis), face (rad), rot (Float32Array(48) deg | null),
    *       root ([dx,dy,dz] rp | null), heightClass (0..2), continuousYaw (bool), rootPx? ([ix, iy] override),
@@ -210,5 +228,5 @@ export function createCharacterView({ T, palette, rigOverride = null }) {
     return d;
   }
 
-  return { rig, readable, grassDE, kitRamps, keeperRamps, skinRamp, hairRamp, createDraw, pose: poseDraw, resolveFace, isQ12 };
+  return { rig, readable, grassDE, kitRamps, keeperRamps, skinRamp, hairRamp, createDraw, pose: poseDraw, resolveFace, resolveFaceOf, isQ12 };
 }

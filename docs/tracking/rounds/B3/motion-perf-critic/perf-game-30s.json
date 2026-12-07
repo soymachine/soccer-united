@@ -1,0 +1,179 @@
+{
+ "tool": "perf.mjs",
+ "time": "2026-12-06T22:21:03.859Z",
+ "seed": 1,
+ "seconds": 30,
+ "scene": "game",
+ "fallback": null,
+ "warnings": [
+  "software renderer (SwiftShader): frame rate and GPU time are not representative of real hardware"
+ ],
+ "probe": {
+  "hasMem": true,
+  "hasStep": true,
+  "hasRender": true,
+  "pan": false,
+  "crossOriginIsolated": true,
+  "timerResolutionMs": 0.005
+ },
+ "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+ "software": true,
+ "gpuTimer": false,
+ "passes": [
+  "shadow",
+  "pitch",
+  "props",
+  "ball",
+  "characters",
+  "resolve",
+  "hud",
+  "present"
+ ],
+ "layout": {
+  "cw": 1280,
+  "ch": 720,
+  "scale": 2
+ },
+ "console": [],
+ "frames": 1800,
+ "wallSeconds": 30.11,
+ "fps": 59.8,
+ "stats": {
+  "frameMs": {
+   "mean": 16.6742,
+   "p50": 16.665,
+   "p95": 18.115,
+   "p99": 20.8,
+   "max": 36.245,
+   "n": 1799
+  },
+  "simMsPerFrame": {
+   "mean": 0.1866,
+   "p50": 0.15,
+   "p95": 0.31,
+   "p99": 1.17,
+   "max": 3.275,
+   "n": 1800
+  },
+  "simMsPerStep": 0.1865,
+  "stepsPerFrame": {
+   "mean": 1.0006,
+   "p50": 1,
+   "p95": 1,
+   "p99": 1,
+   "max": 2,
+   "n": 1800
+  },
+  "renderPrepMs": {
+   "mean": 0.3062,
+   "p50": 0.215,
+   "p95": 0.77,
+   "p99": 2.31,
+   "max": 8.555,
+   "n": 1800
+  },
+  "viewMs": {
+   "mean": 0,
+   "p50": 0,
+   "p95": 0,
+   "p99": 0,
+   "max": 0,
+   "n": 1800
+  },
+  "prepPlusViewMs": {
+   "mean": 0.3062,
+   "p50": 0.215,
+   "p95": 0.77,
+   "p99": 2.31,
+   "max": 8.555,
+   "n": 1800
+  },
+  "gpuMs": null,
+  "gpuMsPerPass": null,
+  "drawCalls": {
+   "mean": 8,
+   "p50": 8,
+   "p95": 8,
+   "p99": 8,
+   "max": 8,
+   "n": 1800
+  },
+  "longTasks": 1,
+  "longTaskMs": 63,
+  "jsHeapStartMB": 26.61,
+  "jsHeapEndMB": 16.11,
+  "jsHeapDeltaMB": -10.5,
+  "allocBytesPerFrame": 4884.3,
+  "allocSync": {
+   "frames": 60,
+   "windowsN": 7,
+   "bytesPerFrame": 4884.3,
+   "windows": [
+    7411.5,
+    5115.6,
+    4986.6,
+    3892.1,
+    2508.8,
+    2888.1,
+    4884.3
+   ],
+   "rejectedWindows": 2,
+   "noiseFloor": 16,
+   "noiseWindows": [
+    16,
+    16,
+    16,
+    16,
+    16,
+    16,
+    16
+   ],
+   "timingOff": true,
+   "acc": 911490
+  },
+  "allocBytesPerFrameRealtime": 21227,
+  "gcCount": 21,
+  "droppedFrames": 4
+ },
+ "budgets": {
+  "drawCalls": {
+   "limit": 20,
+   "value": 8,
+   "pass": true
+  },
+  "simMs": {
+   "limit": 1.5,
+   "value": 0.31,
+   "stat": "p95 per frame",
+   "pass": true
+  },
+  "renderPrepMs": {
+   "limit": 1,
+   "value": 0.77,
+   "stat": "p95",
+   "pass": true
+  },
+  "gpuMs": {
+   "limit": 2,
+   "value": null,
+   "stat": "p95 sum of passes",
+   "pass": null,
+   "note": "no EXT_disjoint_timer_query (headless/software)",
+   "status": "unmeasured"
+  },
+  "allocs": {
+   "limit": 0,
+   "raw": 4884.3,
+   "value": 4868.3,
+   "unit": "bytes/frame (sync probe: median of 7 GC-free windows of gc() + 60 × step+render)",
+   "noiseFloor": 16,
+   "slack": 8,
+   "pass": false
+  }
+ },
+ "unmeasured": [
+  "gpuMs"
+ ],
+ "verdict": "fail",
+ "pass": false
+}

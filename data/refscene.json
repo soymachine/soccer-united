@@ -309,10 +309,10 @@
     "clip": "run",
     "phase": 0.25,
     "view": "side",
-    "note": "run, side view facing up-right [interp]"
+    "note": "run, profile facing screen-left (yaw fitted by the S2 fitter, B2/B3: profile W)"
    },
-   "face_rad": -0.785398,
-   "yawStep": 7,
+   "face_rad": 3.141593,
+   "yawStep": 4,
    "kit": {
     "shirt": 9,
     "shirt2": 9,
@@ -419,10 +419,10 @@
     "clip": "run",
     "phase": 0.75,
     "view": "side/back",
-    "note": "run, side/back view facing up-left [interp]"
+    "note": "run, turned-away 3/4 figure (yaw fitted by the S2 fitter, B2/B3: yawStep 3; head turned back by the test pose)"
    },
-   "face_rad": -2.356194,
-   "yawStep": 5,
+   "face_rad": 2.356194,
+   "yawStep": 3,
    "kit": {
     "shirt": 9,
     "shirt2": 9,

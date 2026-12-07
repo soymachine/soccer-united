@@ -78,6 +78,9 @@ uniform int uCheck;         // checks cell size (1 | 2)
 uniform vec2 uTaper;        // torso taper px, shorts taper px
 uniform vec2 uHairL;        // hair toon thresholds (mid, lit)
 uniform float uSock;        // extra priority of the shin's sock band (t > sockT) over the boots
+uniform vec4 uHeadSnap;     // x: 1 = snap the head centre to (pixel-centre x, pixel-boundary y) — the ref's 3-5-5-3 head; 2 = y only
+uniform vec4 uExtra;        // boot start (0 = ankle .. 1 = toe), boot height px (boot capsule px more than this above its lowest covered point are sock),
+                            // sock height px (< 50: shin px within this many px above the ankle row are sock, else t > sockT), -
 flat in int vInst;
 out uvec4 o;
 
@@ -175,6 +178,14 @@ void main() {
   // ---- primitives (prim ids: 0 head, 1 chin, 2 torso, 3 shorts, 4/5 upper arm L/R,
   //      6/7 forearm L/R, 8/9 hand L/R, 10/11 thigh L/R, 12/13 shin L/R, 14/15 boot L/R)
   vec4 H = T(3);
+  // Head snap (B3 row budget): a 2.4-px disc centred on a pixel-centre column and a
+  // pixel-boundary row always rasterises as rows 3-5-5-3 (the ref's head), never a
+  // 1-px crown nub (14-row figures) or a 4-px-wide row; face points move with it.
+  vec2 hSnap = vec2(0.0);
+  if (uHeadSnap.x > 0.5 && (int(T(32).z) & 128) != 0) {   // 1: x and y, 2: y only; bit 128 = upright figure (CPU: head z ≥ uprightMinZ_m)
+    vec2 ha = anc.xy + H.xy;
+    hSnap = vec2(uHeadSnap.x > 1.5 ? ha.x : floor(ha.x) + 0.5, floor(ha.y + 0.5)) - ha; H.xy += hSnap;
+  }
   float hr = uHeadS.x + (hairStyle == 3 ? uHairS.z : 0.0);
   { vec2 d = q - H.xy; float l = length(d);
     if (l < hr + uHeadS.y) {
@@ -208,8 +219,9 @@ void main() {
   capsule(11, q, T(13), T(14), uLegS.x, uLegS.z, 1.0);
   capsuleS(12, q, T(11), T(12), uLegS.y, uLegS.z, 1.0, uLegT.z, uSock);   // shins (sock band: +uSock)
   capsuleS(13, q, T(14), T(15), uLegS.y, uLegS.z, 1.0, uLegT.z, uSock);
-  capsule(14, q, T(12), T(16), uLegS.w, uLegT.x, 1.5);                   // boots
-  capsule(15, q, T(15), T(17), uLegS.w, uLegT.x, 1.5);
+  // boots: from mix(ankle, toe, bootStart) to the toe (bootStart > 0 leaves the ankle row to the sock)
+  capsule(14, q, mix(T(12), T(16), uExtra.x), T(16), uLegS.w, uLegT.x, 1.5);
+  capsule(15, q, mix(T(15), T(17), uExtra.x), T(17), uLegS.w, uLegT.x, 1.5);
   if (bestPrim < 0) discard;
 
   // ---- material
@@ -239,7 +251,7 @@ void main() {
     for (int f = 0; f < 4; f++) {
       vec4 F = T(25 + f);
       if (F.z < 0.5) continue;
-      if (ivec2(floor(anc.xy + F.xy)) != pix) continue;
+      if (ivec2(floor(anc.xy + F.xy + hSnap)) != pix) continue;
       if (hair && f < 3) continue;
       if (f < 2) { ramp = 254u; level = F.w > 0.5 ? 0u : 1u; }     // eyes: lit white / shaded grey
       else if (f == 2) { ramp = uint(rs.x); level = 0u; }           // nose: lit skin
@@ -264,13 +276,18 @@ void main() {
   } else if (bestPrim == 10 || bestPrim == 11) {
     if (bestT < uLegT.y) ramp = uint(rk.z); else { ramp = uint(rs.x); level = litLevel(bestN); }
   } else if (bestPrim == 12 || bestPrim == 13) {
-    if (bestT > uLegT.z) ramp = uint(rk.w); else { ramp = uint(rs.x); level = litLevel(bestN); }
+    bool sock = uExtra.z < 50.0 ? (floor(p.y) >= floor(anc.y + T(bestPrim == 12 ? 12 : 15).y - uExtra.z)) : bestT > uLegT.z;
+    if (sock) ramp = uint(rk.w); else { ramp = uint(rs.x); level = litLevel(bestN); }
   } else {
-    ramp = uint(rs.z);
+    // boots: only the px within bootH of the boot's lowest covered point are boot;
+    // the boot capsule's upper px are the sock (row budget: socks r11, 1-row boots r12)
+    vec4 ba = T(bestPrim == 14 ? 12 : 15), bb = T(bestPrim == 14 ? 16 : 17);
+    float yLow = max(ba.y, bb.y) + uLegS.w + uLegT.x;
+    ramp = q.y < yLow - uExtra.y ? uint(rk.w) : uint(rs.z);
   }
   if (ramp == 254u) ramp = uint(misc.z) >> 8;    // face ramp id travels in the high bits of the flags field
-  uint flags = uint(misc.z) & 255u;
-  o = uvec4(ramp, level, uint(anc.w), flags);
+  uint flags = uint(misc.z) & 127u;   // bit 128 = head snap (internal)
+  o = uvec4(ramp, level, uExtra.w > 0.5 ? uint(200 + bestPrim) : uint(anc.w), flags);   // debugPrim (QA): objId = 200 + primitive
   float key = anc.z + bestDepth;
   gl_FragDepth = clamp(1.0 - (key - uKey.x) / (uKey.y - uKey.x), 0.0, 1.0);
 }`;
@@ -303,7 +320,7 @@ export const DEFAULT_SHAPE = {
   headR: 2.4, headBias: 0.0, chinR: 1.2, chinBias: 0.0,
   upperArmR: 0.5, foreArmR: 0.5, armBias: 0.0, diamondBias: 0.5,
   thighR: 0.95, shinR: 0.9, legBias: 0.0, bootR: 0.6, bootBias: 0.2,
-  thighHemT: 0.45, sockT: 0.6, sockPrio: 0, handDiamond: 0.75,
+  thighHemT: 0.45, sockT: 0.6, sockPrio: 0, handDiamond: 0.75, bootStart: 0, bootH: 9, sockH: 99, debugPrim: 0, headSnap: 0, uprightMinZ_m: 0, armMaxX_px: 99,
   torsoHalfW_rp: 3.0, torsoHalfD_rp: 1.3, torsoBot_rp: 6.0, torsoTop_rp: 8.6, torsoCorner: 0.8, torsoBias: 0.0, torsoTaper: 0.0,
   shortsHalfW_rp: 2.5, shortsHalfD_rp: 1.5, shortsBot_rp: 4.0, shortsTop_rp: 6.0, shortsCorner: 0.5, shortsBias: 0.0, shortsTaper: 0.0,
   hairUp: 0.35, hairBack: -0.2, afroGrow: 0.6, hairLongBack: 0.15,
@@ -329,6 +346,9 @@ export function createCharactersPass(glc, { T, margin = 1, maxCharacters } = {})
   deepAssign(shape, RC.shape || {});
   shape.checkSize = RC.checkSize ?? shape.checkSize;
   const depthScale = T.anim?.rig?.figureDepthScale ?? 0.5;
+  // depth pivot between the ankles (projection.js figurePivotPx, inlined allocation-free in packOne)
+  let pivotZ = T.anim?.rig?.figureDepthPivot_m ?? 0;
+  const pivotHeadZ = T.anim?.rig?.figureDepthPivotMinHeadZ_m ?? 0;   // upright figures only (head z ≥ this)
   const rpM = T.anim?.rpMetres ?? 0.14;
 
   const prog = createProgram(glc, { name: 'characters', vs: VS, fs: FS, defines: { MARGIN: margin } });
@@ -354,7 +374,13 @@ export function createCharactersPass(glc, { T, margin = 1, maxCharacters } = {})
   }
 
   /** Change shape constants live (fitter / dev overlay). */
-  function setShape(partial) { deepAssign(shape, partial); rebuildFeatures(); light = lightInView(lastSun, depthScale, shape.frontFill); }
+  /** Live figure depth pivot range (metres; 0 = pivot on the root, B2) — fitter / tests. */
+  function setDepthPivot(z) { pivotZ = z || 0; }
+  function setShape(partial) { deepAssign(shape, partial); rebuildFeatures(); light = lightInView(lastSun, depthScale, shape.frontFill); uniDirty = true; }
+  // The shape/light uniforms only change with setShape / the sun / a new GL program
+  // (context restore), so they are uploaded on change: ~30 double arguments to
+  // gl.uniform* every frame were each boxed (~0.4 kB/frame in Chrome, B3/match-view).
+  let uniDirty = true, uniProg = null, uniW = -1, uniH = -1;
 
   /** The 'face' ramp: level 0 white eye, 1 grey eye, 2 black mouth. */
   function faceRamp(palette) {
@@ -373,7 +399,7 @@ export function createCharactersPass(glc, { T, margin = 1, maxCharacters } = {})
   // project the world-metre offset (W[0], W[1], W[2]) → write (sx, sy, key, 0) at texel t of row base
   function putW(base, t) {
     const o = base + t * 4, x = W[0], y = W[1], z = W[2];
-    data[o] = SXp * x; data[o + 1] = SYk * y - SZ * z; data[o + 2] = SZ * y + SY * z; data[o + 3] = 0;
+    data[o] = SXp * x; data[o + 1] = SYk * y - SZ * z + PIV[0]; data[o + 2] = SZ * y + SY * z; data[o + 3] = 0;
   }
   function toView(ax, o, col, out) {   // world column vector → view frame
     const x = ax[o + col], y = ax[o + 3 + col], z = ax[o + 6 + col];
@@ -415,11 +441,37 @@ export function createCharactersPass(glc, { T, margin = 1, maxCharacters } = {})
     return c._hairId;
   }
 
+  // (1 − k)·SY·pivotY of the figure being packed (figurePivotPx). Kept in a
+  // Float64Array slot, not a closure `let`: a closure variable holding a fresh
+  // non-Smi double boxes one 12 B HeapNumber per figure (264 B/frame, B3 critic).
+  const PIV = new Float64Array(1);
   function packOne(i, c, cam) {
     const base = i * INST_W * 4, J = c.joints, A = c.axes;
+    let pivotPx = 0;   // local (register / unboxed); published to PIV[0] for putW
+    if (pivotZ > 0 && J[11] >= pivotHeadZ) {   // figurePivotPx(J.anL.y, J.anL.z, J.anR.y, J.anR.z, k, pivotZ), inlined
+      const zL = J[38], zR = J[47], zm = zL < zR ? zL : zR;
+      let wL = 1 - (zL - zm) / pivotZ, wR = 1 - (zR - zm) / pivotZ;
+      if (wL < 0) wL = 0; if (wR < 0) wR = 0;
+      // forward-only ground y: drop the ankles' lateral (pelvis-right) offset so an E/W
+      // stride does not bob the figure by ±(1 − k)·SY·hipX on alternate steps
+      const rx = A[0], ry = A[3], rn = rx * rx + ry * ry || 1;
+      const yL = J[37] - (J[36] * rx + J[37] * ry) / rn * ry, yR = J[46] - (J[45] * rx + J[46] * ry) / rn * ry;
+      pivotPx = (SY - SYk) * (wL * yL + wR * yR) / (wL + wR);
+    }
+    PIV[0] = pivotPx;
     for (let k = 0; k < 18; k++) {
       const o = base + k * 4, x = J[k * 3], y = J[k * 3 + 1], z = J[k * 3 + 2];
-      data[o] = SXp * x; data[o + 1] = SYk * y - SZ * z; data[o + 2] = SZ * y + SY * z; data[o + 3] = 0;
+      data[o] = SXp * x; data[o + 1] = SYk * y - SZ * z + pivotPx; data[o + 2] = SZ * y + SY * z; data[o + 3] = 0;
+    }
+    // width budget (B3): elbows / hands at most armMaxX_px from the spine column on screen
+    // (swinging arms in the diagonal facings made run figures 10–11 px wide; spec 8–9)
+    const am = shape.armMaxX_px;
+    if (am < 50 && J[11] >= shape.uprightMinZ_m) {   // upright figures only (a slide's arms reach out)
+      const cx = data[base + 4];
+      for (let q = 0; q < 4; q++) {
+        const o = base + (q < 2 ? 5 + q : 6 + q) * 4;   // elL 5, haL 6, elR 8, haR 9
+        if (data[o] > cx + am) data[o] = cx + am; else if (data[o] < cx - am) data[o] = cx - am;
+      }
     }
     boxPoints(base, A, J, c, 1);
     boxPoints(base, A, J, c, 0);
@@ -454,7 +506,7 @@ export function createCharactersPass(glc, { T, margin = 1, maxCharacters } = {})
     o = base + 32 * 4;
     data[o] = patternId(c);
     data[o + 1] = hairId(c);
-    data[o + 2] = ((c.flags || 0) & 255) + faceRampId * 256;
+    data[o + 2] = ((c.flags || 0) & 127) + (J[11] >= shape.uprightMinZ_m ? 128 : 0) + faceRampId * 256;   // 128: snap this head (upright)
     data[o + 3] = c.kind === 'keeper' ? 1 : 0;
     // screen rect: bbox of the projected points ± 4 px
     let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
@@ -471,6 +523,7 @@ export function createCharactersPass(glc, { T, margin = 1, maxCharacters } = {})
     name: 'characters',
     shape,
     setShape,
+    setDepthPivot,
     faceRamp,
     /** Light in the figure view frame (for tests / the shadow pass). */
     get light() { return light; },
@@ -489,23 +542,11 @@ export function createCharactersPass(glc, { T, margin = 1, maxCharacters } = {})
       tex.update(data);
       prog.use();
       const u = prog.u, s = shape;
-      gl.uniform2f(u.uTarget, targets.gbuf.w, targets.gbuf.h);
-      gl.uniform1i(u.uTargetH, targets.gbuf.h);
-      if (view.sun && view.sun !== lastSun) { lastSun = view.sun; light = lightInView(lastSun, depthScale, shape.frontFill); }
-      gl.uniform3f(u.uLight, light[0], light[1], light[2]);
-      gl.uniform4f(u.uSkin, s.skin.ambient, s.skin.kd, s.skin.t0, s.skin.t1);
-      gl.uniform2f(u.uKey, KEY_MIN, KEY_MAX);
-      gl.uniform4f(u.uHeadS, s.headR, s.headBias, s.chinR, s.chinBias);
-      gl.uniform4f(u.uArmS, s.upperArmR, s.foreArmR, s.armBias, s.diamondBias);
-      gl.uniform4f(u.uLegS, s.thighR, s.shinR, s.legBias, s.bootR);
-      gl.uniform4f(u.uLegT, s.bootBias, s.thighHemT, s.sockT, s.handDiamond);
-      gl.uniform4f(u.uBoxS, s.torsoCorner, s.shortsCorner, s.torsoBias, s.shortsBias);
-      gl.uniform4f(u.uHairS, s.hairUp, s.hairBack, s.afroGrow, s.hairLongBack);
-      gl.uniform4f(u.uPrio, s.prioWeight, s.diamondBelow, s.depthPerPx, s.glove);
-      gl.uniform1i(u.uCheck, s.checkSize === 2 ? 2 : 1);
-      gl.uniform2f(u.uTaper, s.torsoTaper, s.shortsTaper);
-      gl.uniform1f(u.uSock, s.sockPrio);
-      gl.uniform2f(u.uHairL, s.hairLit ? s.hairLit.t0 : s.skin.t0, s.hairLit ? s.hairLit.t1 : s.skin.t1);
+      if (view.sun && view.sun !== lastSun) { lastSun = view.sun; light = lightInView(lastSun, depthScale, shape.frontFill); uniDirty = true; }
+      if (uniDirty || uniProg !== prog.program || uniW !== targets.gbuf.w || uniH !== targets.gbuf.h) {
+        uniDirty = false; uniProg = prog.program; uniW = targets.gbuf.w; uniH = targets.gbuf.h;
+        uploadUniforms(u, s, targets);
+      }
       bindTexture(gl, 0, tex.tex, u.uInst);
       gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LESS); gl.depthMask(true);
       gl.disable(gl.BLEND);
@@ -515,6 +556,28 @@ export function createCharactersPass(glc, { T, margin = 1, maxCharacters } = {})
     },
     dispose() { prog.dispose(); tex.dispose(); vao.dispose(); },
   };
+
+  /** Static uniforms (program must be in use). */
+  function uploadUniforms(u, s, targets) {
+    gl.uniform2f(u.uTarget, targets.gbuf.w, targets.gbuf.h);
+    gl.uniform1i(u.uTargetH, targets.gbuf.h);
+    gl.uniform3f(u.uLight, light[0], light[1], light[2]);
+    gl.uniform4f(u.uSkin, s.skin.ambient, s.skin.kd, s.skin.t0, s.skin.t1);
+    gl.uniform2f(u.uKey, KEY_MIN, KEY_MAX);
+    gl.uniform4f(u.uHeadS, s.headR, s.headBias, s.chinR, s.chinBias);
+    gl.uniform4f(u.uArmS, s.upperArmR, s.foreArmR, s.armBias, s.diamondBias);
+    gl.uniform4f(u.uLegS, s.thighR, s.shinR, s.legBias, s.bootR);
+    gl.uniform4f(u.uLegT, s.bootBias, s.thighHemT, s.sockT, s.handDiamond);
+    gl.uniform4f(u.uBoxS, s.torsoCorner, s.shortsCorner, s.torsoBias, s.shortsBias);
+    gl.uniform4f(u.uHairS, s.hairUp, s.hairBack, s.afroGrow, s.hairLongBack);
+    gl.uniform4f(u.uPrio, s.prioWeight, s.diamondBelow, s.depthPerPx, s.glove);
+    gl.uniform1i(u.uCheck, s.checkSize === 2 ? 2 : 1);
+    gl.uniform2f(u.uTaper, s.torsoTaper, s.shortsTaper);
+    gl.uniform1f(u.uSock, s.sockPrio);
+    gl.uniform4f(u.uHeadSnap, s.headSnap || 0, 0, 0, 0);
+    gl.uniform4f(u.uExtra, s.bootStart, s.bootH, s.sockH, s.debugPrim ? 1 : 0);
+    gl.uniform2f(u.uHairL, s.hairLit ? s.hairLit.t0 : s.skin.t0, s.hairLit ? s.hairLit.t1 : s.skin.t1);
+  }
   return pass;
 }
 

@@ -1,0 +1,605 @@
+// menus.js — front-end screens (docs/design/hud.md §3): title, mode select,
+// online create/join room, team select, options, pause, half-time and
+// full-time. Everything is drawn into the indexed HUD layer
+// (engine/render/font.js) over the dimmed live pitch; input arrives as nav
+// events from engine/input (up down left right fire back pause char paste tap).
+// The menus hold UI state only; they ask the owning scene (scenes/game.js) to
+// act through `actions` (start a match, resume, quit, ...).
+//
+//   const m = createMenus({ teams, options, env });
+//   m.go('title');  m.handle(ev);  m.t();  m.draw(L, tick);
+//   m.screen                          // current screen name
+//   m.figures                         // team select: [{ team, kit, side }] for the ×3 kit figures
+//   env = { actions(kind, data), hasSecondDevice(), touchOnly(), roomApi(), copy(text),
+//           hud(), state(), stats(), isOnline(),
+//           ui()          → [U1, U2] palette indices registered in every renderer (menus have no hud),
+//           lastDevice()  → 'key' | 'pad' | 'touch' | null (footer hint wording),
+//           soundHint()   → true: pad-only player with locked audio (title shows how to unlock) }
+//
+// Options persist in localStorage ('su.options'); loadOptions/saveOptions are
+// exported for the scene. Original layouts and logo treatment (hud.md §3).
+
+import {
+  drawText, drawTextC, drawTextR, textWidth, fillRect, strokeRect, panel, INK,
+} from '../engine/render/font.js';
+import { IDX } from './hud.js';
+import { resolveKits } from './view/match.js';
+
+// ---------------------------------------------------------------------------
+// Options
+// ---------------------------------------------------------------------------
+export const OPTION_DEFS = [
+  { key: 'halfLength', label: 'MATCH LENGTH', values: [150, 300, 600], names: ['2×2.5 MIN', '2×5 MIN', '2×10 MIN'] },
+  { key: 'difficulty', label: 'DIFFICULTY', values: ['easy', 'normal', 'hard'] },
+  { key: 'aftertouch', label: 'AFTERTOUCH', values: ['low', 'normal', 'high'] },
+  { key: 'pitchType', label: 'PITCH', values: ['normal', 'wet', 'muddy', 'hard', 'random'] },
+  { key: 'offside', label: 'OFFSIDE', values: [false, true], names: ['OFF', 'ON'] },
+  { key: 'radar', label: 'RADAR', values: [false, true], names: ['OFF', 'ON'] },
+  { key: 'quickRestarts', label: 'QUICK RESTARTS', values: [true, false], names: ['ON', 'OFF'] },
+  { key: 'sound', label: 'SOUND', values: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10], bar: true },
+  { key: 'controls', label: 'CONTROLS', sub: 'controls' },
+  { key: 'touchLayout', label: 'TOUCH LAYOUT', values: ['right', 'left'], names: ['RIGHT', 'LEFT HANDED'] },
+  { key: 'pixelScale', label: 'PIXEL SCALE', values: ['auto', 1, 2, 3, 4, 5, 6] },
+];
+/** Options that can still change during an online match (hud.md §3.4). */
+export const ONLINE_OPTIONS = new Set(['sound', 'touchLayout']);
+export const DEFAULT_OPTIONS = Object.freeze({
+  halfLength: 150, difficulty: 'normal', aftertouch: 'normal', pitchType: 'normal', offside: false, radar: false,
+  quickRestarts: true, sound: 7, touchLayout: 'right', pixelScale: 'auto',
+});
+
+export function loadOptions(storage = globalThis.localStorage) {
+  const o = { ...DEFAULT_OPTIONS };
+  try {
+    const s = JSON.parse(storage?.getItem('su.options') || '{}');
+    for (const d of OPTION_DEFS) if (d.values && d.values.includes(s[d.key])) o[d.key] = s[d.key];
+  } catch { /* corrupt or unavailable storage: defaults */ }
+  return o;
+}
+export function saveOptions(o, storage = globalThis.localStorage) {
+  try { storage?.setItem('su.options', JSON.stringify(o)); } catch { /* private mode */ }
+}
+export function optionText(d, v) {
+  if (d.names) return d.names[d.values.indexOf(v)] ?? String(v);
+  return String(v).toUpperCase();
+}
+
+// ---------------------------------------------------------------------------
+// Room codes (hud.md §3.2, §5): 5 symbols, no O / I / 0 / 1
+// ---------------------------------------------------------------------------
+export const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+export const CODE_LEN = 5;
+/** Filter typed/pasted text to code symbols (others are simply ignored, D-DL3). */
+export function codeSymbols(text) {
+  let out = '';
+  const m = /#join=([A-Za-z0-9-]+)/.exec(text || '');
+  const src = (m ? m[1] : text || '').toUpperCase();
+  for (const ch of src) if (CODE_ALPHABET.includes(ch)) out += ch;
+  return out;
+}
+/** 'K7MQX' → 'K7M-QX'. */
+export const formatCode = (c) => (c.length > 3 ? `${c.slice(0, 3)}-${c.slice(3)}` : c);
+
+/** Error code / message → the three player-facing errors (hud.md §3.2). */
+export function roomErrorText(err) {
+  const s = String(err?.code || err?.message || err || '').toLowerCase();
+  if (s.includes('full')) return 'ROOM FULL';
+  if ((s.includes('not') && s.includes('found')) || s.includes('bad-code') || s.includes('expire')) return 'ROOM NOT FOUND';
+  return 'NETWORK BLOCKED - TRY AGAIN';
+}
+
+// ---------------------------------------------------------------------------
+// Menus
+// ---------------------------------------------------------------------------
+const W = IDX.WHITE, G = IDX.GREY, R = IDX.RED, P = IDX.PANEL;
+const ITEM_HIT = { x0: 40, x1: 279 };
+/** Footer hint words per input device: [ok, back]. */
+const KEY_WORDS = ['ENTER', 'ESC'], PAD_WORDS = ['FIRE', 'B'], TOUCH_WORDS = ['TAP', 'BACK'];
+
+export function createMenus({ teams, options, env }) {
+  const list = teams?.teams || [];
+  const m = {
+    screen: 'title', prev: [], t: 0, idle: 0, sel: 0, msg: null,
+    figures: [],
+    options,
+    leftWhy: null,                 // 'left' screen: closed reason ('host-left' | 'peer-left' | 'peer-timeout' | …)
+  };
+  // P1/P2 UI colours (hud.md §0): the scene registers ui:U1/ui:U2 in every renderer's
+  // palette, so the menus have them with or without a match (B3-fix-ui; before, the
+  // menus read them from the match HUD and fell back to white outside a match)
+  const UW = [W, W];
+  const U = () => env.ui?.() || env.hud?.()?.U || UW;
+
+  // ---- per-screen state ----
+  const room = { obj: null, code: '', status: '', statusInk: W, copiedT: -1e9, entry: '', joining: false, connected: false };
+  const ts = {                     // team select
+    idx: [0, 1], kit: ['home', 'home'], locked: [false, false], focus: 0, mode: 'cpu',
+    cpuAnim: 0, clashT: -1e9, online: null,
+  };
+  let lastTapItem = -1;
+  let confirmQuit = false;
+  let fullSel = 0;
+
+  // ---- generic item lists ----
+  /** Items of the current screen: { label, x, y, disabled?, hint?, fire?(), left?(), right?(), value?() }. */
+  function items() {
+    switch (m.screen) {
+      case 'play': {
+        const touch = env.touchOnly?.();
+        const hint2 = touch ? 'NEEDS 2 PADS OR KEYBOARD' : env.hasSecondDevice?.() ? null : 'P2: WASD+F';
+        const out = [
+          { label: 'VS CPU', fire: () => openTeams('cpu') },
+          { label: 'LOCAL 2 PLAYERS', disabled: !!touch, hint: hint2, fire: () => openTeams('local2') },
+          { label: 'ONLINE: CREATE ROOM', fire: () => createRoom() },
+          { label: 'ONLINE: JOIN ROOM', fire: () => go('join') },
+          { label: 'OPTIONS', fire: () => go('options') },
+          { label: 'BACK', fire: () => go('title') },
+        ];
+        let y = 72;
+        out.forEach((it) => { it.x = 88; it.y = y; y += 14 + (it.hint ? 8 : 0); });
+        return out;
+      }
+      case 'options': {
+        const online = env.isOnline?.();
+        const out = OPTION_DEFS.map((d, i) => ({
+          label: d.label, x: 40, y: 52 + 12 * i, def: d,
+          disabled: online && !ONLINE_OPTIONS.has(d.key) && !d.sub,
+          value: d.values ? () => options[d.key] : null,
+          fire: d.sub ? () => go(d.sub) : () => cycle(d, 1),
+          left: d.values ? () => cycle(d, -1) : null,
+          right: d.values ? () => cycle(d, 1) : null,
+        }));
+        out.push({ label: 'BACK', x: 40, y: 52 + 12 * OPTION_DEFS.length, fire: () => back() });
+        return out;
+      }
+      case 'controls':
+        return [{ label: 'BACK', x: 40, y: 200, fire: () => back() }];
+      case 'create':
+        return [{ label: 'COPY LINK', x: 88, y: 160, fire: () => copyLink() }];
+      case 'join':
+        return [{ label: 'JOIN', x: 88, y: 160, disabled: room.entry.length < CODE_LEN || room.joining, fire: () => joinRoom() }];
+      case 'pause':
+        return confirmQuit ? [] : [
+          { label: 'RESUME', x: 104, y: 120, fire: () => env.actions('resume') },
+          { label: 'OPTIONS', x: 104, y: 134, fire: () => go('options') },
+          { label: 'QUIT MATCH', x: 104, y: 148, fire: () => { confirmQuit = true; } },
+        ];
+      case 'left':
+        return [{ label: 'MAIN MENU', x: 116, y: 160, fire: () => env.actions('mainMenu') }];
+      case 'full':
+        return [
+          { label: 'REMATCH', x: 56, y: 200, fire: () => env.actions('rematch') },
+          { label: 'NEW TEAMS', x: 176, y: 200, fire: () => env.actions('newTeams') },
+          { label: 'MAIN MENU', x: 56, y: 212, fire: () => env.actions('mainMenu') },
+        ];
+      default: return [];
+    }
+  }
+
+  function cycle(d, dir) {
+    if (!d.values) return;
+    const i = d.values.indexOf(options[d.key]);
+    const n = d.values.length;
+    options[d.key] = d.values[d.bar ? Math.max(0, Math.min(n - 1, i + dir)) : (i + dir + n) % n];
+    env.actions('options', options);
+  }
+
+  // ---- navigation ----
+  function go(name, opts = {}) {
+    if (!opts.replace && m.screen !== name) m.prev.push(m.screen);
+    m.screen = name; m.sel = 0; m.idle = 0; lastTapItem = -1; confirmQuit = false;
+    env.textEntry?.(name === 'join');
+    const its = items();
+    while (m.sel < its.length && its[m.sel].disabled) m.sel++;
+    if (m.sel >= its.length) m.sel = 0;
+  }
+  function back() {
+    const s = m.screen;
+    if (s === 'create' || s === 'join') closeRoom();
+    if (s === 'pause') { env.actions('resume'); return; }
+    if (s === 'half' || s === 'full' || s === 'left') return;
+    const p = m.prev.pop();
+    if (s === 'options' || s === 'controls') { m.screen = p || 'title'; m.sel = 0; env.textEntry?.(false); return; }
+    go(p || 'title', { replace: true });
+    if (m.screen === 'title') m.prev.length = 0;
+  }
+  function moveSel(dir) {
+    const its = items(); if (!its.length) return;
+    let i = m.sel;
+    for (let k = 0; k < its.length; k++) {
+      i = (i + dir + its.length) % its.length;
+      if (!its[i].disabled) { m.sel = i; return; }
+    }
+  }
+
+  // ---- team select ----
+  function openTeams(mode, online = null) {
+    ts.mode = mode; ts.locked = [false, false]; ts.focus = 0; ts.online = online;
+    if (ts.idx[0] === ts.idx[1]) ts.idx[1] = (ts.idx[0] + 1) % list.length;
+    ts.kit = ['home', 'home'];
+    go('teams');
+    updateFigures();
+  }
+  function clashFix() {
+    // same resolver (and OKLab threshold) as the match view, so the kits shown
+    // here are the kits drawn in the match (B3-fix-render: shirt dE >= 0.20)
+    const a = list[ts.idx[0]], b = list[ts.idx[1]];
+    const k = resolveKits(a, b, ts.kit).kits;
+    if (k[0] !== ts.kit[0] || k[1] !== ts.kit[1]) { ts.kit = k.slice(); ts.clashT = m.t; }
+  }
+  function updateFigures() {
+    m.figures = [0, 1].map((side) => ({ side, team: list[ts.idx[side]], kit: ts.kit[side] }));
+    env.actions('figures', m.figures);
+  }
+  function teamsInput(ev) {
+    // local 2P: P2 keys / pad 1 drive the right panel
+    const p2 = ts.mode === 'local2' && (ev.pad === 1 || /^Key[WASDFG]$/.test(ev.code || ''));
+    const side = ts.mode === 'local2' ? (p2 ? 1 : 0) : ts.focus;
+    const t = ev.type;
+    // online: the host picks both teams (room.start carries home/away); the guest waits
+    if (ts.online && ts.online.role !== 'host' && t !== 'back') return;
+    // VS CPU: the CPU is still picking (cursor animation) — only BACK is taken, so a
+    // quick second FIRE cannot confirm a team the screen never showed (B3-fix-ui)
+    if (ts.mode === 'cpu' && ts.cpuAnim > 0 && t !== 'back') return;
+    if (t === 'left' || t === 'right') {
+      if (ts.locked[side]) return;
+      ts.idx[side] = (ts.idx[side] + (t === 'left' ? -1 : 1) + list.length) % list.length;
+      ts.kit[side] = 'home';
+      if (ts.idx[0] === ts.idx[1]) ts.idx[side] = (ts.idx[side] + (t === 'left' ? -1 : 1) + list.length) % list.length;
+      clashFix(); updateFigures();
+    } else if (t === 'up' || t === 'down') {
+      if (ts.locked[side] || !list[ts.idx[side]]?.kits?.away) return;
+      ts.kit[side] = ts.kit[side] === 'home' ? 'away' : 'home';
+      clashFix(); updateFigures();
+    } else if (t === 'fire') {
+      if (ts.locked[side]) return;
+      ts.locked[side] = true;
+      if ((ts.mode === 'cpu' || ts.online) && side === 0) {
+        // CPU picks a random non-clashing team (cursor animates over 10 teams in 0.6 s); P1 can override.
+        ts.focus = 1;
+        if (ts.mode === 'cpu') ts.cpuAnim = 36;
+      }
+      if (ts.locked[0] && ts.locked[1]) startFromTeams();
+    } else if (t === 'back') {
+      if ((ts.mode === 'cpu' || ts.online) && side === 1 && ts.online?.role !== 'guest') { ts.locked[0] = false; ts.locked[1] = false; ts.focus = 0; ts.cpuAnim = 0; return; }
+      if (ts.locked[side]) { ts.locked[side] = false; return; }
+      if (ts.online) { closeRoom(); go('play', { replace: true }); return; }
+      back();
+    }
+  }
+  function startFromTeams() {
+    env.actions('start', {
+      mode: ts.mode, home: list[ts.idx[0]]?.code, away: list[ts.idx[1]]?.code, kits: ts.kit.slice(), online: ts.online,
+    });
+  }
+
+  // ---- rooms ----
+  async function createRoom() {
+    go('create');
+    Object.assign(room, { obj: null, code: '', status: 'WAITING FOR FRIEND', statusInk: W, connected: false });
+    try {
+      const api = await env.roomApi();
+      const r = await api.createRoom(env.roomOpts?.() || {});
+      if (m.screen !== 'create') { r.close?.(); return; }
+      room.obj = r; room.code = codeSymbols(r.code).slice(0, CODE_LEN) || r.code;
+      wireRoom(r);
+    } catch (e) { room.status = roomErrorText(e); room.statusInk = R; }
+  }
+  async function joinRoom() {
+    if (room.entry.length < CODE_LEN || room.joining) return;
+    room.joining = true; room.status = 'CONNECTING'; room.statusInk = W;
+    try {
+      const api = await env.roomApi();
+      const r = await api.joinRoom(room.entry, env.roomOpts?.() || {});
+      if (m.screen !== 'join') { r.close?.(); return; }
+      room.obj = r; wireRoom(r);
+      // joinRoom resolves after the handshake: its 'ready' may already have fired
+      if (r.status === 'lobby' || r.status === 'playing' || r.peer) onReady(r);
+    } catch (e) { room.status = roomErrorText(e); room.statusInk = R; room.joining = false; }
+  }
+  function wireRoom(r) {
+    env.actions('room', r);
+    r.on?.('peer', () => { room.status = 'CONNECTED!'; room.statusInk = U()[0]; });
+    r.on?.('ready', () => onReady(r));
+    r.on?.('error', (e) => { room.status = roomErrorText(e); room.statusInk = R; room.joining = false; });
+    r.on?.('closed', () => { if (room.obj === r && !room.connected) { room.status = 'NETWORK BLOCKED - TRY AGAIN'; room.statusInk = R; } room.joining = false; });
+    r.on?.('status', (s) => { if (typeof s === 'string' && !room.connected && /connect/i.test(s)) room.status = 'CONNECTING'; });
+  }
+  function onReady(r) {
+    if (room.connected) return;
+    room.status = 'CONNECTED!'; room.statusInk = U()[0]; room.connected = true;
+    setTimeout(() => { if (room.obj === r && (m.screen === 'create' || m.screen === 'join')) openTeams('online', r); }, 600);
+  }
+  function closeRoom() {
+    try { room.obj?.close?.(); } catch { /* already closed */ }
+    room.obj = null; room.joining = false; room.connected = false;
+  }
+  function copyLink() {
+    if (!room.code) return;
+    env.copy?.(`${location.origin}${location.pathname}#join=${room.code}`).then?.(() => { room.copiedT = m.t; });
+    room.copiedT = m.t;
+  }
+
+  // ---- input ----
+  function handleTap(ev) {
+    const its = items();
+    for (let i = 0; i < its.length; i++) {
+      const it = its[i];
+      const x0 = m.screen === 'full' ? it.x - 12 : ITEM_HIT.x0, x1 = m.screen === 'full' ? it.x + 108 : ITEM_HIT.x1;
+      if (ev.x >= x0 && ev.x <= x1 && ev.y >= it.y - 2 && ev.y < it.y + 10) {
+        if (it.disabled) return true;
+        if (lastTapItem === i && m.sel === i) { it.fire?.(); lastTapItem = -1; }
+        else {
+          // a tap on the value side of an option changes it directly
+          if (it.def && it.right && ev.x > 200) { it.right(); }
+          m.sel = i; lastTapItem = i;
+        }
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function handle(ev) {
+    m.idle = 0;
+    const s = m.screen;
+    if (s === 'title') {
+      if (m.attract) { m.attract = false; return; }
+      if (ev.type === 'fire' || ev.type === 'tap' || ev.type === 'pause') go('play');
+      return;
+    }
+    if (s === 'teams') {
+      if (ev.type === 'tap') {
+        // tap the arrows of a panel strip = left/right; tap the figure = FIRE
+        const side = ev.x < 160 ? 0 : 1, px = side ? 168 : 8;
+        if (ev.y >= 30 + 145 && ev.y <= 30 + 160) teamsInput({ type: ev.x - px < 72 ? 'left' : 'right', pad: side });
+        else if (ev.y >= 30 + 18 && ev.y <= 30 + 73) teamsInput({ type: 'fire', pad: side });
+        return;
+      }
+      teamsInput(ev); return;
+    }
+    if (s === 'half') { if (ev.type === 'fire' || ev.type === 'tap') env.actions('continue'); return; }
+    if (s === 'pause' && confirmQuit) {
+      if (ev.type === 'fire') env.actions('quit');
+      else if (ev.type === 'back' || ev.type === 'pause') confirmQuit = false;
+      return;
+    }
+    if (s === 'pause' && ev.type === 'pause') { env.actions('resume'); return; }
+    if (s === 'join' && (ev.type === 'char' || ev.type === 'paste')) {
+      const add = codeSymbols(ev.type === 'char' ? ev.ch : ev.text);
+      if (ev.type === 'paste') room.entry = add.slice(0, CODE_LEN);
+      else room.entry = (room.entry + add).slice(0, CODE_LEN);
+      if (room.entry.length === CODE_LEN) { const it = items(); m.sel = 0; if (ev.type === 'paste') it[0].fire(); }
+      return;
+    }
+    if (s === 'join' && ev.type === 'back' && room.entry.length && !room.joining && ev.code === 'Backspace') {
+      room.entry = room.entry.slice(0, -1); return;
+    }
+    if (s === 'join' && (ev.type === 'up' || ev.type === 'down') && room.entry.length < CODE_LEN) {
+      // pad entry: up/down cycles the symbol in the current box, right commits it
+      const cur = room.pending ?? -1;
+      room.pending = (cur + (ev.type === 'down' ? 1 : -1) + CODE_ALPHABET.length) % CODE_ALPHABET.length;
+      return;
+    }
+    if (s === 'join' && ev.type === 'right' && room.pending != null && room.entry.length < CODE_LEN) {
+      room.entry += CODE_ALPHABET[room.pending]; room.pending = null; return;
+    }
+    if (s === 'join' && ev.type === 'left' && room.entry.length) { room.entry = room.entry.slice(0, -1); room.pending = null; return; }
+    if (s === 'full') {
+      const its = items();
+      if (ev.type === 'left' || ev.type === 'up') { fullSel = (fullSel + its.length - 1) % its.length; m.sel = fullSel; return; }
+      if (ev.type === 'right' || ev.type === 'down') { fullSel = (fullSel + 1) % its.length; m.sel = fullSel; return; }
+    }
+    if (ev.type === 'tap') { handleTap(ev); return; }
+    const its = items(), it = its[m.sel];
+    switch (ev.type) {
+      case 'up': moveSel(-1); break;
+      case 'down': moveSel(1); break;
+      case 'left': if (it && !it.disabled) it.left?.(); break;
+      case 'right': if (it && !it.disabled) it.right?.(); break;
+      case 'fire': if (it && !it.disabled) it.fire?.(); break;
+      case 'back': if (s !== 'full' && s !== 'left') back(); break;
+      default: break;
+    }
+  }
+
+  function tick() {
+    m.t++; m.idle++;
+    if (m.screen === 'title' && m.idle >= 20 * 60) m.attract = true;
+    if (m.screen === 'teams' && ts.mode === 'cpu' && ts.cpuAnim > 0) {
+      ts.cpuAnim--;
+      if (ts.cpuAnim % 4 === 0) {
+        // random-looking walk: a hash of the menu tick (no Math.random in src/game, lint)
+        let j = ((Math.imul(m.t + 7, 2654435761) >>> 0) >>> 8) % list.length;
+        if (j === ts.idx[0]) j = (j + 1) % list.length;
+        ts.idx[1] = j; ts.kit[1] = 'home'; clashFix(); updateFigures();
+      }
+      if (ts.cpuAnim === 0) ts.locked[1] = false;   // P1 may override (FIRE confirms)
+    }
+  }
+
+  // ---- drawing ----
+  function cursor(L, x, y) { if ((m.t % 30) < 20) drawText(L, '▶', x - 10, y, R); }
+  function drawItems(L, its) {
+    its.forEach((it, i) => {
+      const selected = i === m.sel;
+      const ink = it.disabled ? P : selected ? W : G;
+      drawText(L, it.label, it.x, it.y, ink, it.disabled ? { shadow: -1 } : undefined);
+      if (selected && !it.disabled) cursor(L, it.x, it.y);
+      if (it.hint) drawText(L, it.hint, it.x, it.y + 9, G);
+      if (it.value) {
+        const d = it.def, v = it.value();
+        if (d.bar) {
+          for (let k = 0; k < 10; k++) fillRect(L, 279 - 2 * (9 - k), it.y + 1, 279 - 2 * (9 - k), it.y + 5, k < v ? U()[0] : G);
+        } else drawTextR(L, optionText(d, v), 279, it.y, it.disabled ? P : U()[0]);
+      }
+    });
+  }
+  function hintLine(L, s) { drawTextC(L, s, 244, G); }
+  /** Footer button words for the device used last (B3-fix-ui: 'B:' is pad wording). */
+  function keysOf() {
+    const d = env.lastDevice?.();
+    return d === 'key' ? KEY_WORDS : d === 'touch' ? TOUCH_WORDS : PAD_WORDS;
+  }
+
+  function drawTitle(L) {
+    if (m.attract) { if ((m.t % 60) < 40) drawText(L, 'DEMO', 6, 6, W); return; }
+    L.dim = true;
+    drawText(L, 'SOCCER', 90, 28, W, { scale: 4 });
+    drawText(L, 'UNITED', 90, 64, W, { scale: 4 });
+    fillRect(L, 90, 97, 229, 97, R);
+    if ((m.t % 60) < 40) drawTextC(L, 'PRESS FIRE', 160, W);
+    drawText(L, 'V0.1  AN ORIGINAL GAME', 4, 246, G);
+    // a gamepad press is not a browser user activation: pad-only players get no sound
+    // until a click / key / tap (B3-fix-ui)
+    if (env.soundHint?.()) drawTextC(L, 'CLICK OR PRESS A KEY FOR SOUND', 176, G);
+  }
+
+  function drawCreate(L) {
+    panel(L, 40, 60, 279, 199);
+    drawTextC(L, 'ROOM CODE', 72, W);
+    if (room.code) {
+      drawTextC(L, formatCode(room.code), 90, W, { scale: 3 });
+      drawTextC(L, 'SHARE LINK:', 130, G);
+      drawTextC(L, `…#join=${room.code}`, 140, W);
+    } else drawTextC(L, '.....', 100, G);
+    drawItems(L, items());
+    if (m.t - room.copiedT < 60) drawText(L, 'COPIED!', 88 + textWidth('COPY LINK') + 12, 160, U()[0]);
+    let st = room.status;
+    if (st === 'WAITING FOR FRIEND') st += '...'.slice(0, (Math.floor(m.t / 20) % 4));
+    drawTextC(L, st, 182, room.statusInk);
+    { const k = keysOf(); hintLine(L, `${k[0]}:OK  ${k[1]}:CANCEL`); }
+  }
+
+  function drawJoin(L) {
+    panel(L, 40, 60, 279, 199);
+    drawTextC(L, 'ENTER CODE', 72, W);
+    for (let i = 0; i < CODE_LEN; i++) {
+      const x = 101 + 24 * i, y = 92, cur = i === room.entry.length;
+      strokeRect(L, x, y, x + 17, y + 23, cur ? W : G);
+      const ch = room.entry[i] || (cur && room.pending != null ? CODE_ALPHABET[room.pending] : '');
+      if (ch) drawText(L, ch, x + 4, y + 5, cur ? G : W, { scale: 2 });
+      if (cur && (m.t % 30) < 20) fillRect(L, x + 3, y + 20, x + 14, y + 21, W);
+    }
+    drawText(L, '-', 168, 100, W);
+    drawItems(L, items());
+    if (room.status) drawTextC(L, room.status, 182, room.statusInk);
+    hintLine(L, `TYPE THE CODE  ${keysOf()[1]}:BACK`);
+  }
+
+  function drawTeams(L) {
+    drawTextC(L, 'CHOOSE TEAMS', 8, W, { scale: 2 });
+    const zoom = L.zoom;
+    L.zoomN = 0;
+    for (let side = 0; side < 2; side++) {
+      const x = side ? 168 : 8, y = 30, team = list[ts.idx[side]];
+      const locked = ts.locked[side];
+      panel(L, x, y, x + 143, y + 185, { border: locked ? U()[side] : W });
+      const cpu = ts.mode === 'cpu' && side === 1;
+      const lab = cpu ? 'CPU' : side ? 'P2' : 'P1';
+      if (ts.online && ts.online.role === (side ? 'guest' : 'host')) drawText(L, 'YOU', x + 118, y + 5, U()[side]);
+      const blinkLab = ts.focus === side && ts.mode !== 'local2' && !locked && (m.t % 30) >= 20;   // focused panel: label blinks
+      if (!blinkLab) drawText(L, lab, x + 6, y + 5, cpu ? G : U()[side]);
+      // kit figure: the real renderer zoomed ×3 (the scene renders it under the panel; hud pass zoom window)
+      const zx = x + 40, zy = y + 18;
+      fillRect(L, zx, zy, zx + 63, zy + 55, -1);   // transparent: the zoom window shows through
+      const b = side * 7;
+      zoom[b] = zx; zoom[b + 1] = zy; zoom[b + 2] = 64; zoom[b + 3] = 56;
+      const src = env.figureSrc?.(side);
+      zoom[b + 4] = src ? src[0] : zx; zoom[b + 5] = src ? src[1] : zy; zoom[b + 6] = 3;
+      L.zoomN = side + 1;
+      if (!team) continue;
+      drawTextC(L, team.code, y + 82, W, { scale: 2 }, x + 72);
+      drawTextC(L, team.name.toUpperCase().slice(0, 22), y + 100, G, undefined, x + 72);
+      drawTextC(L, ts.kit[side] === 'home' ? 'HOME' : 'AWAY', y + 114, W, undefined, x + 72);
+      const pips = Math.max(1, 6 - (team.tier || 3));
+      for (let k = 0; k < 5; k++) { const px = x + 72 - 22 + 9 * k; fillRect(L, px, y + 128, px + 5, y + 132, k < pips ? W : G); }
+      const n = list.length, i = ts.idx[side];
+      const strip = [list[(i - 1 + n) % n].code, team.code, list[(i + 1) % n].code];
+      drawText(L, '◀', x + 7, y + 150, G);
+      strip.forEach((c, k) => drawText(L, c, x + 25 + 34 * k, y + 150, k === 1 ? W : G));
+      drawText(L, '▶', x + 131, y + 150, G);
+      if (locked) drawTextC(L, 'READY', y + 170, U()[side], undefined, x + 72);
+      if (side === 1 && m.t - ts.clashT < 60) drawTextC(L, 'CHANGE KIT', y + 160, U()[0], undefined, x + 72);
+    }
+    drawText(L, 'VS', 148, 110, R, { scale: 2, outline: 3 });
+    hintLine(L, ts.online && ts.online.role !== 'host' ? 'HOST PICKS THE TEAMS' : ts.mode === 'local2' ? 'P1 ARROWS+SPACE  P2 WASD+F' : '◀▶ TEAM  ▲▼ KIT  FIRE:READY');
+  }
+
+  function drawOptions(L) {
+    drawTextC(L, 'OPTIONS', 16, W, { scale: 2 });
+    drawItems(L, items());
+    hintLine(L, `◀▶ CHANGE  ${keysOf()[1]}:BACK`);
+  }
+  function drawControls(L) {
+    drawTextC(L, 'CONTROLS', 16, W, { scale: 2 });
+    const rows = [['', 'P1', 'P2'], ['MOVE', 'ARROWS', 'WASD'], ['FIRE', 'SPACE/X', 'F'], ['B', 'Z', 'G'], ['PAUSE', 'ESC/P', 'ESC/P'],
+      ['', '', ''], ['TAP FIRE', 'PASS', ''], ['HOLD FIRE', 'SHOOT', ''], ['B', 'LOB/SWITCH', ''], ['PAD', 'A=FIRE B=B', 'START=PAUSE']];
+    rows.forEach((r, i) => { drawText(L, r[0], 40, 52 + 12 * i, G); drawText(L, r[1], 136, 52 + 12 * i, W); drawText(L, r[2], 220, 52 + 12 * i, W); });
+    drawItems(L, items());
+  }
+
+  function drawPause(L) {
+    panel(L, 80, 64, 239, 191);
+    const st = env.state?.();
+    drawTextC(L, env.pausedBy?.() || 'PAUSED', 72, W, { scale: 2 });
+    if (st && env.hud?.()) drawTextC(L, `${env.hud().scoreText(st)}  ${env.hud().minuteOf(st)}'`, 96, W);
+    if (confirmQuit) drawTextC(L, 'SURE? FIRE=YES B=NO', 134, W);
+    else drawItems(L, items());
+  }
+
+  /** Online: the other side quit or timed out (B3-fix-ui; before, the normal FULL TIME card showed). */
+  function drawLeft(L) {
+    panel(L, 40, 72, 279, 183);
+    drawTextC(L, m.leftWhy === 'host-left' ? 'HOST LEFT' : 'OPPONENT LEFT', 88, W, { scale: 2 });
+    const st = env.state?.(), h = env.hud?.();
+    if (st && h) drawTextC(L, h.scoreText(st), 116, G);
+    drawTextC(L, 'MATCH ABANDONED', 132, G);
+    drawItems(L, items());
+  }
+
+  function draw(L) {
+    switch (m.screen) {
+      case 'title': drawTitle(L); break;
+      case 'play':
+        L.dim = true;
+        drawTextC(L, 'PLAY', 24, W, { scale: 2 });
+        drawItems(L, items());
+        { const k = keysOf(); hintLine(L, `${k[0]}:OK  ${k[1]}:BACK`); }
+        break;
+      case 'options': L.dim = true; drawOptions(L); break;
+      case 'controls': L.dim = true; drawControls(L); break;
+      case 'create': L.dim = true; drawCreate(L); break;
+      case 'join': L.dim = true; drawJoin(L); break;
+      case 'teams': L.dim = true; drawTeams(L); break;
+      case 'pause': L.dim = true; drawPause(L); break;
+      case 'left': L.dim = true; drawLeft(L); break;
+      case 'half': {
+        L.dim = true;
+        const st = env.state?.(), h = env.hud?.();
+        if (st && h) h.drawCard(L, 'half', st, m.t);
+        break;
+      }
+      case 'full': {
+        L.dim = true;
+        const st = env.state?.(), h = env.hud?.();
+        if (st && h) h.drawCard(L, 'full', st, m.t);
+        m.sel = fullSel;
+        drawItems(L, items());
+        break;
+      }
+      default: break;
+    }
+  }
+
+  Object.assign(m, {
+    go, back, handle, tick, draw, items,
+    /** Pre-fill the join screen from a #join=CODE link and join at once. */
+    joinFromLink(code) { go('play'); go('join'); room.entry = codeSymbols(code).slice(0, CODE_LEN); if (room.entry.length === CODE_LEN) joinRoom(); },
+    openTeams,
+    closeRoom,
+    room, ts,
+    resetFull() { fullSel = 0; m.sel = 0; },
+  });
+  return m;
+}

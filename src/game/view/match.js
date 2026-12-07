@@ -1,0 +1,343 @@
+// view/match.js — MatchState → RenderView for the real match (B3/match-view).
+//
+// Builds, every render frame, the parts of the RenderView (SYNTHESIS §4.3)
+// that come from the match: the 22 animated figures (view.characters), the
+// ball (view.ball, via view/ball.js) and the held-ball override. Goals and
+// flags are static RenderView fields set by the scene.
+//
+//   const mv = createMatchView({ T, palette: renderer.palette, lib, setup });
+//   scene.setViewHook((view, state, prev, alpha, frameDt) => mv.update(view, state, prev, alpha));
+//   mv.draws[i]       CharacterDraw of player i (rootPx = snapped ground point; HUD markers anchor on it)
+//   mv.animators[i]   its animator (QA: .action, .actionTime)
+//   mv.kits           ['home'|'away', …] after the kit-clash check
+//   mv.stats          { actions: {clip: count}, resets }
+//
+// Per player there is one CharacterDraw (game/view/characters.js) and one
+// animator (engine/anim/animator.js). The animator is driven ONLY by the
+// state the view is given (the local sim, or the net guest's interpolated
+// view), never by sim events, so it works the same for host, guest and
+// replays. Each frame:
+//   1. position  prev → cur lerp by the loop alpha (no lerp across a
+//                teleport, e.g. a restart re-spot: the animator resets),
+//                snapped to the world-px grid so planted feet stay on a pixel;
+//   2. speed     from the per-tick displacement (the guest view does not
+//                carry other players' velocities);
+//   3. act edges sim act changes (or an act restarted: actT went back) start
+//                animator clips, see onAct();
+//   4. animate   animator.update with the drawn (quantized + hysteresis)
+//                facing, the ball for the kick-foot / keeper-hand IK and head
+//                look-at, then cv.pose() writes the draw.
+// Animation time is SIM time (tick + alpha), not wall time: capture tools
+// that step the sim and render with frameDt 0 still see the clips advance,
+// and a paused game freezes the figures.
+//
+// Act → animation (tuning: data/tuning/anim.json matchView):
+//   idle/run/dribble   locomotion blend by speed, head looks at the ball
+//   windup (human)     'shot' held at its windup key (animator hold)
+//   kick               windup → release(): contact releaseIn_s later (≈ the kick tick);
+//                      otherwise 'shot' or 'pass' (by the launched ball) started AT the
+//                      contact key on the kick tick (follow-through); from a throw-in →
+//                      release the throw; from a keeper hold → 'gk_throw' (or 'shot' for a punt)
+//   slide              'slide' (includes the ground + get-up keys: covers the 'down' after it)
+//   down               'fall' fitted to the down duration (fouls, diving headers);
+//                      after a slide or a dive the running clip keeps going
+//   header             'header' (headContact ≈ the jump apex), rate headerRate
+//   dive               'dive' / 'dive_R' by the side of the dive vs the facing, fitted to
+//                      diveTime + diveGround
+//   catch / hold       'gk_catch' held on its last key; the ball is drawn in the hands
+//   throwin            'throwin' held at its windup key, ball above the head
+//   celebrate          pickCelebration(seed): 'celeb_run' (loop) or 'celeb_kneeslide'
+//
+// Presentation only: never writes the MatchState. Allocation-free per frame
+// after creation (reused input objects, draws and arrays).
+
+import { createCharacterView } from './characters.js';
+import { createBallView } from './ball.js';
+import { createAnimator, pickCelebration } from '../../engine/anim/animator.js';
+import { hexToRgb, deltaE } from '../../engine/math/oklab.js';
+import { SX, SY } from '../pitch.js';
+
+/**
+ * Kit clash threshold (OKLab shirt dE). B3-fix-render raised it from 0.12:
+ * NED-DEN (0.140, same white shorts) and SCO-FRA (0.177) read as one team at
+ * 1x; with 0.20 all 552 ordered pairs resolve to shirts >= 0.20 apart.
+ */
+export const KIT_CLASH_DE = 0.20;
+
+/** objId of player i in the G-buffer (40..61; props use 240+). */
+export const PLAYER_OBJ_BASE = 40;
+
+const LOCO_ACTS = { idle: 1, run: 1, dribble: 1, windup: 0 };
+
+/**
+ * Kit choice with a clash check (DESIGN.md §4, teams.js pickKits): start from
+ * the preferred kits (setup.kits) and, if the two shirts are closer than
+ * minDE in OKLab, try the other combinations (away team in its away kit
+ * first) and keep the one with the largest shirt distance. Shorts break ties.
+ * Returns { kits: [k0, k1], deltaE }.
+ */
+export function resolveKits(teamA, teamB, preferred = ['home', 'home'], minDE = KIT_CLASH_DE) {
+  const col = (t, k, part) => {
+    const kit = t?.kits?.[k];
+    if (!kit) return null;
+    const v = kit.q12?.[part] ?? kit[part] ?? kit.q12?.shirt ?? kit.shirt;
+    return v ? hexToRgb(v) : null;
+  };
+  const score = (ka, kb) => {
+    const a = col(teamA, ka, 'shirt'), b = col(teamB, kb, 'shirt');
+    if (!a || !b) return null;
+    const sa = col(teamA, ka, 'shorts'), sb = col(teamB, kb, 'shorts');
+    return { s: deltaE(a, b), t: sa && sb ? deltaE(sa, sb) : 0 };
+  };
+  const first = score(preferred[0], preferred[1]);
+  if (!first) return { kits: preferred.slice(), deltaE: 0 };
+  if (first.s >= minDE) return { kits: preferred.slice(), deltaE: first.s };
+  let best = { kits: preferred.slice(), deltaE: first.s, t: first.t };
+  for (const [ka, kb] of [[preferred[0], 'away'], ['away', preferred[1]], ['away', 'away'], ['home', 'home']]) {
+    const sc = score(ka, kb);
+    if (!sc) continue;
+    // the first combination that clears minDE wins (keeps the home team at home);
+    // otherwise the largest shirt distance (shorts as tie-break)
+    if (sc.s >= minDE && best.deltaE < minDE) { best = { kits: [ka, kb], deltaE: sc.s, t: sc.t }; break; }
+    if (sc.s > best.deltaE + 1e-9 || (Math.abs(sc.s - best.deltaE) < 1e-9 && sc.t > best.t)) best = { kits: [ka, kb], deltaE: sc.s, t: sc.t };
+  }
+  return { kits: best.kits, deltaE: best.deltaE };
+}
+
+/**
+ * @param {object} o
+ * @param {object} o.T        tuning (T.anim.matchView, T.gameplay, T.render)
+ * @param {object} o.palette  renderer.palette (per-match ramps are registered here)
+ * @param {object} o.lib      clip library (engine/anim/clip.js loadClipLibrary)
+ * @param {object} o.setup    teams.matchSetup() result ({ teams, kits, seed })
+ * @param {object} [o.cv]     an existing character view (default: a new one on the palette)
+ */
+export function createMatchView({ T, palette, lib, setup, cv = null }) {
+  cv = cv || createCharacterView({ T, palette });
+  const MV = (T.anim && T.anim.matchView) || {};
+  const G = T.gameplay || {};
+  const simDt = 1 / ((G.sim && G.sim.hz) || 60);
+  const shotSpeed = MV.shotSpeed_mps ?? 17, shotVz = MV.shotVz_mps ?? 4;
+  const releaseIn = MV.releaseIn_s ?? 0.034, headerRate = MV.headerRate ?? 1.6;
+  const rateLo = (MV.rateClamp || [0.6, 2.5])[0], rateHi = (MV.rateClamp || [0.6, 2.5])[1];
+  const teleport = MV.teleport_m ?? 3, maxDt = MV.maxAnimDt_s ?? 0.1;
+  const lookAtBall = MV.lookAtBall ?? true, holdWalk = MV.holdWalk_mps ?? 0.8;
+  const Kp = G.keeper || {}, Tk = G.tackle || {};
+  const diveTotal = (Kp.diveTime_s ?? 0.5) + (Kp.diveGround_s ?? 0.6);
+  const slideTotal = (Tk.slideDuration_s ?? 0.5) + (Tk.downTime_s ?? 0.45);
+  const clipDur = (n) => { const c = lib.get(n); return c ? c.duration_s : 1; };
+  const clampRate = (r) => (r < rateLo ? rateLo : r > rateHi ? rateHi : r);
+
+  // ---- kits (clash check) and per-team ramps
+  const teams = setup.teams;
+  const kr = resolveKits(teams[0], teams[1], setup.kits || ['home', 'home'], MV.kitClashDE ?? KIT_CLASH_DE);
+  const kits = kr.kits;
+  const kitR = [0, 1].map((t) => {
+    const team = teams[t] || {};
+    const kit = team.kits?.[kits[t]] || team.kits?.home || { shirt: t ? '#2050F0' : '#F04020' };
+    const tag = `${team.code || 'T' + t}:${kits[t]}`;
+    return { out: cv.kitRamps(kit, tag), gk: cv.keeperRamps(team, team.code || 'T' + t) };
+  });
+  // skins/hair after the kits: the palette is capped (48); fall back to the ref ramps when full
+  const skin1 = cv.skinRamp(1), black = cv.hairRamp('black');
+  const tryRamp = (fn, arg, fb) => { try { return fn(arg); } catch { return fb; } };
+
+  // ---- per-player records
+  const N = 22;
+  const draws = [], animators = [], P = [];
+  for (let i = 0; i < N; i++) {
+    const t = i < 11 ? 0 : 1, team = teams[t] || {};
+    const keeper = i % 11 === 0;
+    const d = cv.createDraw(i);
+    d.objId = PLAYER_OBJ_BASE + i;
+    d.kind = keeper ? 'keeper' : 'outfield';
+    P.push({
+      team: t, keeper, num: 0, look: null,
+      lastAct: '', lastActT: 0, lastTick: -1, animT: -1,
+      speed: 0, x: 0, y: 0, init: false, wasDive: false, wasSlide: false,
+    });
+    draws.push(d);
+    animators.push(createAnimator({ lib, T }));
+  }
+  /** Apply look + ramps of the teams.json player with shirt number `num` (or the slot). */
+  function applyLook(i, num) {
+    const r = P[i], d = draws[i], team = teams[r.team] || {};
+    const list = team.players || [];
+    let pl = null;
+    for (let k = 0; k < list.length; k++) if (list[k].num === num) { pl = list[k]; break; }
+    const look = (pl && pl.look) || {};
+    const skin = tryRamp(cv.skinRamp, look.skin ?? 1, skin1);
+    const hc = look.hairColor;
+    const hair = hc && hc !== 'none' ? tryRamp(cv.hairRamp, hc, black) : black;
+    const k = r.keeper ? kitR[r.team].gk : kitR[r.team].out;
+    const R = d.ramps;
+    R.shirt = k.shirt; R.shirt2 = k.shirt2; R.shorts = k.shorts; R.socks = k.socks; R.boots = k.boots;
+    R.skin = skin; R.hair = hair; R.glove = r.keeper ? (k.glove ?? skin) : skin;
+    d.pattern = k.pattern || 'plain';
+    d.look.hairStyle = hc === 'none' ? 'bald' : (look.hairStyle || 'short');
+    d.look.height = look.height ?? 1;
+    r.num = num; r.look = look;
+  }
+
+  const ballView = createBallView(T);
+  // reused animator inputs
+  const BALL = { x: 0, y: 0, z: 0 };
+  const LOOK = [0, 0, 0.5];
+  // Allocation notes (D-ORC-5): dt travels in INP.dt (a Double field) instead of as an
+  // argument; POSE.face / INP.face start as null (tagged fields) so the facing, a shared
+  // heap number from resolveFaceOf's step table, is stored and re-read by reference.
+  const INP = { dt: 0.5, speed: 0.5, face: null, x: 0.5, y: 0.5, ball: BALL, lookAt: null, hold: false, heightClass: 1 };
+  const HELD = [0, 0, 0];
+  const POSE = { x: 0.5, y: 0.5, face: null, faceResolved: true, pose: null };
+  const stats = { actions: {}, resets: 0, frames: 0 };
+  const count = (name) => { stats.actions[name] = (stats.actions[name] || 0) + 1; };
+
+  /** Start a clip and count it (QA). */
+  function play(an, name, opts) { if (an.play(name, opts)) count(name); }
+
+  /**
+   * An act edge for player i (act changed, or restarted): start / release / stop clips.
+   * `from` is the previous act seen by the view (may skip short acts at low fps).
+   */
+  function onAct(i, p, from, ball) {
+    const an = animators[i], r = P[i], cur = an.action;
+    switch (p.act) {
+      case 'windup':
+        play(an, 'shot', {});                         // held at the windup key while act === 'windup'
+        break;
+      case 'kick': {
+        if (cur === 'shot' && from === 'windup') { an.release(releaseIn); break; }
+        if (from === 'throwin' && cur === 'throwin') { an.release(releaseIn); break; }
+        const bs = Math.sqrt(ball.vx * ball.vx + ball.vy * ball.vy);
+        if (from === 'hold' || from === 'catch') {
+          if (ball.vz > shotVz && bs > 12) play(an, 'shot', { contactIn_s: 0 });               // punt
+          else { const g = lib.get('gk_throw'); play(an, 'gk_throw', { at: g ? g.events.windup / g.fps : 0, contactIn_s: releaseIn }); }
+          break;
+        }
+        play(an, bs > shotSpeed || ball.vz > shotVz ? 'shot' : 'pass', { contactIn_s: 0 });
+        break;
+      }
+      case 'slide':
+        play(an, 'slide', { rate: clampRate(clipDur('slide') / slideTotal) });
+        r.wasSlide = true;
+        break;
+      case 'down':
+        if ((cur === 'slide' && r.wasSlide) || ((cur === 'dive' || cur === 'dive_R') && r.wasDive)) break;   // keeps going
+        play(an, 'fall', { rate: clampRate(clipDur('fall') / Math.max(0.3, p.actDir + 0.25)) });
+        break;
+      case 'header':
+        // the sim heads / volleys the ball on (or right after) the header start tick:
+        // land the headContact key now, the descent plays over the rest of the jump
+        play(an, 'header', { contactIn_s: 0, rate: headerRate });
+        break;
+      case 'dive': {
+        // left of the facing (kicker's-left normal (sin f, −cos f)) → 'dive' (to HIS left), else the mirror
+        const side = Math.sin(p.face - p.actDir);   // lint-allow: presentation (view only, never feeds the sim)
+        play(an, side >= 0 ? 'dive' : 'dive_R', { rate: clampRate(clipDur('dive') / diveTotal) });
+        r.wasDive = true;
+        break;
+      }
+      case 'catch':
+        if (cur !== 'gk_catch') play(an, 'gk_catch', { contactIn_s: 0, holdEnd: true });
+        break;
+      case 'hold':
+        if (cur !== 'gk_catch') play(an, 'gk_catch', { at: clipDur('gk_catch'), holdEnd: true });
+        break;
+      case 'throwin':
+        play(an, 'throwin', {});                      // held at its windup key (ball over the head)
+        break;
+      case 'celebrate': {
+        const c = pickCelebration(((setup.seed >>> 0) ^ Math.imul(p.num + 1, 0x9e3779b1) ^ r.lastTick) >>> 0);
+        play(an, c, c === 'celeb_kneeslide' ? { holdEnd: true } : {});
+        break;
+      }
+      default:
+        // back to locomotion: stop held / looping clips; one-shots that are
+        // still running finish on their own (fall get-up, kick follow-through)
+        if (cur === 'gk_catch' || cur === 'throwin' || cur === 'celeb_run' || cur === 'celeb_kneeslide' || cur === 'gk_throw'
+          || (cur === 'shot' && from === 'windup')) an.stop();
+        r.wasDive = false; r.wasSlide = false;
+        break;
+    }
+    if (p.act !== 'down') { if (p.act !== 'dive') r.wasDive = false; if (p.act !== 'slide') r.wasSlide = false; }
+  }
+
+  /**
+   * Fill view.characters and view.ball from the state (cur) and the previous
+   * tick (prev), interpolated by alpha. Returns view.
+   */
+  function update(view, state, prev, alpha = 1) {
+    stats.frames++;
+    const a = alpha < 0 ? 0 : alpha > 1 ? 1 : alpha;
+    const b = state.ball, pb = prev ? prev.ball : b;
+    // ball: rolling view + interpolated centre for IK / look-at
+    const vb = ballView.update(b, 0, a, pb);
+    BALL.x = vb.x; BALL.y = vb.y; BALL.z = vb.z;
+    LOOK[0] = vb.x; LOOK[1] = vb.y; LOOK[2] = vb.z + 0.11;
+    const now = (state.tick + a) * simDt;
+    if (!view.characters) view.characters = [];
+    // view.characters is rewritten by index: `length = 0` would drop V8's backing
+    // store and the 22 pushes would re-grow it every frame (~260 B/frame)
+    const list = view.characters;
+    let n = 0;
+    let heldBy = -1;
+
+    for (let i = 0; i < N; i++) {
+      const p = state.players[i], o = prev ? prev.players[i] : p, r = P[i], an = animators[i], d = draws[i];
+      if (p.sentOff) { r.init = false; continue; }
+      if (r.num !== p.num) applyLook(i, p.num);
+      // 1. position (no lerp across a teleport)
+      const dx = p.x - o.x, dy = p.y - o.y, jump = dx * dx + dy * dy > teleport * teleport;
+      const x = jump ? p.x : o.x + dx * a, y = jump ? p.y : o.y + dy * a;
+      const sx = Math.round(SX * x) / SX, sy = Math.round(SY * y) / SY;
+      // 2. speed from the tick displacement (smoothed lightly)
+      if (state.tick !== r.lastTick) {
+        const v = jump ? 0 : Math.sqrt(dx * dx + dy * dy) / simDt;
+        r.speed = r.init ? r.speed + (v - r.speed) * 0.6 : v;
+      }
+      let dt = r.init ? now - r.animT : 0;
+      if (dt < 0 || jump) dt = 0;
+      if (dt > maxDt) dt = maxDt;
+      r.animT = now;
+      if (!r.init || jump) {
+        if (r.init) stats.resets++;
+        an.reset(); r.lastAct = ''; r.init = true;
+      }
+      // 3. act edges
+      // (the edge happened on this tick: a clip started now must not advance this frame,
+      // so a contact key started with contactIn 0 is drawn exactly on the kick tick)
+      if (p.act !== r.lastAct || p.actT + 1e-9 < r.lastActT) { onAct(i, p, r.lastAct, b); dt = 0; }
+      r.lastAct = p.act; r.lastActT = p.actT; r.lastTick = state.tick;
+      // keeper walking with the ball in his hands: locomotion (the ball stays at the chest)
+      const cur = an.action;
+      if (cur === 'gk_catch' && p.act === 'hold' && r.speed > holdWalk) an.stop();
+      else if (p.act === 'hold' && !cur && r.speed <= holdWalk * 0.5) play(an, 'gk_catch', { at: clipDur('gk_catch'), holdEnd: true });
+      // 4. animate + pose
+      const f = cv.resolveFaceOf(d, p, true);
+      INP.speed = r.speed; INP.face = f; INP.x = sx; INP.y = sy;
+      INP.hold = p.act === 'windup' || p.act === 'throwin';
+      INP.heightClass = d.look.height;
+      INP.lookAt = lookAtBall && LOCO_ACTS[p.act] === 1 ? LOOK : null;
+      INP.dt = dt;
+      an.update(undefined, INP);
+      POSE.x = sx; POSE.y = sy; POSE.face = f; POSE.pose = an.pose;
+      cv.pose(d, POSE);
+      list[n++] = d;
+      if (b.owner === i && (p.act === 'hold' || p.act === 'catch' || p.act === 'throwin')) heldBy = i;
+    }
+    if (list.length !== n) list.length = n;
+    // held ball: between the drawn hands (throw-in, keeper catch/hold)
+    if (heldBy >= 0 && animators[heldBy].heldBall(HELD)) {
+      const d = draws[heldBy];
+      vb.x = d.rootPx[0] / SX + HELD[0]; vb.y = d.rootPx[1] / SY + HELD[1]; vb.z = HELD[2];
+    }
+    view.ball = vb;
+    return view;
+  }
+
+  /** Drop all animation state (e.g. after a replay seek). */
+  function reset() { for (let i = 0; i < N; i++) { P[i].init = false; P[i].num = -1; } ballView.reset(); }
+  for (let i = 0; i < N; i++) P[i].num = -1;
+
+  return { update, reset, draws, animators, kits, kitDeltaE: kr.deltaE, cv, ballView, stats, players: P };
+}

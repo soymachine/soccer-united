@@ -2,6 +2,7 @@
 // facings.mjs — style-critic sweep of the character silhouettes (B2 style critic).
 //
 //   node tools/qa/facings.mjs [--round B2] [--clips idle,run] [--classes 0,1,2] [--gpu]
+//        [--shape '<json>'] [--pivot <m>]   (B3: live characters-pass shape / depth-pivot overrides)
 //
 // Uses the chars scene QA call `scene.figure({ face, continuous, clip, key, heightClass })`
 // (src/scenes/chars.js) to render ONE figure per (clip, key, facing step 0..7,
@@ -26,8 +27,11 @@ const browser = await launchBrowser({ gpu: !!a.gpu });
 try {
   const { page, ok, error } = await openScene(browser, srv.url, { scene: 'chars', spin: '0' });
   if (!ok) throw new Error(`chars scene: ${error}`);
-  const res = await page.evaluate(({ clips, classes }) => {
+  const res = await page.evaluate(({ clips, classes, shape, pivot }) => {
     const sc = (window.__SU || window.__su).scene, D = Math.PI / 180;
+    const cp = (window.__SU || window.__su).renderer.getPass('characters');
+    if (shape) cp.setShape(shape);
+    if (pivot != null) cp.setDepthPivot(pivot);
     const rows = [];
     // yawStep 0 = facing screen-right (+x), 2 = toward the viewer; face angle = step·45°.
     for (const clip of clips) {
@@ -44,7 +48,8 @@ try {
       flick.push(masks.size);
     }
     return { rows, flick };
-  }, { clips, classes });
+  }, { clips, classes, shape: a.shape ? JSON.parse(a.shape) : null,
+    pivot: a.pivot === undefined ? null : +a.pivot });
   await page.close();
   fs.writeFileSync(path.join(out, 'facings.json'), JSON.stringify(res, null, 1));
   const NAMES = ['E', 'SE', 'S', 'SW', 'W', 'NW', 'N', 'NE'];

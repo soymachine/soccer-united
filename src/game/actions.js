@@ -15,12 +15,12 @@
 import { kickBall } from '../engine/physics/ball.js';
 import { rand } from '../engine/math/prng.js';
 import { BALL_FLAGS, AT_NEVER } from './state.js';
-import { CX, GOAL, defendedEnd, attackedEnd, inPenaltyBox, penaltySpot } from './pitch.js';
+import { CX, GOAL, LENGTH, WIDTH, defendedEnd, attackedEnd, inPenaltyBox, objInPenaltyBox, penaltySpot } from './pitch.js';
 import { emit } from './events.js';
 import { levelOf } from './ai/util.js';
 import {
   REQ, cos, sin, atan2, wrapAngle, DEG, sqrt, abs, clamp, lerp, lerp2, dist, distToSeg, isScripted, isBusy,
-  attackGoalY, attackAngle, isGK, setControl, planSpeed,
+  attackGoalY, attackAngle, isGK, setControl, planSpeed, sincosAt,
 } from './common.js';
 
 const HELD = BALL_FLAGS.HELD;
@@ -28,6 +28,7 @@ const TAN12 = 0.21255656167002213;          // tan(12°), shot goal-assist cone
 const KICK_ACT_S = 0.25;                     // 'kick' act duration (follow-through)
 const KICKER_IGNORE_S = 0.25;                // the kicker cannot touch the ball again for this long
 const _ps = new Float64Array(4);             // scratch (penalty spot, open-goal target)
+const _sc = new Float64Array(2);             // sincosAt register (per-tick paths: no boxed doubles)
 
 // ---------------------------------------------------------------------------
 // Kicks
@@ -325,7 +326,14 @@ export function startHeader(ctx, state, i, ang) {
 /** Advance every scripted act and act timer by one tick. */
 export function stepActs(ctx, state) {
   const dt = ctx.dt, G = ctx.T.gameplay, Tk = G.tackle, H = G.header, Kp = G.keeper;
-  for (let i = 0; i < state.players.length; i++) {
+  // Acts that can play the ball (slide, header) resolve in player order and
+  // the first contact of the tick wins (ctx.actBall). The team that goes first
+  // alternates every tick, so neither side wins contested 50/50s by index
+  // (B3/sim-alloc-balance: a fixed 0..21 order let the later team overwrite
+  // the earlier contact, worth ~+20 % goals to team 1; D-B3-SAB-2).
+  const n = state.players.length, rot = state.tick & 1 ? n >> 1 : 0;
+  for (let k = 0; k < n; k++) {
+    const i = k + rot < n ? k + rot : k + rot - n;
     const p = state.players[i];
     if (p.sentOff) continue;
     p.actT += dt;
@@ -376,7 +384,7 @@ function slideContacts(ctx, state, i) {
   const Tk = ctx.T.gameplay.tackle, p = state.players[i], b = state.ball, aux = state.aux, bit = 1 << i;
   const dx = cos(p.actDir), dy = sin(p.actDir);
   const ex = p.x + dx * Tk.hitboxLength_m, ey = p.y + dy * Tk.hitboxLength_m;
-  const ballOk = !(aux.slideBall & bit) && !(b.flags & HELD) && b.z < 0.5;
+  const ballOk = !(aux.slideBall & bit) && !(ctx.actBall >= 0) && !(b.flags & HELD) && b.z < 0.5;
   const ballD = ballOk ? distToSeg(b.x, b.y, p.x, p.y, ex, ey) : 1e9;
   if (ballD < Tk.hitboxRadius_m + ctx.BP.r) { if (slideWinBall(ctx, state, i)) return; }
   if (aux.slideBody & bit) return;
@@ -427,6 +435,7 @@ function slideWinBall(ctx, state, i) {
   aux.slideBall |= bit;
   const victim = b.owner;
   if (b.owner >= 0 && state.players[b.owner].team === p.team && b.owner !== i) return false;  // never tackle a team-mate
+  ctx.actBall = i;
   const K = ctx.T.gameplay.kicks.tackleKnock;
   let steer = p.actDir;
   if (p.ctrl >= 0 && ctx.stickMag[p.ctrl] > 0) steer = ctx.stickAng[p.ctrl];
@@ -447,10 +456,10 @@ function slideWinBall(ctx, state, i) {
 /** Header / volley contact during a 'header' act (one contact per act). */
 function headerContact(ctx, state, i, diving) {
   const G = ctx.T.gameplay, p = state.players[i], b = state.ball, aux = state.aux, bit = 1 << i;
-  if ((aux.actHit & bit) || b.owner >= 0 || (b.flags & HELD)) return;
+  if ((aux.actHit & bit) || ctx.actBall >= 0 || b.owner >= 0 || (b.flags & HELD)) return;
   const reach = diving ? 1.1 : 0.9;
   if (dist(p.x, p.y, b.x, b.y) > reach || b.z > G.header.headZ_m[1] + G.header.jumpBoost_m - ctx.BP.r) return;
-  aux.actHit |= bit;
+  aux.actHit |= bit; ctx.actBall = i;
   const aim = assistedAim(ctx, state, i, p.actDir);
   if (b.z < G.controls.volleyMaxZ_m - ctx.BP.r && !diving) {
     const S = G.kicks.shot, V = G.kicks.volley;
@@ -464,6 +473,26 @@ function headerContact(ctx, state, i, diving) {
     kickAlong(ctx, state, i, aim, lerp2(Hk.v_mps, rand(state)), vz, 'header', 0.6);
   }
   p.act = 'header';                                // keep the header act running (kick() set 'kick')
+  aerialFoul(ctx, state, i);
+}
+
+/**
+ * Aerial challenge in the box (B3/sim-alloc-balance): a defender who wins a
+ * header inside his own box through an attacker also jumping for it (within
+ * 1.2 m, in a header act) climbs on him with tackle.aerialFoulP → penalty.
+ */
+function aerialFoul(ctx, state, i) {
+  const p = state.players[i], P = ctx.T.gameplay.tackle.aerialFoulP ?? 0;
+  if (P <= 0 || !objInPenaltyBox(p, defendedEnd(p.team, state.half))) return;
+  for (let j = (1 - p.team) * 11 + 1; j < (1 - p.team) * 11 + 11; j++) {
+    const q = state.players[j], dx = q.x - p.x, dy = q.y - p.y;
+    if (q.sentOff || q.act !== 'header' || dx * dx + dy * dy > 1.44) continue;
+    if (rand(state) < P) {
+      ctx.foulBy = i; ctx.foulOn = j; ctx.foulX = q.x; ctx.foulY = q.y; ctx.foulSev = 0.2 * rand(state);
+      knockDown(q, ctx.T.gameplay.player.fallAfterFoul_s);
+    }
+    return;
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -495,12 +524,16 @@ export function keeperSaves(ctx, state) {
     if (aux.kickId === i && aux.kickT < 0.4) continue;
     if (aux.noOwnId === i && aux.noOwnT > 0) continue;
     const end = defendedEnd(t, state.half);
-    if (!inPenaltyBox(p.x, p.y, end)) continue;
+    if (!objInPenaltyBox(p, end)) continue;
     const diving = p.act === 'dive';
     const R = (K.bodyReach_m + (diving ? 0.2 : 0)) * (K.reachAttrBase + K.reachAttrPerPoint * p.attr.keeping);
     const zMax = diving ? 1.9 : K.jumpCatchZ_m - 0.6;
     if (b.z > zMax) continue;
-    const off = distToSeg(p.x, p.y, b.x, b.y, b.x + b.vx * dt, b.y + b.vy * dt);
+    // = distToSeg(p, ball → ball + v·dt), inline (per-tick path: no boxed double arguments)
+    const ex = (b.x + b.vx * dt) - b.x, ey = (b.y + b.vy * dt) - b.y, l2 = ex * ex + ey * ey;   // (not v·dt: same bits as before)
+    let u = l2 > 1e-12 ? ((p.x - b.x) * ex + (p.y - b.y) * ey) / l2 : 0;
+    u = u < 0 ? 0 : u > 1 ? 1 : u;
+    const fx = b.x + ex * u - p.x, fy = b.y + ey * u - p.y, off = sqrt(fx * fx + fy * fy);
     if (off > R) continue;
     const v = sqrt(b.vx * b.vx + b.vy * b.vy + b.vz * b.vz);
     const shot = aux.shot === 2 - t;                 // a shot by the other team
@@ -517,12 +550,16 @@ export function keeperSaves(ctx, state) {
       catchBall(ctx, state, i);
       if (shot || v >= 6) emit(ctx.events, state.tick, 'save', 'gk', i, 'team', t, 'catch', 1);
     } else {
-      // parry: 0.5·v, 30–70° away from the goal line, to the side the ball was going
-      const into = end === 1 ? -1 : 1;
-      const side = b.vx > 0 ? 1 : b.vx < 0 ? -1 : (rand(state) < 0.5 ? -1 : 1);
-      const ang = lerp2(K.parryAngle_deg, rand(state)) * DEG;          // from the goal line
-      const s = K.parrySpeedMul * sqrt(b.vx * b.vx + b.vy * b.vy);
-      b.vx = side * cos(ang) * s; b.vy = into * sin(ang) * s; b.vz = 1.5 + 1.5 * rand(state);
+      // parry, to the side the ball was going: tipped round the post for a corner
+      // (parryOutChance, B3/sim-alloc-balance), else 0.5·v back into play 30–70° from the goal line
+      if (rand(state) < (K.parryOutChance ?? 0)) deflectBehind(state, end, K.parryOut, sqrt(b.vx * b.vx + b.vy * b.vy));
+      else {
+        const into = end === 1 ? -1 : 1;
+        const side = b.vx > 0 ? 1 : b.vx < 0 ? -1 : (rand(state) < 0.5 ? -1 : 1);
+        const ang = lerp2(K.parryAngle_deg, rand(state)) * DEG;          // from the goal line
+        const s = K.parrySpeedMul * sqrt(b.vx * b.vx + b.vy * b.vy);
+        b.vx = side * cos(ang) * s; b.vy = into * sin(ang) * s; b.vz = 1.5 + 1.5 * rand(state);
+      }
       b.spin = 0; b.at.t = AT_NEVER;
       b.lastTouch = i; b.lastTeam = t;
       aux.kickId = i; aux.kickT = 0; aux.noOwnId = i; aux.noOwnT = 0.5; aux.shot = 0; aux.noDirect = 0;
@@ -530,6 +567,26 @@ export function keeperSaves(ctx, state) {
     }
     return;
   }
+}
+
+/**
+ * Send the ball out of play over goal line `end`, wide of the post on the side
+ * it was already travelling (a parry tipped round the post, a shot deflected
+ * off a defender) at D.speedMul × speed (m/s, the incoming ball): D = { angle_deg: [min, max] from the goal line, speedMul,
+ * vz_mps: [min, max] }. The angle is kept between 1.15 × the angle that
+ * reaches the touchline first (else it is a throw-in) and 0.8 × the angle
+ * that hits the post + 1 m; the loft takes it over heads, so it ends as a corner.
+ */
+export function deflectBehind(state, end, D, speed) {
+  const b = state.ball;
+  const side = b.vx > 0 ? 1 : b.vx < 0 ? -1 : (rand(state) < 0.5 ? -1 : 1);
+  let ang = lerp2(D.angle_deg, rand(state)) * DEG;
+  const h = end === 1 ? LENGTH - b.y : b.y, L = side * (CX + side * (GOAL.halfWidth + 1) - b.x);
+  if (L > 0 && h > 0) { const lim = 0.8 * atan2(h, L); if (ang > lim) ang = lim; }
+  if (h > 0) { const lo = 1.15 * atan2(h, side > 0 ? WIDTH - b.x : b.x); if (ang < lo) ang = lo; }
+  const s = D.speedMul * speed;
+  b.vx = side * cos(ang) * s; b.vy = (end === 1 ? 1 : -1) * sin(ang) * s;
+  b.vz = lerp2(D.vz_mps, rand(state));
 }
 
 /** Keeper i takes the ball in his hands (HELD). A human on his team takes control of him. */
@@ -558,9 +615,12 @@ export function dribble(ctx, state) {
   if (b.owner < 0 || (b.flags & HELD)) return;
   const D = ctx.T.gameplay.dribble, p = state.players[b.owner];
   if (isScripted(p.act)) return;
-  const s = sqrt(p.vx * p.vx + p.vy * p.vy), top = planSpeed(ctx.T, p);
-  const lead = D.leadStill_m + (D.leadTop_m - D.leadStill_m) * clamp(s / top, 0, 1);
-  const tx = p.x + cos(p.face) * lead, ty = p.y + sin(p.face) * lead;
+  // planSpeed, clamp and sin/cos written inline / through _sc: no double crosses a call (per-tick path)
+  const pl = ctx.T.gameplay.player, top = pl.topSpeed_mps * (pl.speedAttrBase + pl.speedAttrPerPoint * p.attr.speed);
+  const s = sqrt(p.vx * p.vx + p.vy * p.vy), f = s / top;
+  const lead = D.leadStill_m + (D.leadTop_m - D.leadStill_m) * (f < 0 ? 0 : f > 1 ? 1 : f);
+  _sc[0] = p.face; sincosAt(_sc, 0);
+  const tx = p.x + _sc[1] * lead, ty = p.y + _sc[0] * lead;
   b.vx = p.vx + (tx - b.x) * D.stiffness_hz;
   b.vy = p.vy + (ty - b.y) * D.stiffness_hz;
   if (b.z < 0.05) { b.z = 0; b.vz = 0; }
@@ -571,9 +631,11 @@ export function dribble(ctx, state) {
 export function loseOnReverse(ctx, state, i) {
   const D = ctx.T.gameplay.dribble, p = state.players[i], b = state.ball, dvx = ctx.ivx[i], dvy = ctx.ivy[i];
   const s = sqrt(p.vx * p.vx + p.vy * p.vy), ds = sqrt(dvx * dvx + dvy * dvy);
-  if (ds < 1e-6 || s < D.loseSpeedFrac * planSpeed(ctx.T, p) * ctx.T.gameplay.player.withBallMul) return;
+  const pl = ctx.T.gameplay.player, top = pl.topSpeed_mps * (pl.speedAttrBase + pl.speedAttrPerPoint * p.attr.speed);
+  if (ds < 1e-6 || s < D.loseSpeedFrac * top * pl.withBallMul) return;
   const c = (p.vx * dvx + p.vy * dvy) / (s * ds);
-  if (c > cos(D.loseReverse_deg * DEG)) return;
+  _sc[0] = D.loseReverse_deg * DEG; sincosAt(_sc, 0);
+  if (c > _sc[1]) return;
   b.owner = -1;
   b.vx = p.vx * (1 + D.loseImpulseMul); b.vy = p.vy * (1 + D.loseImpulseMul);
   state.aux.noOwnId = i; state.aux.noOwnT = D.noOwnAfterLose_s;
@@ -587,18 +649,20 @@ export function loseOnReverse(ctx, state, i) {
  * box gathers balls up to head height; auto-steal every 0.1 s.
  */
 export function possession(ctx, state) {
-  const G = ctx.T.gameplay, D = G.dribble, Tk = G.tackle, b = state.ball, aux = state.aux, dt = ctx.dt;
+  const G = ctx.T.gameplay, D = G.dribble, b = state.ball, aux = state.aux, dt = ctx.dt;
   aux.kickT += dt;
   if (aux.noOwnT > 0) aux.noOwnT -= dt;
   if (b.owner >= 0) {
     const o = state.players[b.owner];
     if (b.flags & HELD) {
-      b.x = o.x + cos(o.face) * 0.3; b.y = o.y + sin(o.face) * 0.3; b.z = o.act === 'throwin' ? 1.7 : 0.9;
+      _sc[0] = o.face; sincosAt(_sc, 0);
+      b.x = o.x + _sc[1] * 0.3; b.y = o.y + _sc[0] * 0.3; b.z = o.act === 'throwin' ? 1.7 : 0.9;
       b.vx = 0; b.vy = 0; b.vz = 0;
       aux.holdT += dt;
       return;
     }
-    if (o.sentOff || isScripted(o.act) || b.z > D.ownMaxZ_m || dist(o.x, o.y, b.x, b.y) > D.ownDist_m) b.owner = -1;
+    const ox = b.x - o.x, oy = b.y - o.y;
+    if (o.sentOff || isScripted(o.act) || b.z > D.ownMaxZ_m || sqrt(ox * ox + oy * oy) > D.ownDist_m) b.owner = -1;
   }
   if (state.phase !== 'play') return;
   if (b.owner < 0) {
@@ -608,14 +672,14 @@ export function possession(ctx, state) {
       if (q.sentOff || isScripted(q.act)) continue;
       if (aux.kickId === j && aux.kickT < KICKER_IGNORE_S) continue;
       if (aux.noOwnId === j && aux.noOwnT > 0) continue;
-      const d = dist(q.x, q.y, b.x, b.y);
-      const gkBox = isGK(j) && inPenaltyBox(q.x, q.y, defendedEnd(q.team, state.half));
+      const qx = b.x - q.x, qy = b.y - q.y, d = sqrt(qx * qx + qy * qy);
+      const gkBox = isGK(j) && objInPenaltyBox(q, defendedEnd(q.team, state.half));
       if (gkBox ? (d > 1.0 || b.z > 2.0) : (d > D.trapDist_m || b.z > D.ownMaxZ_m)) continue;
       if (d < bd) { bd = d; best = j; }
     }
     if (best >= 0) {
       const q = state.players[best];
-      if (isGK(best) && inPenaltyBox(q.x, q.y, defendedEnd(q.team, state.half))) {
+      if (isGK(best) && objInPenaltyBox(q, defendedEnd(q.team, state.half))) {
         const shot = aux.shot === 2 - q.team;
         if (shot) { if (q.team === 0) { aux.saves0++; aux.onTgt1++; } else { aux.saves1++; aux.onTgt0++; } }
         catchBall(ctx, state, best);
@@ -627,23 +691,43 @@ export function possession(ctx, state) {
       }
     }
   }
-  // auto-steal (every autoStealInterval): opponents within range of the ball
-  const every = Math.round(Tk.autoStealInterval_s / dt);
-  if (b.owner >= 0 && !(b.flags & HELD) && state.tick % every === 0) {
-    const o = state.players[b.owner];
-    for (let j = 0; j < state.players.length; j++) {
-      const q = state.players[j];
-      if (q.team === o.team || q.sentOff || isBusy(q)) continue;
-      if (dist(q.x, q.y, b.x, b.y) > Tk.autoStealRange_m) continue;
-      let pr = clamp(Tk.autoStealBase + Tk.autoStealPerPoint * (q.attr.tackling - o.attr.passing), Tk.autoStealClamp[0], Tk.autoStealClamp[1]);
-      if (q.ctrl < 0) pr *= levelOf(ctx, state, q.team).stealMul;
-      if (rand(state) < pr) {
-        const victim = b.owner;
-        gain(state, j);
-        aux.noOwnId = victim; aux.noOwnT = 0.3;
-        emit(ctx.events, state.tick, 'tackle', 'by', j, 'victim', victim, 'won', 1, 'slide', 0);
-        break;
+  autoSteal(ctx, state);
+}
+
+/**
+ * Auto-steal (every tackle.autoStealInterval_s): an opponent within range of
+ * the carrier takes the ball with a tackling-vs-passing chance. Its own small
+ * function (B3/sim-alloc-balance): the rare branches below deopt only this,
+ * which V8 re-optimises quickly, not the whole of possession.
+ */
+function autoSteal(ctx, state) {
+  const G = ctx.T.gameplay, Tk = G.tackle, b = state.ball, aux = state.aux;
+  const every = Math.round(Tk.autoStealInterval_s / ctx.dt);
+  if (state.phase !== 'play' || b.owner < 0 || (b.flags & HELD) || state.tick % every !== 0) return;
+  const o = state.players[b.owner];
+  for (let j = 0; j < state.players.length; j++) {
+    const q = state.players[j];
+    if (q.team === o.team || q.sentOff || isBusy(q)) continue;
+    const qx = b.x - q.x, qy = b.y - q.y;
+    if (sqrt(qx * qx + qy * qy) > Tk.autoStealRange_m) continue;
+    let pr = clamp(Tk.autoStealBase + Tk.autoStealPerPoint * (q.attr.tackling - o.attr.passing), Tk.autoStealClamp[0], Tk.autoStealClamp[1]);
+    if (q.ctrl < 0) pr *= levelOf(ctx, state, q.team).stealMul;
+    if (rand(state) < pr) {
+      const victim = b.owner;
+      // a challenge on a carrier inside the challenger's own box is clumsy now and then:
+      // keeper.rushFoulP for the keeper, tackle.boxStealFoulP for outfielders → penalty (B3/sim-alloc-balance)
+      if (objInPenaltyBox(o, defendedEnd(q.team, state.half)) &&
+          rand(state) < (isGK(j) ? G.keeper.rushFoulP : Tk.boxStealFoulP ?? 0)) {
+        ctx.foulBy = j; ctx.foulOn = victim; ctx.foulX = o.x; ctx.foulY = o.y;
+        ctx.foulSev = 0.1 + 0.6 * rand(state);
+        knockDown(o, G.player.fallAfterFoul_s);
+        b.owner = -1;
+        return;
       }
+      gain(state, j);
+      aux.noOwnId = victim; aux.noOwnT = 0.3;
+      emit(ctx.events, state.tick, 'tackle', 'by', j, 'victim', victim, 'won', 1, 'slide', 0);
+      return;
     }
   }
 }

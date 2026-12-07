@@ -27,15 +27,16 @@
 import { makeBallParams, createContacts } from '../engine/physics/ball.js';
 import { createGoals, stepBallTick } from '../engine/physics/collide.js';
 import { makeMoverParams, makeSeparationParams, stepMoverV, separateMovers } from '../engine/physics/kinematic.js';
-import { BALL_FLAGS, NUM_PLAYERS, makeAux, makeCtl } from './state.js';
-import { GOAL, CX, LENGTH, WIDTH, defendedEnd, inPenaltyBox } from './pitch.js';
+import { BALL_FLAGS, NUM_PLAYERS, AT_NEVER, makeAux, makeCtl, createMatch, createInput, inputFromVector, clone, copyInto, stabilizeShape } from './state.js';
+import { GOAL, CX, LENGTH, WIDTH, defendedEnd, objInPenaltyBox } from './pitch.js';
 import { contactsToEvents } from './events.js';
 import { initIntercept, predictBall, timesToBall } from './ai/intercept.js';
 import { initControl, readSticks, controlAftertouch, controlHumans } from './control.js';
 import { aiThink, initAI } from './ai/team.js';
-import { executeRequests, stepActs, keeperSaves, dribble, possession, loseOnReverse } from './actions.js';
+import { executeRequests, stepActs, keeperSaves, dribble, possession, loseOnReverse, deflectBehind } from './actions.js';
+import { rand } from '../engine/math/prng.js';
 import { rules, initMatch } from './rules.js';
-import { REQ, isScripted, isGK, clamp, humanSlotOf } from './common.js';
+import { REQ, isScripted, isGK, clamp, humanSlotOf, attackGoalY } from './common.js';
 
 const HELD = BALL_FLAGS.HELD;
 
@@ -57,15 +58,23 @@ export function createSim(T) {
     reqErr: new Float64Array(NUM_PLAYERS),          // CPU pass aim error (rad), ai/carrier.js
     // per-tick flags written by actions, read by rules
     taken: 0, foulBy: -1, foulOn: -1, foulX: 0, foulY: 0, foulSev: 0,
+    actBall: -1,                                    // player whose act (slide/header) played the ball this tick
   };
+  ctx.SP.dt = ctx.dt;
   for (let i = 0; i < NUM_PLAYERS; i++) { const P = makeMoverParams(T, 5); P.dt = ctx.dt; ctx.MP.push(P); }
   ctx.mpKey = new Int32Array(NUM_PLAYERS).fill(-1);  // inputs the mover params were last built for
+  ctx.mpSpd = new Float64Array(NUM_PLAYERS).fill(-1); // exact attr.speed they were built for
   initIntercept(ctx);
   initControl(ctx);
   initAI(ctx);
   // AI entry point (§4.8 step 2); a field so QA tools can wrap it for profiling
   ctx.ai = aiThink;
   ctx.step = (state, inputs) => stepCtx(ctx, state, inputs);
+  // number fields (foulX/Y/Sev, …) get their final representation now: the first
+  // slide foul otherwise generalized the context's hidden class mid-match and
+  // deoptimized every function that takes ctx (B3-fix-game, cold-match alloc)
+  stabilizeShape(ctx); stabilizeShape(ctx.BP); stabilizeShape(ctx.SP);
+  for (let i = 0; i < NUM_PLAYERS; i++) stabilizeShape(ctx.MP[i]);
   return ctx;
 }
 
@@ -76,6 +85,153 @@ export function step(state, inputs, T) {
   if (!ctx) { ctx = createSim(T); cache.set(T, ctx); }
   return stepCtx(ctx, state, inputs);
 }
+
+/**
+ * JIT warm-up for the ball physics (B3/sim-alloc-balance; optional, call once
+ * at boot or on the menu, ~20 ms). V8 compiles a function with the type
+ * feedback of the branches it has run; the first post, bar or net hit of a
+ * match then deopts collide.js back to the interpreter (which boxes every
+ * double: kilobytes per tick until it re-optimizes, often minutes later).
+ * This fires a fixed fan of shots at both goals (posts, bar, side/back/roof
+ * nets, the mouth from inside, a body in the way) on a throw-away MatchState,
+ * so those branches have feedback before the real match. Deterministic and
+ * side-effect free for any other state (contacts/events go to scratch).
+ */
+export function warmUpPhysics(T) {
+  const ctx = createSim(T), st = createMatch({ seed: 7 }), b = st.ball, ev = [];
+  const hw = GOAL.halfWidth, xs = [CX - hw - 0.08, CX + hw + 0.08, CX - hw + 0.3, CX, CX + hw - 0.3, CX - hw - 0.4, CX + hw + 0.4];
+  const zs = [0.1, 1.2, GOAL.crossbarZ - 0.08, GOAL.crossbarZ + 0.06, GOAL.crossbarZ + 0.4];
+  for (let i = 0; i < NUM_PLAYERS; i++) { const p = st.players[i]; p.x = -50; p.y = -50; }
+  const body = st.players[5];
+  let n = 0;
+  for (let end = 0; end < 2; end++) {
+    const gy = end === 0 ? 0 : LENGTH, into = end === 0 ? 1 : -1;
+    for (const tx of xs) for (const tz of zs) for (const v of [9, 26]) {
+      const x0 = CX + ((n % 5) - 2) * 3, y0 = gy + into * 7;
+      const dx = tx - x0, dy = gy - y0, d = Math.sqrt(dx * dx + dy * dy), t = d / v;
+      b.x = x0; b.y = y0; b.z = 0; b.vx = (dx / d) * v; b.vy = (dy / d) * v;
+      b.vz = (tz + 0.5 * ctx.BP.g * t * t) / t; b.spin = 0; b.owner = -1; b.flags = 0; b.at.t = AT_NEVER;
+      // every third shot: a body in the path (deflection)
+      if (n % 3 === 0) { body.x = x0 + dx * 0.4; body.y = y0 + dy * 0.4; } else { body.x = -50; body.y = -50; }
+      for (let k = 0; k < 75; k++) {
+        stepBallTick(b, ctx.BP, ctx.goals, st.players, -1, -1, st, ctx.contacts);
+        ev.length = 0; contactsToEvents(ctx.contacts, k, ev);
+      }
+      n++;
+    }
+  }
+  return n;
+}
+
+// ---------------------------------------------------------------------------
+// Whole-sim JIT warm-up (B3-fix-game, B3 fun-det critic "cold first match").
+//
+// V8 optimizes each function for the branches and object shapes it has seen.
+// A fresh process playing its first match keeps hitting branches for the
+// first time (set pieces, saves, slides, penalties, human control), each one
+// deopting a hot function back to the interpreter, which boxes every double:
+// the critic measured a median 4.7 KB/tick (~153 MB) over a first match after
+// warmUpPhysics alone. createWarmUp plays short throw-away matches on scratch
+// states (AI-only, one human on either team, two humans, driven by a tiny
+// built-in input script) and then replays short windows from snapshots of
+// them, so those branches have type feedback before the real kick-off.
+//
+// It is deterministic and touches nothing but its own states and contexts.
+// It is incremental so a scene can spread it over menu frames:
+//   const w = createWarmUp(T);  ...each frame: if (!w.done) w.run(2000);
+// warmUpSim(T) runs it to the end in one call (Node tools/tests, ~0.5–1 s).
+// ---------------------------------------------------------------------------
+
+const WARM_HALF_S = 100;          // s per half of each warm-up match
+const WARM_PLAN = [               // [seed, formation0, formation1, slot0 team (-1 none), slot1 team]
+  [101, '4-4-2', '4-3-3', -1, -1], [102, '5-3-2', '4-4-2', 0, -1], [103, '3-5-2', '4-5-1', 1, -1],
+  [104, '4-3-3', '5-3-2', 0, 1], [105, '4-5-1', '3-5-2', -1, -1], [106, '4-4-2', '4-4-2', -1, 0],
+];
+const WARM_REPLAY = 20;           // ticks replayed from each AI-only snapshot (one every 60 ticks)
+
+/** A synthetic team for the warm-up (varied 1–9 attributes; no teams.json needed). */
+function warmTeam(k, formation) {
+  const pos = ['GK', 'DF', 'DF', 'DF', 'DF', 'MF', 'MF', 'MF', 'MF', 'FW', 'FW'];
+  const players = pos.map((p, j) => {
+    const v = (a) => 1 + ((j * 7 + k * 5 + a * 3) % 9);
+    return { num: j + 1, pos: p, starter: true, speed: v(0), shooting: v(1), passing: v(2), tackling: v(3), keeping: p === 'GK' ? 8 : v(4) };
+  });
+  return { players, formation };
+}
+
+/** Tiny deterministic "human" for the warm-up: chase, dribble at goal, shoot / pass / slide. */
+function warmDriver(slot) {
+  const inp = createInput();
+  let hold = 0, cool = 0;
+  return function drive(st) {
+    const i = st.ctrlOf[slot];
+    inp.fire = false; inp.fire2 = false; inp.mag = 0;
+    if (i < 0) return inp;
+    const p = st.players[i], b = st.ball, gy = attackGoalY(p.team, st.half);
+    if (cool > 0) cool--;
+    if (hold > 0) { hold--; return inputFromVector(CX - p.x + ((st.tick >> 4) % 9) - 4, gy - p.y, hold > 0, false, inp); }
+    if (st.phase !== 'play') {
+      if (st.restart && st.restart.takerId === i && st.phaseT > 0.5 && cool === 0) { inp.fire = true; cool = 4; }
+      return inp;
+    }
+    if (b.owner === i) {
+      const dx = CX - p.x, dy = gy - p.y, d2 = dx * dx + dy * dy;
+      if (d2 < 625 && cool === 0) { hold = 6 + (st.tick % 20); cool = 30; return inputFromVector(dx, dy, true, false, inp); }
+      if ((st.tick % 97) === 0 && cool === 0) { cool = 20; return inputFromVector(dx + 10, dy, true, false, inp); }        // pass-ish tap
+      if ((st.tick % 211) === 0 && cool === 0) { cool = 20; return inputFromVector(dx, dy, false, true, inp); }        // fire2
+      return inputFromVector(dx + ((st.tick >> 5) % 7) - 3, dy, false, false, inp);
+    }
+    inputFromVector(b.x - p.x, b.y - p.y, false, false, inp);
+    const ex = b.x - p.x, ey = b.y - p.y;
+    if (b.owner >= 0 && st.players[b.owner].team !== p.team && ex * ex + ey * ey < 2 && cool === 0) { inp.fire = (st.tick & 1) === 0; inp.fire2 = !inp.fire; cool = 90; }
+    return inp;
+  };
+}
+
+/**
+ * Incremental whole-sim warm-up. Returns { run(maxTicks) → done, done, ticks }.
+ * Includes warmUpPhysics (first run() call).
+ */
+export function createWarmUp(T) {
+  const w = { done: false, ticks: 0, run };
+  let k = -1, st = null, sim = null, drv = null, snaps = [], si = 0, work = null;
+  const inp = [null, null];
+  function next() {
+    k++;
+    if (k >= WARM_PLAN.length) { st = null; return; }
+    const [seed, f0, f1, s0, s1] = WARM_PLAN[k];
+    st = createMatch({ seed, halfLength_s: WARM_HALF_S, formations: [f0, f1], teams: [warmTeam(k, f0), warmTeam(k + 3, f1)],
+      humans: [s0 >= 0 ? { team: s0 } : null, s1 >= 0 ? { team: s1 } : null], kickoffTeam: k & 1 });
+    sim = createSim(T);
+    drv = [s0 >= 0 ? warmDriver(0) : null, s1 >= 0 ? warmDriver(1) : null];
+  }
+  function run(maxTicks) {
+    if (w.done) return true;
+    if (k < 0) { warmUpPhysics(T); next(); }
+    let n = 0;
+    while (n < maxTicks) {
+      if (st) {
+        inp[0] = drv[0] ? drv[0](st) : null; inp[1] = drv[1] ? drv[1](st) : null;
+        sim.step(st, inp); n++;
+        if (!drv[0] && !drv[1] && st.tick % 60 === 0) snaps.push(clone(st));
+        if (st.phase === 'end') next();
+        continue;
+      }
+      // replay phase: short windows from the AI-only snapshots in one context
+      if (si >= snaps.length) { w.done = true; snaps = []; work = null; break; }
+      if (!work) { work = clone(snaps[0]); sim = createSim(T); inp[0] = null; inp[1] = null; }
+      copyInto(work, snaps[si++]);
+      for (let j = 0; j < WARM_REPLAY; j++) sim.step(work, inp);
+      n += WARM_REPLAY;
+    }
+    w.ticks += n;
+    return w.done;
+  }
+  return w;
+}
+
+/** Run the whole-sim warm-up to the end (see createWarmUp). Returns ticks stepped. */
+export function warmUpSim(T) { const w = createWarmUp(T); while (!w.run(1 << 30)); return w.ticks; }
 
 /** Refresh the cached physics params after the tuning changed (dev overlay). */
 export function retune(T) { cache.delete(T); }
@@ -93,7 +249,7 @@ function stepCtx(ctx, state, inputs) {
   ensureAux(state);
   if (!state.aux.started) initMatch(ctx, state);
   if (state.phase === 'end') { state.tick++; state.phaseT += dt; return ev; }
-  ctx.taken = 0; ctx.foulBy = -1;
+  ctx.taken = 0; ctx.foulBy = -1; ctx.actBall = -1;
   for (let i = 0; i < NUM_PLAYERS; i++) { ctx.req[i] = REQ.NONE; ctx.ivx[i] = 0; ctx.ivy[i] = 0; ctx.reqTo[i] = -1; ctx.reqErr[i] = 0; }
 
   // 0. prediction
@@ -118,14 +274,7 @@ function stepCtx(ctx, state, inputs) {
     const ignoreB = state.aux.kickT < 0.2 ? state.aux.kickId : -1;
     stepBallTick(b, ctx.BP, ctx.goals, state.players, b.owner, ignoreB, state, ctx.contacts);
     contactsToEvents(ctx.contacts, state.tick, ev);
-    // a deflection off anyone but the thrower clears the throw-in "no direct goal" flag
-    for (let k = 0; k < ctx.contacts.n; k++) {
-      const c = ctx.contacts.list[k];
-      if (c.kind === 5 /* PLAYER */) {
-        if (state.aux.noDirect && c.id !== state.aux.noDirect - 1) state.aux.noDirect = 0;
-        b.lastTouch = c.id; b.lastTeam = state.players[c.id].team;
-      }
-    }
+    if (ctx.contacts.n) playerContacts(ctx, state);
   }
   // 6. possession
   possession(ctx, state);
@@ -135,6 +284,30 @@ function stepCtx(ctx, state, inputs) {
   state.tick++;
   state.phaseT += dt;
   return ev;
+}
+
+/**
+ * Ball–player contacts of this tick (a separate function: its rare branches
+ * deopt only it, not stepCtx, whose re-optimisation takes V8 minutes).
+ * A deflection off anyone but the thrower clears the throw-in "no direct goal"
+ * flag; a shot blocked by an outfield defender goes behind for a corner now
+ * and then (gameplay.shotBlock.outChance, B3/sim-alloc-balance; keepers:
+ * actions.keeperSaves).
+ */
+function playerContacts(ctx, state) {
+  const b = state.ball, aux = state.aux, SB = ctx.T.gameplay.shotBlock;
+  for (let k = 0; k < ctx.contacts.n; k++) {
+    const c = ctx.contacts.list[k];
+    if (c.kind !== 5 /* PLAYER */) continue;
+    const team = state.players[c.id].team;
+    if (aux.noDirect && c.id !== aux.noDirect - 1) aux.noDirect = 0;
+    if (SB && aux.shot === 2 - team && !isGK(c.id) && rand(state) < SB.outChance) {
+      deflectBehind(state, defendedEnd(team, state.half), SB, c.speed);
+      // running header/volley acts do not meet it again; new ones wait headerGap after this touch
+      aux.shot = 0; aux.actHit = 0x3fffff; aux.kickId = c.id; aux.kickT = 0;
+    }
+    b.lastTouch = c.id; b.lastTeam = team;
+  }
 }
 
 /** §4.8 step 3: stepMover for every free player, then separation and bounds. */
@@ -148,8 +321,10 @@ function movePlayers(ctx, state) {
     // CPU-only teams get the difficulty speed multiplier (no rubber-banding)
     const cpu = humanSlotOf(state, p.team) < 0;
     // rebuild the mover params only when their inputs change (no double args per tick)
-    const key = ((p.attr.speed * 16) | 0) * 4 + (withBall ? 2 : 0) + (cpu ? 1 : 0);
-    if (ctx.mpKey[i] !== key) { ctx.mpKey[i] = key; makeMoverParams(T, p.attr.speed, withBall, cpu ? lvl.cpuSpeedMul : 1, ctx.MP[i]); }
+    // (exact speed kept beside the key, so a context reused for another match
+    // never keeps stale params for a player in the same speed bucket)
+    const key = (withBall ? 2 : 0) + (cpu ? 1 : 0), spd = p.attr.speed;
+    if (ctx.mpKey[i] !== key || ctx.mpSpd[i] !== spd) { ctx.mpKey[i] = key; ctx.mpSpd[i] = spd; makeMoverParams(T, p.attr.speed, withBall, cpu ? lvl.cpuSpeedMul : 1, ctx.MP[i]); }
     if (p.act === 'kick' || p.act === 'catch' || p.act === 'throwin') { ctx.ivx[i] = 0; ctx.ivy[i] = 0; }
     if (withBall && state.phase === 'play') loseOnReverse(ctx, state, i);
     stepMoverV(p, ctx.ivx, ctx.ivy, i, ctx.MP[i]);
@@ -159,16 +334,18 @@ function movePlayers(ctx, state) {
       if (a !== p.act) { p.act = a; p.actT = 0; }
     } else if (p.act === 'windup' && b.owner !== i) { p.act = 'idle'; p.actT = 0; }
   }
-  separateMovers(state.players, ctx.SP, ctx.dt);
+  separateMovers(state.players, ctx.SP);              // dt from ctx.SP.dt (no boxed double argument)
   for (let i = 0; i < NUM_PLAYERS; i++) {
     const p = state.players[i];
     if (p.sentOff) continue;
-    p.x = clamp(p.x, -2.5, WIDTH + 2.5);
-    p.y = clamp(p.y, -2.5, LENGTH + 2.5);
+    // bounds (clamp written inline: no double crosses a call per player per tick)
+    const x = p.x, y = p.y;
+    if (x < -2.5) p.x = -2.5; else if (x > WIDTH + 2.5) p.x = WIDTH + 2.5;
+    if (y < -2.5) p.y = -2.5; else if (y > LENGTH + 2.5) p.y = LENGTH + 2.5;
     // a keeper holding the ball stays inside his box
     if (b.owner === i && (b.flags & HELD) && isGK(i)) {
       const end = defendedEnd(p.team, state.half);
-      if (!inPenaltyBox(p.x, p.y, end)) {
+      if (!objInPenaltyBox(p, end)) {
         p.x = clamp(p.x, CX - 20.1, CX + 20.1);
         p.y = end === 1 ? clamp(p.y, LENGTH - 16.4, LENGTH) : clamp(p.y, 0, 16.4);
       }

@@ -355,6 +355,11 @@ export function characterCaster(T) {
   // Optional [sx, sy] multiplier of the height offset (the figures' analogue of
   // light.goalShadowScale; default 1 = the true sun). Point lights ignore it.
   const OS = CS.offsetScale || [1, 1], osx = OS[0], osy = OS[1];
+  // yDepthScale: multiplier of the joints' root-relative ground y (toward the
+  // viewer) before projection. 1 = true 3-D positions; figureDepthScale makes
+  // the shadow's feet sit under the DRAWN feet (the drawing squashes y depth,
+  // so a true-depth foot shadow pokes out ~1 row below a striding figure).
+  const YD = CS.yDepthScale ?? 1;
   return {
     name: 'characters',
     radii: R,
@@ -372,7 +377,7 @@ export function characterCaster(T) {
         if (!c || c.hidden || !c.joints || !c.rootPx || ((c.flags || 0) & 16)) continue;
         const J = c.joints, rx = (c.rootPx[0] + ox) / SX, ry = (c.rootPx[1] + oy) / SY;
         for (let j = 0; j < 18; j++) {
-          const x = rx + J[3 * j], y = ry + J[3 * j + 1], z = J[3 * j + 2];
+          const x = rx + J[3 * j], y = ry + YD * J[3 * j + 1], z = J[3 * j + 2];
           if (isSun) { G[2 * j] = SX * x + KP[0] * z; G[2 * j + 1] = SY * y + KP[1] * z; }
           else {
             const h = P[2] - z, t = h > 1e-3 ? P[2] / h : 1e3;

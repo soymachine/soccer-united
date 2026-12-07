@@ -31,6 +31,21 @@ import { REQ, atan2, sqrt, abs, clamp, dist, attackAngle, DEG, isScripted } from
 import { posValue, nearestOpp, levelOf } from './util.js';
 import { laneMargin, marginToP } from './lanes.js';
 
+/**
+ * The penalty guess made at the kick (aux.penDive) is dived at once; only the
+ * keeper facing the kick (aiThink visits keeper 0 first, B2-fix-game). Called
+ * every tick, so the rare dive below deopts only this small function, not
+ * keeperThink (B3/sim-alloc-balance). True if the keeper dived.
+ */
+function penaltyGuess(ctx, state, i) {
+  const aux = state.aux;
+  if (aux.penDive === 9 || aux.kickId < 0 || state.players[aux.kickId].team === state.players[i].team) return false;
+  const g = aux.penDive; aux.penDive = 9;
+  if (g === 0) return false;
+  startDive(ctx, state, i, g > 0 ? 0 : Math.PI);
+  return true;
+}
+
 export function keeperThink(ctx, state, i) {
   const K = ctx.T.gameplay.keeper, KA = ctx.T.ai.keeper, p = state.players[i], b = state.ball, aux = state.aux, dt = ctx.dt;
   const team = p.team, end = defendedEnd(team, state.half), gy = goalLineY(end), into = intoPitch(end);
@@ -45,11 +60,7 @@ export function keeperThink(ctx, state, i) {
   }
 
   // ---- penalty guess (set by actions.restartKick at the kick) ----
-  // (only the keeper facing the kick: aiThink visits keeper 0 first, B2-fix-game)
-  if (aux.penDive !== 9 && aux.kickId >= 0 && state.players[aux.kickId].team !== team) {
-    const g = aux.penDive; aux.penDive = 9;
-    if (g !== 0) { startDive(ctx, state, i, g > 0 ? 0 : Math.PI); return; }
-  }
+  if (penaltyGuess(ctx, state, i)) return;
 
   let tx, ty, speed = K.moveSpeed_mps;
 

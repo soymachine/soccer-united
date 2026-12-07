@@ -2,7 +2,7 @@
 // selection, fixed-step loop, and the integer-scaled letterboxed present.
 //
 // Query params (all optional):
-//   ?scene=<name>  scene to run (default 'blank'; see SCENES below)
+//   ?scene=<name>  scene to run (default 'game': title screen → menus → match; see SCENES below)
 //   ?seed=<n|str>  match seed (u32; strings are hashed). Default: random.
 //   ?debug[=1]     debug overlay (fps, scale, tick)
 //   ?bench[=1]     benchmark mode flag for tools/qa/perf.mjs (read by scenes)
@@ -36,6 +36,7 @@ export const FRAME_W = 320, FRAME_H = 256;
 
 /** Scenes by name. Builders add entries here (lazy imports keep boot small). */
 export const SCENES = {
+  game: () => import('./scenes/game.js'),        // S7: the front end (title, menus, HUD, match flow) — default
   blank: async () => ({ create: createBlankScene }),
   pitch: () => import('./scenes/pitch.js'),      // S1: scrollable pitch (arrow keys)
   ref: () => import('./scenes/ref.js'),          // ref-scene fixture (pitch now; S2/S3 add figures/goal)
@@ -54,16 +55,17 @@ export function parseParams(search) {
   let seed;
   if (q.has('seed') && q.get('seed') !== '') seed = seedFrom(/^\d+$/.test(q.get('seed')) ? Number(q.get('seed')) : q.get('seed'));
   else seed = crypto.getRandomValues(new Uint32Array(1))[0];
-  return { scene: q.get('scene') || 'blank', seed, debug: flag('debug'), bench: flag('bench'), raw };
+  return { scene: q.get('scene') || 'game', seed, debug: flag('debug'), bench: flag('bench'), raw };
 }
 
 // ---------------------------------------------------------------------------
 // Present layout: s = max(1, floor(min(cw/320, ch/256))), centred, letterboxed
 // ---------------------------------------------------------------------------
-export function computeLayout(cw, ch, minScale = 1) {
-  const scale = Math.max(minScale, Math.floor(Math.min(cw / FRAME_W, ch / FRAME_H)));
+export function computeLayout(cw, ch, minScale = 1, maxScale = Infinity, top = false) {
+  const scale = Math.max(minScale, Math.min(maxScale, Math.floor(Math.min(cw / FRAME_W, ch / FRAME_H))));
   const w = FRAME_W * scale, h = FRAME_H * scale;
-  return { scale, w, h, x: Math.floor((cw - w) / 2), y: Math.floor((ch - h) / 2), cw, ch };
+  // top: portrait touch play (hud.md §4) keeps the frame at the top, controls below
+  return { scale, w, h, x: Math.floor((cw - w) / 2), y: top ? 0 : Math.floor((ch - h) / 2), cw, ch };
 }
 
 function showMessage(text) {
@@ -115,8 +117,16 @@ async function boot() {
     devH = entryH != null && Math.abs(entryH - estH) <= 1 ? entryH : estH;
     if (canvas.width !== devW) canvas.width = devW;
     if (canvas.height !== devH) canvas.height = devH;
-    Object.assign(layout, computeLayout(devW, devH, T.render.frame.minScale ?? 1));
+    Object.assign(layout, computeLayout(devW, devH, T.render.frame.minScale ?? 1, maxScale, frameTop));
   }
+  // Options → PIXEL SCALE (S7): 'auto' = the largest integer scale that fits, n = at most n.
+  let maxScale = Infinity, frameTop = false;
+  function setPixelScale(v) {
+    maxScale = Number(v) > 0 ? Number(v) : Infinity;
+    resize();
+  }
+  /** Portrait touch play: frame at the top of the screen (hud.md §4). */
+  function setFrameTop(on) { if (frameTop !== !!on) { frameTop = !!on; resize(); } }
   resize();
   try {
     // Exact device-pixel size where supported (avoids rounding blur at fractional DPR).
@@ -145,7 +155,8 @@ async function boot() {
   // pay for its ~10 GL resources.
   let renderer = null;
   const getRenderer = () => renderer || (renderer = createRenderer({ glc, T, layout, timing: params.debug || params.bench }));
-  Object.defineProperty(SU, 'renderer', { get: () => renderer, enumerable: true, configurable: true });
+  // A scene may own its renderers (game.js: one per match): it exposes the one on screen as scene.renderer.
+  Object.defineProperty(SU, 'renderer', { get: () => (SU.scene && 'renderer' in SU.scene ? SU.scene.renderer : null) || renderer, enumerable: true, configurable: true });
 
   // GL restore failures (gl/context.js): the renderer stays a no-op; tell the player.
   glc.onError((err) => {
@@ -162,7 +173,7 @@ async function boot() {
     return;
   }
   const mod = await loader();
-  const ctx = { gl, glc, canvas, T, teams, params, layout, present, FRAME_W, FRAME_H, get renderer() { return getRenderer(); } };
+  const ctx = { gl, glc, canvas, T, teams, params, layout, present, FRAME_W, FRAME_H, setPixelScale, setFrameTop, get renderer() { return getRenderer(); } };
   const scene = (SU.scene = await mod.create(ctx));
 
   // ---- Debug overlay ----
@@ -185,7 +196,7 @@ async function boot() {
         fpsT += frameDt; fpsN++;
         if (fpsT < 0.5) return;           // text is rebuilt with the fps (2×/s), not every frame
         fps = fpsN / fpsT; fpsT = 0; fpsN = 0;
-        const st = renderer ? renderer.stats : null;
+        const r = SU.renderer, st = r ? r.stats : null;
         dbg.textContent = `scene ${params.scene}  seed ${params.seed}\n` +
           `${layout.cw}x${layout.ch} dev px  scale x${layout.scale}  fps ${fps.toFixed(0)}  tick ${loop.tick}\n` +
           (st ? `draws ${st.drawCalls}  cpu ${st.cpuMs.toFixed(2)} ms` +

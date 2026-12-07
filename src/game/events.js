@@ -31,6 +31,12 @@ export const CONTACT_EVENT = Object.freeze({
   [CONTACT.PLAYER]: 'deflect',
 });
 
+// The last 32 event records (B3-fix-game): a GC that collects every record of a
+// hidden class deopts the code that builds it ("weak objects"); holding the most
+// recent records keeps the classes in use alive. Not read by anything.
+const _ring = new Array(32).fill(null);
+let _ri = 0;
+
 /** Append one event record to `out` (allocates the record: events are rare). */
 export function emit(out, tick, kind, a, av, b, bv, c, cv, d, dv) {
   const e = { t: tick, kind };
@@ -39,6 +45,7 @@ export function emit(out, tick, kind, a, av, b, bv, c, cv, d, dv) {
   if (c !== undefined) e[c] = cv;
   if (d !== undefined) e[d] = dv;
   out.push(e);
+  _ring[_ri = (_ri + 1) & 31] = e;    // keep recent records' hidden classes alive across GCs (see SHAPES)
   return e;
 }
 
@@ -57,5 +64,33 @@ export function contactsToEvents(contacts, tick, out, minBounce = 1.5) {
     else if (c.kind === CONTACT.NET) e.end = c.end;
     else if (c.kind === CONTACT.PLAYER) e.player = c.id;
     out.push(e);
+    _ring[_ri = (_ri + 1) & 31] = e;
   }
 }
+
+// Keep one record of every event shape alive (B3/sim-alloc-balance). Event
+// records are short-lived, so a full GC can collect the last object of a
+// shape; optimized code that builds that shape holds its hidden class weakly
+// and is thrown away when it dies ("weak objects" deopt of stepCtx and
+// contactsToEvents), then runs un-optimized until V8 re-optimizes it. These
+// templates pin the hidden classes for the lifetime of the module.
+const SHAPES = [];
+emit(SHAPES, 0, 'kick', 'by', 0, 'team', 0, 'type', 'pass', 'power', 0.5);
+emit(SHAPES, 0, 'card', 'player', 0, 'color', 'yellow');
+emit(SHAPES, 0, 'foul', 'by', 0, 'victim', 0, 'penalty', 0);
+emit(SHAPES, 0, 'goal', 'team', 0, 'scorer', 0, 'own', 0);
+emit(SHAPES, 0, 'out', 'type', 'throw', 'team', 0);
+emit(SHAPES, 0, 'phase', 'phase', 'play', 'prev', 'kickoff');
+emit(SHAPES, 0, 'save', 'gk', 0, 'team', 0, 'catch', 1);
+emit(SHAPES, 0, 'tackle', 'by', 0, 'victim', 0, 'won', 1, 'slide', 1);
+emit(SHAPES, 0, 'whistle', 'why', 'foul');
+{
+  const c = { n: 4, list: [] };
+  for (const kind of [CONTACT.BOUNCE, CONTACT.POST, CONTACT.NET, CONTACT.PLAYER]) c.list.push({ kind, id: 0, end: 0, x: 0.5, y: 0.5, z: 0.5, speed: 2.5 });
+  contactsToEvents(c, 0, SHAPES);
+}
+// ...and give the templates their final field representations (double, mutable):
+// otherwise the first real event with a fractional power / a second store
+// generalizes the class, deprecating the template's, and every GC that collects
+// the short-lived generalized class repeats it (B3-fix-game; state.stabilizeShape).
+for (const e of SHAPES) for (const k in e) { const v = e[k]; if (typeof v === 'number') { e[k] = 0.5; e[k] = v; } }

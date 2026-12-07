@@ -44,7 +44,8 @@
 // (the character's ground point, ideally the snapped render root), ball
 // { x, y, z (lowest point) } world m, lookAt [x,y,z] world m, hold (windupHold:
 // fire held), accel m/s² along the facing (derived from speed if omitted),
-// ikTargets { footL, footR, handL, handR: [x,y,z] world m }.
+// ikTargets { footL, footR, handL, handR: [x,y,z] world m }, dt (used when the
+// dt argument is undefined: hot callers keep it in a reused input object).
 // Allocation-free per update after creation.
 
 import { createRig, createPose, fk, NJ, J } from './skeleton.js';
@@ -134,7 +135,7 @@ export function createAnimator({ lib, T, rig = null, blend = null, tuning = null
   if (blend) C.blend = blend;
   // Own copy of the rig: armExtra is switched per clip (armReach_rp exception).
   rig = rig ? { ...rig } : createRig(T.anim);
-  const RP = rig.rpMetres, armBase = rig.armExtra, ankleRestZ = rig.rest[J.anL * 3 + 2];
+  const RP = rig.rpMetres, armBase = rig.armExtra, armClipAdd = rig.armClipAdd || 0, ankleRestZ = rig.rest[J.anL * 3 + 2];
 
   const loco = C.blend.map(([name, v]) => ({ name, v, clip: lib.get(name), w: 0 })).filter((l) => l.clip);
   if (!loco.length) throw new Error('animator: no locomotion clips');
@@ -172,7 +173,9 @@ export function createAnimator({ lib, T, rig = null, blend = null, tuning = null
     S.fade = 0; S.fading = true;
   }
   /** armReach of the current base layer (clip exception or the rig default). */
-  const reachOf = (a) => (a && a.clip.armReach_rp >= 0 ? a.clip.armReach_rp : armBase);
+  // clip exceptions were solved against the B2 rig; clipAdd_rp re-aims them after a
+  // rig change (B3/sprite-refit: head z +0.275 rp keeps the throw-in hands above the head)
+  const reachOf = (a) => (a && a.clip.armReach_rp >= 0 ? a.clip.armReach_rp + armClipAdd : armBase);
 
   /**
    * Play an action clip. opts: { contactIn_s (align the contact/align key to
@@ -217,8 +220,13 @@ export function createAnimator({ lib, T, rig = null, blend = null, tuning = null
   function stop() { if (S.action) { const c = S.action.clip; S.action = null; startFade(c.fadeOut_s); } }
 
   // ---- helpers
-  /** Locomotion weights from speed: piecewise linear between the blend knots. */
-  function locoWeights(speed) {
+  /**
+   * Locomotion weights from speed: piecewise linear between the blend knots.
+   * Reads S.blendSpeed itself (no argument): a double passed to this
+   * non-inlined function was boxed on every update (12 B in Chrome, B3/match-view).
+   */
+  function locoWeights() {
+    const speed = S.blendSpeed;
     for (let i = 0; i < NL; i++) loco[i].w = 0;
     if (speed <= loco[0].v) { loco[0].w = 1; return; }
     for (let i = 1; i < loco.length; i++) {
@@ -299,7 +307,11 @@ export function createAnimator({ lib, T, rig = null, blend = null, tuning = null
   }
 
   // ---- update
-  function update(dt, inp = {}) {
+  function update(dtArg, inp = {}) {
+    // dt may come in inp.dt (update(undefined, inp)): a computed double passed as an
+    // argument to a non-inlined call is boxed (12–16 B), a Double field load is not
+    // (D-ORC-5); a local const, not the reassigned parameter
+    const dt = dtArg !== undefined ? dtArg : inp.dt > 0 ? inp.dt : 0;
     const speed = Math.max(0, inp.speed || 0);
     const face = inp.face ?? S.lastFace;
     FR[0] = face; FR[3] = Math.cos(face); FR[4] = Math.sin(face);
@@ -312,7 +324,7 @@ export function createAnimator({ lib, T, rig = null, blend = null, tuning = null
     // a teleport must not snap idle ↔ sprint in one frame).
     const bMax = C.blendAccel_mps2 * dt;
     S.blendSpeed += clamp(speed - S.blendSpeed, -bMax, bMax);
-    locoWeights(S.blendSpeed);
+    locoWeights();
     let cyc = 0, wsum = 0;
     for (let i = 0; i < NL; i++) { const l = loco[i]; if (l.w > 0 && l.cyc) { cyc += l.w * l.cyc; wsum += l.w; } }
     if (wsum > 0) S.phase = (S.phase + S.blendSpeed * dt / (cyc / wsum)) % 1;
@@ -362,13 +374,18 @@ export function createAnimator({ lib, T, rig = null, blend = null, tuning = null
     } else { base.set(qa); root.set(ra); }
     // per-clip armReach exception, blended with the fade weight (no hand pop)
     const reachTo = reachOf(S.action);
-    rig.armExtra = S.fading ? S.reachFrom + (reachTo - S.reachFrom) * S.fade : reachTo;
+    // (store only on change: rig is a spread copy whose fields may be tagged, so every
+    // double store would box a fresh HeapNumber — 1 per update in Chrome, B3/match-view)
+    const reachNow = S.fading ? S.reachFrom + (reachTo - S.reachFrom) * S.fade : reachTo;
+    if (rig.armExtra !== reachNow) rig.armExtra = reachNow;
     S.hasOutput = true;
 
     // 3. procedural layers (Euler)
     rot.set(base);
     // 3a. acceleration lean: target from forward accel, first-order lag, facing-scaled.
-    const acc = inp.accel ?? (dt > 0 ? (speed - S.prevSpeed) / dt : 0);
+    // (not `inp.accel ?? expr`: the tagged/float phi boxed a HeapNumber per update in Chrome)
+    let acc = dt > 0 ? (speed - S.prevSpeed) / dt : 0;
+    if (inp.accel !== undefined) acc = +inp.accel;
     S.prevSpeed = speed;
     const inLoco = !S.action;
     const target = inLoco ? clamp(acc * C.leanPerAccel_deg, -C.leanMax_deg, C.leanMax_deg) : 0;
@@ -476,7 +493,8 @@ export function createAnimator({ lib, T, rig = null, blend = null, tuning = null
    * centre is the midpoint of the two hands. dy is scaled by figureDepthScale
    * (D-DF3) because the hands are drawn with it and the ball pass is not — so the
    * drawn ball sits between the drawn hands (above the head in the throw-in
-   * windup, DESIGN §7.3). Call after update().
+   * windup, DESIGN §7.3), plus the drawn figure's depth-pivot offset
+   * (rig.depthPivot, projection.js figurePivotPx) for the same reason. Call after update().
    */
   function heldBall(out) {
     const a = S.action;
@@ -489,6 +507,13 @@ export function createAnimator({ lib, T, rig = null, blend = null, tuning = null
     const x = (P[J.haL * 3] + P[J.haR * 3]) / 2, y = (P[J.haL * 3 + 1] + P[J.haR * 3 + 1]) / 2, z = (P[J.haL * 3 + 2] + P[J.haR * 3 + 2]) / 2;
     out[0] = (-s * x + c * y) * RP;
     out[1] = (c * x + s * y) * RP * rig.depthScale;
+    if (rig.depthPivot > 0 && P[J.head * 3 + 2] * RP >= rig.depthPivotMinHeadZ) {   // figurePivotPx in metres: (1 − k)·pivotY (inlined, allocation-free)
+      const zL = P[J.anL * 3 + 2] * RP, zR = P[J.anR * 3 + 2] * RP, zm = zL < zR ? zL : zR;
+      let wL = 1 - (zL - zm) / rig.depthPivot, wR = 1 - (zR - zm) / rig.depthPivot;
+      if (wL < 0) wL = 0; if (wR < 0) wR = 0;
+      const yL = s * P[J.anL * 3 + 1] * RP, yR = s * P[J.anR * 3 + 1] * RP;   // forward-only (no lateral bob), as the pass
+      out[1] += (1 - rig.depthScale) * (wL * yL + wR * yR) / (wL + wR);
+    }
     out[2] = Math.max(0, z * RP - C.ballRadius_m);
     return true;
   }

@@ -25,10 +25,11 @@
 
 import { rand } from '../../engine/math/prng.js';
 import { CX, CY, WIDTH, LENGTH } from '../pitch.js';
-import { REQ, cos, sin, atan2, abs, clamp, dist, DEG, attackSign, attackAngle, attackGoalY, ownGoalY, planSpeed,
-  openGoal, isScripted, wrapAngle } from '../common.js';
-import { request, aimNoise, gauss, posValue, shotXG, nearestOpp, levelOf } from './util.js';
-import { laneMargin, leadTarget, marginToP } from './lanes.js';
+import { PI, TAU } from '../../engine/math/dmath.js';
+import { REQ, atan2, abs, clamp, sqrt, DEG, attackSign, attackAngle, attackGoalY, ownGoalY,
+  openGoalR, isScripted, atan2R, sincosAt } from '../common.js';
+import { request, aimNoise, gauss, levelOf, posValueR, shotXGR, nearestOppR, gaussR } from './util.js';
+import { laneMarginR, leadTargetR } from './lanes.js';
 
 const _o = new Float64Array(4);
 
@@ -39,33 +40,50 @@ export function carrier(ctx, state, i) {
   if (p.act !== 'dribble' || p.actT < ctx.dt * 1.5 || (state.tick + i * 7) % interval === 0) decide(ctx, state, i);
   if (ctx.req[i] !== REQ.NONE) return;
   // run along the committed dribble direction (p.actDir), steering off the lines
-  const top = planSpeed(ctx.T, p) * 1.2;
-  let a = p.actDir;
-  const nx = p.x + cos(a) * 3, ny = p.y + sin(a) * 3;
-  if (nx < 1.5 || nx > WIDTH - 1.5 || ny < 1.5 || ny > LENGTH - 1.5) { a = atan2(CY - p.y, CX - p.x); p.actDir = a; }
-  ctx.ivx[i] = cos(a) * top; ctx.ivy[i] = sin(a) * top;
+  // (planSpeed and sin/cos/atan2 inline / through the _o register: no double crosses a call per tick)
+  const pl = ctx.T.gameplay.player, top = pl.topSpeed_mps * (pl.speedAttrBase + pl.speedAttrPerPoint * p.attr.speed) * 1.2;
+  _o[0] = p.actDir; sincosAt(_o, 0);
+  const nx = p.x + _o[1] * 3, ny = p.y + _o[0] * 3;
+  if (nx < 1.5 || nx > WIDTH - 1.5 || ny < 1.5 || ny > LENGTH - 1.5) {
+    _o[0] = CY - p.y; _o[1] = CX - p.x; atan2R(_o, 0); p.actDir = _o[0]; sincosAt(_o, 0);
+  }
+  ctx.ivx[i] = _o[1] * top; ctx.ivy[i] = _o[0] * top;
 }
 
+// Register file for decide (B3/sim-alloc-balance): every helper reads its
+// doubles from and writes its results to R, so the ~40 option evaluations of a
+// decision box nothing (a double crossing a non-inlined call is a HeapNumber).
+//   R[0..4]  ball / candidate point (x, y) → helper result at [2] (+[3], [4])
+//   R[5..9]  laneMarginR arguments (x0, y0, x1, y1, vAvg)
+//   R[10]    gaussR draw      R[11..12] sincosAt (sin, cos)
+const R = new Float64Array(16);
+
 function decide(ctx, state, i) {
-  const A = ctx.T.ai, Cr = A.carrier, U = A.utility;
+  const A = ctx.T.ai, Cr = A.carrier, U = A.utility, L = A.lanes;
   const p = state.players[i], b = state.ball, team = p.team, half = state.half, lvl = levelOf(ctx, state, team);
   const sgn = attackSign(team, half), gy = attackGoalY(team, half), og = ownGoalY(team, half);
   const att = attackAngle(team, half);
   const noise = lvl.decisionNoise;
-  const vOppHere = posValue(ctx, 1 - team, half, b.x, b.y);
-  const pressD = nearestOpp(state, team, p.x, p.y);
-  const depth = (b.y - og) * sgn;
+  const bx = b.x, by = b.y;
+  R[0] = bx; R[1] = by; posValueR(ctx, 1 - team, half, R, 0);
+  const vOppHere = R[2];
+  R[0] = p.x; R[1] = p.y; nearestOppR(state, team, R, 0);
+  const pressD = R[2];
+  const depth = (by - og) * sgn;
   // pressure 0..1: an opponent within passIfPressed_m makes holding the ball costly, passing cheaper
-  const press = clamp((Cr.passIfPressed_m - pressD) / Cr.passIfPressed_m, 0, 1);
+  const pf = (Cr.passIfPressed_m - pressD) / Cr.passIfPressed_m, press = pf < 0 ? 0 : pf > 1 ? 1 : pf;
 
   // ---- shoot ----
   let bestU = -1e9, bestK = 0, bestArg = 0;
-  const dGoal = dist(b.x, b.y, CX, gy);
+  const gdx = CX - bx, gdy = gy - by, dGoal = sqrt(gdx * gdx + gdy * gdy);
   let shotX = CX;
   if (dGoal <= Cr.shootRange_m) {
-    const open = openGoal(state, team, b.x, b.y, gy, 0.7, _o, 0);
-    shotX = _o[0];
-    const u = shotXG(ctx, team, half, b.x, b.y, open) * U.shootMul - U.shotCost + gauss(state, noise);
+    R[0] = bx; R[1] = by; R[2] = 0.7; openGoalR(state, team, gy, R, 0);
+    shotX = R[3];
+    const open = R[4];
+    R[0] = bx; R[1] = by; R[3] = open; shotXGR(ctx, team, half, R, 0);
+    gaussR(state, R, 10);
+    const u = R[2] * U.shootMul - U.shotCost + R[10] * noise;
     if (open >= Cr.shootOpenCone || dGoal < Cr.alwaysShoot_m) { bestU = u; bestK = 1; }
   }
 
@@ -74,35 +92,53 @@ function decide(ctx, state, i) {
     if (j === i) continue;
     const q = state.players[j];
     if (q.sentOff || isScripted(q.act)) continue;
-    const d0 = dist(b.x, b.y, q.x, q.y);
+    const qdx = q.x - bx, qdy = q.y - by, d0 = sqrt(qdx * qdx + qdy * qdy);
     if (d0 < Cr.passMin_m || d0 > Cr.passMax_m) continue;
-    const v0 = leadTarget(ctx, state, b.x, b.y, j, _o, 0);
-    const tx = _o[0], ty = _o[1];
+    R[0] = bx; R[1] = by; leadTargetR(ctx, state, j, R, 0);
+    const tx = R[2], ty = R[3], v0 = R[4];
     if (tx < 0.5 || tx > WIDTH - 0.5 || ty < 0.5 || ty > LENGTH - 0.5) continue;
-    const fwd = (ty - b.y) * sgn;
+    const fwd = (ty - by) * sgn;
     if (fwd < -Cr.backPassMax_m) continue;
-    const p0 = marginToP(ctx, laneMargin(ctx, state, team, b.x, b.y, tx, ty, v0 * A.lanes.ballSpeedFrac));
-    const free = clamp((nearestOpp(state, team, tx, ty) - 1) / U.freeRange_m, 0, 1);
-    const gain = posValue(ctx, team, half, tx, ty) + U.openBonus * free;
-    const u = p0 * gain - (1 - p0) * vOppHere * U.lossMul - U.passCost * (1 - U.pressPassRelief * press) + gauss(state, noise);
+    R[5] = bx; R[6] = by; R[7] = tx; R[8] = ty; R[9] = v0 * L.ballSpeedFrac;
+    const pp = L.pBase + laneMarginR(ctx, state, team, R, 5) * 0.001 * L.pPerS;      // = marginToP
+    const p0 = pp < L.pClamp[0] ? L.pClamp[0] : pp > L.pClamp[1] ? L.pClamp[1] : pp;
+    R[0] = tx; R[1] = ty; nearestOppR(state, team, R, 0);
+    const ff = (R[2] - 1) / U.freeRange_m, free = ff < 0 ? 0 : ff > 1 ? 1 : ff;
+    R[0] = tx; R[1] = ty; posValueR(ctx, team, half, R, 0);
+    const gain = R[2] + U.openBonus * free;
+    gaussR(state, R, 10);
+    const u = p0 * gain - (1 - p0) * vOppHere * U.lossMul - U.passCost * (1 - U.pressPassRelief * press) + R[10] * noise;
     if (u > bestU) { bestU = u; bestK = 2; bestArg = j; }
   }
 
   // ---- dribble ----
-  const n = Cr.dribbleDirections, sp = planSpeed(ctx.T, p) * ctx.T.gameplay.player.withBallMul;
+  const pl = ctx.T.gameplay.player;
+  const n = Cr.dribbleDirections, sp = pl.topSpeed_mps * (pl.speedAttrBase + pl.speedAttrPerPoint * p.attr.speed) * pl.withBallMul;
   let dribA = att, dribU = -1e9;
   for (let k = 0; k <= n; k++) {
     let a;
     if (k < n) a = att + (-90 + (180 * k) / (n - 1)) * DEG;
     else { if (pressD > Cr.passIfPressed_m || depth < Cr.noTurnBackDepth_m) break; a = att + Math.PI; }   // turn back out of pressure (not near the own goal)
-    const L = Cr.dribbleLook_m, ax = b.x + cos(a) * L, ay = b.y + sin(a) * L;
+    const Ld = Cr.dribbleLook_m;
+    R[11] = a; sincosAt(R, 11);
+    const ax = bx + R[12] * Ld, ay = by + R[11] * Ld;
     if (ax < 1.5 || ax > WIDTH - 1.5 || ay < 1.5 || ay > LENGTH - 1.5) continue;
-    const m = laneMargin(ctx, state, team, p.x, p.y, ax, ay, sp);
-    const keep = clamp(U.keepBase + m * 0.001 * U.keepPerS, U.keepClamp[0], U.keepClamp[1]) * (1 - U.pressKeepLoss * press);
-    const vOppA = posValue(ctx, 1 - team, half, ax, ay);                  // losing it there gives them this
-    let u = keep * posValue(ctx, team, half, ax, ay) - (1 - keep) * (vOppHere > vOppA ? vOppHere : vOppA) * U.lossMul + gauss(state, noise);
-    if (abs(wrapAngle(a - p.actDir)) < 0.3) u += U.dribbleStick * (1 - U.pressStickRelief * press);
-    if (abs(wrapAngle(a - p.face)) > 2.2) u -= U.turnCost;                   // a sharp reverse risks losing it
+    R[5] = p.x; R[6] = p.y; R[7] = ax; R[8] = ay; R[9] = sp;
+    const m = laneMarginR(ctx, state, team, R, 5);
+    const kf = U.keepBase + m * 0.001 * U.keepPerS;
+    const keep = (kf < U.keepClamp[0] ? U.keepClamp[0] : kf > U.keepClamp[1] ? U.keepClamp[1] : kf) * (1 - U.pressKeepLoss * press);
+    R[0] = ax; R[1] = ay; posValueR(ctx, 1 - team, half, R, 0);
+    const vOppA = R[2];                                                    // losing it there gives them this
+    R[0] = ax; R[1] = ay; posValueR(ctx, team, half, R, 0);
+    gaussR(state, R, 10);
+    let u = keep * R[2] - (1 - keep) * (vOppHere > vOppA ? vOppHere : vOppA) * U.lossMul + R[10] * noise;
+    // |wrapAngle(a − actDir)| < 0.3 → stick; |wrapAngle(a − face)| > 2.2 → turn cost (wrap inline: no boxed doubles)
+    let w1 = a - p.actDir;
+    if (!(w1 > -PI && w1 <= PI)) { w1 = w1 - TAU * Math.floor((w1 + PI) / TAU); if (w1 <= -PI) w1 += TAU; }
+    if ((w1 < 0 ? -w1 : w1) < 0.3) u += U.dribbleStick * (1 - U.pressStickRelief * press);
+    let w2 = a - p.face;
+    if (!(w2 > -PI && w2 <= PI)) { w2 = w2 - TAU * Math.floor((w2 + PI) / TAU); if (w2 <= -PI) w2 += TAU; }
+    if ((w2 < 0 ? -w2 : w2) > 2.2) u -= U.turnCost;                         // a sharp reverse risks losing it
     if (u > dribU) { dribU = u; dribA = a; }
   }
   if (dribU > bestU) { bestU = dribU; bestK = 3; }
@@ -113,11 +149,18 @@ function decide(ctx, state, i) {
     for (let j = team * 11 + 1; j < team * 11 + 11; j++) {
       const q = state.players[j];
       if (j === i || q.sentOff || isScripted(q.act)) continue;
-      const fwd = (q.y - b.y) * sgn, d0 = dist(b.x, b.y, q.x, q.y);
+      const qdx = q.x - bx, qdy = q.y - by;
+      const fwd = (q.y - by) * sgn, d0 = sqrt(qdx * qdx + qdy * qdy);
       if (fwd < Cr.longMinFwd_m || d0 > Cr.longMax_m) continue;
-      const pL = clamp((nearestOpp(state, team, q.x, q.y) - U.longFreeMin_m) / U.longFreeRange_m, U.longPClamp[0], U.longPClamp[1]);
-      const u = pL * posValue(ctx, team, half, q.x, q.y) - (1 - pL) * posValue(ctx, 1 - team, half, q.x, q.y) * U.lossMul
-        - U.longCost * (1 - U.longPressRelief * press) + gauss(state, noise);
+      R[0] = q.x; R[1] = q.y; nearestOppR(state, team, R, 0);
+      const lf = (R[2] - U.longFreeMin_m) / U.longFreeRange_m;
+      const pL = lf < U.longPClamp[0] ? U.longPClamp[0] : lf > U.longPClamp[1] ? U.longPClamp[1] : lf;
+      R[0] = q.x; R[1] = q.y; posValueR(ctx, team, half, R, 0);
+      const vMine = R[2];
+      R[0] = q.x; R[1] = q.y; posValueR(ctx, 1 - team, half, R, 0);
+      gaussR(state, R, 10);
+      const u = pL * vMine - (1 - pL) * R[2] * U.lossMul
+        - U.longCost * (1 - U.longPressRelief * press) + R[10] * noise;
       if (u > longU) { longU = u; longJ = j; }
     }
     if (longJ >= 0 && longU > bestU) { bestU = longU; bestK = 6; bestArg = longJ; }
@@ -131,12 +174,13 @@ function decide(ctx, state, i) {
       const q = state.players[j];
       if (j !== i && !q.sentOff && abs(gy - q.y) < 16.5 && abs(q.x - CX) < 20) inBox++;
     }
-    const u = U.crossBase + U.crossPerMate * (inBox < 4 ? inBox : 4) + gauss(state, noise);
+    gaussR(state, R, 10);
+    const u = U.crossBase + U.crossPerMate * (inBox < 4 ? inBox : 4) + R[10] * noise;
     if (u > bestU) { bestU = u; bestK = 4; }
   }
 
   // ---- clear (own third only) ----
-  if (depth < LENGTH / 3 && U.clearValue + gauss(state, noise) > bestU) { bestU = U.clearValue; bestK = 5; }
+  if (depth < LENGTH / 3) { gaussR(state, R, 10); if (U.clearValue + R[10] * noise > bestU) { bestU = U.clearValue; bestK = 5; } }
 
   switch (bestK) {
     case 1: {
@@ -162,3 +206,4 @@ function decide(ctx, state, i) {
     default: p.actDir = dribA;
   }
 }
+

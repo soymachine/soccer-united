@@ -225,7 +225,7 @@ test('difficulty: CPU teams use the selected level; the AI mates of a human use 
 // ---------------------------------------------------------------------------
 // Determinism, cost, allocation
 // ---------------------------------------------------------------------------
-const GOLDEN_AI_3600 = 923377373;  // AI vs AI, ENG–FRA seed 11, 3600 ticks (re-record on intended AI/sim changes; B2-fix-game D-B2F-1, was 889052069)
+const GOLDEN_AI_3600 = 2057142521;  // AI vs AI, ENG–FRA seed 11, 3600 ticks (re-record on intended AI/sim changes; B3/sim-alloc-balance D-B3-SAB-3, was 923377373)
 
 test('AI vs AI is deterministic: golden hash, and clone mid-way → same result', () => {
   const run = (st, sim, n) => { for (let t = 0; t < n; t++) sim.step(st, [null, null]); return st; };
@@ -297,12 +297,16 @@ test('fun acceptance: 20 AI-vs-AI 5-minute matches meet SYNTHESIS §3.6', { time
 // B2-fix-game: difficulty scaling, long ball, keeper attributes
 // ---------------------------------------------------------------------------
 
-test('difficulty: vs the scripted bot the CPU shoots and scores more from easy to hard (3 matches each)', { timeout: 120000 }, () => {
+// B3/sim-alloc-balance: 12 matches per level (3 were within the match-to-match noise once
+// play became more end-to-end: normal 27 vs hard 16 CPU shots over 3, 50 vs 64 over 12)
+test('difficulty: vs the scripted bot the CPU shoots and scores more from easy to hard (12 matches each)', { timeout: 180000 }, () => {
   const res = {};
+  const PAIRS = [[1, 'BRA', 'SCO'], [2, 'ENG', 'FRA'], [3, 'SCO', 'BRA'], [4, 'FRA', 'ENG'], [5, 'ITA', 'MEX'], [6, 'MEX', 'ITA']];
+  const games = [...PAIRS, ...PAIRS.map(([s, h, a]) => [s + 6, h, a])];
   for (const lvl of ['easy', 'normal', 'hard']) {
     const D = loadData(lvl === 'normal' ? {} : { difficulty: lvl });
     let shots = 0, conceded = 0;
-    for (const [seed, home, away] of [[1, 'BRA', 'SCO'], [2, 'ENG', 'FRA'], [3, 'SCO', 'BRA']]) {
+    for (const [seed, home, away] of games) {
       const st = createMatch(matchSetup(D.teams, { seed, home, away, humans: [{ team: 0 }, null] }));
       const sim = createSim(D.T), bot = makeBot(0), inp = [null, null];
       while (st.phase !== 'end' && st.tick < 40000) { inp[0] = bot(st); sim.step(st, inp); }
@@ -315,7 +319,7 @@ test('difficulty: vs the scripted bot the CPU shoots and scores more from easy t
   assert.ok(res.easy.conceded <= res.normal.conceded && res.normal.conceded <= res.hard.conceded, `goals conceded ${msg}`);
 });
 
-test('open: a straight run from the centre keeps the ball longest on easy, shortest on hard', { todo: 'B2-fix-game: easy 173 > normal 86 but hard 130 ticks (before: 191 / 86 / 130) (losses are body deflections off a defender standing in the run, not CPU challenges)' }, () => {
+test('open: a straight run from the centre keeps the ball longest on easy, shortest on hard', () => {   // B3/sim-alloc-balance: 184 / 91 / 67 ticks (hard jockeys 0.9 m, commits 0.6)
   const med = {};
   for (const lvl of ['easy', 'normal', 'hard']) {
     const D = loadData(lvl === 'normal' ? {} : { difficulty: lvl }), keep = [];

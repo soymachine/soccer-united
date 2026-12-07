@@ -1,0 +1,668 @@
+{
+ "seed": 11,
+ "sub": 2,
+ "ticks": 3600,
+ "frames": 7200,
+ "score": [
+  0,
+  0
+ ],
+ "skate": [
+  {
+   "speed": "0-0.5",
+   "stances": 100,
+   "p50": 0.03,
+   "p95": 0.49,
+   "max": 0.85,
+   "over1px": 0,
+   "over2px": 0
+  },
+  {
+   "speed": "0.5-2",
+   "stances": 261,
+   "p50": 0.15,
+   "p95": 0.5,
+   "max": 4.99,
+   "over1px": 1,
+   "over2px": 1
+  },
+  {
+   "speed": "2-4",
+   "stances": 919,
+   "p50": 0.14,
+   "p95": 0.39,
+   "max": 4.99,
+   "over1px": 2,
+   "over2px": 2
+  },
+  {
+   "speed": "4-6",
+   "stances": 742,
+   "p50": 0.16,
+   "p95": 0.45,
+   "max": 4.24,
+   "over1px": 2,
+   "over2px": 2
+  },
+  {
+   "speed": "6-99",
+   "stances": 432,
+   "p50": 0.07,
+   "p95": 0.25,
+   "max": 0.52,
+   "over1px": 0,
+   "over2px": 0
+  }
+ ],
+ "pops": {
+  "thresholdPx": 3,
+  "count": 4427,
+  "onFacingChange": 2609,
+  "noFacingChange": 1818,
+  "perMin": 4427,
+  "byTransition": {
+   "facing loco->loco": {
+    "n": 2576,
+    "max": 10.2
+   },
+   "loco->loco": {
+    "n": 1779,
+    "max": 4.9
+   },
+   "facing pass->pass": {
+    "n": 24,
+    "max": 7.7
+   },
+   "loco->pass": {
+    "n": 12,
+    "max": 5.6
+   },
+   "loco->shot": {
+    "n": 1,
+    "max": 4.5
+   },
+   "shot->shot": {
+    "n": 4,
+    "max": 3.8
+   },
+   "dive->dive": {
+    "n": 3,
+    "max": 4.7
+   },
+   "facing shot->shot": {
+    "n": 3,
+    "max": 6.6
+   },
+   "facing dive->dive": {
+    "n": 1,
+    "max": 3.2
+   },
+   "header->header": {
+    "n": 7,
+    "max": 5
+   },
+   "facing header->loco": {
+    "n": 2,
+    "max": 7.2
+   },
+   "fall->fall": {
+    "n": 10,
+    "max": 6.6
+   },
+   "facing fall->fall": {
+    "n": 2,
+    "max": 9.3
+   },
+   "slide->slide": {
+    "n": 1,
+    "max": 3.4
+   },
+   "facing loco->throwin": {
+    "n": 1,
+    "max": 8.6
+   },
+   "throwin->throwin": {
+    "n": 1,
+    "max": 4
+   }
+  },
+  "worstNoFacing": [
+   {
+    "tick": 1083,
+    "sub": 2,
+    "i": 10,
+    "px": 6.6,
+    "joint": 3,
+    "facing": false,
+    "act": "down",
+    "clip": "fall",
+    "prevClip": "fall",
+    "speed": 1.8
+   },
+   {
+    "tick": 3302,
+    "sub": 1,
+    "i": 17,
+    "px": 5.6,
+    "joint": 17,
+    "facing": false,
+    "act": "kick",
+    "clip": "pass",
+    "prevClip": "loco",
+    "speed": 7.6
+   },
+   {
+    "tick": 2118,
+    "sub": 2,
+    "i": 9,
+    "px": 5.3,
+    "joint": 16,
+    "facing": false,
+    "act": "down",
+    "clip": "fall",
+    "prevClip": "fall",
+    "speed": 0.2
+   },
+   {
+    "tick": 200,
+    "sub": 1,
+    "i": 8,
+    "px": 5.2,
+    "joint": 15,
+    "facing": false,
+    "act": "kick",
+    "clip": "pass",
+    "prevClip": "loco",
+    "speed": 8.3
+   },
+   {
+    "tick": 3031,
+    "sub": 2,
+    "i": 6,
+    "px": 5.2,
+    "joint": 16,
+    "facing": false,
+    "act": "down",
+    "clip": "fall",
+    "prevClip": "fall",
+    "speed": 0.2
+   },
+   {
+    "tick": 2088,
+    "sub": 1,
+    "i": 9,
+    "px": 5,
+    "joint": 16,
+    "facing": false,
+    "act": "header",
+    "clip": "header",
+    "prevClip": "header",
+    "speed": 7
+   },
+   {
+    "tick": 691,
+    "sub": 2,
+    "i": 0,
+    "px": 4.9,
+    "joint": 17,
+    "facing": false,
+    "act": "run",
+    "clip": "loco",
+    "prevClip": "loco",
+    "speed": 0.7
+   },
+   {
+    "tick": 1013,
+    "sub": 1,
+    "i": 18,
+    "px": 4.9,
+    "joint": 6,
+    "facing": false,
+    "act": "header",
+    "clip": "header",
+    "prevClip": "header",
+    "speed": 0
+   },
+   {
+    "tick": 1526,
+    "sub": 1,
+    "i": 20,
+    "px": 4.9,
+    "joint": 17,
+    "facing": false,
+    "act": "kick",
+    "clip": "pass",
+    "prevClip": "loco",
+    "speed": 7.9
+   },
+   {
+    "tick": 1650,
+    "sub": 1,
+    "i": 14,
+    "px": 4.9,
+    "joint": 17,
+    "facing": false,
+    "act": "run",
+    "clip": "loco",
+    "prevClip": "loco",
+    "speed": 4.7
+   },
+   {
+    "tick": 1672,
+    "sub": 1,
+    "i": 2,
+    "px": 4.9,
+    "joint": 17,
+    "facing": false,
+    "act": "run",
+    "clip": "loco",
+    "prevClip": "loco",
+    "speed": 4.6
+   },
+   {
+    "tick": 3538,
+    "sub": 1,
+    "i": 9,
+    "px": 4.9,
+    "joint": 17,
+    "facing": false,
+    "act": "kick",
+    "clip": "pass",
+    "prevClip": "loco",
+    "speed": 7.9
+   }
+  ],
+  "worst": [
+   {
+    "tick": 1281,
+    "sub": 1,
+    "i": 12,
+    "px": 10.2,
+    "joint": 9,
+    "facing": true,
+    "act": "run",
+    "clip": "loco",
+    "prevClip": "loco",
+    "speed": 3.4
+   },
+   {
+    "tick": 250,
+    "sub": 1,
+    "i": 21,
+    "px": 9.8,
+    "joint": 9,
+    "facing": true,
+    "act": "run",
+    "clip": "loco",
+    "prevClip": "loco",
+    "speed": 2.9
+   },
+   {
+    "tick": 2384,
+    "sub": 1,
+    "i": 1,
+    "px": 9.8,
+    "joint": 9,
+    "facing": true,
+    "act": "run",
+    "clip": "loco",
+    "prevClip": "loco",
+    "speed": 5.1
+   },
+   {
+    "tick": 1282,
+    "sub": 1,
+    "i": 12,
+    "px": 9.7,
+    "joint": 9,
+    "facing": true,
+    "act": "run",
+    "clip": "loco",
+    "prevClip": "loco",
+    "speed": 2.7
+   },
+   {
+    "tick": 3422,
+    "sub": 1,
+    "i": 17,
+    "px": 9.4,
+    "joint": 6,
+    "facing": true,
+    "act": "run",
+    "clip": "loco",
+    "prevClip": "loco",
+    "speed": 6.6
+   },
+   {
+    "tick": 3045,
+    "sub": 1,
+    "i": 6,
+    "px": 9.3,
+    "joint": 9,
+    "facing": true,
+    "act": "idle",
+    "clip": "fall",
+    "prevClip": "fall",
+    "speed": 0.3
+   },
+   {
+    "tick": 3239,
+    "sub": 1,
+    "i": 5,
+    "px": 9.1,
+    "joint": 6,
+    "facing": true,
+    "act": "run",
+    "clip": "loco",
+    "prevClip": "loco",
+    "speed": 2.2
+   },
+   {
+    "tick": 2696,
+    "sub": 1,
+    "i": 14,
+    "px": 8.9,
+    "joint": 6,
+    "facing": true,
+    "act": "run",
+    "clip": "loco",
+    "prevClip": "loco",
+    "speed": 4.8
+   },
+   {
+    "tick": 245,
+    "sub": 1,
+    "i": 1,
+    "px": 8.8,
+    "joint": 9,
+    "facing": true,
+    "act": "run",
+    "clip": "loco",
+    "prevClip": "loco",
+    "speed": 3.8
+   },
+   {
+    "tick": 320,
+    "sub": 1,
+    "i": 7,
+    "px": 8.8,
+    "joint": 9,
+    "facing": true,
+    "act": "run",
+    "clip": "loco",
+    "prevClip": "loco",
+    "speed": 4.2
+   },
+   {
+    "tick": 3539,
+    "sub": 1,
+    "i": 4,
+    "px": 8.7,
+    "joint": 6,
+    "facing": true,
+    "act": "run",
+    "clip": "loco",
+    "prevClip": "loco",
+    "speed": 3.2
+   },
+   {
+    "tick": 3590,
+    "sub": 1,
+    "i": 3,
+    "px": 8.7,
+    "joint": 6,
+    "facing": true,
+    "act": "run",
+    "clip": "loco",
+    "prevClip": "loco",
+    "speed": 4
+   }
+  ]
+ },
+ "flicker": {
+  "windowTicks": 8,
+  "aba": 988,
+  "facingChangesPerPlayerMin": 170.1,
+  "examples": [
+   {
+    "i": 3,
+    "ticks": [
+     87,
+     90,
+     92
+    ],
+    "steps": [
+     3,
+     6,
+     3
+    ],
+    "act": "run",
+    "clip": "loco"
+   },
+   {
+    "i": 11,
+    "ticks": [
+     211,
+     213,
+     214
+    ],
+    "steps": [
+     2,
+     0,
+     2
+    ],
+    "act": "idle",
+    "clip": "loco"
+   },
+   {
+    "i": 11,
+    "ticks": [
+     213,
+     214,
+     216
+    ],
+    "steps": [
+     0,
+     2,
+     0
+    ],
+    "act": "idle",
+    "clip": "loco"
+   },
+   {
+    "i": 11,
+    "ticks": [
+     214,
+     216,
+     217
+    ],
+    "steps": [
+     2,
+     0,
+     2
+    ],
+    "act": "idle",
+    "clip": "loco"
+   },
+   {
+    "i": 11,
+    "ticks": [
+     216,
+     217,
+     219
+    ],
+    "steps": [
+     0,
+     2,
+     0
+    ],
+    "act": "idle",
+    "clip": "loco"
+   },
+   {
+    "i": 11,
+    "ticks": [
+     217,
+     219,
+     220
+    ],
+    "steps": [
+     2,
+     0,
+     2
+    ],
+    "act": "idle",
+    "clip": "loco"
+   },
+   {
+    "i": 11,
+    "ticks": [
+     219,
+     220,
+     222
+    ],
+    "steps": [
+     0,
+     2,
+     0
+    ],
+    "act": "idle",
+    "clip": "loco"
+   },
+   {
+    "i": 11,
+    "ticks": [
+     220,
+     222,
+     223
+    ],
+    "steps": [
+     2,
+     0,
+     2
+    ],
+    "act": "idle",
+    "clip": "loco"
+   },
+   {
+    "i": 11,
+    "ticks": [
+     222,
+     223,
+     225
+    ],
+    "steps": [
+     0,
+     2,
+     0
+    ],
+    "act": "idle",
+    "clip": "loco"
+   },
+   {
+    "i": 11,
+    "ticks": [
+     223,
+     225,
+     226
+    ],
+    "steps": [
+     2,
+     0,
+     2
+    ],
+    "act": "idle",
+    "clip": "loco"
+   }
+  ]
+ },
+ "kicks": {
+  "n": 42,
+  "clips": {
+   "pass:pass": 25,
+   "shot:shot": 2,
+   "cross:shot": 2,
+   "header:loco": 1,
+   "penalty:shot": 1,
+   "header:header": 7,
+   "pass:shot": 2,
+   "lob:shot": 1,
+   "throwin:throwin": 1
+  },
+  "contactErrMs": {
+   "p50": 8,
+   "p95": 12,
+   "max": 64
+  },
+  "bootBallPx": {
+   "n": 41,
+   "p50": 4,
+   "p95": 16.3,
+   "max": 90.9,
+   "over4px": 20
+  },
+  "locoKicks": 1
+ },
+ "actClip": {
+  "kick": {
+   "pass": 25,
+   "shot": 8,
+   "throwin": 1
+  },
+  "run": {
+   "loco": 671,
+   "pass": 25,
+   "shot": 7,
+   "dive": 1,
+   "fall": 3
+  },
+  "idle": {
+   "pass": 25,
+   "loco": 654,
+   "shot": 7,
+   "dive": 1,
+   "header": 4,
+   "fall": 3
+  },
+  "dribble": {
+   "loco": 35
+  },
+  "dive": {
+   "dive": 1
+  },
+  "down": {
+   "dive": 1,
+   "fall": 3,
+   "slide": 1
+  },
+  "header": {
+   "header": 11
+  },
+  "slide": {
+   "slide": 1
+  },
+  "throwin": {
+   "throwin": 1
+  }
+ },
+ "idleSlideFrames": 1032,
+ "idleSlideBy": {
+  "pass/run": 358,
+  "pass/kick": 482,
+  "shot/kick": 82,
+  "shot/run": 104,
+  "pass/idle": 4,
+  "shot/idle": 2
+ },
+ "resets": 69,
+ "clipStarts": {
+  "pass": 25,
+  "shot": 8,
+  "dive": 1,
+  "header": 11,
+  "fall": 3,
+  "slide": 1,
+  "throwin": 1
+ }
+}
+→ docs/tracking/rounds/B3/motion-perf-critic/motion-critic-s11-sub2.json

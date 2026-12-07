@@ -128,6 +128,10 @@ export function createHost(o) {
   // (and its tick), lead level mirrored from the lead+/lead- sent, clean (miss-free) ticks, last tick the
   // link was not 'ok', whether the previous tick was paused
   let missRun = 0, synthRelease = false, synthAt = 0, leadLevel = 0, cleanTicks = 0, lastBadTick = -1e9, wasPaused = false;
+  // external hold (room.js: menu pause, guest dropped, rejoin countdown): ticks
+  // behave exactly like the silence pause (snapshots of the frozen tick keep
+  // flowing; resume() re-aims the guest)
+  let held = false;
   const snapBuf = new Uint8Array(SNAPSHOT_BYTES);
   const hostIn = createInput();
   const meta = { ackInput: 0, echoMs: 0, eventSeq: 0, hostInput: hostIn, atWindow };
@@ -142,6 +146,7 @@ export function createHost(o) {
   function receive(channel, data) {
     if (typeof data === 'string') {
       let m; try { m = JSON.parse(data); } catch { return; }
+      if (!m || typeof m !== 'object') return;   // "null", numbers, strings: ignore
       if (m.t === 'rate') snapEvery = m.every === 2 ? 2 : 1;
       if (o.onMessage) o.onMessage(m);
       return;
@@ -215,7 +220,7 @@ export function createHost(o) {
     host.link = silent > cfg.pauseSilenceMs ? 'paused' : silent > cfg.warnSilenceMs ? 'warn' : 'ok';
     let ev = null;
     if (host.link !== 'ok') lastBadTick = state.tick;
-    const paused = host.link === 'paused' && o.autoPause !== false;
+    const paused = (host.link === 'paused' && o.autoPause !== false) || held;
     if (paused) stats.pausedTicks++;
     else {
       if (wasPaused) resume();
@@ -287,6 +292,10 @@ export function createHost(o) {
   const host = {
     state, sim, guestSlot, hostSlot, stats, link: 'ok',
     receive, tick, sendKeyframe,
+    /** Hold (true) / release (false) the match: the sim stands still while held. */
+    setHold(v) { held = !!v; },
+    get held() { return held; },
+    get paused() { return wasPaused; },
     get snapEvery() { return snapEvery; },
     get ackInput() { return ackInput; },
     get leadLevel() { return leadLevel; },
@@ -363,6 +372,7 @@ export function createGuest(o) {
   function receive(channel, data) {
     if (typeof data === 'string') {
       let m; try { m = JSON.parse(data); } catch { return; }
+      if (!m || typeof m !== 'object') return;   // "null", numbers, strings: ignore
       if (m.t === 'ev') { stats.events++; events.push(m); if (events.length > 256) events.shift(); }
       else if (m.t === 'lead+') leadExtra = Math.min(cfg.leadExtraMax, leadExtra + 1);
       else if (m.t === 'lead-') leadExtra = Math.max(0, leadExtra - 1);

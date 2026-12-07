@@ -1,74 +1,188 @@
-// camera.js — match camera (SYNTHESIS §2.8, data/tuning/camera.json).
+// camera.js — match camera (SYNTHESIS §2.8, games-look.md §0/§1.1, data/tuning/camera.json).
 // Presentation only: it reads the MatchState and never feeds the sim, so it
-// may use plain Math. Positions are world px of screen (0, 0) (the renderer's
-// camPx); the float camera is snapped to integers only at render time.
+// may use plain Math (lines marked lint-allow). Positions are world px of
+// screen (0, 0) (the renderer's camPx); the float camera is snapped to
+// integers only at render time.
 //
 //   const cam = createCamera(T, { w: 320, h: 256 });
-//   cam.reset(state);            // jump onto the ball
-//   cam.update(state, dt);       // once per sim tick (keeps prev for interpolation)
-//   cam.snap(alpha, outXY);      // interpolated, integer-snapped camPx
+//   cam.reset(state);                 // jump onto the ball
+//   cam.update(state, dt);            // once per sim tick (keeps prev for interpolation)
+//   cam.snap(alpha, outXY);           // interpolated, integer-snapped, clamped camPx
+//   cam.panTo(xPx, yPx, dur_s)        // scripted ease-in-out pan to a world-px point (centred)
+//   cam.panToBall(state, dur_s)       //   … to the ball's follow target (restarts, kick-offs)
+//   cam.focus(i)                      // follow player i instead of the ball (goal: hold on scorer); -1 = ball
+//   cam.place(xPx, yPx)               // jump so that world point is centred (intro pans start here)
+//   cam.mode                          // 'follow' | 'pan' | 'focus'
+//   cam.lim                           // integer clamp box of camPx { x0, x1, y0, y1 }
 //
-// target = ballGroundPx + clampLen(ballVelPx·lead_s, leadMax_px)
-//          + attackBiasY_px toward the goal the ball holder attacks.
-// Inside the deadzone (around the screen centre) the camera does not move;
-// outside it follows at follow_hz (followShot_hz for fast balls,
-// followScripted_hz in dead-ball phases), capped at maxSpeed_pxps, and clamped
-// to the pitch plus clampMargin_px. Snap hysteresis: the integer camera moves
-// only once the float is snapHysteresis_px past the current integer.
+// Follow (90s overhead style: ball-led, smooth, no zoom):
+//   target = ballGroundPx + lead + attack bias, where
+//     lead       = clampLen(ballVelPx · lead_s, leadMax_px), low-passed at
+//                  leadSmooth_hz so a kick does not whip the view in one tick
+//                  (the lead then eases in: a long ball still pulls the view
+//                  ahead, as in the genre, but without a jolt);
+//     look-ahead = attackBiasY_px toward the goal the ball's team attacks,
+//                  also low-passed (it flips on a change of possession).
+//   Inside the deadzone (around the screen centre) the camera does not move;
+//   outside it follows at follow_hz (followShot_hz for fast balls,
+//   followScripted_hz in dead-ball phases), capped at maxSpeed_pxps.
+// Clamp: the view stays inside the pitch lines expanded by clampMargin_px
+//   (integer box `lim`); both the float camera and the snapped integer are
+//   clamped, so nothing beyond the clamp is ever shown.
+// Snap [LOCK integer]: the integer camera moves only once the interpolated
+//   float is more than snapHysteresis_px away from it, and moves against the
+//   direction of its last move only once the float is snapReverse_px away
+//   (so a 1-px there-and-back cannot happen: tests/camera.test.mjs frame-diffs
+//   60 s of play at three display rates).
+//   Resting on a clamp edge, the integer leaves it only once the float is a
+//   full pixel inside (the float wiggles there when the target is beyond it).
 
 import { PX, SX, SY } from './pitch.js';
 import { attackSign } from './common.js';
 
+const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+/** Ease-in-out (smoothstep) on t ∈ [0, 1]. */
+export const easeInOut = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
+
 export function createCamera(T, { w = 320, h = 256 } = {}) {
   const C = T.camera, M = C.clampMargin_px;
-  const lim = { x0: -M.side, x1: PX.width + M.side - (w - 1), y0: -M.top, y1: PX.length + M.bottom - (h - 1) };
-  const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
-  const cam = { x: 0, y: 0, px: 0, py: 0, ix: 0, iy: 0, lim };
+  // integer clamp box (camPx of the top-left pixel); the last visible pixel is camPx + w − 1
+  const lim = {
+    x0: Math.floor(-M.side), x1: Math.ceil(PX.width + M.side - (w - 1)),
+    y0: Math.floor(-M.top), y1: Math.ceil(PX.length + M.bottom - (h - 1)),
+  };
+  // a pitch narrower than the view (never at 320 px) would invert the box: centre it
+  if (lim.x1 < lim.x0) lim.x0 = lim.x1 = Math.round((lim.x0 + lim.x1) / 2);
+  if (lim.y1 < lim.y0) lim.y0 = lim.y1 = Math.round((lim.y0 + lim.y1) / 2);
+  const leadHz = C.leadSmooth_hz ?? 6;
+  const reverseHy = C.snapReverse_px ?? 1.6, snapHy = C.snapHysteresis_px ?? 0.5;
 
-  function target(state, out) {
+  const cam = {
+    x: 0, y: 0, px: 0, py: 0, ix: 0, iy: 0, lim,
+    mode: 'follow', focusId: -1,
+    // smoothed lead / bias (world px)
+    lx: 0, ly: 0, bias: 0,
+    // scripted pan
+    pan: { sx: 0, sy: 0, tx: 0, ty: 0, t: 0, dur: 0 },
+    // snap direction memory (ping-pong guard)
+    lastDx: 0, lastDy: 0,
+  };
+
+  /** Follow target (camPx of the top-left) for the current mode; writes out[0..1]. */
+  function target(state, dt, out) {
     const b = state.ball;
-    let tx = b.x * SX, ty = b.y * SY;
-    let lx = b.vx * SX * C.lead_s, ly = b.vy * SY * C.lead_s;
-    const l = Math.hypot(lx, ly);   // lint-allow: presentation (camera never feeds the sim)
-    if (l > C.leadMax_px) { lx *= C.leadMax_px / l; ly *= C.leadMax_px / l; }
-    tx += lx; ty += ly;
-    const team = b.owner >= 0 ? state.players[b.owner].team : b.lastTeam;
-    if (team === 0 || team === 1) ty += attackSign(team, state.half) * C.attackBiasY_px;
+    let tx, ty;
+    if (cam.mode === 'focus' && cam.focusId >= 0 && !state.players[cam.focusId].sentOff) {
+      const p = state.players[cam.focusId];
+      tx = p.x * SX; ty = p.y * SY - 6;          // the figure's body, not its feet
+      cam.lx = 0; cam.ly = 0;
+    } else {
+      tx = b.x * SX; ty = b.y * SY;
+      let lx = b.vx * SX * C.lead_s, ly = b.vy * SY * C.lead_s;
+      const l = Math.sqrt(lx * lx + ly * ly);   // (not Math.hypot: it allocates its rest arguments in V8)
+      if (l > C.leadMax_px) { lx *= C.leadMax_px / l; ly *= C.leadMax_px / l; }
+      if (dt > 0) {
+        const k = 1 - Math.exp(-leadHz * dt);   // lint-allow: presentation
+        cam.lx += (lx - cam.lx) * k; cam.ly += (ly - cam.ly) * k;
+      } else { cam.lx = lx; cam.ly = ly; }
+      const team = b.owner >= 0 ? state.players[b.owner].team : b.lastTeam;
+      const bias = team === 0 || team === 1 ? attackSign(team, state.half) * C.attackBiasY_px : 0;
+      if (dt > 0) cam.bias += (bias - cam.bias) * (1 - Math.exp(-leadHz * 0.5 * dt));   // lint-allow: presentation
+      else cam.bias = bias;
+      tx += cam.lx; ty += cam.ly + cam.bias;
+    }
     out[0] = tx - w / 2; out[1] = ty - h / 2;
     return out;
   }
   const tgt = [0, 0];
 
+  function jump(x, y) {
+    cam.x = cam.px = clamp(x, lim.x0, lim.x1);
+    cam.y = cam.py = clamp(y, lim.y0, lim.y1);
+    cam.ix = Math.round(cam.x) | 0; cam.iy = Math.round(cam.y) | 0;
+    cam.lastDx = cam.lastDy = 0;
+  }
+
   cam.reset = (state) => {
-    target(state, tgt);
-    cam.x = cam.px = clamp(tgt[0], lim.x0, lim.x1);
-    cam.y = cam.py = clamp(tgt[1], lim.y0, lim.y1);
-    cam.ix = Math.round(cam.x); cam.iy = Math.round(cam.y);
+    cam.mode = 'follow'; cam.focusId = -1;
+    target(state, 0, tgt);
+    jump(tgt[0], tgt[1]);
+  };
+
+  /** Centre the view on world px (x, y) immediately (start of an intro pan). */
+  cam.place = (x, y) => { jump(x - w / 2, y - h / 2); };
+
+  /** Scripted ease-in-out pan to centre world px (x, y) over dur seconds; then back to following. */
+  cam.panTo = (x, y, dur = C.scriptedPan_s ?? 0.7) => {
+    const P = cam.pan;
+    P.sx = cam.x; P.sy = cam.y;
+    P.tx = clamp(x - w / 2, lim.x0, lim.x1); P.ty = clamp(y - h / 2, lim.y0, lim.y1);
+    P.t = 0; P.dur = Math.max(1e-3, dur);
+    cam.mode = 'pan'; cam.focusId = -1;
+  };
+  /** Pan to the ball's follow target (restarts / kick-offs). */
+  cam.panToBall = (state, dur) => {
+    const saved = cam.mode;
+    cam.mode = 'follow';
+    target(state, 0, tgt);
+    cam.mode = saved;
+    cam.panTo(tgt[0] + w / 2, tgt[1] + h / 2, dur);
+  };
+  /** Follow player i (goal celebration: hold on the scorer); i < 0 = back to the ball. */
+  cam.focus = (i) => {
+    if (i >= 0) { cam.mode = 'focus'; cam.focusId = i; } else if (cam.mode === 'focus') { cam.mode = 'follow'; cam.focusId = -1; }
   };
 
   cam.update = (state, dt) => {
     cam.px = cam.x; cam.py = cam.y;
-    target(state, tgt);
+    if (cam.mode === 'pan') {
+      const P = cam.pan;
+      P.t += dt;
+      const e = easeInOut(P.t / P.dur);
+      cam.x = P.sx + (P.tx - P.sx) * e; cam.y = P.sy + (P.ty - P.sy) * e;
+      if (P.t >= P.dur) cam.mode = 'follow';
+      target(state, dt, tgt);         // keep the lead filter warm during the pan
+      return;
+    }
+    target(state, dt, tgt);
     const b = state.ball, fast = b.vx * b.vx + b.vy * b.vy > 400;
-    const hz = state.phase !== 'play' ? C.followScripted_hz : fast ? C.followShot_hz : C.follow_hz;
+    const hz = cam.mode === 'focus' || state.phase !== 'play' ? C.followScripted_hz : fast ? C.followShot_hz : C.follow_hz;
     const dz = C.deadzone_px;
     let ex = tgt[0] - cam.x, ey = tgt[1] - cam.y;
     ex = Math.abs(ex) <= dz[0] ? 0 : ex - Math.sign(ex) * dz[0];
     ey = Math.abs(ey) <= dz[1] ? 0 : ey - Math.sign(ey) * dz[1];
     const k = 1 - Math.exp(-hz * dt);   // lint-allow: presentation
     let mx = ex * k, my = ey * k;
-    const m = Math.hypot(mx, my), cap = C.maxSpeed_pxps * dt;   // lint-allow: presentation
+    const m = Math.sqrt(mx * mx + my * my), cap = C.maxSpeed_pxps * dt;
     if (m > cap) { mx *= cap / m; my *= cap / m; }
     cam.x = clamp(cam.x + mx, lim.x0, lim.x1);
     cam.y = clamp(cam.y + my, lim.y0, lim.y1);
   };
 
+  /**
+   * One axis of the snap: move the integer only past the hysteresis; against
+   * the direction of the last integer move only past snapReverse_px (a float
+   * that turns back by about a pixel never pulls the view back one pixel —
+   * the 1-px ping-pong); resting on a clamp edge, leave it only a full pixel in.
+   */
+  const SF = new Float64Array(2);     // the float camera for snapAxis (a double argument would be boxed per call)
+  function snapAxis(k, i, last, hy, lo, hi) {
+    const f = SF[k], d = f - i;
+    if (d > -hy && d < hy) return i;
+    // resting on a clamp edge: the float wiggles just inside it when the target is beyond it
+    if ((i === lo || i === hi) && d > -1 && d < 1) return i;
+    if ((d > 0 ? 1 : -1) === -last && (d < 0 ? -d : d) < reverseHy) return i;
+    return Math.round(f) | 0;          // a small integer (Smi): stored without boxing
+  }
+
   cam.snap = (alpha, out) => {
-    const x = cam.px + (cam.x - cam.px) * alpha, y = cam.py + (cam.y - cam.py) * alpha;
-    const hy = C.snapHysteresis_px ?? 0.5;
-    if (Math.abs(x - cam.ix) > hy) cam.ix = Math.round(x);
-    if (Math.abs(y - cam.iy) > hy) cam.iy = Math.round(y);
-    out[0] = cam.ix; out[1] = cam.iy;
+    SF[0] = cam.px + (cam.x - cam.px) * alpha; SF[1] = cam.py + (cam.y - cam.py) * alpha;
+    const nx = clamp(snapAxis(0, cam.ix, cam.lastDx, snapHy, lim.x0, lim.x1), lim.x0, lim.x1);
+    const ny = clamp(snapAxis(1, cam.iy, cam.lastDy, snapHy, lim.y0, lim.y1), lim.y0, lim.y1);
+    if (nx !== cam.ix) cam.lastDx = nx > cam.ix ? 1 : -1;
+    if (ny !== cam.iy) cam.lastDy = ny > cam.iy ? 1 : -1;
+    cam.ix = nx; cam.iy = ny;
+    out[0] = nx; out[1] = ny;
     return out;
   };
   return cam;

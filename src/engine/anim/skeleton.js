@@ -59,7 +59,12 @@ export function createRig(anim, override = null) {
   return {
     rest,
     armExtra: override?.armReach?.extra_rp ?? r.armReach?.extra_rp ?? 0,
+    armClipAdd: override?.armReach?.clipAdd_rp ?? r.armReach?.clipAdd_rp ?? 0,
     depthScale: override?.figureDepthScale ?? r.figureDepthScale ?? 1,
+    /** Depth-squash pivot range between the ankles, metres (B3; 0 = root pivot). See projection.js figurePivotPx. */
+    depthPivot: override?.figureDepthPivot_m ?? r.figureDepthPivot_m ?? 0,
+    /** …applied only while the head is at least this high (m): lying figures keep the root pivot. */
+    depthPivotMinHeadZ: r.figureDepthPivotMinHeadZ_m ?? 0,
     toeForward: r.toeForward_rp ?? 1.2,
     rpMetres: anim.rpMetres ?? 0.14,
     /** Leg length change per height class (0 short, 1 normal, 2 tall), rp. */

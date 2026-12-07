@@ -1,0 +1,1561 @@
+{
+  "summary": {
+    "seed": 11,
+    "ticks": 11283,
+    "score": [
+      1,
+      0
+    ],
+    "maxCharacters": 22,
+    "kits": [
+      "home",
+      "home"
+    ],
+    "kitDeltaE": 0.29722214209436804,
+    "kicks": 155,
+    "kicksWithClip": 155,
+    "kickAlignMs": {
+      "p50": 0,
+      "p95": 0,
+      "max": 85
+    },
+    "kickClips": {
+      "pass:pass": 97,
+      "pass:shot": 17,
+      "shot:shot": 9,
+      "clear:shot": 5,
+      "throwin:throwin": 3,
+      "header:header": 20,
+      "volley:header": 1,
+      "punt:shot": 2,
+      "lob:shot": 1
+    },
+    "actEdges": {
+      "kick": {
+        "n": 134,
+        "clips": {
+          "pass": 97,
+          "shot": 34,
+          "throwin": 3
+        }
+      },
+      "run": {
+        "n": 2192,
+        "clips": {
+          "loco": 2037,
+          "pass": 97,
+          "shot": 33,
+          "dive_R": 3,
+          "fall": 13,
+          "header": 7,
+          "dive": 2
+        }
+      },
+      "idle": {
+        "n": 2200,
+        "clips": {
+          "pass": 99,
+          "loco": 2040,
+          "slide": 3,
+          "shot": 33,
+          "dive_R": 3,
+          "fall": 13,
+          "header": 7,
+          "dive": 2
+        }
+      },
+      "dribble": {
+        "n": 143,
+        "clips": {
+          "loco": 139,
+          "pass": 2,
+          "fall": 1,
+          "shot": 1
+        }
+      },
+      "slide": {
+        "n": 4,
+        "clips": {
+          "slide": 4
+        }
+      },
+      "down": {
+        "n": 21,
+        "clips": {
+          "slide": 3,
+          "dive_R": 3,
+          "fall": 13,
+          "dive": 2
+        }
+      },
+      "dive": {
+        "n": 6,
+        "clips": {
+          "dive_R": 4,
+          "dive": 2
+        }
+      },
+      "throwin": {
+        "n": 3,
+        "clips": {
+          "throwin": 3
+        }
+      },
+      "header": {
+        "n": 35,
+        "clips": {
+          "header": 35
+        }
+      },
+      "catch": {
+        "n": 1,
+        "clips": {
+          "gk_catch": 1
+        }
+      },
+      "hold": {
+        "n": 1,
+        "clips": {
+          "gk_catch": 1
+        }
+      },
+      "celebrate": {
+        "n": 1,
+        "clips": {
+          "celeb_run": 1
+        }
+      }
+    },
+    "clipStarts": {
+      "pass": 97,
+      "slide": 4,
+      "shot": 34,
+      "dive_R": 4,
+      "throwin": 3,
+      "header": 35,
+      "fall": 13,
+      "gk_catch": 1,
+      "dive": 2,
+      "celeb_run": 1
+    },
+    "resets": 42
+  },
+  "kicks": [
+    {
+      "tick": 48,
+      "by": 9,
+      "type": "pass",
+      "clip": "pass",
+      "errMs": 0,
+      "fromAct": "idle"
+    },
+    {
+      "tick": 90,
+      "by": 10,
+      "type": "pass",
+      "clip": "pass",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 163,
+      "by": 8,
+      "type": "pass",
+      "clip": "pass",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 274,
+      "by": 8,
+      "type": "pass",
+      "clip": "pass",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 296,
+      "by": 7,
+      "type": "pass",
+      "clip": "shot",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 372,
+      "by": 5,
+      "type": "pass",
+      "clip": "pass",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 399,
+      "by": 5,
+      "type": "pass",
+      "clip": "pass",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 558,
+      "by": 21,
+      "type": "pass",
+      "clip": "pass",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 649,
+      "by": 19,
+      "type": "pass",
+      "clip": "pass",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 670,
+      "by": 5,
+      "type": "pass",
+      "clip": "pass",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 906,
+      "by": 1,
+      "type": "pass",
+      "clip": "shot",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 915,
+      "by": 6,
+      "type": "pass",
+      "clip": "shot",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 987,
+      "by": 4,
+      "type": "pass",
+      "clip": "pass",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 1011,
+      "by": 3,
+      "type": "pass",
+      "clip": "pass",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 1060,
+      "by": 8,
+      "type": "pass",
+      "clip": "shot",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 1138,
+      "by": 1,
+      "type": "pass",
+      "clip": "pass",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 1200,
+      "by": 4,
+      "type": "pass",
+      "clip": "shot",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 1244,
+      "by": 1,
+      "type": "pass",
+      "clip": "pass",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 1281,
+      "by": 4,
+      "type": "pass",
+      "clip": "pass",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 1322,
+      "by": 2,
+      "type": "pass",
+      "clip": "pass",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 1346,
+      "by": 3,
+      "type": "pass",
+      "clip": "pass",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 1357,
+      "by": 2,
+      "type": "pass",
+      "clip": "pass",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 1389,
+      "by": 3,
+      "type": "pass",
+      "clip": "pass",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 1411,
+      "by": 4,
+      "type": "pass",
+      "clip": "pass",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 1421,
+      "by": 3,
+      "type": "pass",
+      "clip": "shot",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 1473,
+      "by": 2,
+      "type": "pass",
+      "clip": "shot",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 1513,
+      "by": 3,
+      "type": "pass",
+      "clip": "shot",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 1576,
+      "by": 2,
+      "type": "pass",
+      "clip": "pass",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 1614,
+      "by": 3,
+      "type": "pass",
+      "clip": "shot",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 1697,
+      "by": 4,
+      "type": "pass",
+      "clip": "pass",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 1725,
+      "by": 7,
+      "type": "pass",
+      "clip": "shot",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 1808,
+      "by": 1,
+      "type": "pass",
+      "clip": "shot",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 1862,
+      "by": 4,
+      "type": "pass",
+      "clip": "pass",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 1918,
+      "by": 2,
+      "type": "pass",
+      "clip": "shot",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 1965,
+      "by": 1,
+      "type": "pass",
+      "clip": "pass",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 1991,
+      "by": 21,
+      "type": "shot",
+      "clip": "shot",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 2039,
+      "by": 2,
+      "type": "pass",
+      "clip": "pass",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 2070,
+      "by": 21,
+      "type": "shot",
+      "clip": "shot",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 2156,
+      "by": 0,
+      "type": "pass",
+      "clip": "shot",
+      "errMs": 0,
+      "fromAct": "idle"
+    },
+    {
+      "tick": 2210,
+      "by": 5,
+      "type": "pass",
+      "clip": "pass",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 2281,
+      "by": 2,
+      "type": "pass",
+      "clip": "pass",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 2306,
+      "by": 5,
+      "type": "pass",
+      "clip": "pass",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 2388,
+      "by": 21,
+      "type": "shot",
+      "clip": "shot",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 2444,
+      "by": 4,
+      "type": "pass",
+      "clip": "pass",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 2528,
+      "by": 10,
+      "type": "pass",
+      "clip": "pass",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 2562,
+      "by": 8,
+      "type": "pass",
+      "clip": "pass",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 2656,
+      "by": 4,
+      "type": "clear",
+      "clip": "shot",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 2782,
+      "by": 20,
+      "type": "throwin",
+      "clip": "throwin",
+      "errMs": -85,
+      "fromAct": "throwin"
+    },
+    {
+      "tick": 2842,
+      "by": 16,
+      "type": "header",
+      "clip": "header",
+      "errMs": 0,
+      "fromAct": "header"
+    },
+    {
+      "tick": 2861,
+      "by": 8,
+      "type": "header",
+      "clip": "header",
+      "errMs": 0,
+      "fromAct": "header"
+    },
+    {
+      "tick": 3305,
+      "by": 20,
+      "type": "pass",
+      "clip": "pass",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 3469,
+      "by": 18,
+      "type": "pass",
+      "clip": "pass",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 3513,
+      "by": 21,
+      "type": "pass",
+      "clip": "pass",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 3583,
+      "by": 15,
+      "type": "pass",
+      "clip": "pass",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 3625,
+      "by": 19,
+      "type": "pass",
+      "clip": "shot",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 3638,
+      "by": 15,
+      "type": "pass",
+      "clip": "pass",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 3661,
+      "by": 18,
+      "type": "pass",
+      "clip": "pass",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 3694,
+      "by": 19,
+      "type": "pass",
+      "clip": "pass",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 3738,
+      "by": 14,
+      "type": "pass",
+      "clip": "pass",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 3793,
+      "by": 17,
+      "type": "clear",
+      "clip": "shot",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 3877,
+      "by": 5,
+      "type": "header",
+      "clip": "header",
+      "errMs": 0,
+      "fromAct": "run"
+    },
+    {
+      "tick": 3932,
+      "by": 18,
+      "type": "volley",
+      "clip": "header",
+      "errMs": 0,
+      "fromAct": "run"
+    },
+    {
+      "tick": 4060,
+      "by": 5,
+      "type": "pass",
+      "clip": "pass",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 4128,
+      "by": 21,
+      "type": "pass",
+      "clip": "pass",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 4237,
+      "by": 17,
+      "type": "pass",
+      "clip": "pass",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 4280,
+      "by": 20,
+      "type": "pass",
+      "clip": "pass",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 4373,
+      "by": 16,
+      "type": "pass",
+      "clip": "pass",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 4520,
+      "by": 10,
+      "type": "pass",
+      "clip": "pass",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 4604,
+      "by": 13,
+      "type": "clear",
+      "clip": "shot",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 4717,
+      "by": 8,
+      "type": "throwin",
+      "clip": "throwin",
+      "errMs": -85,
+      "fromAct": "throwin"
+    },
+    {
+      "tick": 4787,
+      "by": 9,
+      "type": "header",
+      "clip": "header",
+      "errMs": 0,
+      "fromAct": "header"
+    },
+    {
+      "tick": 4928,
+      "by": 16,
+      "type": "pass",
+      "clip": "pass",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 5002,
+      "by": 18,
+      "type": "pass",
+      "clip": "pass",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 5052,
+      "by": 9,
+      "type": "pass",
+      "clip": "pass",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 5088,
+      "by": 21,
+      "type": "pass",
+      "clip": "pass",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 5252,
+      "by": 19,
+      "type": "pass",
+      "clip": "pass",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 5352,
+      "by": 9,
+      "type": "pass",
+      "clip": "pass",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 5376,
+      "by": 18,
+      "type": "pass",
+      "clip": "shot",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 5441,
+      "by": 16,
+      "type": "pass",
+      "clip": "pass",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 5618,
+      "by": 20,
+      "type": "pass",
+      "clip": "pass",
+      "errMs": 0,
+      "fromAct": "idle"
+    },
+    {
+      "tick": 5658,
+      "by": 21,
+      "type": "pass",
+      "clip": "pass",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 5731,
+      "by": 19,
+      "type": "pass",
+      "clip": "pass",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 5877,
+      "by": 9,
+      "type": "pass",
+      "clip": "pass",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 5935,
+      "by": 5,
+      "type": "pass",
+      "clip": "pass",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 6302,
+      "by": 1,
+      "type": "pass",
+      "clip": "pass",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 6363,
+      "by": 2,
+      "type": "pass",
+      "clip": "pass",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 6497,
+      "by": 19,
+      "type": "shot",
+      "clip": "shot",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 6587,
+      "by": 0,
+      "type": "punt",
+      "clip": "shot",
+      "errMs": 0,
+      "fromAct": "hold"
+    },
+    {
+      "tick": 6692,
+      "by": 16,
+      "type": "header",
+      "clip": "header",
+      "errMs": 0,
+      "fromAct": "header"
+    },
+    {
+      "tick": 6727,
+      "by": 7,
+      "type": "header",
+      "clip": "header",
+      "errMs": 0,
+      "fromAct": "header"
+    },
+    {
+      "tick": 6848,
+      "by": 16,
+      "type": "shot",
+      "clip": "shot",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 6929,
+      "by": 9,
+      "type": "pass",
+      "clip": "pass",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 6973,
+      "by": 2,
+      "type": "pass",
+      "clip": "pass",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 7021,
+      "by": 3,
+      "type": "pass",
+      "clip": "pass",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 7079,
+      "by": 1,
+      "type": "pass",
+      "clip": "pass",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 7120,
+      "by": 5,
+      "type": "pass",
+      "clip": "pass",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 7253,
+      "by": 1,
+      "type": "clear",
+      "clip": "shot",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 7255,
+      "by": 5,
+      "type": "pass",
+      "clip": "pass",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 7258,
+      "by": 1,
+      "type": "pass",
+      "clip": "pass",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 7330,
+      "by": 3,
+      "type": "clear",
+      "clip": "shot",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 7444,
+      "by": 19,
+      "type": "header",
+      "clip": "header",
+      "errMs": 0,
+      "fromAct": "header"
+    },
+    {
+      "tick": 7536,
+      "by": 19,
+      "type": "throwin",
+      "clip": "throwin",
+      "errMs": -85,
+      "fromAct": "throwin"
+    },
+    {
+      "tick": 7561,
+      "by": 5,
+      "type": "header",
+      "clip": "header",
+      "errMs": 0,
+      "fromAct": "header"
+    },
+    {
+      "tick": 7580,
+      "by": 19,
+      "type": "header",
+      "clip": "header",
+      "errMs": 0,
+      "fromAct": "header"
+    },
+    {
+      "tick": 7601,
+      "by": 21,
+      "type": "header",
+      "clip": "header",
+      "errMs": 0,
+      "fromAct": "header"
+    },
+    {
+      "tick": 7627,
+      "by": 6,
+      "type": "header",
+      "clip": "header",
+      "errMs": 0,
+      "fromAct": "header"
+    },
+    {
+      "tick": 7797,
+      "by": 9,
+      "type": "pass",
+      "clip": "pass",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 7833,
+      "by": 21,
+      "type": "pass",
+      "clip": "pass",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 7893,
+      "by": 19,
+      "type": "pass",
+      "clip": "pass",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 8101,
+      "by": 19,
+      "type": "pass",
+      "clip": "pass",
+      "errMs": 0,
+      "fromAct": "idle"
+    },
+    {
+      "tick": 8153,
+      "by": 18,
+      "type": "pass",
+      "clip": "pass",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 8335,
+      "by": 18,
+      "type": "pass",
+      "clip": "pass",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 8372,
+      "by": 20,
+      "type": "pass",
+      "clip": "pass",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 8425,
+      "by": 17,
+      "type": "pass",
+      "clip": "pass",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 8570,
+      "by": 10,
+      "type": "shot",
+      "clip": "shot",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 8800,
+      "by": 20,
+      "type": "pass",
+      "clip": "pass",
+      "errMs": 0,
+      "fromAct": "idle"
+    },
+    {
+      "tick": 8840,
+      "by": 21,
+      "type": "pass",
+      "clip": "pass",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 8924,
+      "by": 16,
+      "type": "pass",
+      "clip": "pass",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 8990,
+      "by": 10,
+      "type": "pass",
+      "clip": "pass",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 9083,
+      "by": 16,
+      "type": "pass",
+      "clip": "pass",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 9278,
+      "by": 16,
+      "type": "pass",
+      "clip": "pass",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 9323,
+      "by": 17,
+      "type": "pass",
+      "clip": "pass",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 9380,
+      "by": 10,
+      "type": "pass",
+      "clip": "pass",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 9444,
+      "by": 21,
+      "type": "pass",
+      "clip": "pass",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 9515,
+      "by": 10,
+      "type": "pass",
+      "clip": "pass",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 9619,
+      "by": 8,
+      "type": "pass",
+      "clip": "pass",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 9693,
+      "by": 21,
+      "type": "pass",
+      "clip": "pass",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 9716,
+      "by": 7,
+      "type": "pass",
+      "clip": "pass",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 9739,
+      "by": 10,
+      "type": "pass",
+      "clip": "shot",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 9889,
+      "by": 7,
+      "type": "pass",
+      "clip": "pass",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 9925,
+      "by": 5,
+      "type": "pass",
+      "clip": "pass",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 9986,
+      "by": 6,
+      "type": "pass",
+      "clip": "pass",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 10113,
+      "by": 21,
+      "type": "shot",
+      "clip": "shot",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 10211,
+      "by": 7,
+      "type": "pass",
+      "clip": "pass",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 10276,
+      "by": 2,
+      "type": "pass",
+      "clip": "pass",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 10316,
+      "by": 7,
+      "type": "pass",
+      "clip": "pass",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 10361,
+      "by": 3,
+      "type": "pass",
+      "clip": "pass",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 10444,
+      "by": 8,
+      "type": "pass",
+      "clip": "shot",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 10468,
+      "by": 7,
+      "type": "pass",
+      "clip": "pass",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 10509,
+      "by": 6,
+      "type": "pass",
+      "clip": "pass",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 10565,
+      "by": 8,
+      "type": "pass",
+      "clip": "pass",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 10684,
+      "by": 8,
+      "type": "lob",
+      "clip": "shot",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 10748,
+      "by": 10,
+      "type": "header",
+      "clip": "header",
+      "errMs": 0,
+      "fromAct": "run"
+    },
+    {
+      "tick": 10766,
+      "by": 20,
+      "type": "header",
+      "clip": "header",
+      "errMs": 0,
+      "fromAct": "run"
+    },
+    {
+      "tick": 10794,
+      "by": 21,
+      "type": "header",
+      "clip": "header",
+      "errMs": 0,
+      "fromAct": "header"
+    },
+    {
+      "tick": 10815,
+      "by": 7,
+      "type": "header",
+      "clip": "header",
+      "errMs": 0,
+      "fromAct": "run"
+    },
+    {
+      "tick": 10849,
+      "by": 20,
+      "type": "header",
+      "clip": "header",
+      "errMs": 0,
+      "fromAct": "header"
+    },
+    {
+      "tick": 10871,
+      "by": 7,
+      "type": "header",
+      "clip": "header",
+      "errMs": 0,
+      "fromAct": "header"
+    },
+    {
+      "tick": 10889,
+      "by": 10,
+      "type": "header",
+      "clip": "header",
+      "errMs": 0,
+      "fromAct": "run"
+    },
+    {
+      "tick": 10889,
+      "by": 20,
+      "type": "header",
+      "clip": "header",
+      "errMs": 0,
+      "fromAct": "run"
+    },
+    {
+      "tick": 10952,
+      "by": 3,
+      "type": "header",
+      "clip": "header",
+      "errMs": 0,
+      "fromAct": "header"
+    },
+    {
+      "tick": 11028,
+      "by": 21,
+      "type": "shot",
+      "clip": "shot",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 11121,
+      "by": 9,
+      "type": "pass",
+      "clip": "pass",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 11167,
+      "by": 21,
+      "type": "shot",
+      "clip": "shot",
+      "errMs": 0,
+      "fromAct": "dribble"
+    },
+    {
+      "tick": 11281,
+      "by": 0,
+      "type": "punt",
+      "clip": "shot",
+      "errMs": 0,
+      "fromAct": "idle"
+    }
+  ],
+  "sheets": {
+    "kick": [
+      {
+        "i": 9,
+        "tick": 51,
+        "clipAtEdge": "pass",
+        "clipNow": "pass"
+      },
+      {
+        "i": 10,
+        "tick": 93,
+        "clipAtEdge": "pass",
+        "clipNow": "pass"
+      },
+      {
+        "i": 8,
+        "tick": 166,
+        "clipAtEdge": "pass",
+        "clipNow": "pass"
+      },
+      {
+        "i": 8,
+        "tick": 277,
+        "clipAtEdge": "pass",
+        "clipNow": "pass"
+      }
+    ],
+    "slide": [
+      {
+        "i": 10,
+        "tick": 201,
+        "clipAtEdge": "slide",
+        "clipNow": "slide"
+      },
+      {
+        "i": 9,
+        "tick": 533,
+        "clipAtEdge": "slide",
+        "clipNow": "slide"
+      },
+      {
+        "i": 5,
+        "tick": 6085,
+        "clipAtEdge": "slide",
+        "clipNow": "slide"
+      },
+      {
+        "i": 9,
+        "tick": 8031,
+        "clipAtEdge": "slide",
+        "clipNow": "loco"
+      }
+    ],
+    "down": [
+      {
+        "i": 10,
+        "tick": 229,
+        "clipAtEdge": "slide",
+        "clipNow": "slide"
+      },
+      {
+        "i": 9,
+        "tick": 561,
+        "clipAtEdge": "slide",
+        "clipNow": "slide"
+      },
+      {
+        "i": 0,
+        "tick": 2036,
+        "clipAtEdge": "dive_R",
+        "clipNow": "dive_R"
+      },
+      {
+        "i": 16,
+        "tick": 2869,
+        "clipAtEdge": "fall",
+        "clipNow": "fall"
+      }
+    ],
+    "dive": [
+      {
+        "i": 0,
+        "tick": 2010,
+        "clipAtEdge": "dive_R",
+        "clipNow": "dive_R"
+      },
+      {
+        "i": 0,
+        "tick": 6867,
+        "clipAtEdge": "dive_R",
+        "clipNow": "dive_R"
+      },
+      {
+        "i": 11,
+        "tick": 8592,
+        "clipAtEdge": "dive",
+        "clipNow": "dive"
+      },
+      {
+        "i": 0,
+        "tick": 10133,
+        "clipAtEdge": "dive_R",
+        "clipNow": "dive_R"
+      }
+    ],
+    "throwin": [
+      {
+        "i": 20,
+        "tick": 2728,
+        "clipAtEdge": "throwin",
+        "clipNow": "throwin"
+      },
+      {
+        "i": 8,
+        "tick": 4653,
+        "clipAtEdge": "throwin",
+        "clipNow": "throwin"
+      },
+      {
+        "i": 19,
+        "tick": 7481,
+        "clipAtEdge": "throwin",
+        "clipNow": "throwin"
+      }
+    ],
+    "header": [
+      {
+        "i": 16,
+        "tick": 2848,
+        "clipAtEdge": "header",
+        "clipNow": "header"
+      },
+      {
+        "i": 16,
+        "tick": 2849,
+        "clipAtEdge": "header",
+        "clipNow": "header"
+      },
+      {
+        "i": 8,
+        "tick": 2867,
+        "clipAtEdge": "header",
+        "clipNow": "header"
+      },
+      {
+        "i": 8,
+        "tick": 2868,
+        "clipAtEdge": "header",
+        "clipNow": "header"
+      }
+    ],
+    "catch": [
+      {
+        "i": 0,
+        "tick": 6521,
+        "clipAtEdge": "gk_catch",
+        "clipNow": "gk_catch"
+      }
+    ],
+    "hold": [
+      {
+        "i": 0,
+        "tick": 6553,
+        "clipAtEdge": "gk_catch",
+        "clipNow": "gk_catch"
+      }
+    ],
+    "celebrate": [
+      {
+        "i": 10,
+        "tick": 8642,
+        "clipAtEdge": "celeb_run",
+        "clipNow": "celeb_run"
+      }
+    ]
+  }
+}

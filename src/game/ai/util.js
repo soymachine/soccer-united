@@ -9,9 +9,9 @@
 // compare directly. Everything is dmath + the match PRNG; no allocation.
 
 import { rand } from '../../engine/math/prng.js';
-import { approachAngle, atan2To, PI, TAU } from '../../engine/math/dmath.js';
+import { approachAngle, PI, TAU } from '../../engine/math/dmath.js';
 import { CX, GOAL, LENGTH } from '../pitch.js';
-import { REQ, atan2, sqrt, abs, clamp, wrapAngle, DEG, attackGoalY, planSpeed, humanSlotOf } from '../common.js';
+import { REQ, atan2, atan2R, sqrt, abs, clamp, wrapAngle, DEG, attackGoalY, planSpeed, humanSlotOf } from '../common.js';
 
 export { REQ };
 
@@ -47,8 +47,8 @@ export function moveToT(ctx, state, i, t, full, sprint) {
   const dx = t[0] - p.x, dy = t[1] - p.y, d = sqrt(dx * dx + dy * dy);
   if (d < 0.4) {
     ctx.ivx[i] = 0; ctx.ivy[i] = 0;
-    // = approachAngle(p.face, atan2(ball − p), 0.25), without double returns
-    atan2To(b.y - p.y, b.x - p.x, _a, 0);
+    // = approachAngle(p.face, atan2(ball − p), 0.25), without double arguments or returns
+    _a[0] = b.y - p.y; _a[1] = b.x - p.x; atan2R(_a, 0);
     const to = _a[0], from = p.face;
     let dd = to - from;
     if (!(dd > -PI && dd <= PI)) { dd -= TAU * Math.floor((dd + PI) / TAU); if (dd <= -PI) dd += TAU; }
@@ -59,12 +59,13 @@ export function moveToT(ctx, state, i, t, full, sprint) {
     } else p.face = to;
     return;
   }
-  const top = planSpeed(ctx.T, p);
+  const pl = ctx.T.gameplay.player;                          // = planSpeed(T, p), inline (no double return)
+  const top = pl.topSpeed_mps * (pl.speedAttrBase + pl.speedAttrPerPoint * p.attr.speed);
   let v = full || d > sprint ? top * 1.2 : top * ctx.T.ai.roles.returnSpeedMul;
   if (v > d * 2.5 && !full) v = d * 2.5;
   ctx.ivx[i] = (dx / d) * v; ctx.ivy[i] = (dy / d) * v;
 }
-const _a = new Float64Array(1);
+const _a = new Float64Array(2);
 
 /** ≈ gaussian noise (sum of 3 uniforms) with standard deviation sigma (same unit). */
 export function gauss(state, sigma) {
@@ -89,8 +90,29 @@ export function aimNoise(ctx, state, mul = 1, team = -1) {
 
 /** Angle (rad) the goal mouth (inside the posts) subtends from (x, y) at line gy. */
 export function mouthAngle(x, y, gy) {
-  const hw = GOAL.halfWidth;
-  return abs(wrapAngle(atan2(gy - y, CX - hw - x) - atan2(gy - y, CX + hw - x)));
+  _mv[0] = x; _mv[1] = y; mouthAngleR(gy, _mv, 0);
+  return _mv[2];
+}
+
+// ---------------------------------------------------------------------------
+// Register forms (B3/sim-alloc-balance): the carrier scores ~40 options per
+// decision; with doubles crossing these calls (args and returns) every call
+// boxed 2–4 HeapNumbers. Inputs and results travel in a Float64Array R; only
+// Smis and objects cross. Same arithmetic, same bits as the plain forms
+// (which are now thin wrappers kept for the rare callers).
+// ---------------------------------------------------------------------------
+const _mv = new Float64Array(4);      // wrapper scratch
+const _ma = new Float64Array(2);      // atan2R scratch (mouthAngleR)
+
+/** R[o + 2] = mouth angle (rad) from (R[o], R[o + 1]) at goal line gy. */
+export function mouthAngleR(gy, R, o) {
+  const x = R[o], y = R[o + 1], hw = GOAL.halfWidth;
+  _ma[0] = gy - y; _ma[1] = CX - hw - x; atan2R(_ma, 0);
+  const a1 = _ma[0];
+  _ma[0] = gy - y; _ma[1] = CX + hw - x; atan2R(_ma, 0);
+  let a = a1 - _ma[0];
+  if (!(a > -PI && a <= PI)) { a = a - TAU * Math.floor((a + PI) / TAU); if (a <= -PI) a += TAU; }   // = wrapAngle
+  R[o + 2] = a < 0 ? -a : a;
 }
 
 /**
@@ -100,13 +122,19 @@ export function mouthAngle(x, y, gy) {
  * near = 1 − dGoal/valueRange (the quadratic term only inside valueRange).
  */
 export function posValue(ctx, team, half, x, y) {
-  const U = ctx.T.ai.utility, gy = attackGoalY(team, half);
+  _mv[0] = x; _mv[1] = y; posValueR(ctx, team, half, _mv, 0);
+  return _mv[2];
+}
+/** R[o + 2] = posValue(ctx, team, half, R[o], R[o + 1]) (R[o + 2] is also used as scratch). */
+export function posValueR(ctx, team, half, R, o) {
+  const U = ctx.T.ai.utility, gy = attackGoalY(team, half), x = R[o], y = R[o + 1];
   const dx = CX - x, dy = gy - y, d = sqrt(dx * dx + dy * dy);
-  const prog = 1 - abs(dy) / LENGTH;                     // 0 at the own goal line, 1 at the attacked one
+  const prog = 1 - (dy < 0 ? -dy : dy) / LENGTH;          // 0 at the own goal line, 1 at the attacked one
   const near = 1 - d / U.valueRange_m;
-  if (near <= 0) return U.vBase + U.vProg * prog;
-  const angF = clamp(mouthAngle(x, y, gy) / U.mouthRef_rad, 0, 1);
-  return U.vBase + U.vProg * prog + U.vMax * near * near * (0.5 + 0.5 * angF);
+  if (near <= 0) { R[o + 2] = U.vBase + U.vProg * prog; return; }
+  mouthAngleR(gy, R, o);
+  const f = R[o + 2] / U.mouthRef_rad, angF = f < 0 ? 0 : f > 1 ? 1 : f;
+  R[o + 2] = U.vBase + U.vProg * prog + U.vMax * near * near * (0.5 + 0.5 * angF);
 }
 
 /**
@@ -114,12 +142,37 @@ export function posValue(ctx, team, half, x, y) {
  * beyond carrier.shootRange_m. `open` is the open fraction of the mouth.
  */
 export function shotXG(ctx, team, half, x, y, open) {
-  const U = ctx.T.ai.utility, gy = attackGoalY(team, half);
+  _mv[0] = x; _mv[1] = y; _mv[3] = open; shotXGR(ctx, team, half, _mv, 0);
+  return _mv[2];
+}
+/** R[o + 2] = shotXG(ctx, team, half, R[o], R[o + 1], open = R[o + 3]). */
+export function shotXGR(ctx, team, half, R, o) {
+  const U = ctx.T.ai.utility, gy = attackGoalY(team, half), x = R[o], y = R[o + 1], open = R[o + 3];
   const dx = CX - x, dy = gy - y, d = sqrt(dx * dx + dy * dy);
-  if (d > ctx.T.ai.carrier.shootRange_m) return 0;
-  const base = clamp(U.xgAt0 - d / U.xgFalloff_m, 0, 1);
-  const angF = clamp(mouthAngle(x, y, gy) / U.mouthRef_rad, 0, 1);
-  return base * angF * (U.xgBlockedW + (1 - U.xgBlockedW) * open);
+  if (d > ctx.T.ai.carrier.shootRange_m) { R[o + 2] = 0; return; }
+  const bf = U.xgAt0 - d / U.xgFalloff_m, base = bf < 0 ? 0 : bf > 1 ? 1 : bf;
+  mouthAngleR(gy, R, o);
+  const f = R[o + 2] / U.mouthRef_rad, angF = f < 0 ? 0 : f > 1 ? 1 : f;
+  R[o + 2] = base * angF * (U.xgBlockedW + (1 - U.xgBlockedW) * open);
+}
+
+/** R[o] = (gauss(state, sigma) / sigma): multiply by sigma at the call site (same bits as gauss). */
+export function gaussR(state, R, o) {
+  R[o] = (rand(state) + rand(state) + rand(state) - 1.5) * 2;
+}
+
+/** R[o + 2] = nearestOpp(state, team, R[o], R[o + 1]). */
+export function nearestOppR(state, team, R, o) {
+  const x = R[o], y = R[o + 1];
+  let best = 1e9;
+  const o0 = (1 - team) * 11;
+  for (let k = o0; k < o0 + 11; k++) {
+    const q = state.players[k];
+    if (q.sentOff) continue;
+    const dx = q.x - x, dy = q.y - y, d = dx * dx + dy * dy;
+    if (d < best) best = d;
+  }
+  R[o + 2] = sqrt(best);
 }
 
 /** Distance (m) from (x, y) to the nearest opponent of `team` (outfield and keeper). */

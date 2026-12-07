@@ -1,0 +1,162 @@
+// play.js — a match runner for the front-end flow (scenes/game.js): one match
+// (local sim, or an online room session) + camera + figures + HUD, rendered
+// through the renderer it is given. Not a scene itself: game.js owns the loop,
+// menus and pause; this module only steps and draws a match. The dev scene
+// `?scene=match` (scenes/match.js) stays the QA/tool entry point.
+//
+//   const pr = await createPlay({ T, teams, renderer, input, lib, cfg });          // local
+//   const pr = await createPlay({ T, teams, renderer, input, lib, session });      // online (net/room.js)
+//   pr.step()            → events of this tick (sim events; HUD/audio/haptics key off them)
+//   pr.render(alpha, layer, hudOpts, extra)             // camera snap, figures, HUD layer (+ extra(layer)), renderer.frame
+//   pr.state / pr.prev / pr.setup / pr.hud / pr.view / pr.cam / pr.mv
+//   pr.director / pr.replay        (B3/S7-camera-audio-replay: game/director.js, game/replay.js)
+//   pr.dispose()
+//
+// Presentation (game/director.js): restart / kick-off camera pans, the goal
+// sequence (banner on the scorer → tape rewind → replay from the ring buffer
+// game/replay.js → back to live; fire skips), sounds from the sim events and
+// the crowd level (engine/audio, `audio` option). While the director holds
+// the sim (rewind / replay) step() does not step it; online the host's sim
+// never waits, so there is no replay (banner + camera only).
+//
+// cfg = { home, away, kits: ['home'|'away', …], humans: [{team}|null, {team}|null],
+//         halfLength_s, seed, formations?, sfx? (false: crowd only, e.g. the attract demo) }
+// Inputs: human slot s reads input.player(s) (keyboard binding, pad s, touch for P1).
+
+import { createMatch, copyInto, inputFromVector, createInput } from '../game/state.js';
+import { createSim } from '../game/sim.js';
+import { matchSetup } from '../game/teams.js';
+import { createCamera } from '../game/camera.js';
+import { createBallView } from '../game/view/ball.js';
+import { createHud } from '../game/hud.js';
+import { createDirector } from '../game/director.js';
+import { createReplay } from '../game/replay.js';
+import { PX } from '../game/pitch.js';
+
+export async function createPlay({ T, teams, renderer, input = null, lib = null, cfg = {}, session = null, audio = null }) {
+  const online = !!session;
+  const setup = online ? session.setup : matchSetup(teams, {
+    home: cfg.home, away: cfg.away, seed: cfg.seed >>> 0, humans: cfg.humans || [{ team: 0 }, null],
+    halfLength_s: cfg.halfLength_s, formations: cfg.formations,
+  });
+  if (!online && Array.isArray(cfg.kits)) setup.kits = cfg.kits.slice();
+  const state = online ? session.view : createMatch(setup);
+  const prev = createMatch(setup);
+  copyInto(prev, state);
+  const sim = online ? null : createSim(T);
+  const humans = online ? [session.slot === 0 ? { team: 0 } : null, session.slot === 1 ? { team: 1 } : null] : setup.humans;
+
+  // ---- view: S1 RenderView + B3 match view (figures); falls back to ball-only
+  const view = {
+    camPx: [0, 0], sun: T.render.light.sunDir,
+    pitch: { tileOffset: PX.grassTileOffset, markings: true, type: 'normal' },
+    goals: [{ end: 0 }, { end: 1 }], flags: true, characters: [], ball: null, hud: [], debugView: 'none',
+    hudLayer: null,
+  };
+  if (cfg.pitchType) view.pitch.type = cfg.pitchType;
+  let mv = null;
+  try {
+    if (lib) {
+      const { createMatchView } = await import('../game/view/match.js');
+      mv = createMatchView({ T, palette: renderer.palette, lib, setup });
+    }
+  } catch (e) { console.warn('match view unavailable, ball only:', e); mv = null; }
+  const bv = mv ? null : createBallView(T);
+  const hud = createHud({ T, setup: { ...setup, kits: mv?.kits || setup.kits }, palette: renderer.palette });
+  const cam = createCamera(T, { w: 320, h: 256 });
+  cam.reset(state);
+  const replay = online ? null : createReplay({ T, setup });
+  const director = createDirector({ T, cam, replay, audio, online, sfx: cfg.sfx !== false });
+  director.start(state);
+
+  const frames = [createInput(), createInput()];
+  const vec = { dx: 0, dy: 0, fire: false, fire2: false };
+  const inputs = [null, null];
+  function readInput(slot) {
+    if (!input) return null;
+    input.player(slot, vec);
+    // no human kick-off while the camera still pans to the ball (the 1.4 s intro pan,
+    // post-goal pans): the buttons read as released until it arrives (B3-fix-ui)
+    if (state.phase === 'kickoff' && cam.mode === 'pan') { vec.fire = false; vec.fire2 = false; }
+    return inputFromVector(vec.dx, vec.dy, vec.fire, vec.fire2, frames[slot]);
+  }
+  const NO_EVENTS = [];
+  const evBuf = [];
+  // fire edges of the human slots (skip the replay)
+  const fireWas = [true, true];
+  function firePressed() {
+    let hit = false;
+    for (let k = 0; k < 2; k++) {
+      if (!humans[k] || !input) continue;
+      input.player(k, vec);
+      const f = !!(vec.fire || vec.fire2);
+      if (f && !fireWas[k]) hit = true;
+      fireWas[k] = f;
+    }
+    return hit;
+  }
+  const hudReplay = { state: null, prev: null, alpha: 1, camPx: null, replay: true, paused: false, radar: false, quickRestarts: true, net: null, roots: null };
+
+  const pr = {
+    online, setup, state, prev, cam, view, hud, mv, session, director, replay,
+    get ended() { return state.phase === 'end'; },
+    /** One 60 Hz tick. Returns this tick's events (valid until the next step). */
+    step() {
+      if (director.holdSim) { director.held(firePressed()); return NO_EVENTS; }
+      copyInto(prev, state);
+      let ev;
+      if (online) {
+        session.update(performance.now(), readInput(session.slot));
+        evBuf.length = 0;
+        ev = session.drainEvents(evBuf);
+      } else {
+        if (state.phase === 'end') return NO_EVENTS;
+        inputs[0] = humans[0] ? readInput(0) : null;
+        inputs[1] = humans[1] ? readInput(1) : null;
+        ev = sim.step(state, inputs);
+        replay.record(state, inputs, ev);
+      }
+      cam.update(state, 1 / 60);
+      hud.update(state, ev);
+      director.live(state, ev || NO_EVENTS);
+      if (director.holdSim) replay.bind(mv);         // the replay draws take the live kits / looks
+      // keep the fire state current while live: a button still held from the goal must not skip the replay
+      for (let k = 0; k < 2; k++) { const f = inputs[k]; fireWas[k] = f ? (f.fire || f.fire2) : true; }
+      return ev || NO_EVENTS;
+    },
+    /** Draw: camera, figures, HUD (into layer, not cleared here), extra(layer) overlays, frame. */
+    render(alpha, layer, hudOpts = null, extra = null) {
+      if (director.showReplay && replay.viewAt(director.vTick, view, director.vFrac)) {
+        // replay: the recorded frame (figures, ball, camera) + REPLAY tag, tape noise
+        if (layer && hudOpts) {
+          const rs = replay.stateAt(director.vTick) || state;
+          hudReplay.state = rs; hudReplay.prev = rs; hudReplay.camPx = view.camPx; hudReplay.radar = hudOpts.radar;
+          hudReplay.quickRestarts = hudOpts.quickRestarts; hudReplay.net = hudOpts.net;
+          hud.draw(layer, hudReplay);
+        }
+        if (layer) director.drawOverlay(layer);
+        if (layer && extra) extra(layer);
+        view.hudLayer = layer;
+        renderer.frame(view);
+        return;
+      }
+      cam.snap(director.holdSim ? 1 : alpha, view.camPx);
+      if (mv) mv.update(view, state, prev, director.holdSim ? 1 : alpha);
+      else { view.ball = bv.update(state.ball, 0, alpha, prev.ball); view.characters.length = 0; }
+      if (replay && !director.holdSim) replay.recordView(state.tick, view);
+      if (layer && hudOpts) {
+        hudOpts.state = state; hudOpts.prev = prev; hudOpts.alpha = alpha; hudOpts.camPx = view.camPx;
+        hudOpts.roots = mv ? mv.draws : null;
+        hud.draw(layer, hudOpts);
+      }
+      if (layer && director.holdSim) director.drawOverlay(layer);
+      if (layer && extra) extra(layer);
+      view.hudLayer = layer;
+      renderer.frame(view);
+    },
+    /** QA: replay the buffer now (ending at endTick, default the newest tick). */
+    forceReplay(endTick = -1) { if (!replay) return false; replay.bind(mv); return director.forceReplay(state, endTick); },
+    dispose() { /* the renderer is owned by the caller; nothing global to undo */ },
+  };
+  return pr;
+}

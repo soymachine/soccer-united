@@ -84,8 +84,34 @@ const ROLE_442 = ['GK', 'DF', 'DF', 'DF', 'DF', 'MF', 'MF', 'MF', 'MF', 'FW', 'F
  *  switchT   s since the last control switch (hysteresis, HUD blink)
  *  aim       set-piece aim angle (rad) while this slot's player is the taker
  */
+/**
+ * Make an object's number fields shape-stable (B3-fix-game). V8 gives a field
+ * the representation of the first value stored (small integer, double, …) and
+ * marks it "const" until a second store. The first double stored into an
+ * integer field, or the first second-store, generalizes the hidden class and
+ * deoptimizes EVERY optimized function that touched objects of that class;
+ * they run in the interpreter (boxing every double: kilobytes per tick) until
+ * re-optimized. A first slide foul minutes into a match did that to the sim
+ * context (foulX/foulY/foulSev: 30+ functions). This stores a double and then
+ * the original value into each number field, so the class is final from the
+ * start. Values are unchanged (exact restore), so hashes/determinism are too.
+ * Call once per object at creation; not per tick.
+ */
+export function stabilizeShape(o) {
+  for (const k in o) {
+    const v = o[k];
+    if (typeof v === 'number') { o[k] = 0.5; o[k] = v; }
+  }
+  return o;
+}
+
+/** A restart record (one shape everywhere: state.js, rules.js). */
+export function makeRestartRec(kind, team, x, y, takerId) {
+  return stabilizeShape({ kind, team, x, y, takerId });
+}
+
 export const CTL_KEYS = Object.freeze(['fireT', 'prevFire', 'prevFire2', 'atKicker', 'switchT', 'aim']);
-export function makeCtl() { return { fireT: -1, prevFire: false, prevFire2: false, atKicker: -1, switchT: 0, aim: 0 }; }
+export function makeCtl() { return stabilizeShape({ fireT: -1, prevFire: false, prevFire2: false, atKicker: -1, switchT: 0, aim: 0 }); }
 
 /**
  * Match bookkeeping (src/game/rules.js, actions.js, ai/*). All numbers.
@@ -110,33 +136,40 @@ export const AUX_KEYS = Object.freeze(['started', 'ref', 'halfLen', 'firstKick',
   'passTo', 'noDirect', 'takeT', 'holdT', 'react0', 'react1', 'penDive', 'slideBall', 'slideBody', 'actHit', 'shot',
   'shots0', 'shots1', 'onTgt0', 'onTgt1', 'saves0', 'saves1', 'fouls0', 'fouls1', 'stillT']);
 export function makeAux(setup = {}, rngState = 0) {
-  const a = {};
-  for (const k of AUX_KEYS) a[k] = 0;
-  a.ref = rngState % 3; a.halfLen = setup.halfLength_s ?? 0; a.firstKick = setup.kickoffTeam ?? 0;
-  a.kickId = -1; a.noOwnId = -1; a.passTo = -1; a.penDive = 9;
-  return a;
+  // One object literal in AUX_KEYS order (B3/sim-alloc-balance): 28 properties added by
+  // keyed stores (a[k] = 0) sent the object to dictionary mode, where every double
+  // store allocates a HeapNumber (~1.5 KB/tick across keeper/rules/actions).
+  return stabilizeShape({
+    started: 0, ref: rngState % 3, halfLen: setup.halfLength_s ?? 0, firstKick: setup.kickoffTeam ?? 0,
+    kickId: -1, kickT: 0, noOwnId: -1, noOwnT: 0, passTo: -1, noDirect: 0, takeT: 0, holdT: 0,
+    react0: 0, react1: 0, penDive: 9, slideBall: 0, slideBody: 0, actHit: 0, shot: 0,
+    shots0: 0, shots1: 0, onTgt0: 0, onTgt1: 0, saves0: 0, saves1: 0, fouls0: 0, fouls1: 0, stillT: 0,
+  });
 }
 const DEFAULT_ATTR = Object.freeze({ speed: 5, shooting: 5, passing: 5, tackling: 5, keeping: 5 });
 
 /** One player record (all fields of §4.3). */
 function makePlayer(id) {
-  return {
+  const p = {
     id, team: teamOf(id), num: (id % TEAM_SIZE) + 1, role: ROLE_442[id % TEAM_SIZE],
     x: 0, y: 0, vx: 0, vy: 0, face: 0,
     act: 'idle', actT: 0, actDir: 0, stamina: 1, card: 0, sentOff: false,
     ctrl: -1,
     attr: { ...DEFAULT_ATTR },
   };
+  stabilizeShape(p); stabilizeShape(p.attr);
+  return p;
 }
 
 /** Fresh ball at rest on the centre spot. */
 export function makeBall() {
-  return {
+  const b = {
     x: CX, y: CY, z: 0, vx: 0, vy: 0, vz: 0, spin: 0,
     owner: -1, lastTouch: -1, lastTeam: -1,
-    at: { t: AT_NEVER, dx: 0, dy: 0, kicker: -1, mult: 1 },
+    at: stabilizeShape({ t: AT_NEVER, dx: 0, dy: 0, kicker: -1, mult: 1 }),
     flags: 0,
   };
+  return stabilizeShape(b);
 }
 
 /**
@@ -168,7 +201,7 @@ export function createMatch(setup = {}) {
     phase: 'kickoff',
     phaseT: 0,
     clock: 0, half: 1, score: [0, 0], rngState: seedFrom(setup.seed ?? 1),
-    restart: { kind: 'kickoff', team: kickoffTeam, x: CX, y: CY, takerId: -1 },
+    restart: makeRestartRec('kickoff', kickoffTeam, CX, CY, -1),
     ball: makeBall(),
     players: [],
     ctrlOf: [-1, -1],
@@ -177,6 +210,7 @@ export function createMatch(setup = {}) {
     aux: null,
   };
   state.aux = makeAux(setup, state.rngState);
+  stabilizeShape(state);
   for (let i = 0; i < NUM_PLAYERS; i++) state.players.push(makePlayer(i));
 
   // Team data (numbers, roles, attributes) when provided.
@@ -233,7 +267,7 @@ export function placeForKickoff(state, kickoffTeam, layouts = null) {
   const b = state.ball;
   b.x = CX; b.y = CY; b.z = 0; b.vx = b.vy = b.vz = 0; b.spin = 0;
   b.owner = -1; b.flags = 0; b.at.t = AT_NEVER; b.at.kicker = -1;
-  state.restart = { kind: 'kickoff', team: kickoffTeam, x: CX, y: CY, takerId: taker.id };
+  state.restart = makeRestartRec('kickoff', kickoffTeam, CX, CY, taker.id);
   return state;
 }
 
@@ -277,10 +311,11 @@ function emptyMatch(src) {
     restart: null, ball: makeBall(), players: [], ctrlOf: [-1, -1], form: ['', ''],
     ctl: [makeCtl(), makeCtl()], aux: makeAux({}, 0),
   };
+  stabilizeShape(st);
   for (let i = 0; i < src.players.length; i++) st.players.push(makePlayer(i));
   return st;
 }
-function makeRestart() { return { kind: 'kickoff', team: 0, x: 0, y: 0, takerId: -1 }; }
+function makeRestart() { return makeRestartRec('kickoff', 0, 0, 0, -1); }
 
 /**
  * Copy src into dst in place, reusing dst's nested objects/arrays. Returns

@@ -8,17 +8,20 @@
   "joints": ["pelvis", "spine", "neck", "head", "shL", "elL", "haL", "shR", "elR", "haR", "hipL", "knL", "anL", "hipR", "knR", "anR"],
   "parents": [-1, 0, 1, 2, 1, 4, 5, 1, 7, 8, 0, 10, 11, 0, 13, 14],
   "rig": {
-    "_doc": "Rest positions (x, z) rp and primitive sizes. Adopted from data/anim/_rig.json (D-CD3 rest: head top 12.8 rp = 13 rows; armReach D-DF4; figureDepthScale D-DF3) by B2/S2-characters, so the engine and the clips use the same rig (DESIGN.md §7 item 1). Arms and legs are spread laterally vs _rig.json (shoulder x ±3.2, hip/knee/ankle x ±1.3; D-S2-2, the S2 fitter: 2-px legs with a 1-px gap, arms one column off the torso as in the ref). Render-side primitive sizes live in render.json characters.shape.",
+    "_doc": "Rest positions (x, z) rp and primitive sizes. Adopted from data/anim/_rig.json (D-CD3 rest: head top 12.8 rp = 13 rows, B3/sprite-refit head z 10.4 -> 10.675 and hip/knee/ankle x 1.3 -> 1.4 from the charfit rig fit with headSnap, D-B3S-1; armReach D-DF4; figureDepthScale D-DF3) by B2/S2-characters, so the engine and the clips use the same rig (DESIGN.md §7 item 1). Arms and legs are spread laterally vs _rig.json (shoulder x ±3.2, hip/knee/ankle x ±1.3; D-S2-2, the S2 fitter: 2-px legs with a 1-px gap, arms one column off the torso as in the ref). Render-side primitive sizes live in render.json characters.shape.",
     "rest_rp": {
-      "pelvis": [0, 5.0], "spine": [0, 7.2], "neck": [0, 8.2], "head": [0, 10.4],
+      "pelvis": [0, 5.0], "spine": [0, 7.2], "neck": [0, 8.2], "head": [0, 10.675],
       "shL": [-3.2, 7.9], "elL": [-3.5, 6.4], "haL": [-3.6, 5.2],
       "shR": [3.2, 7.9], "elR": [3.5, 6.4], "haR": [3.6, 5.2],
-      "hipL": [-1.3, 4.4], "knL": [-1.3, 2.4], "anL": [-1.3, 0.9],
-      "hipR": [1.3, 4.4], "knR": [1.3, 2.4], "anR": [1.3, 0.9]
+      "hipL": [-1.4, 4.4], "knL": [-1.4, 2.4], "anL": [-1.4, 0.9],
+      "hipR": [1.4, 4.4], "knR": [1.4, 2.4], "anR": [1.4, 0.9]
     },
-    "armReach": { "_doc": "D-DF4: after FK the forearm grows by extra_rp * max(0, dir.z) (raised hands reach the top head row).", "extra_rp": 0.8 },
+    "armReach": { "_doc": "D-DF4: after FK the forearm grows by extra_rp * max(0, dir.z) (raised hands reach the top head row). clipAdd_rp is added to the per-clip armReach_rp exceptions (throw-in 3.8), which were solved for head z 10.4 (B3/sprite-refit: head 10.675, throw-in hands keep >= 1 row above the head top).", "extra_rp": 0.8, "clipAdd_rp": 0.3 },
     "figureDepthScale": 0.5,
     "_figureDepthScale_doc": "D-DF3: joint depth offsets from the snapped root are projected with SY*figureDepthScale (renderer only; contacts/shadows stay on the true ground).",
+    "figureDepthPivot_m": 0.3,
+    "figureDepthPivotMinHeadZ_m": 1.0,
+    "_figureDepthPivot_m_doc": "B3/sprite-refit (D-B3S-2): the depth squash pivots on the ankles' weighted ground point instead of the snapped root (projection.js figurePivotPx; weight 1 for the lower ankle, 0 at this many metres above it). Planted feet are drawn on their true ground row: drawn jog foot slide 1.0 -> 0.25 px, run 3 m/s 1.9 -> 0.8 px; heights stay 12-13 rows (with characters.shape.headSnap). 0 = root pivot (B2). Only for figures whose head is >= figureDepthPivotMinHeadZ_m high (slides, dives and falls keep the root pivot).",
     "shorts_rp": [5, 2],
     "torso_rp": [6, 2.6],
     "torsoCorner_rp": 1,
@@ -59,6 +62,19 @@
     "lookAtYaw_deg": 60,
     "hitReactSpin_s": 0.2,
     "windupHold": true
+  },
+  "matchView": {
+    "_doc": "B3/match-view (src/game/view/match.js): sim act -> animator mapping. Kicks with no windup act (AI, set pieces) start the clip AT its contact key on the kick tick (contactIn 0: the follow-through plays, the backswing is skipped); a human windup holds the shot clip at its windup key and release() lands the contact releaseIn_s later. A kick uses 'shot' when the ball leaves faster than shotSpeed_mps or with vz above shotVz_mps, else 'pass'. One-shot rates fit the clips into the sim act durations (clamped to rateClamp). teleport_m: a per-tick jump larger than this resets the animator (restarts).",
+    "shotSpeed_mps": 17,
+    "shotVz_mps": 4,
+    "releaseIn_s": 0.034,
+    "headerRate": 1.4,
+    "rateClamp": [0.6, 2.5],
+    "teleport_m": 3,
+    "maxAnimDt_s": 0.1,
+    "lookAtBall": true,
+    "holdWalk_mps": 0.8,
+    "kitClashDE": 0.2
   },
   "ik": {
     "footPlant": true,

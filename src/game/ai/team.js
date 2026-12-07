@@ -21,8 +21,8 @@
 // cpuSpeedMul and keeperReaction_s.
 
 import { rand } from '../../engine/math/prng.js';
-import { CX } from '../pitch.js';
-import { REQ, cos, atan2, sqrt, abs, dist, isScripted, isGK, isBusy, attackGoalY, attackAngle, ownGoalY } from '../common.js';
+import { CX, defendedEnd, objInPenaltyBox } from '../pitch.js';
+import { REQ, atan2, atan2R, sincosAt, sqrt, abs, isScripted, isGK, isBusy, attackGoalY, attackAngle, ownGoalY } from '../common.js';
 import { keeperThink } from './keeper.js';
 import { carrier } from './carrier.js';
 import { deadPhase } from './setpiece.js';
@@ -41,8 +41,10 @@ export function aiThink(ctx, state) {
   if (!ctx.aiw) initAI(ctx);
   if (state.phase !== 'play') { prepareShape(ctx, state, state.restart ? state.restart.team : -1); deadPhase(ctx, state); return; }
   const poss = b.owner >= 0 ? state.players[b.owner].team : -1;
-  assignRoles(ctx, state, poss);
+  // prepareShape first: assignRoles → formationTarget reads aiw.line/ballD, which
+  // must be this tick's values (no hidden context state; B3 fun-det-critic)
   prepareShape(ctx, state, poss);
+  assignRoles(ctx, state, poss);
   for (let i = 0; i < state.players.length; i++) {
     const p = state.players[i];
     if (p.ctrl >= 0 || p.sentOff) continue;
@@ -134,10 +136,15 @@ function headerAim(ctx, state, i) {
 function maybeSlide(ctx, state, i, poss) {
   const b = state.ball, p = state.players[i];
   if (poss !== 1 - p.team || b.z > 0.3 || isBusy(p)) return;
-  const d = dist(p.x, p.y, b.x, b.y);
+  const dx = b.x - p.x, dy = b.y - p.y, d = sqrt(dx * dx + dy * dy);
   if (d > 2.4 || d < 0.5) return;
-  const toBall = atan2(b.y - p.y, b.x - p.x);
-  if (cos(toBall - p.face) < 0.7) return;
-  if (rand(state) >= levelOf(ctx, state, p.team).slideRate_perS * ctx.dt) return;
-  request(ctx, i, REQ.SLIDE, atan2(b.y + b.vy * 0.12 - p.y, b.x + b.vx * 0.12 - p.x), 1, -1);
+  // facing test cos(atan2(ball − p) − face) ≥ 0.7, through the register (no boxed doubles)
+  _t[0] = b.y - p.y; _t[1] = b.x - p.x; atan2R(_t, 0);
+  _t[0] -= p.face; sincosAt(_t, 0);
+  if (_t[1] < 0.7) return;
+  // last-ditch: a carrier inside our box draws more (and riskier) slides (penalties, B3/sim-alloc-balance)
+  const box = objInPenaltyBox(state.players[b.owner], defendedEnd(p.team, state.half)) ? ctx.T.ai.roles.boxSlideMul ?? 1 : 1;
+  if (rand(state) >= levelOf(ctx, state, p.team).slideRate_perS * box * ctx.dt) return;
+  _t[0] = b.y + b.vy * 0.12 - p.y; _t[1] = b.x + b.vx * 0.12 - p.x; atan2R(_t, 0);
+  request(ctx, i, REQ.SLIDE, _t[0], 1, -1);
 }

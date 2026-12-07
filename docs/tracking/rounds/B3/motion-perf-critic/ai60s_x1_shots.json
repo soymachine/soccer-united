@@ -1,0 +1,22 @@
+{
+ "tool": "shot.mjs",
+ "scene": "match",
+ "seed": "7",
+ "params": {
+  "cpu": "1"
+ },
+ "tape": null,
+ "shots": [],
+ "video": {
+  "file": "docs/tracking/rounds/B3/motion-perf-critic/ai60s_x1.mp4",
+  "frames": 3601,
+  "fps": 60,
+  "ticks": [
+   0,
+   3600,
+   1
+  ]
+ },
+ "warnings": [],
+ "deterministic": null
+}

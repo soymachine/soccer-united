@@ -19,6 +19,10 @@ default; `--gpu` skips the software flags). Output goes to
 | Motion sheets (B2 motion critic) | `node tools/qa/motion-sheet.mjs [--clips a,b] [--speeds clip=v,...] [--stepped 0] [--gif 0]` | `<clip>_sheet_x1/_x4.png` (8 facings × anim frames), `<clip>_main_x4.png/.gif`, `metrics.json` (G-buffer bboxes) in `docs/tracking/rounds/B2/motion/` |
 | Motion metrics (B2 motion critic) | `node tools/qa/motion-metrics.mjs [--out f.json]` (Node only, <1 s) | drawn-px foot slide, kick contact (3-D and drawn), transition jumps (start/interior/end), hands vs head top, dive flight, lean head shift |
 | Facings sweep (style critic) | `node tools/qa/facings.mjs --round R [--clips idle,run] [--classes 0,1,2]` | `style/facings.json` (body rows/px per clip·key·facing·height class, 1° flicker count per step) |
+| Front end (S7) | `node tools/qa/front-shots.mjs [--round B3] [--scale 2]` | `S7-hud-menus/shots/NN_<screen>.png` (+ `_x2`), `front.json` (hud.md §5.2 marker rows vs ground, §5.3 arrow latency + box) |
+| Font table (S7) | `node tools/qa/gen-font.mjs [--check]` | regenerates `src/engine/render/font5x7.js` from `docs/design/font5x7.txt` |
+| Goal replay (S7) | `node tools/qa/replay-shots.mjs [--seed 11] [--video 1] [--scale 2]` | `B3/S7-camera-audio-replay/shot_{banner,rewind,replay,slowmo,return,kickoff_pan}.png` (+ `_x2`), `goal_x2.mp4`, `replay.json` (phase lengths, replayed-vs-live frame equality, camera modes) — a real CPU-vs-CPU goal |
+| Audio render (S7) | `node tools/qa/audio-render.mjs` | `B3/S7-camera-audio-replay/audio/<voice>.wav`, `crowd_sequence.wav`, `audio.json` (peak/RMS per voice; bed < attack < roar) via OfflineAudioContext |
 
 `node tools/qa/<tool>.mjs --help` prints the full usage from the file header.
 

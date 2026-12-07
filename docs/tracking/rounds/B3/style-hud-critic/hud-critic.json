@@ -1,0 +1,291 @@
+{
+ "marker": {
+  "ArrowRight": {
+   "samples": 108,
+   "byFigure": {
+    "id9 figRows12": {
+     "n": 1,
+     "inkRows": {
+      "-18..-15": 1
+     },
+     "gapRows": {
+      "1": 1
+     },
+     "figBotRel": {
+      "-1": 1
+     }
+    },
+    "id6 figRows13": {
+     "n": 48,
+     "inkRows": {
+      "-18..-15": 48
+     },
+     "gapRows": {
+      "1": 48
+     },
+     "figBotRel": {
+      "0": 48
+     }
+    },
+    "id6 figRows12": {
+     "n": 57,
+     "inkRows": {
+      "-18..-15": 57
+     },
+     "gapRows": {
+      "1": 49,
+      "2": 8
+     },
+     "figBotRel": {
+      "0": 8,
+      "-1": 49
+     }
+    },
+    "id6 figRows11": {
+     "n": 2,
+     "inkRows": {
+      "-18..-15": 2
+     },
+     "gapRows": {
+      "2": 2
+     },
+     "figBotRel": {
+      "-1": 2
+     }
+    }
+   }
+  },
+  "ArrowDown": {
+   "samples": 120,
+   "byFigure": {
+    "id6 figRows13": {
+     "n": 1,
+     "inkRows": {
+      "-18..-15": 1
+     },
+     "gapRows": {
+      "1": 1
+     },
+     "figBotRel": {
+      "0": 1
+     }
+    },
+    "id6 figRows11": {
+     "n": 26,
+     "inkRows": {
+      "-18..-15": 26
+     },
+     "gapRows": {
+      "1": 13,
+      "2": 13
+     },
+     "figBotRel": {
+      "-1": 13,
+      "-2": 13
+     }
+    },
+    "id6 figRows12": {
+     "n": 89,
+     "inkRows": {
+      "-18..-15": 89
+     },
+     "gapRows": {
+      "1": 43,
+      "2": 46
+     },
+     "figBotRel": {
+      "0": 46,
+      "-1": 43
+     }
+    },
+    "id6 figRows10": {
+     "n": 4,
+     "inkRows": {
+      "-18..-15": 4
+     },
+     "gapRows": {
+      "1": 1,
+      "2": 3
+     },
+     "figBotRel": {
+      "-3": 1,
+      "-2": 3
+     }
+    }
+   }
+  }
+ },
+ "menuU": {
+  "flow": "menu:title",
+  "matchExists": false,
+  "hudU": null
+ },
+ "kits": {
+  "pairs": 552,
+  "shirtBelow015": 4,
+  "shirtBelow020": 38,
+  "closestBothParts": [
+   {
+    "pair": "NED-DEN",
+    "awayKit": "home",
+    "shirtDE": 0.14,
+    "shortsDE": 0
+   },
+   {
+    "pair": "DEN-NED",
+    "awayKit": "home",
+    "shirtDE": 0.14,
+    "shortsDE": 0
+   },
+   {
+    "pair": "FRA-SCO",
+    "awayKit": "home",
+    "shirtDE": 0.177,
+    "shortsDE": 0
+   },
+   {
+    "pair": "SCO-FRA",
+    "awayKit": "home",
+    "shirtDE": 0.177,
+    "shortsDE": 0
+   },
+   {
+    "pair": "MEX-JPN",
+    "awayKit": "home",
+    "shirtDE": 0.187,
+    "shortsDE": 0
+   },
+   {
+    "pair": "JPN-MEX",
+    "awayKit": "home",
+    "shirtDE": 0.187,
+    "shortsDE": 0
+   }
+  ],
+  "worst": [
+   {
+    "pair": "NED-POR",
+    "awayKit": "home",
+    "shirtDE": 0.14,
+    "shortsDE": 0.551
+   },
+   {
+    "pair": "NED-DEN",
+    "awayKit": "home",
+    "shirtDE": 0.14,
+    "shortsDE": 0
+   },
+   {
+    "pair": "POR-NED",
+    "awayKit": "home",
+    "shirtDE": 0.14,
+    "shortsDE": 0.551
+   },
+   {
+    "pair": "DEN-NED",
+    "awayKit": "home",
+    "shirtDE": 0.14,
+    "shortsDE": 0
+   },
+   {
+    "pair": "FRA-SCO",
+    "awayKit": "home",
+    "shirtDE": 0.177,
+    "shortsDE": 0
+   },
+   {
+    "pair": "SCO-FRA",
+    "awayKit": "home",
+    "shirtDE": 0.177,
+    "shortsDE": 0
+   },
+   {
+    "pair": "BRA-GER",
+    "awayKit": "home",
+    "shirtDE": 0.181,
+    "shortsDE": 0.643
+   },
+   {
+    "pair": "BRA-ENG",
+    "awayKit": "home",
+    "shirtDE": 0.181,
+    "shortsDE": 0.453
+   },
+   {
+    "pair": "BRA-USA",
+    "awayKit": "home",
+    "shirtDE": 0.181,
+    "shortsDE": 0.346
+   },
+   {
+    "pair": "BRA-PER",
+    "awayKit": "home",
+    "shirtDE": 0.181,
+    "shortsDE": 0.384
+   },
+   {
+    "pair": "BRA-POL",
+    "awayKit": "home",
+    "shirtDE": 0.181,
+    "shortsDE": 0.386
+   },
+   {
+    "pair": "GER-BRA",
+    "awayKit": "home",
+    "shirtDE": 0.181,
+    "shortsDE": 0.643
+   }
+  ],
+  "shirtNearGrass": [
+   {
+    "team": "ARG",
+    "kit": "away",
+    "shirt": "#203060",
+    "minDE": 0.168
+   },
+   {
+    "team": "GER",
+    "kit": "away",
+    "shirt": "#208040",
+    "minDE": 0.088
+   },
+   {
+    "team": "MEX",
+    "kit": "home",
+    "shirt": "#006040",
+    "minDE": 0.167
+   },
+   {
+    "team": "USA",
+    "kit": "away",
+    "shirt": "#203040",
+    "minDE": 0.113
+   },
+   {
+    "team": "NGA",
+    "kit": "home",
+    "shirt": "#008050",
+    "minDE": 0.104
+   },
+   {
+    "team": "CMR",
+    "kit": "home",
+    "shirt": "#008040",
+    "minDE": 0.094
+   },
+   {
+    "team": "COL",
+    "kit": "away",
+    "shirt": "#203060",
+    "minDE": 0.168
+   },
+   {
+    "team": "IRL",
+    "kit": "home",
+    "shirt": "#00A040",
+    "minDE": 0.061
+   }
+  ]
+ },
+ "errors": []
+}

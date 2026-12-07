@@ -124,6 +124,12 @@ export function inPenaltyBox(x, y, end) {
   if (x < BOX_X0 || x > BOX_X1) return false;
   return end === 0 ? y >= 0 && y <= PENALTY_BOX.depth : y <= LENGTH && y >= LENGTH - PENALTY_BOX.depth;
 }
+/** inPenaltyBox for an object with x, y (a player or the ball): no double crosses the call (B3/sim-alloc-balance). */
+export function objInPenaltyBox(o, end) {
+  const x = o.x, y = o.y;
+  if (x < BOX_X0 || x > BOX_X1) return false;
+  return end === 0 ? y >= 0 && y <= PENALTY_BOX.depth : y <= LENGTH && y >= LENGTH - PENALTY_BOX.depth;
+}
 /** Point inside the goal area at `end`. */
 export function inGoalArea(x, y, end) {
   if (x < GA_X0 || x > GA_X1) return false;

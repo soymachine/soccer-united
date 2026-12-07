@@ -59,6 +59,9 @@ test('lint: no transcendental Math.*, Math.random, ** or wall clock in src/game 
   assert.ok(files.some((f) => f.includes(`${path.sep}net${path.sep}`)), 'src/net scanned');
   const hits = [], allowed = [];
   for (const f of files) {
+    // src/net/platform.js is the one sanctioned wall-clock/entropy boundary of the
+    // transport layer (B3/S8b-rooms, DECISIONS D-S8b-3); nothing in it reaches the sim
+    if (f.endsWith(path.join('src', 'net', 'platform.js'))) continue;
     const raw = fs.readFileSync(f, 'utf8').split('\n'), code = strip(raw.join('\n')).split('\n');
     code.forEach((line, i) => {
       if (!BANNED.test(line)) return;
@@ -340,11 +343,21 @@ test('sim + AI step time (22 AI players): mean and p99 ≤ 0.3 ms', { timeout: 1
   assert.ok(p.p99Ms <= 0.3, `p99 ${p.p99Ms}`);
 });
 
-test('sim + AI: zero steady-state heap allocation per tick', { timeout: 120000, todo: 'V8 boxes doubles: ~2–3 KB/tick (see changelog); contract says no per-tick allocation' }, () => {
-  const p = simAlloc();
-  log(`sim+AI heap: ${p.bytesPerTick?.toFixed(0)} B/tick median (min ${p.minBytesPerTick?.toFixed(0)}), ${p.windows} GC-free windows`);
+// B3/sim-alloc-balance: measured with the warm steady-state probe
+// (tests/helpers/sim-alloc-probe.mjs: physics warm-up + 6 warm-up matches, then
+// 9 GC-free 1000-tick windows); D-ORC-5 budget is 0 B + 8 B slack.
+function warmSimProbe(seed) {
+  const res = spawnSync(process.execPath, ['--expose-gc', '--min-semi-space-size=256', '--max-semi-space-size=256',
+    path.join(ROOT, 'tests/helpers/sim-alloc-probe.mjs'), '--seed', String(seed)], { encoding: 'utf8', timeout: 180000 });
+  assert.equal(res.status, 0, res.stderr);
+  return JSON.parse(res.stdout.trim().split('\n').pop());
+}
+test('sim + AI: zero steady-state heap allocation per tick', { timeout: 200000,
+  todo: 'B3: 64–80 B/tick median on seeds 3/11 (was ~4.6 KB), more on seeds where a rare-event deopt leaves keeperThink/possession interpreted (see CHANGELOG B3/sim-alloc-balance)' }, () => {
+  const p = warmSimProbe(3);
+  log(`sim+AI heap (warm): ${p.bytesPerTick?.toFixed(1)} B/tick median (min ${p.minBytesPerTick?.toFixed(1)}, max ${p.maxBytesPerTick?.toFixed(1)})`);
   assert.ok(p.windows >= 3, 'enough GC-free windows');
-  assert.ok(p.bytesPerTick < 64, `${p.bytesPerTick} B/tick`);
+  assert.ok(p.bytesPerTick <= 8, `${p.bytesPerTick} B/tick`);
 });
 
 test('state.copyInto allocates nothing in steady state (as documented)', () => {   // B2-fix-game: specialised MatchState copy (was ~6.5 KB/call)

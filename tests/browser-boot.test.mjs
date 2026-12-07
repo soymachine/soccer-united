@@ -17,7 +17,7 @@ test('boots to a blank integer-scaled, letterboxed 320x256 frame', async (t) => 
       const page = await browser.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: 1 });
       page.on('pageerror', (e) => errors.push(String(e)));
       page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
-      await page.goto(`${srv.url}/index.html?seed=42&debug=0`);
+      await page.goto(`${srv.url}/index.html?scene=blank&seed=42&debug=0`);
       await page.waitForFunction(() => window.__SU && (window.__SU.ready || window.__SU.error), null, { timeout: 15000 });
       const su = await page.evaluate(() => ({ ready: __SU.ready, error: __SU.error, layout: { ...__SU.layout }, seed: __SU.params.seed, tick: __SU.loop?.tick }));
       assert.equal(su.error, null); assert.equal(su.ready, true); assert.equal(su.seed, 42);

@@ -30,7 +30,14 @@ import { atan2To, sincosAt, DEG, PI, TAU } from '../math/dmath.js';
 const sqrt = Math.sqrt;
 // Scratch for dmath results: [0] sin, [1] cos, [2] desired heading. A typed
 // array so no double result is ever boxed (§4.1: 0 allocations per tick).
-const _k = new Float64Array(3);
+const _k = new Float64Array(4);
+/**
+ * R[i] = atan2(R[i], R[i + 1]) (dmath). Only an object and a Smi cross this
+ * call; atan2To's double arguments stay inside it (B3/sim-alloc-balance:
+ * moverCore runs 22× per tick inlined into a large caller that may not inline
+ * atan2To itself, which then boxed both arguments).
+ */
+function atan2K(R, i) { atan2To(R[i], R[i + 1], R, i); }
 /** stepMover() result bits. */
 export const MOVER = Object.freeze({ REVERSED: 1 });
 
@@ -96,7 +103,7 @@ function moverCore(p, ax, ia, ay, iy, P) {
   let ds = sqrt(dvx * dvx + dvy * dvy);
   let speed = sqrt(p.vx * p.vx + p.vy * p.vy);
   if (ds > 1e-6) {
-    atan2To(dvy, dvx, _k, 2);
+    _k[2] = dvy; _k[3] = dvx; atan2K(_k, 2);
     const want = _k[2];
     if (ds > P.topSpeed) ds = P.topSpeed;
     if (speed < P.snapSpeed) {
@@ -144,8 +151,10 @@ function moverCore(p, ax, ia, ay, iy, P) {
  * skipped. Coincident centres separate along ±x by index (deterministic).
  * Velocity changes only alter speed for the next stepMover (it re-aims the
  * velocity along the facing). Returns the number of overlapping pairs.
+ * dt may be omitted: S.dt is used (set it once; no boxed double argument).
  */
 export function separateMovers(movers, S, dt) {
+  if (dt === undefined) dt = S.dt;                 // hot callers pass no double (S.dt; B3/sim-alloc-balance)
   const n = movers.length;
   const dia = 2 * S.radius, dia2 = dia * dia, minD = S.minDistFrac * dia;
   const iters = S.iterations ?? 1;
