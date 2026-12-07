@@ -18,7 +18,7 @@
 import { atan2, sin, cos, PI, TAU } from '../engine/math/dmath.js';
 import { createHasher } from '../engine/math/hash.js';
 import { seedFrom } from '../engine/math/prng.js';
-import { CX, CY, LENGTH, defendedEnd } from './pitch.js';
+import { CX, CY, LENGTH, WIDTH, PITCH_SCALE, defendedEnd } from './pitch.js';
 
 // ---------------------------------------------------------------------------
 // Enumerations (order is part of the hash/codec contract: append only)
@@ -132,10 +132,15 @@ export function makeCtl() { return stabilizeShape({ fireT: -1, prevFire: false, 
  *  shots0/1 onTgt0/1 saves0/1 fouls0/1   match statistics (HUD, acceptance)
  *  stillT     s the ball has not moved in play (stuck watchdog)
  *  dry0/1     s of open play since the team's last shot (CPU shot urgency, B3-fix-game)
+ *  atRef      U1: 16-way stick direction (0..15) of the human kicker's slot at / since the last
+ *             aftertouch gesture check (−1 neutral); a change of direction is a gesture (control.js)
+ *  atG        U1: aftertouch gesture flags of the last human kick (control.js AT_G_*):
+ *             1 lob allowed (shot / strong pass), 2 lob done, 4 curl done
  */
 export const AUX_KEYS = Object.freeze(['started', 'ref', 'halfLen', 'firstKick', 'kickId', 'kickT', 'noOwnId', 'noOwnT',
   'passTo', 'noDirect', 'takeT', 'holdT', 'react0', 'react1', 'penDive', 'slideBall', 'slideBody', 'actHit', 'shot',
-  'shots0', 'shots1', 'onTgt0', 'onTgt1', 'saves0', 'saves1', 'fouls0', 'fouls1', 'stillT', 'dry0', 'dry1']);
+  'shots0', 'shots1', 'onTgt0', 'onTgt1', 'saves0', 'saves1', 'fouls0', 'fouls1', 'stillT', 'dry0', 'dry1',
+  'atRef', 'atG']);
 export function makeAux(setup = {}, rngState = 0) {
   // One object literal in AUX_KEYS order (B3/sim-alloc-balance): 28 properties added by
   // keyed stores (a[k] = 0) sent the object to dictionary mode, where every double
@@ -145,6 +150,7 @@ export function makeAux(setup = {}, rngState = 0) {
     kickId: -1, kickT: 0, noOwnId: -1, noOwnT: 0, passTo: -1, noDirect: 0, takeT: 0, holdT: 0,
     react0: 0, react1: 0, penDive: 9, slideBall: 0, slideBody: 0, actHit: 0, shot: 0,
     shots0: 0, shots1: 0, onTgt0: 0, onTgt1: 0, saves0: 0, saves1: 0, fouls0: 0, fouls1: 0, stillT: 0, dry0: 0, dry1: 0,
+    atRef: -1, atG: 0,
   });
 }
 const DEFAULT_ATTR = Object.freeze({ speed: 5, shooting: 5, passing: 5, tackling: 5, keeping: 5 });
@@ -251,9 +257,10 @@ export function placeForKickoff(state, kickoffTeam, layouts = null) {
     const bottom = defendedEnd(p.team, state.half) === 1;
     // layouts[team][k] = [x, d] (d = m from own goal line, bottom-goal frame; teams.js kickoffSlots)
     const L = layouts?.[p.team]?.[k];
+    const ks = L ? 1 : PITCH_SCALE;                 // layouts are world metres; the fallback is the legacy slot frame (U1)
     const xd = L || KICKOFF_442[k];
-    let x = xd[0], y = LENGTH - xd[1];
-    if (!bottom) { x = 68 - x; y = LENGTH - y; }
+    let x = xd[0] * ks, y = LENGTH - xd[1] * ks;
+    if (!bottom) { x = WIDTH - x; y = LENGTH - y; }
     if (p.sentOff) { x = -4; y = CY + (p.team ? 3 : -3) + k * 0.2; }  // sent-off players stay off the pitch
     p.x = x; p.y = y; p.vx = 0; p.vy = 0;
     p.face = bottom ? -PI / 2 : PI / 2;            // face the opponent goal
@@ -364,7 +371,7 @@ function copyMatch(d, s) {
   y.react0 = x.react0; y.react1 = x.react1; y.penDive = x.penDive; y.slideBall = x.slideBall; y.slideBody = x.slideBody;
   y.actHit = x.actHit; y.shot = x.shot; y.shots0 = x.shots0; y.shots1 = x.shots1; y.onTgt0 = x.onTgt0; y.onTgt1 = x.onTgt1;
   y.saves0 = x.saves0; y.saves1 = x.saves1; y.fouls0 = x.fouls0; y.fouls1 = x.fouls1; y.stillT = x.stillT;
-  y.dry0 = x.dry0; y.dry1 = x.dry1;
+  y.dry0 = x.dry0; y.dry1 = x.dry1; y.atRef = x.atRef; y.atG = x.atG;
   return d;
 }
 

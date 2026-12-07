@@ -26,10 +26,12 @@ import { ROOT, parseArgs, ensureDir } from './lib/harness.mjs';
 import { createClipLibrary, inRanges } from '../../src/engine/anim/clip.js';
 import { createAnimator, alignKeyOf } from '../../src/engine/anim/animator.js';
 import { J, NJ } from '../../src/engine/anim/skeleton.js';
-import { SX, SY, SZ } from '../../src/game/pitch.js';
+import { SX, SY, SZ, setProfile } from '../../src/game/pitch.js';
 import { figurePivotPx } from '../../src/engine/render/projection.js';
 
 const args = parseArgs();
+// U1: drawn-px metrics are specified at the LEGACY scale (D-U1-1); --profile default measures the game scale (×1.5 px).
+setProfile(args.profile || 'legacy');
 const read = (p) => JSON.parse(fs.readFileSync(path.join(ROOT, p), 'utf8'));
 const T = { anim: read('data/tuning/anim.json'), gameplay: read('data/tuning/gameplay.json') };
 const JSONS = Object.fromEntries(fs.readdirSync(path.join(ROOT, 'data/anim')).filter((f) => f.endsWith('.json') && !f.startsWith('_'))

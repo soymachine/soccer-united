@@ -9,7 +9,11 @@ import { makeTuning } from '../../src/game/tuning.js';
 import { attachFormations, matchSetup } from '../../src/game/teams.js';
 import { inputFromVector, createInput } from '../../src/game/state.js';
 import { attackGoalY } from '../../src/game/common.js';
-import { CX } from '../../src/game/pitch.js';
+import { CX, WIDTH } from '../../src/game/pitch.js';
+
+// allocation-free helpers (U1-fix-game): the bot runs inside the net-loop allocation probe
+// (tools/qa/critic-b2-alloc.mjs net); for…of iterators and Math.hypot boxed ~3 kB/frame
+const len = (x, y) => Math.sqrt(x * x + y * y);
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const readJson = (p) => JSON.parse(fs.readFileSync(path.join(ROOT, p), 'utf8'));
@@ -46,20 +50,21 @@ export function makeBot(slot) {
       return inp;
     }
     if (b.owner === i) {
-      const gy = attackGoalY(p.team, state.half), d = Math.hypot(CX - p.x, gy - p.y);
+      const gy = attackGoalY(p.team, state.half), d = len(CX - p.x, gy - p.y);
       if (b.flags & 2 /* HELD: keeper */) { if (state.aux.holdT > 0.5 && cool === 0) { inp.fire = true; cool = 4; } return aimGoal(state, p, inp, true); }
       if (d < 25 && cool === 0) { holdLeft = 18; inp.fire = true; cool = 30; return aimGoal(state, p, inp, true); }
       let near = 1e9;
-      for (const q of state.players) if (q.team !== p.team && !q.sentOff) near = Math.min(near, Math.hypot(q.x - p.x, q.y - p.y));
+      for (let k = 0; k < state.players.length; k++) { const q = state.players[k]; if (q.team !== p.team && !q.sentOff) near = Math.min(near, len(q.x - p.x, q.y - p.y)); }
       const gyS = gy < 1 ? -1 : 1;
       if (near < 4 && cool === 0) {                                    // pressed: tap-pass to the best forward team-mate
         let best = null, bs = -1e9;
-        for (const q of state.players) {
+        for (let kq = 0; kq < state.players.length; kq++) {
+          const q = state.players[kq];
           if (q.team !== p.team || q === p || q.sentOff || q.role === 'GK') continue;
-          const dd = Math.hypot(q.x - p.x, q.y - p.y);
+          const dd = len(q.x - p.x, q.y - p.y);
           if (dd < 6 || dd > 25) continue;
           let free = 1e9;
-          for (const o of state.players) if (o.team !== p.team) free = Math.min(free, Math.hypot(o.x - q.x, o.y - q.y));
+          for (let ko = 0; ko < state.players.length; ko++) { const o = state.players[ko]; if (o.team !== p.team) free = Math.min(free, len(o.x - q.x, o.y - q.y)); }
           const sc = (q.y - p.y) * gyS + Math.min(free, 6) * 2 - dd * 0.3;
           if (sc > bs) { bs = sc; best = q; }
         }
@@ -71,19 +76,19 @@ export function makeBot(slot) {
       for (let k = -2; k <= 2; k++) {
         const a = ga + k * 0.5, px = p.x + Math.cos(a) * 5, py = p.y + Math.sin(a) * 5; // lint-allow: test bot
         let crowd = 0;
-        for (const o of state.players) if (o.team !== p.team) { const dd = Math.hypot(o.x - px, o.y - py); if (dd < 6) crowd += 1 - dd / 6; }
-        const sc = Math.cos(a - ga) - crowd * 1.5 - (px < 3 || px > 65 ? 3 : 0); // lint-allow: test bot
+        for (let ko = 0; ko < state.players.length; ko++) { const o = state.players[ko]; if (o.team !== p.team) { const dd = len(o.x - px, o.y - py); if (dd < 6) crowd += 1 - dd / 6; } }
+        const sc = Math.cos(a - ga) - crowd * 1.5 - (px < 3 || px > WIDTH - 3 ? 3 : 0)   /* U1: was 65 (68 m pitch) */; // lint-allow: test bot
         if (sc > bsc) { bsc = sc; ba = a; }
       }
       // a sharp reverse at speed loses the ball (§3.2): let the player slow down first
-      const sp = Math.hypot(p.vx, p.vy);
+      const sp = len(p.vx, p.vy);
       if (sp > 4 && (p.vx * Math.cos(ba) + p.vy * Math.sin(ba)) / sp < -0.5) { inp.mag = 0; return inp; } // lint-allow: test bot
       inputFromVector(Math.cos(ba), Math.sin(ba), false, false, inp); // lint-allow: test bot
       return inp;
     }
     inputFromVector(b.x + b.vx * 0.35 - p.x, b.y + b.vy * 0.35 - p.y, false, false, inp);   // lead the ball a little
     const opp = b.owner >= 0 && state.players[b.owner].team !== p.team;
-    if (opp && Math.hypot(b.x - p.x, b.y - p.y) < 1.4 && cool === 0 && (state.tick % 5) === 0) { inp.fire = true; cool = 90; }
+    if (opp && len(b.x - p.x, b.y - p.y) < 1.4 && cool === 0 && (state.tick % 5) === 0) { inp.fire = true; cool = 90; }
     return inp;
   };
 }

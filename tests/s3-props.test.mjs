@@ -4,6 +4,7 @@
 // Browser part (skips without Playwright): the GPU passes in the ref scene
 // (goal rows 218–255, ball 4×4 exact, GPU == CPU twin) and the pitch scene
 // (airborne ball shadow offset, top goal, corner flags).
+import './helpers/legacy-profile.mjs';   // U1: locked legacy scale profile
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -210,7 +211,7 @@ test('GPU: airborne ball shadow separates by round(0.55·z·SX) px; top goal + f
   const srv = await serve();
   try {
     const z = 1.5, bx = 30, by = 104;
-    const { page, errors } = await openPage(browser, `${srv.url}/index.html?scene=pitch&props=1&cam=73,341&ball=${bx},${by},${z}`);
+    const { page, errors } = await openPage(browser, `${srv.url}/index.html?profile=legacy&scene=pitch&props=1&cam=73,341&ball=${bx},${by},${z}`);
     assert.deepEqual(errors, []);
     const cam = await page.evaluate(() => __SU.scene.view.camPx.slice());
     const img = await lowResIdx(page);
@@ -226,7 +227,7 @@ test('GPU: airborne ball shadow separates by round(0.55·z·SX) px; top goal + f
     assert.equal(sx - gx, Math.round(0.55 * z * SX));
     await page.close();
     // top goal and the top-left flag
-    const o = await openPage(browser, `${srv.url}/index.html?scene=pitch&props=1&cam=-20,-30`);
+    const o = await openPage(browser, `${srv.url}/index.html?profile=legacy&scene=pitch&props=1&cam=-20,-30`);
     assert.deepEqual(o.errors, []);
     const c2 = await o.page.evaluate(() => __SU.scene.view.camPx.slice());
     const im2 = await lowResIdx(o.page);

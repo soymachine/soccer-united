@@ -15,8 +15,8 @@ const GOLDEN = {
   dmathHash: { sin: 642292737, cos: 3782797631, tan: 1869616258, atan: 2768033715, exp: 2796441167, log: 3374357073,
     sqrt: 825252102, cbrt: 3555311766, asin: 3606279096, wrap: 4188577052, atan2: 1715505043, pow: 3225309691 },
   // tape + createMatch re-recorded B2/S6a-sim for the 110 m pitch (D-ORC-4: CY 55, goals at y 0/110)
-  tape: [699901342, 1224806474, 453255480, 740393294, 3377231733, 4063057939, 214299557, 697885403, 3464280082, 1880047709],   // B3-fix-game re-record
-  createMatchSeed42: 2829392181,   // B3-fix-game: aux.dry0/dry1
+  tape: [1389248000, 676450379, 1837078583, 4012217870, 3094852935, 2686305084, 658788982, 137978608, 1559770512, 282052038],   // U1-controls (D-U1-6: AUX_KEYS + atRef/atG in the state hash); B3-fix-game: [4269008229, 397824822, …]
+  createMatchSeed42: 3853665771,   // U1-controls (D-U1-6: aux atRef/atG hashed; was 427802582); U1-scale (D-U1-1): 90.7 × 146.6 m pitch, scaled formation slots (B3-fix-game: 2829392181)
 };
 
 test('computeVectors is reproducible within one process', () => {

@@ -121,7 +121,7 @@ async function scaleChecks(browser, url) {
   for (const c of cases) {
     const ctx = await browser.newContext({ viewport: { width: c.w, height: c.h }, deviceScaleFactor: c.dpr });
     const page = await ctx.newPage();
-    await page.goto(`${url}/index.html?scene=${sceneName}&cam=${cx},${cy}`);
+    await page.goto(`${url}/index.html?profile=legacy&scene=${sceneName}&cam=${cx},${cy}`);   // U1: style vs the ref = legacy scale
     await page.waitForFunction(() => window.__SU && (window.__SU.ready || window.__SU.error), null, { timeout: 15000 });
     await page.waitForFunction(() => window.__SU.renderer?.stats.frames > 3, null, { timeout: 15000 });
     // Freeze: no key input, so the camera is static; read layout + low-res + screenshot.

@@ -86,7 +86,11 @@ async function waitFlow(page, re, timeout = 15000) {
 }
 async function press(page, key, hold = 60) { await page.keyboard.down(key); await sleep(hold); await page.keyboard.up(key); }
 
-// Keyboard bot: steer P1 (arrows) to the ball; with the ball run at the goal, shoot inside 22 m.
+// Keyboard bot: steer P1 (arrows) to the ball (tackle by fire when 1.6 m from an opponent
+// carrier); with the ball run at the goal, tap-pass when pressed (< 4 m), shoot inside SHOOT_M.
+// U1: positions come from the live pitch profile (window.__UXCX = pitch.js CX); the shot
+// distance is 28 m (inside controls.shotRange_m 34 m on the U1 pitch; was 22 m).
+const SHOOT_M = 28;
 // Returns when cond() holds or the time is up. All input goes through real key events.
 async function botPlay(page, ms, { shoot = true, until = null, slot = 0, keys = null } = {}) {
   const K = keys || { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', fire: 'Space' };
@@ -100,19 +104,23 @@ async function botPlay(page, ms, { shoot = true, until = null, slot = 0, keys = 
       if (id < 0) return { flow: window.__SU.game.flow(), id };
       const p = st.players[id], b = st.ball, team = p.team;
       const end = (team === 0) === (st.half === 1) ? 0 : 1;   // fallback guess, refined below
-      return { flow: window.__SU.game.flow(), id, px: p.x, py: p.y, bx: b.x, by: b.y, owner: b.owner, team, half: st.half,
-        phase: st.phase, score: st.score.slice(), dir: m.director?.phase, gy: window.__UXgoal ? window.__UXgoal(team, st.half) : null, end };
+      let oppNear = 1e9;
+      for (const q of st.players) if (q.team !== team && !q.sentOff) oppNear = Math.min(oppNear, Math.hypot(q.x - p.x, q.y - p.y));
+      const oppOwns = b.owner >= 0 && st.players[b.owner].team !== team;
+      return { flow: window.__SU.game.flow(), id, px: p.x, py: p.y, bx: b.x, by: b.y, owner: b.owner, team, half: st.half, oppNear, oppOwns,
+        phase: st.phase, score: st.score.slice(), dir: m.director?.phase, gy: window.__UXgoal ? window.__UXgoal(team, st.half) : null, cx: window.__UXCX, end };
     }, slot);
     if (until && (await until(s))) break;
     if (!s || s.id < 0 || !/match:play/.test(s.flow) || s.dir !== 'live') { for (const k of [...held]) await setKey(k, false); await sleep(50); continue; }
     let tx = s.bx, ty = s.by;
     const mine = s.owner === s.id;
-    if (mine && s.gy != null) { tx = 34; ty = s.gy; }
+    if (mine && s.gy != null) { tx = s.cx; ty = s.gy; }
     const dx = tx - s.px, dy = ty - s.py;
     await setKey(K.right, dx > 0.6); await setKey(K.left, dx < -0.6);
     await setKey(K.down, dy > 0.6); await setKey(K.up, dy < -0.6);
-    if (mine && shoot && s.gy != null && Math.abs(s.gy - s.py) < 22) { await setKey(K.fire, true); await sleep(300); await setKey(K.fire, false); shots++; await sleep(150); }
-    else if (mine && !shoot) { await press(page, K.fire, 40); passes++; await sleep(200); }
+    if (mine && shoot && s.gy != null && Math.abs(s.gy - s.py) < SHOOT_M) { await setKey(K.fire, true); await sleep(300); await setKey(K.fire, false); shots++; await sleep(150); }
+    else if (mine && (!shoot || s.oppNear < 4)) { await press(page, K.fire, 40); passes++; await sleep(200); }   // U1: pressed → tap pass (nearest mate)
+    else if (!mine && s.oppOwns && Math.hypot(s.bx - s.px, s.by - s.py) < 1.6) { await press(page, K.fire, 40); await sleep(300); }   // tackle / slide
     await sleep(40);
   }
   for (const k of [...held]) await setKey(k, false);
@@ -178,7 +186,7 @@ async function openPage(ctx, url, errors) {
   await page.waitForFunction(() => window.__SU && (window.__SU.ready || window.__SU.error), null, { timeout: 30000, polling: 50 });
   const bootMs = Date.now() - t0;
   // goal-line helper from the sim's own module (read-only)
-  await page.evaluate(async () => { const c = await import('/src/game/common.js'); window.__UXgoal = c.attackGoalY; const pm = await import('/src/game/pitch.js'); window.__UXS = [pm.SX, pm.SY, pm.SZ]; });
+  await page.evaluate(async () => { const c = await import('/src/game/common.js'); window.__UXgoal = c.attackGoalY; const pm = await import('/src/game/pitch.js'); window.__UXS = [pm.SX, pm.SY, pm.SZ]; window.__UXCX = pm.CX; });
   return { page, bootMs };
 }
 async function finishVideo(page, ctx, name) {
@@ -255,7 +263,7 @@ try {
       await page.evaluate(() => {
         const m = window.__SU.game.match(), st = m.state, id = st.ctrlOf[0], p = st.players[id];
         const gy = window.__UXgoal(p.team, st.half);
-        p.x = 34; p.y = gy + (gy > 50 ? -12 : 12); st.ball.x = p.x; st.ball.y = p.y + (gy > 50 ? 0.5 : -0.5); st.ball.vx = st.ball.vy = 0; st.ball.owner = id;
+        p.x = window.__UXCX; p.y = gy + (gy > 50 ? -12 : 12); st.ball.x = p.x; st.ball.y = p.y + (gy > 50 ? 0.5 : -0.5); st.ball.vx = st.ball.vy = 0; st.ball.owner = id;
       });
       const bp2 = await botPlay(page, 8000, { until: async (s) => s && (s.dir === 'banner' || s.phase === 'goal') });
       d = await drain(page);
@@ -419,7 +427,7 @@ try {
       await page.evaluate(async () => { const st = window.__SU.game.match().state; while (st.phase !== 'play') await new Promise((r) => setTimeout(r, 20)); });
       await page.evaluate(() => {
         const st = window.__SU.game.match().state, id = st.ctrlOf[0], p = st.players[id], gy = window.__UXgoal(p.team, st.half);
-        st.ball.owner = -1; st.ball.x = 34; st.ball.y = gy + (gy > 50 ? -3 : 3); st.ball.vx = 0; st.ball.vy = gy > 50 ? 20 : -20; st.ball.z = 0.3; st.ball.vz = 0;
+        st.ball.owner = -1; st.ball.x = window.__UXCX; st.ball.y = gy + (gy > 50 ? -3 : 3); st.ball.vx = 0; st.ball.vy = gy > 50 ? 20 : -20; st.ball.z = 0.3; st.ball.vz = 0;
       });
       for (let k = 0; k < 4; k++) {
         const ok = await page.evaluate(async () => { const m = window.__SU.game.match(); const t = performance.now(); while (performance.now() - t < 1500) { if (m.director.phase !== 'live') return true; await new Promise((r) => setTimeout(r, 20)); } return false; });
@@ -427,7 +435,7 @@ try {
         await page.evaluate(async () => {
           const st = window.__SU.game.match().state; while (st.phase !== 'play') await new Promise((r) => setTimeout(r, 20));
           const p = st.players[st.ctrlOf[0]], gy = window.__UXgoal(p.team, st.half);
-          st.ball.owner = -1; st.ball.x = 34; st.ball.y = gy + (gy > 50 ? -3 : 3); st.ball.vx = 0; st.ball.vy = gy > 50 ? 20 : -20; st.ball.z = 0.3; st.ball.vz = 0;
+          st.ball.owner = -1; st.ball.x = window.__UXCX; st.ball.y = gy + (gy > 50 ? -3 : 3); st.ball.vx = 0; st.ball.vy = gy > 50 ? 20 : -20; st.ball.z = 0.3; st.ball.vz = 0;
         });
       }
       const seq = [];
@@ -443,7 +451,7 @@ try {
       // banner skip? press Space during banner of a 2nd goal
       await page.evaluate(() => {
         const st = window.__SU.game.match().state, id = st.ctrlOf[0], p = st.players[id], gy = window.__UXgoal(p.team, st.half);
-        st.ball.owner = -1; st.ball.x = 34; st.ball.y = gy + (gy > 50 ? -3 : 3); st.ball.vx = 0; st.ball.vy = gy > 50 ? 20 : -20; st.ball.z = 0.3; st.ball.vz = 0;
+        st.ball.owner = -1; st.ball.x = window.__UXCX; st.ball.y = gy + (gy > 50 ? -3 : 3); st.ball.vx = 0; st.ball.vy = gy > 50 ? 20 : -20; st.ball.z = 0.3; st.ball.vz = 0;
       });
       const seq2 = []; const t1 = Date.now();
       while (Date.now() - t1 < 25000) {

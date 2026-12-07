@@ -1,6 +1,7 @@
 // qa-tools.test.mjs — S9 QA tools: PNG codec, the ref-scene fixture and the
 // refcompare scorer (tools/ref/score.py) on the ref itself and a perturbed copy.
 // (The Playwright tools refscene/shot/perf are exercised by critic-pack.mjs.)
+import './helpers/legacy-profile.mjs';   // U1: locked legacy scale profile
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

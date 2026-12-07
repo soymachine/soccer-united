@@ -10,6 +10,7 @@ import { moduleSource, SRC, OUT } from '../tools/qa/gen-font.mjs';
 import { FONT, textWidth, createLayer, drawText, centreX, HOLE, fillRect } from '../src/engine/render/font.js';
 import { createPalette } from '../src/engine/render/palette.js';
 import { createHud, ARROWS, MARK_SOLID, MARK_HOLLOW } from '../src/game/hud.js';
+import { SX, SY, CX, LENGTH } from '../src/game/pitch.js';
 
 const render = JSON.parse(fs.readFileSync(new URL('../data/tuning/render.json', import.meta.url)));
 const teams = JSON.parse(fs.readFileSync(new URL('../data/teams.json', import.meta.url)));
@@ -128,7 +129,7 @@ test('marker blink: 4/4 for 24 ticks after a switch, then steady; banner and sta
   const vis = [];
   for (let t = 10; t < 40; t++) {
     const st = mk(t, 8), L = createLayer();
-    hud.draw(L, { state: st, prev: null, alpha: 1, camPx: [Math.round(34 * 481 / 68) - 160, Math.round(55 * 554 / 105) - 128] });
+    hud.draw(L, { state: st, prev: null, alpha: 1, camPx: [Math.round(34 * SX) - 160, Math.round(55 * SY) - 128] });
     vis.push(L.px.some((v, i) => v === hud.U[0] + 1) ? 1 : 0);
   }
   assert.deepEqual(vis.slice(0, 24), [1, 1, 1, 1, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0, 0]);
@@ -174,4 +175,41 @@ test('stats: ON TARGET never exceeds SHOTS (header / penalty / free-kick goals, 
   for (const k of [0, 1]) assert.ok(s.onTarget[k] <= s.shots[k], `team ${k}: on target ${s.onTarget[k]} > shots ${s.shots[k]}`);
   assert.deepEqual(s.shots, [3, 3]);
   assert.deepEqual(s.onTarget, [2, 3]);
+});
+
+test('U1 team-mate edge pips: off-screen mates within range, tap target ringed in the P1 colour (D-U1-front-1)', () => {
+  const pal = createPalette(render.palette);
+  const T = { gameplay, render, camera: { matePips: { enabled: true, range_m: 45 } } };
+  const hud = createHud({ T, setup: { teams: [teams.teams[1], teams.teams[0]], kits: ['home', 'home'] }, palette: pal });   // team 0 not in P1 yellow
+  const px = CX, py = LENGTH * 0.6;
+  const players = Array.from({ length: 22 }, (_, i) => ({ x: CX, y: 2, vx: 0, vy: 0, face: 0, team: i < 11 ? 0 : 1, num: i + 1, act: 'run', sentOff: false }));
+  for (let i = 11; i < 22; i++) players[i].y = LENGTH - 2;
+  Object.assign(players[9], { x: px, y: py, face: -Math.PI / 2 });
+  Object.assign(players[7], { x: px, y: py - 30 });      // 30 m ahead (up): off-screen top, tap target in the cone
+  Object.assign(players[3], { x: px + 20, y: py });      // 20 m right: off-screen right, plain pip
+  Object.assign(players[4], { x: px + 4, y: py + 3 });   // 5 m: on screen, no pip
+  const st = { tick: 100, phase: 'play', phaseT: 5, clock: 30, half: 1, score: [0, 0], aux: { halfLen: 150 },
+    ball: { owner: 9, flags: 0, x: px, y: py - 0.4, z: 0 }, ctrlOf: [9, -1], players };
+  const cam = [Math.round(px * SX) - 160, Math.round(py * SY) - 128];
+  const count = (L, idx) => L.px.reduce((n, v, i) => n + (i >= 17 * 320 && v === idx + 1 ? 1 : 0), 0);   // below the holder box
+  let L = createLayer();
+  hud.draw(L, { state: st, prev: null, alpha: 1, camPx: cam });
+  const shirt = hud.shirt[0];
+  assert.notEqual(shirt, hud.U[0]);
+  assert.equal(count(L, shirt), 2 * 9, 'two 3x3 pips (the near mate and the far ones get none)');
+  // the tap target (top edge, x ≈ 160): 7x7 ring in the P1 colour around a black ring
+  assert.equal(L.px[21 * 320 + 160], shirt + 1); assert.equal(L.px[19 * 320 + 160], 4);
+  assert.equal(L.px[18 * 320 + 160], hud.U[0] + 1);
+  // the side mate: plain pip on the right edge (x 315), black ring, no P1 ring
+  // (row 121: the ray aims at the figure's body, 6 px x worldScale above its feet at row 128)
+  assert.equal(L.px[121 * 320 + 315], shirt + 1); assert.equal(L.px[121 * 320 + 317], 4);
+  assert.equal(L.px[121 * 320 + 318], 0);
+  // without the ball (and not winding up / taking a restart): no pips
+  st.ball.owner = 15; L = createLayer();
+  hud.draw(L, { state: st, prev: null, alpha: 1, camPx: cam });
+  assert.equal(count(L, shirt), 0);
+  // pips: false turns them off
+  st.ball.owner = 9; L = createLayer();
+  hud.draw(L, { state: st, prev: null, alpha: 1, camPx: cam, pips: false });
+  assert.equal(count(L, shirt), 0);
 });

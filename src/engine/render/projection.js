@@ -15,13 +15,18 @@
 //
 // Pure functions, no GL. Constants come from src/game/pitch.js (the lock).
 
-import { SX, SY, SZ } from '../../game/pitch.js';
+import { SX, SY, SZ, LENGTH, onProfile } from '../../game/pitch.js';
 
 export { SX, SY, SZ };
 
-/** Depth-key range mapped onto [0,1] depth (covers y −15..120 m, z −1..30 m). */
-export const KEY_MIN = SZ * -15 + SY * -1;
-export const KEY_MAX = SZ * 120 + SY * 30;
+/**
+ * Depth-key range mapped onto [0,1] depth (covers y −15..LENGTH + 10 m,
+ * z −1..30 m; legacy 110 m → −15..120 m as locked). Live: recomputed when the
+ * scale profile changes (pitch.js setProfile, U1).
+ */
+export let KEY_MIN = SZ * -15 + SY * -1;
+export let KEY_MAX = SZ * 120 + SY * 30;
+onProfile(() => { KEY_MIN = SZ * -15 + SY * -1; KEY_MAX = SZ * (LENGTH + 10) + SY * 30; });
 
 /** World metres → world px (unsnapped). */
 export function worldToPx(x, y, z, out = [0, 0]) { out[0] = SX * x; out[1] = SY * y - SZ * z; return out; }

@@ -44,6 +44,7 @@
 import { createProgram } from '../../gl/program.js';
 import { createDataTexture, createEmptyVAO, bindTexture } from '../../gl/target.js';
 import { SX, SY } from '../projection.js';
+import { WORLD_SCALE } from '../../../game/pitch.js';
 import { createSun, lights as lightList } from '../../light/sun.js';
 import { goalGeometry, goalShadowParams, flagAnchors, FLAG } from '../goal.js';
 import '../gbuffer.js';
@@ -271,6 +272,8 @@ export function createShadowPass(glc, { T, margin = 1, maxInstances = 512 } = {}
     enc.light = null;
   }
   cacheFlagK();
+  // ball shadow radius px (×worldScale, U1), computed once: a fresh double per frame would be boxed
+  const ballShadowR = Math.round((T.render.ball?.renderRadius_px ?? 2) * WORLD_SCALE * 1000) / 1000;
   const ballCaster = {
     name: 'ball',
     castShadow(e) {
@@ -280,7 +283,7 @@ export function createShadowPass(glc, { T, margin = 1, maxInstances = 512 } = {}
       const z = b.z || 0;
       if (z <= 0) return;                   // on the ground: hidden under the ball (§2.5)
       e.projectPx(tmp[0], tmp[1], z, tmpB);
-      const r = T.render.ball?.renderRadius_px ?? 2;
+      const r = ballShadowR;
       // the shadow disc sits on the pixel corner of its rounded ground point, like the ball (§2.7)
       e.disc(Math.round(tmpB[0]), Math.round(tmpB[1]), r);
     },

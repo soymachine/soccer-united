@@ -22,7 +22,9 @@
 //                  (the lead then eases in: a long ball still pulls the view
 //                  ahead, as in the genre, but without a jolt);
 //     look-ahead = attackBiasY_px toward the goal the ball's team attacks,
-//                  also low-passed (it flips on a change of possession).
+//                  also low-passed (it flips on a change of possession);
+//     windup     = windupLead_px along the facing of a human player who holds
+//                  fire for a driven kick (U1), added to the lead before the low-pass.
 //   Inside the deadzone (around the screen centre) the camera does not move;
 //   outside it follows at follow_hz (followShot_hz for fast balls,
 //   followScripted_hz in dead-ball phases), capped at maxSpeed_pxps.
@@ -37,7 +39,7 @@
 //   Resting on a clamp edge, the integer leaves it only once the float is a
 //   full pixel inside (the float wiggles there when the target is beyond it).
 
-import { PX, SX, SY } from './pitch.js';
+import { PX, SX, SY, SZ } from './pitch.js';
 import { attackSign } from './common.js';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -55,6 +57,7 @@ export function createCamera(T, { w = 320, h = 256 } = {}) {
   if (lim.x1 < lim.x0) lim.x0 = lim.x1 = Math.round((lim.x0 + lim.x1) / 2);
   if (lim.y1 < lim.y0) lim.y0 = lim.y1 = Math.round((lim.y0 + lim.y1) / 2);
   const leadHz = C.leadSmooth_hz ?? 6;
+  const windLead = C.windupLead_px ?? 0;
   const reverseHy = C.snapReverse_px ?? 1.6, snapHy = C.snapHysteresis_px ?? 0.5;
 
   const cam = {
@@ -74,13 +77,22 @@ export function createCamera(T, { w = 320, h = 256 } = {}) {
     let tx, ty;
     if (cam.mode === 'focus' && cam.focusId >= 0 && !state.players[cam.focusId].sentOff) {
       const p = state.players[cam.focusId];
-      tx = p.x * SX; ty = p.y * SY - 6;          // the figure's body, not its feet
+      tx = p.x * SX; ty = p.y * SY - 0.85 * SZ;   // the figure's body, not its feet (6 px legacy)
       cam.lx = 0; cam.ly = 0;
     } else {
       tx = b.x * SX; ty = b.y * SY;
       let lx = b.vx * SX * C.lead_s, ly = b.vy * SY * C.lead_s;
       const l = Math.sqrt(lx * lx + ly * ly);   // (not Math.hypot: it allocates its rest arguments in V8)
       if (l > C.leadMax_px) { lx *= C.leadMax_px / l; ly *= C.leadMax_px / l; }
+      // U1 (D-U1-front-2): a human winding up a driven kick (fire held) looks
+      // windupLead_px ahead along his facing, so the strong-pass lane shows
+      if (windLead > 0 && b.owner >= 0) {
+        const o = b.owner, p = state.players[o];
+        if (p.act === 'windup' && (state.ctrlOf[0] === o || state.ctrlOf[1] === o)) {
+          lx += Math.cos(p.face) * windLead;                    // lint-allow: presentation
+          ly += Math.sin(p.face) * windLead * (SY / SX);        // lint-allow: presentation
+        }
+      }
       if (dt > 0) {
         const k = 1 - Math.exp(-leadHz * dt);   // lint-allow: presentation
         cam.lx += (lx - cam.lx) * k; cam.ly += (ly - cam.ly) * k;

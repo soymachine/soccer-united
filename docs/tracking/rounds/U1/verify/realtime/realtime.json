@@ -1,0 +1,172 @@
+{
+ "trials": [
+  {
+   "name": "tap_up",
+   "holdMs": 60,
+   "afterMs": 0,
+   "speed": 22.56,
+   "dirDeg": -85,
+   "passTo": 7,
+   "apex": 0,
+   "latX": 1.57,
+   "freeFlightSamples": 67
+  },
+  {
+   "name": "tap_right",
+   "holdMs": 60,
+   "afterMs": 0,
+   "speed": 19.4,
+   "dirDeg": -23.1,
+   "passTo": 6,
+   "apex": 0,
+   "latX": 2,
+   "freeFlightSamples": 64
+  },
+  {
+   "name": "hold_200",
+   "holdMs": 200,
+   "afterMs": 0,
+   "speed": 28.86,
+   "dirDeg": -90,
+   "passTo": 7,
+   "apex": 0,
+   "latX": 0,
+   "freeFlightSamples": 23
+  },
+  {
+   "name": "hold_450",
+   "holdMs": 450,
+   "afterMs": 0,
+   "speed": 32.57,
+   "dirDeg": -90,
+   "passTo": 7,
+   "apex": 0.01,
+   "latX": 0,
+   "freeFlightSamples": 67
+  },
+  {
+   "name": "hold_450_lob_150",
+   "holdMs": 450,
+   "afterMs": 150,
+   "speed": 32.32,
+   "dirDeg": -90,
+   "passTo": 7,
+   "apex": 3.82,
+   "latX": 0,
+   "freeFlightSamples": 139
+  },
+  {
+   "name": "hold_450_lob_late_700",
+   "holdMs": 450,
+   "afterMs": 700,
+   "speed": 32.57,
+   "dirDeg": -90,
+   "passTo": 7,
+   "apex": 0.01,
+   "latX": 0,
+   "freeFlightSamples": 111
+  },
+  {
+   "name": "tap_lob_150",
+   "holdMs": 60,
+   "afterMs": 150,
+   "speed": 20.1,
+   "dirDeg": -102.8,
+   "passTo": 7,
+   "apex": 0,
+   "latX": -2.86,
+   "freeFlightSamples": 34
+  },
+  {
+   "name": "hold_400_nogesture",
+   "holdMs": 400,
+   "afterMs": 0,
+   "speed": 31.83,
+   "dirDeg": -90,
+   "passTo": -1,
+   "apex": 0.01,
+   "latX": 0,
+   "freeFlightSamples": 70
+  },
+  {
+   "name": "hold_400_curlR_120",
+   "holdMs": 400,
+   "afterMs": 120,
+   "speed": 31.57,
+   "dirDeg": -90,
+   "passTo": -1,
+   "apex": 0.01,
+   "latX": 1.78,
+   "freeFlightSamples": 87
+  },
+  {
+   "name": "hold_400_curlL_120",
+   "holdMs": 400,
+   "afterMs": 120,
+   "speed": 31.58,
+   "dirDeg": -90,
+   "passTo": -1,
+   "apex": 0.01,
+   "latX": -2.18,
+   "freeFlightSamples": 76
+  },
+  {
+   "name": "hold_400_curlR_diag_120",
+   "holdMs": 400,
+   "afterMs": 120,
+   "speed": 31.83,
+   "dirDeg": -90,
+   "passTo": -1,
+   "apex": 0.01,
+   "latX": 2.14,
+   "freeFlightSamples": 82
+  },
+  {
+   "name": "tap_curlR_100",
+   "holdMs": 60,
+   "afterMs": 100,
+   "speed": 21.59,
+   "dirDeg": -94.1,
+   "passTo": 7,
+   "apex": 0,
+   "latX": 0.33,
+   "freeFlightSamples": 83
+  },
+  {
+   "name": "tap_nogesture",
+   "holdMs": 60,
+   "afterMs": 0,
+   "speed": 22.22,
+   "dirDeg": -93.6,
+   "passTo": 7,
+   "apex": 0,
+   "latX": -0.91,
+   "freeFlightSamples": 85
+  }
+ ],
+ "camera": [
+  {
+   "name": "strongpass_up_from_130m",
+   "frames": 190,
+   "ballOffscreen": 3,
+   "ballWithin16pxOfEdge": 2,
+   "maxBallSpeed": 34.8,
+   "frameDtP50": 16.7,
+   "frameDtMax": 27.3
+  },
+  {
+   "name": "strongpass_up_from_90m",
+   "frames": 189,
+   "ballOffscreen": 0,
+   "ballWithin16pxOfEdge": 0,
+   "maxBallSpeed": 34.8,
+   "frameDtP50": 16.7,
+   "frameDtMax": 31.5
+  }
+ ],
+ "cpuCam": {
+  "frames": 470,
+  "off": 0
+ },
+ "errors": []
+}

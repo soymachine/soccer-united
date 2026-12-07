@@ -25,7 +25,7 @@ const out = ensureDir(path.join(ROOT, 'docs/tracking/rounds', round, 'style'));
 const srv = await startServer();
 const browser = await launchBrowser({ gpu: !!a.gpu });
 try {
-  const { page, ok, error } = await openScene(browser, srv.url, { scene: 'chars', spin: '0' });
+  const { page, ok, error } = await openScene(browser, srv.url, { scene: 'chars', spin: '0', profile: a.profile || 'legacy' });   // U1: row budgets are specified at the legacy scale
   if (!ok) throw new Error(`chars scene: ${error}`);
   const res = await page.evaluate(({ clips, classes, shape, pivot }) => {
     const sc = (window.__SU || window.__su).scene, D = Math.PI / 180;

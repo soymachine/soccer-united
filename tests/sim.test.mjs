@@ -8,6 +8,7 @@ import { loadData, tapeInput, makeBot, matchSetup } from './helpers/sim-harness.
 import { createMatch, hashState, clone, inputFromVector, createInput } from '../src/game/state.js';
 import { createSim, step } from '../src/game/sim.js';
 import { NUM_PLAYERS } from '../src/game/state.js';
+import { CX, CY, WIDTH, LENGTH } from '../src/game/pitch.js';   // U1: positions relative to the active pitch
 
 const { T, teams } = loadData();
 const RESTARTS = new Set(['kickoff', 'throw', 'corner', 'goalkick', 'freekick', 'penalty']);
@@ -19,7 +20,7 @@ function newMatch(o = {}) {
 // ---------------------------------------------------------------------------
 // Determinism
 // ---------------------------------------------------------------------------
-const GOLDEN_HASH_600 = 3690202342; // recorded with tools: node --test tests/sim.test.mjs (re-record on any intended sim change; B3-fix-game, was 1174017488)
+const GOLDEN_HASH_600 = 2141581805; // recorded with tools: node --test tests/sim.test.mjs (re-record on any intended sim change; U1-fix-game (D-U1-fix-1..5: switch after the gesture window, receive assist, tap targets, strong pass, CPU pass table, keeper), was 2290026884; U1-controls (D-U1-5..8: aux atRef/atG, faster ball, tap/hold controls, keeper) + the concurrent U1 AI changes in the tree at that time, was 2096920659; U1-scale pitch ×4/3 + ai.json, was 3690202342; B3-fix-game, was 1174017488)
 
 function runTape(n, st = newMatch({ seed: 42, humans: [{ team: 0 }, { team: 1 }] }), sim = createSim(T), from = 0) {
   const a = createInput(), b = createInput(), inputs = [a, b];
@@ -87,14 +88,16 @@ test('tap fire = ground pass to a team-mate in the cone; control follows the rec
   const i = st.ctrlOf[0], mate = 7;
   put(st.players[i], 34, 70, UP); put(st.players[mate], 35, 55); give(st, i);
   let ctrlAtKick = -1;
-  const ev = run(st, sim, 40, (t, o) => {
+  const ev = run(st, sim, 45, (t, o) => {
     if (ctrlAtKick < 0 && st.players[i].act === 'kick') ctrlAtKick = st.ctrlOf[0];
     inputFromVector(0, t < 4 ? -1 : 0, t < 3, false, o);
   });
   const k = ev.find((e) => e.kind === 'kick' && e.by === i);
   assert.ok(k, 'a kick');
   assert.equal(k.type, 'pass');
-  assert.ok(ctrlAtKick !== i && ctrlAtKick >= 1 && ctrlAtKick < 11, `human control moved to the receiver (${ctrlAtKick})`);
+  // U1-fix-game (D-U1-fix-1): control stays on the kicker for the aftertouch gesture window, then follows the receiver
+  assert.equal(ctrlAtKick, i, 'control stays on the kicker during the gesture window');
+  assert.equal(st.ctrlOf[0], mate, `human control moved to the receiver (${st.ctrlOf[0]})`);
 });
 
 test('hold fire = shot; power grows with hold time; holdMax auto-releases at power 1', () => {
@@ -102,7 +105,7 @@ test('hold fire = shot; power grows with hold time; holdMax auto-releases at pow
     const { st, sim } = live(3);
     clear(st, 1, 5); put(st.players[11], 60, 2);     // keeper out of the way
     const i = st.ctrlOf[0];
-    put(st.players[i], 34, 30, UP); give(st, i);
+    put(st.players[i], CX, 30, UP); give(st, i);
     const ev = run(st, sim, 60, stickUp(ticks));
     const k = ev.find((e) => e.kind === 'kick' && e.by === i);
     return k;
@@ -118,7 +121,7 @@ test('aftertouch: the stick after a shot bends it (left vs right)', () => {
     const { st, sim } = live(3);
     clear(st, 1, 80); put(st.players[11], 60, 2);
     const i = st.ctrlOf[0];
-    put(st.players[i], 34, 40, UP); give(st, i);
+    put(st.players[i], CX, 40, UP); give(st, i);
     let kicked = -1;
     run(st, sim, 80, (t, o) => {
       if (kicked < 0 && st.players[i].act === 'kick') kicked = t;
@@ -148,8 +151,8 @@ test('slide into an opponent from behind: foul → free kick, in the own box →
       const { st, sim } = live(seed);
       clear(st, 1, 5); st.aux.ref = 2;
       const i = st.ctrlOf[0], v = 20;
-      put(st.players[v], 34, vy, Math.PI / 2); give(st, v);
-      put(st.players[i], 34, vy - 2.2, Math.PI / 2);
+      put(st.players[v], CX, vy, Math.PI / 2); give(st, v);
+      put(st.players[i], CX, vy - 2.2, Math.PI / 2);
       const ev = run(st, sim, 90, (t, o) => inputFromVector(0, 1, t === 1, false, o));
       if (ev.some((e) => e.kind === 'foul')) {
         const f = ev.find((e) => e.kind === 'foul');
@@ -159,11 +162,11 @@ test('slide into an opponent from behind: foul → free kick, in the own box →
     }
     return null;
   };
-  const fk = tryFoul(60);
+  const fk = tryFoul(CY + 5);
   assert.ok(fk, 'a foul within 40 seeds');
   assert.equal(fk.f.penalty, 0);
   assert.ok(fk.st.phase === 'freekick' || fk.st.phase === 'play', fk.st.phase);
-  const pk = tryFoul(100);
+  const pk = tryFoul(LENGTH - 10);
   assert.ok(pk, 'a foul in the box within 40 seeds');
   assert.equal(pk.f.penalty, 1);
 });
@@ -184,7 +187,7 @@ function untilPhase(st, sim, n = 240) {
 test('out of play → throw-in / goal kick / corner for the right team', () => {
   // over the touchline, last touch team 0 → throw-in to team 1
   let { st, sim } = live(5); clear(st, 0, 50); clear(st, 1, 50);
-  loose(st, 67.5, 50, 12, 0, 0);
+  loose(st, WIDTH - 0.5, 50, 12, 0, 0);
   assert.equal(untilPhase(st, sim), 'throw'); assert.equal(st.restart.team, 1);
   // team 0 attacks the top goal in half 1: wide of the top posts, last touch 0 → goal kick 1
   ({ st, sim } = live(5)); clear(st, 0, 50); clear(st, 1, 50);
@@ -192,14 +195,14 @@ test('out of play → throw-in / goal kick / corner for the right team', () => {
   assert.equal(untilPhase(st, sim), 'goalkick'); assert.equal(st.restart.team, 1);
   // over team 0's own goal line (bottom), last touch 0 → corner 1
   ({ st, sim } = live(5)); clear(st, 0, 50); clear(st, 1, 50);
-  loose(st, 55, 109, 0, 12, 0);
+  loose(st, CX + 21, LENGTH - 1, 0, 12, 0);
   assert.equal(untilPhase(st, sim), 'corner'); assert.equal(st.restart.team, 1);
 });
 
 test('goal → score, freeze, kick-off by the conceding team', () => {
   const { st, sim } = live(5); clear(st, 1, 50);
-  put(st.players[11], 60, 3);
-  loose(st, 34, 4, 0, -20, 0);
+  put(st.players[11], CX + 26, 3);
+  loose(st, CX, 4, 0, -20, 0);
   const evs = [];
   for (let k = 0; k < 600 && st.phase !== 'kickoff'; k++) for (const e of sim.step(st, [null, null])) evs.push(e.kind);
   assert.ok(evs.includes('goal'));

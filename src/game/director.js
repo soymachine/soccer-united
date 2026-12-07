@@ -146,7 +146,7 @@ export function createDirector({ T, cam, replay = null, audio = null, online = f
       // start over the kick-off team's own goal, pan to the centre spot
       const team = state.restart && state.restart.team >= 0 ? state.restart.team : 0;
       const end = defendedEnd(team, state.half);
-      cam.place(PX.centreSpot[0], end === 1 ? PX.length - 40 : 40);
+      cam.place(PX.centreSpot[0], end === 1 ? PX.length - 60 : 60);   // U1: 40 px ×1.5
       cam.panToBall(state, I.pan_s ?? 1.4);
       dir.stats.pans++;
     }

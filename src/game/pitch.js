@@ -13,12 +13,41 @@
 // Everything here is [LOCK]; change only through a DECISIONS entry.
 
 // ---------------------------------------------------------------------------
+// Scale profiles (U1, D-U1-1). The LEGACY profile is the locked B1–B3 look
+// (ref scene, style regression tests): 68 × 110 m, SX/SY/SZ below, PX table.
+// The DEFAULT profile (owner feedback U1) multiplies the render scale (px per
+// metre on every axis: characters, ball, goals, flags, shadows) by
+// worldScale = 1.5 and the pitch in metres by pitchScale = 4/3 (markings,
+// goal and ball keep their real size in metres) → the pitch is ×2 in px.
+// Values are mirrored in data/tuning/render.json worldScale and
+// data/tuning/gameplay.json pitchScale; main.js applies them with
+// setProfile(profileFromTuning(T)) before any scene is created.
+//
+// Every export below is a LIVE binding (`export let`): importers read the
+// current profile at call time. Code that derives values once (renderer
+// passes at creation, projection KEY range) must be created after
+// setProfile or listen with onProfile(fn). The sim reads WIDTH/LENGTH/CX/CY
+// per call, so host and guest agree as long as both load the same tuning.
+// ---------------------------------------------------------------------------
+export const PROFILES = Object.freeze({
+  legacy: Object.freeze({ name: 'legacy', worldScale: 1, pitchScale: 1 }),
+  default: Object.freeze({ name: 'default', worldScale: 1.5, pitchScale: 4 / 3 }),
+});
+const BASE_SX = 481 / 68, BASE_SY = 554 / 105, BASE_SZ = 7.2;
+
+// ---------------------------------------------------------------------------
 // Projection (oblique cabinet orthographic, §2.2)
 // ---------------------------------------------------------------------------
-export const SX = 481 / 68;    // px per m across        (7.0735)
-export const SY = 554 / 105;   // px per m along          (5.2762) — unchanged by D-ORC-4
-export const SZ = 7.2;         // px per m of height (drawn straight up)
-export const RIG_PX_M = 0.14;  // 1 rig px = 0.14 m (§2.2, §4.6)
+export let SX = BASE_SX;       // px per m across        (legacy 7.0735, default 10.610)
+export let SY = BASE_SY;       // px per m along          (legacy 5.2762 — unchanged by D-ORC-4; default 7.9143)
+export let SZ = BASE_SZ;       // px per m of height (drawn straight up; legacy 7.2, default 10.8)
+export const RIG_PX_M = 0.14;  // 1 rig px = 0.14 m (§2.2, §4.6); drawn at WORLD_SCALE screen px
+/** Render scale of the active profile (screen px per legacy px): 1 legacy, 1.5 default. */
+export let WORLD_SCALE = 1;
+/** Pitch scale of the active profile (metres per legacy metre, pitch only): 1 legacy, 4/3 default. */
+export let PITCH_SCALE = 1;
+/** Active profile { name, worldScale, pitchScale }. */
+export let PROFILE = PROFILES.legacy;
 
 /** World metres → world px. Writes [px, py] into out. */
 export function worldToPx(x, y, z, out = [0, 0]) { out[0] = SX * x; out[1] = SY * y - SZ * z; return out; }
@@ -35,10 +64,10 @@ export function depthKey(y, z) { return SZ * y + SY * z; }
 // ---------------------------------------------------------------------------
 // Pitch in metres
 // ---------------------------------------------------------------------------
-export const WIDTH = 68;            // m, touchline to touchline
-export const LENGTH = 110;          // m, goal line to goal line (D-ORC-4; FIFA max)
-export const CX = WIDTH / 2;        // 34 m, centre x
-export const CY = LENGTH / 2;       // 55 m, halfway line
+export let WIDTH = 68;              // m, touchline to touchline (legacy 68; default 90.67)
+export let LENGTH = 110;            // m, goal line to goal line (D-ORC-4; legacy 110; default 146.57)
+export let CX = WIDTH / 2;          // centre x
+export let CY = LENGTH / 2;         // halfway line
 export const CENTRE_CIRCLE_R = 9.15; // m (rules: kick-off / wall distance)
 
 export const PENALTY_BOX = { width: 40.3, depth: 16.5 };   // m
@@ -63,7 +92,7 @@ export const GOAL = {
 // mirrors with y' = 580 − y. Arc centre x = 241 is deliberately 0.5 px off
 // the box centre (240.5), as in the ref.
 // ---------------------------------------------------------------------------
-export const PX = {
+const LEGACY_PX = Object.freeze({
   width: 481, length: 580, halfway: 290,
   centreSpot: [241, 290],
   centreCircle: { cx: 241, cy: 290, rx: 63.5, ry: 50 },   // rx 63.5 reproduces the ref D-arc runs exactly (S1, D-S1-1)
@@ -76,15 +105,91 @@ export const PX = {
   crossbarHeight: 18,                                       // px above the goal line
   grassTileOffset: [7, 43],                                 // idx = TILE64[(py+43)&63][(px+7)&15]; phase anchored to the bottom goal line (≡ 5 − 26, D-S1-2)
   refFrameOrigin: [73, 341],                                // ref screen (0,0) = world px (73,341)
-};
+});
+/** World-px table of the active profile (LEGACY_PX for the legacy profile, else buildPX()). */
+export let PX = LEGACY_PX;
 /** Mirror a bottom-half world-px y to the top half. */
 export const mirrorPxY = (py) => PX.length - py;
 
 // ---------------------------------------------------------------------------
 // Derived metric boxes (computed once; plain numbers)
 // ---------------------------------------------------------------------------
-const BOX_X0 = CX - PENALTY_BOX.width / 2, BOX_X1 = CX + PENALTY_BOX.width / 2;
-const GA_X0 = CX - GOAL_AREA.width / 2, GA_X1 = CX + GOAL_AREA.width / 2;
+let BOX_X0 = CX - PENALTY_BOX.width / 2, BOX_X1 = CX + PENALTY_BOX.width / 2;
+let GA_X0 = CX - GOAL_AREA.width / 2, GA_X1 = CX + GOAL_AREA.width / 2;
+
+/**
+ * World-px table for a non-legacy profile, with the same conventions as the
+ * locked table (a metric value falls on round(S·v); bottom half, the top half
+ * mirrors y' = length − y). The pitch is snapped to an even number of px each
+ * way (WIDTH/LENGTH are then re-derived from it) so both halves mirror exactly.
+ * Hand-fitted legacy values (centre-circle/D radii 63.5 × 50 px, corner arc
+ * 7 × 5 px) scale with worldScale; markings keep their real size in metres.
+ */
+function buildPX(ws) {
+  const width = 2 * Math.round(SX * WIDTH / 2);
+  const length = 2 * Math.round(SY * LENGTH / 2);
+  const cx = width / 2, half = length / 2;
+  const col = (x) => Math.round(SX * x);
+  const boxY0 = length - Math.round(SY * PENALTY_BOX.depth);
+  const spotY = length - Math.round(SY * PENALTY_SPOT_DIST);
+  const rx = 63.5 * ws, ry = Math.round(50 * ws);
+  return Object.freeze({
+    width, length, halfway: half,
+    centreSpot: [cx, half],
+    centreCircle: { cx, cy: half, rx, ry },
+    penaltyBox: { x0: col(CX - PENALTY_BOX.width / 2), x1: col(CX + PENALTY_BOX.width / 2), y0: boxY0 },
+    goalArea: { x0: col(CX - GOAL_AREA.width / 2), x1: col(CX + GOAL_AREA.width / 2), y0: length - Math.round(SY * GOAL_AREA.depth) },
+    penaltySpot: [cx, spotY],
+    dArc: { cx, cy: spotY, rx, ry, yMax: boxY0 - 1 },
+    cornerArc: { rx: Math.round(7 * ws), ry: Math.round(5 * ws) },
+    posts: [col(CX - GOAL.halfWidth - GOAL.postRadius), col(CX + GOAL.halfWidth + GOAL.postRadius)],
+    crossbarHeight: Math.round(SZ * GOAL.crossbarZ),
+    // TILE64 is NOT scaled (D-U1-2): 1-px grain like the 1-px lines; mowing-band phase
+    // stays anchored to the bottom goal line ((length + oy) & 63 = 47 as in the lock).
+    grassTileOffset: [LEGACY_PX.grassTileOffset[0], (((47 - length) % 64) + 64) % 64],
+    refFrameOrigin: [Math.round(cx - 160), Math.round(length - 239)],
+  });
+}
+
+const listeners = [];
+/**
+ * Select the scale profile: 'legacy' | 'default' | { worldScale, pitchScale, name? }.
+ * Recomputes every live export and calls onProfile listeners. Returns PROFILE.
+ */
+export function setProfile(p = 'default') {
+  const src = typeof p === 'string' ? PROFILES[p] : p;
+  if (!src) throw new Error(`pitch: unknown profile ${p}`);
+  const ws = +src.worldScale || 1, ps = +src.pitchScale || 1;
+  const legacy = ws === 1 && ps === 1;
+  PROFILE = Object.freeze({ name: src.name || (legacy ? 'legacy' : 'custom'), worldScale: ws, pitchScale: ps });
+  WORLD_SCALE = ws; PITCH_SCALE = ps;
+  SX = BASE_SX * ws; SY = BASE_SY * ws; SZ = BASE_SZ * ws;
+  WIDTH = 68 * ps; LENGTH = 110 * ps;
+  CX = WIDTH / 2; CY = LENGTH / 2;
+  if (legacy) PX = LEGACY_PX;
+  else {
+    PX = buildPX(ws);
+    WIDTH = PX.width / SX; LENGTH = PX.length / SY; CX = WIDTH / 2; CY = LENGTH / 2;
+  }
+  BOX_X0 = CX - PENALTY_BOX.width / 2; BOX_X1 = CX + PENALTY_BOX.width / 2;
+  GA_X0 = CX - GOAL_AREA.width / 2; GA_X1 = CX + GOAL_AREA.width / 2;
+  PITCH = bundle();
+  for (const fn of listeners) fn(PROFILE);
+  return PROFILE;
+}
+/** Call fn(PROFILE) now and after every setProfile (derived caches, e.g. projection KEY range). */
+export function onProfile(fn) { listeners.push(fn); fn(PROFILE); return () => { const i = listeners.indexOf(fn); if (i >= 0) listeners.splice(i, 1); }; }
+/**
+ * Profile from loaded tuning: render.worldScale × gameplay.pitchScale
+ * (defaults = PROFILES.default). legacy = true → the locked B1–B3 profile.
+ */
+export function profileFromTuning(T, legacy = false) {
+  if (legacy) return PROFILES.legacy;
+  const ws = T?.render?.worldScale ?? PROFILES.default.worldScale;
+  const ps = T?.gameplay?.pitchScale ?? PROFILES.default.pitchScale;
+  const isDef = ws === PROFILES.default.worldScale && ps === PROFILES.default.pitchScale;
+  return isDef ? PROFILES.default : { name: 'custom', worldScale: ws, pitchScale: ps };
+}
 
 /** y of the goal line for an end (0 = top, 1 = bottom). */
 export const goalLineY = (end) => (end === 0 ? 0 : LENGTH);
@@ -182,9 +287,16 @@ export function postCentres(end) {
   return [[CX - off, y], [CX + off, y]];
 }
 
-/** Bundle for consumers that prefer one import. */
-export const PITCH = Object.freeze({
-  SX, SY, SZ, RIG_PX_M, WIDTH, LENGTH, CX, CY, CENTRE_CIRCLE_R, PENALTY_BOX, GOAL_AREA,
-  PENALTY_SPOT_DIST, CORNER_ARC_R, GOAL, PX,
-  BOX: { x0: BOX_X0, x1: BOX_X1 }, GA: { x0: GA_X0, x1: GA_X1 },
-});
+/** Bundle for consumers that prefer one import (rebuilt by setProfile). */
+function bundle() {
+  return Object.freeze({
+    SX, SY, SZ, RIG_PX_M, WORLD_SCALE, PITCH_SCALE, WIDTH, LENGTH, CX, CY, CENTRE_CIRCLE_R, PENALTY_BOX, GOAL_AREA,
+    PENALTY_SPOT_DIST, CORNER_ARC_R, GOAL, PX,
+    BOX: { x0: BOX_X0, x1: BOX_X1 }, GA: { x0: GA_X0, x1: GA_X1 },
+  });
+}
+export let PITCH = bundle();
+
+// The shipped game runs the DEFAULT profile (U1); legacy consumers (ref scene,
+// style tests, fitters) call setProfile('legacy') before creating anything.
+setProfile('default');

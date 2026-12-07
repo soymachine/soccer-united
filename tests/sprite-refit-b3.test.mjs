@@ -4,6 +4,7 @@
 //    run key in all 8 facings is 12–13 rows (class 1; open: run N keys 3/7 are
 //    14) and the upright head is the ref's 4-row disc (headSnap).
 // (The ref-scene sprite numbers are guarded by tests/qa-tools + the scorer.)
+import './helpers/legacy-profile.mjs';   // U1: locked legacy scale profile
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -42,7 +43,7 @@ test('row budget in the browser (chars scene facings, head shape, boots)', async
   if (!browser) { t.skip('Playwright/Chromium unavailable'); return; }
   const srv = await serve();
   try {
-    const { page, errors } = await open(browser, `${srv.url}/index.html?scene=chars&spin=0`);
+    const { page, errors } = await open(browser, `${srv.url}/index.html?profile=legacy&scene=chars&spin=0`);
     const r = await page.evaluate(() => {
       const S = window.__SU, sc = S.scene, pass = S.renderer.getPass('characters'), D = Math.PI / 180;
       const hs = [], heads = [];

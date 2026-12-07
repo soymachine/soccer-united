@@ -58,9 +58,12 @@ const PAN_TAPE = { events: [
   { tick: 0, type: 'keydown', key: 'ArrowUp' }, { tick: 0, type: 'keydown', key: 'ArrowLeft' },
   { tick: 45, type: 'keyup', key: 'ArrowLeft' }, { tick: 120, type: 'keyup', key: 'ArrowUp' }] };
 const SHOTS = [
-  { name: 'pitch_refcam', scene: 'pitch', params: { cam: '73,315' }, ticks: [0] },
-  { name: 'pitch_pan', scene: 'pitch', params: { cam: '73,315' }, ticks: [0, 30, 60, 120], tape: PAN_TAPE, video: { from: 0, to: 120, every: 1, fps: 60 } },
-  { name: 'pitch_centre', scene: 'pitch', params: { cam: '81,149' }, ticks: [0] },
+  // U1 (regression critic): the cam values are LEGACY world px (ref frame origin), so the pitch
+  // fixtures pin ?profile=legacy; the new-scale look is covered by 'match' and 'pitch_goal_u1'.
+  { name: 'pitch_refcam', scene: 'pitch', params: { cam: '73,315', profile: 'legacy' }, ticks: [0] },
+  { name: 'pitch_pan', scene: 'pitch', params: { cam: '73,315', profile: 'legacy' }, ticks: [0, 30, 60, 120], tape: PAN_TAPE, video: { from: 0, to: 120, every: 1, fps: 60 } },
+  { name: 'pitch_centre', scene: 'pitch', params: { cam: '81,149', profile: 'legacy' }, ticks: [0] },
+  { name: 'pitch_goal_u1', scene: 'pitch', params: { cam: '321,921' }, ticks: [0] },   // default profile: bottom goal (PX.refFrameOrigin)
   { name: 'match', scene: 'match', params: {}, ticks: [0, 300, 900], video: { from: 0, to: 600, every: 2, fps: 30 } },
 ];
 

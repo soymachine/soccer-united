@@ -53,14 +53,23 @@
 // Every function here has a GLSL twin in GOAL_GLSL (registered as the
 // include "goal"); tests compare them pixel for pixel.
 
-import { PX, GOAL, SX, SY, SZ } from '../../game/pitch.js';
+import { PX, GOAL, SX, SY, SZ, WORLD_SCALE, onProfile } from '../../game/pitch.js';
 import { registerInclude } from '../gl/program.js';
 
 /** Fixed object ids written to the G-buffer (characters use 1..63). */
 export const PROP_IDS = Object.freeze({ GOAL0: 240, GOAL1: 241, FLAG0: 242, BALL: 250 });
 
-/** Default corner-flag shape (rows/columns). */
-export const FLAG = Object.freeze({ poleRows: 11, pennantW: 4, pennantH: 3, height_m: 1.5 });
+/**
+ * Default corner-flag shape (rows/columns) of the active scale profile:
+ * legacy 11-row pole + 4×3 pennant; ×WORLD_SCALE otherwise (U1: 16 rows,
+ * 6×4 pennant). Live binding, rebuilt by pitch.js setProfile.
+ */
+export let FLAG = Object.freeze({ poleRows: 11, pennantW: 4, pennantH: 3, height_m: 1.5 });
+onProfile(() => {
+  const ws = WORLD_SCALE;
+  FLAG = Object.freeze(ws === 1 ? { poleRows: 11, pennantW: 4, pennantH: 3, height_m: 1.5 }
+    : { poleRows: Math.round(1.5 * SZ), pennantW: Math.round(4 * ws), pennantH: Math.floor(3 * ws), height_m: 1.5 });
+});
 
 /**
  * Pixel geometry of the goal at `end` (0 top, 1 bottom) from the locked

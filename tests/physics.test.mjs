@@ -33,7 +33,9 @@ function ballAt(x, y, z = 0) { const b = makeBall(); b.x = x; b.y = y; b.z = z; 
 // Tables (mechanics.md §4.2)
 // ---------------------------------------------------------------------------
 test('ground roll table within ±5% (distance and stop time)', (t) => {
-  const table = [[6, 7.3, 3.0], [10, 14.9, 4.0], [14, 23.1, 4.7], [18, 31.7, 5.2], [22, 40.6, 5.7], [26, 49.6, 6.0], [32, 63.4, 6.5]];
+  // U1 (D-U1-7): rolling friction −10 % (rollLinear 0.40 → 0.36, rollConst 1.0 → 0.9); closed-form values
+  // (B1 table: [6, 7.3, 3.0] … [14, 23.1, 4.7] … [32, 63.4, 6.5])
+  const table = [[6, 8.2, 3.4], [10, 16.6, 4.5], [14, 25.8, 5.2], [18, 35.4, 5.8], [22, 45.3, 6.3], [26, 55.3, 6.8], [32, 70.7, 7.3]];
   const rows = [];
   for (const [v0, dist, time] of table) {
     const b = ballAt(0, 0); b.vx = v0;
@@ -398,7 +400,7 @@ test('separation: overlapping movers spread, never closer than one radius', () =
 // ---------------------------------------------------------------------------
 // Determinism and budget
 // ---------------------------------------------------------------------------
-const GOLDEN = { final: 2398105908 };   // re-recorded B2/S6a-sim (D-ORC-4 110 m pitch + kick-off layout from the [x, d] slot frame, D-S6-2); before: 4179011015 (B1-fix-phys)
+const GOLDEN = { final: 3983770350 };   // U1-controls (D-U1-7): ball rolling friction −10 % (was 370267439); U1-scale (D-U1-1): pitch ×4/3 (was 2398105908);   // re-recorded B2/S6a-sim (D-ORC-4 110 m pitch + kick-off layout from the [x, d] slot frame, D-S6-2); before: 4179011015 (B1-fix-phys)
 test('determinism: scenario tape is repeatable and matches the golden hash', (t) => {
   const a = runPhysicsScenario(RAW), b = runPhysicsScenario(RAW);
   assert.deepEqual(a.tape, b.tape);

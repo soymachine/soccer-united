@@ -7,6 +7,7 @@
 //  - procedural layers: lean ≤ 12° and facing-scaled (N/S head ≤ 0.25 px), look-at ±60°
 //  - keeper hands on the ball at the catch key; celebration pick from the seed
 // The browser part (?scene=anim clip viewer) is tests/browser-anim.test.mjs.
+import './helpers/legacy-profile.mjs';   // U1: locked legacy scale profile
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

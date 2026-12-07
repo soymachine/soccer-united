@@ -1,6 +1,6 @@
 # STATUS — Soccer United (owned by orchestrator)
 
-_Last updated: 2026-12-07 — B3 done; U1 (user feedback round) running_
+_Last updated: 2026-12-07 — U1 (user feedback) done; awaiting owner playtest_
 
 ## Goal
 Browser 90s-style top-down pixel soccer, own WebGL engine (no libraries),
@@ -44,3 +44,9 @@ online multiplayer by room code on a free backend.
 
 ## Open issues / blockers
 - Needs a human: cross-network WebRTC test on two real machines; GPU timing on real hardware.
+
+## U1 result (2026-12-07)
+- All 7 owner items PASS (report: docs/tracking/rounds/U1/U1.md). Scale knobs: render.json worldScale 1.5, gameplay.json pitchScale 4/3; `?profile=legacy` = old scale.
+- fun normal 100: 2.30 goals, 20 s/shot, save 0.67, pass completion 0.91. Ref scene (legacy) unchanged.
+- node --test 321: 318 pass / 1 fail (side-slide foul rate 9/20) / 2 todo.
+- Open: game-scene alloc 21–24 kB/frame; shots 14.8/match (B3 20.4); shot speed only +6–9 %; curl gives no edge vs keeper; view ~30×32 m.

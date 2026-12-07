@@ -6,7 +6,7 @@ import { formationOf, kickoffSlots, matchSetup, pickKits, findTeam, toWorld } fr
 import { createMatch } from '../src/game/state.js';
 import { createSim } from '../src/game/sim.js';
 import { createCamera } from '../src/game/camera.js';
-import { CX, CY, CENTRE_CIRCLE_R, PX } from '../src/game/pitch.js';
+import { CX, CY, CENTRE_CIRCLE_R, PX , PITCH_SCALE, LENGTH, WIDTH, SX, SY } from '../src/game/pitch.js';
 
 const { T, teams, formations, raw } = loadData();
 
@@ -34,8 +34,9 @@ test('kick-off slots stay in the own half and outside the centre circle', () => 
 
 test('slot frame mirrors between the ends', () => {
   const a = toWorld(0, 1, 10, 20, [0, 0]), b = toWorld(0, 2, 10, 20, [0, 0]);
-  assert.deepEqual(a, [10, 90]);
-  assert.deepEqual(b, [58, 20]);
+  const k = PITCH_SCALE;   // U1: slots are in the legacy 68 × 110 frame, scaled into the pitch
+  assert.deepEqual(a, [10 * k, LENGTH - 20 * k]);
+  assert.deepEqual(b, [WIDTH - 10 * k, 20 * k]);
 });
 
 test('kits: a clash gives the away team its away kit', () => {
@@ -63,7 +64,7 @@ test('camera stays inside its limits, snaps to integers, follows the ball', () =
     sim.step(st, [null, null]); cam.update(st, 1 / 60); cam.snap(0.5, xy);
     assert.ok(Number.isInteger(xy[0]) && Number.isInteger(xy[1]));
     assert.ok(xy[0] >= cam.lim.x0 - 1 && xy[0] <= cam.lim.x1 + 1 && xy[1] >= cam.lim.y0 - 1 && xy[1] <= cam.lim.y1 + 1);
-    const bx = st.ball.x * PX.width / 68 - xy[0], by = st.ball.y * PX.length / 110 - xy[1];
+    const bx = st.ball.x * SX - xy[0], by = st.ball.y * SY - xy[1];
     if (bx < -8 || bx > 328 || by < -8 || by > 264) far++;
   }
   assert.ok(far < 60, `ball off screen for ${far} ticks`);

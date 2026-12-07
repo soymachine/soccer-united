@@ -1,5 +1,6 @@
 // S1 render contracts that need no GL: projection matrix, palette/ramps,
 // the grass tile and the stepped-ellipse rule that reproduces the ref D arc.
+import './helpers/legacy-profile.mjs';   // U1: locked legacy scale profile
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

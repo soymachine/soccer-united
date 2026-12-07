@@ -1,5 +1,6 @@
 // MatchState / InputFrame / Event contract (SYNTHESIS §4.3).
 import test from 'node:test';
+import { CX, CY } from '../src/game/pitch.js';
 import assert from 'node:assert/strict';
 import * as S from '../src/game/state.js';
 import teamsJson from '../data/teams.json' with { type: 'json' };
@@ -31,9 +32,9 @@ test('createMatch returns exactly the §4.3 shape', () => {
 test('kick-off layout: own halves, 9.15 m rule, taker at the ball', () => {
   const s = S.createMatch({ seed: 1, kickoffTeam: 1 });
   for (const p of s.players) {
-    const own = p.team === 0 ? p.y >= 55 : p.y <= 55; // team 0 defends the bottom goal in half 1
+    const own = p.team === 0 ? p.y >= CY : p.y <= CY; // team 0 defends the bottom goal in half 1
     assert.ok(own, `player ${p.id} in own half (${p.x}, ${p.y})`);
-    if (p.team === 0) assert.ok(Math.hypot(p.x - 34, p.y - 55) >= 9.15, `defender ${p.id} outside the circle`);
+    if (p.team === 0) assert.ok(Math.hypot(p.x - CX, p.y - CY) >= 9.15, `defender ${p.id} outside the circle`);
   }
   const taker = s.players[s.restart.takerId];
   assert.equal(taker.team, 1);

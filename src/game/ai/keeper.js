@@ -62,9 +62,10 @@ export function keeperThink(ctx, state, i) {
   // ---- penalty guess (set by actions.restartKick at the kick) ----
   if (penaltyGuess(ctx, state, i)) return;
 
-  let tx, ty, speed = K.moveSpeed_mps;
-
-  // ---- shot coming? ----
+  // U1-fix-game: the shot / dive / positioning paths are separate functions. A rare branch
+  // (first dive, first near-post cover) deopted the whole keeperThink, which then ran in
+  // baseline code for thousands of ticks and boxed every double (net loop 9.3 kB/frame).
+  // Results pass through the _s scratch (no boxed double arguments or returns).
   const vxy2 = b.vx * b.vx + b.vy * b.vy;
   let threat = false;
   if (b.owner < 0 && vxy2 > 64 && b.vy * into < 0) {
@@ -72,123 +73,160 @@ export function keeperThink(ctx, state, i) {
     const xAt = b.x + b.vx * tl;
     if (tl > 0 && tl < 2 && abs(xAt - CX) < GOAL.halfWidth + 1.5) threat = true;
   }
-  if (threat) {
-    // reaction timer per team (named fields, not aux[key]: keyed double stores box in V8)
-    // per-shot reaction jitter (B2-fix-game): the timer starts at ±reactJitter·reaction, drawn
-    // once when the threat appears, so the same shot is not always saved / always scored
-    const lv = levelOf(ctx, state, team), reaction = lv.keeperReaction_s * (1.3 - 0.06 * p.attr.keeping);
-    _s[0] = reaction; startReaction(ctx, state, team);
-    let seen;
-    if (team === 0) seen = aux.react0 += dt; else seen = aux.react1 += dt;
-    const tk = (p.y - b.y) / b.vy;
-    const px = b.x + b.vx * (tk > 0 ? tk : 0);
-    if (seen >= reaction && tk > 0) {
-      // closest approach of the ball's ground path to the keeper (not past the goal line):
-      // diving at that point cuts a shot across him instead of chasing it along his line
-      const sp = sqrt(vxy2), ux = b.vx / sp, uy = b.vy / sp;
-      let sAl = (p.x - b.x) * ux + (p.y - b.y) * uy;
-      const sLine = (gy - b.y) / uy;
-      if (sAl > sLine) sAl = sLine;
-      // time to the closest point: the ball slows on the way (air drag, or rolling friction on the
-      // ground), so use the mean speed over the path, not the current one. Assuming constant speed
-      // made long shots arrive later than predicted: the keeper dived early, was on the floor when
-      // the ball came, and 20 m+ shots out-scored close ones (B3-fix-game, fun-det critic)
-      const BP = ctx.BP, dec = b.z > 0.05 ? BP.drag * vxy2 : BP.rollLin * sp + BP.rollConst;
-      let vm = sp - 0.5 * dec * (sAl / sp);
-      if (vm < sp * 0.4) vm = sp * 0.4;
-      const tc = sAl / vm;
-      let cx = b.x + ux * sAl - p.x, cy = b.y + uy * sAl - p.y;
-      const off = sqrt(cx * cx + cy * cy);
-      const zAt = b.z + b.vz * tc - 0.5 * ctx.BP.g * tc * tc;
-      // dive as late as still reaches the ball (reads bent / aftertouched shots better than diving early)
-      // level.keeperRead 0 → dives as soon as he has reacted (a bent shot fools him), 1 → at the last moment
-      let need = (off - K.bodyReach_m) / K.diveSpeed_mps + KA.diveSlack_s + (1 - lv.keeperRead) * KA.earlyDive_s;
-      // never so early that the dive (diveTime_s in the air) is over before the ball arrives
-      if (need > KA.diveLeadMax_s) need = KA.diveLeadMax_s;
-      if (tc > 0 && off > K.bodyReach_m * 0.8 && off < K.bodyReach_m + K.diveReach_m + 0.3 && tc < need && zAt < 2.2) {
-        // misjudged line (B3-fix-game): one draw at the dive shifts the point he dives at across
-        // the ball's path by N(0, diveErr_m·(1 − ½·keeperRead)); diving to the exact point (below)
-        // alone saved ~75 % of shots
-        gaussR(state, _s, 3);
-        const e = _s[3] * KA.diveErr_m * (1 - 0.5 * lv.keeperRead);
-        cx -= uy * e; cy += ux * e;
-        const offE = sqrt(cx * cx + cy * cy);
-        atan2To(cy, cx, _s, 1);
-        startDive(ctx, state, i, _s[1]);
-        // dive to the point, not through it (B3-fix-game): at full dive speed a keeper who
-        // committed early slid ~3.7 m and was past the ball, or already down, when it arrived
-        // (most 16 m+ goals). Arrive with the ball: speed = (off − ½·bodyReach) / time to it.
-        const reachT = tc < K.diveTime_s ? (tc > 0.05 ? tc : 0.05) : K.diveTime_s;
-        const want = (offE - 0.5 * K.bodyReach_m) / reachT, vv = sqrt(p.vx * p.vx + p.vy * p.vy);
-        if (want < vv) { const k = want / vv; p.vx *= k; p.vy *= k; }
-        return;
-      }
-    }
-    // before the reaction time he only shuffles toward the ball's line
-    tx = seen >= reaction ? px : p.x + (px - p.x) * 0.3;
-    ty = gy + into * clamp(abs(p.y - gy), 0.5, K.posMax_m);
-    speed = K.moveSpeed_mps * 1.3;
-  } else {
-    // reading a shooter's wind-up near goal: the reaction clock already runs (at readWindup rate),
-    // so a long telegraphed wind-up is easier to save than a snap shot (B2-fix-game)
-    const o = b.owner >= 0 ? state.players[b.owner] : null;
-    const ox = o ? o.x - CX : 0, oy = o ? o.y - gy : 0;
-    if (o && o.team !== team && o.act === 'windup' && ox * ox + oy * oy < KA.readWindupDist_m * KA.readWindupDist_m) {
-      _s[0] = levelOf(ctx, state, team).keeperReaction_s * (1.3 - 0.06 * p.attr.keeping);
-      startReaction(ctx, state, team);
-      if (team === 0) aux.react0 += dt * KA.readWindup; else aux.react1 += dt * KA.readWindup;
-    } else if (team === 0) aux.react0 = 0; else aux.react1 = 0;
-    const gbx = b.x - CX, gby = b.y - gy, dBall = sqrt(gbx * gbx + gby * gby);
-    const theirs = b.owner >= 0 ? state.players[b.owner].team !== team : b.lastTeam !== team || vxy2 < 4;
-    // ---- rush a loose / opposing ball close to goal ----
-    let rush = false;
-    if (theirs && dBall < K.rushDist_m && b.z < 1 && (b.owner < 0 || clearRun(state, team))) {
-      const mx = p.x - b.x, my = p.y - b.y, dMe = sqrt(mx * mx + my * my);
-      // a dribbled ball is only rushed when the keeper is close to it; from further out he
-      // narrows the angle instead (rushing from 10 m left the near post open, B2-fix-game)
-      // a shooter winding up (a telegraphed, slow-moving shot) is rushed from further out
-      // (rushWindup_m): a 0.6 s full-power wind-up 6 m out scored every time (B3-fix-game)
-      rush = b.owner < 0 || dMe < (state.players[b.owner].act === 'windup' ? KA.rushWindup_m : KA.rushCarrier_m);
-      for (let j = team * 11 + 1; rush && j < team * 11 + 11; j++) {
-        const q = state.players[j];
-        const qx = q.x - b.x, qy = q.y - b.y;
-        if (!q.sentOff && sqrt(qx * qx + qy * qy) < dMe) rush = false;
-      }
-    }
-    if (rush) { tx = b.x; ty = b.y; speed = ctx.T.gameplay.player.topSpeed_mps; }
-    else {
-      // on the arc around the point where the bisector of the post angle (as seen from the
-      // ball) meets the goal line, at min(posMax, posPerDist·dist): from a wide angle the
-      // keeper covers the near post instead of standing on the line to the goal centre
-      bisectX(b.x, b.y, gy);
-      let ax = _s[2];
-      // from wide, lean further to the near post (its shots arrive soonest): nearPostBias × wideness
-      const wide = clamp((abs(b.x - CX) - GOAL.halfWidth) / KA.nearPostWide_m, 0, 1);
-      ax += ((b.x < CX ? CX - GOAL.halfWidth + 0.5 : CX + GOAL.halfWidth - 0.5) - ax) * KA.nearPostBias * wide;
-      const dx = b.x - ax, dy = b.y - gy, d = sqrt(dx * dx + dy * dy);
-      let r = Math.min(K.posMax_m, K.posPerDist * d);
-      // 1-v-1: an opposing carrier through on goal → come out and narrow the angle
-      if (b.owner >= 0 && theirs && d < KA.narrowDist_m && clearRun(state, team)) {
-        r = Math.min(KA.narrowMax_m, d * KA.narrowFrac);
-        speed = K.moveSpeed_mps * 1.2;
-      }
-      const k = d > 1e-6 ? r / d : 0;
-      tx = ax + dx * k; ty = gy + (d > 1e-6 ? dy * k : into);
-      if ((ty - gy) * into < 0.5) ty = gy + into * 0.5;
-      tx = clamp(tx, CX - GOAL.halfWidth - 1, CX + GOAL.halfWidth + 1);
+  if (threat) { if (keeperThreat(ctx, state, i)) return; }
+  else keeperPosition(ctx, state, i);
+  moveTo(ctx, state, i);
+}
+
+/** Shot heading for the mouth: react, dive (true = dived) or step across (target → _s[4..6]). */
+function keeperThreat(ctx, state, i) {
+  const K = ctx.T.gameplay.keeper, KA = ctx.T.ai.keeper, p = state.players[i], b = state.ball, aux = state.aux, dt = ctx.dt;
+  const team = p.team, end = defendedEnd(team, state.half), gy = goalLineY(end), into = intoPitch(end);
+  // reaction timer per team (named fields, not aux[key]: keyed double stores box in V8)
+  // per-shot reaction jitter (B2-fix-game): the timer starts at ±reactJitter·reaction, drawn
+  // once when the threat appears, so the same shot is not always saved / always scored
+  const lv = levelOf(ctx, state, team), reaction = lv.keeperReaction_s * (1.3 - 0.06 * p.attr.keeping) * K.reactionMul;
+  _s[0] = reaction; startReaction(ctx, state, team);
+  let seen;
+  if (team === 0) seen = aux.react0 += dt; else seen = aux.react1 += dt;
+  const tk = (p.y - b.y) / b.vy;
+  const px = b.x + b.vx * (tk > 0 ? tk : 0);
+  if (seen >= reaction && tk > 0 && tryDive(ctx, state, i)) return true;
+  // before the reaction time he only shuffles toward the ball's line
+  _s[4] = seen >= reaction ? px : p.x + (px - p.x) * 0.3;
+  _s[5] = gy + into * clamp(abs(p.y - gy), 0.5, K.posMax_m);
+  _s[6] = K.moveSpeed_mps * 1.3;
+  return false;
+}
+
+/** After the reaction time: dive at the closest approach of the ball's path if it is due now (true = dived). */
+function tryDive(ctx, state, i) {
+  const K = ctx.T.gameplay.keeper, KA = ctx.T.ai.keeper, p = state.players[i], b = state.ball;
+  const team = p.team, gy = goalLineY(defendedEnd(team, state.half));
+  const lv = levelOf(ctx, state, team);
+  const vxy2 = b.vx * b.vx + b.vy * b.vy;
+  // closest approach of the ball's ground path to the keeper (not past the goal line):
+  // diving at that point cuts a shot across him instead of chasing it along his line
+  const sp = sqrt(vxy2), ux = b.vx / sp, uy = b.vy / sp;
+  let sAl = (p.x - b.x) * ux + (p.y - b.y) * uy;
+  const sLine = (gy - b.y) / uy;
+  if (sAl > sLine) sAl = sLine;
+  // time to the closest point: the ball slows on the way (air drag, or rolling friction on the
+  // ground), so use the mean speed over the path, not the current one. Assuming constant speed
+  // made long shots arrive later than predicted: the keeper dived early, was on the floor when
+  // the ball came, and 20 m+ shots out-scored close ones (B3-fix-game, fun-det critic)
+  const BP = ctx.BP, dec = b.z > 0.05 ? BP.drag * vxy2 : BP.rollLin * sp + BP.rollConst;
+  let vm = sp - 0.5 * dec * (sAl / sp);
+  if (vm < sp * 0.4) vm = sp * 0.4;
+  const tc = sAl / vm;
+  let cx = b.x + ux * sAl - p.x, cy = b.y + uy * sAl - p.y;
+  const off = sqrt(cx * cx + cy * cy);
+  const zAt = b.z + b.vz * tc - 0.5 * ctx.BP.g * tc * tc;
+  // dive as late as still reaches the ball (reads bent / aftertouched shots better than diving early)
+  // level.keeperRead 0 → dives as soon as he has reacted (a bent shot fools him), 1 → at the last moment
+  let need = (off - K.bodyReach_m) / K.diveSpeed_mps + KA.diveSlack_s + (1 - lv.keeperRead) * KA.earlyDive_s;
+  // never so early that the dive (diveTime_s in the air) is over before the ball arrives
+  if (need > KA.diveLeadMax_s) need = KA.diveLeadMax_s;
+  if (!(tc > 0 && off > K.bodyReach_m * 0.8 && off < K.bodyReach_m + K.diveReach_m + 0.3 && tc < need && zAt < 2.2)) return false;
+  // misjudged line (B3-fix-game): one draw at the dive shifts the point he dives at across
+  // the ball's path by N(0, diveErr_m·(1 − ½·keeperRead)); diving to the exact point (below)
+  // alone saved ~75 % of shots
+  gaussR(state, _s, 3);
+  const e = _s[3] * KA.diveErr_m * K.diveErrMul * (1 - 0.5 * lv.keeperRead);
+  cx -= uy * e; cy += ux * e;
+  const offE = sqrt(cx * cx + cy * cy);
+  atan2To(cy, cx, _s, 1);
+  startDive(ctx, state, i, _s[1]);
+  // dive to the point, not through it (B3-fix-game): at full dive speed a keeper who
+  // committed early slid ~3.7 m and was past the ball, or already down, when it arrived
+  // (most 16 m+ goals). Arrive with the ball: speed = (off − ½·bodyReach) / time to it.
+  const reachT = tc < K.diveTime_s ? (tc > 0.05 ? tc : 0.05) : K.diveTime_s;
+  const want = (offE - 0.5 * K.bodyReach_m) / reachT, vv = sqrt(p.vx * p.vx + p.vy * p.vy);
+  if (want < vv) { const k = want / vv; p.vx *= k; p.vy *= k; }
+  return true;
+}
+
+/** No shot coming: read a wind-up, rush, narrow or hold the arc (target → _s[4..6]). */
+function keeperPosition(ctx, state, i) {
+  const K = ctx.T.gameplay.keeper, KA = ctx.T.ai.keeper, p = state.players[i], b = state.ball, aux = state.aux, dt = ctx.dt;
+  const team = p.team, end = defendedEnd(team, state.half), gy = goalLineY(end), into = intoPitch(end);
+  const vxy2 = b.vx * b.vx + b.vy * b.vy;
+  let tx, ty, speed = K.moveSpeed_mps;
+  // reading a shooter's wind-up near goal: the reaction clock already runs (at readWindup rate),
+  // so a long telegraphed wind-up is easier to save than a snap shot (B2-fix-game)
+  const o = b.owner >= 0 ? state.players[b.owner] : null;
+  const ox = o ? o.x - CX : 0, oy = o ? o.y - gy : 0;
+  if (o && o.team !== team && o.act === 'windup' && ox * ox + oy * oy < KA.readWindupDist_m * KA.readWindupDist_m) {
+    _s[0] = levelOf(ctx, state, team).keeperReaction_s * (1.3 - 0.06 * p.attr.keeping) * K.reactionMul;
+    startReaction(ctx, state, team);
+    if (team === 0) aux.react0 += dt * KA.readWindup; else aux.react1 += dt * KA.readWindup;
+  } else if (team === 0) aux.react0 = 0; else aux.react1 = 0;
+  const gbx = b.x - CX, gby = b.y - gy, dBall = sqrt(gbx * gbx + gby * gby);
+  const theirs = b.owner >= 0 ? state.players[b.owner].team !== team : b.lastTeam !== team || vxy2 < 4;
+  // ---- rush a loose / opposing ball close to goal ----
+  let rush = false;
+  if (theirs && dBall < K.rushDist_m && b.z < 1 && (b.owner < 0 || clearRun(state, team))) {
+    const mx = p.x - b.x, my = p.y - b.y, dMe = sqrt(mx * mx + my * my);
+    // a dribbled ball is only rushed when the keeper is close to it; from further out he
+    // narrows the angle instead (rushing from 10 m left the near post open, B2-fix-game)
+    // a shooter winding up (a telegraphed, slow-moving shot) is rushed from further out
+    // (rushWindup_m): a 0.6 s full-power wind-up 6 m out scored every time (B3-fix-game)
+    rush = b.owner < 0 || dMe < (state.players[b.owner].act === 'windup' ? KA.rushWindup_m : KA.rushCarrier_m);
+    for (let j = team * 11 + 1; rush && j < team * 11 + 11; j++) {
+      const q = state.players[j];
+      const qx = q.x - b.x, qy = q.y - b.y;
+      if (!q.sentOff && sqrt(qx * qx + qy * qy) < dMe) rush = false;
     }
   }
-  const dx = tx - p.x, dy = ty - p.y, d = sqrt(dx * dx + dy * dy);
-  if (d < 0.15) { p.face = atan2(b.y - p.y, b.x - p.x); return; }
+  if (rush) { tx = b.x; ty = b.y; speed = ctx.T.gameplay.player.topSpeed_mps; }
+  else {
+    // on the arc around the point where the bisector of the post angle (as seen from the
+    // ball) meets the goal line, at min(posMax, posPerDist·dist): from a wide angle the
+    // keeper covers the near post instead of standing on the line to the goal centre
+    bisectX(b.x, b.y, gy);
+    let ax = _s[2];
+    // from wide, lean further to the near post (its shots arrive soonest): nearPostBias × wideness
+    const wide = clamp((abs(b.x - CX) - GOAL.halfWidth) / KA.nearPostWide_m, 0, 1);
+    ax += ((b.x < CX ? CX - GOAL.halfWidth + 0.5 : CX + GOAL.halfWidth - 0.5) - ax) * KA.nearPostBias * wide;
+    const dx = b.x - ax, dy = b.y - gy, d = sqrt(dx * dx + dy * dy);
+    let r = Math.min(K.posMax_m, K.posPerDist * d);
+    // 1-v-1: an opposing carrier through on goal → come out and narrow the angle
+    if (b.owner >= 0 && theirs && d < KA.narrowDist_m && clearRun(state, team)) {
+      r = Math.min(KA.narrowMax_m, d * KA.narrowFrac);
+      speed = K.moveSpeed_mps * 1.2;
+    }
+    const k = d > 1e-6 ? r / d : 0;
+    tx = ax + dx * k; ty = gy + (d > 1e-6 ? dy * k : into);
+    // U1 (D-U1-8): a wide ball close to goal → stand at the near post (its shots arrive
+    // soonest and cannot be reached by a dive from the middle): weight
+    // min(1, nearPostCover × wide × (1 − d/nearPostRange_m)) toward 0.6 m inside the near post
+    if (d < K.nearPostRange_m) {
+      let wgt = K.nearPostCover * wide * (1 - d / K.nearPostRange_m);
+      if (wgt > 1) wgt = 1;
+      tx += ((b.x < CX ? CX - GOAL.halfWidth + 0.6 : CX + GOAL.halfWidth - 0.6) - tx) * wgt;
+    }
+    if ((ty - gy) * into < 0.5) ty = gy + into * 0.5;
+    tx = clamp(tx, CX - GOAL.halfWidth - 1, CX + GOAL.halfWidth + 1);
+  }
+  _s[4] = tx; _s[5] = ty; _s[6] = speed;
+}
+
+/** Steer toward the target in _s[4..6] (tx, ty, speed). */
+function moveTo(ctx, state, i) {
+  const KA = ctx.T.ai.keeper, p = state.players[i], b = state.ball, top = ctx.T.gameplay.player.topSpeed_mps;
+  const dx = _s[4] - p.x, dy = _s[5] - p.y, d = sqrt(dx * dx + dy * dy);
+  let speed = _s[6];
+  if (d < 0.15) { atan2To(b.y - p.y, b.x - p.x, _s, 1); p.face = _s[1]; return; }
   // well out of position (a quick switch of play, a cut inside): get across at sprint speed,
   // or a shot at the near post from close range was unstoppable (B3-fix-game, fun-det critic)
-  if (d > KA.recoverDist_m && speed < ctx.T.gameplay.player.topSpeed_mps) speed = ctx.T.gameplay.player.topSpeed_mps;
+  if (d > KA.recoverDist_m && speed < top) speed = top;
   const v = Math.min(speed, d * 6);
   ctx.ivx[i] = (dx / d) * v; ctx.ivy[i] = (dy / d) * v;
 }
 
-// scratch: [0] reaction time for startReaction, [1] dive angle, [2] bisectX result, [3] gaussR draw
-const _s = new Float64Array(4);
+// scratch: [0] reaction time for startReaction, [1] dive / face angle, [2] bisectX result, [3] gaussR draw,
+// [4..6] move target x, y, speed
+const _s = new Float64Array(7);
 
 /** Start the per-shot reaction clock (aux.react0/1 == 0 → ± reactJitter·reaction, one PRNG draw). */
 function startReaction(ctx, state, team) {

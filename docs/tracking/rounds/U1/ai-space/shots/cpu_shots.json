@@ -1,0 +1,54 @@
+{
+ "tool": "shot.mjs",
+ "scene": "match",
+ "seed": "3",
+ "params": {
+  "cpu": "1"
+ },
+ "tape": null,
+ "shots": [
+  {
+   "tick": 1800,
+   "png": "docs/tracking/rounds/U1/ai-space/shots/cpu_t1800.png",
+   "up": "docs/tracking/rounds/U1/ai-space/shots/cpu_t1800_x2.png",
+   "sha1": "3dcff1db31d1"
+  },
+  {
+   "tick": 2400,
+   "png": "docs/tracking/rounds/U1/ai-space/shots/cpu_t2400.png",
+   "up": "docs/tracking/rounds/U1/ai-space/shots/cpu_t2400_x2.png",
+   "sha1": "04e5a81b950a"
+  },
+  {
+   "tick": 3000,
+   "png": "docs/tracking/rounds/U1/ai-space/shots/cpu_t3000.png",
+   "up": "docs/tracking/rounds/U1/ai-space/shots/cpu_t3000_x2.png",
+   "sha1": "1929088f49cc"
+  },
+  {
+   "tick": 3600,
+   "png": "docs/tracking/rounds/U1/ai-space/shots/cpu_t3600.png",
+   "up": "docs/tracking/rounds/U1/ai-space/shots/cpu_t3600_x2.png",
+   "sha1": "6d5647deed5b"
+  },
+  {
+   "tick": 4200,
+   "png": "docs/tracking/rounds/U1/ai-space/shots/cpu_t4200.png",
+   "up": "docs/tracking/rounds/U1/ai-space/shots/cpu_t4200_x2.png",
+   "sha1": "ddb255106842"
+  },
+  {
+   "tick": 4800,
+   "png": "docs/tracking/rounds/U1/ai-space/shots/cpu_t4800.png",
+   "up": "docs/tracking/rounds/U1/ai-space/shots/cpu_t4800_x2.png",
+   "sha1": "6256563a6f6a"
+  }
+ ],
+ "video": null,
+ "warnings": [],
+ "deterministic": null,
+ "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+ "console": [
+  "warning: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently"
+ ]
+}

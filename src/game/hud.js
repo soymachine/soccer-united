@@ -12,7 +12,8 @@
 //
 // Elements: ball-holder name box, clock, score strip (stoppages), P1/P2
 // controlled-player markers (solid yellow / hollow cyan, blink rules §2),
-// off-screen edge arrows with the player digit, radar (option), online link
+// off-screen edge arrows with the player digit, team-mate edge pips (U1),
+// radar (option), online link
 // bars, GOAL! banner (wipe + letter drop, scorer line), set-piece captions,
 // REPLAY tag. Pixel rules for the parts the mock defines (holder box, clock,
 // markers, right-edge arrow) match ref/locked/hud_mock.png exactly
@@ -23,8 +24,9 @@ import {
   mirrorX, mirrorY, rotCCW, trim, INK, SHADOW,
 } from '../engine/render/font.js';
 import { hexToRgb, deltaE } from '../engine/math/oklab.js';
-import { SX, SY, PX } from './pitch.js';
+import { SX, SY, PX, WORLD_SCALE } from './pitch.js';
 import { gameMinute } from './rules.js';
+import { tapTarget } from './actions.js';
 
 /** UI palette slots (hud.md §0): P1 yellow, P2 cyan. */
 export const UI_COLOURS = Object.freeze({ U1: [240, 224, 64], U2: [64, 192, 240] });
@@ -201,6 +203,7 @@ export function createHud({ T, setup, palette = null }) {
     return pos;
   }
 
+  const markerUp = Math.round(18 * WORLD_SCALE);
   /** Marker / arrow for human slot k (0 = P1 solid U1, 1 = P2 hollow U2). */
   function drawMarker(L, state, prev, alpha, cam, k, tick) {
     const id = state.ctrlOf[k];
@@ -208,7 +211,7 @@ export function createHud({ T, setup, palette = null }) {
     const ink = U[k] >= 0 ? U[k] : IDX.WHITE;
     const p = state.players[id];
     const sp = screenOf(state, prev, alpha, id, cam), x = sp[0], gy0 = sp[1];
-    const gy = gy0 - ((heights[id] ?? 1) - 1);          // height-class offset (±1 row)
+    const gy = gy0 - Math.round(((heights[id] ?? 1) - 1) * WORLD_SCALE);   // height-class offset (±1 row ×worldScale)
     // (x, gy0 are copied out of the shared pos scratch before any other call)
     if (x < 0 || x > 319 || gy0 < 8 || gy0 > 255) { drawArrow(L, x, gy0, k, ink, tick); return; }
     if (p.sentOff) return;
@@ -217,7 +220,7 @@ export function createHud({ T, setup, palette = null }) {
     const down = p.act === 'down';
     if (down && (tick & 15) >= 8) return;               // stunned: 8 on / 8 off
     if (!down && sw >= 0 && sw < T_SWITCH_BLINK && (sw & 7) >= 4) return;   // switch: 4 on / 4 off
-    drawShape(L, k ? MARK_HOLLOW : MARK_SOLID, x - 3, gy - 18, ink);
+    drawShape(L, k ? MARK_HOLLOW : MARK_SOLID, x - 3, gy - markerUp, ink);   // above the head: 18 px legacy, ×worldScale (U1)
   }
 
   /** Edge arrow + digit (hud.md §2, D-DL3): the 12×8 (or 8×14) box is clamped inside ARROW_CLAMP. */
@@ -248,6 +251,53 @@ export function createHud({ T, setup, palette = null }) {
         drawShape(L, A.u, left, C.y0, ink);
         drawText(L, digit, left + 1, C.y0 + A.u.h + 2, ink);
       }
+    }
+  }
+
+  /**
+   * U1 team-mate edge pips (D-U1-front-1): at the x1.5 scale the view shows only
+   * ~30 x 32 m, so long-pass targets are usually off-screen. While human slot k's
+   * player has the ball (or winds up a kick, or takes a restart), every outfield
+   * team-mate within pipRange_m who is off-screen gets a 5x5 pip on the screen
+   * edge, on the ray from the screen centre toward him: 3x3 shirt colour in a
+   * black ring; the mate a TAP would pass to now (actions.tapTarget along the
+   * player's facing) gets an extra outer ring in the slot colour (7x7, P1
+   * yellow / P2 cyan). A mate whose upper body is on screen gets no pip.
+   */
+  const tctx = { T };
+  const pipR = (T.camera?.matePips?.range_m ?? T.gameplay?.controls?.passMax_m ?? 45);
+  const pipOn = T.camera?.matePips?.enabled !== false;
+  const PIP = Object.freeze({ x0: 4, x1: 315, y0: 21, y1: 251 });   // pip centres: clear of the top text row (4..15)
+  const bodyUp = Math.round(6 * WORLD_SCALE);                       // aim the ray at the figure's body, not its feet
+  function drawMates(L, state, prev, alpha, cam, k, radar) {
+    const id = state.ctrlOf[k];
+    if (id < 0) return;
+    const p = state.players[id], b = state.ball, ph = state.phase;
+    const live = ph === 'play' && (b.owner === id || p.act === 'windup');
+    const taker = ph !== 'play' && ph !== 'goal' && ph !== 'halftime' && ph !== 'end' && state.restart && state.restart.takerId === id;
+    if (!live && !taker) return;
+    const tgt = ph === 'play' && b.owner === id && !(b.flags & 2) ? tapTarget(tctx, state, id, p.face) : -1;
+    const ring = U[k] >= 0 ? U[k] : IDX.WHITE, R2 = pipR * pipR;
+    for (let j = p.team * 11 + 1; j < p.team * 11 + 11; j++) {
+      if (j === id) continue;
+      const q = state.players[j];
+      if (q.sentOff) continue;
+      const dx = q.x - p.x, dy = q.y - p.y;
+      if (dx * dx + dy * dy > R2) continue;
+      const sp = screenOf(state, prev, alpha, j, cam), x = sp[0], gy = sp[1], y = gy - bodyUp;
+      if (x >= -4 && x <= 323 && gy >= 8 && gy <= 255 + 2 * bodyUp) continue;   // upper body on screen: the figure shows
+      // ray from the screen centre (160, 128) to the mate, cut at the pip box
+      const rx = x - 160, ry = y - 128;
+      let t = 1;
+      if (rx > 0) t = Math.min(t, (PIP.x1 - 160) / rx); else if (rx < 0) t = Math.min(t, (PIP.x0 - 160) / rx);
+      if (ry > 0) t = Math.min(t, (PIP.y1 - 128) / ry); else if (ry < 0) t = Math.min(t, (PIP.y0 - 128) / ry);
+      let cx = clampI(Math.round(160 + rx * t), PIP.x0, PIP.x1), cy = clampI(Math.round(128 + ry * t), PIP.y0, PIP.y1);
+      if (radar && cx >= RADAR.x0 - 3 && cy >= RADAR.y0 - 3) {   // keep clear of the radar box (bottom-right)
+        if (cy >= PIP.y1) cx = RADAR.x0 - 4; else cy = RADAR.y0 - 4;
+      }
+      if (j === tgt) fillRect(L, cx - 3, cy - 3, cx + 3, cy + 3, ring);   // tap target: 7x7, slot-colour outer ring
+      fillRect(L, cx - 2, cy - 2, cx + 2, cy + 2, IDX.BLACK);
+      fillRect(L, cx - 1, cy - 1, cx + 1, cy + 1, shirt[q.team]);
     }
   }
 
@@ -357,6 +407,7 @@ export function createHud({ T, setup, palette = null }) {
   /**
    * Draw the in-play HUD into layer L (does not clear it).
    * o = { state, prev, alpha, camPx, replay, paused, radar, quickRestarts, net, markers (default true),
+   *       pips (team-mate edge pips, default true; camera.matePips),
    *       roots (CharacterDraw[] whose rootPx anchors the markers, as drawn) }
    */
   function draw(L, o) {
@@ -367,7 +418,10 @@ export function createHud({ T, setup, palette = null }) {
       if ((tick % 60) < 30) drawText(L, 'REPLAY', 6, 6, IDX.WHITE);
       drawTextR(L, 'FIRE:SKIP', 314, 6, IDX.GREY);      // the clock's place (no clock in a replay; B3-fix-ui)
     } else {
-      if (o.markers !== false) for (let k = 0; k < 2; k++) drawMarker(L, state, o.prev, o.alpha ?? 1, cam, k, tick);
+      if (o.markers !== false) {
+        if (pipOn && o.pips !== false) for (let k = 0; k < 2; k++) drawMates(L, state, o.prev, o.alpha ?? 1, cam, k, !!o.radar);
+        for (let k = 0; k < 2; k++) drawMarker(L, state, o.prev, o.alpha ?? 1, cam, k, tick);
+      }
       const strip = stripShown(state, o.paused);
       if (strip) {
         const str = scoreText(state), w = textWidth(str);

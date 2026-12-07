@@ -70,7 +70,7 @@ test('pitch scene reproduces the ref grass and lines; present, scroll, context l
   if (!browser) return t.skip('playwright/chromium unavailable');
   const srv = await serve();
   try {
-    const { page, errors } = await open(browser, `${srv.url}/index.html?scene=pitch&cam=73,341&seed=1`);
+    const { page, errors } = await open(browser, `${srv.url}/index.html?profile=legacy&scene=pitch&cam=73,341&seed=1`);
     const ref = await page.evaluate(async () => {
       const img = new Image(); img.src = 'ref/soccer_ref.png'; await img.decode();
       const c = new OffscreenCanvas(320, 256), g = c.getContext('2d'); g.drawImage(img, 0, 0);
@@ -89,7 +89,7 @@ test('pitch scene reproduces the ref grass and lines; present, scroll, context l
     await page.close();
 
     // ---- rigid integer scroll + draw calls ----
-    const p2 = await open(browser, `${srv.url}/index.html?scene=pitch&cam=100,200`);
+    const p2 = await open(browser, `${srv.url}/index.html?profile=legacy&scene=pitch&cam=100,200`);
     const img0 = await lowRes(p2.page);
     await p2.page.evaluate(() => __SU.scene.setCam(101, 203)); await frames(p2.page);
     const img1 = await lowRes(p2.page);
@@ -130,7 +130,7 @@ test('present is an exact integer upscale at x1..x6', async (t) => {
   const srv = await serve();
   try {
     for (const [w, h, s] of [[320, 256, 1], [700, 560, 2], [1000, 800, 3], [1300, 1100, 4], [1700, 1300, 5], [1920, 1600, 6]]) {
-      const { page } = await open(browser, `${srv.url}/index.html?scene=pitch&cam=81,149`, w, h);
+      const { page } = await open(browser, `${srv.url}/index.html?profile=legacy&scene=pitch&cam=81,149`, w, h);
       const L = await page.evaluate(() => ({ ...__SU.layout }));
       assert.equal(L.scale, s);
       const low = await lowRes(page);

@@ -16,7 +16,7 @@ import { matchSetup } from '../src/game/teams.js';
 import { createMatch } from '../src/game/state.js';
 import { createSim } from '../src/game/sim.js';
 import { createCamera, easeInOut } from '../src/game/camera.js';
-import { PX } from '../src/game/pitch.js';
+import { PX , WORLD_SCALE } from '../src/game/pitch.js';
 
 const { T, teams } = loadData();
 
@@ -78,7 +78,7 @@ test('60 s of play at 60/144/50 Hz: camera never beyond the clamp, no 1-px ping-
     for (let i = 1; i < xs.length; i++) maxStep = Math.max(maxStep, Math.abs(xs[i] - xs[i - 1]), Math.abs(ys[i] - ys[i - 1]));
     report.push(`seed ${seed} ${fps} Hz: blips ${bx}/${by}, max step ${maxStep} px`);
     assert.equal(bx + by, 0, `seed ${seed} at ${fps} Hz: ${bx} x / ${by} y 1-px ping-pong blips`);
-    assert.ok(maxStep <= 16, `max per-frame scroll ${maxStep} px`);
+    assert.ok(maxStep <= 16 * WORLD_SCALE, `max per-frame scroll ${maxStep} px`);   // U1: 16 px legacy ×worldScale
   }
   console.log(report.join('\n'));
 });
@@ -115,4 +115,24 @@ test('restart/kick-off pans: ease-in-out, inside the clamp, then back to followi
   assert.ok(Math.abs(out[0] + 160 - Math.max(cam.lim.x0 + 160, p.x * 7.0735)) < 14, 'x on the player (clamped)');
   cam.focus(-1);
   assert.equal(cam.mode, 'follow');
+});
+
+test('U1 windup look-ahead: a human winding up moves the follow target windupLead_px along his facing (D-U1-front-2)', async () => {
+  const { CX, CY } = await import('../src/game/pitch.js');
+  const st = createMatch(matchSetup(teams, { seed: 3, humans: [{ team: 0 }, null] }));
+  const i = st.ctrlOf[0], p = st.players[i], b = st.ball;
+  assert.ok(i >= 0);
+  const W = T.camera.windupLead_px;
+  assert.ok(W > 0);
+  const place = (act, face, ctrl = i) => {
+    p.x = CX; p.y = CY; p.act = act; p.face = face; st.ctrlOf[0] = ctrl;
+    b.owner = i; b.x = CX; b.y = CY; b.vx = b.vy = 0;
+    const cam = createCamera(T); cam.reset(st); return [cam.x, cam.y];
+  };
+  const base = place('idle', 0), right = place('windup', 0), up = place('windup', -Math.PI / 2);
+  assert.ok(Math.abs(right[0] - base[0] - W) < 1e-6 && Math.abs(right[1] - base[1]) < 1e-6, `${right} vs ${base}`);
+  assert.ok(up[1] < base[1] && Math.abs(up[0] - base[0]) < 1e-6, `${up} vs ${base}`);
+  // a CPU player winding up (not controlled by a human) does not move the camera
+  const cpu = place('windup', 0, -1);
+  assert.ok(Math.abs(cpu[0] - base[0]) < 1e-6);
 });

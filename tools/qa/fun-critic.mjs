@@ -88,7 +88,7 @@ if (want('latency')) {
   // tap pass: press at t=0 for k ticks, release at t=k. Latency from press and from release.
   for (const hold of [1, 3, 6]) {
     const { st, sim } = live(3); clear(st, 1, 5);
-    const i = st.ctrlOf[0]; put(st.players[i], 34, 70, UP); put(st.players[7], 35, 55); give(st, i);
+    const i = st.ctrlOf[0]; put(st.players[i], CX, 70, UP); put(st.players[7], CX + 1, 55); give(st, i);
     const ev = run(st, sim, 40, (t, o) => inputFromVector(0, -1, t < hold, false, o));
     const k = ev.find((e) => e.kind === 'kick' && e.by === i);
     L[`tapPass_hold${hold}`] = k ? { type: k.type, pressToKick_ticks: k.t, releaseToKick_ticks: k.t - hold } : 'no kick';
@@ -96,7 +96,7 @@ if (want('latency')) {
   // hold shot
   for (const hold of [10, 24, 36]) {
     const { st, sim } = live(3); clear(st, 1, 5);
-    const i = st.ctrlOf[0]; put(st.players[i], 34, 30, UP); give(st, i);
+    const i = st.ctrlOf[0]; put(st.players[i], CX, 30, UP); give(st, i);
     const ev = run(st, sim, 60, (t, o) => inputFromVector(0, -1, t < hold, false, o));
     const k = ev.find((e) => e.kind === 'kick' && e.by === i);
     L[`shot_hold${hold}`] = k ? { type: k.type, power: r2(k.power), pressToKick_ticks: k.t, releaseToKick_ticks: k.t - hold } : 'no kick';
@@ -104,14 +104,14 @@ if (want('latency')) {
   // lob (fire2) and chip (back + tap)
   {
     const { st, sim } = live(3); clear(st, 1, 5);
-    const i = st.ctrlOf[0]; put(st.players[i], 34, 50, UP); give(st, i);
+    const i = st.ctrlOf[0]; put(st.players[i], CX, 50, UP); give(st, i);
     const ev = run(st, sim, 20, (t, o) => inputFromVector(0, -1, false, t === 0, o));
     const k = ev.find((e) => e.kind === 'kick' && e.by === i);
     L.lob = k ? { type: k.type, pressToKick_ticks: k.t } : 'no kick';
   }
   {
     const { st, sim } = live(3); clear(st, 1, 5);
-    const i = st.ctrlOf[0]; put(st.players[i], 34, 50, UP); give(st, i);
+    const i = st.ctrlOf[0]; put(st.players[i], CX, 50, UP); give(st, i);
     const ev = run(st, sim, 20, (t, o) => inputFromVector(0, 1, t < 2, false, o));
     const k = ev.find((e) => e.kind === 'kick' && e.by === i);
     L.backTapChip = k ? { type: k.type, pressToKick_ticks: k.t, releaseToKick_ticks: k.t - 2 } : 'no kick';
@@ -120,8 +120,8 @@ if (want('latency')) {
   {
     const { st, sim } = live(3); clear(st, 1, 5);
     const i = st.ctrlOf[0], v = 20;
-    put(st.players[v], 34, 50, Math.PI / 2); give(st, v);
-    put(st.players[i], 34, 52.5, UP);
+    put(st.players[v], CX, 50, Math.PI / 2); give(st, v);
+    put(st.players[i], CX, 52.5, UP);
     let slideT = -1;
     run(st, sim, 20, (t, o) => { if (slideT < 0 && st.players[i].act === 'slide') slideT = t; inputFromVector(0, -1, t === 1, false, o); });
     L.slide_pressToAct_ticks = slideT < 0 ? 'no slide' : slideT - 1;
@@ -146,7 +146,7 @@ if (want('dribble')) {
   const D = {};
   const path = (name, n, dirFn) => {
     const { st, sim } = live(3); clear(st, 1, 2); clear(st, 0, 108);
-    const i = st.ctrlOf[0]; put(st.players[i], 34, 90, UP); give(st, i);
+    const i = st.ctrlOf[0]; put(st.players[i], CX, 90, UP); give(st, i);
     let lostAt = -1, maxD = 0, sumD = 0, cnt = 0, fwd = 0;
     run(st, sim, n, (t, o) => {
       const [dx, dy] = dirFn(t); inputFromVector(dx, dy, false, false, o);
@@ -155,7 +155,7 @@ if (want('dribble')) {
       if (lostAt < 0) { const d = Math.hypot(b.x - p.x, b.y - p.y); maxD = Math.max(maxD, d); sumD += d; cnt++; }
     });
     const p = st.players[i];
-    D[name] = { ticks: n, lostAtTick: lostAt, ballFootMax_m: r2(maxD), ballFootMean_m: r2(sumD / Math.max(1, cnt)), endSpeed_mps: r2(Math.hypot(p.vx, p.vy)), moved_m: r2(Math.hypot(p.x - 34, p.y - 90)) };
+    D[name] = { ticks: n, lostAtTick: lostAt, ballFootMax_m: r2(maxD), ballFootMean_m: r2(sumD / Math.max(1, cnt)), endSpeed_mps: r2(Math.hypot(p.vx, p.vy)), moved_m: r2(Math.hypot(p.x - CX, p.y - 90)) };
   };
   path('straight_3s', 180, () => [0, -1]);
   path('turn90_every40', 200, (t) => (((t / 40) | 0) % 2 ? [1, 0] : [0, -1]));
@@ -167,8 +167,8 @@ if (want('dribble')) {
     const res = [];
     for (const v of [10, 14, 18, 22]) {
       const { st, sim } = live(3); clear(st, 1, 5);
-      const i = st.ctrlOf[0]; put(st.players[i], 34, 60, UP);
-      const b = st.ball; b.owner = -1; b.flags = 0; b.x = 34; b.y = 40; b.z = 0; b.vx = 0; b.vy = v; b.vz = 0; b.lastTouch = 5; b.lastTeam = 0; st.aux.kickId = -1;
+      const i = st.ctrlOf[0]; put(st.players[i], CX, 60, UP);
+      const b = st.ball; b.owner = -1; b.flags = 0; b.x = CX; b.y = 40; b.z = 0; b.vx = 0; b.vy = v; b.vz = 0; b.lastTouch = 5; b.lastTeam = 0; st.aux.kickId = -1;
       let got = -1;
       run(st, sim, 300, (t) => { if (got < 0 && st.ball.owner === i) got = t; });
       res.push({ v_mps: v, trapped: got >= 0, ticks: got });
@@ -207,7 +207,7 @@ if (want('shooting')) {
   const S = { grid: [], byDist: {}, byMode: {}, byHold: {} };
   const N = +opt('n', 10);
   const acc = (o, k, g) => { (o[k] ??= [0, 0]); o[k][0] += g; o[k][1]++; };
-  for (const dy of [8, 11, 16, 22, 28]) for (const x of [22, 28, 34]) for (const hold of [16, 26, 36]) for (const mode of ['centre', 'far', 'farCurl', 'near']) {
+  for (const dy of [8, 11, 16, 22, 28]) for (const x of [CX - 12, CX - 6, CX]) for (const hold of [16, 26, 36]) for (const mode of ['centre', 'far', 'farCurl', 'near']) {
     let g = 0, sv = 0;
     for (let k = 0; k < N; k++) { const r = shotTrial(100 + k, x, dy, hold, mode); g += r.goal; sv += r.save; }
     S.grid.push({ x, d: dy, hold, mode, goal: r2(g / N), save: r2(sv / N) });
@@ -221,7 +221,7 @@ if (want('shooting')) {
   S.repeatExploit = {};
   for (const c of best) for (const lvl of ['normal', 'hard']) {
     let g = 0; for (let k = 0; k < 40; k++) g += shotTrial(500 + k, c.x, c.d, c.hold, c.mode, DATA[lvl]).goal;
-    S.repeatExploit[`${lvl}_x${c.x}_d${c.d}_h${c.hold}_${c.mode}`] = r2(g / 40);
+    S.repeatExploit[`${lvl}_x${r2(c.x)}_d${c.d}_h${c.hold}_${c.mode}`] = r2(g / 40);
   }
   OUT.shooting = S;
 }
@@ -239,8 +239,8 @@ if (want('tackles')) {
     for (let seed = 1; seed <= N; seed++) {
       const { st, sim } = live(seed); clear(st, 1, 5); st.aux.ref = 1;
       const i = st.ctrlOf[0], v = 20;
-      put(st.players[v], 34, 50, Math.PI / 2); give(st, v);
-      put(st.players[i], 34 + ox, 50 + oy, face);
+      put(st.players[v], CX, 50, Math.PI / 2); give(st, v);
+      put(st.players[i], CX + ox, 50 + oy, face);
       const ev = run(st, sim, 90, (t, o) => {
         const b = st.ball, p = st.players[i];
         inputFromVector(b.x - p.x, b.y - p.y, t === 1, false, o);
@@ -263,7 +263,7 @@ if (want('setpieces')) {
   const P = {};
   const kinds = [
     ['throw', 0, 0, 40], ['throw', 1, WIDTH, 70], ['corner', 0, 0, 0], ['corner', 1, WIDTH, LENGTH],
-    ['goalkick', 0, 25, LENGTH - 5.5], ['goalkick', 1, 25, 5.5], ['freekick', 0, 34, 25], ['freekick', 1, 34, 80],
+    ['goalkick', 0, CX - 9, LENGTH - 5.5], ['goalkick', 1, CX - 9, 5.5], ['freekick', 0, CX, 25], ['freekick', 1, CX, LENGTH - 30],
     ['penalty', 0, CX, 11], ['penalty', 1, CX, LENGTH - 11],
   ];
   for (const human of ['idle', 'tap', 'none']) {
@@ -290,7 +290,7 @@ if (want('setpieces')) {
     // force a goal at ~3 s of play
     let forced = false;
     while (st.phase !== 'end' && st.tick < 20000) {
-      if (!forced && st.phase === 'play' && st.phaseT > 3) { forced = true; b.owner = -1; b.flags = 0; b.x = CX; b.y = 3; b.z = 0.3; b.vx = 0; b.vy = -20; b.vz = 0; b.lastTouch = 9; b.lastTeam = 0; st.players[11].x = 60; st.players[11].y = 3; }
+      if (!forced && st.phase === 'play' && st.phaseT > 3) { forced = true; b.owner = -1; b.flags = 0; b.x = CX; b.y = 3; b.z = 0.3; b.vx = 0; b.vy = -20; b.vz = 0; b.lastTouch = 9; b.lastTeam = 0; st.players[11].x = CX + 26; st.players[11].y = 3; }
       for (const e of sim.step(st, [createInput(), null])) if (e.kind === 'goal') goalsSeen++;
       since++;
       if (st.phase !== last) { seq.push(`${last}(${since})`); if (['kickoff'].includes(last)) maxRestart = Math.max(maxRestart, since); last = st.phase; since = 0; }

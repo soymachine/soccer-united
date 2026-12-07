@@ -348,6 +348,13 @@ export function createGuest(o) {
   const inp = createInput();
   const inputs = [null, null];
   let lastFire = false, lastFire2 = false;
+  // sent inputs are immutable (U1-fix-game, D-U1-fix-6): after a backward clock jump the ticks
+  // up to sentMax were already sent and the host keeps the first copy of a tick, so they are not
+  // re-recorded (a re-recorded tick made the host play an old-timeline press the guest never
+  // counted: net outage test 24 applied vs 23 made). A press made while those ticks replay is
+  // deferred to the first new tick (deferFire/deferFire2).
+  let sentMax = -1, skipFire = false, skipFire2 = false, deferFire = false, deferFire2 = false;
+  const recInp = createInput();
 
   // ---- time sync ----
   let started = false, G = 0, acc = 0, lastNow = 0;
@@ -548,10 +555,25 @@ export function createGuest(o) {
     const Gold = G;
     for (let k = 0; k < n; k++) {
       const t = G + k, s = t & RMASK;
-      encodeInput(input, inRing, s * 2); inTick[s] = t;
-      if (input.fire && !lastFire) stats.presses++;
-      if (input.fire2 && !lastFire2) stats.presses2++;
-      lastFire = input.fire; lastFire2 = input.fire2;
+      if (t <= sentMax && inTick[s] === t) {
+        // already sent before a backward jump: keep it; remember a press made meanwhile
+        if (input.fire && !skipFire) deferFire = true;
+        if (input.fire2 && !skipFire2) deferFire2 = true;
+        skipFire = input.fire; skipFire2 = input.fire2;
+      } else {
+        let rec = input;
+        if ((deferFire && !lastFire && !input.fire) || (deferFire2 && !lastFire2 && !input.fire2)) {
+          rec = recInp; recInp.ang = input.ang; recInp.mag = input.mag;
+          recInp.fire = input.fire || (deferFire && !lastFire); recInp.fire2 = input.fire2 || (deferFire2 && !lastFire2);
+        }
+        deferFire = false; deferFire2 = false;
+        encodeInput(rec, inRing, s * 2); inTick[s] = t;
+        if (rec.fire && !lastFire) stats.presses++;
+        if (rec.fire2 && !lastFire2) stats.presses2++;
+        lastFire = rec.fire; lastFire2 = rec.fire2;
+        skipFire = lastFire; skipFire2 = lastFire2;
+        if (t > sentMax) sentMax = t;
+      }
       encodeInputPacket(t, Math.round(nowMs), newest, inRing, RMASK, pktBuf);
       send('u', pktBuf);
     }

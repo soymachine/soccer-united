@@ -3,6 +3,7 @@
 // joint depth offsets × figureDepthScale, root snapped like the renderer).
 // Passing guards fail the suite if they regress; `todo` tests report the open
 // defects without failing it — flip them to normal tests once fixed.
+import './helpers/legacy-profile.mjs';   // U1: locked legacy scale profile
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

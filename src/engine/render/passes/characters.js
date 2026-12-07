@@ -39,6 +39,7 @@
 import { createProgram } from '../../gl/program.js';
 import { createDataTexture, createEmptyVAO, bindTexture } from '../../gl/target.js';
 import { SX, SY, SZ, KEY_MIN, KEY_MAX } from '../projection.js';
+import { WORLD_SCALE } from '../../../game/pitch.js';
 import '../gbuffer.js';
 
 export const INST_W = 34;            // texels per character row
@@ -333,6 +334,26 @@ export const DEFAULT_SHAPE = {
 };
 
 /**
+ * Shape keys measured in screen px (radii, biases, heights, tapers, corner
+ * radii, priority weight in key px). The tuning (render.json characters.shape)
+ * is fitted at the LEGACY scale; U1 (D-U1-1) multiplies these by WORLD_SCALE
+ * so the whole figure scales with the projection (joints already scale with
+ * SX/SY/SZ). Sentinels ≥ 50 (sockH 99, armMaxX_px 99 = off) stay ≥ 50.
+ */
+export const SHAPE_PX_KEYS = Object.freeze([
+  'headR', 'headBias', 'chinR', 'chinBias', 'upperArmR', 'foreArmR', 'armBias', 'diamondBias',
+  'thighR', 'shinR', 'legBias', 'bootR', 'bootBias', 'handDiamond', 'bootH', 'sockH', 'armMaxX_px',
+  'torsoCorner', 'shortsCorner', 'torsoBias', 'shortsBias', 'torsoTaper', 'shortsTaper', 'afroGrow',
+  'prioWeight', 'diamondBelow',
+]);
+/** Multiply the px keys of a (partial) shape by s in place. */
+export function scaleShape(shape, s) {
+  if (s === 1) return shape;
+  for (const k of SHAPE_PX_KEYS) if (typeof shape[k] === 'number') shape[k] *= s;
+  return shape;
+}
+
+/**
  * @param glc  GL context wrapper
  * @param o    { T, margin, maxCharacters }
  * Pass object: { name:'characters', draw(fc), setShape(partial), shape, faceRamp(palette) }.
@@ -345,6 +366,8 @@ export function createCharactersPass(glc, { T, margin = 1, maxCharacters } = {})
   const shape = JSON.parse(JSON.stringify(DEFAULT_SHAPE));
   deepAssign(shape, RC.shape || {});
   shape.checkSize = RC.checkSize ?? shape.checkSize;
+  const pxS = WORLD_SCALE;            // profile render scale at pass creation (U1)
+  scaleShape(shape, pxS);
   const depthScale = T.anim?.rig?.figureDepthScale ?? 0.5;
   // depth pivot between the ankles (projection.js figurePivotPx, inlined allocation-free in packOne)
   let pivotZ = T.anim?.rig?.figureDepthPivot_m ?? 0;
@@ -376,7 +399,7 @@ export function createCharactersPass(glc, { T, margin = 1, maxCharacters } = {})
   /** Change shape constants live (fitter / dev overlay). */
   /** Live figure depth pivot range (metres; 0 = pivot on the root, B2) — fitter / tests. */
   function setDepthPivot(z) { pivotZ = z || 0; }
-  function setShape(partial) { deepAssign(shape, partial); rebuildFeatures(); light = lightInView(lastSun, depthScale, shape.frontFill); uniDirty = true; }
+  function setShape(partial) { deepAssign(shape, scaleShape(JSON.parse(JSON.stringify(partial)), pxS)); rebuildFeatures(); light = lightInView(lastSun, depthScale, shape.frontFill); uniDirty = true; }
   // The shape/light uniforms only change with setShape / the sun / a new GL program
   // (context restore), so they are uploaded on change: ~30 double arguments to
   // gl.uniform* every frame were each boxed (~0.4 kB/frame in Chrome, B3/match-view).
@@ -445,6 +468,7 @@ export function createCharactersPass(glc, { T, margin = 1, maxCharacters } = {})
   // Float64Array slot, not a closure `let`: a closure variable holding a fresh
   // non-Smi double boxes one 12 B HeapNumber per figure (264 B/frame, B3 critic).
   const PIV = new Float64Array(1);
+  const PAD = new Float64Array([Math.ceil(4 * pxS), Math.ceil(5 * pxS)]);   // impostor rect padding px (legacy 4 / 5)
   function packOne(i, c, cam) {
     const base = i * INST_W * 4, J = c.joints, A = c.axes;
     let pivotPx = 0;   // local (register / unboxed); published to PIV[0] for putW
@@ -515,8 +539,8 @@ export function createCharactersPass(glc, { T, margin = 1, maxCharacters } = {})
       if (px < x0) x0 = px; if (px > x1) x1 = px; if (py < y0) y0 = py; if (py > y1) y1 = py;
     }
     o = base + 33 * 4;
-    data[o] = Math.floor(ax0 + x0 - 4); data[o + 1] = Math.floor(ay0 + y0 - 5);
-    data[o + 2] = Math.ceil(ax0 + x1 + 4); data[o + 3] = Math.ceil(ay0 + y1 + 4);
+    data[o] = Math.floor(ax0 + x0 - PAD[0]); data[o + 1] = Math.floor(ay0 + y0 - PAD[1]);
+    data[o + 2] = Math.ceil(ax0 + x1 + PAD[0]); data[o + 3] = Math.ceil(ay0 + y1 + PAD[0]);
   }
 
   const pass = {

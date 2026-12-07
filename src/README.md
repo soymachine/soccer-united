@@ -8,7 +8,7 @@ so parallel builders can rely on them. Owner of the S0 modules: B1/S0-contracts.
 
 | Topic | Convention |
 |---|---|
-| World axes | metres; **x** across 0..68 from the left touchline, **y** along 0..110 from the TOP goal line (D-ORC-4: 110 m / 580 px) (increases down the screen), **z** up |
+| World axes | metres; **x** across 0..WIDTH from the left touchline, **y** along 0..LENGTH from the TOP goal line (increases down the screen), **z** up. Legacy profile 68 × 110 m (D-ORC-4); game profile 90.67 × 146.57 m (U1, D-U1-1) |
 | Ends | end 0 = top goal (y = 0), end 1 = bottom goal (y = 110). Team 0 defends end 1 in half 1; ends swap every half (`pitch.defendedEnd`) |
 | Angles | radians, `0 = +x` (screen right), `+π/2 = +y` (screen down), i.e. `atan2(dy, dx)`. InputFrame `ang` is the same angle in 1/256 turns |
 | Players | index 0..10 team 0 (0 = GK), 11..21 team 1 (11 = GK); `teamOf(i)` |
@@ -130,6 +130,16 @@ Debug plotter for critics: `/tools/qa/physics.html?preset=flights|rolls|aftertou
 ## game
 
 ### `pitch.js` — locked geometry (SYNTHESIS §2.2–§2.4)
+**Scale profiles (U1, D-U1-1).** Every export is a live binding of the active profile:
+`PROFILES.legacy` (the lock below: 68 × 110 m, 481 × 580 px) or `PROFILES.default` (the game:
+render ×1.5 → SX 10.61 / SY 7.914 / SZ 10.8, pitch ×4/3 → 90.67 × 146.57 m = 962 × 1160 px).
+```js
+setProfile('legacy' | 'default' | { worldScale, pitchScale })  onProfile(fn)  profileFromTuning(T, legacy?)
+PROFILE WORLD_SCALE PITCH_SCALE      // module default = 'default'; main.js applies render.worldScale × gameplay.pitchScale
+```
+Create renderers/passes after `setProfile` (they read SX/SY/SZ, PX, FLAG at creation); `?scene=ref` and
+`?profile=legacy` render the legacy profile; Node tests of the locked look import `tests/helpers/legacy-profile.mjs` first.
+Formation slots stay in the legacy 68 × 110 frame (`teams.toWorld` scales them by PITCH_SCALE).
 ```js
 SX SY SZ RIG_PX_M worldToPx(x, y, z, out) depthKey(y, z) pxCol(x) pxRow(y)
 WIDTH LENGTH CX CY CENTRE_CIRCLE_R PENALTY_BOX GOAL_AREA PENALTY_SPOT_DIST CORNER_ARC_R

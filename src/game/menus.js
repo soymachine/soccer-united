@@ -534,7 +534,11 @@ export function createMenus({ teams, options, env }) {
   function drawControls(L) {
     drawTextC(L, 'CONTROLS', 16, W, { scale: 2 });
     const rows = [['', 'P1', 'P2'], ['MOVE', 'ARROWS', 'WASD'], ['FIRE', 'SPACE/X', 'F'], ['B', 'Z', 'G'], ['PAUSE', 'ESC/P', 'ESC/P'],
-      ['', '', ''], ['TAP FIRE', 'PASS', ''], ['HOLD FIRE', 'SHOOT', ''], ['B', 'LOB/SWITCH', ''], ['PAD', 'A=FIRE B=B', 'START=PAUSE']];
+      // U1 (D-U1-5/6): tap = pass to the nearest mate, hold = hard pass / shot along the stick,
+      // then within ~0.4 s: stick back = lob, stick to a side = curl
+      ['TAP FIRE', 'PASS', 'NEAREST MATE'], ['HOLD FIRE', 'HARD PASS', 'SHOT NEAR GOAL'],
+      ['THEN BACK', 'LOB IT', 'AFTER HOLD'], ['THEN SIDE', 'CURL IT', 'AFTER ANY KICK'],
+      ['B', 'LOB/SWITCH', ''], ['PAD', 'A=FIRE B=B', 'START=PAUSE']];
     rows.forEach((r, i) => { drawText(L, r[0], 40, 52 + 12 * i, G); drawText(L, r[1], 136, 52 + 12 * i, W); drawText(L, r[2], 220, 52 + 12 * i, W); });
     drawItems(L, items());
   }

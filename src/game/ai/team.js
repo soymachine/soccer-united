@@ -22,13 +22,13 @@
 
 import { rand } from '../../engine/math/prng.js';
 import { CX, defendedEnd, objInPenaltyBox } from '../pitch.js';
-import { REQ, atan2, atan2R, sincosAt, sqrt, abs, isScripted, isGK, isBusy, attackGoalY, attackAngle, ownGoalY } from '../common.js';
+import { REQ, atan2, atan2R, sincosAt, sqrt, abs, isScripted, isGK, isBusy, attackGoalY, attackAngle, ownGoalY, attackSign } from '../common.js';
 import { keeperThink } from './keeper.js';
 import { carrier } from './carrier.js';
 import { deadPhase } from './setpiece.js';
 import { ROLE, assignRoles, initAI } from './roles.js';
 import { prepareShape, formationTarget, supportTarget } from './shape.js';
-import { request, moveToT, levelOf } from './util.js';
+import { request, moveToT, levelOf, nearestOppR } from './util.js';
 
 export { initAI, formationTarget, ROLE };
 
@@ -41,9 +41,15 @@ export function aiThink(ctx, state) {
   if (!ctx.aiw) initAI(ctx);
   if (state.phase !== 'play') { prepareShape(ctx, state, state.restart ? state.restart.team : -1); deadPhase(ctx, state); return; }
   const poss = b.owner >= 0 ? state.players[b.owner].team : -1;
+  // shape possession (U1-ai-space, D-U1-ai-2): a pass in flight to a team-mate keeps the passing
+  // team in its attacking shape. On the 146 m pitch the ball is in flight ~70 % of open play,
+  // and with the shape keyed to the owner only, both teams fell back to the neutral shape for
+  // every pass: the supporting players never reached their attacking spots (MF ~25 m short).
+  const rcv = state.aux.passTo;
+  const sposs = poss >= 0 ? poss : rcv >= 0 ? state.players[rcv].team : -1;
   // prepareShape first: assignRoles → formationTarget reads aiw.line/ballD, which
   // must be this tick's values (no hidden context state; B3 fun-det-critic)
-  prepareShape(ctx, state, poss);
+  prepareShape(ctx, state, sposs);
   assignRoles(ctx, state, poss);
   for (let i = 0; i < state.players.length; i++) {
     const p = state.players[i];
@@ -52,11 +58,11 @@ export function aiThink(ctx, state) {
     if (isScripted(p.act)) continue;
     if (isGK(i)) { keeperThink(ctx, state, i); continue; }
     if (b.owner === i) { carrier(ctx, state, i); continue; }
-    offBall(ctx, state, i, poss);
+    offBall(ctx, state, i, poss, sposs);
   }
 }
 
-function offBall(ctx, state, i, poss) {
+function offBall(ctx, state, i, poss, sposs) {
   const A = ctx.T.ai, b = state.ball, p = state.players[i], w = ctx.aiw;
   switch (w.role[i]) {
     case ROLE.CHASE: case ROLE.RECEIVE: {
@@ -67,7 +73,8 @@ function offBall(ctx, state, i, poss) {
       const ex = p.x - b.x, ey = p.y - b.y, d = sqrt(ex * ex + ey * ey), zc = b.z + ctx.BP.r, C = ctx.T.gameplay.controls;
       // no header straight back at a ball that was just played (stops "header tennis")
       if (b.owner < 0 && zc >= C.airBallZ_m[0] && zc <= C.airBallZ_m[1] && d < 1.6 && !isBusy(p) &&
-          state.aux.kickT >= A.roles.headerGap_s && b.vx * b.vx + b.vy * b.vy < AI_HEADER_MAX_V * AI_HEADER_MAX_V) {
+          state.aux.kickT >= A.roles.headerGap_s && b.vx * b.vx + b.vy * b.vy < AI_HEADER_MAX_V * AI_HEADER_MAX_V &&
+          !(w.role[i] === ROLE.RECEIVE && controlsHigh(ctx, state, i))) {
         request(ctx, i, REQ.HEADER, headerAim(ctx, state, i), 1, -1);
       } else maybeSlide(ctx, state, i, poss);
       return;
@@ -91,10 +98,18 @@ function offBall(ctx, state, i, poss) {
       moveToT(ctx, state, i, _t, true, 0);
       return;
     }
-    default:
-      if (poss === p.team) supportTarget(ctx, state, i, _t);
-      else formationTarget(ctx, state, i, poss, _t);
-      moveToT(ctx, state, i, _t, false, A.roles.returnSprintBeyond_m);
+    default: {
+      let full = false;
+      if (sposs === p.team) {
+        supportTarget(ctx, state, i, _t);
+        // attacking transition (U1-ai-space): a support target more than attackSprint_m
+        // up the pitch is sprinted to, so the forwards actually join the attack on the long
+        // pitch (they jogged and stayed ~5 m ahead of the ball while their spot was ~30 m ahead)
+        const ahead = (_t[1] - p.y) * attackSign(p.team, state.half);
+        if (ahead > (A.roles.attackSprint_m ?? 1e9)) full = true;
+      } else formationTarget(ctx, state, i, sposs, _t);
+      moveToT(ctx, state, i, _t, full, A.roles.returnSprintBeyond_m);
+    }
   }
 }
 
@@ -126,10 +141,24 @@ function windowHash(w, i, salt) {
   return (h >>> 0) / 4294967296;
 }
 
+/**
+ * The intended receiver of a lofted pass brings it down instead of heading it on (U1-ai-space,
+ * D-U1-ai-3): 56 headers a match, only 10 % to a team-mate, turned every long ball and switch of
+ * play into a coin flip. He still heads it when an opponent is within receiveContest_m (an aerial
+ * duel) or when he is within headerShoot_m of the attacked goal (a header at goal).
+ */
+function controlsHigh(ctx, state, i) {
+  const p = state.players[i], A = ctx.T.ai.roles, gy = attackGoalY(p.team, state.half);
+  if (abs(gy - p.y) < (A.headerShoot_m ?? 0)) return false;
+  _n[0] = p.x; _n[1] = p.y; nearestOppR(state, p.team, _n, 0);
+  return _n[2] > (A.receiveContest_m ?? 1e9);
+}
+const _n = new Float64Array(3);
+
 /** Header/volley aim: at goal when within 30 m of it, else upfield. */
 function headerAim(ctx, state, i) {
   const p = state.players[i], agy = attackGoalY(p.team, state.half);
-  return abs(agy - p.y) < 30 ? atan2(agy - p.y, CX - p.x) : attackAngle(p.team, state.half);
+  return abs(agy - p.y) < (ctx.T.ai.roles.headerAtGoal_m ?? 30) ? atan2(agy - p.y, CX - p.x) : attackAngle(p.team, state.half);
 }
 
 /** CPU slide tackle near an opposing carrier (rate level.slideRate_perS, from in front/side). */

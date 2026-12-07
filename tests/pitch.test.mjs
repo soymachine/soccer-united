@@ -1,5 +1,6 @@
 // Pitch constants: every metric constant maps onto the locked pixel table
 // (SYNTHESIS §2.3) and the area tests behave at the edges.
+import './helpers/legacy-profile.mjs';   // U1: locked legacy scale profile
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as P from '../src/game/pitch.js';

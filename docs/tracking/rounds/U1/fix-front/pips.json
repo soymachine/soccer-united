@@ -1,0 +1,89 @@
+{
+ "spots": [
+  {
+   "name": "own_half_centre",
+   "owner": true,
+   "offInRange": 6,
+   "onScreen": 3,
+   "beyondRange": 0,
+   "cam": [
+    319,
+    552
+   ]
+  },
+  {
+   "name": "left_wing",
+   "owner": true,
+   "offInRange": 3,
+   "onScreen": 1,
+   "beyondRange": 5,
+   "cam": [
+    10,
+    457
+   ]
+  },
+  {
+   "name": "right_wing",
+   "owner": true,
+   "offInRange": 3,
+   "onScreen": 0,
+   "beyondRange": 6,
+   "cam": [
+    424,
+    407
+   ]
+  },
+  {
+   "name": "deep_build_up",
+   "owner": true,
+   "offInRange": 5,
+   "onScreen": 2,
+   "beyondRange": 2,
+   "cam": [
+    271,
+    675
+   ]
+  },
+  {
+   "name": "attack_third",
+   "owner": true,
+   "offInRange": 0,
+   "onScreen": 1,
+   "beyondRange": 8,
+   "cam": [
+    367,
+    318
+   ]
+  },
+  {
+   "name": "facing_right",
+   "owner": true,
+   "offInRange": 6,
+   "onScreen": 1,
+   "beyondRange": 2,
+   "cam": [
+    352,
+    401
+   ]
+  }
+ ],
+ "windup": [
+  {
+   "dirKey": "ArrowUp",
+   "actDuringHold": "windup",
+   "camShiftPx": [
+    0,
+    -20
+   ]
+  },
+  {
+   "dirKey": "ArrowRight",
+   "actDuringHold": "windup",
+   "camShiftPx": [
+    35,
+    1
+   ]
+  }
+ ],
+ "errors": []
+}

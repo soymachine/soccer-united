@@ -1,0 +1,22 @@
+{
+ "tool": "shot.mjs",
+ "scene": "match",
+ "seed": "3",
+ "params": {
+  "cpu": "1"
+ },
+ "tape": null,
+ "shots": [],
+ "video": {
+  "file": "docs/tracking/rounds/U1/ai-space/shots/cpu_play.mp4",
+  "frames": 601,
+  "fps": 30,
+  "ticks": [
+   1800,
+   3000,
+   2
+  ]
+ },
+ "warnings": [],
+ "deterministic": null
+}

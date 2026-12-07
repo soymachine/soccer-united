@@ -1,11 +1,16 @@
 // control.js — human InputFrame → intents (SYNTHESIS §3.1, §3.3, §3.4 switching;
 // §4.8 step 1). One fire button + 8/16 directions:
 //
-//   with the ball   tap fire (< tapMax 0.12 s)    ground pass through the ±35° cone
-//                   hold fire (0.12–0.6 s)        shot, power linear in hold time,
-//                                                 auto-release at holdMax; the run slows to
+//   with the ball   tap fire (≤ tapMax_ticks, 9 = 0.15 s)  ground pass to the NEAREST team-mate
+//                                                 in the ±45° cone of the stick (or facing);
+//                                                 none there → nearest team-mate within
+//                                                 tapFallbackMax_m (U1, D-U1-5)
+//                   hold fire (→ holdMax 0.6 s)   driven kick ALONG THE STICK only, power
+//                                                 linear in hold time, auto-release at holdMax;
+//                                                 near the goal (shotRange_m) aimed at it
+//                                                 (shotAimMargin_m) = SHOT, else STRONG PASS
+//                                                 along the ground; the run slows to
 //                                                 windupSpeedMul while winding up
-//                   back + tap fire               chip forward (stick against the attack)
 //                   fire2 (B)                     lob along the stick
 //   keeper holding  tap → throw, hold → punt; auto-release after keeper.holdAutoRelease_s
 //   no ball         fire, ball in the air 0.4–2.4 m within 2.5 m → header / volley
@@ -13,7 +18,10 @@
 //                   fire otherwise, or fire2                      → switch player
 //   set piece taker the stick aims (throw-ins ±80° of square), tap / hold as above;
 //                   auto-take after controls.autoTakeAfter_s
-//   after any kick  the stick bends the ball for aftertouch.window_s (0.30 s)
+//   after any kick  the stick bends the ball for aftertouch.window_s (0.30 s); and
+//                   for aftertouch.gesture_s (0.45 s) a CHANGE of stick direction is a
+//                   gesture (U1, D-U1-6): opposite the kick → lob (shot / strong pass
+//                   only), ±90° → curl toward that side (any human pass or shot)
 //
 // Switching (§3.4): the slot always controls its team's ball owner (the keeper
 // too, while he holds it — the only time a human controls the keeper in open
@@ -27,8 +35,9 @@
 import { applyAftertouch } from '../engine/physics/ball.js';
 import { TAU } from '../engine/math/dmath.js';
 import { BALL_FLAGS } from './state.js';
+import { CX, GOAL } from './pitch.js';
 import {
-  REQ, cos, sin, atan2, wrapAngle, DEG, abs, clamp, dist, isScripted, isGK, setControl,
+  REQ, cos, sin, atan2, wrapAngle, DEG, abs, clamp, dist, sqrt, isScripted, isGK, setControl,
   attackAngle, attackGoalY, planSpeed,
 } from './common.js';
 
@@ -39,18 +48,23 @@ for (let k = 0; k < DIRS; k++) { const a = (k * TAU) / DIRS; LUT[k * 2] = cos(a)
 const SWITCH_MARGIN_S = 0.4;    // a candidate must be this much quicker to the ball
 const SWITCH_KEEP_M = 4;        // never auto-switch away from a player this close to the ball
 
+/** aux.atG flags (U1 aftertouch gestures). */
+export const AT_G_LOBOK = 1, AT_G_LOBBED = 2, AT_G_CURLED = 4;
+
 /** Allocate per-slot stick scratch on the sim context. */
 export function initControl(ctx) {
   ctx.stickX = new Float64Array(2); ctx.stickY = new Float64Array(2);
   ctx.stickAng = new Float64Array(2); ctx.stickMag = new Float64Array(2);
+  ctx.stickK = new Int8Array(2).fill(-1);          // 16-way direction index, −1 neutral
 }
 
 /** Read both inputs into ctx.stick* (16-direction quantized, magnitude 0..1). */
 export function readSticks(ctx, inputs) {
   for (let s = 0; s < 2; s++) {
     const inp = inputs ? inputs[s] : null;
-    if (!inp || inp.mag === 0) { ctx.stickX[s] = 0; ctx.stickY[s] = 0; ctx.stickMag[s] = 0; continue; }
+    if (!inp || inp.mag === 0) { ctx.stickX[s] = 0; ctx.stickY[s] = 0; ctx.stickMag[s] = 0; ctx.stickK[s] = -1; continue; }
     const k = ((inp.ang + 8) >> 4) & (DIRS - 1), m = inp.mag / 15;
+    ctx.stickK[s] = k;
     ctx.stickX[s] = LUT[k * 2] * m; ctx.stickY[s] = LUT[k * 2 + 1] * m;
     ctx.stickAng[s] = (k * TAU) / DIRS; ctx.stickMag[s] = m;
   }
@@ -62,17 +76,61 @@ export function readSticks(ctx, inputs) {
  * (CPU kicks, or a human not touching the stick) still advance the window.
  */
 export function controlAftertouch(ctx, state, inputs) {
-  const b = state.ball;
-  if (!(b.at.t < ctx.BP.atWindow)) return;
+  const b = state.ball, A = ctx.T.gameplay.aftertouch, gw = A.gesture_s ?? 0;
+  const open = b.at.t < ctx.BP.atWindow;
+  if (!open && !(b.at.t < gw)) return;
   let applied = false;
   for (let s = 0; s < 2; s++) {
     const c = state.ctl[s];
     if (!inputs?.[s] || c.atKicker < 0 || b.at.kicker !== c.atKicker) continue;
-    applyAftertouch(b, ctx.stickX[s], ctx.stickY[s], ctx.BP, ctx.dt);
-    applied = true;
+    if (b.at.t < gw && b.owner < 0) gesture(ctx, state, s, A);
+    if (open) {
+      // U1-fix-game: the continuous lift (stick against the kick) only after a shot or a strong
+      // pass (aux.atG LOBOK), as the lob gesture; a tap pass keeps its curl and dip (a tap
+      // followed by the opposite direction rose to 0.9 m)
+      let sx = ctx.stickX[s], sy = ctx.stickY[s];
+      if (!(state.aux.atG & AT_G_LOBOK)) {
+        const f = sx * b.at.dx + sy * b.at.dy;
+        if (f < 0) { sx -= f * b.at.dx; sy -= f * b.at.dy; }
+      }
+      applyAftertouch(b, sx, sy, ctx.BP, ctx.dt); applied = true;
+    }
     break;
   }
   if (!applied) b.at.t += ctx.dt;
+}
+
+/**
+ * U1 aftertouch gestures (D-U1-6). While at.t < aftertouch.gesture_s, a CHANGE
+ * of the kicker's 16-way stick direction (vs the direction held at the kick,
+ * or at the last change; releasing to neutral re-arms) is classified against
+ * the kick direction d: s·d ≤ gestureBackDot → LOB (only after a shot or a
+ * strong pass, aux.atG & LOBOK): vz = max(vz, lerp(gestureLobVz_mps, 1 − t/gesture_s)),
+ * vxy × gestureLobSpeedMul; |s·n| ≥ gestureSideDot → CURL toward that side:
+ * spin = ±gestureSpin (sign of s·n, n = left normal: positive spin bends left).
+ * Each gesture fires once per kick; the continuous §3.3 aftertouch still runs.
+ */
+function gesture(ctx, state, s, A) {
+  const aux = state.aux, b = state.ball, k = ctx.stickK[s];
+  if (k === aux.atRef) return;
+  aux.atRef = k;
+  if (k < 0) return;
+  const ux = LUT[k * 2], uy = LUT[k * 2 + 1], dx = b.at.dx, dy = b.at.dy;
+  const fwd = ux * dx + uy * dy, side = ux * dy - uy * dx;
+  if (fwd <= A.gestureBackDot) {
+    if ((aux.atG & (AT_G_LOBOK | AT_G_LOBBED)) !== AT_G_LOBOK) return;
+    aux.atG |= AT_G_LOBBED;
+    const w = 1 - b.at.t / A.gesture_s, L = A.gestureLobVz_mps;
+    const vz = L[0] + (L[1] - L[0]) * (w < 0 ? 0 : w);
+    if (b.vz < vz) b.vz = vz;
+    b.vx *= A.gestureLobSpeedMul; b.vy *= A.gestureLobSpeedMul;
+    if (b.z < 0) b.z = 0;
+    b.spin *= 0.5;
+  } else if (side >= A.gestureSideDot || side <= -A.gestureSideDot) {
+    if (aux.atG & AT_G_CURLED) return;
+    aux.atG |= AT_G_CURLED;
+    b.spin = side > 0 ? A.gestureSpin : -A.gestureSpin;
+  }
 }
 
 /** §4.8 step 1b — switching and intents for every human-controlled player. */
@@ -105,8 +163,8 @@ export function controlHumans(ctx, state, inputs) {
       else if (fire && c.fireT >= 0) c.fireT += dt;
       const auto = state.phaseT >= C.autoTakeAfter_s;
       if ((release && c.fireT >= 0) || c.fireT >= C.holdMax_s || auto) {
-        const held = c.fireT >= C.tapMax_s;
-        request(ctx, i, REQ.RESTART, c.aim, held ? holdPower(C, c.fireT) : -1);
+        const held = !isTap(C, c.fireT, dt);
+        request(ctx, i, REQ.RESTART, c.aim, held ? holdPower(C, c.fireT, dt) : -1);
         c.fireT = -1;
       }
       continue;
@@ -120,7 +178,7 @@ export function controlHumans(ctx, state, inputs) {
       if (press) c.fireT = 0;
       else if (fire && c.fireT >= 0) c.fireT += dt;
       const aim = mag > 0 ? ctx.stickAng[s] : attackAngle(p.team, state.half);
-      if (release && c.fireT >= 0) { request(ctx, i, c.fireT < C.tapMax_s ? REQ.GKTHROW : REQ.PUNT, aim, 1); c.fireT = -1; }
+      if (release && c.fireT >= 0) { request(ctx, i, isTap(C, c.fireT, dt) ? REQ.GKTHROW : REQ.PUNT, aim, 1); c.fireT = -1; }
       else if (c.fireT >= C.holdMax_s) { request(ctx, i, REQ.PUNT, aim, 1); c.fireT = -1; }
       else if (state.aux.holdT >= ctx.T.gameplay.keeper.holdAutoRelease_s) { request(ctx, i, REQ.GKTHROW, aim, 1); c.fireT = -1; }
       continue;
@@ -133,14 +191,14 @@ export function controlHumans(ctx, state, inputs) {
       else if (fire && c.fireT >= 0) c.fireT += dt;
       if (press2) { request(ctx, i, REQ.LOB, aim, 0.5); c.fireT = -1; continue; }
       if (release && c.fireT >= 0) {
-        if (c.fireT < C.tapMax_s) {
+        if (isTap(C, c.fireT, dt)) {
           const back = mag > 0 && cos(ctx.stickAng[s] - attackAngle(p.team, state.half)) < -0.5;
           if (back && C.backFireChip) request(ctx, i, REQ.CHIP, attackAngle(p.team, state.half), 0.5);
           else request(ctx, i, REQ.PASS, aim, -1);
-        } else request(ctx, i, REQ.SHOT, aim, holdPower(C, c.fireT));
+        } else driven(ctx, state, i, aim, holdPower(C, c.fireT, dt));
         c.fireT = -1;
-      } else if (c.fireT >= C.holdMax_s) { request(ctx, i, REQ.SHOT, aim, 1); c.fireT = -1; }
-      if (c.fireT >= C.tapMax_s) {
+      } else if (c.fireT >= C.holdMax_s) { driven(ctx, state, i, aim, 1); c.fireT = -1; }
+      if (c.fireT >= 0 && !isTap(C, c.fireT, dt)) {
         if (p.act === 'dribble' || p.act === 'run' || p.act === 'idle') p.act = 'windup';
         // winding up a shot slows the run (B2-fix-game: at full speed the shooter ran ~4 m into the keeper)
         ctx.ivx[i] *= C.windupSpeedMul; ctx.ivy[i] *= C.windupSpeedMul;
@@ -150,11 +208,18 @@ export function controlHumans(ctx, state, inputs) {
 
     // ---- no ball ----
     c.fireT = -1;
+    // receive assist (U1-fix-game): the intended receiver of our pass with the stick
+    // neutral walks to his interception point on the predicted ball path, as the CPU
+    // receiver does (he used to stop when control arrived and let the pass roll 1–2 m past)
+    if (mag === 0 && b.owner < 0 && state.aux.passTo === i) {
+      const k = ctx.ttk[i] * 3, ex = ctx.path[k] - p.x, ey = ctx.path[k + 1] - p.y, ed = sqrt(ex * ex + ey * ey);
+      if (ed > 0.2) { const v = (ed * 4 < top ? ed * 4 : top) / ed; ctx.ivx[i] = ex * v; ctx.ivy[i] = ey * v; }
+    }
     if (press) {
       const d = dist(p.x, p.y, b.x, b.y), zc = b.z + ctx.BP.r;
       const ourBall = b.owner >= 0 && state.players[b.owner].team === p.team;
       if (b.owner < 0 && zc >= C.airBallZ_m[0] && zc <= C.airBallZ_m[1] && d <= C.airBallDist_m) {
-        const aim = mag > 0 ? ctx.stickAng[s] : atan2(attackGoalY(p.team, state.half) - p.y, 34 - p.x);
+        const aim = mag > 0 ? ctx.stickAng[s] : atan2(attackGoalY(p.team, state.half) - p.y, CX - p.x);
         request(ctx, i, REQ.HEADER, aim, 1);
       } else if (!ourBall && b.z < C.airBallZ_m[0] && d <= C.slideTriggerDist_m) {
         request(ctx, i, REQ.SLIDE, mag > 0 ? ctx.stickAng[s] : atan2(b.y - p.y, b.x - p.x), 1);
@@ -163,8 +228,39 @@ export function controlHumans(ctx, state, inputs) {
   }
 }
 
-/** Shot / restart power from the hold time: 0 at tapMax → 1 at holdMax. */
-function holdPower(C, t) { return clamp((t - C.tapMax_s) / (C.holdMax_s - C.tapMax_s), 0, 1); }
+/**
+ * fireT counts dt per held tick after the press tick, so the button was down
+ * for round(fireT/dt) + 1 ticks; ≤ tapMax_ticks is a tap (U1: threshold in ticks).
+ */
+function isTap(C, fireT, dt) { return fireT < (C.tapMax_ticks - 0.5) * dt; }
+
+/** Shot / pass / restart power from the hold time: 0 at the tap threshold → 1 at holdMax. */
+function holdPower(C, t, dt) {
+  const t0 = (C.tapMax_ticks - 1) * dt;
+  return clamp((t - t0) / (C.holdMax_s - t0), 0, 1);
+}
+
+/**
+ * Held fire with the ball (U1, D-U1-5): a driven kick along `aim` only. A SHOT
+ * when the ball is within shotRange_m of the attacked goal centre and the aim
+ * ray crosses the goal line within GOAL.halfWidth + shotAimMargin_m of the
+ * centre; otherwise a STRONG PASS (REQ.PASS with power ≥ 0 = no auto-target).
+ */
+function driven(ctx, state, i, aim, pw) {
+  request(ctx, i, isShotAim(ctx, state, i, aim) ? REQ.SHOT : REQ.PASS, aim, pw);
+}
+
+/** True if a driven kick from player i along `aim` counts as a shot (see driven). */
+export function isShotAim(ctx, state, i, aim) {
+  const C = ctx.T.gameplay.controls, p = state.players[i], b = state.ball;
+  const gy = attackGoalY(p.team, state.half), dy0 = gy - b.y;
+  const dx = CX - b.x;
+  if (dx * dx + dy0 * dy0 > C.shotRange_m * C.shotRange_m) return false;
+  const uy = sin(aim);
+  if (uy * dy0 <= 1e-6) return false;
+  const xAt = b.x + (cos(aim) * dy0) / uy;
+  return abs(xAt - CX) <= GOAL.halfWidth + C.shotAimMargin_m;
+}
 
 function request(ctx, i, kind, dir, pow) { ctx.req[i] = kind; ctx.reqDir[i] = dir; ctx.reqPow[i] = pow; ctx.reqTo[i] = -1; }
 
@@ -172,7 +268,7 @@ function request(ctx, i, kind, dir, pow) { ctx.req[i] = kind; ctx.reqDir[i] = di
 function clampAim(state, a) {
   const r = state.restart;
   if (!r || r.kind !== 'throw') return a;
-  const perp = r.x < 34 ? 0 : Math.PI, lim = 80 * DEG, d = wrapAngle(a - perp);
+  const perp = r.x < CX ? 0 : Math.PI, lim = 80 * DEG, d = wrapAngle(a - perp);
   return perp + (d > lim ? lim : d < -lim ? -lim : d);
 }
 
@@ -183,11 +279,11 @@ export function defaultAim(state, team) {
   const gy = attackGoalY(team, half);
   switch (r.kind) {
     case 'throw': {
-      const perp = r.x < 34 ? 0 : Math.PI, att = attackAngle(team, half);
+      const perp = r.x < CX ? 0 : Math.PI, att = attackAngle(team, half);
       return perp + 0.5 * wrapAngle(att - perp);
     }
-    case 'corner': case 'penalty': return atan2(gy - r.y + (gy > 1 ? -11 : 11), 34 - r.x);
-    case 'freekick': return abs(gy - r.y) < 32 ? atan2(gy - r.y, 34 - r.x) : attackAngle(team, half);
+    case 'corner': case 'penalty': return atan2(gy - r.y + (gy > 1 ? -11 : 11), CX - r.x);
+    case 'freekick': return abs(gy - r.y) < 32 ? atan2(gy - r.y, CX - r.x) : attackAngle(team, half);
     default: return attackAngle(team, half);
   }
 }
@@ -207,6 +303,17 @@ function autoSwitch(ctx, state, s) {
     return;
   }
   if (p.act === 'slide' && ctx.T.ai.switching.neverDuringSlide) return;
+  // our pass in flight (U1-fix-game, D-U1-fix-1): the slot stays on the kicker while the
+  // aftertouch gesture window is open (the stick still bends / lifts the kick), then moves
+  // to the intended receiver. Switching at the kick made every arrow pressed to steer the
+  // receiver a ±90° gesture that curled the pass away from him (2.8–6.9 m off target).
+  const rc = state.aux.passTo;
+  if (b.owner < 0 && rc >= 0 && rc !== cur && b.at.kicker === cur && state.players[rc].team === team &&
+      ctx.T.ai.switching.toReceiverAfterPass) {
+    if (b.at.t < (ctx.T.gameplay.aftertouch.gesture_s ?? 0)) return;
+    setControl(state, s, rc);
+    return;
+  }
   // pending pass to a team-mate: stay on the receiver
   if (state.aux.passTo >= 0 && state.players[state.aux.passTo].team === team && state.aux.passTo === cur) return;
   // the keeper is only controlled while he holds the ball; leave him at once

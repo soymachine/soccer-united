@@ -59,7 +59,10 @@ export function kick(ctx, state, i, vx, vy, vz, type, power, atMult = 1) {
     }
   }
   p.act = 'kick'; p.actT = 0;
-  if (p.ctrl >= 0) state.ctl[p.ctrl].atKicker = i;
+  // U1 aftertouch gestures (control.js gesture): the kicker's stick direction now is the
+  // reference a gesture must change from; lob permission is granted by the caller (lobOk)
+  aux.atG = 0; aux.atRef = -1;
+  if (p.ctrl >= 0) { state.ctl[p.ctrl].atKicker = i; if (ctx.stickK) aux.atRef = ctx.stickK[p.ctrl]; }
   if (state.phase !== 'play') ctx.taken = 1;
   emit(ctx.events, state.tick, 'kick', 'by', i, 'team', p.team, 'type', type, 'power', power);
 }
@@ -115,14 +118,89 @@ export function passToPlayer(ctx, state, i, j, type = 'pass', vMin = 0, vMax = 0
     const d = dist(b.x, b.y, tx, ty);
     v0 = clamp(K.v0PerM * d + K.v0Base_mps, lo, hi);
     const t = d / (0.75 * v0);
-    tx = clamp(q.x + q.vx * t, 1, 67); ty = q.y + q.vy * t;
+    tx = clamp(q.x + q.vx * t, 1, WIDTH - 1); ty = q.y + q.vy * t;   // U1: was clamp(…, 1, 67)
   }
   // CPU pass error (ai level.passSigma_deg, drawn by the AI into ctx.reqErr)
   const err = p.ctrl < 0 && ctx.reqErr ? ctx.reqErr[i] : 0;
   kickAlong(ctx, state, i, atan2(ty - b.y, tx - b.x) + err, v0, vz, type, -1);
   state.aux.passTo = j;
-  if (p.ctrl >= 0 && ctx.T.ai.switching.toReceiverAfterPass) setControl(state, p.ctrl, j);
+  // a human passer's control moves to j once the aftertouch gesture window closes (control.js autoSwitch)
 }
+
+/**
+ * U1 tap pass target (D-U1-5): the NEAREST team-mate inside ±passCone_deg of
+ * `ang` (score d·(1 + tapAngW·angle/cone)·(1 + tapRiskW·blocked), passMin_m..passMax_m);
+ * if the cone is empty, the best (same risk-weighted distance) team-mate within
+ * ±tapFallbackCone_deg of `ang` and tapFallbackMax_m (tapFallbackBackMax_m when he
+ * is more than 90° off the stick). blocked = an opponent within tapRiskLane_m of
+ * the pass line (U1-fix-game, D-U1-fix-2: 15 % of taps went > 90° back, up to
+ * 30 m, and 43 % never reached a team-mate). Keepers and scripted (down/sliding)
+ * players are skipped. −1 if nobody qualifies.
+ */
+export function tapTarget(ctx, state, i, ang) {
+  const C = ctx.T.gameplay.controls, p = state.players[i], cone = C.passCone_deg * DEG;
+  const fbCone = C.tapFallbackCone_deg * DEG, riskW = C.tapRiskW;
+  let best = -1, bestS = 1e9, near = -1, nearS = 1e9;
+  for (let j = p.team * 11 + 1; j < p.team * 11 + 11; j++) {
+    const q = state.players[j];
+    if (j === i || q.sentOff || isScripted(q.act)) continue;
+    const dx = q.x - p.x, dy = q.y - p.y, d = sqrt(dx * dx + dy * dy);
+    if (d < C.passMin_m || d > C.passMax_m) continue;
+    const da = abs(wrapAngle(atan2(dy, dx) - ang));
+    if (da > fbCone) continue;
+    const risk = laneBlocked(C, state, p, dx, dy, d) ? 1 + riskW : 1;
+    if (da > cone) {
+      if (d > (da > 0.5 * Math.PI ? C.tapFallbackBackMax_m : C.tapFallbackMax_m)) continue;
+      const sc = d * risk;
+      if (sc < nearS) { nearS = sc; near = j; }
+      continue;
+    }
+    const sc = d * (1 + (C.tapAngW * da) / cone) * risk;
+    if (sc < bestS) { bestS = sc; best = j; }
+  }
+  return best >= 0 ? best : near;
+}
+
+/** An opponent of p within tapRiskLane_m of the segment p → p + (dx, dy) (between 10 % and 95 % of it). */
+function laneBlocked(C, state, p, dx, dy, d) {
+  const o0 = (1 - p.team) * 11, ux = dx / d, uy = dy / d, w = C.tapRiskLane_m;
+  for (let k = o0; k < o0 + 11; k++) {
+    const o = state.players[k];
+    if (o.sentOff) continue;
+    const ox = o.x - p.x, oy = o.y - p.y, al = ox * ux + oy * uy;
+    if (al < 0.1 * d || al > 0.95 * d) continue;
+    const pe = ox * uy - oy * ux;
+    if (pe < w && pe > -w) return true;
+  }
+  return false;
+}
+
+/**
+ * U1 strong pass (held fire away from goal, D-U1-5): a driven ground ball
+ * exactly along `ang`, speed lerp(kicks.strongPass.vxy_mps, pw), vz
+ * lerp(kicks.strongPass.vz_mps, pw). No auto-target; the team-mate nearest
+ * the line (within strongReceiverCone_deg, ahead) is marked as the receiver
+ * (aux.passTo, and the human's control moves to him). Lob-able by gesture.
+ */
+export function strongPass(ctx, state, i, ang, pw) {
+  const K = ctx.T.gameplay.kicks.strongPass, C = ctx.T.gameplay.controls, p = state.players[i];
+  kickAlong(ctx, state, i, ang, lerp2(K.vxy_mps, pw), lerp2(K.vz_mps, pw), 'pass', pw);
+  lobOk(state);
+  const cone = C.strongReceiverCone_deg * DEG, b = state.ball;
+  let best = -1, bd = 1e9;
+  for (let j = p.team * 11 + 1; j < p.team * 11 + 11; j++) {
+    const q = state.players[j];
+    if (j === i || q.sentOff || isScripted(q.act)) continue;
+    const dx = q.x - b.x, dy = q.y - b.y, d = sqrt(dx * dx + dy * dy);
+    if (d < C.passMin_m || d > C.passMax_m * 1.5) continue;
+    if (abs(wrapAngle(atan2(dy, dx) - ang)) > cone) continue;
+    if (d < bd) { bd = d; best = j; }
+  }
+  if (best >= 0) state.aux.passTo = best;   // control moves to him after the gesture window (control.js autoSwitch)
+}
+
+/** The last (human) kick may be lobbed by the opposite-direction gesture (control.js). */
+function lobOk(state) { state.aux.atG |= 1; }
 
 /** Pass speed table for player p: kicks.pass, or kicks.pass.human for a human passer. */
 function passTable(ctx, p) {
@@ -190,7 +268,8 @@ export function longBall(ctx, state, i, j) {
   const L = ctx.T.gameplay.kicks.long, q = state.players[j], b = state.ball;
   if (j < 0 || q.sentOff) return;
   const t = (2 * L.vz_mps) / ctx.BP.g;
-  const tx = clamp(q.x + q.vx * t * L.lead, 2, 66), ty = q.y + q.vy * t * L.lead;
+  const tx = clamp(q.x + q.vx * t * L.lead, 2, WIDTH - 2),   // U1: was 66
+    ty = q.y + q.vy * t * L.lead;
   const err = state.players[i].ctrl < 0 && ctx.reqErr ? ctx.reqErr[i] : 0;
   const d = dist(b.x, b.y, tx, ty);
   kickAlong(ctx, state, i, atan2(ty - b.y, tx - b.x) + err, clamp((d / t) * 1.08, L.vxy_mps[0], L.vxy_mps[1]), L.vz_mps, 'lob', -1);
@@ -223,7 +302,10 @@ export function executeRequests(ctx, state) {
     switch (k) {
       case REQ.PASS: {
         if (!owns) break;
-        const j = ctx.reqTo[i] >= 0 ? ctx.reqTo[i] : choosePass(ctx, state, i, ang, C.passCone_deg, C.passMax_m);
+        const human = p.ctrl >= 0 && ctx.reqTo[i] < 0;
+        if (human && pw >= 0) { strongPass(ctx, state, i, ang, pw); break; }      // U1: held fire, no auto-target
+        const j = ctx.reqTo[i] >= 0 ? ctx.reqTo[i]
+          : human ? tapTarget(ctx, state, i, ang) : choosePass(ctx, state, i, ang, C.passCone_deg, C.passMax_m);
         if (j >= 0) passToPlayer(ctx, state, i, j);
         else kickAlong(ctx, state, i, ang, passTable(ctx, p).free_mps, 0, 'pass', -1);
         break;
@@ -232,6 +314,7 @@ export function executeRequests(ctx, state) {
         if (owns) {
           shoot(ctx, state, i, ang, pw);
           if (p.ctrl < 0 && ctx.reqErr[i] !== 0) b.spin = ctx.reqErr[i];   // CPU curl (ai/carrier.js; kickBall cleared the spin)
+          lobOk(state);
         }
         break;
       case REQ.CHIP: if (owns) kickAlong(ctx, state, i, ang, lerp2(K.chip.vxy_mps, 0.5), lerp2(K.chip.vz_mps, 0.5), 'chip', pw); break;
@@ -306,6 +389,7 @@ export function restartKick(ctx, state, i, ang, pw) {
       else {
         shoot(ctx, state, i, ang, pp);
         if (ai && ctx.reqErr[i] !== 0) b.spin = ctx.reqErr[i];          // CPU curled free kick (ai/setpiece.js)
+        lobOk(state);
       }
       break;
     }
@@ -552,7 +636,7 @@ export function keeperSaves(ctx, state) {
     const end = defendedEnd(t, state.half);
     if (!objInPenaltyBox(p, end)) continue;
     const diving = p.act === 'dive';
-    const R = (K.bodyReach_m + (diving ? 0.2 : 0)) * (K.reachAttrBase + K.reachAttrPerPoint * p.attr.keeping);
+    const R = (K.bodyReach_m + (diving ? K.diveBodyExtra_m ?? 0.2 : 0)) * (K.reachAttrBase + K.reachAttrPerPoint * p.attr.keeping);
     const zMax = diving ? 1.9 : K.jumpCatchZ_m - 0.6;
     if (b.z > zMax) continue;
     // = distToSeg(p, ball → ball + v·dt), inline (per-tick path: no boxed double arguments)
@@ -582,6 +666,13 @@ export function keeperSaves(ctx, state) {
       aux.noOwnId = i; aux.noOwnT = 0.2;
       return;
     }
+    // near-post power (U1-fix-game, D-U1-fix-5): a keeper covering his near post (within
+    // nearPostBeatDist_m of it) can be beaten by a hard shot: p = nearPostBeat·clamp((v − 20)/12, 0, 1)
+    // (the near-post cover had made near-post shots 100 % saves, which felt scripted)
+    if (shot && nearPostBeaten(K, state, p, v)) {
+      aux.noOwnId = i; aux.noOwnT = 0.2;
+      return;
+    }
     let pc = v < 6 ? 1 : clamp(K.catchBase - v / K.catchSpeedDiv_mps - off / K.catchOffDiv_m, K.catchClamp[0], K.catchClamp[1]);
     pc *= 0.8 + 0.04 * p.attr.keeping;
     if (shot) { if (t === 0) aux.saves0++; else aux.saves1++; if (t === 0) aux.onTgt1++; else aux.onTgt0++; }
@@ -606,6 +697,17 @@ export function keeperSaves(ctx, state) {
     }
     return;
   }
+}
+
+/** keeperSaves: keeper p stands within nearPostBeatDist_m of the post nearer the shooter; one roll scaled by the shot speed. */
+function nearPostBeaten(K, state, p, v) {
+  const aux = state.aux, b = state.ball;
+  if (!(K.nearPostBeat > 0) || v < 20 || aux.kickId < 0) return false;
+  const post = state.players[aux.kickId].x < CX ? CX - GOAL.halfWidth : CX + GOAL.halfWidth;
+  const dp = post - p.x;
+  if (dp > K.nearPostBeatDist_m || dp < -K.nearPostBeatDist_m) return false;
+  const k = (v - 20) / 12;
+  return rand(state) < K.nearPostBeat * (k > 1 ? 1 : k);
 }
 
 /**

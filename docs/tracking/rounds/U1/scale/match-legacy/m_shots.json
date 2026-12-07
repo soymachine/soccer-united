@@ -1,0 +1,39 @@
+{
+ "tool": "shot.mjs",
+ "scene": "match",
+ "seed": "3",
+ "params": {
+  "cpu": "1",
+  "profile": "legacy",
+  "home": "BRA",
+  "away": "ARG"
+ },
+ "tape": null,
+ "shots": [
+  {
+   "tick": 600,
+   "png": "docs/tracking/rounds/U1/scale/match-legacy/m_t600.png",
+   "up": "docs/tracking/rounds/U1/scale/match-legacy/m_t600_x3.png",
+   "sha1": "a58375e5069b"
+  },
+  {
+   "tick": 1500,
+   "png": "docs/tracking/rounds/U1/scale/match-legacy/m_t1500.png",
+   "up": "docs/tracking/rounds/U1/scale/match-legacy/m_t1500_x3.png",
+   "sha1": "7c6823fab48f"
+  },
+  {
+   "tick": 2400,
+   "png": "docs/tracking/rounds/U1/scale/match-legacy/m_t2400.png",
+   "up": "docs/tracking/rounds/U1/scale/match-legacy/m_t2400_x3.png",
+   "sha1": "3b917a8f2ea4"
+  }
+ ],
+ "video": null,
+ "warnings": [],
+ "deterministic": null,
+ "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+ "console": [
+  "warning: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently"
+ ]
+}

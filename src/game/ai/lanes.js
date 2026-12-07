@@ -34,26 +34,46 @@ const LR = new Float64Array(5);
  * does not inline it into boxes nothing (B3/sim-alloc-balance). Same
  * arithmetic, same bits as before (dist/planSpeed written inline).
  */
-export function laneMarginR(ctx, state, team, R, o) {
+export function laneMarginR(ctx, state, team, R, o, rcv = -1) {
   const L = ctx.T.ai.lanes, pl = ctx.T.gameplay.player;
   const x0 = R[o], y0 = R[o + 1], x1 = R[o + 2], y1 = R[o + 3], vAvg = R[o + 4];
-  const ex = x1 - x0, ey = y1 - y0, l2 = ex * ex + ey * ey;
+  const ex = x1 - x0, ey = y1 - y0, l2 = ex * ex + ey * ey, len = sqrt(l2);
+  const ns = L.downstream ?? 0;                   // extra samples downstream of the foot point (U1-ai-space)
   let m = 1e9;
+  // intended receiver (U1-ai-space): an opponent only cuts the ball out at C if he also beats
+  // the receiver there (by contest_s); a pass into a marked man's feet is a contest, not a loss
+  const r = rcv >= 0 ? state.players[rcv] : null;
+  const rs = r ? pl.topSpeed_mps * (pl.speedAttrBase + pl.speedAttrPerPoint * r.attr.speed) : 1;
+  const contest = L.contest_s ?? 0;
   const o0 = (1 - team) * 11;
   for (let k = o0; k < o0 + 11; k++) {
     const q = state.players[k];
     if (q.sentOff) continue;
-    let t = l2 > 1e-9 ? ((q.x - x0) * ex + (q.y - y0) * ey) / l2 : 0;
-    t = t < 0 ? 0 : t > 1 ? 1 : t;
-    const cx = x0 + ex * t, cy = y0 + ey * t;
-    const tb = (t * sqrt(l2)) / vAvg;
+    let tf = l2 > 1e-9 ? ((q.x - x0) * ex + (q.y - y0) * ey) / l2 : 0;
+    tf = tf < 0 ? 0 : tf > 1 ? 1 : tf;
     const reach = isGK(k) ? L.keeperReach_m : L.reach_m;
-    const qx = cx - q.x, qy = cy - q.y;
-    const d = sqrt(qx * qx + qy * qy) - reach;
     const react = L.react_s + (isScripted(q.act) ? L.downPenalty_s : 0);
-    const to = react + (d > 0 ? d / (pl.topSpeed_mps * (pl.speedAttrBase + pl.speedAttrPerPoint * q.attr.speed)) : 0);
-    const mm = to - tb;
-    if (mm < m) m = mm;
+    const spd = pl.topSpeed_mps * (pl.speedAttrBase + pl.speedAttrPerPoint * q.attr.speed);
+    // U1-ai-space (D-U1-ai-1): the perpendicular foot point alone missed the diagonal cut — an
+    // opponent 8–10 m off the path runs at the ball's LATER position, which it reaches later;
+    // on the 146 m pitch 35–40 % of 10–20 m passes the model rated p ≥ 0.9 were cut out that way.
+    // Sample the foot point and `downstream` evenly spaced points between it and the target.
+    for (let s = 0; s <= ns; s++) {
+      const t = s === 0 ? tf : tf + ((1 - tf) * s) / ns;
+      if (s > 0 && t <= tf) break;
+      const cx = x0 + ex * t, cy = y0 + ey * t;
+      const tb = (t * len) / vAvg;
+      const qx = cx - q.x, qy = cy - q.y;
+      const d = sqrt(qx * qx + qy * qy) - reach;
+      const to = react + (d > 0 ? d / spd : 0);
+      let mm = to - tb;
+      if (r) {
+        const rx = cx - r.x, ry = cy - r.y, rd = sqrt(rx * rx + ry * ry) - L.reach_m;
+        const mr = to - (rd > 0 ? rd / rs : 0) + contest;            // > 0: the receiver gets there first
+        if (mr > mm) mm = mr;
+      }
+      if (mm < m) m = mm;
+    }
   }
   return m > 1000 ? 1000000 : (m * 1000) | 0;
 }
@@ -85,7 +105,7 @@ export function leadTargetR(ctx, state, j, R, o) {
     v0 = v < K.v0Min_mps ? K.v0Min_mps : v > K.v0Max_mps ? K.v0Max_mps : v;
     const t = d / (0.75 * v0);
     const x = q.x + q.vx * t;
-    tx = x < 1 ? 1 : x > 67 ? 67 : x; ty = q.y + q.vy * t;
+    tx = x < 1 ? 1 : x > WIDTH - 1 ? WIDTH - 1 : x; ty = q.y + q.vy * t;   // U1: x clamp was 67 (68 m pitch)
   }
   R[o + 2] = tx; R[o + 3] = ty; R[o + 4] = v0;
 }

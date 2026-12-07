@@ -89,7 +89,7 @@ export function ellipseLit(ext, dx, dy) {
 const EMPTY_PITCH = Object.freeze({});
 
 /** Rows of the ellipse table texture (R32I, 64 wide). */
-const ELL_BIG = 0, ELL_CORNER = 1, ELL_W = 64;
+const ELL_BIG = 0, ELL_CORNER = 1, ELL_W = 128;   // U1: ry up to 126 (default profile ry 75)
 
 const FS = `
 #include "gbuffer"
@@ -97,7 +97,7 @@ uniform ivec2 uCam;          // world px of screen (0,0)
 uniform int uTargetH;        // target height (for the y flip)
 uniform ivec2 uTileOff;      // (7, 5)
 uniform highp usampler2D uTile;   // 16×64 R8UI
-uniform highp isampler2D uEll;    // 64×2 R32I ellipse extents
+uniform highp isampler2D uEll;    // 128×2 R32I ellipse extents
 uniform sampler2D uMask;     // shadow mask RGBA8 (P0, one channel per light), same size as the target
 uniform int uLights;         // active mask channels (1 = sun)
 uniform ivec4 uCoverRamp;    // ramp id when 1..4 channels cover the pixel

@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { loadData, makeBot, ROOT } from './helpers/sim-harness.mjs';
 import { matchSetup } from '../src/game/teams.js';
-import { createMatch, copyInto } from '../src/game/state.js';
+import { createMatch, copyInto, createInput, inputFromVector } from '../src/game/state.js';
 import { createSim } from '../src/game/sim.js';
 import { createPalette } from '../src/engine/render/palette.js';
 import { createClipLibrary } from '../src/engine/anim/clip.js';
@@ -22,13 +22,13 @@ const lib = createClipLibrary(JSONS);
 const { T, teams } = loadData();
 
 /** Run a match for n ticks, updating the view every tick (alpha 1). Collects kick alignment and act/clip pairs. */
-function run({ n = 3600, seed = 4, humans = [null, null], half = 90, home, away } = {}) {
+function run({ n = 3600, seed = 4, humans = [null, null], half = 90, home, away, bot = makeBot } = {}) {
   const setup = matchSetup(teams, { seed, humans, halfLength_s: half, home, away });
   const state = createMatch(setup), prev = createMatch(setup);
   const sim = createSim(T);
   const mv = createMatchView({ T, palette: createPalette(T.render.palette), lib, setup });
   const view = { characters: [], ball: null };
-  const bots = [humans[0] ? makeBot(0) : null, humans[1] ? makeBot(1) : null];
+  const bots = [humans[0] ? bot(0) : null, humans[1] ? bot(1) : null];
   const kicks = [], pairs = {}, held = [];
   const lastAct = state.players.map((p) => p.act);
   for (let t = 0; t < n && state.phase !== 'end'; t++) {
@@ -73,7 +73,11 @@ test('resolveKits: clashing home shirts → an away kit with a larger OKLab dist
 });
 
 test('match view: 22 figures, act → clip mapping, kicks drawn at their contact key', () => {
-  const { mv, kicks, pairs, held } = run({ n: 5400, seed: 5 });
+  // U1-fix-front: throw-ins are seed data and the U1 pitch (90.7 m wide) has fewer of
+  // them per minute than the 68 m one, so scan seeds until a throw-in is held
+  let r = null;
+  for (const seed of [5, 1, 2, 3, 4, 6]) { r = run({ n: 5400, seed }); if (r.held.some((h) => h.act === 'throwin')) break; }
+  const { mv, kicks, pairs, held } = r;
   // held ball: a throw-in taker holds it above his head (animator.heldBall), near his root
   const thr = held.filter((h) => h.act === 'throwin');
   assert.ok(thr.length > 0, 'no throw-in seen');
@@ -99,12 +103,31 @@ test('match view: 22 figures, act → clip mapping, kicks drawn at their contact
 });
 
 test('match view: human windup holds the shot clip and releases it on the kick', () => {
-  // Hold-fire shots are rare with the bot (1-2 per 2 min) and depend on the sim
-  // tuning, so scan a few seeds (b3-net rebalances the sim; B3-fix-render made
-  // this robust instead of pinning one seed) until windup kicks are seen.
+  // U1-fix-front: the shared scripted bot (sim-harness makeBot) holds fire only
+  // inside its shot distance, which the U1 pitch rarely reaches; this test needs
+  // held kicks, not goals, so its own bot holds fire 18 ticks (a driven kick:
+  // shot or strong pass, D-U1-5) whenever the human gets the ball, and plays the
+  // harness bot otherwise. Seeds are scanned as before.
+  const holdBot = (slot) => {
+    const base = makeBot(slot), inp = createInput();
+    let hold = 0, cool = 0;
+    return (state) => {
+      const i = state.ctrlOf[slot];
+      if (cool > 0) cool--;
+      if (i >= 0 && state.phase === 'play' && (hold > 0 || (state.ball.owner === i && cool === 0 && !(state.ball.flags & 2)))) {
+        if (hold === 0) { hold = 19; cool = 90; }
+        hold--;
+        const p = state.players[i];
+        inputFromVector(Math.cos(p.face), Math.sin(p.face), hold > 0, false, inp); // lint-allow: test bot
+        return inp;
+      }
+      hold = 0;
+      return base(state);
+    };
+  };
   let w = [];
   for (const seed of [4, 2, 5, 1, 8]) {
-    const { kicks } = run({ n: 7200, seed, humans: [{ team: 0 }, null] });
+    const { kicks } = run({ n: 7200, seed, humans: [{ team: 0 }, null], bot: holdBot });
     w = kicks.filter((k) => k.from === 'windup');
     if (w.length) break;
   }

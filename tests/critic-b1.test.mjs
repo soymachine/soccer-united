@@ -109,7 +109,7 @@ function audit(b, ticks, sx = 0, sy = 0, rng = { rngState: 99 }) {
 // ---------------------------------------------------------------------------
 test('critic: roll distance/time match the closed form of a = −(k·v + c) within 1% (or 5 mm)', () => {
   // v' = −(k v + c) → t_stop = ln(1 + k v0 / c) / k, d = v0/k − (c/k²)·ln(1 + k v0 / c)
-  const k = 0.40, c = 1.0;                                    // §3.2 literal values
+  const k = 0.36, c = 0.9;                                    // §3.2 values × 0.9 (U1, D-U1-7: was 0.40 / 1.0)
   assert.equal(P.rollLin, k); assert.equal(P.rollConst, c);
   for (const v0 of [0.5, 3, 6, 14, 22, 32, 45]) {
     const L = Math.log(1 + (k * v0) / c), d = v0 / k - (c / (k * k)) * L, ts = L / k;

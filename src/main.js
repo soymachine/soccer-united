@@ -31,6 +31,10 @@ import { createLoop } from './engine/core/loop.js';
 import { seedFrom } from './engine/math/prng.js';
 import { createGLContext } from './engine/gl/context.js';
 import { createRenderer } from './engine/render/renderer.js';
+import { setProfile, profileFromTuning, PROFILES } from './game/pitch.js';
+
+/** Scenes that render at the LEGACY scale profile (ref fixtures, locked style tests). */
+export const LEGACY_SCENES = new Set(['ref', 'ref-poses']);
 
 export const FRAME_W = 320, FRAME_H = 256;
 
@@ -103,6 +107,14 @@ async function boot() {
     }),
   ]);
   SU.T = T; SU.teams = teams;
+
+  // ---- Scale profile (U1, D-U1-1) ----
+  // The game runs the tuning profile (render.worldScale × gameplay.pitchScale);
+  // the ref fixtures keep the LEGACY profile (locked style regression);
+  // ?profile=legacy|default overrides. Set before any scene/renderer exists.
+  const profParam = params.raw.profile;
+  const legacy = profParam ? profParam === 'legacy' : LEGACY_SCENES.has(params.scene);
+  SU.profile = setProfile(profParam && profParam !== 'legacy' && PROFILES[profParam] ? profParam : profileFromTuning(T, legacy));
 
   // ---- Canvas sizing in device pixels ----
   const layout = { scale: 1, x: 0, y: 0, w: FRAME_W, h: FRAME_H, cw: FRAME_W, ch: FRAME_H };

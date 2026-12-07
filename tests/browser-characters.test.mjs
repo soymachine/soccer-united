@@ -59,7 +59,7 @@ test('characters in the browser (ref scene, chars scene, flicker)', async (t) =>
 
     await t.test('chars scene: turntable + kits boot without errors', async () => {
       for (const q of ['scene=chars', 'scene=chars&mode=kits&page=0', 'scene=chars&mode=kits&page=1']) {
-        const { page, errors } = await open(browser, `${srv.url}/index.html?${q}`);
+        const { page, errors } = await open(browser, `${srv.url}/index.html?profile=legacy&${q}`);
         const rep = await page.evaluate(() => __SU.scene.report());
         assert.deepEqual(errors, [], q);
         assert.ok(rep.figures > 0 && rep.figures <= 26, `${q}: ${rep.figures} figures`);
@@ -69,7 +69,7 @@ test('characters in the browser (ref scene, chars scene, flicker)', async (t) =>
     });
 
     await t.test('flicker: slow turn, quantized and continuous', async () => {
-      const { page } = await open(browser, `${srv.url}/index.html?scene=chars&spin=0`);
+      const { page } = await open(browser, `${srv.url}/index.html?profile=legacy&scene=chars&spin=0`);
       const res = await page.evaluate(() => {
         const sc = __SU.scene, D = Math.PI / 180;
         const out = { quantChanges: 0, quantSteps: new Set(), contMaxEdge: 0, contWorst: null, heights: [] };

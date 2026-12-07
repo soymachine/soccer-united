@@ -1,0 +1,244 @@
+{
+ "pitch": {
+  "WIDTH": 90.66666666666667,
+  "LENGTH": 146.57039711191337
+ },
+ "hold": [
+  {
+   "ticks": 10,
+   "ms": 167,
+   "type": "pass",
+   "v": 21.03,
+   "dirErrDeg": 0
+  },
+  {
+   "ticks": 14,
+   "ms": 233,
+   "type": "pass",
+   "v": 22.85,
+   "dirErrDeg": 0
+  },
+  {
+   "ticks": 20,
+   "ms": 333,
+   "type": "pass",
+   "v": 25.39,
+   "dirErrDeg": 0
+  },
+  {
+   "ticks": 26,
+   "ms": 433,
+   "type": "pass",
+   "v": 27.89,
+   "dirErrDeg": 0
+  },
+  {
+   "ticks": 32,
+   "ms": 533,
+   "type": "pass",
+   "v": 30.39,
+   "dirErrDeg": 0
+  },
+  {
+   "ticks": 36,
+   "ms": 600,
+   "type": "pass",
+   "v": 32.05,
+   "dirErrDeg": 0
+  }
+ ],
+ "lobSweep": {
+  "base": 0.04,
+  "baseTap": 0,
+  "sweep": [
+   {
+    "afterMs": 17,
+    "strong": 8.01,
+    "tap": 0.91
+   },
+   {
+    "afterMs": 67,
+    "strong": 6.31,
+    "tap": 0.39
+   },
+   {
+    "afterMs": 133,
+    "strong": 4.53,
+    "tap": 0.08
+   },
+   {
+    "afterMs": 233,
+    "strong": 2.89,
+    "tap": 0
+   },
+   {
+    "afterMs": 333,
+    "strong": 2.24,
+    "tap": 0
+   },
+   {
+    "afterMs": 400,
+    "strong": 1.99,
+    "tap": 0
+   },
+   {
+    "afterMs": 433,
+    "strong": 1.86,
+    "tap": 0
+   },
+   {
+    "afterMs": 450,
+    "strong": 1.8,
+    "tap": 0
+   },
+   {
+    "afterMs": 467,
+    "strong": 0.04,
+    "tap": 0
+   },
+   {
+    "afterMs": 500,
+    "strong": 0.04,
+    "tap": 0
+   },
+   {
+    "afterMs": 600,
+    "strong": 0.04,
+    "tap": 0
+   }
+  ]
+ },
+ "lobKeyboardHeldThenOpp": 4.16,
+ "curl": {
+  "N": {
+   "baseLat": 0,
+   "leftLat": 3.29,
+   "rightLat": -3.29,
+   "rightDiagLat": -3.04,
+   "tapRightLat": -3.43,
+   "lateRightLat": 0
+  },
+  "E": {
+   "baseLat": 0,
+   "leftLat": 3.29,
+   "rightLat": -3.29,
+   "rightDiagLat": -3.04,
+   "tapRightLat": -3.43,
+   "lateRightLat": 0
+  },
+  "S": {
+   "baseLat": 0,
+   "leftLat": 3.29,
+   "rightLat": -3.29,
+   "rightDiagLat": -3.04,
+   "tapRightLat": -3.43,
+   "lateRightLat": 0
+  },
+  "W": {
+   "baseLat": 0,
+   "leftLat": 3.29,
+   "rightLat": -3.29,
+   "rightDiagLat": -3.04,
+   "tapRightLat": -3.43,
+   "lateRightLat": 0
+  }
+ },
+ "tapLive": {
+  "agreeWithSpec": 185,
+  "disagree": [
+   {
+    "j": 8,
+    "bc": 4,
+    "bn": 7
+   },
+   {
+    "j": 4,
+    "bc": 3,
+    "bn": 6
+   },
+   {
+    "j": 7,
+    "bc": 4,
+    "bn": 6
+   },
+   {
+    "j": 8,
+    "bc": 10,
+    "bn": 10
+   },
+   {
+    "j": 10,
+    "bc": 8,
+    "bn": 6
+   }
+  ],
+  "taps": 233,
+  "toConeMate": 181,
+  "fallbackOutsideCone": 51,
+  "fallbackBackwards": 36,
+  "freeKick": 1,
+  "nearestOverall": 84,
+  "completedToMate": 133,
+  "medAngDeg": 21.5,
+  "medDist": 17.91,
+  "maxDist": 37.52
+ },
+ "keeperScripted": {
+  "central16_corner": {
+   "goals": 8,
+   "saves": 2,
+   "other": 2,
+   "n": 12,
+   "saveRateOnTarget": 0.2
+  },
+  "central16_atKeeper": {
+   "goals": 5,
+   "saves": 5,
+   "other": 2,
+   "n": 12,
+   "saveRateOnTarget": 0.5
+  },
+  "angle12_nearPost": {
+   "goals": 0,
+   "saves": 10,
+   "other": 2,
+   "n": 12,
+   "saveRateOnTarget": 1
+  },
+  "angle12_farPost": {
+   "goals": 5,
+   "saves": 7,
+   "other": 0,
+   "n": 12,
+   "saveRateOnTarget": 0.58
+  },
+  "angle12_farPost_curl": {
+   "goals": 7,
+   "saves": 5,
+   "other": 0,
+   "n": 12,
+   "saveRateOnTarget": 0.42
+  },
+  "central24_corner": {
+   "goals": 5,
+   "saves": 5,
+   "other": 2,
+   "n": 12,
+   "saveRateOnTarget": 0.5
+  },
+  "central24_corner_half": {
+   "goals": 0,
+   "saves": 7,
+   "other": 5,
+   "n": 12,
+   "saveRateOnTarget": 1
+  },
+  "central30_corner": {
+   "goals": 0,
+   "saves": 10,
+   "other": 2,
+   "n": 12,
+   "saveRateOnTarget": 1
+  }
+ }
+}

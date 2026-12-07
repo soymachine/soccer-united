@@ -12,7 +12,7 @@
 // nothing here runs per tick except homeOf/toWorld (allocation-free).
 
 import { deltaE, hexToRgb } from '../engine/math/oklab.js';
-import { CX, CY, LENGTH, WIDTH, CENTRE_CIRCLE_R, defendedEnd } from './pitch.js';
+import { CX, CY, LENGTH, WIDTH, PITCH_SCALE, CENTRE_CIRCLE_R, defendedEnd } from './pitch.js';
 import { TEAM_SIZE, ROLES } from './state.js';
 
 /** Built-in fallback (same numbers as data/formations.json "4-4-2"). */
@@ -28,6 +28,13 @@ export const DEFAULT_FORMATIONS = Object.freeze({
 });
 export const KIT_CLASH_DE = 0.12;
 
+/**
+ * Slot frame (U1, D-U1-3): formations.json stays in the LEGACY 68 × 110 m frame
+ * (x 0..68, d 0..110); slots are scaled by pitch.PITCH_SCALE (4/3 by default) into
+ * the active pitch, so the shape uses the bigger pitch proportionally.
+ */
+export const SLOT_WIDTH = 68, SLOT_LENGTH = 110;
+
 /** Validate and store a parsed data/formations.json in T (T.formations). Returns T. */
 export function attachFormations(T, json) {
   const f = json?.formations ?? json;
@@ -36,7 +43,7 @@ export function attachFormations(T, json) {
     if (F.slots[0].role !== 'GK') throw new Error(`formations: ${name} slot 0 must be the GK`);
     for (const s of F.slots) {
       if (!ROLES.includes(s.role)) throw new Error(`formations: ${name} bad role ${s.role}`);
-      if (!(s.x >= 0 && s.x <= WIDTH && s.d >= 0 && s.d <= CY)) throw new Error(`formations: ${name} slot ${s.tag} outside the own half`);
+      if (!(s.x >= 0 && s.x <= SLOT_WIDTH && s.d >= 0 && s.d <= SLOT_LENGTH / 2)) throw new Error(`formations: ${name} slot ${s.tag} outside the own half`);
     }
   }
   T.formations = f;
@@ -53,12 +60,14 @@ export function formationOf(T, name) {
 }
 
 /**
- * Slot (x, d) → world metres for a team in a half. Writes out[0..1] (array
- * or typed array at offset o). Allocation-free.
+ * Slot (x, d) in the legacy slot frame → world metres for a team in a half
+ * (scaled by PITCH_SCALE). Writes out[0..1] (array or typed array at offset o).
+ * Allocation-free.
  */
 export function toWorld(team, half, x, d, out, o = 0) {
-  if (defendedEnd(team, half) === 1) { out[o] = x; out[o + 1] = LENGTH - d; }
-  else { out[o] = WIDTH - x; out[o + 1] = d; }
+  const k = PITCH_SCALE;
+  if (defendedEnd(team, half) === 1) { out[o] = x * k; out[o + 1] = LENGTH - d * k; }
+  else { out[o] = WIDTH - x * k; out[o + 1] = d * k; }
   return out;
 }
 
@@ -70,14 +79,15 @@ export function homeOf(T, state, i, out, o = 0) {
 }
 
 /**
- * Kick-off layout for a formation: [[x, d] × 11] in the slot frame, clamped to
- * the own half (d ≤ 54) and with everyone outside the centre circle (+0.5 m);
- * state.placeForKickoff then puts the kicking team's taker on the ball.
+ * Kick-off layout for a formation: [[x, d] × 11] in WORLD metres (x across,
+ * d from the own goal line, bottom-goal frame; slots scaled by PITCH_SCALE),
+ * clamped to the own half (d ≤ CY − 1) and with everyone outside the centre
+ * circle (+0.5 m); state.placeForKickoff then puts the kicking team's taker on the ball.
  */
 export function kickoffSlots(T, name) {
-  const R = CENTRE_CIRCLE_R + 0.5, half = CY;
+  const R = CENTRE_CIRCLE_R + 0.5, half = CY, k = PITCH_SCALE;
   return formationOf(T, name).slots.map((s) => {
-    let x = s.x, d = Math.min(s.d, half - 1);
+    let x = s.x * k, d = Math.min(s.d * k, half - 1);
     const dx = x - CX, dd = d - half, l = Math.sqrt(dx * dx + dd * dd);
     if (l < R) {
       if (l < 1e-6) { d = half - R; }

@@ -18,7 +18,7 @@
 import { createProgram } from '../../gl/program.js';
 import { createEmptyVAO } from '../../gl/target.js';
 import { SZ, KEY_MIN, KEY_MAX } from '../projection.js';
-import { SY } from '../../../game/pitch.js';
+import { SY, WORLD_SCALE } from '../../../game/pitch.js';
 import { sunInScreenFrame, createSun } from '../../light/sun.js';
 import { panelAxesView, BALL_DEFAULTS } from '../ball.js';
 import { PROP_IDS } from '../goal.js';
@@ -29,9 +29,10 @@ import '../ball.js';
 const VS = `
 uniform ivec2 uCentre;      // sphere centre on a pixel corner, screen px (target-relative, y down)
 uniform vec2 uTarget;
+uniform float uHalf;        // quad half size px (radius + 1)
 void main() {
   int v = gl_VertexID;
-  vec2 c = vec2(uCentre) + vec2((v == 1 || v == 2 || v == 4) ? 3.0 : -3.0, (v == 2 || v == 4 || v == 5) ? 3.0 : -3.0);
+  vec2 c = vec2(uCentre) + vec2((v == 1 || v == 2 || v == 4) ? uHalf : -uHalf, (v == 2 || v == 4 || v == 5) ? uHalf : -uHalf);
   gl_Position = vec4(c.x / uTarget.x * 2.0 - 1.0, 1.0 - c.y / uTarget.y * 2.0, 0.0, 1.0);
 }`;
 
@@ -91,12 +92,13 @@ export function createBallPass(glc, { T, margin = 1, palette = null } = {}) {
       if (sx < -4 || sy < -4 || sx > fc.frameSize[0] + 4 || sy > fc.frameSize[1] + 4) return;
       pass.centre[0] = sx; pass.centre[1] = sy;
       panelAxesView(b.rot || IDENT, axes);
-      const r = cfg.renderRadius_px, rm = r / SZ;         // render radius in metres (centre height = z + rm)
+      const r = cfg.renderRadius_px * WORLD_SCALE, rm = r / SZ;   // U1: radius ×worldScale (2 → 3 px)         // render radius in metres (centre height = z + rm)
       const key = SZ * (g[1] / SY) + SY * (z + rm);       // projection.depthKey, inlined (no boxed return)
       prog.use();
       const u = prog.u;
       gl.uniform2i(u.uCentre, sx + fc.margin, sy + fc.margin);
       gl.uniform2f(u.uTarget, targets.gbuf.w, targets.gbuf.h);
+      gl.uniform1f(u.uHalf, Math.ceil(r) + 1);
       gl.uniform1i(u.uTargetH, targets.gbuf.h);
       gl.uniform3fv(u.uAx, axes);
       // vector uniforms from Float32Array scratch: no boxed double arguments (D-ORC-5)

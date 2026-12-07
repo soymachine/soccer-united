@@ -9,7 +9,7 @@ import { createMatch, inputFromVector, createInput } from '../src/game/state.js'
 import { createSim } from '../src/game/sim.js';
 import { award } from '../src/game/rules.js';
 import { matchSetup } from '../src/game/teams.js';
-import { CX } from '../src/game/pitch.js';
+import { CX, WIDTH, LENGTH } from '../src/game/pitch.js';
 import { attackGoalY } from '../src/game/common.js';
 
 const { T, teams } = loadData();
@@ -43,11 +43,12 @@ function run(st, sim, n, fn) {
 // Guards (pass today)
 // ---------------------------------------------------------------------------
 test('guard: tap pass / hold shot fire on the release tick (0 ticks release→kick)', () => {
-  for (const [hold, type] of [[2, 'pass'], [24, 'shot']]) {
+  // U1 (D-U1-5): a held kick 70 m out is a strong pass; within shotRange_m aimed at goal, a shot
+  for (const [hold, type, y] of [[2, 'pass', 70], [24, 'pass', 70], [24, 'shot', 25]]) {
     const { st, sim } = live(3);
     for (let k = 1; k < 11; k++) put(st.players[11 + k], 2 + k, 5);
     const i = st.ctrlOf[0];
-    put(st.players[i], 34, 70, UP); put(st.players[7], 35, 55); give(st, i);
+    put(st.players[i], CX, y, UP); put(st.players[7], CX + 1, y - 15); give(st, i);
     const ev = run(st, sim, 40, (t, o) => inputFromVector(0, -1, t < hold, false, o));
     const k = ev.find((e) => e.kind === 'kick' && e.by === i);
     assert.ok(k, `kick for hold ${hold}`);
@@ -58,7 +59,7 @@ test('guard: tap pass / hold shot fire on the release tick (0 ticks release→ki
 
 test('guard: every restart resolves within 5 s with an idle human and with no humans', () => {
   for (const humans of [undefined, [null, null]]) {
-    for (const [kind, team, x, y] of [['throw', 0, 0, 40], ['corner', 1, 68, 110], ['goalkick', 0, 25, 104.5], ['freekick', 1, 34, 80], ['penalty', 0, CX, 11]]) {
+    for (const [kind, team, x, y] of [['throw', 0, 0, 40], ['corner', 1, WIDTH, LENGTH], ['goalkick', 0, CX - 9, LENGTH - 5.5], ['freekick', 1, CX, LENGTH - 30], ['penalty', 0, CX, 11]]) {
       const { st, sim } = live(7, humans ? { humans } : {});
       award(sim, st, kind, team, x, y);
       let n = 0;
@@ -91,11 +92,11 @@ function shot(seed, x, dy, hold, tx) {
   return ev.some((e) => e.kind === 'goal' && e.team === 0);
 }
 test('fixed: 1-v-1 from 11 m, far-corner aim, scores sometimes but not always (x 28, was 0/10)', () => {
-  let g = 0; for (let s = 0; s < 10; s++) g += shot(100 + s, 28, 11, 26, CX + 4.7) ? 1 : 0;
+  let g = 0; for (let s = 0; s < 10; s++) g += shot(100 + s, CX - 6, 11, 26, CX + 4.7) ? 1 : 0;
   assert.ok(g >= 2 && g <= 9, `goals ${g}/10`);
 });
 test('fixed: the same near-post shot from 8 m wide is not a sure goal (x 22, was 10/10)', () => {
-  let g = 0; for (let s = 0; s < 10; s++) g += shot(100 + s, 22, 8, 16, CX - 4.7) ? 1 : 0;
+  let g = 0; for (let s = 0; s < 10; s++) g += shot(100 + s, CX - 12, 8, 16, CX - 4.7) ? 1 : 0;
   assert.ok(g <= 8, `goals ${g}/10`);
 });
 
@@ -105,8 +106,8 @@ test('fixed: a side slide that reaches the ball is mostly fair (foul rate ≤ 40
     const { st, sim } = live(seed); st.aux.ref = 1;
     for (let k = 1; k < 11; k++) put(st.players[11 + k], 2 + k * 0.8, 5);
     const i = st.ctrlOf[0], v = 20;
-    put(st.players[v], 34, 50, Math.PI / 2); give(st, v);
-    put(st.players[i], 36.2, 50, Math.PI);
+    put(st.players[v], CX, 50, Math.PI / 2); give(st, v);
+    put(st.players[i], CX + 2.2, 50, Math.PI);
     const ev = run(st, sim, 90, (t, o) => { const b = st.ball, p = st.players[i]; inputFromVector(b.x - p.x, b.y - p.y, t === 1, false, o); });
     if (ev.some((e) => e.kind === 'foul')) fouls++;
   }

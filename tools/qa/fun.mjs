@@ -3,7 +3,10 @@
 //
 //   node tools/qa/fun.mjs [--matches 20] [--seed0 1] [--half 150] [--difficulty normal]
 //                         [--pairs ENG-FRA,...|all] [--round B2] [--out FILE.md] [--json FILE]
-//                         [--quiet]
+//                         [--quiet] [--set ai.carrier.passMax_m=60 ...]
+//
+// --set path=value (U1-ai-space) overrides one tuning value of the loaded T for this run (value
+// parsed as JSON, else a string), e.g. --set gameplay.kicks.pass.v0Max_mps=26; repeatable.
 //
 // Runs N seeded matches with no humans at max speed (Node only, the real
 // src/game/sim.js step) and measures, per match and in total:
@@ -14,9 +17,13 @@
 //   gap without a shot, home/away goal split, AI and step cost per tick.
 // It then checks the §3.6 acceptance:
 //   2–8 goals/match, 0 stuck states, median restart dead time ≤ 3 s,
-//   ≥ 1 shot per 25 s of play, keeper save rate 45–70 %.
+//   ≥ 1 shot per 25 s of play, keeper save rate 45–75 % (U1: was 70 %).
 // Fun check beside it (does not change the exit code): each team ≥ 2 shots
 // in every match (one-sided matches, B2 fun critic).
+// U1-ai-space delivery metrics (reported, no gate): deliveries (ground passes, CPU long balls,
+// crosses, keeper throws, throw-ins) and their completion, average length of a completed
+// delivery (kick spot → team-mate's touch), long passes (completed ≥ 30 m) and attempts,
+// switches of play (completed, ≥ 25 m across), crosses and cross completion.
 // Writes JSON + markdown (default docs/tracking/rounds/<round>/fun.{md,json}).
 // Exit code 1 if the acceptance fails (handy for CI-like loops).
 //
@@ -43,6 +50,11 @@ const { attackGoalY } = await imp('src/game/common.js');
 
 const RESTARTS = new Set(['kickoff', 'throw', 'corner', 'goalkick', 'freekick', 'penalty']);
 const PASS_TYPES = new Set(['pass', 'gkthrow', 'throwin']);
+// U1-ai-space: every deliberate delivery to a team-mate (ground pass, CPU long ball 'lob', cross,
+// keeper throw, throw-in) for the pass-length / long-ball / switch-of-play metrics
+const DELIVERY_TYPES = new Set(['pass', 'lob', 'cross', 'gkthrow', 'throwin']);
+const LONG_PASS_M = 30;        // a completed delivery of ≥ 30 m is a "long pass"
+const SWITCH_M = 25;           // … and one that moves the ball ≥ 25 m across the pitch a "switch of play"
 const STUCK_S = 8;
 
 /** Tuning + teams from disk (fresh objects). */
@@ -90,10 +102,25 @@ export function runFunMatch(T, teams, o) {
     shots: [0, 0], onTarget: [0, 0], saves: [0, 0], savesEv: 0,
     swings: 0, passes: 0, passesOk: 0, thirds: [0, 0, 0], possT: [0, 0],
     setPieces: { kickoff: 0, throw: 0, corner: 0, goalkick: 0, freekick: 0, penalty: 0 },
+    deliveries: 0, deliveriesOk: 0, passLenSum: 0, longOk: 0, longAll: 0, switches: 0, crosses: 0, crossesOk: 0,
     dead: [], stuck: 0, stuckMax: 0, longestNoShot: 0, playS: 0, fouls: 0, cards: 0,
     stepMs: 0, aiMsPerTick: 0, ticks: 0,
   };
   let lastPossTeam = -1, pendingPass = -1, phaseStart = 0, lastShotT = 0, stillT = 0;
+  // delivery in flight (U1-ai-space): team, kind (cross?), kick spot; resolved by the next touch.
+  // A header / volley / shot of the same team counts as reaching a team-mate (aerial balls).
+  let dTeam = -1, dCross = false, dx0 = 0, dy0 = 0;
+  const endDelivery = (ok, x, y) => {
+    const d = Math.hypot(x - dx0, y - dy0);
+    if (d >= LONG_PASS_M) m.longAll++;
+    if (ok) {
+      m.deliveriesOk++; m.passLenSum += d;
+      if (d >= LONG_PASS_M) m.longOk++;
+      if (Math.abs(x - dx0) >= SWITCH_M) m.switches++;
+      if (dCross) m.crossesOk++;
+    }
+    dTeam = -1;
+  };
   let lx = st.ball.x, ly = st.ball.y, lz = st.ball.z;
   const t0 = performance.now();
   let guard = 0;
@@ -107,7 +134,16 @@ export function runFunMatch(T, teams, o) {
       } else if (e.kind === 'kick') {
         pendingPass = -1;                                   // any new kick ends the previous pass
         if (PASS_TYPES.has(e.type)) { m.passes++; pendingPass = e.team; }
-      } else if (e.kind === 'out' || e.kind === 'goal' || e.kind === 'foul') pendingPass = -1;
+        const kp = st.players[e.by];
+        if (dTeam >= 0) endDelivery(e.team === dTeam, kp.x, kp.y);
+        if (DELIVERY_TYPES.has(e.type)) {
+          m.deliveries++; dTeam = e.team; dCross = e.type === 'cross'; dx0 = kp.x; dy0 = kp.y;
+          if (dCross) m.crosses++;
+        }
+      } else if (e.kind === 'out' || e.kind === 'goal' || e.kind === 'foul') {
+        pendingPass = -1;
+        if (dTeam >= 0) endDelivery(false, st.ball.x, st.ball.y);
+      }
       if (e.kind === 'save') m.savesEv++;
       else if (e.kind === 'card') m.cards++;
     }
@@ -115,6 +151,7 @@ export function runFunMatch(T, teams, o) {
     if (b.owner >= 0) {
       const t = st.players[b.owner].team;
       if (pendingPass >= 0) { if (t === pendingPass) m.passesOk++; pendingPass = -1; }
+      if (dTeam >= 0) endDelivery(t === dTeam, b.x, b.y);
       if (lastPossTeam >= 0 && t !== lastPossTeam) m.swings++;
       lastPossTeam = t;
     }
@@ -185,6 +222,15 @@ export function summarize(ms) {
     possessionSwingsPerMatch: r2(sum((m) => m.swings) / n),
     passesPerMatch: r2(sum((m) => m.passes) / n),
     passCompletion: r2(sum((m) => m.passesOk) / Math.max(1, sum((m) => m.passes))),
+    // U1-ai-space delivery metrics (ground passes + long balls + crosses + throws)
+    deliveriesPerMatch: r2(sum((m) => m.deliveries) / n),
+    deliveryCompletion: r2(sum((m) => m.deliveriesOk) / Math.max(1, sum((m) => m.deliveries))),
+    avgPassLength_m: r2(sum((m) => m.passLenSum) / Math.max(1, sum((m) => m.deliveriesOk))),
+    longPassesPerMatch: r2(sum((m) => m.longOk) / n),
+    longPassAttemptsPerMatch: r2(sum((m) => m.longAll) / n),
+    switchesPerMatch: r2(sum((m) => m.switches) / n),
+    crossesPerMatch: r2(sum((m) => m.crosses) / n),
+    crossCompletion: r2(sum((m) => m.crossesOk) / Math.max(1, sum((m) => m.crosses))),
     thirdsShare: th.map((v) => r2(v / thT)),
     homePossession: r2(sum((m) => m.possT[0]) / Math.max(1e-9, sum((m) => m.possT[0] + m.possT[1]))),
     setPiecesPerMatch: sp,
@@ -201,7 +247,8 @@ export function summarize(ms) {
     stuck: { value: s.stuckStates, target: '0', pass: s.stuckStates === 0 },
     restartDead: { value: s.restartDeadMedian_s, target: '≤ 3 s median', pass: s.restartDeadMedian_s <= 3 },
     shotRate: { value: s.secondsPerShot, target: '≤ 25 s per shot', pass: s.secondsPerShot <= 25 },
-    saveRate: { value: s.saveRate, target: '0.45–0.70', pass: s.saveRate >= 0.45 && s.saveRate <= 0.70 },
+    // U1 (D-U1-ai-7): upper bound 0.70 → 0.75 — the owner asked for a keeper that saves more (target 0.65–0.75, D-U1-8)
+    saveRate: { value: s.saveRate, target: '0.45–0.75', pass: s.saveRate >= 0.45 && s.saveRate <= 0.75 },
     aiBudget: { value: s.aiP99MsPerTick, target: '≤ 0.3 ms p99 (22 players)', pass: s.aiP99MsPerTick == null || s.aiP99MsPerTick <= 0.3 },
   };
   s.pass = Object.values(s.acceptance).every((a) => a.pass);
@@ -243,6 +290,7 @@ function parseArgs(argv) {
     else if (k === '--half') { a.half = +v; i++; } else if (k === '--difficulty') { a.difficulty = v; i++; }
     else if (k === '--round') { a.round = v; i++; } else if (k === '--out') { a.out = v; i++; }
     else if (k === '--json') { a.json = v; i++; } else if (k === '--quiet') a.quiet = true;
+    else if (k === '--set') { (a.set ??= []).push(v); i++; }
     else if (k === '--help' || k === '-h') { a.help = true; }
   }
   return a;
@@ -250,8 +298,14 @@ function parseArgs(argv) {
 
 async function main() {
   const args = parseArgs(process.argv.slice(2));
-  if (args.help) { console.log(fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').slice(0, 24).join('\n')); return; }
+  if (args.help) { console.log(fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').slice(0, 33).join('\n')); return; }
   const { T, teams } = loadAll({ difficulty: args.difficulty });
+  for (const kv of args.set ?? []) {
+    const eq = kv.indexOf('='), keys = kv.slice(0, eq).split('.'), raw = kv.slice(eq + 1);
+    let o = T; for (const q of keys.slice(0, -1)) o = o[q];
+    let v; try { v = JSON.parse(raw); } catch { v = raw; }
+    o[keys.at(-1)] = v;
+  }
   const list = [];
   for (let k = 0; k < args.matches; k++) {
     const [home, away] = pairFor(teams, k);

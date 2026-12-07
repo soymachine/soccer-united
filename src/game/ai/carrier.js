@@ -105,7 +105,7 @@ function decide(ctx, state, i) {
     const fwd = (ty - by) * sgn;
     if (fwd < -Cr.backPassMax_m) continue;
     R[5] = bx; R[6] = by; R[7] = tx; R[8] = ty; R[9] = v0 * L.ballSpeedFrac;
-    const pp = L.pBase + laneMarginR(ctx, state, team, R, 5) * 0.001 * L.pPerS;      // = marginToP
+    const pp = L.pBase + laneMarginR(ctx, state, team, R, 5, j) * 0.001 * L.pPerS;      // = marginToP
     const p0 = pp < L.pClamp[0] ? L.pClamp[0] : pp > L.pClamp[1] ? L.pClamp[1] : pp;
     R[0] = tx; R[1] = ty; nearestOppR(state, team, R, 0);
     const ff = (R[2] - 1) / U.freeRange_m, free = ff < 0 ? 0 : ff > 1 ? 1 : ff;
@@ -156,7 +156,11 @@ function decide(ctx, state, i) {
       if (j === i || q.sentOff || isScripted(q.act)) continue;
       const qdx = q.x - bx, qdy = q.y - by;
       const fwd = (q.y - by) * sgn, d0 = sqrt(qdx * qdx + qdy * qdy);
-      if (fwd < Cr.longMinFwd_m || d0 > Cr.longMax_m) continue;
+      // switch of play (U1-ai-space, D-U1-ai-5): a lofted ball at least switchMinDx_m across the
+      // pitch to a mate level or ahead (≥ −switchBack_m) also qualifies — the wide pitch has room
+      // on the far side that the forward-only long ball never used
+      const sw = (qdx < 0 ? -qdx : qdx) >= (Cr.switchMinDx_m ?? 1e9) && fwd >= -(Cr.switchBack_m ?? 0);
+      if ((fwd < Cr.longMinFwd_m && !sw) || d0 > Cr.longMax_m || d0 < Cr.passMin_m) continue;
       R[0] = q.x; R[1] = q.y; nearestOppR(state, team, R, 0);
       const lf = (R[2] - U.longFreeMin_m) / U.longFreeRange_m;
       const pL = lf < U.longPClamp[0] ? U.longPClamp[0] : lf > U.longPClamp[1] ? U.longPClamp[1] : lf;

@@ -1,0 +1,5 @@
+tap,none 15m→-1 ballx-CX=3.5 t=6.62s minD=1.15 ctrl=6 p6act=idle | 25m→21 ballx-CX=2.2 t=6.08s minD=1.05 ctrl=6 p6act=idle | 35m→21 ballx-CX=1.6 t=5.40s minD=0.93 ctrl=6 p6act=idle
+tap,east@6 15m→-1 ballx-CX=12.5 t=6.62s minD=2.81 ctrl=6 p6act=run | 25m→-1 ballx-CX=13.6 t=6.62s minD=5.29 ctrl=6 p6act=run | 35m→21 ballx-CX=15.3 t=6.55s minD=6.95 ctrl=6 p6act=run
+tap,west@6 15m→21 ballx-CX=-5.8 t=6.43s minD=4.60 ctrl=6 p6act=run | 25m→21 ballx-CX=-9.1 t=5.55s minD=6.98 ctrl=6 p6act=run | 35m→21 ballx-CX=-11.4 t=4.82s minD=8.45 ctrl=6 p6act=run
+strong,east@6 15m→21 ballx-CX=14.4 t=5.93s minD=3.33 ctrl=6 p6act=run | 25m→21 ballx-CX=14.4 t=5.93s minD=5.14 ctrl=6 p6act=run | 35m→21 ballx-CX=14.4 t=5.93s minD=7.66 ctrl=6 p6act=run
+strong,none 15m→21 ballx-CX=0.0 t=4.78s minD=1.81 ctrl=6 p6act=idle | 25m→21 ballx-CX=0.0 t=4.78s minD=1.28 ctrl=6 p6act=idle | 35m→21 ballx-CX=0.0 t=4.78s minD=1.10 ctrl=6 p6act=idle

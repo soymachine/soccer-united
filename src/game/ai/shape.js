@@ -17,7 +17,7 @@
 // tick, so it is a pure function of the state) runs runDepth_m beyond his
 // spot. Allocation-free.
 
-import { CX, CY, WIDTH, LENGTH } from '../pitch.js';
+import { CX, CY, WIDTH, LENGTH, PITCH_SCALE } from '../pitch.js';
 import { homeOf, formationOf } from '../teams.js';
 import { clamp, attackSign, ownGoalY, attackGoalY } from '../common.js';
 import { laneMarginR } from './lanes.js';
@@ -33,7 +33,7 @@ export function prepareShape(ctx, state, poss) {
     const slots = formationOf(ctx.T, state.form?.[t]).slots;
     let sum = 0, n = 0;
     for (let k = 1; k < 11; k++) if (slots[k].role === 'DF') { sum += slots[k].d; n++; }
-    const homeLine = n ? sum / n : 18;
+    const homeLine = (n ? sum / n : 18) * PITCH_SCALE;   // slot frame → world m (U1)
     const ballD = (b.y - og) * sgn;                       // ball depth from this team's goal line
     let line = homeLine + (ballD - CY) * F.follow[1];
     if (poss === t) line += F.attackShift_m * F.lineAttackMul;
@@ -66,6 +66,14 @@ export function formationTarget(ctx, state, i, poss, out) {
     else if (poss === 1 - t) d -= F.defendShift_m;
     if (d < line + F.minGap_m) d = line + F.minGap_m;
     if (d > line + F.maxSpan_m) d = line + F.maxSpan_m;
+    // forwards in possession play off the opponents' last line (U1-ai-space, D-U1-ai-4): at
+    // least up to fwOnLine_m short of it, however far back the own block is. With the
+    // maxSpan clamp alone they stopped ~30 m from goal while the defending line sat at 6 m,
+    // and the space in between (the box!) stayed empty.
+    if (poss === t && p.role === 'FW' && F.fwOnLine_m != null) {
+      const oppLine = LENGTH - w.line[1 - t] - F.fwOnLine_m;
+      if (d < oppLine) d = oppLine;
+    }
   }
   if (d < F.minLineDepth_m) d = F.minLineDepth_m;
   if (d > LENGTH - 7) d = LENGTH - 7;

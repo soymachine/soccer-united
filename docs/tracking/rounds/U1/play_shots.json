@@ -1,0 +1,24 @@
+{
+ "tool": "shot.mjs",
+ "scene": "match",
+ "seed": "7",
+ "params": {
+  "cpu": "1",
+  "home": "BRA",
+  "away": "ARG"
+ },
+ "tape": null,
+ "shots": [],
+ "video": {
+  "file": "docs/tracking/rounds/U1/play.mp4",
+  "frames": 1201,
+  "fps": 60,
+  "ticks": [
+   1000,
+   2200,
+   1
+  ]
+ },
+ "warnings": [],
+ "deterministic": null
+}
