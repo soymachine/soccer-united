@@ -94,6 +94,7 @@ export async function create(ctx) {
   let overlay = null;           // match overlay: null | 'pause' | 'half' | 'full' | 'left' (online: the other side quit)
   let match = null, matchR = null, lastCfg = null, halfShown = 0, overlayT = 0, room = null;
   let demo = null, demoR = null, demoBusy = false;
+  let demoStop = 0, stopN = 0;   // stopDemo() generation (an in-flight startDemo checks it)
   let teamR = null, teamCV = null, figDraws = [null, null];
   const teamView = { camPx: [100, 120], sun: T.render.light.sunDir, pitch: { markings: false, type: 'normal' },
     goals: [], flags: false, characters: [], ball: null, hud: [], debugView: 'none', hudLayer: layer };
@@ -104,19 +105,31 @@ export async function create(ctx) {
   async function startDemo() {
     if (demoBusy) return;
     demoBusy = true;
+    demoStop = stopN;
     try {
       const list = teams.teams || [];
       const a = nextSeed() % list.length; let b = nextSeed() % list.length; if (b === a) b = (a + 1) % list.length;
-      demoR?.dispose();
       // U2: the demo plays on the chosen pitch size; the profile is set before the renderer
       // exists (render passes read the pitch geometry at creation)
       const ps = pitchPreset(options.pitchSize).pitchScale;
       setPitchScale(ps);
-      demoR = mkR();
-      demo = await createPlay({ T, teams, renderer: demoR, lib, layout, cfg: { home: list[a].code, away: list[b].code, humans: [null, null], halfLength_s: 60, seed: nextSeed(), sfx: false, pitchScale: ps }, audio });
+      // U3 (D-U3-front-4): build the next demo on a NEW renderer while the old one keeps
+      // drawing, then swap. Disposing the old renderer before the await left `demo` (still
+      // rendered every frame) on dead targets: "Cannot read properties of null (reading
+      // 'fbo')" ~2 min into the menus, when the attract match ended and restarted.
+      const r = mkR();
+      let d;
+      try {
+        d = await createPlay({ T, teams, renderer: r, lib, layout, cfg: { home: list[a].code, away: list[b].code, humans: [null, null], halfLength_s: 60, seed: nextSeed(), sfx: false, pitchScale: ps }, audio });
+      } catch (e) { r.dispose(); throw e; }
+      // a match started (or the demo was stopped) while this one was being built: drop it
+      if (flow === 'match' || demoStop !== stopN) { r.dispose(); return; }
+      const oldR = demoR;
+      demoR = r; demo = d;
+      if (oldR && oldR !== r) oldR.dispose();
     } finally { demoBusy = false; }
   }
-  function stopDemo() { demo = null; demoR?.dispose(); demoR = null; }
+  function stopDemo() { demo = null; demoR?.dispose(); demoR = null; stopN++; }
 
   // ---- team-select kit figures (the real renderer; the hud pass zooms them ×3) ----
   function buildFigures(req) {

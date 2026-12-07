@@ -114,6 +114,8 @@ export function createRenderer({ glc, T, layout, timing = false, props = true })
     get renderer() { return glc.caps.renderer; },
     get software() { return glc.caps.software; },
     lostFrames: 0,
+    /** frame() calls after dispose() (ignored; should stay 0, tools/qa/u3-crash.mjs). */
+    disposedFrames: 0,
     /** Frame-size changes (target re-allocations) so far. */
     resizes: 0,
   };
@@ -128,6 +130,7 @@ export function createRenderer({ glc, T, layout, timing = false, props = true })
     stats.resizes++;
   }
 
+  let disposed = false;
   const clearU = new Uint32Array(4), clearF = new Float32Array(4);
 
   /** Per-frame context handed to every pass (one object, reused: no per-frame allocation). */
@@ -174,6 +177,8 @@ export function createRenderer({ glc, T, layout, timing = false, props = true })
     /** Render one frame. view: RenderView (§4.3); needs integer camPx. */
     frame(view) {
       if (glc.lost || glc.failed) { stats.lostFrames++; return; }
+      // U3 (D-U3-front-4): a disposed renderer is inert (a stale owner may still call it)
+      if (disposed) { stats.disposedFrames++; return; }
       const t0 = timeCpu ? performance.now() : 0;
       if (layout && layout.fw && (layout.fw !== FW || layout.fh !== FH)) resizeFrame(layout.fw, layout.fh);
       syncRamps();
@@ -230,7 +235,7 @@ export function createRenderer({ glc, T, layout, timing = false, props = true })
     /** QA: the exact frame palette image (RGBA, top-down rows; FW×FH = renderer.frameSize, 320×256 by default). Forces a GPU sync. */
     readLowRes() {
       const out = new Uint8Array(FW * FH * 4);
-      if (glc.lost || glc.failed) return out;
+      if (glc.lost || glc.failed || disposed) return out;
       const tmp = new Uint8Array(FW * FH * 4);
       gl.bindFramebuffer(gl.FRAMEBUFFER, targets.resolve.fbo);
       gl.pixelStorei(gl.PACK_ALIGNMENT, 1);
@@ -245,7 +250,7 @@ export function createRenderer({ glc, T, layout, timing = false, props = true })
     readGBuffer() {
       const n = FW * FH, raw = new Uint32Array(n * 4);
       const res = { ramp: new Uint8Array(n), level: new Uint8Array(n), id: new Uint8Array(n), flags: new Uint8Array(n) };
-      if (glc.lost || glc.failed) return res;
+      if (glc.lost || glc.failed || disposed) return res;
       gl.bindFramebuffer(gl.FRAMEBUFFER, targets.gbuf.fbo);
       gl.readPixels(M, M, FW, FH, gl.RGBA_INTEGER, gl.UNSIGNED_INT, raw);
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -256,7 +261,10 @@ export function createRenderer({ glc, T, layout, timing = false, props = true })
       return res;
     },
 
+    get disposed() { return disposed; },
     dispose() {
+      if (disposed) return;
+      disposed = true;
       for (const p of passes) p.dispose?.();
       for (const t of Object.values(targets)) t.dispose();
       rampTex.dispose(); vao.dispose(); timer.dispose();
