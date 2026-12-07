@@ -169,14 +169,18 @@ export async function create(ctx) {
         g2.fillRect(x - 1, y - 18, 3, 2); g2.fillRect(x, y - 16, 1, 1);
       }
     }
+    // dev score line (browser monospace font, not the 5x7 HUD font): only with ?debug
+    // or the marker fallback, so critic shots of this scene show the rendered frame
+    // alone (B3-fix-render; the real HUD lives in scenes/play.js + game/hud.js)
+    const scoreLine = params.debug || !viewHook;
     const min = gameMinute(shown, T) | 0, key = ((shown.score[0] * 64 + shown.score[1]) * 256 + min) * 32 + phaseIndex(shown.phase);
-    if (key !== slKey) {
+    if (scoreLine && key !== slKey) {
       slKey = key;
       gs2.fillStyle = '#000'; gs2.fillRect(0, 0, 112, 9);
       gs2.fillStyle = '#fff'; gs2.font = '8px monospace'; gs2.textBaseline = 'top';
       gs2.fillText(`${codes[0]} ${shown.score[0]}-${shown.score[1]} ${codes[1]}  ${min}'  ${shown.phase}`, 2, 1);
     }
-    g2.drawImage(sl, 0, 0);
+    if (scoreLine) g2.drawImage(sl, 0, 0);
     if (net) {
       const gs = net.guest;
       g2.fillStyle = '#000'; g2.fillRect(0, FRAME_H - 9, 200, 9);

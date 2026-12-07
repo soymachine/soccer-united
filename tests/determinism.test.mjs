@@ -15,8 +15,8 @@ const GOLDEN = {
   dmathHash: { sin: 642292737, cos: 3782797631, tan: 1869616258, atan: 2768033715, exp: 2796441167, log: 3374357073,
     sqrt: 825252102, cbrt: 3555311766, asin: 3606279096, wrap: 4188577052, atan2: 1715505043, pow: 3225309691 },
   // tape + createMatch re-recorded B2/S6a-sim for the 110 m pitch (D-ORC-4: CY 55, goals at y 0/110)
-  tape: [2397299054, 265297466, 639054456, 1113791902, 688793069, 3905243739, 810733213, 602399715, 2891779266, 3077472405],
-  createMatchSeed42: 37327277,
+  tape: [699901342, 1224806474, 453255480, 740393294, 3377231733, 4063057939, 214299557, 697885403, 3464280082, 1880047709],   // B3-fix-game re-record
+  createMatchSeed42: 2829392181,   // B3-fix-game: aux.dry0/dry1
 };
 
 test('computeVectors is reproducible within one process', () => {

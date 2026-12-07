@@ -1,6 +1,6 @@
 {
  "tool": "perf.mjs",
- "time": "2026-12-06T22:02:49.436Z",
+ "time": "2026-12-07T07:02:50.293Z",
  "seed": 1,
  "seconds": 20,
  "scene": "match",
@@ -8,6 +8,12 @@
  "warnings": [
   "software renderer (SwiftShader): frame rate and GPU time are not representative of real hardware"
  ],
+ "host": {
+  "cpus": 4,
+  "loadavg1Start": 1.24,
+  "loadavg1End": 0.95,
+  "busy": false
+ },
  "probe": {
   "hasMem": true,
   "hasStep": true,
@@ -35,58 +41,58 @@
   "scale": 2
  },
  "console": [],
- "frames": 1190,
- "wallSeconds": 20.09,
- "fps": 59.2,
+ "frames": 1201,
+ "wallSeconds": 20.07,
+ "fps": 59.8,
  "stats": {
   "frameMs": {
-   "mean": 16.8062,
+   "mean": 16.6661,
    "p50": 16.67,
-   "p95": 21.01,
-   "p99": 25.985,
-   "max": 34.955,
-   "n": 1189
+   "p95": 16.94,
+   "p99": 17.82,
+   "max": 20.41,
+   "n": 1200
   },
   "simMsPerFrame": {
-   "mean": 0.1676,
-   "p50": 0.115,
-   "p95": 0.26,
-   "p99": 1.24,
-   "max": 8.17,
-   "n": 1190
+   "mean": 0.1834,
+   "p50": 0.15,
+   "p95": 0.355,
+   "p99": 0.555,
+   "max": 3.26,
+   "n": 1201
   },
-  "simMsPerStep": 0.1662,
+  "simMsPerStep": 0.1834,
   "stepsPerFrame": {
-   "mean": 1.0084,
+   "mean": 1,
    "p50": 1,
    "p95": 1,
-   "p99": 2,
-   "max": 2,
-   "n": 1190
+   "p99": 1,
+   "max": 1,
+   "n": 1201
   },
   "renderPrepMs": {
-   "mean": 0.6731,
-   "p50": 0.225,
-   "p95": 2.72,
-   "p99": 4.535,
-   "max": 6.905,
-   "n": 1190
+   "mean": 0.2653,
+   "p50": 0.245,
+   "p95": 0.41,
+   "p99": 0.605,
+   "max": 1.12,
+   "n": 1201
   },
   "viewMs": {
-   "mean": 0.1821,
-   "p50": 0.135,
-   "p95": 0.285,
-   "p99": 0.63,
-   "max": 10.915,
-   "n": 1190
+   "mean": 0.214,
+   "p50": 0.19,
+   "p95": 0.415,
+   "p99": 0.625,
+   "max": 1.55,
+   "n": 1201
   },
   "prepPlusViewMs": {
-   "mean": 0.8552,
-   "p50": 0.4,
-   "p95": 2.965,
-   "p99": 4.965,
-   "max": 11.17,
-   "n": 1190
+   "mean": 0.4792,
+   "p50": 0.44,
+   "p95": 0.83,
+   "p99": 1.12,
+   "max": 2.245,
+   "n": 1201
   },
   "gpuMs": null,
   "gpuMsPerPass": null,
@@ -96,26 +102,26 @@
    "p95": 7,
    "p99": 7,
    "max": 7,
-   "n": 1190
+   "n": 1201
   },
   "longTasks": 0,
   "longTaskMs": 0,
-  "jsHeapStartMB": 6.67,
-  "jsHeapEndMB": 9.22,
-  "jsHeapDeltaMB": 2.56,
-  "allocBytesPerFrame": 1292.5,
+  "jsHeapStartMB": 7.54,
+  "jsHeapEndMB": 9.46,
+  "jsHeapDeltaMB": 1.92,
+  "allocBytesPerFrame": 774.4,
   "allocSync": {
    "frames": 60,
    "windowsN": 7,
-   "bytesPerFrame": 1292.5,
+   "bytesPerFrame": 774.4,
    "windows": [
-    1488.9,
-    892.1,
-    2289.9,
-    897.9,
-    1563.7,
-    1292.5,
-    1036.4
+    976.4,
+    365.2,
+    1814.6,
+    390.5,
+    1087.9,
+    774.4,
+    533
    ],
    "rejectedWindows": 1,
    "noiseFloor": 16,
@@ -131,9 +137,9 @@
    "timingOff": true,
    "acc": 911490
   },
-  "allocBytesPerFrameRealtime": 21885,
-  "gcCount": 21,
-  "droppedFrames": 17
+  "allocBytesPerFrameRealtime": 21275,
+  "gcCount": 18,
+  "droppedFrames": 0
  },
  "budgets": {
   "drawCalls": {
@@ -143,15 +149,18 @@
   },
   "simMs": {
    "limit": 1.5,
-   "value": 0.26,
+   "value": 0.355,
    "stat": "p95 per frame",
    "pass": true
   },
   "renderPrepMs": {
    "limit": 1,
-   "value": 2.72,
+   "value": 0.41,
    "stat": "p95",
-   "pass": false
+   "p50": 0.245,
+   "p50Pass": true,
+   "hostBusy": false,
+   "pass": true
   },
   "gpuMs": {
    "limit": 2,
@@ -163,8 +172,8 @@
   },
   "allocs": {
    "limit": 0,
-   "raw": 1292.5,
-   "value": 1276.5,
+   "raw": 774.4,
+   "value": 758.4,
    "unit": "bytes/frame (sync probe: median of 7 GC-free windows of gc() + 60 × step+render)",
    "noiseFloor": 16,
    "slack": 8,
@@ -182,12 +191,12 @@
   "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
  },
  "delta": {
-  "fps": -0.5,
-  "frameMsP95": -0.135,
-  "simMsP95": 0.005,
-  "renderPrepMsP95": -0.505,
+  "fps": 0.1,
+  "frameMsP95": -4.205,
+  "simMsP95": 0.1,
+  "renderPrepMsP95": -2.815,
   "gpuMsP95": null,
   "drawCallsMax": 1,
-  "allocBytesPerFrame": -1236.4
+  "allocBytesPerFrame": -1754.5
  }
 }

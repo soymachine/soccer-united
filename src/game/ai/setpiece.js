@@ -24,11 +24,12 @@ import { CX, LENGTH, WIDTH, objInPenaltyBox, attackedEnd } from '../pitch.js';
 import { homeOf } from '../teams.js';
 import { defaultAim } from '../control.js';
 import { REQ, openGoal, atan2, sqrt, abs, dist, DEG, isScripted, isGK, attackAngle, attackGoalY, attackSign, clamp } from '../common.js';
-import { request, moveToT, aimNoise, posValue, nearestOpp } from './util.js';
+import { request, moveToT, aimNoise, posValue, nearestOpp, curlAimR } from './util.js';
 import { laneMargin, leadTarget, marginToP } from './lanes.js';
 import { formationTarget } from './shape.js';
 
 const _t = new Float64Array(4);
+const _c = new Float64Array(5);          // curlAimR register (direct free kick)
 
 /** Intents of every AI player while the ball is dead (any phase but 'play'). */
 export function deadPhase(ctx, state) {
@@ -143,7 +144,14 @@ function takeRestart(ctx, state, i) {
     case 'freekick': {
       if (dist(b.x, b.y, CX, gy) < S.freeKickShoot_m) {
         openGoal(state, team, b.x, b.y, gy, 0.6, _t, 0);
-        request(ctx, i, REQ.RESTART, atan2(gy - b.y, _t[0] - b.x) + aimNoise(ctx, state, 1, team), 0.85, -1);
+        // direct free kick: curled round the wall toward the open point (B3-fix-game; the CPU
+        // scored 0 direct free kicks): aim outside it, spin it back (ai/util.js curlAimR)
+        const Sh = ctx.T.gameplay.kicks.shot, Cr = ctx.T.ai.carrier;
+        _c[0] = b.x; _c[1] = b.y; _c[2] = gy; _c[3] = _t[0];
+        _c[4] = (Sh.vxy_mps[0] + (Sh.vxy_mps[1] - Sh.vxy_mps[0]) * S.freeKickPower) * (Sh.attrBase + Sh.attrPerPoint * p.attr.shooting);
+        curlAimR(ctx, Cr.curlSpin, _c, 0);
+        request(ctx, i, REQ.RESTART, _c[0] + aimNoise(ctx, state, 1, team), S.freeKickPower, -1);
+        ctx.reqErr[i] = _c[1];
         break;
       }
       const j = safeMate(ctx, state, i, 35, 0.6);

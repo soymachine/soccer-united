@@ -36,6 +36,7 @@
 // (out.verdict, out.unmeasured; out.pass is true only for 'pass').
 // Exit code 0 unless the bench could not run.
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { ROOT, parseArgs, ensureDir, rel, startServer, launchBrowser, openScene, describe } from './lib/harness.mjs';
 
@@ -111,6 +112,12 @@ export async function bench(o) {
   const seconds = o.seconds ?? 60, seed = String(o.seed ?? 1);
   const budgets = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/tuning/render.json'), 'utf8')).budgets;
   const out = { tool: 'perf.mjs', time: new Date().toISOString(), seed: Number(seed), seconds, scene: o.scene || 'match', fallback: null, warnings: [] };
+  // Host load (B3-fix-render): SwiftShader render prep includes synchronous driver
+  // work, so its p95 is bimodal with what else runs on the host (0.3 ms idle vs
+  // 2.4 ms with other agents busy, B3/motion-perf-critic). Record the 1-min load
+  // average at start/end; the prep budget reports p50 next to p95, and a busy
+  // host (load ≥ half the cores) is flagged so a p95 miss is not read as a regression.
+  out.host = { cpus: os.cpus().length, loadavg1Start: Math.round(os.loadavg()[0] * 100) / 100, loadavg1End: null, busy: null };
   const srv = await startServer({ isolate: true });
   const browser = await launchBrowser({ gpu: !!o.gpu, extraArgs: ['--enable-precise-memory-info', '--js-flags=--expose-gc'] });
   try {
@@ -229,13 +236,17 @@ export async function bench(o) {
       droppedFrames: frames.filter((f) => f > 1.5 * (1000 / 60)).length,
     };
     const st = out.stats;
+    out.host.loadavg1End = Math.round(os.loadavg()[0] * 100) / 100;
+    out.host.busy = Math.max(out.host.loadavg1Start, out.host.loadavg1End) >= out.host.cpus / 2;
+    if (out.host.busy) out.warnings.push(`busy host (load ${out.host.loadavg1Start}→${out.host.loadavg1End} on ${out.host.cpus} cores): prep/frame p95 are load-sensitive; compare p50 or re-run idle`);
     // pass: true / false, or null = unmeasured (reported as such, never as a pass).
     const chk = (v, lim) => (v === null || v === undefined ? null : v <= lim);
     const slack = o.allocSlack ?? 8;   // D-ORC-5: 8 B/frame slack
     out.budgets = {
       drawCalls: { limit: budgets.drawCalls, value: st.drawCalls?.max ?? null, pass: chk(st.drawCalls?.max, budgets.drawCalls) },
       simMs: { limit: budgets.simMs, value: st.simMsPerFrame?.p95 ?? null, stat: 'p95 per frame', pass: chk(st.simMsPerFrame?.p95, budgets.simMs) },
-      renderPrepMs: { limit: budgets.renderPrepMs, value: st.renderPrepMs?.p95 ?? null, stat: 'p95', pass: chk(st.renderPrepMs?.p95, budgets.renderPrepMs) },
+      renderPrepMs: { limit: budgets.renderPrepMs, value: st.renderPrepMs?.p95 ?? null, stat: 'p95', p50: st.renderPrepMs?.p50 ?? null,
+        p50Pass: chk(st.renderPrepMs?.p50, budgets.renderPrepMs), hostBusy: out.host.busy, pass: chk(st.renderPrepMs?.p95, budgets.renderPrepMs) },
       gpuMs: { limit: budgets.gpuMs, value: st.gpuMs?.p95 ?? null, stat: 'p95 sum of passes', pass: chk(st.gpuMs?.p95, budgets.gpuMs), note: info.gpuTimer ? undefined : 'no EXT_disjoint_timer_query (headless/software)' },
       // value = probe median minus its noise floor (the per-frame heap read itself, ~16 B)
       allocs: { limit: budgets.allocsPerFrame, raw: st.allocBytesPerFrame,
@@ -277,9 +288,10 @@ export function summaryLine(r) {
   const s = r.stats, b = r.budgets, f = (x) => (x === null || x === undefined ? 'n/a' : x);
   const mark = (x) => (x.pass === null ? 'unmeasured' : x.pass ? 'ok' : 'OVER');
   return `perf: ${r.scene}${r.fallback ? ` (fallback ${r.fallback})` : ''} ${r.frames} frames ${r.fps} fps | frame p95 ${f(s.frameMs?.p95)} ms | ` +
-    `sim p95 ${f(s.simMsPerFrame?.p95)} ms [${mark(b.simMs)}] | prep p95 ${f(s.renderPrepMs?.p95)} ms [${mark(b.renderPrepMs)}] | ` +
+    `sim p95 ${f(s.simMsPerFrame?.p95)} ms [${mark(b.simMs)}] | prep p50/p95 ${f(s.renderPrepMs?.p50)}/${f(s.renderPrepMs?.p95)} ms [${mark(b.renderPrepMs)}] | ` +
     `gpu p95 ${f(s.gpuMs?.p95)} [${mark(b.gpuMs)}] | draws max ${f(s.drawCalls?.max)} [${mark(b.drawCalls)}] | ` +
-    `alloc ~${f(s.allocBytesPerFrame)} B/frame (floor ${f(b.allocs.noiseFloor)}), ${f(s.gcCount)} GCs [${mark(b.allocs)}] | long tasks ${s.longTasks} | heap Δ ${s.jsHeapDeltaMB} MB`;
+    `alloc ~${f(s.allocBytesPerFrame)} B/frame (floor ${f(b.allocs.noiseFloor)}), ${f(s.gcCount)} GCs [${mark(b.allocs)}] | long tasks ${s.longTasks} | heap Δ ${s.jsHeapDeltaMB} MB` +
+    (r.host ? ` | host load ${r.host.loadavg1Start}→${r.host.loadavg1End}/${r.host.cpus} cores${r.host.busy ? ' (BUSY)' : ''}` : '');
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

@@ -86,10 +86,11 @@
     "curlRefSpeed_mps": 25
   },
   "kicks": {
-    "_doc": "§3.2 Kicks. [min, max] ranges; power p ∈ [0,1] interpolates. pass v0 = clamp(v0PerM·d + v0Base) (B2-fix-game: 13 + 0.35·d, a 20 m pass leaves at 20 m/s and arrives in ~1.35 s; was 4 + 0.47·d, 2.3 s). shot vxy × (shotAttrBase + shotAttrPerPoint·shooting).",
+    "_doc": "§3.2 Kicks. [min, max] ranges; power p ∈ [0,1] interpolates. pass v0 = clamp(v0PerM·d + v0Base) (B2-fix-game: 13 + 0.35·d, a 20 m pass leaves at 20 m/s and arrives in ~1.35 s; was 4 + 0.47·d, 2.3 s). shot vxy × (shotAttrBase + shotAttrPerPoint·shooting). Human shots (B3-fix-game) get an aim spread σ = lerp(humanSpread_deg, power)·(spreadAttrBase − spreadAttrPerPoint·shooting) after the goal assist: power costs accuracy. A human shot crossing within assistAway_m of the keeper's x is moved to keeper.x ± assistAway_m on the wider side.",
     "pass": { "v0PerM": 0.47, "v0Base_mps": 4, "v0Min_mps": 8, "v0Max_mps": 22, "leadReceiver": true, "free_mps": 14,
       "human": { "_doc": "B2-fix-game: human passes are faster (20 m pass leaves at ~19 m/s, arrives in ~1.3 s; was ~4 s). The CPU keeps the slower table: its utility/lane model was tuned on it and faster CPU passes broke §3.6 (shots 13 → 5/match).", "v0PerM": 0.35, "v0Base_mps": 13, "v0Min_mps": 12, "v0Max_mps": 26, "free_mps": 18 } },
-    "shot": { "vxy_mps": [18, 32], "vz_mps": [1.5, 4.0], "attrBase": 0.8, "attrPerPoint": 0.04, "goalAssist_deg": 12, "goalAssistRange_m": 30 },
+    "shot": { "vxy_mps": [22, 32], "vz_mps": [1.5, 4.0], "attrBase": 0.8, "attrPerPoint": 0.04, "goalAssist_deg": 12, "goalAssistRange_m": 30,
+      "assistAway_m": 1.6, "humanSpread_deg": [0.8, 2.6], "spreadAttrBase": 1.2, "spreadAttrPerPoint": 0.04 },
     "chip": { "vxy_mps": [10, 16], "vz_mps": [9, 13] },
     "lob": { "vxy_mps": [12, 18], "vz_mps": [7, 10] },
     "hoof": { "vxy_mps": [22, 24], "vz_mps": [10, 10] },
@@ -150,7 +151,7 @@
     "redSeverity": 1.8
   },
   "keeper": {
-    "_doc": "§3.2 Keeper (D19). position on ball–goal line at min(posMax, posPerDist·dist). catch p = clamp(catchBase − v/catchSpeedDiv − |off|/catchOffDiv, catchClamp). reaction × difficulty (ai.json). Fingertips (S6b): a shot passing beyond edgeFrom·reach slips past with p = edgeMiss·edge·clamp(v/edgeRefSpeed, 0, 1.5), edge = 0 at edgeFrom·reach → 1 at full reach. Keeper attribute (B2-fix-game): dive speed × (diveAttrBase + diveAttrPerPoint·keeping), save reach × (reachAttrBase + reachAttrPerPoint·keeping); 1.0 at keeping 5.",
+    "_doc": "§3.2 Keeper (D19). position on ball–goal line at min(posMax, posPerDist·dist). catch p = clamp(catchBase − v/catchSpeedDiv − |off|/catchOffDiv, catchClamp). reaction × difficulty (ai.json). Fingertips (S6b): a shot passing beyond edgeFrom·reach slips past with p = edgeMiss·edge·clamp(v/edgeRefSpeed, 0, 1.5), edge = 0 at edgeFrom·reach → 1 at full reach. Keeper attribute (B2-fix-game): dive speed × (diveAttrBase + diveAttrPerPoint·keeping), save reach × (reachAttrBase + reachAttrPerPoint·keeping); 1.0 at keeping 5. Reflex (B3-fix-game): a shot reaching the keeper t < reflex_s after the kick beyond reach × (reflexReachMin + (1 − reflexReachMin)·t/reflex_s) beats him unless one reflexSaveP roll succeeds, so close finishes beat him more than long shots. A shot in flight for t > edgeSeen_s has its fingertip chance × edgeSeen_s/t.",
     "posMax_m": 5.5,
     "posPerDist": 0.18,
     "moveSpeed_mps": 6.5,
@@ -161,13 +162,13 @@
     "diveTime_s": 0.5,
     "diveGround_s": 0.6,
     "jumpCatchZ_m": 2.9,
-    "catchBase": 1.2,
+    "catchBase": 1.0,
     "catchSpeedDiv_mps": 30,
     "catchOffDiv_m": 3,
     "catchClamp": [0.1, 0.95],
     "parrySpeedMul": 0.5,
     "parryAngle_deg": [30, 70],
-    "parryOutChance": 0.9,
+    "parryOutChance": 0.5,
     "parryOut": { "_doc": "B3/sim-alloc-balance: a parry tipped round the post (parryOutChance) goes behind for a corner: actions.deflectBehind (angle from the goal line, capped to clear the post + 1 m; speed × speedMul; lofted vz over heads).", "angle_deg": [12, 30], "speedMul": 0.7, "vz_mps": [6.5, 9] },
     "rushDist_m": 16,
     "rushFoulP": 0.4,
@@ -178,7 +179,11 @@
     "diveAttrBase": 0.88,
     "diveAttrPerPoint": 0.024,
     "reachAttrBase": 0.92,
-    "reachAttrPerPoint": 0.016
+    "reachAttrPerPoint": 0.016,
+    "reflex_s": 0.5,
+    "reflexReachMin": 0.45,
+    "reflexSaveP": 0.3,
+    "edgeSeen_s": 9
   },
   "header": {
     "jumpTime_s": 0.35,

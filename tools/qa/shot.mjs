@@ -21,6 +21,11 @@
 // `inputs` go to scene.setInputs(p) when the scene has it (match scenes, S6);
 // otherwise they are reported as ignored.
 //
+// Match captures: `--scene match` without `--param cpu=1` makes team 0 a HUMAN
+// side driven by the (empty) tape, i.e. 11 idle players. For AI vs AI footage
+// always pass `--param cpu=1` (B3/motion-perf-critic), e.g.
+//   node tools/qa/shot.mjs --scene match --param cpu=1 --video --to 1200 --scale 3
+//
 // Overlay: scenes that draw on a 2D overlay canvas of the frame size (the
 // match scene's player debug markers + score line, until a character view
 // hook draws players into the GL frame) are composited over the low-res frame

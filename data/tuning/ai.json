@@ -41,7 +41,7 @@
     "boxSlideMul": 4
   },
   "carrier": {
-    "_doc": "ai/carrier.js: decisions every level.decisionInterval_s by utility (ai.utility). Shots only with open cone ≥ shootOpenCone or inside alwaysShoot_m. Pass candidates passMin..passMax m, at most backPassMax_m backwards. Dribble looks dribbleLook_m ahead in dribbleDirections directions (± 90°), plus a turn back when pressed within passIfPressed_m (not within noTurnBackDepth_m of the own goal line). Shot power = shotPowerBase + dist·shotPowerPerM + 0..0.2. Shot aim noise σ = level.aimSigma × (shotNoiseBase + shotNoisePerPow·power).",
+    "_doc": "ai/carrier.js: decisions every level.decisionInterval_s by utility (ai.utility). Shots only with open cone ≥ shootOpenCone or inside alwaysShoot_m. Pass candidates passMin..passMax m, at most backPassMax_m backwards. Dribble looks dribbleLook_m ahead in dribbleDirections directions (± 90°), plus a turn back when pressed within passIfPressed_m (not within noTurnBackDepth_m of the own goal line). Shot power = shotPowerBase + dist·shotPowerPerM + 0..0.2. Shot aim noise σ = level.aimSigma × (shotNoiseBase + shotNoisePerPow·power). Shot urgency (B3-fix-game): after dryAfter_s of open play since the team's last shot, f = clamp((dry − dryAfter_s)/dryRamp_s, 0, 1) adds utility.dryShotBonus·f to the shot and lowers the open-cone threshold × (1 − f/2). Curled shots (B3-fix-game): beyond curlMin_m, curlChance·shooting/5 of shots aim outside the target by the estimated bend (≤ curlMaxBend_m; lateral accel of spin curlSpin over the flight × curlDecay) and leave with that spin.",
     "shootRange_m": 30,
     "shootOpenCone": 0.24,
     "passIfPressed_m": 3,
@@ -61,10 +61,17 @@
     "shotNoisePerPow": 1.0,
     "longMaxDepth_m": 55,
     "longMinFwd_m": 20,
-    "longMax_m": 48
+    "longMax_m": 48,
+    "curlMin_m": 14,
+    "curlChance": 0.12,
+    "curlSpin": 0.6,
+    "curlDecay": 0.75,
+    "curlMaxBend_m": 2.5,
+    "dryAfter_s": 30,
+    "dryRamp_s": 30
   },
   "utility": {
-    "_doc": "Carrier utility in expected-goal units (ai/util.js). V = vBase + vProg·progress + vMax·near²·(0.5 + 0.5·angF), near = 1 − dGoal/valueRange_m, angF = mouth angle / mouthRef_rad. Shot = xG·shootMul − shotCost, xG = clamp(xgAt0 − d/xgFalloff_m)·angF·(xgBlockedW + (1 − xgBlockedW)·open). Pass = p·(V(target) + openBonus·free) − (1 − p)·Vopp(here)·lossMul − passCost·(1 − pressPassRelief·press), press = (passIfPressed_m − nearest opponent)/passIfPressed_m clamped 0..1, free = (nearest opp − 1)/freeRange_m. Dribble = keep·V(ahead) − (1 − keep)·max(Vopp(here), Vopp(ahead))·lossMul, keep = (keepBase + margin·keepPerS, clamped)·(1 − pressKeepLoss·press); current direction + dribbleStick·(1 − pressStickRelief·press), a > 126° turn − turnCost. Cross = crossBase + crossPerMate·mates in the box (≤ 4). Clear = clearValue (own third only).",
+    "_doc": "Carrier utility in expected-goal units (ai/util.js). V = vBase + vProg·progress + vMax·near²·(0.5 + 0.5·angF), near = 1 − dGoal/valueRange_m, angF = mouth angle / mouthRef_rad. Shot = xG·shootMul − shotCost, xG = clamp(xgAt0 − d/xgFalloff_m)·angF·(xgBlockedW + (1 − xgBlockedW)·open). Pass = p·(V(target) + openBonus·free) − (1 − p)·Vopp(here)·lossMul − passCost·(1 − pressPassRelief·press), press = (passIfPressed_m − nearest opponent)/passIfPressed_m clamped 0..1, free = (nearest opp − 1)/freeRange_m. Dribble = keep·V(ahead) − (1 − keep)·max(Vopp(here), Vopp(ahead))·lossMul, keep = (keepBase + margin·keepPerS, clamped)·(1 − pressKeepLoss·press); current direction + dribbleStick·(1 − pressStickRelief·press), a > 126° turn − turnCost. Cross = crossBase + crossPerMate·mates in the box (≤ 4). Clear = clearValue (own third only). Beyond xgLongFrom_m the xG base is also × (1 − (d − xgLongFrom_m)/xgLongFade_m) (B3-fix-game: long shots were over-rated).",
     "vBase": 0.02,
     "vProg": 0.05,
     "vMax": 0.45,
@@ -72,9 +79,12 @@
     "mouthRef_rad": 0.6,
     "xgAt0": 1.25,
     "xgFalloff_m": 23,
+    "xgLongFrom_m": 14,
+    "xgLongFade_m": 14,
     "xgBlockedW": 0.25,
     "shootMul": 1.022,
     "shotCost": 0.0,
+    "dryShotBonus": 0.1,
     "openBonus": 0.043,
     "freeRange_m": 6,
     "lossMul": 1.5,
@@ -109,7 +119,7 @@
     "supportSpeed_mps": 14
   },
   "keeper": {
-    "_doc": "CPU keeper (ai/keeper.js); positioning/dive physics live in gameplay.keeper. Hold hold_s then distribute: throw (chance throwChance) to the best lane-safe mate within throwMax_m whose score beats throwMinU, else punt toward the forwards ± puntSpread_deg/2. 1-v-1: an opposing carrier within narrowDist_m with a clear run → come out to narrowFrac of the distance (≤ narrowMax_m). Dives start once the ball's time to the keeper's line < (offset − bodyReach)/diveSpeed + diveSlack_s + (1 − level.keeperRead)·earlyDive_s. The reaction time gets ± reactJitter (fraction) drawn once per shot. Positioning arc centre: the post-angle bisector on the goal line, moved nearPostBias × clamp((|ball.x − CX| − halfWidth)/nearPostWide_m, 0, 1) of the way to 0.5 m inside the near post. A dribbled ball is rushed only within rushCarrier_m of the keeper (loose balls: gameplay.keeper.rushDist_m). An opposing shooter winding up within readWindupDist_m of the goal already runs the reaction clock at readWindup × real time (B2-fix-game).",
+    "_doc": "CPU keeper (ai/keeper.js); positioning/dive physics live in gameplay.keeper. Hold hold_s then distribute: throw (chance throwChance) to the best lane-safe mate within throwMax_m whose score beats throwMinU, else punt toward the forwards ± puntSpread_deg/2. 1-v-1: an opposing carrier within narrowDist_m with a clear run → come out to narrowFrac of the distance (≤ narrowMax_m). Dives start once the ball's time to the keeper's line < (offset − bodyReach)/diveSpeed + diveSlack_s + (1 − level.keeperRead)·earlyDive_s. The reaction time gets ± reactJitter (fraction) drawn once per shot. Positioning arc centre: the post-angle bisector on the goal line, moved nearPostBias × clamp((|ball.x − CX| − halfWidth)/nearPostWide_m, 0, 1) of the way to 0.5 m inside the near post. A dribbled ball is rushed only within rushCarrier_m of the keeper (loose balls: gameplay.keeper.rushDist_m). An opposing shooter winding up within readWindupDist_m of the goal already runs the reaction clock at readWindup × real time (B2-fix-game). The dive lead is capped at diveLeadMax_s (< gameplay.keeper.diveTime_s) and the time to the ball uses its mean speed over the path (drag / roll), so a long shot no longer finds the keeper already on the floor (B3-fix-game). More than recoverDist_m from his spot he moves at the outfield top speed. A dribbled ball is rushed only within rushCarrier_m (4, was 6; a carrier winding up within rushWindup_m: at 6 m every close shooter was smothered during his wind-up, so 8 m finishes scored less than 11 m ones). A dive goes to the predicted point (speed = distance / time to the ball, no sliding past it), shifted across the ball path by N(0, diveErr_m·(1 − ½·keeperRead)) drawn at the dive.",
     "hold_s": 1.2,
     "throwMax_m": 32,
     "throwMinU": 0.8,
@@ -119,16 +129,20 @@
     "narrowFrac": 0.35,
     "narrowMax_m": 8,
     "diveSlack_s": 0.05,
+    "diveLeadMax_s": 0.4,
+    "recoverDist_m": 1.5,
+    "diveErr_m": 1.4,
     "earlyDive_s": 0.6,
     "reactJitter": 0.5,
     "nearPostBias": 0.4,
     "nearPostWide_m": 8,
-    "rushCarrier_m": 6,
+    "rushCarrier_m": 4,
+    "rushWindup_m": 5,
     "readWindup": 0.5,
     "readWindupDist_m": 25
   },
   "setPieces": {
-    "_doc": "CPU set pieces (ai/setpiece.js). Throw-in: two nearest mates offer throwOfferIn_m into the pitch, ± throwOfferAlong_m; taker needs p ≥ throwMinP else throws long. shortCorner / shortGoalKick chances of a short option (if lane-safe). Free kick: shoot within freeKickShoot_m; attacking MF/FW move into the box when the kick is within freeKickBox_m of the goal line; defenders within wallHold_m of the ball (the wall) hold.",
+    "_doc": "CPU set pieces (ai/setpiece.js). Throw-in: two nearest mates offer throwOfferIn_m into the pitch, ± throwOfferAlong_m; taker needs p ≥ throwMinP else throws long. shortCorner / shortGoalKick chances of a short option (if lane-safe). Free kick: shoot within freeKickShoot_m; attacking MF/FW move into the box when the kick is within freeKickBox_m of the goal line; defenders within wallHold_m of the ball (the wall) hold. Direct free kicks (B3-fix-game) are struck at freeKickPower and curled round the wall (carrier.curlSpin, ai/util.js curlAimR).",
     "throwOfferIn_m": 9,
     "throwOfferAlong_m": 7,
     "throwMinP": 0.6,
@@ -136,6 +150,7 @@
     "shortGoalKick": 0.5,
     "goalKickSpread_deg": 40,
     "freeKickShoot_m": 28,
+    "freeKickPower": 0.85,
     "freeKickBox_m": 40,
     "wallHold_m": 10.5
   },

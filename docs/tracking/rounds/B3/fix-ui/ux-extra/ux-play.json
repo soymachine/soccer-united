@@ -1,0 +1,126 @@
+{
+ "when": "2026-12-07T06:35:29.634Z",
+ "runs": {
+  "extra": {
+   "errors": [],
+   "kickoff": [
+    {
+     "pressAtMs": 300,
+     "takenAfterMatchMs": 3710,
+     "simTicksInKickoff": 223,
+     "keyToKickTicks": 198,
+     "kickBy": "cpu",
+     "humanTeamKicksOff": true,
+     "pan": 1
+    },
+    {
+     "pressAtMs": 800,
+     "takenAfterMatchMs": 3751,
+     "simTicksInKickoff": 225,
+     "keyToKickTicks": 171,
+     "kickBy": "cpu",
+     "humanTeamKicksOff": true,
+     "pan": 1
+    },
+    {
+     "pressAtMs": 1500,
+     "takenAfterMatchMs": 1596,
+     "simTicksInKickoff": 96,
+     "keyToKickTicks": 0,
+     "kickBy": "cpu",
+     "humanTeamKicksOff": true,
+     "pan": 1
+    },
+    {
+     "pressAtMs": 2500,
+     "takenAfterMatchMs": 2602,
+     "simTicksInKickoff": 156,
+     "keyToKickTicks": 0,
+     "kickBy": "cpu",
+     "humanTeamKicksOff": true,
+     "pan": 1
+    }
+   ],
+   "replaySkip": {
+    "seq": [
+     {
+      "ph": "banner/goal",
+      "ms": 2
+     },
+     {
+      "ph": "rewind/goal",
+      "ms": 2003
+     },
+     {
+      "ph": "replay/goal",
+      "ms": 2519
+     },
+     {
+      "ph": "return/goal",
+      "ms": 3642
+     },
+     {
+      "ph": "live/goal",
+      "ms": 3771
+     },
+     {
+      "ph": "live/kickoff",
+      "ms": 4272
+     },
+     {
+      "ph": "live/play",
+      "ms": 5072
+     }
+    ],
+    "skipPressedAtMs": 3540,
+    "stats": {
+     "replays": 1,
+     "skipped": 1,
+     "pans": 3,
+     "sounds": {
+      "kick": 6,
+      "whistle": 4,
+      "bounce": 2,
+      "header": 1,
+      "net": 1
+     }
+    }
+   },
+   "goalToPlayWithFireMashing": [
+    {
+     "ph": "live/play",
+     "ms": 8
+    }
+   ],
+   "halfTimeAfterContinue": {
+    "cardShown": true,
+    "trace": [
+     {
+      "ph": "halftime/h1/live",
+      "ms": 0
+     },
+     {
+      "ph": "kickoff/h2/live",
+      "ms": 1946
+     },
+     {
+      "ph": "play/h2/live",
+      "ms": 2747
+     }
+    ]
+   },
+   "doubleConfirm": {
+    "shownBefore": [
+     "BRA",
+     "ARG"
+    ],
+    "matchTeams": null,
+    "figuresAfter": [
+     "BRA",
+     "GER"
+    ],
+    "flow": "menu:teams"
+   }
+  }
+ }
+}

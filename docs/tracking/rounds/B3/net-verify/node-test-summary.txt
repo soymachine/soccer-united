@@ -1,0 +1,385 @@
+ok 1 - laneMargin: open lane is positive, an opponent on the line makes it negative
+ok 2 - possession value and xG grow toward the attacked goal and the centre
+ok 3 - shape: the block follows the ball, the line is shared and never deeper than minLineDepth
+ok 4 - carrier: alone 10 m out in front of goal → shoots at the mouth
+ok 5 - carrier: with dribbling ruled out, passes to the mate with the open lane, not the cut one
+ok 6 - carrier: cornered in the own box with no options → clears or passes, never dribbles into the press
+ok 7 - keeper: stands on the arc toward the ball; dives at a corner shot only after the reaction time
+ok 8 - keeper: holds, then distributes (throw to a free mate or punt) after hold_s
+ok 9 - set pieces: every restart the AI takes resolves within 3 s; corner box players hold their spots
+ok 10 - difficulty: CPU teams use the selected level; the AI mates of a human use ai.matesLevel
+ok 11 - AI vs AI is deterministic: golden hash, and clone mid-way → same result
+ok 12 - AI cost: aiThink for 22 players averages well under the 0.3 ms budget
+ok 13 - aiThink makes no per-tick object allocations (heap delta over 20k calls, --expose-gc child)
+ok 14 - fun acceptance: 20 AI-vs-AI 5-minute matches meet SYNTHESIS §3.6
+ok 15 - difficulty: vs the scripted bot the CPU shoots and scores more from easy to hard (24 matches each)
+ok 16 - open: a straight run from the centre keeps the ball longest on easy, shortest on hard
+ok 17 - carrier: a pressed carrier deep in his own half can play a long ball to a free forward
+ok 18 - keeper: a better keeper dives faster (attribute-scaled dive speed)
+ok 19 - every clip in data/anim loads, validates and compiles (+ mirrors)
+ok 20 - sampling: integer keys reproduce the keyframes (FK = validate.mjs reference), loops wrap
+ok 21 - mirroring at load: dive_R = dive reflected x → −x (FK), events swapped
+ok 22 - IK: two-bone solve reaches a reachable target and keeps bone lengths
+ok 23 - foot slide ≤ 0.5 px per stance at a jog (8 facings, 0.6–2.3 m/s)
+ok 24 - kick contact lands within 1 px of the ball at the kick tick
+ok 25 - a short lead compresses the windup (backswing kept), a long one waits on key 0
+ok 26 - crossfades have no pops: ≤ 30° per frame from any locomotion speed into every clip and back
+ok 27 - acceleration lean ≤ 12°, scaled for N/S facings (head moves ≤ 0.25 px), look-at clamped ±60°
+ok 28 - keeper hands meet the ball at the catch key
+ok 29 - one-shots return to locomotion; celebration pick is deterministic and uses both clips
+ok 30 - animator update allocates nothing in steady state (loco + plant IK + look-at; --expose-gc child)
+ok 31 - rotFromFrame-compatible: sampled Euler feeds skeleton.fk exactly like the raw frame
+ok 32 - clip extensions: throw-in armReach exception lifts the hands over the head; the ball sits between them
+ok 33 - run-speed plant: a world-locked ankle during the first stance keys at 4.5 m/s
+ok 34 - loop: an exception in render stops the RAF loop and reaches onError
+ok 35 - context: a throwing create() on restore sets glc.failed, reports once, and keeps rebuilding the rest
+ok 36 - timer: off by default; pooled queries are reused, survive restore, and are deleted by dispose()
+ok 37 - gbuffer include: one FLAGS source, generated GLSL consts, resolves in a shader
+ok 38 - serve.mjs: traversal, encoded traversal, sibling prefix and dot-paths are refused
+ok 39 - anim scene (clip viewer)
+ok 40 - boots to a blank integer-scaled, letterboxed 320x256 frame
+ok 41 - characters in the browser (ref scene, chars scene, flicker)
+ok 42 - dmath / prng / hashState are bit-identical in Chromium and Node
+# compared 24240 float64 bit patterns + 64 prng words + 10 tape hashes; Chrome/158.0.8127.88 vs node v22.23.5
+ok 43 - online: create room → \#join=CODE link → team select → both sides play
+ok 44 - GPU hud pass: HUD over the ref fixture == hud_mock.png on HUD pixels, rest untouched; dim remap exact
+ok 45 - default page boots to the title; a full friendly match is playable by keyboard to full time
+ok 46 - sim tape hashes are identical in Chromium and Node; match scene plays to the end
+ok 47 - match scene ?net=loopback runs host + guest through the loopback link
+ok 48 - pitch scene reproduces the ref grass and lines; present, scroll, context loss, draw calls
+# 110 m: grass 74673/74673, lines 941/941, D arc 87/87, off-palette 0
+ok 49 - present is an exact integer upscale at x1..x6
+# 320x256: scale 1, 81920 device px, 0 mismatched
+# 700x560: scale 2, 392000 device px, 0 mismatched
+# 1000x800: scale 3, 800000 device px, 0 mismatched
+# 1300x1100: scale 4, 1430000 device px, 0 mismatched
+# 1700x1300: scale 5, 2210000 device px, 0 mismatched
+# 1920x1600: scale 6, 3072000 device px, 0 mismatched
+# replayed frames equal: 300/300, in-betweens 90, held ticks 432
+ok 50 - replay: every replayed whole-tick frame equals the original frame (pixels, HUD off)
+# sounds played: {"blip":1,"kick":6,"whistle":2,"bounce":11,"tackle":5}
+ok 51 - audio: starts only after a user gesture (autoplay policy), events → sounds, SOUND 0 silences, menu blips
+ok 52 - rooms: create → join → 60 s play → kill guest → rejoin, hashes consistent
+# create 20 ms, join 47 ms
+# after 60 s host {"status":"playing","rtt":0.9621902982478165,"frames":3755,"tick":3602,"hashes":{"checks":0,"mismatches":0,"sent":121},"hostStats":{"ticks":3602,"rises":41,"pausedTicks":0,"resyncs":0},"guestStats":null,"events":["status:connecting","status:lobby","peer:joined","ready:","status:playing","start:"]}
+# after 60 s guest {"status":"playing","rtt":0.7575836755787554,"frames":3752,"tick":3605,"snaps":3602,"keyframes":121,"hashes":{"checks":121,"mismatches":0},"hostStats":null,"guestStats":{"presses":41,"maxErr":0.007547159091130211,"snapsLate":0},"events":["status:playing","start:"]}
+# guest killed → host paused in 3145 ms; rejoin + 3-2-1 in 3089 ms
+# after rejoin host {"status":"playing","rtt":1.3832981319717046,"frames":4774,"tick":4203,"hashes":{"checks":0,"mismatches":0,"sent":143},"hostStats":{"ticks":4203,"rises":46,"pausedTicks":379,"resyncs":1},"guestStats":null,"events":["status:connecting","status:lobby","peer:joined","ready:","status:playing","start:","peer:lost","status:paused","peer:back","status:countdown","status:countdown","status:countdown","status:playing"]}
+# after rejoin guest {"status":"playing","rtt":0.9344141539876423,"frames":687,"tick":4206,"snaps":664,"keyframes":18,"hashes":{"checks":18,"mismatches":0},"hostStats":null,"guestStats":{"presses":8,"maxErr":0.8902422483440567,"snapsLate":0},"events":["status:countdown","start:","status:countdown","status:countdown","status:countdown","status:playing"]}
+ok 53 - pitch scroll: 1-px camera steps are rigid shifts (no shimmer)
+# seed 1 60 Hz: blips 0/0, max step 5 px
+# seed 1 144 Hz: blips 0/0, max step 2 px
+# seed 1 50 Hz: blips 0/0, max step 5 px
+# seed 2 60 Hz: blips 0/0, max step 9 px
+# seed 2 144 Hz: blips 0/0, max step 5 px
+# seed 2 50 Hz: blips 0/0, max step 11 px
+# seed 3 60 Hz: blips 0/0, max step 9 px
+# seed 3 144 Hz: blips 0/0, max step 4 px
+# seed 3 50 Hz: blips 0/0, max step 11 px
+# seed 4 60 Hz: blips 0/0, max step 4 px
+# seed 4 144 Hz: blips 0/0, max step 2 px
+# seed 4 50 Hz: blips 0/0, max step 5 px
+# seed 5 60 Hz: blips 0/0, max step 6 px
+# seed 5 144 Hz: blips 0/0, max step 3 px
+# seed 5 50 Hz: blips 0/0, max step 7 px
+ok 54 - camera clamp box is integer and inside the pitch + clampMargin_px
+ok 55 - 60 s of play at 60/144/50 Hz: camera never beyond the clamp, no 1-px ping-pong blips
+ok 56 - blip detector: catches A→A+1→A, ignores real reversals
+ok 57 - restart/kick-off pans: ease-in-out, inside the clamp, then back to following; focus holds a player
+ok 58 - shirt-vs-skin guard (skinClashDE): NED stepped, others untouched
+ok 59 - characterCaster: enc.S / enc.emit carries the projected limb capsules
+ok 60 - renderer: ramps defined inside a pass; CRO checks on the screen grid
+ok 61 - skeleton FK matches the validate.mjs reference FK (6 clips, every key)
+ok 62 - height classes change only the leg length
+ok 63 - toWorld: facing maps the character forward axis onto the world
+ok 64 - yaw quantization: 8 steps, round to nearest, wraps
+ok 65 - facing hysteresis: a slow turn switches step once, not back and forth
+ok 66 - kits: every teams.json kit gets ramps; the readability guard reaches dE ≥ 0.10 in ≤ 3 steps
+ok 67 - kit / keeper / skin / hair ramps are palette ramps (flat kits, 3-level skin)
+ok 68 - loop runs fixed 60 Hz steps with interpolation alpha
+ok 69 - loop clamps long frames (0.25 s) and honours pause/speed
+ok 70 - loop start uses the scheduler
+ok 71 - scene registry iterates in stable id order
+ok 72 - critic: roll distance/time match the closed form of a = −(k·v + c) within 1% (or 5 mm)
+ok 73 - critic: 120 Hz semi-implicit flight vs an independent RK4 reference (bias ≤ ~1 substep)
+ok 74 - critic: bounce law vz = −e·vz, vxy ×0.8, spin ×0.6; stop-bounce below 1.5 m/s
+ok 75 - critic: aftertouch window is exactly 18 ticks at 60 Hz; t = window is closed; w > 0 on the last tick
+ok 76 - critic: lift/dip thresholds are strict (s·d = ±0.3 does nothing), lift/dip/curl amounts match §3.3
+ok 77 - critic: curl direction — positive s·n curls toward the kick's left normal (dy, −dx), mirror-symmetric
+ok 78 - critic: ball resting exactly touching a post / inside the back net stays bit-still for 10 000 ticks, no contacts, no rng use
+ok 79 - critic: ball centre spawned exactly on a post axis is expelled sideways, not along the post
+ok 80 - critic: a ball balanced exactly on top of the crossbar falls off within 2 s
+ok 81 - critic: high-speed shots (25/32/45/60 m/s) at posts, bar, junctions and net corners: no NaN, no IN_NET escape
+# 2808 shots, 1157 IN_NET, min centre-to-frame-axis 0.17000 (limit 0.17), frame penetrations 0, net crossings 0, escapes 0, NaN 0
+ok 82 - critic: same sweep — zero frame penetration and zero net-panel crossings
+ok 83 - critic: repro — rising shot just under the bar must not leave the goal through the roof
+ok 84 - critic: post rebound keeps tangential speed and scales normal speed by e = 0.6 (|v| re-derived)
+ok 85 - critic: non-finite inputs (NaN/∞ kick velocity, NaN stick) do not poison the ball state
+ok 86 - critic: finite inputs never produce NaN (zero-length vectors, ball at rest, dt edge cases)
+ok 87 - critic: 10 000-tick ball run is bit-identical across runs and differs per seed
+# hash 4222200109 contacts 188
+ok 88 - critic: 10 000-tick run in a fresh process (cold JIT) gives the same hash as in this process
+ok 89 - critic: head-on movers at top speed — closest approach vs the 0.45 m body radius
+# closest centre distance 0.720 m (two 0.45 m bodies touch at 0.90 m)
+ok 90 - critic: physics step allocation stays under a regression ceiling (measured, bytes/tick)
+# ball tick 6.3 B (gcs 0); 22 movers + separation 1.1 B (gcs 0)
+ok 91 - critic: physics step allocates 0 bytes per tick (contract)
+# \# critic-b2-net: lint: 31 files, 0 hits, 3 lint-allow (src/game/camera.js:85, src/game/camera.js:90, src/game/camera.js:154)
+# \# critic-b2-net: FULL keyframe 2912..2932 B over 3000 random states
+# \# critic-b2-net: AI match 3600 ticks: exact 52261ac1 fb89c0ed 16e9be8c fdd36d18 5b7ad8a7 a81feec9; grid 1648316555; score 0,0; goals 0
+ok 92 - lint: no transcendental Math.*, Math.random, ** or wall clock in src/game (sim, AI) and src/net
+ok 93 - codec fuzz: 3000 random quantized states round-trip exactly (fields, bytes, meta); FULL is bit-exact
+ok 94 - codec boundaries: grid edges, clamping, negative zero, saturating timers, ±π facing
+ok 95 - INPUT packet fuzz: exact 25 B, every frame round-trips, negative ticks neutral, truncation safe
+ok 96 - FULL keyframe mid-match → a fresh sim on the decoded state continues bit-identically (1200 ticks)
+# \# critic-b2-net: RTT 250 seed 1: p50 0.002 p95 0.087 p99 0.628 max 3.59 m; presses 12/12 (forced 0); misses 33 late 44; rtt 309 lead+ 0; keyframes 126
+# \# critic-b2-net: RTT 250 seed 2: p50 0.002 p95 0.206 p99 0.646 max 1.46 m; presses 14/14 (forced 0); misses 76 late 92; rtt 310 lead+ 0; keyframes 129
+# \# critic-b2-net: RTT 250 seed 3: p50 0.002 p95 0.142 p99 1.224 max 2.56 m; presses 15/15 (forced 0); misses 48 late 61; rtt 311 lead+ 0; keyframes 124
+# \# critic-b2-net: RTT 500: p50 0.002 p95 0.661 p99 1.919 max 8.23 m; presses 9/9; misses 39; lead+ 0
+# \# critic-b2-net: outage: hold at 795, cut 800, back 980; paused 60 ticks; shots by the silent guest [{"type":"shot","power":0.20138888888888887,"ticksAfterLastRealInput":15}]; real input again 11 ticks after reconnect; lead 6.1 → 6.1 ticks (lead+ 0); jumps 1
+# \# critic-b2-net: 10 min: 36060 host ticks, score 1,0, phase play; keyframes checked 1260; presses 152/152; p95 0.195 max 4.25 m; grid hash 1613014914
+# \# critic-b2-net: sim+AI step: mean 0.0180 ms, p99 0.0614 ms, max 2.361 ms
+# \# critic-b2-net: sim+AI heap (warm): 98.2 B/tick median (min 91.5, max 132.7)
+# \# critic-b2-net: net frame: 4772 B/frame, mean 0.147 ms, p99 0.571 ms, max 4.14 ms
+ok 97 - Node vs Chromium: a full AI-vs-AI match gives bit-identical exact hashes over 3600 ticks
+ok 98 - loopback RTT 250 ms (125 ± 25 one-way), 10 % loss, 5 % dup, reorder bursts: no lost presses, p95 < 0.5 m, host = replay
+ok 99 - loopback one-way 250 ms (RTT 500), 10 % loss, reorder bursts: no lost presses, host = replay (error reported)
+ok 100 - guest disconnect mid-kick (3 s): host warns, pauses, resumes; no press lost; host = replay
+ok 101 - guest disconnect mid-kick: no full-power shot the guest never made (released at 0.2 s while silent)
+ok 102 - after a reconnect the guest lead returns to its pre-outage value (no permanent extra input delay)
+ok 103 - loopback: a reliable send at loss = 1 terminates (retransmits capped) and is still delivered in order
+ok 104 - 10-minute net match (36 000 ticks, RTT 250, 10 % loss): host = replay at every minute; every keyframe exact
+ok 105 - sim + AI step time (22 AI players): mean and p99 ≤ 0.3 ms
+not ok 106 - sim + AI: zero steady-state heap allocation per tick # TODO B3: 64–80 B/tick median on seeds 3/11 (was ~4.6 KB), more on seeds where a rare-event deopt leaves keeperThink/possession interpreted (see CHANGELOG B3/sim-alloc-balance)
+ok 107 - state.copyInto allocates nothing in steady state (as documented)
+ok 108 - net loop (host.tick + guest.frame, RTT 150): heap allocation per frame stays small
+ok 109 - full matches are bit-identical in Node and Chromium (4 matches, hash every 600 ticks)
+# 123 periodic hashes + 4 finals equal; ticks 19412/18417/19014/18343
+ok 110 - a match result does not depend on what ran before in the process
+ok 111 - snapshot resumed in a fresh sim context equals the continuous run
+ok 112 - one sim context stepping two matches interleaved does not leak state
+ok 113 - broker: registration, max clients, id rules, ID-TAKEN and same-token rebind
+ok 114 - broker: relay, EXPIRE for offline ids, protocol violations close the socket
+ok 115 - broker: frame size 64 KB → 1009, rate 50 msg/s → 1008, idle reaping, max id age
+ok 116 - broker: random garbage on raw TCP and on upgraded sockets never crashes the server
+ok 117 - broker DoS: a 420 KB burst of 1-byte continuation frames must not stall the event loop
+ok 118 - broker DoS: control frames (PING) are counted against the message rate
+ok 119 - broker DoS (B3-fix-net): per-address connection cap, slow readers, half-open sockets
+ok 120 - host fuzz: non-INPUT binary junk of any size never throws and never changes the authoritative state
+ok 121 - host fuzz: random INPUT-typed packets (any tick/n/bytes) never throw and keep the state finite
+ok 122 - host fuzz: JSON junk on the reliable channel ("null", numbers, arrays, wrong types)
+ok 123 - room: OFFERs with a wrong / missing protocol version are rejected before any WebRTC work
+ok 124 - room: join-link and code parsing edge cases
+ok 125 - E2E: join by \#join= link, 2-minute match: RTT, snapshot rate, prediction, hashes, presses, broker audit
+# join 38 ms; 120.2 s: host 60.00 ticks/s, guest 60.00 snaps/s (late 0), keyframes 246
+# rtt median 1 ms max 2; sync rtt 16 jitter 0; pred err p50 0.002 p95 0.004 max 0.046 m (n 6858); corrections 0; offset max 0.539 m
+# hashes {"checks":246,"mismatches":0}; presses guest 83 → host rises 83 (forced 0, late inputs 3, misses 0, synthReleases 0)
+# broker frames sent 26, types OFFER,CANDIDATE,HEARTBEAT, OFFER metadata keys v
+ok 126 - E2E: impaired network (10% loss on u, 80±40 ms one-way) and CDP throttling
+# lossy 30 s: snaps/s 27.3, host ticks/s 60.0, rtt 204 (sync 209, jitter 14), lead 9.8, pred err p50 0.002 p95 0.004 max 1.269 m (n 738), corrections 7
+# lossy hashes {"checks":75,"mismatches":0}; presses 21 → rises 20 (forced 0); dropped host 112/1405 guest 213/2225; status playing/playing; paused ticks 0
+# whole session: guest presses 29, host rises 29, forced 0
+ok 127 - E2E: malicious guest floods the host with malformed packets on u and r
+# junk packets sent 660 (send failures 0); host 120→437 status playing; guest hashes {"checks":16,"mismatches":0}; host events status:connecting,status:lobby,peer:joined,ready:,status:playing,start:
+# host 'ready' events: 1
+# page errors during the flood: 0 
+ok 128 - E2E: guest reloads the \#join link mid-match → rejoin with a new session; host tab killed → guest closes
+# reload → rejoin + countdown 3110 ms; guest playing hashes {"checks":10,"mismatches":0} events status:countdown,start:,status:countdown,status:countdown,status:countdown,status:playing
+# host tab killed → guest peer:lost,status:paused,status:closed,closed:host-left after 3224 ms
+ok 129 - E2E: JSON "null" / "{}"-less junk on r must not raise errors on the host page
+# 20 × "null" → 0 console errors on the host, host status playing
+ok 130 - E2E: OFFER spam from a third party cannot keep a real guest out of the lobby
+# guest join under OFFER spam: ok; spam sent 6, rejected 6; host lobby
+ok 131 - E2E: signalling broker dies mid-match → match keeps running, client reconnects when it is back
+# broker down 6 s: guest playing ticks +363 hashes {"checks":13,"mismatches":0} events status:playing,start:,error:broker-reconnecting; host playing; after restart registered ids sutd1-76RHK-h,sutd1-g-si4a6vm62i
+# page console errors while the broker was down: 4 console: WebSocket connection to 'ws://127.0.0.1:34961/peerjs?key=peerjs&id=sutd1-76RHK-h&token=vjylddbpuuba&version=1.5.5' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED
+ok 132 - E2E: two rooms at once on one broker stay independent
+# room A VK5GV: host tick 1199 guest 1202 {"checks":41,"mismatches":0}; room B 3MAA9: host 1199 guest 1202 {"checks":43,"mismatches":0}
+ok 133 - E2E: invalid, missing and expired codes; rejoin after the window; room-full in the lobby
+# missing code → room-not-found in 15 ms
+ok 134 - E2E live: two pages through wss://0.peerjs.com (random ids only)
+# cloud: create 722 ms, join 877 ms; 15 s: guest playing snaps 899 hashes {"checks":31,"mismatches":0} rtt 1; host rises 10 / guest presses 10
+ok 135 - computeVectors is reproducible within one process
+ok 136 - prng golden sequence (mulberry32)
+ok 137 - dmath golden bit-pattern hashes
+ok 138 - pseudo-sim tape golden hashes
+ok 139 - createMatch is a pure function of its setup
+ok 140 - sin/cos accuracy over ±1000 rad and near multiples of π/2
+ok 141 - sincos matches sin and cos bit-for-bit
+ok 142 - tan, atan, asin, acos accuracy
+ok 143 - atan2 accuracy and IEEE special cases
+ok 144 - exp, log, pow, cbrt accuracy (relative)
+ok 145 - sqrt is the correctly rounded Math.sqrt; hypot
+ok 146 - angle helpers
+ok 147 - guard: tap pass / hold shot fire on the release tick (0 ticks release→kick)
+ok 148 - guard: every restart resolves within 5 s with an idle human and with no humans
+ok 149 - fixed: a human penalty into the corner is not a sure goal (was 40/40; B2-fix-game: keeper 0 consumed the dive guess)
+ok 150 - fixed: 1-v-1 from 11 m, far-corner aim, scores sometimes but not always (x 28, was 0/10)
+ok 151 - fixed: the same near-post shot from 8 m wide is not a sure goal (x 22, was 10/10)
+ok 152 - fixed: a side slide that reaches the ball is mostly fair (foul rate ≤ 40 %, was 34/40 = 85 %)
+ok 153 - embedded font5x7.js is up to date with docs/design/font5x7.txt
+ok 154 - every glyph is 5x7 and every glyph hud.md names exists
+ok 155 - text width formula and centring (hud.md §0)
+ok 156 - shadow never overwrites ink of the same string (k = 1 and big text)
+ok 157 - edge arrows and markers have the hud.md shapes
+ok 158 - HUD over the ref frame reproduces ref/locked/hud_mock.png exactly
+ok 159 - arrow bounding box stays inside x 2..317, y 18..253 on every edge
+ok 160 - marker blink: 4/4 for 24 ticks after a switch, then steady; banner and stats from events
+ok 161 - HOLE and fillRect clip to the layer
+ok 162 - stats: ON TARGET never exceeds SHOTS (header / penalty / free-kick goals, saves, rebounds; B3-fix-ui)
+ok 163 - touch: landscape 844x390 puts every control in the side bars (never over the frame)
+ok 164 - touch: portrait 390x844 puts the controls below the frame; short screens ask to turn
+ok 165 - touch: the stick reports 16 distinct directions, a dead zone and jog/run magnitudes
+ok 166 - room codes: alphabet without O/I/0/1, other symbols ignored, links fill all five
+ok 167 - options persist and ignore unknown values
+ok 168 - computeLayout honours the PIXEL SCALE cap
+ok 169 - stripComments removes comments and strings
+ok 170 - no banned Math calls or ** in deterministic code
+ok 171 - resolveKits: clashing home shirts → an away kit with a larger OKLab distance
+not ok 172 - match view: 22 figures, act → clip mapping, kicks drawn at their contact key
+ok 173 - match view: human windup holds the shot clip and releases it on the kick
+ok 174 - match view: teleports reset the animator; sent-off players are skipped
+ok 175 - match view: per-frame update cost (22 animators, Node) < 1 ms mean
+ok 176 - motion-metrics runs
+ok 177 - guard: jog plant IK holds the ground point (world ≤ 0.5 px) and E/W drawn ≤ 0.5 px
+ok 178 - guard: kick boot meets the ball in 3-D (≤ 1 px) in all 8 facings
+ok 179 - guard: lean moves the head ≤ 0.4 px in any facing (no N/S silhouette break)
+ok 180 - fixed (B3/sprite-refit, rig.figureDepthPivot_m): jog drawn foot slide ≤ 0.5 px in all facings (was 1.0 px N/S)
+ok 181 - fixed (B2-fix-anim, D-FA2): run ≤ 2 px and sprint ≤ 2.5 px drawn skate per stance (was 4.3–7.2 px)
+ok 182 - fixed (B2-fix-anim, D-FA1): throw-in hands clear the head top by ≥ 1 rp (was −1.8 rp)
+ok 183 - fixed (B2-fix-anim): dive leaves the ground (pelvis ≥ 0.3 m above rest; was +0.08 m)
+ok 184 - fixed (B2-fix-anim): dive end → locomotion moves no tracked point > 4 px per anim frame (was 7.9 px)
+ok 185 - fixed (B2-fix-anim): throw-in entry ≤ 4 px and shot end ≤ 2 px per anim frame (were 6.1 / 3.6 px)
+ok 186 - live PeerJS cloud: OPEN, OFFER→EXPIRE for a missing room, full join
+# createRoom (OPEN) 591 ms, code 672V9
+# joinRoom via cloud 655 ms
+ok 187 - codec sizes: SNAPSHOT 215 B, INPUT 25 B, PING 9 B, PONG 17 B
+ok 188 - snapshot round trip is exact on the quantized grid (and idempotent)
+ok 189 - snapshot carries half and attack direction (STATUS carry-over) and every phase
+ok 190 - INPUT packet: 8× redundancy, round trip of the 2-byte frames
+ok 191 - PING/PONG round trip
+ok 192 - FULL keyframe is exact (form/ctl/aux included, D-S6-2) and < 16 KB
+ok 193 - loopback: deterministic, latency within ±jitter, loss rate, reliable ordered
+ok 194 - host: a missing input repeats held buttons; a late press is applied next tick, never twice
+ok 195 - host: fire held through missReleaseTicks missing inputs is released once; the old hold is no new press (B2-fix-net)
+ok 196 - guest: lead+ / lead- move leadExtra within [0, leadExtraMax] (B2-fix-net)
+ok 197 - host sends a 215 B snapshot every tick, keyframes and events on the reliable channel
+ok 198 - loopback 150 ms RTT ±15 ms, 5 % loss: p95 prediction error < 0.3 m, 0 lost presses, dribble ≤ 1.5 m
+# pred err p50 0.002 p95 0.028 p99 0.185 m (n 3125); presses 32/32 forced 0 misses 23; dribble frames 467 max 1.06 m; rtt 171 ms lead 7.8 t; guest 0.10 ms/frame
+ok 199 - loopback 300 ms RTT ±15 ms, 5 % loss (one-way 150 ms): same acceptance
+# pred err p50 0.002 p95 0.132 p99 0.581 m (n 1449); presses 13/13 forced 0 misses 21; dribble frames 192 max 1.05 m; rtt 324 ms lead 12.8 t; guest 0.17 ms/frame
+ok 200 - a loopback match is a deterministic function of the seeds
+ok 201 - B2 perf critic: 22 animated figures + ball + goals + shadows
+ok 202 - ground roll table within ±5% (distance and stop time)
+# 6:7.31m/3.06s 10:14.87m/4.02s 14:23.11m/4.72s 18:31.72m/5.26s 22:40.58m/5.70s 26:49.60m/6.08s 32:63.36m/6.56s
+ok 203 - flight table within ±5% (carry, flight time, apex)
+ok 204 - aftertouch: a full shot with full side input bends 5 ± 1 m over 25 m
+# full side bend 5.17 m, mirrored -5.17 m, none 0.000 m, window ticks 18
+ok 205 - aftertouch: earlier input is stronger; option multipliers scale the bend
+# bend low 2.98 / normal 5.17 / high 6.61 / penalty 2.48 m; spin early 0.700 late 0.250
+ok 206 - aftertouch: pull back lifts (higher, slower), push forward dips (lower, faster)
+# apex base 1.04 lift 4.47 dip 0.35 m
+ok 207 - no tunnelling through posts or crossbar at 32 m/s (sweep of 1 800 shots)
+# 1808 shots, 1045 frame contacts, min centre–axis clearance 0.17000 m (R = 0.170)
+ok 208 - a dead-centre post hit rebounds (e 0.6 ± 5°) and a bar hit deflects
+ok 209 - side, back and roof netting stop balls from outside (no entry at 32 m/s)
+# 23 outside shots, 25 net contacts, 0 ticks inside the goal volume
+ok 210 - shots into the goal stay in the net (500 random shots incl. 32 m/s, lobs, curl)
+# 417/500 went in; 0 escaped the net; 0 illegal entries
+ok 211 - fuzz: 3 000 random fast shots around the goal never penetrate the frame or enter through the netting
+# 7523 contacts, min frame clearance 0.17000 (R 0.170), 0 illegal entries
+ok 212 - IN_NET/HELD flag bits match state.BALL_FLAGS; held balls are frozen; IN_NET clears when the ball is moved out
+ok 213 - ball deflects off a player body (e 0.3), passes ignored players
+# after deflection ball v = (0.35, -3.47), at y 47.78
+ok 214 - mover: 0 → top speed in 0.30 s, stop in 0.20 s, turn rate, reverse penalty
+# accel 0.317 s, stop 0.217 s, 90° turn 6 ticks, reverse speed 5.57 m/s
+ok 215 - separation: overlapping movers spread, never closer than one radius
+ok 216 - determinism: scenario tape is repeatable and matches the golden hash
+# final 2398105908, 20 tape hashes, 22 contacts
+ok 217 - determinism: physics tape is bit-identical in Chromium and Node
+# 20 tape hashes identical (final 2398105908)
+ok 218 - budget: ball tick + 22 movers + separation ≤ 0.3 ms per tick
+# 16.2 µs per tick
+ok 219 - projection constants (§2.2)
+ok 220 - metric constants round onto the locked world-px table
+ok 221 - ends and attack direction switch at half-time
+ok 222 - area tests
+ok 223 - png: encode/decode round-trip and the palette ref decodes to the 11 colours
+ok 224 - refscene.json: 11 figures + ball, consistent screen/world positions and base-palette kits
+ok 225 - score.py: ref vs itself = 100% everywhere, and the output is byte-stable
+ok 226 - score.py: a perturbed copy moves exactly the affected metrics
+ok 227 - projection matrix maps world metres onto target pixels (oblique, integer camera)
+ok 228 - shadowGround follows the locked sun (+0.55·z, +0.21·z)
+ok 229 - palette: base 11 + standard ramps; q12 grid and cap enforced
+ok 230 - TILE64 is the exact ref grass tile (analysis.json)
+ok 231 - stepped ellipse (rx 63.5, ry 50) reproduces the ref D-arc runs exactly
+ok 232 - replay buffer: buffered states == live states; re-sim from the buffer reproduces them (to a real goal)
+ok 233 - view track: recorded figures / ball / camera play back exactly; in-betweens lerp roots
+ok 234 - director: goal → banner on the scorer → rewind → replay (8 s, last 2 s at 0.5×) → return → kick-off pan
+ok 235 - director: fire skips the replay; online never holds the sim (no replay)
+ok 236 - S8a packet sizes are unchanged (215 / 25 B)
+ok 237 - room codes: alphabet, normalisation, links, broker ids
+ok 238 - broker URLs and query overrides
+ok 239 - WebSocket framing: encode / masked parse / split chunks / limits
+ok 240 - broker: OPEN, relay with src, EXPIRE, ID-TAKEN, reconnect with the same token
+ok 241 - broker: invalid messages close the sender (like the cloud), idle sockets are reaped
+ok 242 - broker: oversize frame closes with 1009; client reconnects with the same id after a drop
+ok 243 - connectBroker falls through an unreachable broker to the next one
+ok 244 - sun: §2.5 offsets, normalisation, night-mode hook
+ok 245 - goal frame toon levels from N·L (−x faces lit, +x shaded, bar top lit, underside shaded)
+ok 246 - goal CPU twin reproduces ref goal rows 218–255 (block ≥ 95%, frame+net rows 218–248 100%)
+ok 247 - net shadow carries the 2×2 mesh pattern (ref rows 249–253, mid goal)
+ok 248 - top goal: frame in front of the net, net above the crossbar (references.md §I2)
+ok 249 - corner flag: 11-px pole (lit/shaded columns) + 4×3 pennant
+ok 250 - ball: identity rotation gives the ref 4×4 pattern exactly; rotation rolls it
+ok 251 - ball shadow: airborne offset 0.55·z·SX px right, 0.21·z·SY px down; hidden at z = 0
+ok 252 - view/ball.js: rolling integrates the rotation (angle = distance / rollRadius)
+ok 253 - GPU: ref scene goal block ≥ 90% exact, GPU == CPU twin on goal pixels, ball 4×4 exact
+ok 254 - GPU: airborne ball shadow separates by round(0.55·z·SX) px; top goal + flags draw
+ok 255 - cold first match after warmUpSim: ≤ 1 KB/tick median, ≤ 25 MB per match
+# warm-up 1872 ms; first match median 308 B/tick, p90 845, max 1434, 7.1 MB/match (31 windows)
+ok 256 - golden hash: 600 ticks of the scripted tape (two humans)
+ok 257 - reproducible: same tape → same hash; clone mid-way and continue → same hash
+ok 258 - step(state, inputs, T) matches a createSim context
+ok 259 - tap fire = ground pass to a team-mate in the cone; control follows the receiver
+ok 260 - hold fire = shot; power grows with hold time; holdMax auto-releases at power 1
+ok 261 - aftertouch: the stick after a shot bends it (left vs right)
+ok 262 - dribbling keeps the ball at the feet while running
+ok 263 - slide into an opponent from behind: foul → free kick, in the own box → penalty
+ok 264 - out of play → throw-in / goal kick / corner for the right team
+ok 265 - goal → score, freeze, kick-off by the conceding team
+ok 266 - halftime swaps ends; the other team kicks off the second half
+ok 267 - full AI matches end; every set piece resolves in time; nobody stalls
+ok 268 - a human who never touches the controls still gets through a match (auto-take)
+ok 269 - human-vs-CPU smoke: the scripted human scores and concedes over six full matches (normal)
+ok 270 - no NaN and bounded entities after the smoke tape
+ok 271 - figurePivotPx: off at zRange 0, mean of planted feet, lower foot dominates
+ok 272 - tuning: depth pivot and row-budget shape knobs are set
+ok 273 - row budget in the browser (chars scene facings, head shape, boots)
+ok 274 - createMatch returns exactly the §4.3 shape
+ok 275 - kick-off layout: own halves, 9.15 m rule, taker at the ball
+ok 276 - createMatch takes numbers, roles and attributes from teams.json
+ok 277 - clone is deep and independent; copyInto reuses objects
+ok 278 - quantize is idempotent and lands on the codec grid
+ok 279 - hashState: pure, order-sensitive, detects small changes
+ok 280 - InputFrame codec: 2 bytes, round-trip, vector helpers
+ok 281 - makeEvent shape
+ok 282 - copyInto (B2-fix-game): a played match copies exactly, restart null ↔ object reuses one object
+ok 283 - every formation: 11 slots, slot 0 GK, inside the pitch; listed in ai.json
+ok 284 - kick-off slots stay in the own half and outside the centre circle
+ok 285 - slot frame mirrors between the ends
+ok 286 - kits: a clash gives the away team its away kit
+ok 287 - createMatch with a 5-3-2 vs 4-3-3 setup plays its kick-off
+ok 288 - camera stays inside its limits, snaps to integers, follows the ball
+ok 289 - all tuning files load and every number is finite
+ok 290 - spot-check SYNTHESIS §2–§3 values
+ok 291 - options resolve difficulty, pitch type and aftertouch
+ok 292 - deepMerge / get / set
+# tests 304
+# suites 0
+# pass 301
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 2
+# duration_ms 324177.475913

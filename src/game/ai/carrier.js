@@ -28,7 +28,7 @@ import { CX, CY, WIDTH, LENGTH } from '../pitch.js';
 import { PI, TAU } from '../../engine/math/dmath.js';
 import { REQ, atan2, abs, clamp, sqrt, DEG, attackSign, attackAngle, attackGoalY, ownGoalY,
   openGoalR, isScripted, atan2R, sincosAt } from '../common.js';
-import { request, aimNoise, gauss, levelOf, posValueR, shotXGR, nearestOppR, gaussR } from './util.js';
+import { request, aimNoise, gauss, levelOf, posValueR, shotXGR, nearestOppR, gaussR, curlAimR } from './util.js';
 import { laneMarginR, leadTargetR } from './lanes.js';
 
 const _o = new Float64Array(4);
@@ -56,7 +56,8 @@ export function carrier(ctx, state, i) {
 //   R[0..4]  ball / candidate point (x, y) → helper result at [2] (+[3], [4])
 //   R[5..9]  laneMarginR arguments (x0, y0, x1, y1, vAvg)
 //   R[10]    gaussR draw      R[11..12] sincosAt (sin, cos)
-const R = new Float64Array(16);
+//   R[13]    shot urgency f   R[14..15] shot aim / spin   R[16..20] curlAimR (B3-fix-game)
+const R = new Float64Array(24);
 
 function decide(ctx, state, i) {
   const A = ctx.T.ai, Cr = A.carrier, U = A.utility, L = A.lanes;
@@ -83,8 +84,12 @@ function decide(ctx, state, i) {
     const open = R[4];
     R[0] = bx; R[1] = by; R[3] = open; shotXGR(ctx, team, half, R, 0);
     gaussR(state, R, 10);
-    const u = R[2] * U.shootMul - U.shotCost + R[10] * noise;
-    if (open >= Cr.shootOpenCone || dGoal < Cr.alwaysShoot_m) { bestU = u; bestK = 1; }
+    // shot urgency (B3-fix-game): after dryAfter_s of open play without a shot the team grows
+    // keener (+dryShotBonus·f on the utility, open-cone threshold × (1 − ½f), f ramping 0 → 1
+    // over dryRamp_s), so a pinned side still gets its efforts in (critic: spells > 90 s, 0-shot teams)
+    dryR(state, team, Cr, R, 13);
+    const u = R[2] * U.shootMul - U.shotCost + R[13] * U.dryShotBonus + R[10] * noise;
+    if (open >= Cr.shootOpenCone * (1 - 0.5 * R[13]) || dGoal < Cr.alwaysShoot_m) { bestU = u; bestK = 1; }
   }
 
   // ---- pass ----
@@ -185,7 +190,13 @@ function decide(ctx, state, i) {
   switch (bestK) {
     case 1: {
       const pw = clamp(Cr.shotPowerBase + dGoal * Cr.shotPowerPerM + 0.2 * rand(state), 0.5, 1);
-      request(ctx, i, REQ.SHOT, atan2(gy - b.y, shotX - b.x) + aimNoise(ctx, state, Cr.shotNoiseBase + Cr.shotNoisePerPow * pw, team), pw, -1);
+      R[14] = atan2(gy - b.y, shotX - b.x); R[15] = 0;
+      // curled shot (B3-fix-game): from curlMin_m out, curlChance·shooting/5 of shots are aimed
+      // outside the target and bent back in with curlSpin (the CPU's aftertouch); its own
+      // function so the rare branch does not deopt decide (alloc gate)
+      if (dGoal > Cr.curlMin_m && rand(state) < Cr.curlChance * p.attr.shooting * 0.2) curlShot(ctx, p, gy, shotX, pw);
+      request(ctx, i, REQ.SHOT, R[14] + aimNoise(ctx, state, Cr.shotNoiseBase + Cr.shotNoisePerPow * pw, team), pw, -1);
+      ctx.reqErr[i] = R[15];                                  // SHOT requests: CPU spin (actions.executeRequests)
       return;
     }
     case 2:
@@ -207,3 +218,18 @@ function decide(ctx, state, i) {
   }
 }
 
+
+/** R[o] = shot urgency f ∈ [0, 1] after ai.carrier.dryAfter_s without a shot (B3-fix-game). */
+function dryR(state, team, Cr, R, o) {
+  const dry = team === 0 ? state.aux.dry0 : state.aux.dry1, f = (dry - Cr.dryAfter_s) / Cr.dryRamp_s;
+  R[o] = f < 0 ? 0 : f > 1 ? 1 : f;
+}
+
+/** Curled CPU shot at (shotX, gy): writes the aim to R[14], the spin to R[15] (ai/util.js curlAimR). */
+function curlShot(ctx, p, gy, shotX, pw) {
+  const S = ctx.T.gameplay.kicks.shot;
+  R[16] = p.x; R[17] = p.y; R[18] = gy; R[19] = shotX;
+  R[20] = (S.vxy_mps[0] + (S.vxy_mps[1] - S.vxy_mps[0]) * pw) * (S.attrBase + S.attrPerPoint * p.attr.shooting);
+  curlAimR(ctx, ctx.T.ai.carrier.curlSpin, R, 16);
+  R[14] = R[16]; R[15] = R[17];
+}

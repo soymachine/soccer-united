@@ -310,8 +310,11 @@ export function createAnimator({ lib, T, rig = null, blend = null, tuning = null
   function update(dtArg, inp = {}) {
     // dt may come in inp.dt (update(undefined, inp)): a computed double passed as an
     // argument to a non-inlined call is boxed (12–16 B), a Double field load is not
-    // (D-ORC-5); a local const, not the reassigned parameter
-    const dt = dtArg !== undefined ? dtArg : inp.dt > 0 ? inp.dt : 0;
+    // (D-ORC-5); a local const, not the reassigned parameter. The unary + on both
+    // arms matters: a phi of the tagged parameter and the Double field load made
+    // TurboFan box inp.dt into a fresh HeapNumber every update (12 B × 22 animators
+    // = 247 B/frame, B3/motion-perf-critic; B3-fix-render).
+    const dt = dtArg !== undefined ? +dtArg : inp.dt > 0 ? +inp.dt : 0;
     const speed = Math.max(0, inp.speed || 0);
     const face = inp.face ?? S.lastFace;
     FR[0] = face; FR[3] = Math.cos(face); FR[4] = Math.sin(face);
@@ -521,7 +524,7 @@ export function createAnimator({ lib, T, rig = null, blend = null, tuning = null
   /** Ball centre in the char frame (rp) into W[2..4]. */
   function ballChar(ball) {
     W[2] = ball.x - FR[1]; W[3] = ball.y - FR[2]; w2c(W, 2);
-    W[4] = ((ball.z || 0) + C.ballRadius_m) / RP;
+    W[4] = ((+ball.z || 0) + C.ballRadius_m) / RP;   // unary +: a number-typed phi (no boxed ball.z)
   }
 
   /** Kick-foot IK: the boot point (ankle→toe at contactAlong) ends bootR + ballR from the ball centre. */
@@ -532,7 +535,7 @@ export function createAnimator({ lib, T, rig = null, blend = null, tuning = null
     const bx = P[an * 3] + (P[toe * 3] - P[an * 3]) * u, by = P[an * 3 + 1] + (P[toe * 3 + 1] - P[an * 3 + 1]) * u,
       bz = P[an * 3 + 2] + (P[toe * 3 + 2] - P[an * 3 + 2]) * u;
     let dx = W[2] - bx, dy = W[3] - by, dz = W[4] - bz;
-    const n = len3(dx, dy, dz) || 1; dx /= n; dy /= n; dz /= n;
+    const n = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1; dx /= n; dy /= n; dz /= n;   // len3 inlined: a double returned from a non-inlined call is boxed
     const gap = C.ballRadius_m / RP + C.bootRadius_rp;
     // target for the boot point, then for the ankle (same foot offset)
     const tx = W[2] - dx * gap - (bx - P[an * 3]), ty = W[3] - dy * gap - (by - P[an * 3 + 1]), tz = W[4] - dz * gap - (bz - P[an * 3 + 2]);
@@ -546,7 +549,7 @@ export function createAnimator({ lib, T, rig = null, blend = null, tuning = null
     ballChar(ball);
     const mx = (P[J.shL * 3] + P[J.shR * 3]) / 2, my = (P[J.shL * 3 + 1] + P[J.shR * 3 + 1]) / 2, mz = (P[J.shL * 3 + 2] + P[J.shR * 3 + 2]) / 2;
     let dx = W[2] - mx, dy = W[3] - my, dz = W[4] - mz;
-    const n = len3(dx, dy, dz) || 1; dx /= n; dy /= n; dz /= n;
+    const n = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1; dx /= n; dy /= n; dz /= n;   // len3 inlined: a double returned from a non-inlined call is boxed
     let ox = 1 - dx * dx, oy = -dx * dy, oz = -dx * dz;          // char x minus its part along the reach
     let on = len3(ox, oy, oz);
     if (on < 0.3) { ox = -dz * dx; oy = -dz * dy; oz = 1 - dz * dz; on = len3(ox, oy, oz) || 1; }

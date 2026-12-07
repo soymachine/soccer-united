@@ -19,7 +19,7 @@ function newMatch(o = {}) {
 // ---------------------------------------------------------------------------
 // Determinism
 // ---------------------------------------------------------------------------
-const GOLDEN_HASH_600 = 1174017488; // recorded with tools: node --test tests/sim.test.mjs (re-record on any intended sim change; B3/sim-alloc-balance D-B3-SAB-3, was 1149432041)
+const GOLDEN_HASH_600 = 3690202342; // recorded with tools: node --test tests/sim.test.mjs (re-record on any intended sim change; B3-fix-game, was 1174017488)
 
 function runTape(n, st = newMatch({ seed: 42, humans: [{ team: 0 }, { team: 1 }] }), sim = createSim(T), from = 0) {
   const a = createInput(), b = createInput(), inputs = [a, b];
@@ -246,13 +246,15 @@ test('a human who never touches the controls still gets through a match (auto-ta
 // ---------------------------------------------------------------------------
 // Human vs CPU smoke (scripted bot through InputFrames only)
 // ---------------------------------------------------------------------------
-test('human-vs-CPU smoke: the scripted human scores and concedes over three full matches (normal)', () => {
+test('human-vs-CPU smoke: the scripted human scores and concedes over six full matches (normal)', () => {
   // B2-fix-game: was one easy match (seed 1); with difficulty-scaled CPU challenges the easy CPU
   // rarely scores against the bot, so the smoke runs three normal matches and sums the goals
   const D = loadData();
   const goals = [0, 0];
   let ticks = 0, ms = 0;
-  for (const [seed, home, away] of [[1, 'BRA', 'SCO'], [2, 'ENG', 'FRA'], [3, 'SCO', 'BRA']]) {
+  // six matches (B3-fix-game: the keeper no longer over-dives, and the bot's straight shots
+  // from 20–25 m through the CPU defence score ~0.15 per match; three often gave 0)
+  for (const [seed, home, away] of [[1, 'BRA', 'SCO'], [2, 'ENG', 'FRA'], [3, 'SCO', 'BRA'], [4, 'FRA', 'ENG'], [5, 'ITA', 'MEX'], [6, 'MEX', 'ITA']]) {
     const st = createMatch(matchSetup(D.teams, { seed, home, away, humans: [{ team: 0 }, null] }));
     const sim = createSim(D.T), bot = makeBot(0), inp = [null, null];
     const t0 = performance.now();

@@ -131,10 +131,11 @@ export function makeCtl() { return stabilizeShape({ fireT: -1, prevFire: false, 
  *  shot       1 while the last kick was a shot that has not yet been saved/scored/missed
  *  shots0/1 onTgt0/1 saves0/1 fouls0/1   match statistics (HUD, acceptance)
  *  stillT     s the ball has not moved in play (stuck watchdog)
+ *  dry0/1     s of open play since the team's last shot (CPU shot urgency, B3-fix-game)
  */
 export const AUX_KEYS = Object.freeze(['started', 'ref', 'halfLen', 'firstKick', 'kickId', 'kickT', 'noOwnId', 'noOwnT',
   'passTo', 'noDirect', 'takeT', 'holdT', 'react0', 'react1', 'penDive', 'slideBall', 'slideBody', 'actHit', 'shot',
-  'shots0', 'shots1', 'onTgt0', 'onTgt1', 'saves0', 'saves1', 'fouls0', 'fouls1', 'stillT']);
+  'shots0', 'shots1', 'onTgt0', 'onTgt1', 'saves0', 'saves1', 'fouls0', 'fouls1', 'stillT', 'dry0', 'dry1']);
 export function makeAux(setup = {}, rngState = 0) {
   // One object literal in AUX_KEYS order (B3/sim-alloc-balance): 28 properties added by
   // keyed stores (a[k] = 0) sent the object to dictionary mode, where every double
@@ -143,7 +144,7 @@ export function makeAux(setup = {}, rngState = 0) {
     started: 0, ref: rngState % 3, halfLen: setup.halfLength_s ?? 0, firstKick: setup.kickoffTeam ?? 0,
     kickId: -1, kickT: 0, noOwnId: -1, noOwnT: 0, passTo: -1, noDirect: 0, takeT: 0, holdT: 0,
     react0: 0, react1: 0, penDive: 9, slideBall: 0, slideBody: 0, actHit: 0, shot: 0,
-    shots0: 0, shots1: 0, onTgt0: 0, onTgt1: 0, saves0: 0, saves1: 0, fouls0: 0, fouls1: 0, stillT: 0,
+    shots0: 0, shots1: 0, onTgt0: 0, onTgt1: 0, saves0: 0, saves1: 0, fouls0: 0, fouls1: 0, stillT: 0, dry0: 0, dry1: 0,
   });
 }
 const DEFAULT_ATTR = Object.freeze({ speed: 5, shooting: 5, passing: 5, tackling: 5, keeping: 5 });
@@ -363,6 +364,7 @@ function copyMatch(d, s) {
   y.react0 = x.react0; y.react1 = x.react1; y.penDive = x.penDive; y.slideBall = x.slideBall; y.slideBody = x.slideBody;
   y.actHit = x.actHit; y.shot = x.shot; y.shots0 = x.shots0; y.shots1 = x.shots1; y.onTgt0 = x.onTgt0; y.onTgt1 = x.onTgt1;
   y.saves0 = x.saves0; y.saves1 = x.saves1; y.fouls0 = x.fouls0; y.fouls1 = x.fouls1; y.stillT = x.stillT;
+  y.dry0 = x.dry0; y.dry1 = x.dry1;
   return d;
 }
 

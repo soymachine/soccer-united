@@ -151,3 +151,27 @@ test('HOLE and fillRect clip to the layer', () => {
   assert.equal(L.px[0], HOLE); assert.equal(L.px[3 * 320 + 3], HOLE); assert.equal(L.px[4 * 320 + 4], 0);
   L.clear(); assert.equal(L.px[0], 0); assert.equal(L.used, false);
 });
+
+test('stats: ON TARGET never exceeds SHOTS (header / penalty / free-kick goals, saves, rebounds; B3-fix-ui)', () => {
+  const pal = createPalette(render.palette);
+  const hud = createHud({ T: { gameplay, render }, setup: { teams: [teams.teams[0], teams.teams[1]], kits: ['home', 'home'] }, palette: pal });
+  let tick = 0;
+  const st = () => ({
+    tick: tick++, phase: 'play', phaseT: 5, clock: 30, half: 1, score: [0, 0], aux: { halfLen: 150 },
+    ball: { owner: -1, x: 34, y: 55, z: 0 }, ctrlOf: [-1, -1],
+    players: Array.from({ length: 22 }, (_, i) => ({ x: 34, y: 55, team: i < 11 ? 0 : 1, num: i + 1, act: 'run' })),
+  });
+  const seq = [
+    [{ kind: 'kick', team: 0, type: 'header' }], [{ kind: 'goal', team: 0, scorer: 9 }],     // header goal
+    [{ kind: 'kick', team: 0, type: 'penalty' }], [{ kind: 'goal', team: 0, scorer: 8 }],    // penalty goal
+    [{ kind: 'kick', team: 1, type: 'freekick' }], [{ kind: 'save', team: 0 }],               // free kick saved
+    [{ kind: 'kick', team: 1, type: 'shot' }], [{ kind: 'save', team: 0 }], [{ kind: 'save', team: 0 }], // save + rebound save w/o new kick
+    [{ kind: 'kick', team: 0, type: 'shot' }],                                                 // shot wide
+    [{ kind: 'goal', team: 1, scorer: 15, own: true }],                                        // own goal: no shot, not on target
+  ];
+  for (const ev of seq) hud.update(st(), ev);
+  const s = hud.stats;
+  for (const k of [0, 1]) assert.ok(s.onTarget[k] <= s.shots[k], `team ${k}: on target ${s.onTarget[k]} > shots ${s.shots[k]}`);
+  assert.deepEqual(s.shots, [3, 3]);
+  assert.deepEqual(s.onTarget, [2, 3]);
+});

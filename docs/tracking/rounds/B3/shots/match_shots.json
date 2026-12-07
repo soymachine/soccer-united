@@ -15,13 +15,13 @@
    "tick": 300,
    "png": "docs/tracking/rounds/B3/shots/match_t300.png",
    "up": "docs/tracking/rounds/B3/shots/match_t300_x3.png",
-   "sha1": "b043835b820a"
+   "sha1": "a96536ff79df"
   },
   {
    "tick": 900,
    "png": "docs/tracking/rounds/B3/shots/match_t900.png",
    "up": "docs/tracking/rounds/B3/shots/match_t900_x3.png",
-   "sha1": "6b693d87aa47"
+   "sha1": "fc2ebe87e30d"
   }
  ],
  "video": {

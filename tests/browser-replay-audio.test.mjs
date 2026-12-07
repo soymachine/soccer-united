@@ -11,6 +11,7 @@
 //     SOUND 0 silences (master gain 0, sounds dropped); menu navigation blips.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { serve, launchChromium } from './helpers/browser.mjs';
 
 const HOLD = `(() => { const q = []; window.requestAnimationFrame = (cb) => { q.push(cb); return q.length; }; window.cancelAnimationFrame = () => {}; })();`;
@@ -63,10 +64,13 @@ test('replay: every replayed whole-tick frame equals the original frame (pixels,
     });
     assert.ok(!r.error, r.error);
     console.log(`replayed frames equal: ${r.equal}/${r.compared}, in-betweens ${r.slowIn}, held ticks ${r.held}`);
-    assert.equal(r.win.end - r.win.start + 1, 480, '8 s window');
-    assert.equal(r.compared, 480, 'every tick of the window shown once at a whole tick');
+    // window and slow-mo lengths come from data/tuning/camera.json (B3-fix-ui: 5 s / 1.5 s)
+    const RP = JSON.parse(readFileSync(new URL('../data/tuning/camera.json', import.meta.url), 'utf8')).replay;
+    const winTicks = Math.round(RP.replay_s * 60), slowTicks = Math.round(RP.slow_s * 60);
+    assert.equal(r.win.end - r.win.start + 1, winTicks, `${RP.replay_s} s window`);
+    assert.equal(r.compared, winTicks, 'every tick of the window shown once at a whole tick');
     assert.equal(r.equal, r.compared, `mismatching ticks ${r.mism}`);
-    assert.equal(r.slowIn, 120, 'last 2 s at 0.5×: 120 in-between frames');
+    assert.equal(r.slowIn, Math.round(slowTicks * (1 / RP.slowRate - 1)), `last ${RP.slow_s} s at ${RP.slowRate}×: in-between frames`);
     assert.deepEqual(r.phases.sort(), ['live', 'replay', 'return', 'rewind'].sort());
     assert.equal(r.after, 'live');
     assert.equal(r.tickAfter, r.end, 'the sim did not step during the replay');

@@ -1840,3 +1840,105 @@
   - Context loss in a live match (3 cycles, loop running): all restored, not failed, resource count 25→25, GL error 0, sim kept ticking while lost (19–33 ticks in 300 ms), 31 frames in the 500 ms after restore, 22 figures drawn, no page errors; frozen-view check: same image hash ×3, no leak.
 - **Tests**: `node --test` 301: 296 pass, 3 fail (difficulty ladder, E2E OFFER spam — b3-net WIP; `match view: human windup…` — existing), 2 todo.
 - **Open issues**: items 1–5 above for match-view / sprite-refit / anim owners and b3-net (sim face). No GPU timer in headless, GPU ms unmeasured.
+
+## B3/B3-fix-net — 2026-12-07
+- **Files**: `server/broker.mjs` (per-frame token bucket incl. CONT/PING/PONG, running fragment byte count + max 64 fragments, 1 MB unsent-output cap → destroy, 32 sockets per address → HTTP 429, `--trust-proxy`, half-open `end` handler); `src/net/room.js` (null/non-object guard after both JSON.parse, lobby handshake guard: OFFERs from other ids get `room-full` for `timing.hello` 5 s while a guest is mid-handshake, OFFER metadata now `{v, rejoin?}` only, name travels in the DataChannel hello); `src/net/sync.js` (null guard in host and guest `receive`); `src/net/broker.js` (null guard in both onmessage); `docs/deploy.md` (public-IP/srflx exposure through the broker, resource limits, broker-outage console errors in QA notes); `docs/tracking/DECISIONS.md` (B3-fix-net entry); `tests/critic-b3-net.test.mjs` (4 todos → plain tests, + per-address/slow-reader/half-open test, OFFER-spam E2E, metadata audit).
+- **Why**: critic B3/net-e2e-critic majors (broker CPU/memory DoS) and minors (JSON "null" console errors, lobby OFFER spam, name via third-party broker, outage console noise).
+- **Verification (before → after, same probes)**:
+  - 60 000 × 1-byte CONT burst (420 kB): event-loop stall 4433 ms → 12 ms, socket closed (1008).
+  - 200 000 PINGs: 20.4 MB PONG, socket open → 5.3 kB PONG, socket closed.
+  - 20 × `"null"` on r: 20 → 0 host console errors; host fuzz JSON junk test passes.
+  - OFFER spam (6 from a third id) during guest handshake: guest join ok, 6/6 rejected `room-full`.
+  - Broker audit: OFFER metadata keys `v` only.
+  - Unchanged net metrics: 2-min E2E 60.00 ticks/s, 60.01 snaps/s, 248 hash checks 0 mismatches, rtt 1 ms, pred err p95 0.004 m, presses 83→83; lossy 10 %/80 ms: 27.3/27.1 snaps/s, rtt 198/203, 0 mismatches, p95 0.004/0.005 m, presses 29→29, paused ticks 0; malicious flood 660 packets 0 page errors; reload rejoin 3163 ms; host-kill detect 3212 ms; two rooms 41/41 each 0 mismatches; live PeerJS create 571 ms, join 640 ms, 7 checks 0 mismatches.
+  - `tests/critic-b3-net.test.mjs`: 21 pass, 0 todo, 0 fail (was 16 pass, 4 todo). Full `node --test`: 302 tests, 297 pass, 3 fail, 2 todo.
+- **Open issues**:
+  - The 3 full-suite failures (`difficulty ladder` in ai.test, `replay buffer … real goal` in replay.test, `replay: every replayed whole-tick frame` in browser-replay-audio) come with uncommitted edits by another agent in `src/game/actions.js`, `src/game/ai/keeper.js`, `data/tuning/{ai,gameplay}.json` (in progress at test time, not B3-fix-net's); re-run after that agent finishes.
+  - Lossy-run pred err max is noisy (0.227 critic, 1.475 / 0.659 m in two runs here) while p95 stays 0.004–0.005 m; no sync code changed. Likely set-piece teleports in the 30 s window; worth excluding re-spots from the max metric.
+  - Broker-outage `WebSocket connection … failed` console errors (4 in 6 s) cannot be suppressed by page code; documented in docs/deploy.md, page tests should filter `WebSocket connection to .*peerjs.* failed`.
+  - The public cloud broker (0.peerjs.com) does not apply our rate limits; srflx IP exposure to the broker is inherent to WebRTC (documented).
+
+## B3/B3-fix-ui — 2026-12-07
+- **What changed (files)**
+  - `src/game/menus.js`: U1/U2 now come from `env.ui()`, so the P1/P2 labels, the locked border, READY, CHANGE KIT, option values, the sound bar and COPIED!/CONNECTED! show yellow/cyan outside a match too. During the VS CPU pick animation (`ts.cpuAnim>0`) only BACK is accepted. The footer words follow the last device (keyboard ENTER/ESC, pad FIRE/B, touch TAP/BACK). The title shows a `CLICK OR PRESS A KEY FOR SOUND` line when only a pad is in use and audio is locked. A new `left` screen (HOST LEFT / OPPONENT LEFT, score, MATCH ABANDONED, MAIN MENU only) replaces the normal FULL TIME card.
+  - `src/scenes/game.js`: registers `ui:U1/U2` in every renderer. A room `closed` event with a peer reason opens the `left` overlay. Adds `env.ui`, `lastDevice` and `soundHint`.
+  - `src/game/hud.js`: `penalty` counts as a shot kick. A save or goal after any other kick (header, free kick, pass) also counts as a shot, so ON TARGET ≤ SHOTS. Banner and captions are hidden while paused. `FIRE:SKIP` appears at the clock position during a replay.
+  - `src/engine/input/index.js`: KeyP is pause/resume in menu mode too. `src/engine/input/touch.js`: idle hint for the floating stick (faint ring + knob). `src/scenes/play.js`: no human kick-off while the camera pans.
+  - `data/tuning/camera.json`: replay changed from 8 s / 2 s slow-mo to 5 s / 1.5 s.
+  - Tests: `tests/browser-replay-audio.test.mjs` and `tests/replay.test.mjs` read the replay length from the tuning, and the buffer test checks human ticks > 0.8·CAP instead of > 500. `tests/hud.test.mjs` adds a stats test (header/penalty/free-kick goals, saves, rebound, own goal).
+  - New tool `tools/qa/fix-ui-probe.mjs` drives the game in real time with keys and a pad: U pixels, quick-confirm, P toggle, footer device, pad-only sound hint.
+- **Why**: fixes the B3 style-hud, ux-play and motion-perf critic findings for the UI. Decisions are in DECISIONS.md "B3-fix-ui".
+- **Verification (before → after)** (artefacts in `docs/tracking/rounds/B3/fix-ui/`)
+  - U1 (240,224,64) px in the low-res frame (front-shots, same screens as the critic): options 0 → 689, teams 216 → 241, teams_cpu 216 (the kit figure's only) → 1101.
+  - Pause during the GOAL banner: band/black px beside the panel in rows 95..152 went 376 → 80 (what is left is figures and shadows). Seen in `front/11_pause_x2.png`.
+  - Quick second FIRE during the CPU pick (ux-play extra `doubleConfirm`): before, the screen showed ARG, the figures then BEL, and the match started as BRA–FRA. After, the second FIRE is ignored (cpuAnim 23 when pressed). fix-ui-probe: the shown pair BRA/POR equals the match pair BRA/POR.
+  - P toggle: pPauses true and pResumes true (before: the second P stayed in match:pause). twoP `flowAfterP` = match:play.
+  - Host quits (ux-play online): the guest showed FULL TIME 0-0 + REMATCH → now `match:left`, HOST LEFT card with MAIN MENU only (`ux-play/online_08_guest_after_host_quit.png`).
+  - Goal pacing (ux-play flow): replay→return went ~10 s → 6.5 s, and goal → playable without skip 14.2 → 13.5 s (that includes the 4.0 s kick-off auto-take wait). FIRE skip still gives 5.07 s.
+  - Kick-off presses at 300 and 800 ms (during the 1.4 s intro pan) are ignored now (before: taken at 393/925 ms). Presses at 1500 and 2500 ms are taken as before.
+  - Pad-only title: audio locked, hint row 176..182 has 366 grey px. After a key: audio running, 0 px. The footer device switches key → pad.
+  - Stats: new unit test passes (shots [3,3] ≥ on target [2,3]).
+  - Locked metrics are unchanged (critic-pack `rounds/B3/fix-ui/pack`): palette 100%, overall exact 99.62%, goal rows 98.87%, shadow IoU 0.841, sprite exact 87.30%, sprite IoU 0.888, sprite shadow IoU 0.793.
+  - node --test: 297 pass / 3 fail / 2 todo before the test updates. The 2 replay fails were the old 8 s constants and now pass (6/6 in those files). The match-view windup test now passes. What still fails: `ai.test` difficulty ladder (b3-net work in progress) and the alloc TODO.
+  - perf (game go=match cpu=1, 20 s, busy host load 3.6/4): 59.6 fps, prep p50 0.245 ms, p95 1.9 ms (load-sensitive), 8 draws, alloc ~1696 B/frame.
+- **Open issues**
+  - Render-side alloc is still over budget (~1.3–1.7 KB/frame with the sim; scene.render 547 B, match-view 247 B, renderer 280 B per motion-perf-critic). This was not in this fix list.
+  - The kick-off auto-take is 4.0 s (`autoTakeAfter_s` is in rules/gameplay.json, b3-net). Suggest 2.5 s for kick-offs.
+  - Portrait phone frame stays at 3× integer (82% of the width) under the §2.1 lock. A fractional scale needs design sign-off. The stick hint is done.
+  - U2 is only measurable in local 2P and online; this probe covered VS CPU (U2 px 0 there by design).
+
+## B3/B3-fix-render — 2026-12-07
+- **Files**: `src/engine/anim/animator.js`, `src/engine/anim/ik.js`, `src/engine/render/passes/shadow.js`, `src/game/view/match.js`, `src/game/view/characters.js` (`stepAngle`), `src/scenes/match.js`, `data/tuning/anim.json` (matchView `facingHoldTicks` 3, `facingInstantSpeed_mps` 1.5), `tools/qa/perf.mjs`, `tools/qa/shot.mjs` (header), new `tools/qa/view-alloc.mjs`; artefacts in `docs/tracking/rounds/B3/fix-render/`. Earlier in this round (already in the B3 commit): kit clash threshold 0.20 in `resolveKits`/menus, the `PIV` Float64Array pivot in `characters.js`, a seed scan in the match-view windup test, readabilityMinDE 0.15.
+- **Kit clash (blocker)**: the drawn kits come from `view/match.js resolveKits` (dE ≥ 0.20). Before: 38/552 pairs below 0.20 (NED-DEN 0.140, SCO-FRA 0.177). After: 0/552, min 0.204 (NED-DEN 0.367, SCO-FRA 0.796, both now home vs away). `teams.pickKits` (b3-net) is still 0.12; hud-critic measures that one, so it will keep reporting 38 until b3-net aligns it.
+- **Green shirts (minor)**: the readability guard (readabilityMinDE 0.15, ≤ 3 q12 steps) already lifts them. Drawn dE vs grass / vs shadow (0,48,0): IRL 0.174/0.498, GER away 0.179/0.162, CMR 0.179/0.162, NGA 0.182/0.163, MEX 0.189/0.167. All are ≥ 0.15, and teams.json is unchanged.
+- **Windup test (major)**: `match view: human windup…` passes (5/5 in match-view.test.mjs).
+- **Facing flicker (major)**: new `drawnFace` in view/match.js (D-B3FR-1). motion-critic seed 7, 60 s: A→B→A 1085 → 6 (final run; 17–18 in reruns while the b3-net sim changed); facing changes 211.6 → 97–102 per player-min; pops > 3 px 4787 → 3187–3213 (facing-change pops 3184 → 1399). Kick contact error is unchanged (p50/p95 0 ms).
+- **Render allocation (majors)**: `animator.update` boxed `inp.dt` on every update, because a phi of the tagged `dtArg` with the Double field load produced a HeapNumber. Fixed with unary `+`. Node probe (dbg harness): view update 277 → 0.9 B/frame. Other fixes: `len3` inlined in ik.js `solveTwoBone`/`solveArm` and in animator kickIK/handsIK; `+ball.z` in ballChar; flag shadows go through the int `enc.flagAt(i)` with per-light offsets cached plus a Float64Array argument block (`flag(fx, fy)` boxed 2–4 doubles per flag).
+  - Critic tool `match-perf-critic.mjs` (B/frame, noise 16): viewUpdate 247 → 61 (12 B of that is the harness's computed alpha argument), frameOnly 280 → 52, sceneRender 547 → 85.
+  - The deterministic probe `view-alloc.mjs` (hold mode, seed 1, ticks 900/2100/3300) runs on the HEAD copy and on this tree. view: 184/184/172 → 52/52/40. frame: 76/52/16 → 52/52/16. The pivotPx fix was already in HEAD; frameOnly varies with the game state, and that is why the critic saw 280 at its stop state.
+- **Dev overlay font (minor)**: the monospace score line of `?scene=match` is drawn only with `?debug` or without the figure view hook. Checked in `match_cpu1_t600_x2.png`: there is no overlay text.
+- **shot.mjs (minor)**: the header now documents `--param cpu=1` for AI vs AI footage.
+- **perf.mjs (minor)**: records `host` (cpus, loadavg1 at start/end, busy flag with a warning). The renderPrepMs budget carries p50 + p50Pass next to p95, and the summary line prints prep p50/p95 and the host load. Run under load 1.7→3.6 on 4 cores: prep p50/p95 0.185/0.275 ms, 59.8 fps, 7 draws.
+- **Verification**: refscene score is unchanged: palette 100, overall 99.62, goal 98.87, shadowIoU 0.841, sprites 87.30% / IoU 0.8878 (no locked metric lower). These pass: match-view, anim, render, s3-props, characters, qa-tools, lint and tuning (49/49 in my files). Full `node --test`: 303 tests, 294 pass, 7 fail, 2 todo. All failures are in b3-net work in progress (keeper, AI determinism golden hashes, `createMatch` pure, sim tape golden, human-vs-CPU smoke; state.js/actions.js are being edited concurrently). The 2 replay failures seen at the start (`8 s window` 300≠480 after the fix-ui replay_s change, and the replay-buffer re-run) no longer fail.
+- **Open issues**:
+  - b3-net: raise `teams.pickKits` to 0.20, or call `resolveKits`, so the critics' number agrees with what is drawn. Stop idle players' `p.face` oscillating at the source.
+  - Sprite regressions obj04/obj05 (IoU 0.888 < 0.90 gate) are not addressed: pose refit needed (ref-poses.js / yaws).
+  - Kicks on the run: the support foot still slides (kick-clip stances p50 1.4–2.0 px, max 4–7 px, depending on the sim run). Needs plant IK during kick clips or an upper-body layer.
+  - Fall clip first-key pop (head 6.6–6.8 px in one frame) is not changed.
+  - A browser residual of 24–36 B/frame in the view and 0–36 B in frame depends on the state. Node shows 0.9 B for the view, so part of it is V8 API/JIT noise. It is still over the 0+8 B target in Chrome.
+
+## B3/B3-fix-game — 2026-12-07
+- **Files**: `src/game/ai/keeper.js`, `src/game/actions.js`, `src/game/ai/carrier.js`, `src/game/ai/util.js`, `src/game/ai/setpiece.js`, `src/game/state.js` (AUX_KEYS + `dry0/dry1`), `data/tuning/{gameplay,ai}.json`, tests `ai/sim/determinism/critic-b3-fun-det.test.mjs` (goldens re-recorded, 2 robustness tweaks), new `tests/sim-cold-alloc.test.mjs`, DECISIONS D-B3FG-1..3. Earlier in this fix round (already in HEAD f8cc275): `ai/team.js` prepareShape before assignRoles, `sim.js` mpSpd beside mpKey, `createWarmUp/warmUpSim`, shape-stable ctx/aux/events, `tests/helpers/sim-cold-probe.mjs`.
+- **Determinism (major)**: `critic-b3-fun-det` tests 3–4 pass as real tests (todo removed): snapshot resumed in a fresh context 0 diverged windows, and interleaved contexts never diverge. Node = Chromium on 4 full matches. Latent mpKey: the key now also stores the exact attr.speed.
+- **Finishing curve (major)** (`fun-critic.mjs --only shooting`, goal rate by distance 8/11/16/22/28 m): before 0.25/0.49/0.28/0.45/0.29 → after **0.41/0.49/0.36/0.17/0.13**. Cells that score every time: 37 → 19. Cause: the keeper slid past the ball or was already down (full-speed 3.7 m dives started early, and the time to the ball ignored drag). Fix: dive to the point plus a per-shot misjudgement, a dive-lead cap, a reflex limit at close range, rushing a shooter's wind-up, recovering at sprint speed, more parries kept in play, human shots aimed away from the keeper with power-dependent spread, and faster low-power shots (D-B3FG-1). AI-vs-AI conversion by distance (normal, 40 matches): 8–12 m 0.36–0.67, 16–20 m 0.29, 20–25 m 0.13–0.15 (before: 0.17 at 20–25 m, the same as 12–20 m). The exploit cell x28/d8/hold16 near post is still 1.0. The probe teleports the shooter while the keeper stands at the goal centre. With the keeper given 0.75 s to set, it scores 0.82–0.90 (0.68 on hard). The hold-36 cells at the same spot went from 1.0 to 0.4.
+- **Goal anatomy** (`tools/critic/fun-critic-b3.mjs --only goals`, 100 matches/level, before→after): long ≥ 20 m 47/57/43 % → **20/20/27 %**; curlers 0 → 35/35/40; goals within 8 s of a corner 25–33 % → 16–19 %; goal kicks/match 0.60/0.73/0.66 → 0.99/0.91/0.69; corners 2.1/2.3/3.4 → 1.6/2.1/2.5; tap-ins < 8 m 3/2/6 → 0/2/2. Direct free kicks are still 0 (0.3–1.0 FKs per match; the CPU now curls them).
+- **§3.6 fun.mjs ×100** (easy/normal/hard, after): goals 2.23/2.94/2.86 (before 2.25/3.06/2.81), save 0.50/0.53/0.58, s/shot 17.3/14.2/13.6, dead median 1.03–1.07 s, 0 stuck, all PASS. Each team ≥ 2 shots 87/98/89 (before 88/91/95). Matches with an open-play spell > 90 s without a shot: 12/7/0 (before 25/9/7). Longest such spell 128/111/87 s (before 141/143/124). Zero-shot teams 6/0/2 (before 6/4/3).
+- **Team-index shot bias (minor)**: loose-ball possession now alternates its scan order by tick parity. Shots H/A, all levels: 2973/2874 (binomial p 0.20; before 3016/2959). The per-match paired test is the right test (shots cluster within matches): p 0.49/0.68/0.31, all levels 0.57. The binomial p 0.009 on hard in this run comes from overdispersion, not from a per-match bias.
+- **Allocation (major)**: cold first match (`sim-cold-probe`, human vs CPU): warmUpPhysics only gives median 3.8 KB/tick and 134 MB per match. With `warmUpSim` (2.0–2.3 s in Node, incremental `createWarmUp` for the menu) it gives **median 0.31 KB/tick, p90 0.86 KB, 7 MB per match** (critic: 4.7 KB, 153 MB). Now gated by `tests/sim-cold-alloc.test.mjs`. Warm probe seeds 3/7/11/19: 98/111/78/113 B/tick. HEAD measured the same way gave 93/109 on seeds 3/7. The curl and urgency code first raised these to 300–500 B/tick inside `carrier.decide`; it is now in helpers. The 8 B/tick gate is still a todo. Step mean 0.013–0.020 ms, p99 0.03–0.05 ms.
+- **Human vs CPU** (critic tapes, 20 matches/level, GF–GA): skilled tape easy 0.55–0.30 (critic 0.50–0.40), normal 0.35–0.90 (0.30–1.10), hard 0.45–1.35 (0.15–1.20). The crude bot tape is **worse**: 0.15–0.40 / 0.15–0.80 / 0.10–1.10 (critic 0.45/0.40/0.20 GF). 37 of its 51 shots come from 20–25 m straight at the goal centre, and 33 of 51 are blocked by defenders. Goals from that range are exactly what the finishing fix removes. With the bot, the ball is loose 75 % of play (bot: 32 slide tackles per match, 25 instant passes). Trying CPU pressure relief (`pressPassRelief`/`pressKeepLoss`) lowered CPU shots, so it was reverted.
+- **Verification**: `node --test` 304 tests, 301 pass, 1 fail (`match-view` windup, b3-front area), 2 todo (warm 8 B gate; one b3-front todo). Logic subset (ai, sim, state, determinism, net, physics, tuning, critic-b3-fun-det, fun-critic) 92/92. Lint is clean in my area.
+- **Open issues**: (1) b3-front: call `createWarmUp(T).run(n)` per menu frame (or `warmUpSim` at boot) before the first match. Without it, a first match still allocates ~134 MB. (2) Human-vs-CPU: a better skill tape and a look at why the ball is loose 75 % of the time with a human pressing. The CPU's own shot count against a human team is still 2.9–3.9 per match. (3) Exploit probe: `tools/qa/fun-critic.mjs` shotTrial should let the keeper set (~45 ticks) before the shot. (4) 0 direct free-kick goals. (5) Warm steady state is ~80–110 B/tick against the 8 B gate.
+
+## B3/B3n-verify — 2026-12-07
+- **Files**: new `docs/tracking/rounds/B3/B3-net.md` (summary, S8b + S6 metrics vs SYNTHESIS §8, pass/fail, regressions vs B2, carry-over); new `docs/tracking/rounds/B3/net-verify/` (`fun-{normal-100,easy-20,hard-20}.{md,json}`, `node-test-summary.txt`). No src/test/tool change.
+- **Why**: final verification of the net/game half of B3.
+- **Verification**:
+  - `node --test`: 304 tests, 301 pass, **1 fail**, 2 todo (324 s). The fail is `match-view` "22 figures… no throw-in seen" (b3-front test; seed 5 no longer produces a throw-in after the B3 sim rebalance). The todos are warm sim alloc (98.2 B/tick vs 8 B) and renderer alloc.
+  - S8b (two pages + local broker + WebRTC): 60 s gives 3602 snapshots, 121 hash checks, 0 mismatches, presses 41/41. Kill guest → host paused 3145 ms; rejoin + 3-2-1 3089 ms; 0 mismatches after.
+  - Live 0.peerjs.com: OFFER→EXPIRE 729 ms, OPEN 591 ms, join 655 ms; in a 15 s run, 31 checks with 0 mismatches.
+  - The server has no npm deps. Broker audit: OFFER metadata `v` only, random ids. critic-b3-net 22/22.
+  - S8a loopback 150 ms/5 %: p95 0.028 m (B2 0.006); 300 ms: p95 0.132 m. Codec 215/25 B.
+  - fun.mjs §3.6 all PASS:
+    - normal ×100: 2.94 goals (H/A 153/141), 14.2 s/shot, save 0.53, dead 1.03 s, 0 stuck, AI p99 0.05 ms, each team ≥ 2 shots 98/100.
+    - easy ×20: 2.15 goals, 18.4 s/shot, save 0.48.
+    - hard ×20: 2.40 goals, 14.1 s/shot, save 0.63.
+  - Cold first match after warmUpSim: 308 B/tick median, 7.1 MB per match.
+- **Open issues**:
+  1. Fix the `tests/match-view.test.mjs:75` throw-in seed (b3-front).
+  2. Warm sim alloc ~98 B/tick vs the 8 B gate.
+  3. Easy is only 0.15 above the 2-goal floor.
+  4. `teams.pickKits` uses 0.12, but drawn kits use 0.20.
+  5. Kick-off auto-take is 4 s.
+  6. Human-vs-CPU event rate is low, and there are 0 direct FK goals.
+  7. Net max prediction error after a rejoin (0.89 m) and under loss (1.27 m) is likely from re-spots.
+  8. RELAY fallback, cf-worker, guest pause, continue-vs-CPU and spectators are not built. Cross-NAT/TURN is untested.

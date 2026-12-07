@@ -88,6 +88,25 @@ export function aimNoise(ctx, state, mul = 1, team = -1) {
   return gauss(state, lv.aimSigma_deg * DEG * mul);
 }
 
+/**
+ * CPU curled shot (B3-fix-game; the CPU never used aftertouch, 0 curlers in 825 goals).
+ * Aims outside target tx (on the side away from the goal centre) by the bend a ball
+ * kicked at v m/s with spin s (0..1) picks up over the distance, and returns the spin
+ * that bends it back. Reads R[o..o+4] = (bx, by, gy, tx, v), writes R[o] = aim angle,
+ * R[o + 1] = spin (ball.spin units). The bend estimate is the physics' lateral accel
+ * s·curlAccel·(v/curlRefSpeed) over the flight time at ~0.85 v, × curlDecay for spin decay.
+ */
+export function curlAimR(ctx, s, R, o) {
+  const BP = ctx.BP, bx = R[o], by = R[o + 1], gy = R[o + 2], tx = R[o + 3], v = R[o + 4];
+  const dx = tx - bx, dy = gy - by, d = sqrt(dx * dx + dy * dy), t = d / (0.85 * v);
+  let bend = 0.5 * s * BP.curlAccel * (v / BP.curlRefSpeed) * t * t * ctx.T.ai.carrier.curlDecay;
+  if (bend > ctx.T.ai.carrier.curlMaxBend_m) bend = ctx.T.ai.carrier.curlMaxBend_m;
+  const side = tx >= CX ? 1 : -1;
+  R[o + 4] = gy; R[o + 3] = tx + side * bend;
+  R[o] = atan2(gy - by, R[o + 3] - bx);
+  R[o + 1] = -side * (dy > 0 ? 1 : -1) * s;
+}
+
 /** Angle (rad) the goal mouth (inside the posts) subtends from (x, y) at line gy. */
 export function mouthAngle(x, y, gy) {
   _mv[0] = x; _mv[1] = y; mouthAngleR(gy, _mv, 0);
@@ -150,7 +169,12 @@ export function shotXGR(ctx, team, half, R, o) {
   const U = ctx.T.ai.utility, gy = attackGoalY(team, half), x = R[o], y = R[o + 1], open = R[o + 3];
   const dx = CX - x, dy = gy - y, d = sqrt(dx * dx + dy * dy);
   if (d > ctx.T.ai.carrier.shootRange_m) { R[o + 2] = 0; return; }
-  const bf = U.xgAt0 - d / U.xgFalloff_m, base = bf < 0 ? 0 : bf > 1 ? 1 : bf;
+  let bf = U.xgAt0 - d / U.xgFalloff_m;
+  // long range fades out faster than the linear model (B3-fix-game): measured AI-vs-AI conversion
+  // was 17 % at 20–25 m and 1 % at 25–30 m, but the linear xG still rated them 0.16–0.12, so
+  // ~90 % of CPU shots came from 20 m+ and long shots were half of all goals
+  if (d > U.xgLongFrom_m) { const f = 1 - (d - U.xgLongFrom_m) / U.xgLongFade_m; bf *= f < 0 ? 0 : f; }
+  const base = bf < 0 ? 0 : bf > 1 ? 1 : bf;
   mouthAngleR(gy, R, o);
   const f = R[o + 2] / U.mouthRef_rad, angF = f < 0 ? 0 : f > 1 ? 1 : f;
   R[o + 2] = base * angF * (U.xgBlockedW + (1 - U.xgBlockedW) * open);

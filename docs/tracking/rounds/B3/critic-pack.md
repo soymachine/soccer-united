@@ -1,6 +1,6 @@
 # Critic pack — round B3
 
-Generated 2026-12-06T22:02:33.602Z in 151.5 s by `node tools/qa/critic-pack.mjs --round B3`. Previous round for deltas: `B2`.
+Generated 2026-12-07T07:02:32.832Z in 42.1 s by `node tools/qa/critic-pack.mjs --round B3`. Previous round for deltas: `B2`.
 
 ## 1. Refcompare (style critic)
 
@@ -42,27 +42,23 @@ Crops (ref | render | diff): [ball](refcompare/crops/ball_x8.png), [dArc](refcom
 
 ## 3. Performance (perf critic)
 
-`perf: match 1190 frames 59.2 fps | frame p95 21.01 ms | sim p95 0.26 ms [ok] | prep p95 2.72 ms [OVER] | gpu p95 n/a [unmeasured] | draws max 7 [ok] | alloc ~1292.5 B/frame (floor 16), 21 GCs [OVER] | long tasks 0 | heap Δ 2.56 MB`
+`perf: match 1201 frames 59.8 fps | frame p95 16.94 ms | sim p95 0.355 ms [ok] | prep p50/p95 0.245/0.41 ms [ok] | gpu p95 n/a [unmeasured] | draws max 7 [ok] | alloc ~774.4 B/frame (floor 16), 18 GCs [OVER] | long tasks 0 | heap Δ 1.92 MB | host load 1.24→0.95/4 cores`
 
 | budget (§4.1) | limit | value | status |
 |---|---|---|---|
 | drawCalls | 20 | 7 | PASS |
-| simMs (p95 per frame) | 1.5 | 0.26 | PASS |
-| renderPrepMs (p95) | 1 | 2.72 | FAIL |
+| simMs (p95 per frame) | 1.5 | 0.355 | PASS |
+| renderPrepMs (p95) | 1 | 0.41 | PASS |
 | gpuMs (p95 sum of passes) | 2 | n/a | UNMEASURED — no EXT_disjoint_timer_query (headless/software) |
-| allocs | 0 (+8 B slack; noise floor 16 B) | 1276.5 bytes/frame (sync probe: median of 7 GC-free windows of gc() + 60 × step+render) | FAIL |
+| allocs | 0 (+8 B slack; noise floor 16 B) | 758.4 bytes/frame (sync probe: median of 7 GC-free windows of gc() + 60 × step+render) | FAIL |
 
 Budget verdict: **fail** (unmeasured: gpuMs)
 
-Δ vs previous round: fps -0.5, frameMsP95 -0.135, simMsP95 +0.005, renderPrepMsP95 -0.505, gpuMsP95 n/a, drawCallsMax +1, allocBytesPerFrame -1236.4
+Δ vs previous round: fps +0.1, frameMsP95 -4.205, simMsP95 +0.1, renderPrepMsP95 -2.815, gpuMsP95 n/a, drawCallsMax +1, allocBytesPerFrame -1754.5
 - warning: software renderer (SwiftShader): frame rate and GPU time are not representative of real hardware
 
 Raw numbers: [perf.json](perf.json).
 
-## Tests
-
-node --test: 273/276 pass, 1 fail (exit 1)
-
 ## Step timings
 
-refscene 1.2 s · score 0.3 s · shots 14.4 s · perf 24.9 s · tests 110.8 s
+refscene 1.3 s · score 0.4 s · shots 15.8 s · perf 24.6 s

@@ -122,6 +122,9 @@ export function createMatchView({ T, palette, lib, setup, cv = null }) {
   const rateLo = (MV.rateClamp || [0.6, 2.5])[0], rateHi = (MV.rateClamp || [0.6, 2.5])[1];
   const teleport = MV.teleport_m ?? 3, maxDt = MV.maxAnimDt_s ?? 0.1;
   const lookAtBall = MV.lookAtBall ?? true, holdWalk = MV.holdWalk_mps ?? 0.8;
+  // drawn-facing filter (B3-fix-render, motion critic: A→B→A facing flicker)
+  const faceHold = MV.facingHoldTicks ?? 3, faceInstant = MV.facingInstantSpeed_mps ?? 1.5;
+  const faceSteps = (T.render && T.render.characters && T.render.characters.facingSteps) || 8;
   const Kp = G.keeper || {}, Tk = G.tackle || {};
   const diveTotal = (Kp.diveTime_s ?? 0.5) + (Kp.diveGround_s ?? 0.6);
   const slideTotal = (Tk.slideDuration_s ?? 0.5) + (Tk.downTime_s ?? 0.45);
@@ -155,6 +158,7 @@ export function createMatchView({ T, palette, lib, setup, cv = null }) {
       team: t, keeper, num: 0, look: null,
       lastAct: '', lastActT: 0, lastTick: -1, animT: -1,
       speed: 0, x: 0, y: 0, init: false, wasDive: false, wasSlide: false,
+      pendStep: -1, pendTick: 0, mv0: -1, mv1: -1,      // drawn-facing filter: candidate yaw step and the tick it appeared
     });
     draws.push(d);
     animators.push(createAnimator({ lib, T }));
@@ -263,6 +267,32 @@ export function createMatchView({ T, palette, lib, setup, cv = null }) {
   }
 
   /**
+   * Drawn facing of player p (a shared step-angle heap number, allocation-free).
+   * cv.resolveFaceOf quantizes p.face to a yaw step with boundary hysteresis;
+   * that cannot filter a 135–180° one-tick flip of the sim facing (idle players
+   * re-aiming, a run turning for a tick: 1088 A→B→A per minute, B3 motion
+   * critic). A new step is therefore drawn only when
+   *   - the animator was just reset (first frame / teleport), or
+   *   - it is a human-controlled player (his facing is his stick: no lag), or
+   *   - the act is not locomotion (kick aim, dive side, slide: at once), or
+   *   - the player moved faster than facingInstantSpeed_mps in that step's
+   *     direction on this and the previous tick (a real turn while running
+   *     stays near-immediate; a one-tick reversal at kick-off does not), or
+   *   - it has held for facingHoldTicks sim ticks.
+   */
+  function drawnFace(d, r, p, fresh, tick, human) {
+    const shown = d.yawStep;
+    const f = cv.resolveFaceOf(d, p, true);
+    const cand = d.yawStep;
+    if (cand === shown || fresh || human || LOCO_ACTS[p.act] !== 1) { r.pendStep = -1; return f; }
+    if (r.mv0 === cand && r.mv1 === cand) { r.pendStep = -1; return f; }   // running that way for 2 ticks
+    if (r.pendStep !== cand) { r.pendStep = cand; r.pendTick = tick; }
+    if (tick - r.pendTick >= faceHold) { r.pendStep = -1; return f; }
+    d.yawStep = shown;                                // keep the drawn step for now
+    return cv.stepAngle(shown);
+  }
+
+  /**
    * Fill view.characters and view.ball from the state (cur) and the previous
    * tick (prev), interpolated by alpha. Returns view.
    */
@@ -281,6 +311,7 @@ export function createMatchView({ T, palette, lib, setup, cv = null }) {
     const list = view.characters;
     let n = 0;
     let heldBy = -1;
+    const co = state.ctrlOf;
 
     for (let i = 0; i < N; i++) {
       const p = state.players[i], o = prev ? prev.players[i] : p, r = P[i], an = animators[i], d = draws[i];
@@ -294,12 +325,19 @@ export function createMatchView({ T, palette, lib, setup, cv = null }) {
       if (state.tick !== r.lastTick) {
         const v = jump ? 0 : Math.sqrt(dx * dx + dy * dy) / simDt;
         r.speed = r.init ? r.speed + (v - r.speed) * 0.6 : v;
+        // yaw step of this tick's motion (skeleton.yawStepOf inlined: no boxed double argument)
+        r.mv1 = r.mv0; r.mv0 = -1;
+        if (v > faceInstant) {
+          const k = Math.round(Math.atan2(dy, dx) / (2 * Math.PI / faceSteps));   // lint-allow: presentation (view only)
+          r.mv0 = ((k % faceSteps) + faceSteps) % faceSteps;
+        }
       }
       let dt = r.init ? now - r.animT : 0;
       if (dt < 0 || jump) dt = 0;
       if (dt > maxDt) dt = maxDt;
       r.animT = now;
-      if (!r.init || jump) {
+      const fresh = !r.init || jump;
+      if (fresh) {
         if (r.init) stats.resets++;
         an.reset(); r.lastAct = ''; r.init = true;
       }
@@ -313,7 +351,7 @@ export function createMatchView({ T, palette, lib, setup, cv = null }) {
       if (cur === 'gk_catch' && p.act === 'hold' && r.speed > holdWalk) an.stop();
       else if (p.act === 'hold' && !cur && r.speed <= holdWalk * 0.5) play(an, 'gk_catch', { at: clipDur('gk_catch'), holdEnd: true });
       // 4. animate + pose
-      const f = cv.resolveFaceOf(d, p, true);
+      const f = drawnFace(d, r, p, fresh, state.tick, co !== undefined && (co[0] === i || co[1] === i));
       INP.speed = r.speed; INP.face = f; INP.x = sx; INP.y = sy;
       INP.hold = p.act === 'windup' || p.act === 'throwin';
       INP.heightClass = d.look.height;

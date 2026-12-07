@@ -21,8 +21,6 @@
 // (presentation only — the sim never reads poses).
 
 
-/** |(x, y, z)| without Math.hypot (which allocates its rest arguments in V8). */
-function len3(x, y, z) { return Math.sqrt(x * x + y * y + z * z); }
 import { J } from './skeleton.js';
 
 /** Leg chains [hip, knee, ankle, toe] and arm chains [shoulder, elbow, hand] by side (0 = L, 1 = R). */
@@ -49,10 +47,15 @@ export const IK_MISS = new Float64Array(1);
 export function solveTwoBone(P, a, b, c, A) {
   const tx = A[0], ty = A[1], tz = A[2], px = A[3], py = A[4], pz = A[5];
   const ax = P[a * 3], ay = P[a * 3 + 1], az = P[a * 3 + 2];
-  const l1 = len3(P[b * 3] - ax, P[b * 3 + 1] - ay, P[b * 3 + 2] - az);
-  const l2 = len3(P[c * 3] - P[b * 3], P[c * 3 + 1] - P[b * 3 + 1], P[c * 3 + 2] - P[b * 3 + 2]);
+  // lengths inlined (no len3 calls): when TurboFan does not inline a helper, its
+  // double arguments and result are heap-boxed (≈10 B/frame in the match view,
+  // B3-fix-render heap sampling)
+  const e1x = P[b * 3] - ax, e1y = P[b * 3 + 1] - ay, e1z = P[b * 3 + 2] - az;
+  const l1 = Math.sqrt(e1x * e1x + e1y * e1y + e1z * e1z);
+  const e2x = P[c * 3] - P[b * 3], e2y = P[c * 3 + 1] - P[b * 3 + 1], e2z = P[c * 3 + 2] - P[b * 3 + 2];
+  const l2 = Math.sqrt(e2x * e2x + e2y * e2y + e2z * e2z);
   let dx = tx - ax, dy = ty - ay, dz = tz - az;
-  const d0 = len3(dx, dy, dz);
+  const d0 = Math.sqrt(dx * dx + dy * dy + dz * dz);
   if (d0 < EPS || l1 < EPS || l2 < EPS) { IK_MISS[0] = d0; return; }
   dx /= d0; dy /= d0; dz /= d0;
   const dMin = Math.abs(l1 - l2) + 1e-4, dMax = l1 + l2 - 1e-4;
@@ -61,12 +64,12 @@ export function solveTwoBone(P, a, b, c, A) {
   let qx = px - ax, qy = py - ay, qz = pz - az;
   const qd = qx * dx + qy * dy + qz * dz;
   qx -= qd * dx; qy -= qd * dy; qz -= qd * dz;
-  let qn = len3(qx, qy, qz);
+  let qn = Math.sqrt(qx * qx + qy * qy + qz * qz);
   if (qn < EPS) {             // pole on the line: bend toward +y (forward) or, if parallel, +x
     qx = 0; qy = 1; qz = 0;
     const k = qy * dy; qx -= k * dx; qy -= k * dy; qz -= k * dz;
-    qn = len3(qx, qy, qz);
-    if (qn < EPS) { qx = 1 - dx * dx; qy = -dx * dy; qz = -dx * dz; qn = len3(qx, qy, qz) || 1; }
+    qn = Math.sqrt(qx * qx + qy * qy + qz * qz);
+    if (qn < EPS) { qx = 1 - dx * dx; qy = -dx * dy; qz = -dx * dz; qn = Math.sqrt(qx * qx + qy * qy + qz * qz) || 1; }
   }
   qx /= qn; qy /= qn; qz /= qn;
   const ca = (l1 * l1 + d * d - l2 * l2) / (2 * l1 * d);
@@ -115,7 +118,8 @@ export function solveArm(rig, pose, side, T) {
   const cx = P[h * 3], cy = P[h * 3 + 1], cz = P[h * 3 + 2];
   const wk = w < 1 ? w : 1;
   const R = rig.rest;
-  const base = len3(R[h * 3] - R[e * 3], R[h * 3 + 1] - R[e * 3 + 1], R[h * 3 + 2] - R[e * 3 + 2]);
+  const rx = R[h * 3] - R[e * 3], ry = R[h * 3 + 1] - R[e * 3 + 1], rz = R[h * 3 + 2] - R[e * 3 + 2];
+  const base = Math.sqrt(rx * rx + ry * ry + rz * rz);
   for (let it = 0; it < 2; it++) {
     TB[0] = cx + (T[0] - cx) * wk; TB[1] = cy + (T[1] - cy) * wk; TB[2] = cz + (T[2] - cz) * wk;
     if (it === 0) { TB[3] = P[e * 3] + (side ? 0.4 : -0.4); TB[4] = P[e * 3 + 1] - 0.6; TB[5] = P[e * 3 + 2]; }
@@ -123,7 +127,7 @@ export function solveArm(rig, pose, side, T) {
     if (!rig.armExtra) break;
     // Re-stretch the forearm for its new direction (armReach, D-DF4).
     const vx = P[h * 3] - P[e * 3], vy = P[h * 3 + 1] - P[e * 3 + 1], vz = P[h * 3 + 2] - P[e * 3 + 2];
-    const L = len3(vx, vy, vz) || 1;
+    const L = Math.sqrt(vx * vx + vy * vy + vz * vz) || 1;
     const want = base + rig.armExtra * Math.max(0, vz / L);
     if (Math.abs(want - L) < 1e-3) break;
     P[h * 3] = P[e * 3] + vx * want / L; P[h * 3 + 1] = P[e * 3 + 1] + vy * want / L; P[h * 3 + 2] = P[e * 3 + 2] + vz * want / L;

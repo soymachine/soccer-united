@@ -5,18 +5,14 @@
 //    and at 'end' — must be bit-identical in both engines.
 // 2. Order independence: a match result does not depend on what ran before
 //    in the same process.
-// 3. (todo) Hidden sim-context state: stepping a MatchState through a fresh
+// 3. Hidden sim-context state: stepping a MatchState through a fresh
 //    createSim() context after a snapshot (rejoin keyframe, replay, save) must
-//    give the same result as the continuous run. Today ctx.aiw.line/ballD are
-//    read by assignRoles → formationTarget BEFORE prepareShape refreshes them
-//    (src/game/ai/team.js:44–45, roles.js:70), so a tick depends on the
-//    previous tick of whatever state the context last stepped.
-// 4. (todo) The same context stepping two matches interleaved must not leak
-//    state between them (aiw.line/ballD as above). Swapping the two calls in
-//    a scratch copy made tests 3 and 4 pass (0/187 windows, no divergence).
-//    Latent, not observed: ctx.mpKey keys the mover params on
-//    floor(speed·16) (sim.js:208), so a context reused for another match
-//    keeps stale params for a player whose speed is in the same 1/16 bucket.
+//    give the same result as the continuous run. Was a todo: aiThink called
+//    assignRoles → formationTarget (reads ctx.aiw.line/ballD) before
+//    prepareShape refreshed them; B3-fix-game calls prepareShape first.
+// 4. The same context stepping two matches interleaved must not leak state
+//    (aiw.line/ballD as above; ctx.mpKey now also keeps the exact attr.speed,
+//    sim.js mpSpd, so mover params are never stale across matches).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

@@ -74,7 +74,10 @@
     "maxAnimDt_s": 0.1,
     "lookAtBall": true,
     "holdWalk_mps": 0.8,
-    "kitClashDE": 0.2
+    "kitClashDE": 0.2,
+    "_facing_doc": "B3-fix-render (view/match.js drawnFace): a new drawn yaw step of an AI/remote player in locomotion is shown only after it has held facingHoldTicks sim ticks, unless he moved faster than facingInstantSpeed_mps in that direction for 2 ticks; human-controlled players, non-locomotion acts and resets switch at once. Motion critic seed 7: A->B->A flicker 1085 -> 17 per min.",
+    "facingHoldTicks": 3,
+    "facingInstantSpeed_mps": 1.5
   },
   "ik": {
     "footPlant": true,

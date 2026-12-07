@@ -1,0 +1,48 @@
+{
+ "errors": [],
+ "footerKeyboard": "key",
+ "uOptions": {
+  "u1": 689,
+  "u2": 0,
+  "band": 1562
+ },
+ "uTeams": {
+  "u1": 241,
+  "u2": 0,
+  "band": 872
+ },
+ "cpuAnimAtSecondFire": 23,
+ "quickFireIgnored": true,
+ "uTeamsCpu": {
+  "u1": 1101,
+  "u2": 0,
+  "band": 827
+ },
+ "cpuPick": {
+  "shownBeforeConfirm": [
+   "BRA",
+   "POR"
+  ],
+  "matchTeams": [
+   "BRA",
+   "POR"
+  ],
+  "ok": true
+ },
+ "pPauses": true,
+ "pResumes": true,
+ "soundPadOnly": {
+  "audio": "locked",
+  "hint": "menu:title",
+  "u1": 0,
+  "u2": 0,
+  "band": 366
+ },
+ "soundAfterKey": {
+  "audio": "running",
+  "u1": 0,
+  "u2": 0,
+  "band": 0
+ },
+ "footerPad": "pad"
+}

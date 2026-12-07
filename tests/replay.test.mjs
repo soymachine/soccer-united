@@ -75,7 +75,7 @@ test('replay buffer: buffered states == live states; re-sim from the buffer repr
     if (hashState(s2) !== hashes.get(t)) rbad++;
   }
   assert.equal(rbad, 0, 're-simulated state mismatches');
-  assert.ok(humanTicks > 500 && goalSeen, 'the re-run covers human input and the goal');
+  assert.ok(humanTicks > 0.8 * rp.CAP && goalSeen, 'the re-run covers human input and the goal');
   // events of the goal tick are kept for the replayed sounds
   assert.ok(rp.eventsAt(goalT).some((e) => e.kind === 'goal'));
 });

@@ -1,0 +1,61 @@
+{
+ "seed": 11,
+ "errors": [],
+ "match": {
+  "home": "BRA",
+  "away": "ARG"
+ },
+ "goal": {
+  "tick": 7039,
+  "scorer": 20,
+  "i": 7038
+ },
+ "phaseTicks": {
+  "banner": 119,
+  "rewind": 30,
+  "replay": 390,
+  "return": 12,
+  "live": 83
+ },
+ "frameEquality": {
+  "equal": 59,
+  "compared": 60,
+  "note": "replayed whole-tick frames vs the live frame of the same tick (HUD off), for ticks captured live in this run (banner time)"
+ },
+ "camera": {
+  "modes": [
+   "focus",
+   "follow",
+   "pan"
+  ],
+  "kickoffPanAt": 602
+ },
+ "director": {
+  "stats": {
+   "replays": 1,
+   "skipped": 0,
+   "pans": 5,
+   "sounds": {
+    "kick": 72,
+    "whistle": 6,
+    "bounce": 62,
+    "tackle": 7,
+    "throw": 1,
+    "header": 22,
+    "net": 2
+   }
+  },
+  "replay": {
+   "recorded": 7241,
+   "views": 2164,
+   "evDropped": 0
+  },
+  "win": {
+   "start": 6800,
+   "end": 7099,
+   "slowFrom": 7010,
+   "pos": 7100
+  }
+ },
+ "console": []
+}

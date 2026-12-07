@@ -1,6 +1,6 @@
 {
  "round": "B3",
- "time": "2026-12-06T22:02:33.602Z",
+ "time": "2026-12-07T07:02:32.832Z",
  "steps": {
   "refscene": {
    "ok": true,
@@ -16,7 +16,7 @@
    "warnings": [],
    "console": [],
    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
-   "ms": 1167
+   "ms": 1271
   },
   "score": {
    "ok": true,
@@ -295,7 +295,7 @@
     }
    ],
    "line": "score: palette 100.00% | overall 99.62% | grass 99.99% | lines 100.00% (prec 100.00%, F1 100.00%) | dArc 100.00% | spot 100.00% | goal 98.87% | shadowIoU 0.8410 | sprites exact 87.30% IoU 0.8878 (11/11 pass) | histL1 0.0028",
-   "ms": 263
+   "ms": 362
   },
   "shots": {
    "ok": true,
@@ -390,13 +390,13 @@
        "tick": 300,
        "png": "docs/tracking/rounds/B3/shots/match_t300.png",
        "up": "docs/tracking/rounds/B3/shots/match_t300_x3.png",
-       "sha1": "b043835b820a"
+       "sha1": "a96536ff79df"
       },
       {
        "tick": 900,
        "png": "docs/tracking/rounds/B3/shots/match_t900.png",
        "up": "docs/tracking/rounds/B3/shots/match_t900_x3.png",
-       "sha1": "6b693d87aa47"
+       "sha1": "fc2ebe87e30d"
       }
      ],
      "video": {
@@ -413,11 +413,11 @@
      "warnings": []
     }
    ],
-   "ms": 14402
+   "ms": 15825
   },
   "perf": {
    "ok": true,
-   "line": "perf: match 1190 frames 59.2 fps | frame p95 21.01 ms | sim p95 0.26 ms [ok] | prep p95 2.72 ms [OVER] | gpu p95 n/a [unmeasured] | draws max 7 [ok] | alloc ~1292.5 B/frame (floor 16), 21 GCs [OVER] | long tasks 0 | heap Δ 2.56 MB",
+   "line": "perf: match 1201 frames 59.8 fps | frame p95 16.94 ms | sim p95 0.355 ms [ok] | prep p50/p95 0.245/0.41 ms [ok] | gpu p95 n/a [unmeasured] | draws max 7 [ok] | alloc ~774.4 B/frame (floor 16), 18 GCs [OVER] | long tasks 0 | heap Δ 1.92 MB | host load 1.24→0.95/4 cores",
    "budgets": {
     "drawCalls": {
      "limit": 20,
@@ -426,15 +426,18 @@
     },
     "simMs": {
      "limit": 1.5,
-     "value": 0.26,
+     "value": 0.355,
      "stat": "p95 per frame",
      "pass": true
     },
     "renderPrepMs": {
      "limit": 1,
-     "value": 2.72,
+     "value": 0.41,
      "stat": "p95",
-     "pass": false
+     "p50": 0.245,
+     "p50Pass": true,
+     "hostBusy": false,
+     "pass": true
     },
     "gpuMs": {
      "limit": 2,
@@ -446,8 +449,8 @@
     },
     "allocs": {
      "limit": 0,
-     "raw": 1292.5,
-     "value": 1276.5,
+     "raw": 774.4,
+     "value": 758.4,
      "unit": "bytes/frame (sync probe: median of 7 GC-free windows of gc() + 60 × step+render)",
      "noiseFloor": 16,
      "slack": 8,
@@ -460,32 +463,24 @@
     "gpuMs"
    ],
    "delta": {
-    "fps": -0.5,
-    "frameMsP95": -0.135,
-    "simMsP95": 0.005,
-    "renderPrepMsP95": -0.505,
+    "fps": 0.1,
+    "frameMsP95": -4.205,
+    "simMsP95": 0.1,
+    "renderPrepMsP95": -2.815,
     "gpuMsP95": null,
     "drawCallsMax": 1,
-    "allocBytesPerFrame": -1236.4
+    "allocBytesPerFrame": -1754.5
    },
    "warnings": [
     "software renderer (SwiftShader): frame rate and GPU time are not representative of real hardware"
    ],
-   "fps": 59.2,
+   "fps": 59.8,
    "scene": "match",
    "fallback": null,
    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
-   "ms": 24863
-  },
-  "tests": {
-   "ok": true,
-   "code": 1,
-   "pass": 273,
-   "fail": 1,
-   "total": 276,
-   "ms": 110782
+   "ms": 24593
   }
  },
  "prevRound": "B2",
- "totalMs": 151479
+ "totalMs": 42052
 }

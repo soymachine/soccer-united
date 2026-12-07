@@ -228,5 +228,8 @@ export function createCharacterView({ T, palette, rigOverride = null }) {
     return d;
   }
 
-  return { rig, readable, grassDE, kitRamps, keeperRamps, skinRamp, hairRamp, createDraw, pose: poseDraw, resolveFace, resolveFaceOf, isQ12 };
+  /** Drawn angle of yaw step k (the shared heap number of the step table). */
+  const stepAngle = (k) => STEP_ANGLES[k];
+
+  return { rig, readable, grassDE, kitRamps, keeperRamps, skinRamp, hairRamp, createDraw, pose: poseDraw, resolveFace, resolveFaceOf, stepAngle, isQ12 };
 }

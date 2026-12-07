@@ -154,11 +154,13 @@ test('keeper: stands on the arc toward the ball; dives at a corner shot only aft
   put(gk, CX, end + into * 0.5);
   for (let t = 0; t < 90; t++) sim.step(st, [null, null]);
   assert.ok(gk.x > CX + 0.5 && Math.abs(gk.y - end) > 1.5 && Math.abs(gk.y - end) <= T.gameplay.keeper.posMax_m + 0.3, `gk at ${gk.x.toFixed(2)},${gk.y.toFixed(2)}`);
-  // shot at the far corner from 18 m
+  // shot at the far corner from 18 m (B3-fix-game: 28 m/s to 0.8 m inside the post; the old
+  // 22 m/s ball 1.8 m inside rolled for ~0.9 s and the keeper, now sprinting across when out of
+  // position, gathered it standing)
   put(gk, CX, end + into * 2);
   b.x = CX; b.y = end + into * 18; b.z = 0.3; b.lastTeam = 0; b.lastTouch = 9; st.aux.shot = 1;
-  const tx = CX - 3.2, ang = Math.atan2(end - b.y, tx - b.x); // lint-allow: test
-  b.vx = Math.cos(ang) * 22; b.vy = Math.sin(ang) * 22; b.vz = 1; // lint-allow: test
+  const tx = CX - 4.2, ang = Math.atan2(end - b.y, tx - b.x); // lint-allow: test
+  b.vx = Math.cos(ang) * 28; b.vy = Math.sin(ang) * 28; b.vz = 1; // lint-allow: test
   const react = levelOf(sim, st, 1).keeperReaction_s * (1.3 - 0.06 * gk.attr.keeping);
   let diveT = -1;
   for (let t = 0; t < 60 && diveT < 0; t++) { sim.step(st, [null, null]); if (gk.act === 'dive') diveT = (t + 1) / 60; }
@@ -186,7 +188,9 @@ test('set pieces: every restart the AI takes resolves within 3 s; corner box pla
   const { st, sim } = live(7);
   const seen = {};
   let start = -1, kind = '', boxCheck = false;
-  for (let t = 0; t < 60 * 150 && st.phase !== 'halftime'; t++) {
+  // the whole match, not the first half (B3-fix-game: whether a half has three restart kinds
+  // is seed luck; the tuning changes left seed 7's first half with corners and goal kicks only)
+  for (let t = 0; t < 60 * 400 && st.phase !== 'end'; t++) {
     const before = st.phase;
     sim.step(st, [null, null]);
     if (st.phase !== before && ['throw', 'corner', 'goalkick', 'freekick', 'penalty', 'kickoff'].includes(st.phase)) { start = st.tick; kind = st.phase; }
@@ -225,7 +229,7 @@ test('difficulty: CPU teams use the selected level; the AI mates of a human use 
 // ---------------------------------------------------------------------------
 // Determinism, cost, allocation
 // ---------------------------------------------------------------------------
-const GOLDEN_AI_3600 = 2057142521;  // AI vs AI, ENG–FRA seed 11, 3600 ticks (re-record on intended AI/sim changes; B3/sim-alloc-balance D-B3-SAB-3, was 923377373)
+const GOLDEN_AI_3600 = 1648316555;  // AI vs AI, ENG–FRA seed 11, 3600 ticks (re-record on intended AI/sim changes; B3-fix-game keeper/curl/urgency, was 2057142521)
 
 test('AI vs AI is deterministic: golden hash, and clone mid-way → same result', () => {
   const run = (st, sim, n) => { for (let t = 0; t < n; t++) sim.step(st, [null, null]); return st; };
@@ -299,10 +303,11 @@ test('fun acceptance: 20 AI-vs-AI 5-minute matches meet SYNTHESIS §3.6', { time
 
 // B3/sim-alloc-balance: 12 matches per level (3 were within the match-to-match noise once
 // play became more end-to-end: normal 27 vs hard 16 CPU shots over 3, 50 vs 64 over 12)
-test('difficulty: vs the scripted bot the CPU shoots and scores more from easy to hard (12 matches each)', { timeout: 180000 }, () => {
+test('difficulty: vs the scripted bot the CPU shoots and scores more from easy to hard (24 matches each)', { timeout: 300000 }, () => {
   const res = {};
   const PAIRS = [[1, 'BRA', 'SCO'], [2, 'ENG', 'FRA'], [3, 'SCO', 'BRA'], [4, 'FRA', 'ENG'], [5, 'ITA', 'MEX'], [6, 'MEX', 'ITA']];
-  const games = [...PAIRS, ...PAIRS.map(([s, h, a]) => [s + 6, h, a])];
+  // 24 matches (B3-fix-game; was 12): at ~1.3 goals per match, 12 left the order to a single goal
+  const games = [...PAIRS, ...PAIRS.map(([s, h, a]) => [s + 6, h, a]), ...PAIRS.map(([s, h, a]) => [s + 12, h, a]), ...PAIRS.map(([s, h, a]) => [s + 18, h, a])];
   for (const lvl of ['easy', 'normal', 'hard']) {
     const D = loadData(lvl === 'normal' ? {} : { difficulty: lvl });
     let shots = 0, conceded = 0;

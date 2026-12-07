@@ -54,7 +54,7 @@ export function kick(ctx, state, i, vx, vy, vz, type, power, atMult = 1) {
       const xAt = b.x + (vx * dy) / vy;
       if (abs(xAt - CX) < GOAL.halfWidth + 2) {
         aux.shot = p.team + 1;
-        if (p.team === 0) aux.shots0++; else aux.shots1++;
+        if (p.team === 0) { aux.shots0++; aux.dry0 = 0; } else { aux.shots1++; aux.dry1 = 0; }
       }
     }
   }
@@ -145,7 +145,16 @@ export function assistedAim(ctx, state, i, ang) {
   if (dy * dy0 <= 1e-6) return ang;
   const xAt = b.x + (dx * dy0) / dy;
   if (abs(xAt - CX) > GOAL.halfWidth + TAN12 * d) return ang;
-  const tx = clamp(xAt, CX - GOAL.halfWidth + 0.5, CX + GOAL.halfWidth - 0.5);
+  let tx = clamp(xAt, CX - GOAL.halfWidth + 0.5, CX + GOAL.halfWidth - 0.5);
+  // away from the keeper (B3-fix-game): a shot aimed within assistAway_m of the defending
+  // keeper's x is nudged by assistAway_m toward the wider side of the mouth, so a roughly aimed
+  // shot goes for the gap instead of into his hands (with the keeper no longer over-diving,
+  // the scripted human's centre shots scored 0.1–0.2 goals per match)
+  const k = state.players[(1 - p.team) * 11];
+  if (S.assistAway_m && abs(tx - k.x) < S.assistAway_m) {
+    const lg = k.x - (CX - GOAL.halfWidth), rg = CX + GOAL.halfWidth - k.x;
+    tx = clamp(rg >= lg ? k.x + S.assistAway_m : k.x - S.assistAway_m, CX - GOAL.halfWidth + 0.5, CX + GOAL.halfWidth - 0.5);
+  }
   return atan2(dy0, tx - b.x);
 }
 
@@ -153,7 +162,16 @@ export function assistedAim(ctx, state, i, ang) {
 export function shoot(ctx, state, i, ang, pw, type = 'shot', atMult = 1) {
   const S = ctx.T.gameplay.kicks.shot, p = state.players[i];
   const v = lerp2(S.vxy_mps, pw) * (S.attrBase + S.attrPerPoint * p.attr.shooting);
-  kickAlong(ctx, state, i, assistedAim(ctx, state, i, ang), v, lerp2(S.vz_mps, pw), type, pw, atMult);
+  let a = assistedAim(ctx, state, i, ang);
+  // human shot spread (B3-fix-game): σ = lerp(humanSpread_deg, power) × (spreadAttrBase −
+  // spreadAttrPerPoint·shooting), one draw, after the goal assist. A hard shot inside the post
+  // is no longer certain, so the critic's 100 % cells (same input → goal on every seed) are gone;
+  // the CPU has its own aim noise (ai/carrier.js aimNoise)
+  if (p.ctrl >= 0 && S.humanSpread_deg) {
+    const sg = lerp2(S.humanSpread_deg, pw) * (S.spreadAttrBase - S.spreadAttrPerPoint * p.attr.shooting) * DEG;
+    a += (rand(state) + rand(state) + rand(state) - 1.5) * 2 * sg;
+  }
+  kickAlong(ctx, state, i, a, v, lerp2(S.vz_mps, pw), type, pw, atMult);
 }
 
 /** Lofted ball to a point with launch vz: flight time 2·vz/g, vxy = d/t (×1.08 for drag). */
@@ -210,7 +228,12 @@ export function executeRequests(ctx, state) {
         else kickAlong(ctx, state, i, ang, passTable(ctx, p).free_mps, 0, 'pass', -1);
         break;
       }
-      case REQ.SHOT: if (owns) shoot(ctx, state, i, ang, pw); break;
+      case REQ.SHOT:
+        if (owns) {
+          shoot(ctx, state, i, ang, pw);
+          if (p.ctrl < 0 && ctx.reqErr[i] !== 0) b.spin = ctx.reqErr[i];   // CPU curl (ai/carrier.js; kickBall cleared the spin)
+        }
+        break;
       case REQ.CHIP: if (owns) kickAlong(ctx, state, i, ang, lerp2(K.chip.vxy_mps, 0.5), lerp2(K.chip.vz_mps, 0.5), 'chip', pw); break;
       case REQ.LOB: if (owns) kickAlong(ctx, state, i, ang, lerp2(K.lob.vxy_mps, pw), lerp2(K.lob.vz_mps, pw), 'lob', pw); break;
       case REQ.CROSS: if (owns) crossIntoBox(ctx, state, i, K.cross.vz_mps); break;
@@ -280,7 +303,10 @@ export function restartKick(ctx, state, i, ang, pw) {
       const j = tap ? pick(ctx, state, i, ang, 45, 35) : -1;
       if (j >= 0) passToPlayer(ctx, state, i, j);
       else if (tap) kickAlong(ctx, state, i, ang, 14, 0, 'pass', -1);
-      else shoot(ctx, state, i, ang, pp);
+      else {
+        shoot(ctx, state, i, ang, pp);
+        if (ai && ctx.reqErr[i] !== 0) b.spin = ctx.reqErr[i];          // CPU curled free kick (ai/setpiece.js)
+      }
       break;
     }
     case 'penalty': {
@@ -537,9 +563,22 @@ export function keeperSaves(ctx, state) {
     if (off > R) continue;
     const v = sqrt(b.vx * b.vx + b.vy * b.vy + b.vz * b.vz);
     const shot = aux.shot === 2 - t;                 // a shot by the other team
+    // reflex (B3-fix-game): a shot reaching the keeper within reflex_s of the kick finds his hands
+    // still coming up: beyond reach × (reflexReachMin + (1 − reflexReachMin)·kickT/reflex_s) it
+    // beats him unless one reflexSaveP roll comes up (then the save below as usual). Close-range
+    // finishes now beat him more often than 20 m+ shots he has watched all the way, and are not
+    // certain either way (the critic's 100 % cells)
+    if (shot && aux.kickT < K.reflex_s && off > R * (K.reflexReachMin + (1 - K.reflexReachMin) * (aux.kickT / K.reflex_s)) &&
+        rand(state) >= K.reflexSaveP) {
+      aux.noOwnId = i; aux.noOwnT = 0.2;
+      return;
+    }
     // fingertips (S6b): a fast ball near the edge of reach can squeeze past (one roll per ball)
     const edge = (off - K.edgeFrom * R) / (R * (1 - K.edgeFrom));
-    if (edge > 0 && v >= 6 && K.edgeMiss > 0 && rand(state) < edge * K.edgeMiss * clamp(v / K.edgeRefSpeed_mps, 0, 1.5)) {
+    // a shot he has watched for longer than edgeSeen_s is met with firmer hands (B3-fix-game):
+    // the fingertip chance falls as edgeSeen_s / kickT, so 20 m+ shots slip past less often
+    const seenF = shot && aux.kickT > K.edgeSeen_s ? K.edgeSeen_s / aux.kickT : 1;
+    if (edge > 0 && v >= 6 && K.edgeMiss > 0 && rand(state) < edge * K.edgeMiss * seenF * clamp(v / K.edgeRefSpeed_mps, 0, 1.5)) {
       aux.noOwnId = i; aux.noOwnT = 0.2;
       return;
     }
@@ -665,9 +704,14 @@ export function possession(ctx, state) {
     if (o.sentOff || isScripted(o.act) || b.z > D.ownMaxZ_m || sqrt(ox * ox + oy * oy) > D.ownDist_m) b.owner = -1;
   }
   if (state.phase !== 'play') return;
+  aux.dry0 += dt; aux.dry1 += dt;                    // open play since each team's last shot
   if (b.owner < 0) {
     let best = -1, bd = 1e9;
-    for (let j = 0; j < state.players.length; j++) {
+    // scan from team 0 on even ticks, team 1 on odd ones: an exact distance tie goes to
+    // the team scanned first, so neither team index wins every tie (B3-fix-game, as stepActs)
+    const n = state.players.length, j0 = (state.tick & 1) * 11;
+    for (let k = 0; k < n; k++) {
+      const j = k + j0 < n ? k + j0 : k + j0 - n;
       const q = state.players[j];
       if (q.sentOff || isScripted(q.act)) continue;
       if (aux.kickId === j && aux.kickT < KICKER_IGNORE_S) continue;

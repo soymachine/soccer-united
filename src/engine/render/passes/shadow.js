@@ -133,7 +133,7 @@ export function createShadowPass(glc, { T, margin = 1, maxInstances = 512 } = {}
 
   /** Primitive encoder handed to the casters (reused; no per-frame allocation). */
   const enc = {
-    view: null, light: null, channel: 0, n: 0, sun,
+    view: null, light: null, lightIdx: 0, channel: 0, n: 0, sun,
     cam: [0, 0], viewW: T.render.frame.width_px, viewH: T.render.frame.height_px,
     /** Shadow of (x, y, z) metres on the ground, world px, for the current light. */
     project(x, y, z, out) {
@@ -190,13 +190,36 @@ export function createShadowPass(glc, { T, margin = 1, maxInstances = 512 } = {}
     },
     flag(fx, fy) {
       enc.perMetrePx(fx, fy, tmpB);
-      const zt = FLAG.height_m, ex = Math.abs(tmpB[0]) * zt + FLAG.pennantW + 3, ey = Math.abs(tmpB[1]) * zt + 3;
-      const S = enc.S;
-      S[0] = fx - ex; S[1] = fy - ey; S[2] = fx + ex; S[3] = fy + ey;
-      S[4] = fx; S[5] = fy; S[6] = zt; S[7] = 0; S[8] = tmpB[0]; S[9] = tmpB[1]; S[10] = 0; S[11] = 0; S[12] = 1; S[13] = 0;
-      return emitS(SHADOW_KINDS.FLAG);
+      FA[0] = fx; FA[1] = fy; FA[2] = tmpB[0]; FA[3] = tmpB[1];
+      return flagS();
+    },
+    /**
+     * Built-in corner flag i (goal.js flagAnchors) for the current light, from
+     * the per-light offsets cached at create / reconfigure: only an int crosses
+     * the call (flag(fx, fy) boxed its two doubles, plus perMetrePx's: ≈ 18–40
+     * B/frame for the 4 flags, B3-fix-render).
+     */
+    flagAt(i) {
+      const a = flagList[i], o = (enc.lightIdx * flagList.length + i) * 2;
+      FA[0] = a[0]; FA[1] = a[1]; FA[2] = flagK[o]; FA[3] = flagK[o + 1];
+      return flagS();
     },
   };
+
+  /**
+   * Flag shadow instance from FA = [base x, base y (world px), the light's ground
+   * offset per metre kx, ky]: an argument block, not double arguments (boxed
+   * when the call is not inlined).
+   */
+  const FA = new Float64Array(4);
+  function flagS() {
+    const fx = FA[0], fy = FA[1], kx = FA[2], ky = FA[3];
+    const zt = FLAG.height_m, ex = Math.abs(kx) * zt + FLAG.pennantW + 3, ey = Math.abs(ky) * zt + 3;
+    const S = enc.S;
+    S[0] = fx - ex; S[1] = fy - ey; S[2] = fx + ex; S[3] = fy + ey;
+    S[4] = fx; S[5] = fy; S[6] = zt; S[7] = 0; S[8] = kx; S[9] = ky; S[10] = 0; S[11] = 0; S[12] = 1; S[13] = 0;
+    return emitS(SHADOW_KINDS.FLAG);
+  }
 
   /**
    * Append one instance from enc.S: [x0 y0 x1 y1] world-px bounding rect,
@@ -229,11 +252,25 @@ export function createShadowPass(glc, { T, margin = 1, maxInstances = 512 } = {}
     castShadow(e) {
       const f = e.view.flags;
       if (!f) return;
-      const list = f === true ? flagList : f;
-      for (let i = 0; i < list.length; i++) e.flag(list[i][0], list[i][1]);
+      if (f === true) { for (let i = 0; i < flagList.length; i++) e.flagAt(i); return; }
+      for (let i = 0; i < f.length; i++) e.flag(f[i][0], f[i][1]);
     },
   };
   let flagList = flagAnchors();
+  // per-light ground offset per metre of height at each built-in flag (lights are fixed between reconfigures)
+  let flagK = null;
+  function cacheFlagK() {
+    flagK = new Float64Array(lightsActive.length * flagList.length * 2);
+    for (let l = 0; l < lightsActive.length; l++) {
+      enc.light = lightsActive[l];
+      for (let i = 0; i < flagList.length; i++) {
+        enc.perMetrePx(flagList[i][0], flagList[i][1], tmpB);
+        flagK[(l * flagList.length + i) * 2] = tmpB[0]; flagK[(l * flagList.length + i) * 2 + 1] = tmpB[1];
+      }
+    }
+    enc.light = null;
+  }
+  cacheFlagK();
   const ballCaster = {
     name: 'ball',
     castShadow(e) {
@@ -267,6 +304,7 @@ export function createShadowPass(glc, { T, margin = 1, maxInstances = 512 } = {}
       sun = createSun(LC); enc.sun = sun; pass.sun = sun;
       lightsActive = lightList(LC, sun); gp = goalShadowParams(sun, SC);
       flagList = flagAnchors();
+      cacheFlagK();
     },
     /** Number of instances emitted last frame. */
     get count() { return enc.n; },
@@ -276,7 +314,7 @@ export function createShadowPass(glc, { T, margin = 1, maxInstances = 512 } = {}
       enc.cam[0] = view.camPx[0]; enc.cam[1] = view.camPx[1];
       fc.lightCount = lightsActive.length;
       for (let l = 0; l < lightsActive.length; l++) {
-        enc.light = lightsActive[l]; enc.channel = lightsActive[l].channel;
+        enc.light = lightsActive[l]; enc.channel = lightsActive[l].channel; enc.lightIdx = l;
         for (let i = 0; i < casters.length; i++) casters[i].castShadow(enc);
       }
       if (enc.n === 0) return;
