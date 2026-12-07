@@ -177,6 +177,49 @@ export function setProfile(p = 'default') {
   for (const fn of listeners) fn(PROFILE);
   return PROFILE;
 }
+// ---------------------------------------------------------------------------
+// Pitch-size presets (U2, D-U2-game-0/1): the pitch in metres is 68 × 110 ×
+// pitchScale; players, ball, goals and markings keep their size. The upper
+// bound comes from the net codec (positions −32..224 m at 1/256 m, codec.js
+// qPos): LENGTH ≤ 165 m leaves ≥ 59 m beyond the far goal line.
+// ---------------------------------------------------------------------------
+export const PITCH_SCALE_MIN = 1, PITCH_SCALE_MAX = 1.5;
+export const PITCH_PRESETS = Object.freeze([
+  Object.freeze({ id: 'classic', label: 'CLASSIC', pitchScale: 1 }),
+  Object.freeze({ id: 'medium', label: 'MEDIUM', pitchScale: 7 / 6 }),
+  Object.freeze({ id: 'large', label: 'LARGE', pitchScale: 4 / 3 }),
+  Object.freeze({ id: 'huge', label: 'HUGE', pitchScale: 3 / 2 }),
+]);
+export const DEFAULT_PITCH_PRESET = 'large';
+/** Clamp a requested pitch scale to [PITCH_SCALE_MIN, PITCH_SCALE_MAX]; non-numbers → the default preset's. */
+export function clampPitchScale(ps) {
+  const v = +ps;
+  if (!Number.isFinite(v) || v <= 0) return PROFILES.default.pitchScale;
+  return v < PITCH_SCALE_MIN ? PITCH_SCALE_MIN : v > PITCH_SCALE_MAX ? PITCH_SCALE_MAX : v;
+}
+/** Preset by id (unknown → the default preset) or by scale (→ the nearest preset). */
+export function pitchPreset(idOrScale) {
+  if (typeof idOrScale === 'number') {
+    let best = PITCH_PRESETS[0];
+    for (const p of PITCH_PRESETS) if (Math.abs(p.pitchScale - idOrScale) < Math.abs(best.pitchScale - idOrScale)) best = p;
+    return best;
+  }
+  for (const p of PITCH_PRESETS) if (p.id === idOrScale) return p;
+  for (const p of PITCH_PRESETS) if (p.id === DEFAULT_PITCH_PRESET) return p;
+  return PITCH_PRESETS[2];
+}
+/**
+ * Change only the pitch size (the render scale stays). No-op when unchanged
+ * (listeners are not called); else as setProfile. Returns PROFILE.
+ */
+export function setPitchScale(ps) {
+  const v = clampPitchScale(ps);
+  if (v === PITCH_SCALE) return PROFILE;
+  const ws = WORLD_SCALE;
+  const named = ws === PROFILES.default.worldScale && v === PROFILES.default.pitchScale ? PROFILES.default
+    : ws === 1 && v === 1 ? PROFILES.legacy : { name: 'custom', worldScale: ws, pitchScale: v };
+  return setProfile(named);
+}
 /** Call fn(PROFILE) now and after every setProfile (derived caches, e.g. projection KEY range). */
 export function onProfile(fn) { listeners.push(fn); fn(PROFILE); return () => { const i = listeners.indexOf(fn); if (i >= 0) listeners.splice(i, 1); }; }
 /**

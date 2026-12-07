@@ -33,7 +33,7 @@ export function moveTo(ctx, state, i, tx, ty, full, sprint) {
     return;
   }
   const top = planSpeed(ctx.T, p);
-  let v = full || d > sprint ? top * 1.2 : top * ctx.T.ai.roles.returnSpeedMul;
+  let v = full || d > sprint ? top * 1.2 : top * ctx.AI.roles.returnSpeedMul;
   if (v > d * 2.5 && !full) v = d * 2.5;
   ctx.ivx[i] = (dx / d) * v; ctx.ivy[i] = (dy / d) * v;
 }
@@ -61,7 +61,7 @@ export function moveToT(ctx, state, i, t, full, sprint) {
   }
   const pl = ctx.T.gameplay.player;                          // = planSpeed(T, p), inline (no double return)
   const top = pl.topSpeed_mps * (pl.speedAttrBase + pl.speedAttrPerPoint * p.attr.speed);
-  let v = full || d > sprint ? top * 1.2 : top * ctx.T.ai.roles.returnSpeedMul;
+  let v = full || d > sprint ? top * 1.2 : top * ctx.AI.roles.returnSpeedMul;
   if (v > d * 2.5 && !full) v = d * 2.5;
   ctx.ivx[i] = (dx / d) * v; ctx.ivy[i] = (dy / d) * v;
 }
@@ -78,13 +78,13 @@ export function gauss(state, sigma) {
  * human, so a harder CPU never also makes the human's own side sharper.
  */
 export function levelOf(ctx, state, team) {
-  const A = ctx.T.ai;
+  const A = ctx.AI;
   return humanSlotOf(state, team) >= 0 ? (A.levels?.[A.matesLevel] ?? A.level) : A.level;
 }
 
 /** Aim noise (rad) with σ = (team level).aimSigma_deg × mul. */
 export function aimNoise(ctx, state, mul = 1, team = -1) {
-  const lv = team >= 0 ? levelOf(ctx, state, team) : ctx.T.ai.level;
+  const lv = team >= 0 ? levelOf(ctx, state, team) : ctx.AI.level;
   return gauss(state, lv.aimSigma_deg * DEG * mul);
 }
 
@@ -99,8 +99,8 @@ export function aimNoise(ctx, state, mul = 1, team = -1) {
 export function curlAimR(ctx, s, R, o) {
   const BP = ctx.BP, bx = R[o], by = R[o + 1], gy = R[o + 2], tx = R[o + 3], v = R[o + 4];
   const dx = tx - bx, dy = gy - by, d = sqrt(dx * dx + dy * dy), t = d / (0.85 * v);
-  let bend = 0.5 * s * BP.curlAccel * (v / BP.curlRefSpeed) * t * t * ctx.T.ai.carrier.curlDecay;
-  if (bend > ctx.T.ai.carrier.curlMaxBend_m) bend = ctx.T.ai.carrier.curlMaxBend_m;
+  let bend = 0.5 * s * BP.curlAccel * (v / BP.curlRefSpeed) * t * t * ctx.AI.carrier.curlDecay;
+  if (bend > ctx.AI.carrier.curlMaxBend_m) bend = ctx.AI.carrier.curlMaxBend_m;
   const side = tx >= CX ? 1 : -1;
   R[o + 4] = gy; R[o + 3] = tx + side * bend;
   R[o] = atan2(gy - by, R[o + 3] - bx);
@@ -146,7 +146,7 @@ export function posValue(ctx, team, half, x, y) {
 }
 /** R[o + 2] = posValue(ctx, team, half, R[o], R[o + 1]) (R[o + 2] is also used as scratch). */
 export function posValueR(ctx, team, half, R, o) {
-  const U = ctx.T.ai.utility, gy = attackGoalY(team, half), x = R[o], y = R[o + 1];
+  const U = ctx.AI.utility, gy = attackGoalY(team, half), x = R[o], y = R[o + 1];
   const dx = CX - x, dy = gy - y, d = sqrt(dx * dx + dy * dy);
   const prog = 1 - (dy < 0 ? -dy : dy) / LENGTH;          // 0 at the own goal line, 1 at the attacked one
   const near = 1 - d / U.valueRange_m;
@@ -166,9 +166,9 @@ export function shotXG(ctx, team, half, x, y, open) {
 }
 /** R[o + 2] = shotXG(ctx, team, half, R[o], R[o + 1], open = R[o + 3]). */
 export function shotXGR(ctx, team, half, R, o) {
-  const U = ctx.T.ai.utility, gy = attackGoalY(team, half), x = R[o], y = R[o + 1], open = R[o + 3];
+  const U = ctx.AI.utility, gy = attackGoalY(team, half), x = R[o], y = R[o + 1], open = R[o + 3];
   const dx = CX - x, dy = gy - y, d = sqrt(dx * dx + dy * dy);
-  if (d > ctx.T.ai.carrier.shootRange_m) { R[o + 2] = 0; return; }
+  if (d > ctx.AI.carrier.shootRange_m) { R[o + 2] = 0; return; }
   let bf = U.xgAt0 - d / U.xgFalloff_m;
   // long range fades out faster than the linear model (B3-fix-game): measured AI-vs-AI conversion
   // was 17 % at 20–25 m and 1 % at 25–30 m, but the linear xG still rated them 0.16–0.12, so

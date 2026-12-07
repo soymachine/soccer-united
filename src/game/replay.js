@@ -124,7 +124,9 @@ export function createReplay({ T, setup, seconds = null }) {
       vBall[bo + 3] = b.rot[0]; vBall[bo + 4] = b.rot[1]; vBall[bo + 5] = b.rot[2]; vBall[bo + 6] = b.rot[3];
       vBall[bo + 7] = b.hidden ? 1 : 0;
     } else vBall[bo + 7] = 2;                       // no ball view
-    vCam[s * 2] = view.camPx[0]; vCam[s * 2 + 1] = view.camPx[1];
+    // the view CENTRE is recorded (U2: the frame size can change between the live tick
+    // and the replay — zoom / resize — and the replay keeps what was in the middle)
+    vCam[s * 2] = view.camPx[0] + ((view.frameW || 320) >> 1); vCam[s * 2 + 1] = view.camPx[1] + ((view.frameH || 256) >> 1);
     vTick[s] = tick;
     rp.stats.views++;
   };
@@ -215,7 +217,7 @@ export function createReplay({ T, setup, seconds = null }) {
     }
     let cx = vCam[s * 2], cy = vCam[s * 2 + 1];
     if (f > 0) { cx = Math.round(cx + (vCam[s1 * 2] - cx) * f); cy = Math.round(cy + (vCam[s1 * 2 + 1] - cy) * f); }
-    view.camPx[0] = cx; view.camPx[1] = cy;
+    view.camPx[0] = cx - ((view.frameW || 320) >> 1); view.camPx[1] = cy - ((view.frameH || 256) >> 1);
     return true;
   };
 

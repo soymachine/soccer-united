@@ -11,6 +11,11 @@
 //   P3  hud         → resolve  view.hudLayer, dim, zoom windows   [S7 passes/hud.js]
 //   P4  present     → canvas   integer upscale + letterbox
 //
+// Frame size (U2, D-U2-front-1): the logical frame is layout.fw × layout.fh
+// (320×256 by default; variable in the game's fill mode, render/viewport.js).
+// frame() compares it with the targets and re-allocates them (and tells the
+// passes via pass.resize?(fw, fh)) when it changed; steady frames do not.
+//
 // Passes are { name, draw(fc), dispose?() }. The renderer binds the pass's
 // target before draw() (passes may rebind), clears every target once per
 // frame, times each pass on the GPU when possible and counts draw calls.
@@ -57,14 +62,18 @@ export const PASS_TARGETS = {
 export function createRenderer({ glc, T, layout, timing = false, props = true }) {
   const gl = glc.gl;
   const R = T.render;
-  const FW = R.frame.width_px, FH = R.frame.height_px, M = R.frame.margin_px;
-  const TW = FW + 2 * M, TH = FH + 2 * M;
+  const M = R.frame.margin_px;
+  let FW = layout?.fw || R.frame.width_px, FH = layout?.fh || R.frame.height_px;
+  let TW = FW + 2 * M, TH = FH + 2 * M;
 
-  const targets = {
-    mask: createTarget(glc, { name: 'mask', w: TW, h: TH, color: 'rgba8' }),   // RGBA: per-light shadow channels (§2.5)
-    gbuf: createTarget(glc, { name: 'gbuf', w: TW, h: TH, color: 'rgba8ui', depth: 'texture' }),
-    resolve: createTarget(glc, { name: 'resolve', w: TW, h: TH, color: 'rgba8' }),
-  };
+  const targets = {};
+  function allocTargets() {
+    for (const k in targets) targets[k].dispose();
+    targets.mask = createTarget(glc, { name: 'mask', w: TW, h: TH, color: 'rgba8' });   // RGBA: per-light shadow channels (§2.5)
+    targets.gbuf = createTarget(glc, { name: 'gbuf', w: TW, h: TH, color: 'rgba8ui', depth: 'texture' });
+    targets.resolve = createTarget(glc, { name: 'resolve', w: TW, h: TH, color: 'rgba8' });
+  }
+  allocTargets();
 
   const palette = createPalette(R.palette);
   let rampVersion = -1;
@@ -93,7 +102,7 @@ export function createRenderer({ glc, T, layout, timing = false, props = true })
     ...(props ? [createBallPass(glc, { T, margin: M, palette })] : []),     // P1b' (S3): ball impostor
     createCharactersPass(glc, { T, margin: M }),   // P1c (S2): draws view.characters, no-op when empty
     createResolvePass(glc, { margin: M }),
-    createHudPass(glc, { margin: M, width: FW, height: FH }),   // P3 (S7): view.hudLayer (no-op without it)
+    createHudPass(glc, { margin: M, width: FW, height: FH }),   // resized with the frame (pass.resize)   // P3 (S7): view.hudLayer (no-op without it)
     createPresentPass(glc, { margin: M }),
   ];
 
@@ -105,7 +114,19 @@ export function createRenderer({ glc, T, layout, timing = false, props = true })
     get renderer() { return glc.caps.renderer; },
     get software() { return glc.caps.software; },
     lostFrames: 0,
+    /** Frame-size changes (target re-allocations) so far. */
+    resizes: 0,
   };
+
+  /** Re-allocate the targets for a new frame size (U2: zoom / window resize). */
+  function resizeFrame(fw, fh) {
+    FW = fw; FH = fh; TW = FW + 2 * M; TH = FH + 2 * M;
+    projOpts.w = TW; projOpts.h = TH;
+    fc.frameSize[0] = FW; fc.frameSize[1] = FH;
+    allocTargets();
+    for (let i = 0; i < passes.length; i++) passes[i].resize?.(FW, FH);
+    stats.resizes++;
+  }
 
   const clearU = new Uint32Array(4), clearF = new Float32Array(4);
 
@@ -145,6 +166,8 @@ export function createRenderer({ glc, T, layout, timing = false, props = true })
 
   const renderer = {
     targets, palette, stats, passes, timer,
+    /** Current logical frame size [w, h] (320×256 unless the layout says otherwise). */
+    get frameSize() { return fc.frameSize; },
     /** Optional override of view.debugView (dev keys). */
     debugView: null,
 
@@ -152,6 +175,7 @@ export function createRenderer({ glc, T, layout, timing = false, props = true })
     frame(view) {
       if (glc.lost || glc.failed) { stats.lostFrames++; return; }
       const t0 = timeCpu ? performance.now() : 0;
+      if (layout && layout.fw && (layout.fw !== FW || layout.fh !== FH)) resizeFrame(layout.fw, layout.fh);
       syncRamps();
       fc.view = view;
       fc.lightCount = 1;
@@ -203,7 +227,7 @@ export function createRenderer({ glc, T, layout, timing = false, props = true })
       return matrix(camPx, out, projOpts);
     },
 
-    /** QA: the exact 320×256 palette image (RGBA, top-down rows). Forces a GPU sync. */
+    /** QA: the exact frame palette image (RGBA, top-down rows; FW×FH = renderer.frameSize, 320×256 by default). Forces a GPU sync. */
     readLowRes() {
       const out = new Uint8Array(FW * FH * 4);
       if (glc.lost || glc.failed) return out;

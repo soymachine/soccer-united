@@ -28,7 +28,8 @@ import { makeBallParams, createContacts } from '../engine/physics/ball.js';
 import { createGoals, stepBallTick } from '../engine/physics/collide.js';
 import { makeMoverParams, makeSeparationParams, stepMoverV, separateMovers } from '../engine/physics/kinematic.js';
 import { BALL_FLAGS, NUM_PLAYERS, AT_NEVER, makeAux, makeCtl, createMatch, createInput, inputFromVector, clone, copyInto, stabilizeShape } from './state.js';
-import { GOAL, CX, LENGTH, WIDTH, defendedEnd, objInPenaltyBox } from './pitch.js';
+import { GOAL, CX, LENGTH, WIDTH, PITCH_SCALE, defendedEnd, objInPenaltyBox, setPitchScale } from './pitch.js';
+import { scaledAi } from './ai/scale.js';
 import { contactsToEvents } from './events.js';
 import { initIntercept, predictBall, timesToBall } from './ai/intercept.js';
 import { initControl, readSticks, controlAftertouch, controlHumans } from './control.js';
@@ -49,6 +50,9 @@ export function createSim(T) {
     SP: makeSeparationParams(T),
     MP: [],
     goals: createGoals(GOAL, CX, LENGTH),
+    // U2 (D-U2-game-2): pitch the context's geometry / AI view were built for, and the AI
+    // tuning view (T.ai on the reference pitch, else size-tied keys scaled; ai/scale.js)
+    pitchS: PITCH_SCALE, AI: scaledAi(T.ai, PITCH_SCALE), aiSrc: T.ai, aiLevel: T.ai.level,
     contacts: createContacts(16),
     events: [],
     // intents (§4.8 steps 1–2): desired velocity + one request per player
@@ -243,10 +247,35 @@ function ensureAux(state) {
   if (!state.form) state.form = ['4-4-2', '4-4-2'];
 }
 
+/**
+ * U2 (D-U2-game-1/2): the state's pitch is the truth. Apply it if the active
+ * profile differs (guest after a FULL keyframe, a match created elsewhere), then
+ * refresh what the context derived from the pitch or T.ai: goal colliders (in
+ * place, no allocation) and the AI tuning view. Cheap compares on the hot path.
+ */
+function syncPitch(ctx, state) {
+  const ps = state.aux.pitch;
+  if (ps > 0 && ps !== PITCH_SCALE) setPitchScale(ps);
+  const T = ctx.T;
+  if (ctx.pitchS !== PITCH_SCALE) {
+    ctx.pitchS = PITCH_SCALE;
+    const off = GOAL.halfWidth + GOAL.postRadius;
+    for (let e = 0; e < 2; e++) {
+      const g = ctx.goals[e];
+      g.cx = CX; g.xL = CX - off; g.xR = CX + off; g.lineY = e === 0 ? 0 : LENGTH;
+    }
+    ctx.aiSrc = null;
+  }
+  if (ctx.aiSrc !== T.ai || ctx.aiLevel !== T.ai.level) {
+    ctx.aiSrc = T.ai; ctx.aiLevel = T.ai.level; ctx.AI = scaledAi(T.ai, PITCH_SCALE);
+  }
+}
+
 function stepCtx(ctx, state, inputs) {
   const ev = ctx.events, dt = ctx.dt, b = state.ball;
   ev.length = 0;
   ensureAux(state);
+  syncPitch(ctx, state);
   if (!state.aux.started) initMatch(ctx, state);
   if (state.phase === 'end') { state.tick++; state.phaseT += dt; return ev; }
   ctx.taken = 0; ctx.foulBy = -1; ctx.actBall = -1;
@@ -312,7 +341,7 @@ function playerContacts(ctx, state) {
 
 /** §4.8 step 3: stepMover for every free player, then separation and bounds. */
 function movePlayers(ctx, state) {
-  const T = ctx.T, b = state.ball, lvl = T.ai.level;
+  const T = ctx.T, b = state.ball, lvl = ctx.AI.level;
   for (let i = 0; i < NUM_PLAYERS; i++) {
     const p = state.players[i];
     if (p.sentOff || isScripted(p.act)) continue;

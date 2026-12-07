@@ -118,15 +118,15 @@ test('restart/kick-off pans: ease-in-out, inside the clamp, then back to followi
 });
 
 test('U1 windup look-ahead: a human winding up moves the follow target windupLead_px along his facing (D-U1-front-2)', async () => {
-  const { CX, CY } = await import('../src/game/pitch.js');
+  const PITCH = await import('../src/game/pitch.js');   // live bindings (U2 pitch presets)
   const st = createMatch(matchSetup(teams, { seed: 3, humans: [{ team: 0 }, null] }));
   const i = st.ctrlOf[0], p = st.players[i], b = st.ball;
   assert.ok(i >= 0);
   const W = T.camera.windupLead_px;
   assert.ok(W > 0);
   const place = (act, face, ctrl = i) => {
-    p.x = CX; p.y = CY; p.act = act; p.face = face; st.ctrlOf[0] = ctrl;
-    b.owner = i; b.x = CX; b.y = CY; b.vx = b.vy = 0;
+    p.x = PITCH.CX; p.y = PITCH.CY; p.act = act; p.face = face; st.ctrlOf[0] = ctrl;
+    b.owner = i; b.x = PITCH.CX; b.y = PITCH.CY; b.vx = b.vy = 0;
     const cam = createCamera(T); cam.reset(st); return [cam.x, cam.y];
   };
   const base = place('idle', 0), right = place('windup', 0), up = place('windup', -Math.PI / 2);

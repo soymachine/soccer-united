@@ -2190,3 +2190,132 @@
   - Curl gives no measurable edge against the keeper in the scripted far-post probe.
   - Small tap curl in real time.
   - The 30 × 32 m view.
+
+## U2/U2-front-zoom — 2026-12-07
+- What changed (FRONT area): fullscreen variable framebuffer + live integer zoom, pitch-size menus.
+  - `src/engine/render/viewport.js` (new): `fillLayout`, `zoomLevels`, `levelIndex`, `menuScale` (pure). `src/main.js`: fill mode for `?scene=game` (`?fill=0|1`, `?zoom=n`), `layout.fw/fh`, `ctx.setZoom / setUiMode / zoomInfo`, `__SU.zoomInfo`; other scenes keep the fixed 320×256 letterbox.
+  - `render/renderer.js`: targets follow `layout.fw/fh` (lazy re-alloc, `pass.resize`, `renderer.frameSize`, `stats.resizes`); `passes/hud.js` (scratch resize, layer of any size), `passes/pitch.js` (resize → static uniforms), `passes/shadow.js` (cull rect = frame). `render/font.js`: `layer.resize`, `layer.origin` (plot/fillRect offset).
+  - `game/hud.js`: everything anchored to the layer size (`radarBox`, `arrowClamp`, centred banner/captions/strip, clock at the right edge). `game/camera.js`: `setView(w, h)` (centre kept, clamp box, oversized views centred), deadzone/lead scale with the view (`camera.json viewScale`). `game/replay.js`: records the view centre. `scenes/play.js`: `layout` + `cfg.pitchScale`. `scenes/game.js`: layer/menu origin sync, zoom keys/wheel/pinch + 1.25 s ZOOM indicator, UI mode for menus/overlays, pitch preset → `setPitchScale` before the renderer, matchSetup / `room.start({ pitchScale })`, guest read-only, `__SU.game.setZoom/zoomStep`. `game/menus.js`: OPTIONS ZOOM (replaces PIXEL SCALE) and PITCH SIZE, team-select pitch line, zoom windows at the menu origin, controls page ZOOM row. `engine/input`: `+`/`−` keys, wheel/ctrl-wheel, two-finger pinch, taps in variable frame px, fill-mode touch layout (overlay in every orientation, pause under the clock row).
+  - `data/tuning/render.json zoom`, `data/tuning/camera.json viewScale`. Tools: `tools/qa/u2-zoom.mjs`, `tools/qa/u2-menus.mjs` (new), `perf.mjs --viewport`, `ux-play.mjs` touch taps through the menu origin. Tests: `tests/viewport.test.mjs`, `tests/camera-view.test.mjs`.
+- Why: owner request U2 (pitch size + amount of pitch visible, always fullscreen). Decisions D-U2-front-1..3.
+- Verified:
+  - `u2-zoom.mjs`: 5 viewports (1920×1080, 1366×768, 1280×1024, 390×844@3, 844×390@3) × every level = 19 cases, all fill (offset ∈ (−s, 0]), 0 px differ between the device screenshot and the s× upscale of readLowRes, HUD clock at the right edge, camera inside its box. Levels: 1920×1080 960×540 … 320×180 (default 480×270); 1366×768 683×384 / 456×256* / 342×192; 1280×1024 640×512 / 427×342 / 320×256* / 256×205; portrait 390×844 / 293×633* / 234×507; landscape 844×390 … 422×195 (507×234*).
+  - `u2-menus.mjs`: title/options/teams centred; pause from the nearest zoom switches to a ≥ 320×256 frame and back; CLASSIC/MEDIUM/LARGE/HUGE start matches with PITCH_SCALE = state.aux.pitch (PX 722×870 … 1082×1306); 0 page errors. Screenshots looked at (docs/tracking/rounds/U2/front/).
+  - ux-play `--only touch` (landscape/portrait @3x): title tap, VS CPU, team taps → match, stick moves P1 (3.07 / −2.36 m), overlay layout; 0 errors.
+  - Ref scene: pixel-identical to rounds/U1 refcompare render (0 px). front-shots: 14 shots, 0 errors (640×512 = the old 320×256 frame).
+  - node --test: 330 pass / 4 fail / 2 todo; the fails are GAME-area work in progress (codec fuzz FULL, scaledAi, createMatch §4.3 shape with aux.pitch) + the known side-slide foul rate. All front tests pass.
+  - perf (`--scene game --param go=match --viewport 1920x1080`, 20 s, SwiftShader): 960×540 frame 38.9 fps, prep p50/p95 0.22/0.36 ms, draws 8, alloc ~1.9 kB/frame; default 480×270 39.1 fps, prep 0.23/0.38 ms, ~1.3 kB/frame (fps bound by the software 1920×1080 present at both).
+- Open issues:
+  - Root README.md (not FRONT area) still describes PIXEL SCALE / no zoom: add ZOOM (+/−, wheel, pinch) and PITCH SIZE.
+  - Pinch was tested by code path only (no two-finger CDP probe). Real-GPU timing at 960×540 needs hardware.
+  - fun.mjs / u1-verify-frames not re-run here (GAME / fixed `?scene=match`, untouched by this change).
+
+## U2/U2-game-pitch — 2026-12-07
+- **What changed**
+  - `src/game/pitch.js`: pitch-size presets. `PITCH_PRESETS` are CLASSIC 1 (68 × 110 m), MEDIUM 7/6 (79 × 128 m), LARGE 4/3 (90.7 × 146.6 m, the default) and HUGE 3/2 (102 × 165 m). Also added: `DEFAULT_PITCH_PRESET`, `PITCH_SCALE_MIN`/`MAX` (1 … 1.5), `clampPitchScale`, `pitchPreset`, and `setPitchScale`, which keeps worldScale and is a no-op when the scale is unchanged.
+  - `src/game/state.js`: `createMatch({ pitchScale })` applies the pitch first and stores it in `aux.pitch`. `aux.pitch` is not in AUX_KEYS and is not hashed by itself. copyMatch copies it.
+  - `src/game/teams.js`: matchSetup passes `pitchScale` through.
+  - `src/game/sim.js`: `syncPitch` runs on every step. When the state's pitch differs from the active one, it applies the state's pitch. It updates the goal colliders in place (`ctx.goals` was stale, built once per tuning) and rebuilds the AI view `ctx.AI`.
+  - `src/game/ai/scale.js` (new) with `data/tuning/ai.json pitchScaling`: the size-tied AI keys are multiplied by k^e, with k = pitch / (4/3). On LARGE the AI uses T.ai itself, so the default is unchanged.
+  - `src/game/ai/*.js` and `control.js`: `ctx.T.ai` → `ctx.AI`.
+  - `src/net/room.js`: the host puts `pitchScale` in the room config, and both sides build the match with it.
+  - `src/net/codec.js`: FULL_VERSION 2 adds `aux.pitch` as one f64. Snapshot and input sizes stay 215 / 25 B.
+  - `tools/qa/fun.mjs`: new `--pitch` option. LENGTH is now read live; it was a stale destructured snapshot. The summary now reports pitchScale and pitch_m.
+  - Tests: `tests/pitch-presets.test.mjs` (new, 8 tests). `net-harness` takes `pitchScale` and `checkKeyframes`. `state.test` now expects the aux key list to include `pitch`. `browser-rooms` now hosts on CLASSIC.
+- **Why**: owner request U2. The pitch size is a per-match setting, the host's choice applies online, and the CPU has to play well on every size. Decisions: D-U2-game-0 (API contract) to D-U2-game-3.
+- **How verified**
+  - `node --test`, non-browser files: 315 tests, 312 pass. The only failure is the existing side-slide foul test, and the 2 todo tests are unchanged. Determinism goldens are unchanged, so nothing was re-recorded.
+  - New tests cover:
+    - switching presets in either order with a shared sim context gives the same hashes as fresh contexts;
+    - the largest preset round-trips exactly at the far corners;
+    - a loopback host and guest on HUGE: 0 keyframe hash mismatches, and every press is applied.
+  - `browser-rooms`: the host chose CLASSIC on pages whose default is LARGE. The guest page switched to the host's pitch. 43 + 18 hash checks with 0 mismatches, including the rejoin. `browser-net` passes.
+  - fun.mjs, `docs/tracking/rounds/U2/game-pitch/`. Columns: goals / s per shot / save rate / pass completion / long passes (all normal runs are 50 matches; everything passes §3.6):
+
+    | Preset | Goals | s/shot | Save | Pass | Long passes |
+    |---|---|---|---|---|---|
+    | CLASSIC | 2.64 | 10.0 | 0.68 | 0.89 | 1.6 |
+    | MEDIUM | 2.40 | 15.2 | 0.67 | 0.91 | 5.0 |
+    | LARGE | 2.40 | 19.1 | 0.66 | 0.91 | 8.8 |
+    | HUGE | 2.42 | 23.2 | 0.60 | 0.91 | 12.8 |
+
+  - Easy and hard on the extremes, 30 matches each:
+
+    | Run | Result |
+    |---|---|
+    | easy CLASSIC | 2.07 goals, 11.1 s/shot: PASS |
+    | hard CLASSIC | 2.70 goals, 11.1 s/shot: PASS |
+    | hard HUGE | 3.33 goals, 21.2 s/shot: PASS |
+    | easy HUGE | 2.63 goals, 25.2 s/shot: FAIL on shot rate, by 0.2 s |
+    | easy LARGE (baseline) | 1.70 goals: FAIL. Seeds 31–60 give 1.63. |
+
+    easy HUGE on seeds 31–60 passes with 2.40 goals and 23.3 s/shot.
+- **Open issues**
+  - Easy is marginal on every pitch, including the unchanged default (see D-U2-game-2). A global easy-difficulty retune would change the default goldens; that is a separate balance task.
+  - FRONT-area tools `tools/qa/fun-critic.mjs`, `tools/critic/fun-critic-b3.mjs` and `tests/camera.test.mjs` destructure CX/LENGTH from a dynamic `import()`. That gives a snapshot, which goes stale if the pitch changes in the same process. They are fine on the default pitch.
+  - After a FULL keyframe from another pitch, the guest's `sim.step` calls setPitchScale, which fires the onProfile listeners. Render code must tolerate this mid-session (FRONT: `scenes/game.js` already applies `aux.pitch` before building the view).
+
+## U2/player-critic — 2026-12-07
+- Added `tools/qa/u2-player-critic.mjs` (reviewer tool, no src changes): real keyboard / mouse wheel / ctrl+wheel / CDP two-finger pinch in real-time play. Sections: presets, zoom, viewports, pinch, banner, online, cpu. Results and screenshots are in `docs/tracking/rounds/U2/player-critic/` (`player-critic-*.json`, PNGs).
+- Results: 48 of 48 checks pass after fixing the script's own row index and heuristics.
+  - **Presets via arrow keys:** CLASSIC 68.0×109.9 m (722×870 px), MEDIUM 79.4×128.4 m, LARGE 90.7×146.6 m, HUGE 102.0×165.0 m. Scale is a constant 10.61 / 7.914 px/m, and `state.aux.pitch` equals PITCH_SCALE. Camera y-range at 1366×768 far zoom: 553 / 699 / 843 / 989 px. MEDIUM persists after reload and is used by the next match.
+  - **Zoom input:** `=`, `-`, NumpadAdd, wheel ±120, ctrl+wheel, pinch (spread 1→2, pinch 2→0) and OPTIONS→ZOOM (row 11, from pause) all change the level live. The level is clamped at both ends. The indicator shows 684 ink px and is gone after 1.7 s. Zoom persists after reload (stored offset).
+  - **Viewports:** 19 levels over the 5 viewports plus 5 mid-match resizes or rotations. Black edge bars 0, non-uniform s×s blocks 0, and the shortest colour run equals s in every case. The clock is 6 px from the right edge and the radar is in the bottom-right corner at every level. The camera stays inside `lim`. Pause frames are at least 320×256.
+  - **GOAL! banner:** centred within 2 px at 960×540 and at 320×180, with a full-width band.
+  - **Online:** the host's CLASSIC reaches the guest, which had HUGE stored (guest pitch 870 px long). Zoom is independent: host 1→1→2 while guest 2→1→1. The guest's PITCH SIZE row is greyed and shows CLASSIC, and the guest's stored preference is kept. 0 page errors.
+  - **CPU (hold mode, 1920×1080 far):** CLASSIC is centred with about 11 m of grass beyond each touchline (camera x locked at -118). HUGE scrolls. Both teams keep their shape, and a goal is scored by tick about 2000 on both.
+- Open issues (minor, FRONT):
+  - At the far zoom the pause and options menus keep their 320×256 size, so they fill only 1/3 of the width on 1920×1080 at s2 (`vp_1920x1080_lv0_pause.png`). Consider using the UI level whenever the frame is 2× or more of 320×256.
+  - The touch-control overlay draws its art at 2 CSS px = 6 device px, while game pixels are s=3..5 on a 390×844@3 screen. The pixel size is mixed, with 404 non-uniform blocks while the controls are shown (`pinch_out_fingers.png`).
+  - On mobile, after any key press the touch overlay hides (by design), so the viewports run shows no controls. Touch anchoring was checked only in the pinch run (fire button at 326,760 CSS, inside the viewport).
+  - The radar stays 40×52 game px, so at s2 on 1920×1080 it is very small (80×104 device px).
+  - Disabled online option rows have low contrast over the pitch (existing issue).
+
+## U2/U2-fix-front — 2026-12-07
+- What changed (FRONT area; decisions D-U2-fix-front-1..5):
+  - `src/engine/render/viewport.js` `menuScale`: frames ≥ 2× 320×256 show menus at the UI level (pause/options at 1920×1080 far zoom now 480×270 instead of 960×540).
+  - `src/engine/input/touch.js`: control art drawn in device px on the game pixel grid (art px = multiple of layout.scale), redraw on zoom/resize.
+  - `src/game/hud.js` `radarBox` k = 2 at cover ≥ 1.8 (80×104 radar at 960×540), drawRadar scaled by k.
+  - `src/game/menus.js`: disabled rows grey (no shadow), guest PITCH SIZE value `HOST: <size>`, online hint `ONLINE: GREY VALUES ARE LOCKED`.
+  - `tools/qa/lib/harness.mjs` `parseArgs`: `--param` repeatable (was last-wins: perf `--param go=match --param zoom=-9` benchmarked the title screen). `tools/qa/perf.mjs`: `out.layout` = frame at the end of the run (flow, fw×fh, scale, zoom), `layoutAtOpen`, `--expect-frame` / `--expect-scale`, error if go=match did not reach a match; frame shown in the summary line.
+  - Live pitch bindings: `tools/qa/fun-critic.mjs`, `tools/critic/fun-critic-b3.mjs`, `tests/camera.test.mjs` read `PITCH.CX/LENGTH/WIDTH` from the module namespace. `README.md`: ZOOM / PITCH SIZE section + zoom controls (outside FRONT, assigned by the critic issue). Tests: `tests/viewport.test.mjs` (far menu frame, 2× radar).
+  - Correction of the U2/U2-front-zoom perf line: its "960×540 38.9 fps" was the title screen at 480×270. Re-measured in a match (`perf.mjs --scene game --param go=match --param zoom=-9 --viewport 1920x1080 --expect-frame 960x540`, SwiftShader, busy host load ~5/4 cores): 960×540 s2 20.5 fps, frame p50 42.8 ms, prep p50/p95 0.43/1.9 ms, 8 draws, 151 long tasks; 480×270 s4 33.1 fps, frame p50 28.8 ms, prep 0.28/1.59 ms, 7 long tasks (`docs/tracking/rounds/U2/front/perf_zoom{-9,0}.json`, overwritten with the corrected runs).
+- Why: U2 critic issues (1 major perf report, 6 minors).
+- Verified:
+  - `u2-player-critic.mjs --only viewports,pinch,online,zoom` → `docs/tracking/rounds/U2/fix-front/critic/`: 39/39 after the touch-redraw fix (first run 37/39: the overlay kept the previous zoom's grid at s3 until redrawn; fixed). 0 non-uniform blocks on every viewport level incl. 390×844 / 844×390 @3 with the touch overlay shown and the pinch shots (was 404); radar 80×104 game px at 1920×1080 s2; pause at 1920×1080 s2 on a 480×270 frame; online host CLASSIC → guest, zoom independent, 0 errors. Screenshots looked at (pause, radar, pinch controls, guest options).
+  - `critic-pack --round U2/fix-front/pack`: ref render.png byte-identical to U1 (cmp). `u2-menus.mjs` fails 0. `ux-play.mjs` flow 10/10, all runs 0 errors (its default output dir is rounds/B3; I restored those tracked files with git checkout). `front-shots`: 14 shots, 0 errors.
+  - `node --test`: 336 tests, 332 pass, 2 fail, 2 todo. The fails are the known side-slide foul rate (GAME) and the E2E `#join=` 2-minute browser test under host load ~5; that file passes alone (22/22).
+- Open issues:
+  - Real-GPU fps for the 960×540 level (lower `render.json zoom.maxPixels` to 640×384 if low-end GPUs miss 60 fps). The game scene allocates 0.2–4.8 kB/frame in a match (noisy, at both zoom levels, so it is not caused by zoom).
+  - Side-slide foul-rate test (GAME balance). `docs/design/hud.md` §3.4 still lists PIXEL SCALE (design doc, not FRONT).
+
+## U2/U2-fix-game — 2026-12-07
+- Critic minor "easy on HUGE 25.2 s/shot" (D-U2-fix-game-1). `data/tuning/ai.json`: pitchScaling `formations.attackShift_m` exponent 1 → 1.5; `levels.easy` aimSigma_deg 4.5 → 4, cpuSpeedMul 0.94 → 0.96. `src/game/ai/scale.js`: kPow supports exponent 1.5 (k·√k). Tests: `tests/pitch-presets.test.mjs` checks the 1.5 exponent; `tests/tuning.test.mjs` easy cpuSpeedMul 0.96.
+- Verified (fun.mjs, artifacts `docs/tracking/rounds/U2/game-pitch/fix-*`): easy HUGE seeds 1-30 21.79 s/shot, 2.17 goals, save 0.63 PASS (was 25.18 FAIL); easy 200 seeds goals / s per shot / save: CLASSIC 1.97 / 10.3 / 0.73, MEDIUM 1.97 / 16.7 / 0.69, LARGE 2.08 / 21.5 / 0.66, HUGE 1.99 / 23.9 / 0.66 (shot rate passes everywhere; baseline 100 seeds was HUGE 26.9 s). Normal 100: CLASSIC 2.03 / 10.2 / 0.73, LARGE 2.30 / 19.97 / 0.67 (= U1, identity), HUGE 2.14 / 23.4 / 0.66; hard 100: CLASSIC 2.40, MEDIUM 2.46, HUGE 2.80 / 20.9 s, all PASS. Difficulty ladder vs scripted human: easy 316 shots / 79 conceded < normal 339 / 116 < hard. `node --test`: 336 tests, 333 pass, 1 fail (pre-existing U1 side-slide foul rate), 2 todo.
+- Open issues: easy CPU-vs-CPU goals sit at the 2.0 threshold on every preset (1.97-2.08 on 200 seeds; was 1.87-2.23 on 100 before) — this is the easy keeper/aim balance, noise ±0.1 at 200 matches; raising it further (aim 3.5, passSigma 3, cpuSpeedMul 0.97) breaks the easy < normal ladder vs the human bot. 30-match fun on HUGE varies ±2 s per shot with seed set, so a 30-seed shot-rate check sits within the noise of the 25 s limit.
+
+## U2/U2-verify — 2026-12-07
+- What changed:
+  - New `tools/qa/u2-verify-frames.mjs` (reviewer tool). It captures stills, checks persistence across a reload (zoom and PITCH SIZE chosen through OPTIONS), and records a real-time zoom video. Output: `docs/tracking/rounds/U2/frames/*.png`, `frames/u2-verify-frames.json`, `rounds/U2/zoom.mp4` (15 s, 1920×1080).
+  - New round report `docs/tracking/rounds/U2/U2.md`.
+  - Run outputs in `docs/tracking/rounds/U2/verify/`: fun MEDIUM normal/hard, perf, critic pack, ux-play, player-critic, front-shots.
+  - No src changes. README already had the zoom and pitch-size controls from U2-fix-front; I checked them and left them as they were.
+  - `tools/qa/u1-verify-frames.mjs` rewrote `rounds/U1/frames/frames.json` (a label change only); I restored it with git checkout.
+- Why: verify the U2 round against the owner's request (pitch size + fullscreen zoom).
+- How verified:
+  - `node --test`: 336 tests, 333 pass, 1 fail (side-slide foul rate, pre-existing), 2 todo.
+  - u2-player-critic: 48/49. The zoom-indicator fail is a flake: a 7-px sprite in the probe region, and re-runs gave 10/10 twice.
+  - 19 viewport×level cases: 0 bars, 0 non-uniform blocks.
+  - Persistence across reload: PASS.
+  - Online, host CLASSIC → guest: PASS.
+  - ux-play flow 10/10, 0 errors; front-shots 14 shots, 0 errors.
+  - Legacy ref `render.png` is byte-identical to U1; the u1-verify-frames PNGs are byte-identical too.
+  - Fun: MEDIUM normal 30 matches: 2.47 goals, 16.7 s/shot, save rate 0.65. MEDIUM hard 30: 2.63 goals, 15.5 s/shot, save rate 0.69. Both PASS. Other presets reuse the U2-fix-game numbers (tree unchanged).
+  - Perf at 1920×1080 (SwiftShader): default 480×270 38.6 fps, prep p95 0.37 ms. Largest 960×540 23.0 fps, prep p95 0.57 ms. Alloc ~5–6 kB/frame.
+  - I looked at every frame and at video frames.
+- Open issues:
+  - Real-GPU fps at 960×540 is not measured.
+  - Easy CPU goals are 1.97–2.08 on every preset, right at the line.
+  - HUD text is small at the farthest zoom on 1080p.
+  - The options page attract sprite overlaps BACK at 480×270.
+  - The u2-player-critic indicator probe should exclude sprites.

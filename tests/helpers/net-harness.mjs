@@ -3,7 +3,8 @@
 // (sim-harness makeBot) reading ONLY the guest's view, like a player looking
 // at the screen; the host's human slot is played by a second bot on the
 // authoritative state. Returns prediction / press / dribble statistics.
-import { createMatch, createInput } from '../../src/game/state.js';
+import { createMatch, createInput, hashState } from '../../src/game/state.js';
+import { decodeFull, fullTick, MSG } from '../../src/net/codec.js';
 import { createSim } from '../../src/game/sim.js';
 import { createLoopback } from '../../src/net/loopback.js';
 import { wireLoopback } from '../../src/net/sync.js';
@@ -24,13 +25,26 @@ export function pct(arr, p) {
 export function runNet(o = {}) {
   const D = loadData({ difficulty: o.difficulty ?? 'easy' });
   const setup = matchSetup(D.teams, { seed: o.seed ?? 3, home: o.home ?? 'BRA', away: o.away ?? 'SCO',
-    humans: [{ team: 0 }, { team: 1 }], halfLength_s: o.half ?? 150 });
+    humans: [{ team: 0 }, { team: 1 }], halfLength_s: o.half ?? 150, pitchScale: o.pitchScale });
   const hostState = createMatch(setup);
   const link = createLoopback({ latencyMs: o.latencyMs ?? 75, jitterMs: o.jitterMs ?? 15, loss: o.loss ?? 0.05,
     reorder: o.reorder ?? 0, seed: o.linkSeed ?? 9 });
   const { host, guest } = wireLoopback(link,
     { T: D.T, state: hostState, sim: createSim(D.T) },
     { T: D.T, state: createMatch(setup), sim: createSim(D.T), recordErrors: true, now: () => link.now, onMeasure: o.onMeasure });
+  // o.checkKeyframes (U2): like room.js, hash every FULL keyframe the guest receives and compare
+  // it with the host's state hash at that tick (desync detector; counts checks / mismatches)
+  const keyCheck = { checks: 0, mismatches: 0 }, hostHash = new Map();
+  if (o.checkKeyframes) {
+    const scratch = createMatch(setup), recv = link.b.onmessage;
+    link.b.onmessage = (ch, d) => {
+      if (typeof d !== 'string' && d[0] === MSG.FULL) {
+        const tk = fullTick(d), h = hostHash.get(tk);
+        if (h !== undefined) { keyCheck.checks++; if (hashState(decodeFull(d, scratch)) !== h) keyCheck.mismatches++; }
+      }
+      recv(ch, d);
+    };
+  }
   const hostBot = makeBot(0), guestBot = makeBot(1);
   const ticks = o.ticks ?? 3600, frameMs = o.frameMs ?? TICK_MS;
   const stopAt = ticks - (o.pressStopTicks ?? 60);
@@ -48,6 +62,7 @@ export function runNet(o = {}) {
       hostAcc -= TICK_MS;
       link.advance(t);
       host.tick(hostBot(hostState), t);
+      if (o.checkKeyframes) hostHash.set(hostState.tick, hashState(hostState));
       hostTicks++;
       if (o.trace && hostTicks % 300 === 0) console.log(hostTicks, host.stats.guestMisses, host.stats.lateInputs, guest.lead.toFixed(2), guest.rtt.toFixed(1), guest.jitter.toFixed(1), guest.tick - hostState.tick, host.snapEvery);
     }
@@ -69,7 +84,7 @@ export function runNet(o = {}) {
   for (let k = 0; k < 60; k++) { t += TICK_MS; link.advance(t); host.tick(hostBot(hostState), t); guest.frame(t, idle); }
   const errs = guest.stats.predErr;
   return {
-    host, guest, link, D,
+    host, guest, link, D, keyCheck,
     ms: performance.now() - t0, guestMsPerFrame: guestMs / (ticks * TICK_MS / frameMs),
     n: errs.length, p50: pct(errs, 0.5), p95: pct(errs, 0.95), p99: pct(errs, 0.99), max: guest.stats.maxErr,
     presses: guest.stats.presses, applied: host.stats.guestRises, presses2: guest.stats.presses2, applied2: host.stats.guestRises2,

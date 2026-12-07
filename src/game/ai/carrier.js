@@ -60,7 +60,7 @@ export function carrier(ctx, state, i) {
 const R = new Float64Array(24);
 
 function decide(ctx, state, i) {
-  const A = ctx.T.ai, Cr = A.carrier, U = A.utility, L = A.lanes;
+  const A = ctx.AI, Cr = A.carrier, U = A.utility, L = A.lanes;
   const p = state.players[i], b = state.ball, team = p.team, half = state.half, lvl = levelOf(ctx, state, team);
   const sgn = attackSign(team, half), gy = attackGoalY(team, half), og = ownGoalY(team, half);
   const att = attackAngle(team, half);
@@ -234,6 +234,6 @@ function curlShot(ctx, p, gy, shotX, pw) {
   const S = ctx.T.gameplay.kicks.shot;
   R[16] = p.x; R[17] = p.y; R[18] = gy; R[19] = shotX;
   R[20] = (S.vxy_mps[0] + (S.vxy_mps[1] - S.vxy_mps[0]) * pw) * (S.attrBase + S.attrPerPoint * p.attr.shooting);
-  curlAimR(ctx, ctx.T.ai.carrier.curlSpin, R, 16);
+  curlAimR(ctx, ctx.AI.carrier.curlSpin, R, 16);
   R[14] = R[16]; R[15] = R[17];
 }

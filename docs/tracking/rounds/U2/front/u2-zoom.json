@@ -1,0 +1,754 @@
+{
+ "date": "2026-12-07T20:17:16.107Z",
+ "pitch": "large",
+ "ticks": 900,
+ "viewports": [
+  {
+   "name": "1920x1080",
+   "width": 1920,
+   "height": 1080,
+   "dpr": 1,
+   "levels": [
+    2,
+    3,
+    4,
+    5,
+    6
+   ],
+   "def": 2,
+   "shots": [
+    {
+     "level": 0,
+     "scale": 2,
+     "frame": [
+      960,
+      540
+     ],
+     "offset": [
+      0,
+      0
+     ],
+     "default": false,
+     "fill": true,
+     "pixelMismatch": 0,
+     "pixels": 2073600,
+     "edgeBlack": 0,
+     "hudX": [
+      4,
+      953
+     ],
+     "hudOk": true,
+     "cam": [
+      -30,
+      645
+     ],
+     "lim": {
+      "x0": -30,
+      "x1": 33,
+      "y0": -42,
+      "y1": 645
+     },
+     "camOk": true,
+     "file": "docs/tracking/rounds/U2/front/1920x1080_z0_s2_960x540.png",
+     "ok": true
+    },
+    {
+     "level": 1,
+     "scale": 3,
+     "frame": [
+      640,
+      360
+     ],
+     "offset": [
+      0,
+      0
+     ],
+     "default": false,
+     "fill": true,
+     "pixelMismatch": 0,
+     "pixels": 2073600,
+     "edgeBlack": 12,
+     "hudX": [
+      4,
+      633
+     ],
+     "hudOk": true,
+     "cam": [
+      130,
+      735
+     ],
+     "lim": {
+      "x0": -30,
+      "x1": 353,
+      "y0": -42,
+      "y1": 825
+     },
+     "camOk": true,
+     "file": "docs/tracking/rounds/U2/front/1920x1080_z1_s3_640x360.png",
+     "ok": true
+    },
+    {
+     "level": 2,
+     "scale": 4,
+     "frame": [
+      480,
+      270
+     ],
+     "offset": [
+      0,
+      0
+     ],
+     "default": true,
+     "fill": true,
+     "pixelMismatch": 0,
+     "pixels": 2073600,
+     "edgeBlack": 0,
+     "hudX": [
+      4,
+      473
+     ],
+     "hudOk": true,
+     "cam": [
+      210,
+      817
+     ],
+     "lim": {
+      "x0": -30,
+      "x1": 513,
+      "y0": -42,
+      "y1": 915
+     },
+     "camOk": true,
+     "file": "docs/tracking/rounds/U2/front/1920x1080_z2_s4_480x270.png",
+     "ok": true
+    },
+    {
+     "level": 3,
+     "scale": 5,
+     "frame": [
+      384,
+      216
+     ],
+     "offset": [
+      0,
+      0
+     ],
+     "default": false,
+     "fill": true,
+     "pixelMismatch": 0,
+     "pixels": 2073600,
+     "edgeBlack": 0,
+     "hudX": [
+      4,
+      377
+     ],
+     "hudOk": true,
+     "cam": [
+      259,
+      876
+     ],
+     "lim": {
+      "x0": -30,
+      "x1": 609,
+      "y0": -42,
+      "y1": 969
+     },
+     "camOk": true,
+     "file": "docs/tracking/rounds/U2/front/1920x1080_z3_s5_384x216.png",
+     "ok": true
+    },
+    {
+     "level": 4,
+     "scale": 6,
+     "frame": [
+      320,
+      180
+     ],
+     "offset": [
+      0,
+      0
+     ],
+     "default": false,
+     "fill": true,
+     "pixelMismatch": 0,
+     "pixels": 2073600,
+     "edgeBlack": 72,
+     "hudX": [
+      4,
+      313
+     ],
+     "hudOk": true,
+     "cam": [
+      295,
+      921
+     ],
+     "lim": {
+      "x0": -30,
+      "x1": 673,
+      "y0": -42,
+      "y1": 1005
+     },
+     "camOk": true,
+     "file": "docs/tracking/rounds/U2/front/1920x1080_z4_s6_320x180.png",
+     "ok": true
+    }
+   ],
+   "errors": []
+  },
+  {
+   "name": "1366x768",
+   "width": 1366,
+   "height": 768,
+   "dpr": 1,
+   "levels": [
+    2,
+    3,
+    4
+   ],
+   "def": 1,
+   "shots": [
+    {
+     "level": 0,
+     "scale": 2,
+     "frame": [
+      683,
+      384
+     ],
+     "offset": [
+      0,
+      0
+     ],
+     "default": false,
+     "fill": true,
+     "pixelMismatch": 0,
+     "pixels": 1049088,
+     "edgeBlack": 18,
+     "hudX": [
+      4,
+      676
+     ],
+     "hudOk": true,
+     "cam": [
+      91,
+      801
+     ],
+     "lim": {
+      "x0": -30,
+      "x1": 310,
+      "y0": -42,
+      "y1": 801
+     },
+     "camOk": true,
+     "file": "docs/tracking/rounds/U2/front/1366x768_z0_s2_683x384.png",
+     "ok": true
+    },
+    {
+     "level": 1,
+     "scale": 3,
+     "frame": [
+      456,
+      256
+     ],
+     "offset": [
+      -1,
+      0
+     ],
+     "default": true,
+     "fill": true,
+     "pixelMismatch": 0,
+     "pixels": 1049088,
+     "edgeBlack": 0,
+     "hudX": [
+      4,
+      449
+     ],
+     "hudOk": true,
+     "cam": [
+      204,
+      865
+     ],
+     "lim": {
+      "x0": -30,
+      "x1": 537,
+      "y0": -42,
+      "y1": 929
+     },
+     "camOk": true,
+     "file": "docs/tracking/rounds/U2/front/1366x768_z1_s3_456x256.png",
+     "ok": true
+    },
+    {
+     "level": 2,
+     "scale": 4,
+     "frame": [
+      342,
+      192
+     ],
+     "offset": [
+      -1,
+      0
+     ],
+     "default": false,
+     "fill": true,
+     "pixelMismatch": 0,
+     "pixels": 1049088,
+     "edgeBlack": 32,
+     "hudX": [
+      4,
+      335
+     ],
+     "hudOk": true,
+     "cam": [
+      266,
+      912
+     ],
+     "lim": {
+      "x0": -30,
+      "x1": 651,
+      "y0": -42,
+      "y1": 993
+     },
+     "camOk": true,
+     "file": "docs/tracking/rounds/U2/front/1366x768_z2_s4_342x192.png",
+     "ok": true
+    }
+   ],
+   "errors": []
+  },
+  {
+   "name": "1280x1024",
+   "width": 1280,
+   "height": 1024,
+   "dpr": 1,
+   "levels": [
+    2,
+    3,
+    4,
+    5
+   ],
+   "def": 2,
+   "shots": [
+    {
+     "level": 0,
+     "scale": 2,
+     "frame": [
+      640,
+      512
+     ],
+     "offset": [
+      0,
+      0
+     ],
+     "default": false,
+     "fill": true,
+     "pixelMismatch": 0,
+     "pixels": 1310720,
+     "edgeBlack": 2,
+     "hudX": [
+      4,
+      633
+     ],
+     "hudOk": true,
+     "cam": [
+      119,
+      673
+     ],
+     "lim": {
+      "x0": -30,
+      "x1": 353,
+      "y0": -42,
+      "y1": 673
+     },
+     "camOk": true,
+     "file": "docs/tracking/rounds/U2/front/1280x1024_z0_s2_640x512.png",
+     "ok": true
+    },
+    {
+     "level": 1,
+     "scale": 3,
+     "frame": [
+      427,
+      342
+     ],
+     "offset": [
+      -1,
+      -1
+     ],
+     "default": false,
+     "fill": true,
+     "pixelMismatch": 0,
+     "pixels": 1310720,
+     "edgeBlack": 0,
+     "hudX": [
+      4,
+      420
+     ],
+     "hudOk": true,
+     "cam": [
+      226,
+      758
+     ],
+     "lim": {
+      "x0": -30,
+      "x1": 566,
+      "y0": -42,
+      "y1": 843
+     },
+     "camOk": true,
+     "file": "docs/tracking/rounds/U2/front/1280x1024_z1_s3_427x342.png",
+     "ok": true
+    },
+    {
+     "level": 2,
+     "scale": 4,
+     "frame": [
+      320,
+      256
+     ],
+     "offset": [
+      0,
+      0
+     ],
+     "default": true,
+     "fill": true,
+     "pixelMismatch": 0,
+     "pixels": 1310720,
+     "edgeBlack": 0,
+     "hudX": [
+      4,
+      313
+     ],
+     "hudOk": true,
+     "cam": [
+      283,
+      834
+     ],
+     "lim": {
+      "x0": -30,
+      "x1": 673,
+      "y0": -42,
+      "y1": 929
+     },
+     "camOk": true,
+     "file": "docs/tracking/rounds/U2/front/1280x1024_z2_s4_320x256.png",
+     "ok": true
+    },
+    {
+     "level": 3,
+     "scale": 5,
+     "frame": [
+      256,
+      205
+     ],
+     "offset": [
+      0,
+      -1
+     ],
+     "default": false,
+     "fill": true,
+     "pixelMismatch": 0,
+     "pixels": 1310720,
+     "edgeBlack": 0,
+     "hudX": [
+      4,
+      249
+     ],
+     "hudOk": true,
+     "cam": [
+      321,
+      888
+     ],
+     "lim": {
+      "x0": -30,
+      "x1": 737,
+      "y0": -42,
+      "y1": 980
+     },
+     "camOk": true,
+     "file": "docs/tracking/rounds/U2/front/1280x1024_z3_s5_256x205.png",
+     "ok": true
+    }
+   ],
+   "errors": []
+  },
+  {
+   "name": "390x844p",
+   "width": 390,
+   "height": 844,
+   "dpr": 3,
+   "touch": true,
+   "levels": [
+    3,
+    4,
+    5
+   ],
+   "def": 1,
+   "shots": [
+    {
+     "level": 0,
+     "scale": 3,
+     "frame": [
+      390,
+      844
+     ],
+     "offset": [
+      0,
+      0
+     ],
+     "default": false,
+     "fill": true,
+     "pixelMismatch": 0,
+     "pixels": 2962440,
+     "edgeBlack": 0,
+     "hudX": [
+      4,
+      383
+     ],
+     "hudOk": true,
+     "cam": [
+      246,
+      341
+     ],
+     "lim": {
+      "x0": -30,
+      "x1": 603,
+      "y0": -42,
+      "y1": 341
+     },
+     "camOk": true,
+     "file": "docs/tracking/rounds/U2/front/390x844p_z0_s3_390x844.png",
+     "ok": true
+    },
+    {
+     "level": 1,
+     "scale": 4,
+     "frame": [
+      293,
+      633
+     ],
+     "offset": [
+      -1,
+      0
+     ],
+     "default": true,
+     "fill": true,
+     "pixelMismatch": 0,
+     "pixels": 2962440,
+     "edgeBlack": 0,
+     "hudX": [
+      4,
+      286
+     ],
+     "hudOk": true,
+     "cam": [
+      295,
+      447
+     ],
+     "lim": {
+      "x0": -30,
+      "x1": 700,
+      "y0": -42,
+      "y1": 552
+     },
+     "camOk": true,
+     "file": "docs/tracking/rounds/U2/front/390x844p_z1_s4_293x633.png",
+     "ok": true
+    },
+    {
+     "level": 2,
+     "scale": 5,
+     "frame": [
+      234,
+      507
+     ],
+     "offset": [
+      0,
+      -2
+     ],
+     "default": false,
+     "fill": true,
+     "pixelMismatch": 0,
+     "pixels": 2962440,
+     "edgeBlack": 35,
+     "hudX": [
+      4,
+      227
+     ],
+     "hudOk": true,
+     "cam": [
+      327,
+      549
+     ],
+     "lim": {
+      "x0": -30,
+      "x1": 759,
+      "y0": -42,
+      "y1": 678
+     },
+     "camOk": true,
+     "file": "docs/tracking/rounds/U2/front/390x844p_z2_s5_234x507.png",
+     "ok": true
+    }
+   ],
+   "errors": []
+  },
+  {
+   "name": "844x390l",
+   "width": 844,
+   "height": 390,
+   "dpr": 3,
+   "touch": true,
+   "levels": [
+    3,
+    4,
+    5,
+    6
+   ],
+   "def": 2,
+   "shots": [
+    {
+     "level": 0,
+     "scale": 3,
+     "frame": [
+      844,
+      390
+     ],
+     "offset": [
+      0,
+      0
+     ],
+     "default": false,
+     "fill": true,
+     "pixelMismatch": 0,
+     "pixels": 2962440,
+     "edgeBlack": 0,
+     "hudX": [
+      4,
+      837
+     ],
+     "hudOk": true,
+     "cam": [
+      8,
+      795
+     ],
+     "lim": {
+      "x0": -30,
+      "x1": 149,
+      "y0": -42,
+      "y1": 795
+     },
+     "camOk": true,
+     "file": "docs/tracking/rounds/U2/front/844x390l_z0_s3_844x390.png",
+     "ok": true
+    },
+    {
+     "level": 1,
+     "scale": 4,
+     "frame": [
+      633,
+      293
+     ],
+     "offset": [
+      0,
+      -1
+     ],
+     "default": false,
+     "fill": true,
+     "pixelMismatch": 0,
+     "pixels": 2962440,
+     "edgeBlack": 32,
+     "hudX": [
+      4,
+      626
+     ],
+     "hudOk": true,
+     "cam": [
+      113,
+      844
+     ],
+     "lim": {
+      "x0": -30,
+      "x1": 360,
+      "y0": -42,
+      "y1": 892
+     },
+     "camOk": true,
+     "file": "docs/tracking/rounds/U2/front/844x390l_z1_s4_633x293.png",
+     "ok": true
+    },
+    {
+     "level": 2,
+     "scale": 5,
+     "frame": [
+      507,
+      234
+     ],
+     "offset": [
+      -2,
+      0
+     ],
+     "default": true,
+     "fill": true,
+     "pixelMismatch": 0,
+     "pixels": 2962440,
+     "edgeBlack": 15,
+     "hudX": [
+      4,
+      500
+     ],
+     "hudOk": true,
+     "cam": [
+      179,
+      888
+     ],
+     "lim": {
+      "x0": -30,
+      "x1": 486,
+      "y0": -42,
+      "y1": 951
+     },
+     "camOk": true,
+     "file": "docs/tracking/rounds/U2/front/844x390l_z2_s5_507x234.png",
+     "ok": true
+    },
+    {
+     "level": 3,
+     "scale": 6,
+     "frame": [
+      422,
+      195
+     ],
+     "offset": [
+      0,
+      0
+     ],
+     "default": false,
+     "fill": true,
+     "pixelMismatch": 0,
+     "pixels": 2962440,
+     "edgeBlack": 18,
+     "hudX": [
+      4,
+      415
+     ],
+     "hudOk": true,
+     "cam": [
+      227,
+      924
+     ],
+     "lim": {
+      "x0": -30,
+      "x1": 571,
+      "y0": -42,
+      "y1": 990
+     },
+     "camOk": true,
+     "file": "docs/tracking/rounds/U2/front/844x390l_z3_s6_422x195.png",
+     "ok": true
+    }
+   ],
+   "errors": []
+  }
+ ],
+ "fails": 0
+}

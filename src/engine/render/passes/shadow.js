@@ -315,6 +315,7 @@ export function createShadowPass(glc, { T, margin = 1, maxInstances = 512 } = {}
       const { view, targets } = fc;
       enc.view = view; enc.n = 0;
       enc.cam[0] = view.camPx[0]; enc.cam[1] = view.camPx[1];
+      enc.viewW = fc.frameSize[0]; enc.viewH = fc.frameSize[1];   // U2: variable frame (cull rect)
       fc.lightCount = lightsActive.length;
       for (let l = 0; l < lightsActive.length; l++) {
         enc.light = lightsActive[l]; enc.channel = lightsActive[l].channel; enc.lightIdx = l;

@@ -20,7 +20,10 @@
 // never waits, so there is no replay (banner + camera only).
 //
 // cfg = { home, away, kits: ['home'|'away', …], humans: [{team}|null, {team}|null],
-//         halfLength_s, seed, formations?, sfx? (false: crowd only, e.g. the attract demo) }
+//         halfLength_s, seed, formations?, sfx? (false: crowd only, e.g. the attract demo),
+//         pitchScale? (U2: pitch size, game/pitch.js PITCH_PRESETS; default = the active scale) }
+// layout (optional, U2): main.js layout; the camera / HUD follow layout.fw × layout.fh
+// (the variable fill frame) at every render; without it the view is 320×256.
 // Inputs: human slot s reads input.player(s) (keyboard binding, pad s, touch for P1).
 
 import { createMatch, copyInto, inputFromVector, createInput } from '../game/state.js';
@@ -33,11 +36,12 @@ import { createDirector } from '../game/director.js';
 import { createReplay } from '../game/replay.js';
 import { PX } from '../game/pitch.js';
 
-export async function createPlay({ T, teams, renderer, input = null, lib = null, cfg = {}, session = null, audio = null }) {
+export async function createPlay({ T, teams, renderer, input = null, lib = null, cfg = {}, session = null, audio = null, layout = null }) {
   const online = !!session;
   const setup = online ? session.setup : matchSetup(teams, {
     home: cfg.home, away: cfg.away, seed: cfg.seed >>> 0, humans: cfg.humans || [{ team: 0 }, null],
     halfLength_s: cfg.halfLength_s, formations: cfg.formations,
+    ...(cfg.pitchScale ? { pitchScale: cfg.pitchScale } : {}),
   });
   if (!online && Array.isArray(cfg.kits)) setup.kits = cfg.kits.slice();
   const state = online ? session.view : createMatch(setup);
@@ -52,6 +56,7 @@ export async function createPlay({ T, teams, renderer, input = null, lib = null,
     pitch: { tileOffset: PX.grassTileOffset, markings: true, type: 'normal' },
     goals: [{ end: 0 }, { end: 1 }], flags: true, characters: [], ball: null, hud: [], debugView: 'none',
     hudLayer: null,
+    frameW: 320, frameH: 256,     // U2: the frame this view is drawn into (replay records the view centre)
   };
   if (cfg.pitchType) view.pitch.type = cfg.pitchType;
   let mv = null;
@@ -63,7 +68,9 @@ export async function createPlay({ T, teams, renderer, input = null, lib = null,
   } catch (e) { console.warn('match view unavailable, ball only:', e); mv = null; }
   const bv = mv ? null : createBallView(T);
   const hud = createHud({ T, setup: { ...setup, kits: mv?.kits || setup.kits }, palette: renderer.palette });
-  const cam = createCamera(T, { w: 320, h: 256 });
+  const fw0 = layout?.fw || 320, fh0 = layout?.fh || 256;
+  view.frameW = fw0; view.frameH = fh0;
+  const cam = createCamera(T, { w: fw0, h: fh0 });
   cam.reset(state);
   const replay = online ? null : createReplay({ T, setup });
   const director = createDirector({ T, cam, replay, audio, online, sfx: cfg.sfx !== false });
@@ -126,6 +133,11 @@ export async function createPlay({ T, teams, renderer, input = null, lib = null,
     },
     /** Draw: camera, figures, HUD (into layer, not cleared here), extra(layer) overlays, frame. */
     render(alpha, layer, hudOpts = null, extra = null) {
+      if (layout && (layout.fw !== view.frameW || layout.fh !== view.frameH)) {
+        // U2: zoom / resize: the camera keeps its centre, the replay track stores centres
+        view.frameW = layout.fw; view.frameH = layout.fh;
+        cam.setView(layout.fw, layout.fh);
+      }
       if (director.showReplay && replay.viewAt(director.vTick, view, director.vFrac)) {
         // replay: the recorded frame (figures, ball, camera) + REPLAY tag, tape noise
         if (layer && hudOpts) {

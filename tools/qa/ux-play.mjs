@@ -559,9 +559,11 @@ try {
       const { page } = await openPage(ctx, `${srv.url}/index.html`, R.errors);
       await installProbe(page);
       r.layout = await page.evaluate(() => ({ ...window.__SU.layout }));
-      const frame = await page.evaluate(() => { const L = window.__SU.layout, d = devicePixelRatio; return { x: L.x / d, y: L.y / d, w: L.w / d, h: L.h / d }; });
+      const frame = await page.evaluate(() => { const L = window.__SU.layout, d = devicePixelRatio; return { x: L.x / d, y: L.y / d, w: L.w / d, h: L.h / d, fw: L.fw || 320, fh: L.fh || 256 }; });
       r.frameCss = frame;
-      const toCss = (fx, fy) => [frame.x + (fx / 320) * frame.w, frame.y + (fy / 256) * frame.h];
+      // U2: menu coordinates (320×256 layout) → the centred menu origin in the variable frame → CSS px
+      const ox = Math.max(0, (frame.fw - 320) >> 1), oy = Math.max(0, (frame.fh - 256) >> 1);
+      const toCss = (fx, fy) => [frame.x + ((fx + ox + 0.5) / frame.fw) * frame.w, frame.y + ((fy + oy + 0.5) / frame.fh) * frame.h];
       await sleep(500); await page.screenshot({ path: path.join(out, `touch_${label}_01_title.png`) });
       await page.touchscreen.tap(...toCss(160, 180)); r.titleTap = (await waitFlow(page, /menu:play/, 2000)).ok;
       r.audioAfterTap = await page.evaluate(() => window.__SU.audio?.state);

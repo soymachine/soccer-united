@@ -35,7 +35,7 @@ const LR = new Float64Array(5);
  * arithmetic, same bits as before (dist/planSpeed written inline).
  */
 export function laneMarginR(ctx, state, team, R, o, rcv = -1) {
-  const L = ctx.T.ai.lanes, pl = ctx.T.gameplay.player;
+  const L = ctx.AI.lanes, pl = ctx.T.gameplay.player;
   const x0 = R[o], y0 = R[o + 1], x1 = R[o + 2], y1 = R[o + 3], vAvg = R[o + 4];
   const ex = x1 - x0, ey = y1 - y0, l2 = ex * ex + ey * ey, len = sqrt(l2);
   const ns = L.downstream ?? 0;                   // extra samples downstream of the foot point (U1-ai-space)
@@ -112,7 +112,7 @@ export function leadTargetR(ctx, state, j, R, o) {
 
 /** Margin (ms, from laneMargin) → success probability (ai.lanes.pBase + margin_s·pPerS, clamped). */
 export function marginToP(ctx, ms) {
-  const L = ctx.T.ai.lanes;
+  const L = ctx.AI.lanes;
   return clamp(L.pBase + ms * 0.001 * L.pPerS, L.pClamp[0], L.pClamp[1]);
 }
 

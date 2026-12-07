@@ -11,6 +11,12 @@
     "letterboxRGB": [0, 0, 0],
     "subpixelScroll": false
   },
+  "zoom": {
+    "_doc": "U2 (D-U2-front-1): the game scene fills the screen: logical frame = ceil(canvas device px / s) for an integer pixel scale s (render/viewport.js). Zoom levels = every s whose cover k = min(fw/320, fh/256) is in [minCover, maxCover] and whose frame has <= maxPixels pixels. minCover 0.7 = 180 rows on 16:9 (players stay ~1/9 of the view height); maxCover 2.15 / maxPixels 960x544 = 540 rows on 16:9 (perf bound: ~6.4x the 320x256 pixel count). Default level = k closest to 1 (16:9 landscape: the visible height closest to the old 256). Menus use a level that holds 320x256. The ref/dev scenes keep the fixed 320x256 letterboxed frame.",
+    "minCover": 0.7,
+    "maxCover": 2.15,
+    "maxPixels": 522240
+  },
   "palette": {
     "_doc": "§2.1 [LOCK] the 11 reference colours = base palette slots 0..10. Per-match palette = base + kits + GK + extra skin/hair ramps; target ≤ targetEntries, hard cap maxEntries. Every output channel is n·gridStep (12-bit look).",
     "base": [

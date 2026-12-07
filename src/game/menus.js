@@ -24,28 +24,36 @@ import {
 } from '../engine/render/font.js';
 import { IDX } from './hud.js';
 import { resolveKits } from './view/match.js';
+import { PITCH_PRESETS, DEFAULT_PITCH_PRESET, pitchPreset } from './pitch.js';
 
 // ---------------------------------------------------------------------------
 // Options
 // ---------------------------------------------------------------------------
+const ZOOM_VALUES = [-4, -3, -2, -1, 0, 1, 2, 3, 4];
 export const OPTION_DEFS = [
   { key: 'halfLength', label: 'MATCH LENGTH', values: [150, 300, 600], names: ['2×2.5 MIN', '2×5 MIN', '2×10 MIN'] },
   { key: 'difficulty', label: 'DIFFICULTY', values: ['easy', 'normal', 'hard'] },
   { key: 'aftertouch', label: 'AFTERTOUCH', values: ['low', 'normal', 'high'] },
   { key: 'pitchType', label: 'PITCH', values: ['normal', 'wet', 'muddy', 'hard', 'random'] },
+  // U2 (D-U2-front-3): pitch size preset (game/pitch.js PITCH_PRESETS); online: the host's applies
+  { key: 'pitchSize', label: 'PITCH SIZE', values: PITCH_PRESETS.map((p) => p.id), names: PITCH_PRESETS.map((p) => p.label) },
   { key: 'offside', label: 'OFFSIDE', values: [false, true], names: ['OFF', 'ON'] },
   { key: 'radar', label: 'RADAR', values: [false, true], names: ['OFF', 'ON'] },
   { key: 'quickRestarts', label: 'QUICK RESTARTS', values: [true, false], names: ['ON', 'OFF'] },
   { key: 'sound', label: 'SOUND', values: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10], bar: true },
   { key: 'controls', label: 'CONTROLS', sub: 'controls' },
   { key: 'touchLayout', label: 'TOUCH LAYOUT', values: ['right', 'left'], names: ['RIGHT', 'LEFT HANDED'] },
-  { key: 'pixelScale', label: 'PIXEL SCALE', values: ['auto', 1, 2, 3, 4, 5, 6] },
+  // U2 (D-U2-front-1): zoom = offset from the screen's default level (− far: more pitch, + near).
+  // Clamped to the levels the screen has; also +/- keys, mouse wheel, pinch. Replaces PIXEL SCALE.
+  { key: 'zoom', label: 'ZOOM', values: ZOOM_VALUES, names: ZOOM_VALUES.map(zoomName) },
 ];
-/** Options that can still change during an online match (hud.md §3.4). */
-export const ONLINE_OPTIONS = new Set(['sound', 'touchLayout']);
+/** Zoom names: 0 = NORMAL, −n = FAR n, +n = NEAR n. */
+export function zoomName(z) { return z === 0 ? 'NORMAL' : z < 0 ? `FAR ${-z}` : `NEAR ${z}`; }
+/** Options that can still change during an online match (hud.md §3.4). Zoom is local to each player. */
+export const ONLINE_OPTIONS = new Set(['sound', 'touchLayout', 'zoom']);
 export const DEFAULT_OPTIONS = Object.freeze({
   halfLength: 150, difficulty: 'normal', aftertouch: 'normal', pitchType: 'normal', offside: false, radar: false,
-  quickRestarts: true, sound: 7, touchLayout: 'right', pixelScale: 'auto',
+  quickRestarts: true, sound: 7, touchLayout: 'right', zoom: 0, pitchSize: DEFAULT_PITCH_PRESET,
 });
 
 export function loadOptions(storage = globalThis.localStorage) {
@@ -144,7 +152,9 @@ export function createMenus({ teams, options, env }) {
         const out = OPTION_DEFS.map((d, i) => ({
           label: d.label, x: 40, y: 52 + 12 * i, def: d,
           disabled: online && !ONLINE_OPTIONS.has(d.key) && !d.sub,
-          value: d.values ? () => options[d.key] : null,
+          // online: PITCH SIZE shows the match's (the host's) pitch; ZOOM the level in use
+          value: d.values ? () => (d.key === 'pitchSize' && online ? (env.matchPitch?.() || options.pitchSize)
+            : d.key === 'zoom' && env.zoomOffset ? env.zoomOffset() : options[d.key]) : null,
           fire: d.sub ? () => go(d.sub) : () => cycle(d, 1),
           left: d.values ? () => cycle(d, -1) : null,
           right: d.values ? () => cycle(d, 1) : null,
@@ -178,6 +188,8 @@ export function createMenus({ teams, options, env }) {
 
   function cycle(d, dir) {
     if (!d.values) return;
+    // zoom: step from the level in use (the stored offset may be clamped on this screen), no wrap
+    if (d.key === 'zoom') { env.zoomStep?.(dir); return; }
     const i = d.values.indexOf(options[d.key]);
     const n = d.values.length;
     options[d.key] = d.values[d.bar ? Math.max(0, Math.min(n - 1, i + dir)) : (i + dir + n) % n];
@@ -423,7 +435,9 @@ export function createMenus({ teams, options, env }) {
   function drawItems(L, its) {
     its.forEach((it, i) => {
       const selected = i === m.sel;
-      const ink = it.disabled ? P : selected ? W : G;
+      // U2-fix: disabled rows (online guest) in grey without the drop shadow: readable over the
+      // pitch (the old panel-green ink had almost no contrast), still distinct from live rows
+      const ink = selected && !it.disabled ? W : G;
       drawText(L, it.label, it.x, it.y, ink, it.disabled ? { shadow: -1 } : undefined);
       if (selected && !it.disabled) cursor(L, it.x, it.y);
       if (it.hint) drawText(L, it.hint, it.x, it.y + 9, G);
@@ -431,7 +445,10 @@ export function createMenus({ teams, options, env }) {
         const d = it.def, v = it.value();
         if (d.bar) {
           for (let k = 0; k < 10; k++) fillRect(L, 279 - 2 * (9 - k), it.y + 1, 279 - 2 * (9 - k), it.y + 5, k < v ? U()[0] : G);
-        } else drawTextR(L, optionText(d, v), 279, it.y, it.disabled ? P : U()[0]);
+        } else {
+          const txt = optionText(d, v);
+          drawTextR(L, it.disabled && d.key === 'pitchSize' ? `HOST: ${txt}` : txt, 279, it.y, it.disabled ? G : U()[0], it.disabled ? { shadow: -1 } : undefined);
+        }
       }
     });
   }
@@ -504,9 +521,10 @@ export function createMenus({ teams, options, env }) {
       const zx = x + 40, zy = y + 18;
       fillRect(L, zx, zy, zx + 63, zy + 55, -1);   // transparent: the zoom window shows through
       const b = side * 7;
-      zoom[b] = zx; zoom[b + 1] = zy; zoom[b + 2] = 64; zoom[b + 3] = 56;
+      zoom[b] = zx + L.ox; zoom[b + 1] = zy + L.oy; zoom[b + 2] = 64;   // zoom windows are in frame px (U2: + menu origin)
+      zoom[b + 3] = 56;
       const src = env.figureSrc?.(side);
-      zoom[b + 4] = src ? src[0] : zx; zoom[b + 5] = src ? src[1] : zy; zoom[b + 6] = 3;
+      zoom[b + 4] = src ? src[0] : zx + L.ox; zoom[b + 5] = src ? src[1] : zy + L.oy; zoom[b + 6] = 3;
       L.zoomN = side + 1;
       if (!team) continue;
       drawTextC(L, team.code, y + 82, W, { scale: 2 }, x + 72);
@@ -523,12 +541,16 @@ export function createMenus({ teams, options, env }) {
       if (side === 1 && m.t - ts.clashT < 60) drawTextC(L, 'CHANGE KIT', y + 160, U()[0], undefined, x + 72);
     }
     drawText(L, 'VS', 148, 110, R, { scale: 2, outline: 3 });
+    // U2: the pitch size of the coming match (OPTIONS → PITCH SIZE; online the host's choice)
+    const guest = ts.online && ts.online.role !== 'host';
+    drawTextC(L, guest ? 'PITCH SIZE: SET BY HOST' : `PITCH SIZE: ${pitchPreset(options.pitchSize).label}`, 226, G);
     hintLine(L, ts.online && ts.online.role !== 'host' ? 'HOST PICKS THE TEAMS' : ts.mode === 'local2' ? 'P1 ARROWS+SPACE  P2 WASD+F' : '◀▶ TEAM  ▲▼ KIT  FIRE:READY');
   }
 
   function drawOptions(L) {
     drawTextC(L, 'OPTIONS', 16, W, { scale: 2 });
     drawItems(L, items());
+    if (env.isOnline?.()) drawTextC(L, 'ONLINE: GREY VALUES ARE LOCKED', 228, G, { shadow: -1 });   // U2-fix: why rows are greyed
     hintLine(L, `◀▶ CHANGE  ${keysOf()[1]}:BACK`);
   }
   function drawControls(L) {
@@ -538,7 +560,7 @@ export function createMenus({ teams, options, env }) {
       // then within ~0.4 s: stick back = lob, stick to a side = curl
       ['TAP FIRE', 'PASS', 'NEAREST MATE'], ['HOLD FIRE', 'HARD PASS', 'SHOT NEAR GOAL'],
       ['THEN BACK', 'LOB IT', 'AFTER HOLD'], ['THEN SIDE', 'CURL IT', 'AFTER ANY KICK'],
-      ['B', 'LOB/SWITCH', ''], ['PAD', 'A=FIRE B=B', 'START=PAUSE']];
+      ['B', 'LOB/SWITCH', ''], ['PAD', 'A=FIRE B=B', 'START=PAUSE'], ['ZOOM', '+ / -', 'WHEEL/PINCH']];   // U2
     rows.forEach((r, i) => { drawText(L, r[0], 40, 52 + 12 * i, G); drawText(L, r[1], 136, 52 + 12 * i, W); drawText(L, r[2], 220, 52 + 12 * i, W); });
     drawItems(L, items());
   }

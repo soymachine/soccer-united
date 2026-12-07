@@ -239,6 +239,8 @@ export function createPitchPass(glc, { margin = 1, geometry = PX } = {}) {
     /** Night-mode hook: ramp names used when 1..4 light channels cover a pixel (null = 'shadow'). */
     setCoverRamps(names) { coverNames = names ? names.slice(0, 4) : null; grassType = null; },
     get geometry() { return geo; },
+    /** U2: the target height changed (variable frame): re-upload the static uniforms. */
+    resize() { staticDirty = true; },
     draw(fc) {
       const { view, targets, palette } = fc;
       const p = view.pitch || EMPTY_PITCH;

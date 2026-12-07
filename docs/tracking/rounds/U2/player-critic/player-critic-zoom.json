@@ -1,0 +1,249 @@
+{
+ "date": "2026-12-07T20:23:13.562Z",
+ "checks": [
+  {
+   "name": "zoom: = / - keys change the level live",
+   "pass": true,
+   "z0": 1,
+   "in": 2,
+   "out": 0,
+   "numpad": 1,
+   "scales": [
+    2,
+    3,
+    4
+   ]
+  },
+  {
+   "name": "zoom: mouse wheel (up = in, down = out)",
+   "pass": true,
+   "before": 1,
+   "wheelIn": 2,
+   "wheelOut": 1
+  },
+  {
+   "name": "zoom: ctrl+wheel (trackpad pinch) zooms in",
+   "pass": true,
+   "before": 1,
+   "after": 2
+  },
+  {
+   "name": "zoom: clamped at both ends",
+   "pass": true,
+   "min": 0,
+   "max": 2,
+   "n": 3
+  },
+  {
+   "name": "zoom: on-screen indicator appears then hides",
+   "pass": true,
+   "indicator": {
+    "x0": 200,
+    "x1": 256,
+    "y0": 18,
+    "y1": 29,
+    "n": 684
+   },
+   "after1_7s": null,
+   "file": "docs/tracking/rounds/U2/player-critic/zoom_indicator.png"
+  },
+  {
+   "name": "zoom: OPTIONS → ZOOM (from pause) changes the play zoom",
+   "pass": true,
+   "fPause": "match:pause",
+   "fOpt": "options",
+   "sel": 11,
+   "zAfterRight": 1,
+   "playAfter": 1,
+   "back": "match:play"
+  },
+  {
+   "name": "zoom: pause menu frame holds 320x256 and fills screen",
+   "pass": true,
+   "frame": [
+    683,
+    384
+   ],
+   "bars": {
+    "top": 0,
+    "bot": 0,
+    "left": 0,
+    "right": 0
+   }
+  },
+  {
+   "name": "zoom: persists after reload",
+   "pass": true,
+   "stored": 0,
+   "before": 1,
+   "afterReload": 1
+  },
+  {
+   "name": "zoom: every screenshot fills (no bars) with uniform s×s blocks",
+   "pass": true,
+   "seq": [
+    {
+     "label": "start",
+     "scale": 3,
+     "frame": [
+      456,
+      256
+     ],
+     "offset": 0,
+     "fill": true,
+     "nonUniform": 0,
+     "minRun": 3,
+     "bars": {
+      "top": 0,
+      "bot": 0,
+      "left": 0,
+      "right": 0
+     },
+     "file": "docs/tracking/rounds/U2/player-critic/zoom_start.png"
+    },
+    {
+     "label": "key_plus",
+     "scale": 4,
+     "frame": [
+      342,
+      192
+     ],
+     "offset": 1,
+     "fill": true,
+     "nonUniform": 0,
+     "minRun": 4,
+     "bars": {
+      "top": 0,
+      "bot": 0,
+      "left": 0,
+      "right": 0
+     },
+     "file": "docs/tracking/rounds/U2/player-critic/zoom_key_plus.png"
+    },
+    {
+     "label": "key_minus2",
+     "scale": 2,
+     "frame": [
+      683,
+      384
+     ],
+     "offset": -1,
+     "fill": true,
+     "nonUniform": 0,
+     "minRun": 2,
+     "bars": {
+      "top": 0,
+      "bot": 0,
+      "left": 0,
+      "right": 0
+     },
+     "file": "docs/tracking/rounds/U2/player-critic/zoom_key_minus2.png"
+    },
+    {
+     "label": "wheel_in",
+     "scale": 4,
+     "frame": [
+      342,
+      192
+     ],
+     "offset": 1,
+     "fill": true,
+     "nonUniform": 0,
+     "minRun": 4,
+     "bars": {
+      "top": 0,
+      "bot": 0,
+      "left": 0,
+      "right": 0
+     },
+     "file": "docs/tracking/rounds/U2/player-critic/zoom_wheel_in.png"
+    }
+   ]
+  },
+  {
+   "name": "zoom: no page errors",
+   "pass": true,
+   "errs": []
+  }
+ ],
+ "zoom": [
+  {
+   "label": "start",
+   "scale": 3,
+   "frame": [
+    456,
+    256
+   ],
+   "offset": 0,
+   "fill": true,
+   "nonUniform": 0,
+   "minRun": 3,
+   "bars": {
+    "top": 0,
+    "bot": 0,
+    "left": 0,
+    "right": 0
+   },
+   "file": "docs/tracking/rounds/U2/player-critic/zoom_start.png"
+  },
+  {
+   "label": "key_plus",
+   "scale": 4,
+   "frame": [
+    342,
+    192
+   ],
+   "offset": 1,
+   "fill": true,
+   "nonUniform": 0,
+   "minRun": 4,
+   "bars": {
+    "top": 0,
+    "bot": 0,
+    "left": 0,
+    "right": 0
+   },
+   "file": "docs/tracking/rounds/U2/player-critic/zoom_key_plus.png"
+  },
+  {
+   "label": "key_minus2",
+   "scale": 2,
+   "frame": [
+    683,
+    384
+   ],
+   "offset": -1,
+   "fill": true,
+   "nonUniform": 0,
+   "minRun": 2,
+   "bars": {
+    "top": 0,
+    "bot": 0,
+    "left": 0,
+    "right": 0
+   },
+   "file": "docs/tracking/rounds/U2/player-critic/zoom_key_minus2.png"
+  },
+  {
+   "label": "wheel_in",
+   "scale": 4,
+   "frame": [
+    342,
+    192
+   ],
+   "offset": 1,
+   "fill": true,
+   "nonUniform": 0,
+   "minRun": 4,
+   "bars": {
+    "top": 0,
+    "bot": 0,
+    "left": 0,
+    "right": 0
+   },
+   "file": "docs/tracking/rounds/U2/player-critic/zoom_wheel_in.png"
+  }
+ ],
+ "passed": 10,
+ "failed": 0
+}

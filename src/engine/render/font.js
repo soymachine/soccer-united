@@ -55,6 +55,22 @@ export function centreX(s, k = 1, cx = 160) { return cx - Math.floor(textWidth(s
 export function createLayer(w = 320, h = 256) {
   const L = {
     w, h, px: new Uint8Array(w * h), version: 0, used: false,
+    /**
+     * Drawing origin (U2): plot/fillRect add (ox, oy), so the 320×256 menu layouts
+     * can be drawn centred in a larger variable frame (layer.origin(ox, oy)).
+     * 0, 0 by default; the HUD draws in frame coordinates (L.w × L.h).
+     */
+    ox: 0, oy: 0,
+    origin(x, y) { L.ox = x | 0; L.oy = y | 0; },
+    /** U2: resize to the frame (clears the layer). No-op when unchanged. */
+    resize(nw, nh) {
+      if (nw === L.w && nh === L.h) return false;
+      L.w = nw; L.h = nh;
+      if (L.px.length < nw * nh) L.px = new Uint8Array(nw * nh);
+      else L.px = L.px.subarray(0, nw * nh);
+      L.px.fill(0); L.used = false; L.version++;
+      return true;
+    },
     /** Dim the frame under the HUD (hud.md §0 dim remap). Read by the hud pass. */
     dim: false,
     clear() { if (L.used) L.px.fill(0); L.used = false; L.dim = false; L.zoomN = 0; L.version++; },
@@ -66,6 +82,7 @@ export function createLayer(w = 320, h = 256) {
 
 /** Set one pixel to palette index idx (clipped). */
 export function plot(L, x, y, idx) {
+  x += L.ox; y += L.oy;
   if (x < 0 || y < 0 || x >= L.w || y >= L.h) return;
   L.px[y * L.w + x] = idx === HOLE ? HOLE : idx + 1;
   L.used = true;
@@ -73,6 +90,7 @@ export function plot(L, x, y, idx) {
 
 /** Fill the inclusive rect x0..x1, y0..y1 with palette index idx (HOLE allowed; -1 = transparent). */
 export function fillRect(L, x0, y0, x1, y1, idx) {
+  if (L.ox || L.oy) { x0 += L.ox; x1 += L.ox; y0 += L.oy; y1 += L.oy; }
   if (x0 < 0) x0 = 0; if (y0 < 0) y0 = 0;
   if (x1 >= L.w) x1 = L.w - 1; if (y1 >= L.h) y1 = L.h - 1;
   if (x1 < x0 || y1 < y0) return;

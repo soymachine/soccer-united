@@ -3,7 +3,10 @@
 //
 //   node tools/qa/fun.mjs [--matches 20] [--seed0 1] [--half 150] [--difficulty normal]
 //                         [--pairs ENG-FRA,...|all] [--round B2] [--out FILE.md] [--json FILE]
-//                         [--quiet] [--set ai.carrier.passMax_m=60 ...]
+//                         [--quiet] [--set ai.carrier.passMax_m=60 ...] [--pitch classic|medium|large|huge|<scale>]
+//
+// --pitch (U2) plays every match on that pitch size (pitch.js PITCH_PRESETS; default: the
+// active profile = large 4/3). The ai.json pitchScaling keys follow it (ai/scale.js).
 //
 // --set path=value (U1-ai-space) overrides one tuning value of the loaded T for this run (value
 // parsed as JSON, else a string), e.g. --set gameplay.kicks.pass.v0Max_mps=26; repeatable.
@@ -45,7 +48,8 @@ const { makeTuning } = await imp('src/game/tuning.js');
 const { attachFormations, matchSetup } = await imp('src/game/teams.js');
 const { createMatch } = await imp('src/game/state.js');
 const { createSim } = await imp('src/game/sim.js');
-const { LENGTH } = await imp('src/game/pitch.js');
+const PITCH = await imp('src/game/pitch.js');   // namespace: live bindings (U2 pitch presets)
+const { pitchPreset } = PITCH;
 const { attackGoalY } = await imp('src/game/common.js');
 
 const RESTARTS = new Set(['kickoff', 'throw', 'corner', 'goalkick', 'freekick', 'penalty']);
@@ -86,7 +90,7 @@ export function pairFor(teams, k) {
  * @param {object} o { seed, home, away, halfLength_s, profile }
  */
 export function runFunMatch(T, teams, o) {
-  const st = createMatch(matchSetup(teams, { seed: o.seed, home: o.home, away: o.away, halfLength_s: o.halfLength_s, humans: [null, null] }));
+  const st = createMatch(matchSetup(teams, { seed: o.seed, home: o.home, away: o.away, halfLength_s: o.halfLength_s, humans: [null, null], pitchScale: o.pitchScale }));
   const sim = createSim(T), dt = sim.dt, inputs = [null, null];
   let aiMs = 0;
   const aiHist = new Uint32Array(64);          // AI ms per tick histogram, 0.01 ms buckets (p99)
@@ -158,7 +162,7 @@ export function runFunMatch(T, teams, o) {
     if (st.phase === 'play') {
       m.playS += dt;
       // thirds relative to team 0's attack in the current half: 0 = team 0's defensive third
-      const g0 = attackGoalY(0, st.half), rel = g0 > 0 ? b.y / LENGTH : 1 - b.y / LENGTH;
+      const g0 = attackGoalY(0, st.half), rel = g0 > 0 ? b.y / PITCH.LENGTH : 1 - b.y / PITCH.LENGTH;
       m.thirds[rel < 1 / 3 ? 0 : rel < 2 / 3 ? 1 : 2] += dt;
       if (lastPossTeam >= 0) m.possT[lastPossTeam] += dt;
     }
@@ -291,6 +295,7 @@ function parseArgs(argv) {
     else if (k === '--round') { a.round = v; i++; } else if (k === '--out') { a.out = v; i++; }
     else if (k === '--json') { a.json = v; i++; } else if (k === '--quiet') a.quiet = true;
     else if (k === '--set') { (a.set ??= []).push(v); i++; }
+    else if (k === '--pitch') { a.pitch = v; i++; }
     else if (k === '--help' || k === '-h') { a.help = true; }
   }
   return a;
@@ -306,14 +311,16 @@ async function main() {
     let v; try { v = JSON.parse(raw); } catch { v = raw; }
     o[keys.at(-1)] = v;
   }
+  const pitchScale = args.pitch == null ? undefined : (isNaN(+args.pitch) ? pitchPreset(args.pitch).pitchScale : +args.pitch);
   const list = [];
   for (let k = 0; k < args.matches; k++) {
     const [home, away] = pairFor(teams, k);
-    const m = runFunMatch(T, teams, { seed: args.seed0 + k, home, away, halfLength_s: args.half, profile: true });
+    const m = runFunMatch(T, teams, { seed: args.seed0 + k, home, away, halfLength_s: args.half, profile: true, pitchScale });
     list.push(m);
     if (!args.quiet) console.error(`#${k} seed ${m.seed} ${home}-${away} ${m.score.join('-')} shots ${m.shots.join('+')} saves ${m.saves.join('+')} swings ${m.swings} passes ${m.passesOk}/${m.passes} stuck ${m.stuck} ai ${m.aiMsPerTick?.toFixed(4)} ms`);
   }
   const s = summarize(list);
+  s.pitchScale = PITCH.PITCH_SCALE; s.pitch_m = [+PITCH.WIDTH.toFixed(2), +PITCH.LENGTH.toFixed(2)];
   const outDir = path.join(ROOT, 'docs/tracking/rounds', args.round);
   fs.mkdirSync(outDir, { recursive: true });
   const md = args.out ? path.resolve(args.out) : path.join(outDir, 'fun.md');

@@ -1,0 +1,3063 @@
+{
+ "date": "2026-12-07T21:46:49.002Z",
+ "checks": [
+  {
+   "name": "preset classic: keys → stored → match pitch",
+   "pass": true,
+   "want": "classic",
+   "optionsFlow": "menu:options",
+   "stored": {
+    "ps": "classic",
+    "ls": "classic"
+   },
+   "flow": "match:play",
+   "aux": 1,
+   "pitch_m": [
+    68.05,
+    109.93
+   ],
+   "pitch_px": [
+    722,
+    870
+   ],
+   "pxPerM": [
+    10.61,
+    7.914
+   ],
+   "camRange_px": [
+    100,
+    553
+   ],
+   "farFrame": [
+    683,
+    384
+   ],
+   "farView_m": [
+    64.4,
+    48.5
+   ],
+   "lengthScreens": 2.27,
+   "fill": true,
+   "nonUniform": 0,
+   "errs": []
+  },
+  {
+   "name": "preset medium: keys → stored → match pitch",
+   "pass": true,
+   "want": "medium",
+   "optionsFlow": "menu:options",
+   "stored": {
+    "ps": "medium",
+    "ls": "medium"
+   },
+   "flow": "match:play",
+   "aux": 1.1666666666666667,
+   "pitch_m": [
+    79.36,
+    128.38
+   ],
+   "pitch_px": [
+    842,
+    1016
+   ],
+   "pxPerM": [
+    10.61,
+    7.914
+   ],
+   "camRange_px": [
+    220,
+    699
+   ],
+   "farFrame": [
+    683,
+    384
+   ],
+   "farView_m": [
+    64.4,
+    48.5
+   ],
+   "lengthScreens": 2.65,
+   "fill": true,
+   "nonUniform": 0,
+   "errs": []
+  },
+  {
+   "name": "preset large: keys → stored → match pitch",
+   "pass": true,
+   "want": "large",
+   "optionsFlow": "menu:options",
+   "stored": {
+    "ps": "large"
+   },
+   "flow": "match:play",
+   "aux": 1.3333333333333333,
+   "pitch_m": [
+    90.67,
+    146.57
+   ],
+   "pitch_px": [
+    962,
+    1160
+   ],
+   "pxPerM": [
+    10.61,
+    7.914
+   ],
+   "camRange_px": [
+    340,
+    843
+   ],
+   "farFrame": [
+    683,
+    384
+   ],
+   "farView_m": [
+    64.4,
+    48.5
+   ],
+   "lengthScreens": 3.02,
+   "fill": true,
+   "nonUniform": 0,
+   "errs": []
+  },
+  {
+   "name": "preset huge: keys → stored → match pitch",
+   "pass": true,
+   "want": "huge",
+   "optionsFlow": "menu:options",
+   "stored": {
+    "ps": "huge",
+    "ls": "huge"
+   },
+   "flow": "match:play",
+   "aux": 1.5,
+   "pitch_m": [
+    101.98,
+    165.02
+   ],
+   "pitch_px": [
+    1082,
+    1306
+   ],
+   "pxPerM": [
+    10.61,
+    7.914
+   ],
+   "camRange_px": [
+    460,
+    989
+   ],
+   "farFrame": [
+    683,
+    384
+   ],
+   "farView_m": [
+    64.4,
+    48.5
+   ],
+   "lengthScreens": 3.4,
+   "fill": true,
+   "nonUniform": 0,
+   "errs": []
+  },
+  {
+   "name": "presets: pitch width strictly increasing, px/m constant",
+   "pass": true,
+   "widths": [
+    68.05,
+    79.36,
+    90.67,
+    101.98
+   ],
+   "lengths": [
+    109.93,
+    128.38,
+    146.57,
+    165.02
+   ]
+  },
+  {
+   "name": "presets: MEDIUM persists after reload and is used by the next match",
+   "pass": true,
+   "ps": "medium",
+   "aux": 1.1666666666666667
+  },
+  {
+   "name": "zoom: = / - keys change the level live",
+   "pass": true,
+   "z0": 1,
+   "in": 2,
+   "out": 0,
+   "numpad": 1,
+   "scales": [
+    2,
+    3,
+    4
+   ]
+  },
+  {
+   "name": "zoom: mouse wheel (up = in, down = out)",
+   "pass": true,
+   "before": 1,
+   "wheelIn": 2,
+   "wheelOut": 1
+  },
+  {
+   "name": "zoom: ctrl+wheel (trackpad pinch) zooms in",
+   "pass": true,
+   "before": 1,
+   "after": 2
+  },
+  {
+   "name": "zoom: clamped at both ends",
+   "pass": true,
+   "min": 0,
+   "max": 2,
+   "n": 3
+  },
+  {
+   "name": "zoom: on-screen indicator appears then hides",
+   "pass": false,
+   "indicator": {
+    "x0": 200,
+    "x1": 256,
+    "y0": 18,
+    "y1": 29,
+    "n": 684
+   },
+   "after1_7s": {
+    "x0": 268,
+    "x1": 268,
+    "y0": 18,
+    "y1": 24,
+    "n": 7
+   },
+   "file": "docs/tracking/rounds/U2/verify/player-critic/zoom_indicator.png"
+  },
+  {
+   "name": "zoom: OPTIONS → ZOOM (from pause) changes the play zoom",
+   "pass": true,
+   "fPause": "match:pause",
+   "fOpt": "options",
+   "sel": 11,
+   "zAfterRight": 1,
+   "playAfter": 1,
+   "back": "match:play"
+  },
+  {
+   "name": "zoom: pause menu frame holds 320x256 and fills screen",
+   "pass": true,
+   "frame": [
+    683,
+    384
+   ],
+   "bars": {
+    "top": 0,
+    "bot": 0,
+    "left": 0,
+    "right": 0
+   }
+  },
+  {
+   "name": "zoom: persists after reload",
+   "pass": true,
+   "stored": 0,
+   "before": 1,
+   "afterReload": 1
+  },
+  {
+   "name": "zoom: every screenshot fills (no bars) with uniform s×s blocks",
+   "pass": true,
+   "seq": [
+    {
+     "label": "start",
+     "scale": 3,
+     "frame": [
+      456,
+      256
+     ],
+     "offset": 0,
+     "fill": true,
+     "nonUniform": 0,
+     "minRun": 3,
+     "bars": {
+      "top": 0,
+      "bot": 0,
+      "left": 0,
+      "right": 0
+     },
+     "file": "docs/tracking/rounds/U2/verify/player-critic/zoom_start.png"
+    },
+    {
+     "label": "key_plus",
+     "scale": 4,
+     "frame": [
+      342,
+      192
+     ],
+     "offset": 1,
+     "fill": true,
+     "nonUniform": 0,
+     "minRun": 4,
+     "bars": {
+      "top": 0,
+      "bot": 0,
+      "left": 0,
+      "right": 0
+     },
+     "file": "docs/tracking/rounds/U2/verify/player-critic/zoom_key_plus.png"
+    },
+    {
+     "label": "key_minus2",
+     "scale": 2,
+     "frame": [
+      683,
+      384
+     ],
+     "offset": -1,
+     "fill": true,
+     "nonUniform": 0,
+     "minRun": 2,
+     "bars": {
+      "top": 0,
+      "bot": 0,
+      "left": 0,
+      "right": 0
+     },
+     "file": "docs/tracking/rounds/U2/verify/player-critic/zoom_key_minus2.png"
+    },
+    {
+     "label": "wheel_in",
+     "scale": 4,
+     "frame": [
+      342,
+      192
+     ],
+     "offset": 1,
+     "fill": true,
+     "nonUniform": 0,
+     "minRun": 4,
+     "bars": {
+      "top": 0,
+      "bot": 0,
+      "left": 0,
+      "right": 0
+     },
+     "file": "docs/tracking/rounds/U2/verify/player-critic/zoom_wheel_in.png"
+    }
+   ]
+  },
+  {
+   "name": "zoom: no page errors",
+   "pass": true,
+   "errs": []
+  },
+  {
+   "name": "viewport 1920x1080 level 0 s2 960x540",
+   "pass": true,
+   "vp": "1920x1080",
+   "level": 0,
+   "scale": 2,
+   "frame": [
+    960,
+    540
+   ],
+   "fill": true,
+   "bars": {
+    "top": 0,
+    "bot": 0,
+    "left": 0,
+    "right": 0
+   },
+   "nonUniform": 0,
+   "minRun": 2,
+   "hud": {
+    "holderLeft": 446,
+    "clockRightGap": 6,
+    "radar": {
+     "x0": 914,
+     "x1": 955,
+     "y0": 482,
+     "y1": 535,
+     "n": 2268
+    }
+   },
+   "hudOk": true,
+   "camOk": true,
+   "pauseFrame": [
+    480,
+    270
+   ],
+   "pauseFill": true,
+   "menuCentreDx": null,
+   "touch": null,
+   "file": "docs/tracking/rounds/U2/verify/player-critic/vp_1920x1080_lv0_s2.png"
+  },
+  {
+   "name": "viewport 1920x1080 level 1 s3 640x360",
+   "pass": true,
+   "vp": "1920x1080",
+   "level": 1,
+   "scale": 3,
+   "frame": [
+    640,
+    360
+   ],
+   "fill": true,
+   "bars": {
+    "top": 0,
+    "bot": 0,
+    "left": 0,
+    "right": 0
+   },
+   "nonUniform": 0,
+   "minRun": 3,
+   "hud": {
+    "holderLeft": 286,
+    "clockRightGap": 6,
+    "radar": {
+     "x0": 596,
+     "x1": 637,
+     "y0": 302,
+     "y1": 355,
+     "n": 2085
+    }
+   },
+   "hudOk": true,
+   "camOk": true,
+   "pauseFrame": [
+    640,
+    360
+   ],
+   "pauseFill": true,
+   "menuCentreDx": null,
+   "touch": null,
+   "file": "docs/tracking/rounds/U2/verify/player-critic/vp_1920x1080_lv1_s3.png"
+  },
+  {
+   "name": "viewport 1920x1080 level 2 s4 480x270",
+   "pass": true,
+   "vp": "1920x1080",
+   "level": 2,
+   "scale": 4,
+   "frame": [
+    480,
+    270
+   ],
+   "fill": true,
+   "bars": {
+    "top": 0,
+    "bot": 0,
+    "left": 0,
+    "right": 0
+   },
+   "nonUniform": 0,
+   "minRun": 4,
+   "hud": {
+    "clockRightGap": 6,
+    "radar": {
+     "x0": 436,
+     "x1": 475,
+     "y0": 214,
+     "y1": 265,
+     "n": 2080
+    }
+   },
+   "hudOk": true,
+   "camOk": true,
+   "pauseFrame": [
+    480,
+    270
+   ],
+   "pauseFill": true,
+   "menuCentreDx": null,
+   "touch": null,
+   "file": "docs/tracking/rounds/U2/verify/player-critic/vp_1920x1080_lv2_s4.png"
+  },
+  {
+   "name": "viewport 1920x1080 level 3 s5 384x216",
+   "pass": true,
+   "vp": "1920x1080",
+   "level": 3,
+   "scale": 5,
+   "frame": [
+    384,
+    216
+   ],
+   "fill": true,
+   "bars": {
+    "top": 0,
+    "bot": 0,
+    "left": 0,
+    "right": 0
+   },
+   "nonUniform": 0,
+   "minRun": 5,
+   "hud": {
+    "holderLeft": 4,
+    "clockRightGap": 6,
+    "radar": {
+     "x0": 340,
+     "x1": 379,
+     "y0": 160,
+     "y1": 211,
+     "n": 2080
+    }
+   },
+   "hudOk": true,
+   "camOk": true,
+   "pauseFrame": [
+    480,
+    270
+   ],
+   "pauseFill": true,
+   "menuCentreDx": null,
+   "touch": null,
+   "file": "docs/tracking/rounds/U2/verify/player-critic/vp_1920x1080_lv3_s5.png"
+  },
+  {
+   "name": "viewport 1920x1080 level 4 s6 320x180",
+   "pass": true,
+   "vp": "1920x1080",
+   "level": 4,
+   "scale": 6,
+   "frame": [
+    320,
+    180
+   ],
+   "fill": true,
+   "bars": {
+    "top": 0,
+    "bot": 0,
+    "left": 0,
+    "right": 0
+   },
+   "nonUniform": 0,
+   "minRun": 6,
+   "hud": {
+    "holderLeft": 4,
+    "clockRightGap": 6,
+    "radar": {
+     "x0": 276,
+     "x1": 315,
+     "y0": 124,
+     "y1": 175,
+     "n": 2080
+    }
+   },
+   "hudOk": true,
+   "camOk": true,
+   "pauseFrame": [
+    480,
+    270
+   ],
+   "pauseFill": true,
+   "menuCentreDx": null,
+   "touch": null,
+   "file": "docs/tracking/rounds/U2/verify/player-critic/vp_1920x1080_lv4_s6.png"
+  },
+  {
+   "name": "resize mid-match 1920x1080 → 1344x1188",
+   "pass": true,
+   "frame": [
+    224,
+    198
+   ],
+   "scale": 6,
+   "canvas": [
+    1344,
+    1188
+   ],
+   "bars": {
+    "top": 0,
+    "bot": 0,
+    "left": 0,
+    "right": 0
+   },
+   "nonUniform": 0,
+   "zoom": {
+    "scales": [
+     2,
+     3,
+     4,
+     5,
+     6
+    ],
+    "index": 4,
+    "def": 2,
+    "scale": 6,
+    "fw": 224,
+    "fh": 198,
+    "n": 5,
+    "offset": 2
+   },
+   "file": "docs/tracking/rounds/U2/verify/player-critic/vp_1920x1080_resized_1344x1188.png"
+  },
+  {
+   "name": "viewport 1366x768 level 0 s2 683x384",
+   "pass": true,
+   "vp": "1366x768",
+   "level": 0,
+   "scale": 2,
+   "frame": [
+    683,
+    384
+   ],
+   "fill": true,
+   "bars": {
+    "top": 0,
+    "bot": 0,
+    "left": 0,
+    "right": 0
+   },
+   "nonUniform": 0,
+   "minRun": 2,
+   "hud": {
+    "holderLeft": 307,
+    "clockRightGap": 6,
+    "radar": {
+     "x0": 639,
+     "x1": 678,
+     "y0": 328,
+     "y1": 379,
+     "n": 2080
+    }
+   },
+   "hudOk": true,
+   "camOk": true,
+   "pauseFrame": [
+    683,
+    384
+   ],
+   "pauseFill": true,
+   "menuCentreDx": null,
+   "touch": null,
+   "file": "docs/tracking/rounds/U2/verify/player-critic/vp_1366x768_lv0_s2.png"
+  },
+  {
+   "name": "viewport 1366x768 level 1 s3 456x256",
+   "pass": true,
+   "vp": "1366x768",
+   "level": 1,
+   "scale": 3,
+   "frame": [
+    456,
+    256
+   ],
+   "fill": true,
+   "bars": {
+    "top": 0,
+    "bot": 0,
+    "left": 0,
+    "right": 0
+   },
+   "nonUniform": 0,
+   "minRun": 3,
+   "hud": {
+    "holderLeft": 194,
+    "clockRightGap": 6,
+    "radar": {
+     "x0": 412,
+     "x1": 453,
+     "y0": 198,
+     "y1": 251,
+     "n": 2085
+    }
+   },
+   "hudOk": true,
+   "camOk": true,
+   "pauseFrame": [
+    456,
+    256
+   ],
+   "pauseFill": true,
+   "menuCentreDx": null,
+   "touch": null,
+   "file": "docs/tracking/rounds/U2/verify/player-critic/vp_1366x768_lv1_s3.png"
+  },
+  {
+   "name": "viewport 1366x768 level 2 s4 342x192",
+   "pass": true,
+   "vp": "1366x768",
+   "level": 2,
+   "scale": 4,
+   "frame": [
+    342,
+    192
+   ],
+   "fill": true,
+   "bars": {
+    "top": 0,
+    "bot": 0,
+    "left": 0,
+    "right": 0
+   },
+   "nonUniform": 0,
+   "minRun": 4,
+   "hud": {
+    "holderLeft": 137,
+    "clockRightGap": 6,
+    "radar": {
+     "x0": 298,
+     "x1": 339,
+     "y0": 134,
+     "y1": 187,
+     "n": 2085
+    }
+   },
+   "hudOk": true,
+   "camOk": true,
+   "pauseFrame": [
+    456,
+    256
+   ],
+   "pauseFill": true,
+   "menuCentreDx": null,
+   "touch": null,
+   "file": "docs/tracking/rounds/U2/verify/player-critic/vp_1366x768_lv2_s4.png"
+  },
+  {
+   "name": "resize mid-match 1366x768 → 956x845",
+   "pass": true,
+   "frame": [
+    239,
+    212
+   ],
+   "scale": 4,
+   "canvas": [
+    956,
+    845
+   ],
+   "bars": {
+    "top": 0,
+    "bot": 0,
+    "left": 0,
+    "right": 0
+   },
+   "nonUniform": 0,
+   "zoom": {
+    "scales": [
+     2,
+     3,
+     4
+    ],
+    "index": 2,
+    "def": 1,
+    "scale": 4,
+    "fw": 239,
+    "fh": 212,
+    "n": 3,
+    "offset": 1
+   },
+   "file": "docs/tracking/rounds/U2/verify/player-critic/vp_1366x768_resized_956x845.png"
+  },
+  {
+   "name": "viewport 1280x1024 level 0 s2 640x512",
+   "pass": true,
+   "vp": "1280x1024",
+   "level": 0,
+   "scale": 2,
+   "frame": [
+    640,
+    512
+   ],
+   "fill": true,
+   "bars": {
+    "top": 0,
+    "bot": 0,
+    "left": 0,
+    "right": 0
+   },
+   "nonUniform": 0,
+   "minRun": 2,
+   "hud": {
+    "holderLeft": 286,
+    "clockRightGap": 6,
+    "radar": {
+     "x0": 594,
+     "x1": 635,
+     "y0": 454,
+     "y1": 507,
+     "n": 2268
+    }
+   },
+   "hudOk": true,
+   "camOk": true,
+   "pauseFrame": [
+    320,
+    256
+   ],
+   "pauseFill": true,
+   "menuCentreDx": null,
+   "touch": null,
+   "file": "docs/tracking/rounds/U2/verify/player-critic/vp_1280x1024_lv0_s2.png"
+  },
+  {
+   "name": "viewport 1280x1024 level 1 s3 427x342",
+   "pass": true,
+   "vp": "1280x1024",
+   "level": 1,
+   "scale": 3,
+   "frame": [
+    427,
+    342
+   ],
+   "fill": true,
+   "bars": {
+    "top": 0,
+    "bot": 0,
+    "left": 0,
+    "right": 0
+   },
+   "nonUniform": 0,
+   "minRun": 3,
+   "hud": {
+    "holderLeft": 179,
+    "clockRightGap": 6,
+    "radar": {
+     "x0": 383,
+     "x1": 422,
+     "y0": 286,
+     "y1": 337,
+     "n": 2080
+    }
+   },
+   "hudOk": true,
+   "camOk": true,
+   "pauseFrame": [
+    427,
+    342
+   ],
+   "pauseFill": true,
+   "menuCentreDx": null,
+   "touch": null,
+   "file": "docs/tracking/rounds/U2/verify/player-critic/vp_1280x1024_lv1_s3.png"
+  },
+  {
+   "name": "viewport 1280x1024 level 2 s4 320x256",
+   "pass": true,
+   "vp": "1280x1024",
+   "level": 2,
+   "scale": 4,
+   "frame": [
+    320,
+    256
+   ],
+   "fill": true,
+   "bars": {
+    "top": 0,
+    "bot": 0,
+    "left": 0,
+    "right": 0
+   },
+   "nonUniform": 0,
+   "minRun": 4,
+   "hud": {
+    "holderLeft": 126,
+    "clockRightGap": 6,
+    "radar": {
+     "x0": 276,
+     "x1": 317,
+     "y0": 198,
+     "y1": 251,
+     "n": 2085
+    }
+   },
+   "hudOk": true,
+   "camOk": true,
+   "pauseFrame": [
+    320,
+    256
+   ],
+   "pauseFill": true,
+   "menuCentreDx": null,
+   "touch": null,
+   "file": "docs/tracking/rounds/U2/verify/player-critic/vp_1280x1024_lv2_s4.png"
+  },
+  {
+   "name": "viewport 1280x1024 level 3 s5 256x205",
+   "pass": true,
+   "vp": "1280x1024",
+   "level": 3,
+   "scale": 5,
+   "frame": [
+    256,
+    205
+   ],
+   "fill": true,
+   "bars": {
+    "top": 0,
+    "bot": 0,
+    "left": 0,
+    "right": 0
+   },
+   "nonUniform": 0,
+   "minRun": 5,
+   "hud": {
+    "holderLeft": 4,
+    "clockRightGap": 6,
+    "radar": {
+     "x0": 210,
+     "x1": 251,
+     "y0": 149,
+     "y1": 202,
+     "n": 2085
+    }
+   },
+   "hudOk": true,
+   "camOk": true,
+   "pauseFrame": [
+    320,
+    256
+   ],
+   "pauseFill": true,
+   "menuCentreDx": null,
+   "touch": null,
+   "file": "docs/tracking/rounds/U2/verify/player-critic/vp_1280x1024_lv3_s5.png"
+  },
+  {
+   "name": "resize mid-match 1280x1024 → 896x1126",
+   "pass": true,
+   "frame": [
+    224,
+    282
+   ],
+   "scale": 4,
+   "canvas": [
+    896,
+    1126
+   ],
+   "bars": {
+    "top": 0,
+    "bot": 0,
+    "left": 0,
+    "right": 0
+   },
+   "nonUniform": 0,
+   "zoom": {
+    "scales": [
+     2,
+     3,
+     4
+    ],
+    "index": 2,
+    "def": 1,
+    "scale": 4,
+    "fw": 224,
+    "fh": 282,
+    "n": 3,
+    "offset": 1
+   },
+   "file": "docs/tracking/rounds/U2/verify/player-critic/vp_1280x1024_resized_896x1126.png"
+  },
+  {
+   "name": "viewport 390x844p level 0 s3 390x844",
+   "pass": true,
+   "vp": "390x844p",
+   "level": 0,
+   "scale": 3,
+   "frame": [
+    390,
+    844
+   ],
+   "fill": true,
+   "bars": {
+    "top": 0,
+    "bot": 0,
+    "left": 0,
+    "right": 0
+   },
+   "nonUniform": 0,
+   "minRun": 3,
+   "hud": {
+    "holderLeft": 161,
+    "clockRightGap": 6,
+    "radar": {
+     "x0": 346,
+     "x1": 385,
+     "y0": 788,
+     "y1": 839,
+     "n": 2080
+    }
+   },
+   "hudOk": true,
+   "camOk": true,
+   "pauseFrame": [
+    390,
+    844
+   ],
+   "pauseFill": true,
+   "menuCentreDx": null,
+   "touch": {
+    "mode": "overlay",
+    "fire": [
+     326,
+     760,
+     38
+    ],
+    "b": [
+     242,
+     704,
+     28
+    ],
+    "pause": [
+     354,
+     44,
+     32,
+     32
+    ],
+    "inner": [
+     390,
+     844
+    ]
+   },
+   "file": "docs/tracking/rounds/U2/verify/player-critic/vp_390x844p_lv0_s3.png"
+  },
+  {
+   "name": "viewport 390x844p level 1 s4 293x633",
+   "pass": true,
+   "vp": "390x844p",
+   "level": 1,
+   "scale": 4,
+   "frame": [
+    293,
+    633
+   ],
+   "fill": true,
+   "bars": {
+    "top": 0,
+    "bot": 0,
+    "left": 0,
+    "right": 0
+   },
+   "nonUniform": 0,
+   "minRun": 4,
+   "hud": {
+    "holderLeft": 112,
+    "clockRightGap": 6,
+    "radar": {
+     "x0": 249,
+     "x1": 288,
+     "y0": 577,
+     "y1": 628,
+     "n": 2080
+    }
+   },
+   "hudOk": true,
+   "camOk": true,
+   "pauseFrame": [
+    390,
+    844
+   ],
+   "pauseFill": true,
+   "menuCentreDx": null,
+   "touch": {
+    "mode": "overlay",
+    "fire": [
+     326,
+     760,
+     38
+    ],
+    "b": [
+     242,
+     704,
+     28
+    ],
+    "pause": [
+     354,
+     44,
+     32,
+     32
+    ],
+    "inner": [
+     390,
+     844
+    ]
+   },
+   "file": "docs/tracking/rounds/U2/verify/player-critic/vp_390x844p_lv1_s4.png"
+  },
+  {
+   "name": "viewport 390x844p level 2 s5 234x507",
+   "pass": true,
+   "vp": "390x844p",
+   "level": 2,
+   "scale": 5,
+   "frame": [
+    234,
+    507
+   ],
+   "fill": true,
+   "bars": {
+    "top": 0,
+    "bot": 0,
+    "left": 0,
+    "right": 0
+   },
+   "nonUniform": 0,
+   "minRun": 5,
+   "hud": {
+    "holderLeft": 4,
+    "clockRightGap": 6,
+    "radar": {
+     "x0": 188,
+     "x1": 229,
+     "y0": 451,
+     "y1": 504,
+     "n": 2085
+    }
+   },
+   "hudOk": true,
+   "camOk": true,
+   "pauseFrame": [
+    390,
+    844
+   ],
+   "pauseFill": true,
+   "menuCentreDx": null,
+   "touch": {
+    "mode": "overlay",
+    "fire": [
+     326,
+     760,
+     38
+    ],
+    "b": [
+     242,
+     704,
+     28
+    ],
+    "pause": [
+     354,
+     44,
+     32,
+     32
+    ],
+    "inner": [
+     390,
+     844
+    ]
+   },
+   "file": "docs/tracking/rounds/U2/verify/player-critic/vp_390x844p_lv2_s5.png"
+  },
+  {
+   "name": "resize mid-match 390x844p → 844x390",
+   "pass": true,
+   "frame": [
+    422,
+    195
+   ],
+   "scale": 6,
+   "canvas": [
+    2532,
+    1170
+   ],
+   "bars": {
+    "top": 0,
+    "bot": 0,
+    "left": 0,
+    "right": 0
+   },
+   "nonUniform": 0,
+   "zoom": {
+    "scales": [
+     3,
+     4,
+     5,
+     6
+    ],
+    "index": 3,
+    "def": 2,
+    "scale": 6,
+    "fw": 422,
+    "fh": 195,
+    "n": 4,
+    "offset": 1
+   },
+   "file": "docs/tracking/rounds/U2/verify/player-critic/vp_390x844p_resized_844x390.png"
+  },
+  {
+   "name": "viewport 844x390l level 0 s3 844x390",
+   "pass": true,
+   "vp": "844x390l",
+   "level": 0,
+   "scale": 3,
+   "frame": [
+    844,
+    390
+   ],
+   "fill": true,
+   "bars": {
+    "top": 0,
+    "bot": 0,
+    "left": 0,
+    "right": 0
+   },
+   "nonUniform": 0,
+   "minRun": 3,
+   "hud": {
+    "holderLeft": 388,
+    "clockRightGap": 6,
+    "radar": {
+     "x0": 800,
+     "x1": 839,
+     "y0": 334,
+     "y1": 385,
+     "n": 2080
+    }
+   },
+   "hudOk": true,
+   "camOk": true,
+   "pauseFrame": [
+    844,
+    390
+   ],
+   "pauseFill": true,
+   "menuCentreDx": null,
+   "touch": {
+    "mode": "overlay",
+    "fire": [
+     780,
+     306,
+     38
+    ],
+    "b": [
+     696,
+     250,
+     28
+    ],
+    "pause": [
+     808,
+     44,
+     32,
+     32
+    ],
+    "inner": [
+     844,
+     390
+    ]
+   },
+   "file": "docs/tracking/rounds/U2/verify/player-critic/vp_844x390l_lv0_s3.png"
+  },
+  {
+   "name": "viewport 844x390l level 1 s4 633x293",
+   "pass": true,
+   "vp": "844x390l",
+   "level": 1,
+   "scale": 4,
+   "frame": [
+    633,
+    293
+   ],
+   "fill": true,
+   "bars": {
+    "top": 0,
+    "bot": 0,
+    "left": 0,
+    "right": 0
+   },
+   "nonUniform": 0,
+   "minRun": 4,
+   "hud": {
+    "holderLeft": 282,
+    "clockRightGap": 6,
+    "radar": {
+     "x0": 587,
+     "x1": 628,
+     "y0": 237,
+     "y1": 290,
+     "n": 2085
+    }
+   },
+   "hudOk": true,
+   "camOk": true,
+   "pauseFrame": [
+    633,
+    293
+   ],
+   "pauseFill": true,
+   "menuCentreDx": null,
+   "touch": {
+    "mode": "overlay",
+    "fire": [
+     780,
+     306,
+     38
+    ],
+    "b": [
+     696,
+     250,
+     28
+    ],
+    "pause": [
+     808,
+     44,
+     32,
+     32
+    ],
+    "inner": [
+     844,
+     390
+    ]
+   },
+   "file": "docs/tracking/rounds/U2/verify/player-critic/vp_844x390l_lv1_s4.png"
+  },
+  {
+   "name": "viewport 844x390l level 2 s5 507x234",
+   "pass": true,
+   "vp": "844x390l",
+   "level": 2,
+   "scale": 5,
+   "frame": [
+    507,
+    234
+   ],
+   "fill": true,
+   "bars": {
+    "top": 0,
+    "bot": 0,
+    "left": 0,
+    "right": 0
+   },
+   "nonUniform": 0,
+   "minRun": 5,
+   "hud": {
+    "holderLeft": 4,
+    "clockRightGap": 6,
+    "radar": {
+     "x0": 463,
+     "x1": 502,
+     "y0": 178,
+     "y1": 229,
+     "n": 2080
+    }
+   },
+   "hudOk": true,
+   "camOk": true,
+   "pauseFrame": [
+    633,
+    293
+   ],
+   "pauseFill": true,
+   "menuCentreDx": null,
+   "touch": {
+    "mode": "overlay",
+    "fire": [
+     780,
+     306,
+     38
+    ],
+    "b": [
+     696,
+     250,
+     28
+    ],
+    "pause": [
+     808,
+     44,
+     32,
+     32
+    ],
+    "inner": [
+     844,
+     390
+    ]
+   },
+   "file": "docs/tracking/rounds/U2/verify/player-critic/vp_844x390l_lv2_s5.png"
+  },
+  {
+   "name": "viewport 844x390l level 3 s6 422x195",
+   "pass": true,
+   "vp": "844x390l",
+   "level": 3,
+   "scale": 6,
+   "frame": [
+    422,
+    195
+   ],
+   "fill": true,
+   "bars": {
+    "top": 0,
+    "bot": 0,
+    "left": 0,
+    "right": 0
+   },
+   "nonUniform": 0,
+   "minRun": 6,
+   "hud": {
+    "holderLeft": 4,
+    "clockRightGap": 6,
+    "radar": {
+     "x0": 378,
+     "x1": 417,
+     "y0": 139,
+     "y1": 190,
+     "n": 2080
+    }
+   },
+   "hudOk": true,
+   "camOk": true,
+   "pauseFrame": [
+    633,
+    293
+   ],
+   "pauseFill": true,
+   "menuCentreDx": null,
+   "touch": {
+    "mode": "overlay",
+    "fire": [
+     780,
+     306,
+     38
+    ],
+    "b": [
+     696,
+     250,
+     28
+    ],
+    "pause": [
+     808,
+     44,
+     32,
+     32
+    ],
+    "inner": [
+     844,
+     390
+    ]
+   },
+   "file": "docs/tracking/rounds/U2/verify/player-critic/vp_844x390l_lv3_s6.png"
+  },
+  {
+   "name": "resize mid-match 844x390l → 390x844",
+   "pass": true,
+   "frame": [
+    234,
+    507
+   ],
+   "scale": 5,
+   "canvas": [
+    1170,
+    2532
+   ],
+   "bars": {
+    "top": 0,
+    "bot": 0,
+    "left": 0,
+    "right": 0
+   },
+   "nonUniform": 0,
+   "zoom": {
+    "scales": [
+     3,
+     4,
+     5
+    ],
+    "index": 2,
+    "def": 1,
+    "scale": 5,
+    "fw": 234,
+    "fh": 507,
+    "n": 3,
+    "offset": 1
+   },
+   "file": "docs/tracking/rounds/U2/verify/player-critic/vp_844x390l_resized_390x844.png"
+  },
+  {
+   "name": "pinch: spread fingers zooms in, pinch zooms out (CDP two-finger touch)",
+   "pass": true,
+   "z0": 1,
+   "spread": 2,
+   "pinch": 0,
+   "scales": [
+    3,
+    4,
+    5
+   ],
+   "fillA": true,
+   "fillB": true,
+   "nonUniform": [
+    0,
+    0
+   ]
+  },
+  {
+   "name": "banner GOAL! at far level (frame 960x540)",
+   "pass": true,
+   "scored": true,
+   "band": {
+    "fullRows": 53,
+    "whiteX": [
+     437,
+     519
+    ],
+    "W": 960
+   },
+   "centreDx": -2,
+   "file": "docs/tracking/rounds/U2/verify/player-critic/banner_zoomfar.png"
+  },
+  {
+   "name": "banner GOAL! at near level (frame 320x180)",
+   "pass": true,
+   "scored": true,
+   "band": {
+    "fullRows": 53,
+    "whiteX": [
+     117,
+     199
+    ],
+    "W": 320
+   },
+   "centreDx": -2,
+   "file": "docs/tracking/rounds/U2/verify/player-critic/banner_zoomnear.png"
+  },
+  {
+   "name": "online: host CLASSIC reaches the guest (guest stored HUGE)",
+   "pass": true,
+   "hostAux": 1,
+   "guestAux": 1,
+   "guestPitchScale": 1,
+   "pxL": [
+    870,
+    870
+   ],
+   "guestStoredStill": "huge",
+   "guestCamRange": {
+    "x0": -30,
+    "x1": 246,
+    "y0": -42,
+    "y1": 661
+   }
+  },
+  {
+   "name": "online: guest zoom independent of host (and vice versa)",
+   "pass": true,
+   "host": [
+    1,
+    1,
+    2
+   ],
+   "guest": [
+    2,
+    1,
+    1
+   ],
+   "hostFrame": [
+    342,
+    192
+   ],
+   "guestFrame": [
+    633,
+    293
+   ]
+  },
+  {
+   "name": "online: guest cannot change PITCH SIZE mid-match",
+   "pass": true,
+   "before": {
+    "flow": "match:pause",
+    "opt": "huge"
+   },
+   "after": {
+    "opt": "huge",
+    "aux": 1
+   }
+  },
+  {
+   "name": "online: both fill screen, no errors",
+   "pass": true,
+   "errs": [],
+   "hostBars": {
+    "top": 0,
+    "bot": 0,
+    "left": 0,
+    "right": 0
+   },
+   "guestFlow": "match:pause"
+  },
+  {
+   "name": "cpu classic: 60 s of CPU play, team y-spread sensible, no errors",
+   "pass": true,
+   "pitch_m": [
+    68.04712404712406,
+    109.92779783393502
+   ],
+   "samples": [
+    {
+     "tick": 600,
+     "phase": "play",
+     "score": [
+      0,
+      0
+     ],
+     "ball": [
+      53.9,
+      88.6
+     ],
+     "spreadY": [
+      40.4,
+      81.6
+     ],
+     "cam": [
+      -118,
+      355
+     ],
+     "lim": {
+      "x0": -118,
+      "x1": -118,
+      "y0": -42,
+      "y1": 355
+     },
+     "file": "docs/tracking/rounds/U2/verify/player-critic/cpu_classic_t600.png",
+     "nonUniform": 0
+    },
+    {
+     "tick": 1200,
+     "phase": "goal",
+     "score": [
+      0,
+      1
+     ],
+     "ball": [
+      30.1,
+      111.5
+     ],
+     "spreadY": [
+      19,
+      104
+     ],
+     "cam": [
+      -118,
+      355
+     ],
+     "lim": {
+      "x0": -118,
+      "x1": -118,
+      "y0": -42,
+      "y1": 355
+     },
+     "file": "docs/tracking/rounds/U2/verify/player-critic/cpu_classic_t1200.png",
+     "nonUniform": 0
+    },
+    {
+     "tick": 1368,
+     "phase": "kickoff",
+     "score": [
+      0,
+      1
+     ],
+     "ball": [
+      34,
+      55
+     ],
+     "spreadY": [
+      52.4,
+      46.8
+     ],
+     "cam": [
+      -118,
+      195
+     ],
+     "lim": {
+      "x0": -118,
+      "x1": -118,
+      "y0": -42,
+      "y1": 355
+     },
+     "file": "docs/tracking/rounds/U2/verify/player-critic/cpu_classic_t1368.png",
+     "nonUniform": 0
+    },
+    {
+     "tick": 1968,
+     "phase": "play",
+     "score": [
+      0,
+      1
+     ],
+     "ball": [
+      35.7,
+      83.4
+     ],
+     "spreadY": [
+      41.1,
+      77.1
+     ],
+     "cam": [
+      -118,
+      355
+     ],
+     "lim": {
+      "x0": -118,
+      "x1": -118,
+      "y0": -42,
+      "y1": 355
+     },
+     "file": "docs/tracking/rounds/U2/verify/player-critic/cpu_classic_t1968.png",
+     "nonUniform": 0
+    },
+    {
+     "tick": 2475,
+     "phase": "goal",
+     "score": [
+      0,
+      2
+     ],
+     "ball": [
+      36.9,
+      110.9
+     ],
+     "spreadY": [
+      24.7,
+      97.5
+     ],
+     "cam": [
+      -118,
+      355
+     ],
+     "lim": {
+      "x0": -118,
+      "x1": -118,
+      "y0": -42,
+      "y1": 355
+     },
+     "file": "docs/tracking/rounds/U2/verify/player-critic/cpu_classic_t2475.png",
+     "nonUniform": 0
+    },
+    {
+     "tick": 2736,
+     "phase": "kickoff",
+     "score": [
+      0,
+      2
+     ],
+     "ball": [
+      34,
+      55
+     ],
+     "spreadY": [
+      52.4,
+      46.8
+     ],
+     "cam": [
+      -118,
+      195
+     ],
+     "lim": {
+      "x0": -118,
+      "x1": -118,
+      "y0": -42,
+      "y1": 355
+     },
+     "file": "docs/tracking/rounds/U2/verify/player-critic/cpu_classic_t2736.png",
+     "nonUniform": 0
+    }
+   ]
+  },
+  {
+   "name": "cpu huge: 60 s of CPU play, team y-spread sensible, no errors",
+   "pass": true,
+   "pitch_m": [
+    101.97643797643798,
+    165.01805054151623
+   ],
+   "samples": [
+    {
+     "tick": 600,
+     "phase": "play",
+     "score": [
+      0,
+      0
+     ],
+     "ball": [
+      55,
+      100.9
+     ],
+     "spreadY": [
+      65.3,
+      108.9
+     ],
+     "cam": [
+      88,
+      541
+     ],
+     "lim": {
+      "x0": -30,
+      "x1": 153,
+      "y0": -42,
+      "y1": 791
+     },
+     "file": "docs/tracking/rounds/U2/verify/player-critic/cpu_huge_t600.png",
+     "nonUniform": 0
+    },
+    {
+     "tick": 1200,
+     "phase": "play",
+     "score": [
+      0,
+      0
+     ],
+     "ball": [
+      55.7,
+      163.3
+     ],
+     "spreadY": [
+      16.7,
+      153.2
+     ],
+     "cam": [
+      140,
+      791
+     ],
+     "lim": {
+      "x0": -30,
+      "x1": 153,
+      "y0": -42,
+      "y1": 791
+     },
+     "file": "docs/tracking/rounds/U2/verify/player-critic/cpu_huge_t1200.png",
+     "nonUniform": 0
+    },
+    {
+     "tick": 1368,
+     "phase": "goal",
+     "score": [
+      0,
+      1
+     ],
+     "ball": [
+      46.2,
+      165.1
+     ],
+     "spreadY": [
+      27.4,
+      158.6
+     ],
+     "cam": [
+      106,
+      791
+     ],
+     "lim": {
+      "x0": -30,
+      "x1": 153,
+      "y0": -42,
+      "y1": 791
+     },
+     "file": "docs/tracking/rounds/U2/verify/player-critic/cpu_huge_t1368.png",
+     "nonUniform": 0
+    },
+    {
+     "tick": 1968,
+     "phase": "play",
+     "score": [
+      0,
+      1
+     ],
+     "ball": [
+      50.3,
+      94.1
+     ],
+     "spreadY": [
+      101.9,
+      87.7
+     ],
+     "cam": [
+      27,
+      476
+     ],
+     "lim": {
+      "x0": -30,
+      "x1": 153,
+      "y0": -42,
+      "y1": 791
+     },
+     "file": "docs/tracking/rounds/U2/verify/player-critic/cpu_huge_t1968.png",
+     "nonUniform": 0
+    },
+    {
+     "tick": 2568,
+     "phase": "play",
+     "score": [
+      0,
+      1
+     ],
+     "ball": [
+      12.3,
+      118.3
+     ],
+     "spreadY": [
+      55.3,
+      144.7
+     ],
+     "cam": [
+      -30,
+      671
+     ],
+     "lim": {
+      "x0": -30,
+      "x1": 153,
+      "y0": -42,
+      "y1": 791
+     },
+     "file": "docs/tracking/rounds/U2/verify/player-critic/cpu_huge_t2568.png",
+     "nonUniform": 0
+    },
+    {
+     "tick": 3168,
+     "phase": "play",
+     "score": [
+      0,
+      1
+     ],
+     "ball": [
+      45.9,
+      163.9
+     ],
+     "spreadY": [
+      34.2,
+      157.7
+     ],
+     "cam": [
+      -30,
+      791
+     ],
+     "lim": {
+      "x0": -30,
+      "x1": 153,
+      "y0": -42,
+      "y1": 791
+     },
+     "file": "docs/tracking/rounds/U2/verify/player-critic/cpu_huge_t3168.png",
+     "nonUniform": 0
+    }
+   ]
+  }
+ ],
+ "presets": [
+  {
+   "want": "classic",
+   "optionsFlow": "menu:options",
+   "stored": {
+    "ps": "classic",
+    "ls": "classic"
+   },
+   "flow": "match:play",
+   "aux": 1,
+   "pitch_m": [
+    68.05,
+    109.93
+   ],
+   "pitch_px": [
+    722,
+    870
+   ],
+   "pxPerM": [
+    10.61,
+    7.914
+   ],
+   "camRange_px": [
+    100,
+    553
+   ],
+   "farFrame": [
+    683,
+    384
+   ],
+   "farView_m": [
+    64.4,
+    48.5
+   ],
+   "lengthScreens": 2.27,
+   "fill": true,
+   "nonUniform": 0,
+   "errs": []
+  },
+  {
+   "want": "medium",
+   "optionsFlow": "menu:options",
+   "stored": {
+    "ps": "medium",
+    "ls": "medium"
+   },
+   "flow": "match:play",
+   "aux": 1.1666666666666667,
+   "pitch_m": [
+    79.36,
+    128.38
+   ],
+   "pitch_px": [
+    842,
+    1016
+   ],
+   "pxPerM": [
+    10.61,
+    7.914
+   ],
+   "camRange_px": [
+    220,
+    699
+   ],
+   "farFrame": [
+    683,
+    384
+   ],
+   "farView_m": [
+    64.4,
+    48.5
+   ],
+   "lengthScreens": 2.65,
+   "fill": true,
+   "nonUniform": 0,
+   "errs": []
+  },
+  {
+   "want": "large",
+   "optionsFlow": "menu:options",
+   "stored": {
+    "ps": "large"
+   },
+   "flow": "match:play",
+   "aux": 1.3333333333333333,
+   "pitch_m": [
+    90.67,
+    146.57
+   ],
+   "pitch_px": [
+    962,
+    1160
+   ],
+   "pxPerM": [
+    10.61,
+    7.914
+   ],
+   "camRange_px": [
+    340,
+    843
+   ],
+   "farFrame": [
+    683,
+    384
+   ],
+   "farView_m": [
+    64.4,
+    48.5
+   ],
+   "lengthScreens": 3.02,
+   "fill": true,
+   "nonUniform": 0,
+   "errs": []
+  },
+  {
+   "want": "huge",
+   "optionsFlow": "menu:options",
+   "stored": {
+    "ps": "huge",
+    "ls": "huge"
+   },
+   "flow": "match:play",
+   "aux": 1.5,
+   "pitch_m": [
+    101.98,
+    165.02
+   ],
+   "pitch_px": [
+    1082,
+    1306
+   ],
+   "pxPerM": [
+    10.61,
+    7.914
+   ],
+   "camRange_px": [
+    460,
+    989
+   ],
+   "farFrame": [
+    683,
+    384
+   ],
+   "farView_m": [
+    64.4,
+    48.5
+   ],
+   "lengthScreens": 3.4,
+   "fill": true,
+   "nonUniform": 0,
+   "errs": []
+  }
+ ],
+ "zoom": [
+  {
+   "label": "start",
+   "scale": 3,
+   "frame": [
+    456,
+    256
+   ],
+   "offset": 0,
+   "fill": true,
+   "nonUniform": 0,
+   "minRun": 3,
+   "bars": {
+    "top": 0,
+    "bot": 0,
+    "left": 0,
+    "right": 0
+   },
+   "file": "docs/tracking/rounds/U2/verify/player-critic/zoom_start.png"
+  },
+  {
+   "label": "key_plus",
+   "scale": 4,
+   "frame": [
+    342,
+    192
+   ],
+   "offset": 1,
+   "fill": true,
+   "nonUniform": 0,
+   "minRun": 4,
+   "bars": {
+    "top": 0,
+    "bot": 0,
+    "left": 0,
+    "right": 0
+   },
+   "file": "docs/tracking/rounds/U2/verify/player-critic/zoom_key_plus.png"
+  },
+  {
+   "label": "key_minus2",
+   "scale": 2,
+   "frame": [
+    683,
+    384
+   ],
+   "offset": -1,
+   "fill": true,
+   "nonUniform": 0,
+   "minRun": 2,
+   "bars": {
+    "top": 0,
+    "bot": 0,
+    "left": 0,
+    "right": 0
+   },
+   "file": "docs/tracking/rounds/U2/verify/player-critic/zoom_key_minus2.png"
+  },
+  {
+   "label": "wheel_in",
+   "scale": 4,
+   "frame": [
+    342,
+    192
+   ],
+   "offset": 1,
+   "fill": true,
+   "nonUniform": 0,
+   "minRun": 4,
+   "bars": {
+    "top": 0,
+    "bot": 0,
+    "left": 0,
+    "right": 0
+   },
+   "file": "docs/tracking/rounds/U2/verify/player-critic/zoom_wheel_in.png"
+  }
+ ],
+ "viewports": [
+  {
+   "vp": "1920x1080",
+   "level": 0,
+   "scale": 2,
+   "frame": [
+    960,
+    540
+   ],
+   "fill": true,
+   "bars": {
+    "top": 0,
+    "bot": 0,
+    "left": 0,
+    "right": 0
+   },
+   "nonUniform": 0,
+   "minRun": 2,
+   "hud": {
+    "holderLeft": 446,
+    "clockRightGap": 6,
+    "radar": {
+     "x0": 914,
+     "x1": 955,
+     "y0": 482,
+     "y1": 535,
+     "n": 2268
+    }
+   },
+   "hudOk": true,
+   "camOk": true,
+   "pauseFrame": [
+    480,
+    270
+   ],
+   "pauseFill": true,
+   "menuCentreDx": null,
+   "touch": null,
+   "file": "docs/tracking/rounds/U2/verify/player-critic/vp_1920x1080_lv0_s2.png"
+  },
+  {
+   "vp": "1920x1080",
+   "level": 1,
+   "scale": 3,
+   "frame": [
+    640,
+    360
+   ],
+   "fill": true,
+   "bars": {
+    "top": 0,
+    "bot": 0,
+    "left": 0,
+    "right": 0
+   },
+   "nonUniform": 0,
+   "minRun": 3,
+   "hud": {
+    "holderLeft": 286,
+    "clockRightGap": 6,
+    "radar": {
+     "x0": 596,
+     "x1": 637,
+     "y0": 302,
+     "y1": 355,
+     "n": 2085
+    }
+   },
+   "hudOk": true,
+   "camOk": true,
+   "pauseFrame": [
+    640,
+    360
+   ],
+   "pauseFill": true,
+   "menuCentreDx": null,
+   "touch": null,
+   "file": "docs/tracking/rounds/U2/verify/player-critic/vp_1920x1080_lv1_s3.png"
+  },
+  {
+   "vp": "1920x1080",
+   "level": 2,
+   "scale": 4,
+   "frame": [
+    480,
+    270
+   ],
+   "fill": true,
+   "bars": {
+    "top": 0,
+    "bot": 0,
+    "left": 0,
+    "right": 0
+   },
+   "nonUniform": 0,
+   "minRun": 4,
+   "hud": {
+    "clockRightGap": 6,
+    "radar": {
+     "x0": 436,
+     "x1": 475,
+     "y0": 214,
+     "y1": 265,
+     "n": 2080
+    }
+   },
+   "hudOk": true,
+   "camOk": true,
+   "pauseFrame": [
+    480,
+    270
+   ],
+   "pauseFill": true,
+   "menuCentreDx": null,
+   "touch": null,
+   "file": "docs/tracking/rounds/U2/verify/player-critic/vp_1920x1080_lv2_s4.png"
+  },
+  {
+   "vp": "1920x1080",
+   "level": 3,
+   "scale": 5,
+   "frame": [
+    384,
+    216
+   ],
+   "fill": true,
+   "bars": {
+    "top": 0,
+    "bot": 0,
+    "left": 0,
+    "right": 0
+   },
+   "nonUniform": 0,
+   "minRun": 5,
+   "hud": {
+    "holderLeft": 4,
+    "clockRightGap": 6,
+    "radar": {
+     "x0": 340,
+     "x1": 379,
+     "y0": 160,
+     "y1": 211,
+     "n": 2080
+    }
+   },
+   "hudOk": true,
+   "camOk": true,
+   "pauseFrame": [
+    480,
+    270
+   ],
+   "pauseFill": true,
+   "menuCentreDx": null,
+   "touch": null,
+   "file": "docs/tracking/rounds/U2/verify/player-critic/vp_1920x1080_lv3_s5.png"
+  },
+  {
+   "vp": "1920x1080",
+   "level": 4,
+   "scale": 6,
+   "frame": [
+    320,
+    180
+   ],
+   "fill": true,
+   "bars": {
+    "top": 0,
+    "bot": 0,
+    "left": 0,
+    "right": 0
+   },
+   "nonUniform": 0,
+   "minRun": 6,
+   "hud": {
+    "holderLeft": 4,
+    "clockRightGap": 6,
+    "radar": {
+     "x0": 276,
+     "x1": 315,
+     "y0": 124,
+     "y1": 175,
+     "n": 2080
+    }
+   },
+   "hudOk": true,
+   "camOk": true,
+   "pauseFrame": [
+    480,
+    270
+   ],
+   "pauseFill": true,
+   "menuCentreDx": null,
+   "touch": null,
+   "file": "docs/tracking/rounds/U2/verify/player-critic/vp_1920x1080_lv4_s6.png"
+  },
+  {
+   "vp": "1366x768",
+   "level": 0,
+   "scale": 2,
+   "frame": [
+    683,
+    384
+   ],
+   "fill": true,
+   "bars": {
+    "top": 0,
+    "bot": 0,
+    "left": 0,
+    "right": 0
+   },
+   "nonUniform": 0,
+   "minRun": 2,
+   "hud": {
+    "holderLeft": 307,
+    "clockRightGap": 6,
+    "radar": {
+     "x0": 639,
+     "x1": 678,
+     "y0": 328,
+     "y1": 379,
+     "n": 2080
+    }
+   },
+   "hudOk": true,
+   "camOk": true,
+   "pauseFrame": [
+    683,
+    384
+   ],
+   "pauseFill": true,
+   "menuCentreDx": null,
+   "touch": null,
+   "file": "docs/tracking/rounds/U2/verify/player-critic/vp_1366x768_lv0_s2.png"
+  },
+  {
+   "vp": "1366x768",
+   "level": 1,
+   "scale": 3,
+   "frame": [
+    456,
+    256
+   ],
+   "fill": true,
+   "bars": {
+    "top": 0,
+    "bot": 0,
+    "left": 0,
+    "right": 0
+   },
+   "nonUniform": 0,
+   "minRun": 3,
+   "hud": {
+    "holderLeft": 194,
+    "clockRightGap": 6,
+    "radar": {
+     "x0": 412,
+     "x1": 453,
+     "y0": 198,
+     "y1": 251,
+     "n": 2085
+    }
+   },
+   "hudOk": true,
+   "camOk": true,
+   "pauseFrame": [
+    456,
+    256
+   ],
+   "pauseFill": true,
+   "menuCentreDx": null,
+   "touch": null,
+   "file": "docs/tracking/rounds/U2/verify/player-critic/vp_1366x768_lv1_s3.png"
+  },
+  {
+   "vp": "1366x768",
+   "level": 2,
+   "scale": 4,
+   "frame": [
+    342,
+    192
+   ],
+   "fill": true,
+   "bars": {
+    "top": 0,
+    "bot": 0,
+    "left": 0,
+    "right": 0
+   },
+   "nonUniform": 0,
+   "minRun": 4,
+   "hud": {
+    "holderLeft": 137,
+    "clockRightGap": 6,
+    "radar": {
+     "x0": 298,
+     "x1": 339,
+     "y0": 134,
+     "y1": 187,
+     "n": 2085
+    }
+   },
+   "hudOk": true,
+   "camOk": true,
+   "pauseFrame": [
+    456,
+    256
+   ],
+   "pauseFill": true,
+   "menuCentreDx": null,
+   "touch": null,
+   "file": "docs/tracking/rounds/U2/verify/player-critic/vp_1366x768_lv2_s4.png"
+  },
+  {
+   "vp": "1280x1024",
+   "level": 0,
+   "scale": 2,
+   "frame": [
+    640,
+    512
+   ],
+   "fill": true,
+   "bars": {
+    "top": 0,
+    "bot": 0,
+    "left": 0,
+    "right": 0
+   },
+   "nonUniform": 0,
+   "minRun": 2,
+   "hud": {
+    "holderLeft": 286,
+    "clockRightGap": 6,
+    "radar": {
+     "x0": 594,
+     "x1": 635,
+     "y0": 454,
+     "y1": 507,
+     "n": 2268
+    }
+   },
+   "hudOk": true,
+   "camOk": true,
+   "pauseFrame": [
+    320,
+    256
+   ],
+   "pauseFill": true,
+   "menuCentreDx": null,
+   "touch": null,
+   "file": "docs/tracking/rounds/U2/verify/player-critic/vp_1280x1024_lv0_s2.png"
+  },
+  {
+   "vp": "1280x1024",
+   "level": 1,
+   "scale": 3,
+   "frame": [
+    427,
+    342
+   ],
+   "fill": true,
+   "bars": {
+    "top": 0,
+    "bot": 0,
+    "left": 0,
+    "right": 0
+   },
+   "nonUniform": 0,
+   "minRun": 3,
+   "hud": {
+    "holderLeft": 179,
+    "clockRightGap": 6,
+    "radar": {
+     "x0": 383,
+     "x1": 422,
+     "y0": 286,
+     "y1": 337,
+     "n": 2080
+    }
+   },
+   "hudOk": true,
+   "camOk": true,
+   "pauseFrame": [
+    427,
+    342
+   ],
+   "pauseFill": true,
+   "menuCentreDx": null,
+   "touch": null,
+   "file": "docs/tracking/rounds/U2/verify/player-critic/vp_1280x1024_lv1_s3.png"
+  },
+  {
+   "vp": "1280x1024",
+   "level": 2,
+   "scale": 4,
+   "frame": [
+    320,
+    256
+   ],
+   "fill": true,
+   "bars": {
+    "top": 0,
+    "bot": 0,
+    "left": 0,
+    "right": 0
+   },
+   "nonUniform": 0,
+   "minRun": 4,
+   "hud": {
+    "holderLeft": 126,
+    "clockRightGap": 6,
+    "radar": {
+     "x0": 276,
+     "x1": 317,
+     "y0": 198,
+     "y1": 251,
+     "n": 2085
+    }
+   },
+   "hudOk": true,
+   "camOk": true,
+   "pauseFrame": [
+    320,
+    256
+   ],
+   "pauseFill": true,
+   "menuCentreDx": null,
+   "touch": null,
+   "file": "docs/tracking/rounds/U2/verify/player-critic/vp_1280x1024_lv2_s4.png"
+  },
+  {
+   "vp": "1280x1024",
+   "level": 3,
+   "scale": 5,
+   "frame": [
+    256,
+    205
+   ],
+   "fill": true,
+   "bars": {
+    "top": 0,
+    "bot": 0,
+    "left": 0,
+    "right": 0
+   },
+   "nonUniform": 0,
+   "minRun": 5,
+   "hud": {
+    "holderLeft": 4,
+    "clockRightGap": 6,
+    "radar": {
+     "x0": 210,
+     "x1": 251,
+     "y0": 149,
+     "y1": 202,
+     "n": 2085
+    }
+   },
+   "hudOk": true,
+   "camOk": true,
+   "pauseFrame": [
+    320,
+    256
+   ],
+   "pauseFill": true,
+   "menuCentreDx": null,
+   "touch": null,
+   "file": "docs/tracking/rounds/U2/verify/player-critic/vp_1280x1024_lv3_s5.png"
+  },
+  {
+   "vp": "390x844p",
+   "level": 0,
+   "scale": 3,
+   "frame": [
+    390,
+    844
+   ],
+   "fill": true,
+   "bars": {
+    "top": 0,
+    "bot": 0,
+    "left": 0,
+    "right": 0
+   },
+   "nonUniform": 0,
+   "minRun": 3,
+   "hud": {
+    "holderLeft": 161,
+    "clockRightGap": 6,
+    "radar": {
+     "x0": 346,
+     "x1": 385,
+     "y0": 788,
+     "y1": 839,
+     "n": 2080
+    }
+   },
+   "hudOk": true,
+   "camOk": true,
+   "pauseFrame": [
+    390,
+    844
+   ],
+   "pauseFill": true,
+   "menuCentreDx": null,
+   "touch": {
+    "mode": "overlay",
+    "fire": [
+     326,
+     760,
+     38
+    ],
+    "b": [
+     242,
+     704,
+     28
+    ],
+    "pause": [
+     354,
+     44,
+     32,
+     32
+    ],
+    "inner": [
+     390,
+     844
+    ]
+   },
+   "file": "docs/tracking/rounds/U2/verify/player-critic/vp_390x844p_lv0_s3.png"
+  },
+  {
+   "vp": "390x844p",
+   "level": 1,
+   "scale": 4,
+   "frame": [
+    293,
+    633
+   ],
+   "fill": true,
+   "bars": {
+    "top": 0,
+    "bot": 0,
+    "left": 0,
+    "right": 0
+   },
+   "nonUniform": 0,
+   "minRun": 4,
+   "hud": {
+    "holderLeft": 112,
+    "clockRightGap": 6,
+    "radar": {
+     "x0": 249,
+     "x1": 288,
+     "y0": 577,
+     "y1": 628,
+     "n": 2080
+    }
+   },
+   "hudOk": true,
+   "camOk": true,
+   "pauseFrame": [
+    390,
+    844
+   ],
+   "pauseFill": true,
+   "menuCentreDx": null,
+   "touch": {
+    "mode": "overlay",
+    "fire": [
+     326,
+     760,
+     38
+    ],
+    "b": [
+     242,
+     704,
+     28
+    ],
+    "pause": [
+     354,
+     44,
+     32,
+     32
+    ],
+    "inner": [
+     390,
+     844
+    ]
+   },
+   "file": "docs/tracking/rounds/U2/verify/player-critic/vp_390x844p_lv1_s4.png"
+  },
+  {
+   "vp": "390x844p",
+   "level": 2,
+   "scale": 5,
+   "frame": [
+    234,
+    507
+   ],
+   "fill": true,
+   "bars": {
+    "top": 0,
+    "bot": 0,
+    "left": 0,
+    "right": 0
+   },
+   "nonUniform": 0,
+   "minRun": 5,
+   "hud": {
+    "holderLeft": 4,
+    "clockRightGap": 6,
+    "radar": {
+     "x0": 188,
+     "x1": 229,
+     "y0": 451,
+     "y1": 504,
+     "n": 2085
+    }
+   },
+   "hudOk": true,
+   "camOk": true,
+   "pauseFrame": [
+    390,
+    844
+   ],
+   "pauseFill": true,
+   "menuCentreDx": null,
+   "touch": {
+    "mode": "overlay",
+    "fire": [
+     326,
+     760,
+     38
+    ],
+    "b": [
+     242,
+     704,
+     28
+    ],
+    "pause": [
+     354,
+     44,
+     32,
+     32
+    ],
+    "inner": [
+     390,
+     844
+    ]
+   },
+   "file": "docs/tracking/rounds/U2/verify/player-critic/vp_390x844p_lv2_s5.png"
+  },
+  {
+   "vp": "844x390l",
+   "level": 0,
+   "scale": 3,
+   "frame": [
+    844,
+    390
+   ],
+   "fill": true,
+   "bars": {
+    "top": 0,
+    "bot": 0,
+    "left": 0,
+    "right": 0
+   },
+   "nonUniform": 0,
+   "minRun": 3,
+   "hud": {
+    "holderLeft": 388,
+    "clockRightGap": 6,
+    "radar": {
+     "x0": 800,
+     "x1": 839,
+     "y0": 334,
+     "y1": 385,
+     "n": 2080
+    }
+   },
+   "hudOk": true,
+   "camOk": true,
+   "pauseFrame": [
+    844,
+    390
+   ],
+   "pauseFill": true,
+   "menuCentreDx": null,
+   "touch": {
+    "mode": "overlay",
+    "fire": [
+     780,
+     306,
+     38
+    ],
+    "b": [
+     696,
+     250,
+     28
+    ],
+    "pause": [
+     808,
+     44,
+     32,
+     32
+    ],
+    "inner": [
+     844,
+     390
+    ]
+   },
+   "file": "docs/tracking/rounds/U2/verify/player-critic/vp_844x390l_lv0_s3.png"
+  },
+  {
+   "vp": "844x390l",
+   "level": 1,
+   "scale": 4,
+   "frame": [
+    633,
+    293
+   ],
+   "fill": true,
+   "bars": {
+    "top": 0,
+    "bot": 0,
+    "left": 0,
+    "right": 0
+   },
+   "nonUniform": 0,
+   "minRun": 4,
+   "hud": {
+    "holderLeft": 282,
+    "clockRightGap": 6,
+    "radar": {
+     "x0": 587,
+     "x1": 628,
+     "y0": 237,
+     "y1": 290,
+     "n": 2085
+    }
+   },
+   "hudOk": true,
+   "camOk": true,
+   "pauseFrame": [
+    633,
+    293
+   ],
+   "pauseFill": true,
+   "menuCentreDx": null,
+   "touch": {
+    "mode": "overlay",
+    "fire": [
+     780,
+     306,
+     38
+    ],
+    "b": [
+     696,
+     250,
+     28
+    ],
+    "pause": [
+     808,
+     44,
+     32,
+     32
+    ],
+    "inner": [
+     844,
+     390
+    ]
+   },
+   "file": "docs/tracking/rounds/U2/verify/player-critic/vp_844x390l_lv1_s4.png"
+  },
+  {
+   "vp": "844x390l",
+   "level": 2,
+   "scale": 5,
+   "frame": [
+    507,
+    234
+   ],
+   "fill": true,
+   "bars": {
+    "top": 0,
+    "bot": 0,
+    "left": 0,
+    "right": 0
+   },
+   "nonUniform": 0,
+   "minRun": 5,
+   "hud": {
+    "holderLeft": 4,
+    "clockRightGap": 6,
+    "radar": {
+     "x0": 463,
+     "x1": 502,
+     "y0": 178,
+     "y1": 229,
+     "n": 2080
+    }
+   },
+   "hudOk": true,
+   "camOk": true,
+   "pauseFrame": [
+    633,
+    293
+   ],
+   "pauseFill": true,
+   "menuCentreDx": null,
+   "touch": {
+    "mode": "overlay",
+    "fire": [
+     780,
+     306,
+     38
+    ],
+    "b": [
+     696,
+     250,
+     28
+    ],
+    "pause": [
+     808,
+     44,
+     32,
+     32
+    ],
+    "inner": [
+     844,
+     390
+    ]
+   },
+   "file": "docs/tracking/rounds/U2/verify/player-critic/vp_844x390l_lv2_s5.png"
+  },
+  {
+   "vp": "844x390l",
+   "level": 3,
+   "scale": 6,
+   "frame": [
+    422,
+    195
+   ],
+   "fill": true,
+   "bars": {
+    "top": 0,
+    "bot": 0,
+    "left": 0,
+    "right": 0
+   },
+   "nonUniform": 0,
+   "minRun": 6,
+   "hud": {
+    "holderLeft": 4,
+    "clockRightGap": 6,
+    "radar": {
+     "x0": 378,
+     "x1": 417,
+     "y0": 139,
+     "y1": 190,
+     "n": 2080
+    }
+   },
+   "hudOk": true,
+   "camOk": true,
+   "pauseFrame": [
+    633,
+    293
+   ],
+   "pauseFill": true,
+   "menuCentreDx": null,
+   "touch": {
+    "mode": "overlay",
+    "fire": [
+     780,
+     306,
+     38
+    ],
+    "b": [
+     696,
+     250,
+     28
+    ],
+    "pause": [
+     808,
+     44,
+     32,
+     32
+    ],
+    "inner": [
+     844,
+     390
+    ]
+   },
+   "file": "docs/tracking/rounds/U2/verify/player-critic/vp_844x390l_lv3_s6.png"
+  }
+ ],
+ "passed": 48,
+ "failed": 1
+}

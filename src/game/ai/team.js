@@ -63,7 +63,7 @@ export function aiThink(ctx, state) {
 }
 
 function offBall(ctx, state, i, poss, sposs) {
-  const A = ctx.T.ai, b = state.ball, p = state.players[i], w = ctx.aiw;
+  const A = ctx.AI, b = state.ball, p = state.players[i], w = ctx.aiw;
   switch (w.role[i]) {
     case ROLE.CHASE: case ROLE.RECEIVE: {
       if (poss === 1 - p.team && jockey(ctx, state, i)) { maybeSlide(ctx, state, i, poss); return; }
@@ -122,7 +122,7 @@ function offBall(ctx, state, i, poss, sposs) {
  * more often and stand off closer. Returns true while jockeying.
  */
 function jockey(ctx, state, i) {
-  const A = ctx.T.ai, b = state.ball, p = state.players[i], o = state.players[b.owner];
+  const A = ctx.AI, b = state.ball, p = state.players[i], o = state.players[b.owner];
   const qx = p.x - o.x, qy = p.y - o.y;
   if (qx * qx + qy * qy > A.roles.jockeyRange_m * A.roles.jockeyRange_m) return false;
   const lv = levelOf(ctx, state, p.team);
@@ -148,7 +148,7 @@ function windowHash(w, i, salt) {
  * duel) or when he is within headerShoot_m of the attacked goal (a header at goal).
  */
 function controlsHigh(ctx, state, i) {
-  const p = state.players[i], A = ctx.T.ai.roles, gy = attackGoalY(p.team, state.half);
+  const p = state.players[i], A = ctx.AI.roles, gy = attackGoalY(p.team, state.half);
   if (abs(gy - p.y) < (A.headerShoot_m ?? 0)) return false;
   _n[0] = p.x; _n[1] = p.y; nearestOppR(state, p.team, _n, 0);
   return _n[2] > (A.receiveContest_m ?? 1e9);
@@ -158,7 +158,7 @@ const _n = new Float64Array(3);
 /** Header/volley aim: at goal when within 30 m of it, else upfield. */
 function headerAim(ctx, state, i) {
   const p = state.players[i], agy = attackGoalY(p.team, state.half);
-  return abs(agy - p.y) < (ctx.T.ai.roles.headerAtGoal_m ?? 30) ? atan2(agy - p.y, CX - p.x) : attackAngle(p.team, state.half);
+  return abs(agy - p.y) < (ctx.AI.roles.headerAtGoal_m ?? 30) ? atan2(agy - p.y, CX - p.x) : attackAngle(p.team, state.half);
 }
 
 /** CPU slide tackle near an opposing carrier (rate level.slideRate_perS, from in front/side). */
@@ -172,7 +172,7 @@ function maybeSlide(ctx, state, i, poss) {
   _t[0] -= p.face; sincosAt(_t, 0);
   if (_t[1] < 0.7) return;
   // last-ditch: a carrier inside our box draws more (and riskier) slides (penalties, B3/sim-alloc-balance)
-  const box = objInPenaltyBox(state.players[b.owner], defendedEnd(p.team, state.half)) ? ctx.T.ai.roles.boxSlideMul ?? 1 : 1;
+  const box = objInPenaltyBox(state.players[b.owner], defendedEnd(p.team, state.half)) ? ctx.AI.roles.boxSlideMul ?? 1 : 1;
   if (rand(state) >= levelOf(ctx, state, p.team).slideRate_perS * box * ctx.dt) return;
   _t[0] = b.y + b.vy * 0.12 - p.y; _t[1] = b.x + b.vx * 0.12 - p.x; atan2R(_t, 0);
   request(ctx, i, REQ.SLIDE, _t[0], 1, -1);

@@ -42,7 +42,7 @@ test('options resolve difficulty, pitch type and aftertouch', async () => {
   assert.equal(T.gameplay.surface.rollMul, 1.5);
   assert.equal(T.gameplay.aftertouch.mul, 1.4);
   applyOptions(T, { difficulty: 'easy' });
-  assert.equal(T.ai.level.cpuSpeedMul, 0.94); assert.equal(T.gameplay.surface.rollMul, 1.5, 'other options kept');
+  assert.equal(T.ai.level.cpuSpeedMul, 0.96); assert.equal(T.gameplay.surface.rollMul, 1.5, 'other options kept');
   assert.throws(() => applyOptions(T, { difficulty: 'insane' }));
   const D = await load();
   assert.equal(D.options.difficulty, 'normal'); assert.equal(D.gameplay.surface.rollMul, 1); assert.equal(D.gameplay.aftertouch.mul, 1);

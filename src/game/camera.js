@@ -14,6 +14,9 @@
 //   cam.place(xPx, yPx)               // jump so that world point is centred (intro pans start here)
 //   cam.mode                          // 'follow' | 'pan' | 'focus'
 //   cam.lim                           // integer clamp box of camPx { x0, x1, y0, y1 }
+//   cam.setView(w, h)                 // U2: the visible frame changed (zoom / resize): keeps the view
+//                                     // centre, recomputes the clamp box; deadzone and look-ahead scale
+//                                     // with the view (camera.json `viewScale`)
 //
 // Follow (90s overhead style: ball-led, smooth, no zoom):
 //   target = ballGroundPx + lead + attack bias, where
@@ -49,19 +52,34 @@ export const easeInOut = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 export function createCamera(T, { w = 320, h = 256 } = {}) {
   const C = T.camera, M = C.clampMargin_px;
   // integer clamp box (camPx of the top-left pixel); the last visible pixel is camPx + w − 1
-  const lim = {
-    x0: Math.floor(-M.side), x1: Math.ceil(PX.width + M.side - (w - 1)),
-    y0: Math.floor(-M.top), y1: Math.ceil(PX.length + M.bottom - (h - 1)),
-  };
-  // a pitch narrower than the view (never at 320 px) would invert the box: centre it
-  if (lim.x1 < lim.x0) lim.x0 = lim.x1 = Math.round((lim.x0 + lim.x1) / 2);
-  if (lim.y1 < lim.y0) lim.y0 = lim.y1 = Math.round((lim.y0 + lim.y1) / 2);
+  const lim = { x0: 0, x1: 0, y0: 0, y1: 0 };
+  // U2: view-relative factors (1 at the 320×256 frame the camera.json px values were tuned on)
+  const VS = C.viewScale || {};
+  const vsLo = VS.min ?? 0.75, vsHi = VS.max ?? 1.5;
+  let fx = 1, fy = 1, dzx = C.deadzone_px[0], dzy = C.deadzone_px[1], leadMax = C.leadMax_px, biasY = C.attackBiasY_px, windK = 1;
+  function setLimits() {
+    lim.x0 = Math.floor(-M.side); lim.x1 = Math.ceil(PX.width + M.side - (w - 1));
+    lim.y0 = Math.floor(-M.top); lim.y1 = Math.ceil(PX.length + M.bottom - (h - 1));
+    // a pitch narrower / shorter than the view (U2: small pitch + far zoom) would invert
+    // the box: the view is centred on the pitch on that axis
+    if (lim.x1 < lim.x0) lim.x0 = lim.x1 = Math.round((PX.width - (w - 1)) / 2);
+    if (lim.y1 < lim.y0) lim.y0 = lim.y1 = Math.round((PX.length - (h - 1)) / 2);
+    const cl = (v) => (v < vsLo ? vsLo : v > vsHi ? vsHi : v);
+    fx = w / 320; fy = h / 256;
+    // deadzone ∝ the view (a fixed fraction of the screen); look-ahead ∝ the view, clamped,
+    // so a far zoom does not throw the ball to the screen edge and a near one still leads
+    dzx = C.deadzone_px[0] * fx; dzy = C.deadzone_px[1] * fy;
+    const fl = cl(Math.min(fx, fy));
+    leadMax = C.leadMax_px * fl; windK = fl; biasY = C.attackBiasY_px * cl(fy);
+  }
+  setLimits();
   const leadHz = C.leadSmooth_hz ?? 6;
   const windLead = C.windupLead_px ?? 0;
   const reverseHy = C.snapReverse_px ?? 1.6, snapHy = C.snapHysteresis_px ?? 0.5;
 
   const cam = {
     x: 0, y: 0, px: 0, py: 0, ix: 0, iy: 0, lim,
+    get w() { return w; }, get h() { return h; },
     mode: 'follow', focusId: -1,
     // smoothed lead / bias (world px)
     lx: 0, ly: 0, bias: 0,
@@ -83,14 +101,14 @@ export function createCamera(T, { w = 320, h = 256 } = {}) {
       tx = b.x * SX; ty = b.y * SY;
       let lx = b.vx * SX * C.lead_s, ly = b.vy * SY * C.lead_s;
       const l = Math.sqrt(lx * lx + ly * ly);   // (not Math.hypot: it allocates its rest arguments in V8)
-      if (l > C.leadMax_px) { lx *= C.leadMax_px / l; ly *= C.leadMax_px / l; }
+      if (l > leadMax) { lx *= leadMax / l; ly *= leadMax / l; }
       // U1 (D-U1-front-2): a human winding up a driven kick (fire held) looks
       // windupLead_px ahead along his facing, so the strong-pass lane shows
       if (windLead > 0 && b.owner >= 0) {
         const o = b.owner, p = state.players[o];
         if (p.act === 'windup' && (state.ctrlOf[0] === o || state.ctrlOf[1] === o)) {
-          lx += Math.cos(p.face) * windLead;                    // lint-allow: presentation
-          ly += Math.sin(p.face) * windLead * (SY / SX);        // lint-allow: presentation
+          lx += Math.cos(p.face) * windLead * windK;                    // lint-allow: presentation
+          ly += Math.sin(p.face) * windLead * windK * (SY / SX);        // lint-allow: presentation
         }
       }
       if (dt > 0) {
@@ -98,7 +116,7 @@ export function createCamera(T, { w = 320, h = 256 } = {}) {
         cam.lx += (lx - cam.lx) * k; cam.ly += (ly - cam.ly) * k;
       } else { cam.lx = lx; cam.ly = ly; }
       const team = b.owner >= 0 ? state.players[b.owner].team : b.lastTeam;
-      const bias = team === 0 || team === 1 ? attackSign(team, state.half) * C.attackBiasY_px : 0;
+      const bias = team === 0 || team === 1 ? attackSign(team, state.half) * biasY : 0;
       if (dt > 0) cam.bias += (bias - cam.bias) * (1 - Math.exp(-leadHz * 0.5 * dt));   // lint-allow: presentation
       else cam.bias = bias;
       tx += cam.lx; ty += cam.ly + cam.bias;
@@ -159,10 +177,9 @@ export function createCamera(T, { w = 320, h = 256 } = {}) {
     target(state, dt, tgt);
     const b = state.ball, fast = b.vx * b.vx + b.vy * b.vy > 400;
     const hz = cam.mode === 'focus' || state.phase !== 'play' ? C.followScripted_hz : fast ? C.followShot_hz : C.follow_hz;
-    const dz = C.deadzone_px;
     let ex = tgt[0] - cam.x, ey = tgt[1] - cam.y;
-    ex = Math.abs(ex) <= dz[0] ? 0 : ex - Math.sign(ex) * dz[0];
-    ey = Math.abs(ey) <= dz[1] ? 0 : ey - Math.sign(ey) * dz[1];
+    ex = Math.abs(ex) <= dzx ? 0 : ex - Math.sign(ex) * dzx;
+    ey = Math.abs(ey) <= dzy ? 0 : ey - Math.sign(ey) * dzy;
     const k = 1 - Math.exp(-hz * dt);   // lint-allow: presentation
     let mx = ex * k, my = ey * k;
     const m = Math.sqrt(mx * mx + my * my), cap = C.maxSpeed_pxps * dt;
@@ -186,6 +203,26 @@ export function createCamera(T, { w = 320, h = 256 } = {}) {
     if ((d > 0 ? 1 : -1) === -last && (d < 0 ? -d : d) < reverseHy) return i;
     return Math.round(f) | 0;          // a small integer (Smi): stored without boxing
   }
+
+  /**
+   * U2: the visible frame is now nw × nh (zoom step, window resize/rotate). The view
+   * centre stays where it was (clamped into the new box); a running pan keeps its
+   * target centre. No-op when unchanged.
+   */
+  cam.setView = (nw, nh) => {
+    if (nw === w && nh === h) return false;
+    const dx = (w - nw) / 2, dy = (h - nh) / 2;
+    w = nw; h = nh;
+    setLimits();
+    const P = cam.pan;
+    P.sx += dx; P.sy += dy;
+    P.tx = clamp(P.tx + dx, lim.x0, lim.x1); P.ty = clamp(P.ty + dy, lim.y0, lim.y1);
+    cam.x = clamp(cam.x + dx, lim.x0, lim.x1); cam.y = clamp(cam.y + dy, lim.y0, lim.y1);
+    cam.px = clamp(cam.px + dx, lim.x0, lim.x1); cam.py = clamp(cam.py + dy, lim.y0, lim.y1);
+    cam.ix = Math.round(cam.x) | 0; cam.iy = Math.round(cam.y) | 0;
+    cam.lastDx = cam.lastDy = 0;
+    return true;
+  };
 
   cam.snap = (alpha, out) => {
     SF[0] = cam.px + (cam.x - cam.px) * alpha; SF[1] = cam.py + (cam.y - cam.py) * alpha;

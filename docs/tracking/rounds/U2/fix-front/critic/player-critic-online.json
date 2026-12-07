@@ -1,0 +1,71 @@
+{
+ "date": "2026-12-07T20:52:19.199Z",
+ "checks": [
+  {
+   "name": "online: host CLASSIC reaches the guest (guest stored HUGE)",
+   "pass": true,
+   "hostAux": 1,
+   "guestAux": 1,
+   "guestPitchScale": 1,
+   "pxL": [
+    870,
+    870
+   ],
+   "guestStoredStill": "huge",
+   "guestCamRange": {
+    "x0": -30,
+    "x1": 246,
+    "y0": -42,
+    "y1": 661
+   }
+  },
+  {
+   "name": "online: guest zoom independent of host (and vice versa)",
+   "pass": true,
+   "host": [
+    1,
+    1,
+    2
+   ],
+   "guest": [
+    2,
+    1,
+    1
+   ],
+   "hostFrame": [
+    342,
+    192
+   ],
+   "guestFrame": [
+    633,
+    293
+   ]
+  },
+  {
+   "name": "online: guest cannot change PITCH SIZE mid-match",
+   "pass": true,
+   "before": {
+    "flow": "match:pause",
+    "opt": "huge"
+   },
+   "after": {
+    "opt": "huge",
+    "aux": 1
+   }
+  },
+  {
+   "name": "online: both fill screen, no errors",
+   "pass": true,
+   "errs": [],
+   "hostBars": {
+    "top": 0,
+    "bot": 0,
+    "left": 0,
+    "right": 0
+   },
+   "guestFlow": "match:pause"
+  }
+ ],
+ "passed": 4,
+ "failed": 0
+}

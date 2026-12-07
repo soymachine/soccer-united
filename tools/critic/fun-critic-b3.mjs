@@ -27,7 +27,7 @@ const { loadAll, pairFor } = await imp('tools/qa/fun.mjs');
 const { createMatch, createInput, inputFromVector } = await imp('src/game/state.js');
 const { createSim } = await imp('src/game/sim.js');
 const { matchSetup } = await imp('src/game/teams.js');
-const { CX } = await imp('src/game/pitch.js');
+const PITCH = await imp('src/game/pitch.js');   // live bindings (U2: CX follows setPitchScale)
 const { attackGoalY } = await imp('src/game/common.js');
 const { makeBot } = await imp('tests/helpers/sim-harness.mjs');
 
@@ -70,7 +70,7 @@ export function anatomyMatch(T, teams, o) {
         if (e.phase === 'kickoff' || e.phase === 'halftime') { if (m.playS - spellStart > 0) m.spells.push(m.playS - spellStart); spellStart = m.playS; }
       } else if (e.kind === 'kick') {
         const p = st.players[e.by], gy = attackGoalY(p.team, st.half);
-        last = { type: e.type, team: e.team, phase: ph, d: Math.hypot(CX - p.x, gy - p.y), spin: 0, tick: st.tick, restart: lastRestart };
+        last = { type: e.type, team: e.team, phase: ph, d: Math.hypot(PITCH.CX - p.x, gy - p.y), spin: 0, tick: st.tick, restart: lastRestart };
         kicksByTeam[e.team] = last;
       } else if (e.kind === 'goal') {
         const k = kicksByTeam[e.team];
@@ -142,16 +142,16 @@ function makeSkilledBot(slot) {
     if (cool > 0) cool--;
     if (i >= 0) {
       const p = st.players[i], gy = attackGoalY(p.team, st.half), b = st.ball;
-      if (hold > 0) { hold--; inputFromVector(CX + side * 3.2 - p.x, gy - p.y, hold > 0, false, inp); if (hold === 0) after = 18; return inp; }
+      if (hold > 0) { hold--; inputFromVector(PITCH.CX + side * 3.2 - p.x, gy - p.y, hold > 0, false, inp); if (hold === 0) after = 18; return inp; }
       if (after > 0) {                                  // stick perpendicular to the shot (curl back toward the far post)
         after--; inputFromVector(-side, 0, false, false, inp);   // shots run mostly along y: pure x is the lateral stick
         return inp;
       }
       if (st.phase === 'play' && b.owner === i && !(b.flags & 2) && cool === 0) {
-        const d = Math.hypot(CX - p.x, gy - p.y);
-        if (d < 16) { side = p.x < CX ? 1 : -1; hold = 16; cool = 40; inputFromVector(CX + side * 3.2 - p.x, gy - p.y, true, false, inp); return inp; }
+        const d = Math.hypot(PITCH.CX - p.x, gy - p.y);
+        if (d < 16) { side = p.x < PITCH.CX ? 1 : -1; hold = 16; cool = 40; inputFromVector(PITCH.CX + side * 3.2 - p.x, gy - p.y, true, false, inp); return inp; }
         if (d < 25) { // keep dribbling in instead of shooting from range
-          const r = base(st); if (r.fire && !st.restart) { r.fire = false; inputFromVector(CX - p.x, gy - p.y, false, false, r); } return r;
+          const r = base(st); if (r.fire && !st.restart) { r.fire = false; inputFromVector(PITCH.CX - p.x, gy - p.y, false, false, r); } return r;
         }
       }
     }

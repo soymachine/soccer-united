@@ -33,7 +33,7 @@ const _c = new Float64Array(5);          // curlAimR register (direct free kick)
 
 /** Intents of every AI player while the ball is dead (any phase but 'play'). */
 export function deadPhase(ctx, state) {
-  const r = state.restart, b = state.ball, M = ctx.T.gameplay.match, S = ctx.T.ai.setPieces;
+  const r = state.restart, b = state.ball, M = ctx.T.gameplay.match, S = ctx.AI.setPieces;
   let off1 = -1, off2 = -1;                   // throw-in: the two nearest mates offer
   if (r && state.phase === 'throw') {
     let d1 = 1e9, d2 = 1e9;
@@ -101,7 +101,7 @@ function safeMate(ctx, state, i, maxD, minP) {
     const d = dist(b.x, b.y, q.x, q.y);
     if (d < 5 || d > maxD) continue;
     const v0 = leadTarget(ctx, state, b.x, b.y, j, _t, 2);
-    const pp = marginToP(ctx, laneMargin(ctx, state, team, b.x, b.y, _t[2], _t[3], v0 * ctx.T.ai.lanes.ballSpeedFrac));
+    const pp = marginToP(ctx, laneMargin(ctx, state, team, b.x, b.y, _t[2], _t[3], v0 * ctx.AI.lanes.ballSpeedFrac));
     if (pp < minP) continue;
     const u = pp + posValue(ctx, team, state.half, q.x, q.y) * 2 + 0.05 * clamp(nearestOpp(state, team, q.x, q.y), 0, 8);
     if (u > bu) { bu = u; best = j; }
@@ -111,7 +111,7 @@ function safeMate(ctx, state, i, maxD, minP) {
 
 /** CPU set-piece decision (§3.5). */
 function takeRestart(ctx, state, i) {
-  const r = state.restart, S = ctx.T.ai.setPieces, p = state.players[i], b = state.ball, team = p.team;
+  const r = state.restart, S = ctx.AI.setPieces, p = state.players[i], b = state.ball, team = p.team;
   const att = attackAngle(team, state.half), gy = attackGoalY(team, state.half);
   switch (r.kind) {
     case 'kickoff': {
@@ -146,7 +146,7 @@ function takeRestart(ctx, state, i) {
         openGoal(state, team, b.x, b.y, gy, 0.6, _t, 0);
         // direct free kick: curled round the wall toward the open point (B3-fix-game; the CPU
         // scored 0 direct free kicks): aim outside it, spin it back (ai/util.js curlAimR)
-        const Sh = ctx.T.gameplay.kicks.shot, Cr = ctx.T.ai.carrier;
+        const Sh = ctx.T.gameplay.kicks.shot, Cr = ctx.AI.carrier;
         _c[0] = b.x; _c[1] = b.y; _c[2] = gy; _c[3] = _t[0];
         _c[4] = (Sh.vxy_mps[0] + (Sh.vxy_mps[1] - Sh.vxy_mps[0]) * S.freeKickPower) * (Sh.attrBase + Sh.attrPerPoint * p.attr.shooting);
         curlAimR(ctx, Cr.curlSpin, _c, 0);

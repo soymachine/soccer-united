@@ -37,6 +37,7 @@ import { createPeer, DEFAULT_ICE } from './rtc.js';
 import { createHost, createGuest } from './sync.js';
 import { MSG, encodePing, encodePong, decodePingPong, decodeFull, fullTick, PING_BYTES, PONG_BYTES } from './codec.js';
 import { createMatch, hashState, clone } from '../game/state.js';
+import { PITCH_SCALE, clampPitchScale } from '../game/pitch.js';
 import { matchSetup } from '../game/teams.js';
 import { applyOptions } from '../game/tuning.js';
 import { monoNow, epochNow, fillRandom } from './platform.js';
@@ -198,6 +199,7 @@ function buildMatch(opts, config) {
     home: config.home, away: config.away, seed: config.seed >>> 0,
     halfLength_s: config.halfLength_s, formations: config.formations,
     humans: [{ team: 0 }, { team: 1 }],
+    pitchScale: config.pitchScale,     // U2: the host's pitch (both sides; absent in old configs → active pitch)
   });
   return { setup, state: createMatch(setup) };
 }
@@ -465,7 +467,8 @@ export async function createRoom(opts = {}) {
       if (session) throw new RoomError('started', 'room: match already started');
       if (!guestOk) throw new RoomError('no-peer', 'room: no guest connected');
       const config = { home: cfg.home, away: cfg.away, seed: (cfg.seed ?? randU32()) >>> 0,
-        halfLength_s: cfg.halfLength_s, formations: cfg.formations, difficulty: cfg.difficulty };
+        halfLength_s: cfg.halfLength_s, formations: cfg.formations, difficulty: cfg.difficulty,
+        pitchScale: clampPitchScale(cfg.pitchScale ?? PITCH_SCALE) };   // U2 (D-U2-game-3): the host decides the pitch
       const { setup, state } = buildMatch(opts, config);
       room.config = config;
       core.sendJson({ t: 'setup', config, token: sessionToken, tune: tuningHash(opts.T), rejoin: false });

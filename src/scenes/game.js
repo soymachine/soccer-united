@@ -16,12 +16,19 @@
 // vs-CPU match; QA), ?go=teams|options|play, ?p2=1 with go=match (local 2P).
 // QA: __SU.game = { flow(), menus, match(), demo(), layer, input, options, nav(ev), startMatch(cfg) }.
 // Events for other front-end modules: scene.onEvents(fn(events, state, kind)) per tick,
-// kind 'match' | 'demo'. Sound (B3/S7-camera-audio-replay): one engine/audio graph for the page
+// kind 'match' | 'demo'.
+// U2 (D-U2-front-1..4): fullscreen variable frame (main.js fill mode): the HUD layer follows
+// layout.fw × layout.fh; menus/overlays are the 320×256 layouts drawn centred (layer origin,
+// taps shifted); in play the zoom (options.zoom, +/- keys, wheel, pinch) picks the integer pixel
+// scale and a brief ZOOM indicator shows; menus switch main.js to a level holding 320×256.
+// Pitch size (options.pitchSize → pitch.js PITCH_PRESETS) goes into every match / demo /
+// online room the local player starts (online: the host's choice applies to both).
+// Sound (B3/S7-camera-audio-replay): one engine/audio graph for the page
 // (__SU.audio), started by the first user gesture, volume = options SOUND; matches play their
 // sounds through game/director.js (the attract demo: crowd only); menus blip on nav.
 
 import { createRenderer } from '../engine/render/renderer.js';
-import { createLayer, drawTextC } from '../engine/render/font.js';
+import { createLayer, drawTextC, drawText, fillRect } from '../engine/render/font.js';
 import { createInput } from '../engine/input/index.js';
 import { createAudio } from '../engine/audio/audio.js';
 import { createMenus, loadOptions, saveOptions } from '../game/menus.js';
@@ -32,6 +39,8 @@ import { applyOptions } from '../game/tuning.js';
 import { createCharacterView } from '../game/view/characters.js';
 import { rotFromFrame } from '../engine/anim/skeleton.js';
 import { loadClips } from './ref.js';
+import { pitchPreset, setPitchScale, PITCH_SCALE } from '../game/pitch.js';
+import { REF_W, REF_H } from '../engine/render/viewport.js';
 
 const FIG_SRC = [[20, 170], [180, 170]];   // screen px of the team-select figure source patches (under the panels)
 const HALF_AUTO = 8 * 60;                   // half-time card auto-continues after 8 s
@@ -49,6 +58,7 @@ export async function create(ctx) {
   const rotIdle = idleClips.idle ? rotFromFrame(idleClips.idle.frames[0]) : null;
 
   const options = loadOptions();
+  if (q.zoom != null && q.zoom !== '') options.zoom = Number(q.zoom) | 0;   // U2 QA: ?zoom=<offset> (not saved until changed)
   const audio = createAudio({ volume: options.sound });
   if (window.__SU) window.__SU.audio = audio;
   const listeners = [];
@@ -60,9 +70,9 @@ export async function create(ctx) {
     r.uiIdx = [r.palette.add('ui:U1', UI_COLOURS.U1), r.palette.add('ui:U2', UI_COLOURS.U2)];
     return r;
   };
-  const layer = createLayer();
+  const layer = createLayer(layout.fw || REF_W, layout.fh || REF_H);
   const input = createInput({
-    getFrameRect: () => { const d = window.devicePixelRatio || 1; return { x: layout.x / d, y: layout.y / d, w: layout.w / d, h: layout.h / d }; },
+    getFrameRect: () => { const d = window.devicePixelRatio || 1; return { x: layout.x / d, y: layout.y / d, w: layout.w / d, h: layout.h / d, fw: layout.fw || REF_W, fh: layout.fh || REF_H, fill: !!ctx.fill }; },
     leftHanded: () => options.touchLayout === 'left',
   });
   let seedN = (params.seed >>> 0) || 1;
@@ -72,7 +82,7 @@ export async function create(ctx) {
   function applyOpts() {
     const pitch = options.pitchType === 'random' ? null : options.pitchType;
     try { applyOptions(T, { difficulty: options.difficulty, aftertouch: options.aftertouch, ...(pitch ? { pitchType: pitch } : {}) }); } catch (e) { console.warn(e); }
-    ctx.setPixelScale?.(options.pixelScale);
+    ctx.setZoom?.(options.zoom | 0);
     audio.setVolume(options.sound);
     if (window.__SU) window.__SU.options = options;
     window.dispatchEvent?.(new CustomEvent('su-options', { detail: options }));
@@ -98,8 +108,12 @@ export async function create(ctx) {
       const list = teams.teams || [];
       const a = nextSeed() % list.length; let b = nextSeed() % list.length; if (b === a) b = (a + 1) % list.length;
       demoR?.dispose();
+      // U2: the demo plays on the chosen pitch size; the profile is set before the renderer
+      // exists (render passes read the pitch geometry at creation)
+      const ps = pitchPreset(options.pitchSize).pitchScale;
+      setPitchScale(ps);
       demoR = mkR();
-      demo = await createPlay({ T, teams, renderer: demoR, lib, cfg: { home: list[a].code, away: list[b].code, humans: [null, null], halfLength_s: 60, seed: nextSeed(), sfx: false }, audio });
+      demo = await createPlay({ T, teams, renderer: demoR, lib, layout, cfg: { home: list[a].code, away: list[b].code, humans: [null, null], halfLength_s: 60, seed: nextSeed(), sfx: false, pitchScale: ps }, audio });
     } finally { demoBusy = false; }
   }
   function stopDemo() { demo = null; demoR?.dispose(); demoR = null; }
@@ -129,11 +143,53 @@ export async function create(ctx) {
       d.ramps = r.ramps; d.pattern = r.pattern;
       d.look.hairStyle = r.look.hairColor === 'none' ? 'bald' : (r.look.hairStyle || 'short');
       d.look.height = r.look.height ?? 1;
-      const [sx, sy] = FIG_SRC[f.side];
+      const [sx, sy] = figSrc(f.side);
       teamCV.pose(d, { face: Math.PI / 2, rot: rotIdle, heightClass: d.look.height,
         rootPx: [teamView.camPx[0] + sx + 10, teamView.camPx[1] + sy + 15] });
       teamView.characters.push(d);
     });
+  }
+
+  // ---- U2: menu origin (320×256 layouts centred in the variable frame) ----
+  let uiOx = 0, uiOy = 0;
+  const figSrcBuf = [[0, 0], [0, 0]];
+  function figSrc(side) { const b = figSrcBuf[side]; b[0] = FIG_SRC[side][0] + uiOx; b[1] = FIG_SRC[side][1] + uiOy; return b; }
+  /** Fit the HUD layer to the frame and update the menu origin; true when the origin moved. */
+  function syncFrame() {
+    layer.resize(layout.fw || REF_W, layout.fh || REF_H);
+    const ox = Math.max(0, (layer.w - REF_W) >> 1), oy = Math.max(0, (layer.h - REF_H) >> 1);
+    const moved = ox !== uiOx || oy !== uiOy;
+    uiOx = ox; uiOy = oy;
+    return moved;
+  }
+
+  // ---- U2: zoom (play) ----
+  const ZOOM_SHOW = 75;               // indicator ticks (1.25 s)
+  let zoomShowT = -1e9, tickN = 0;
+  function zoomStep(d, show = true) {
+    if (!ctx.setZoom) return;
+    const zi = ctx.zoomInfo();
+    const z = Math.max(-zi.def, Math.min(zi.n - 1 - zi.def, zi.offset + d));
+    if (z !== zi.offset || options.zoom !== z) {
+      options.zoom = z;
+      ctx.setZoom(z);
+      saveOptions(options);
+      if (window.__SU) window.__SU.options = options;
+    }
+    if (show) zoomShowT = tickN;
+  }
+  function drawZoom(L) {
+    const t = tickN - zoomShowT;
+    if (t < 0 || t >= ZOOM_SHOW || !ctx.zoomInfo) return;
+    const zi = ctx.zoomInfo(), n = zi.n, cw = 6 * n + 2;
+    const label = 'ZOOM', lw = 23, w = lw + 6 + cw + 4;
+    const x0 = (L.w >> 1) - (w >> 1), y0 = 20;
+    fillRect(L, x0 - 2, y0 - 2, x0 + w + 1, y0 + 9, 7);
+    drawText(L, label, x0, y0, 4);
+    for (let i = 0; i < n; i++) {
+      const bx = x0 + lw + 6 + 6 * i, h = 2 + i;   // growing bars: far (small) → near (tall)
+      fillRect(L, bx, y0 + 7 - h, bx + 3, y0 + 7, i === zi.index ? (matchR?.uiIdx?.[0] ?? 4) : i === zi.def ? 4 : 8);
+    }
   }
 
   // ---- matches ----
@@ -144,6 +200,7 @@ export async function create(ctx) {
       mode: sel.mode, home: sel.home, away: sel.away, kits: sel.kits,
       humans: sel.mode === 'local2' ? [{ team: 0 }, { team: 1 }] : [{ team: 0 }, null],
       halfLength_s: options.halfLength, seed: nextSeed(), pitchType,
+      pitchScale: pitchPreset(options.pitchSize).pitchScale,   // U2
     };
   }
   async function startMatch(cfg, session = null) {
@@ -152,8 +209,12 @@ export async function create(ctx) {
     stopDemo();
     if (session) applyOptions(T, { pitchType: 'normal' });
     else applyOptions(T, { pitchType: cfg.pitchType || 'normal' });
+    // U2: pitch size BEFORE the renderer (its passes read the pitch geometry at creation).
+    // Online: the room built the match on the host's pitch (config.pitchScale → state.aux.pitch).
+    const ps = session ? (session.view?.aux?.pitch ?? session.config?.pitchScale ?? session.setup?.pitchScale) : cfg.pitchScale;
+    if (ps) setPitchScale(ps);
     matchR = mkR();
-    match = await createPlay({ T, teams, renderer: matchR, input, lib, cfg, session, audio });
+    match = await createPlay({ T, teams, renderer: matchR, input, lib, cfg, session, audio, layout });
     flow = 'match'; overlay = null; halfShown = 0; overlayT = 0;
     input.setMode('play');
     menus.prev.length = 0;
@@ -183,7 +244,8 @@ export async function create(ctx) {
         case 'start':
           if (data.online) {
             if (data.online.role === 'host') {
-              data.online.start({ home: data.home, away: data.away, halfLength_s: options.halfLength, difficulty: options.difficulty, seed: nextSeed() });
+              data.online.start({ home: data.home, away: data.away, halfLength_s: options.halfLength, difficulty: options.difficulty, seed: nextSeed(),
+                pitchScale: pitchPreset(options.pitchSize).pitchScale });   // U2: the host's pitch size applies to both
             }
             return;   // both sides start on the room's 'start' event
           }
@@ -234,7 +296,12 @@ export async function create(ctx) {
     state: () => match?.state || null,
     isOnline: () => !!match?.online,
     textEntry: (on) => { input.textEntry(on); input.wasdNav = !on; },
-    figureSrc: (side) => FIG_SRC[side],
+    figureSrc: (side) => figSrc(side),
+    /** U2: the zoom level in use, as an offset from the screen's default (options ZOOM row). */
+    zoomOffset: () => (ctx.zoomInfo ? ctx.zoomInfo().offset : options.zoom),
+    zoomStep: (d) => zoomStep(d, false),
+    /** U2: online, the match's (the host's) pitch preset id. */
+    matchPitch: () => (match?.online ? pitchPreset(match.state?.aux?.pitch ?? PITCH_SCALE).id : null),
     pausedBy: () => null,
   };
   const menus = createMenus({ teams, options, env });
@@ -270,6 +337,10 @@ export async function create(ctx) {
   // menu blips (only where the menus take the event)
   const BLIP = { up: 'move', down: 'move', left: 'move', right: 'move', fire: 'ok', tap: 'ok', back: 'back', pause: 'ok' };
   function onNav(ev) {
+    // U2: zoom keys / wheel / pinch act in play only (menus are drawn at a level that holds 320×256)
+    if (ev.type === 'zoomIn' || ev.type === 'zoomOut') { if (flow === 'match' && !overlay) zoomStep(ev.type === 'zoomIn' ? 1 : -1); return; }
+    // taps arrive in frame px: the 320×256 menu layouts sit at the menu origin
+    if (ev.type === 'tap' && (uiOx || uiOy)) ev = { ...ev, x: ev.x - uiOx, y: ev.y - uiOy };
     if (!(flow === 'match' && !overlay) || ev.type === 'pause') { const b = BLIP[ev.type]; if (b) audio.play('blip', 0, b); }
     if (flow === 'match' && !overlay) {
       if (ev.type === 'pause') {
@@ -292,6 +363,9 @@ export async function create(ctx) {
   }
 
   function step() {
+    tickN++;
+    // U2: menus / overlays need a frame that holds the 320×256 layouts; play uses the zoom level
+    ctx.setUiMode?.(!(flow === 'match' && match && !overlay));
     input.poll();
     input.drainNav(onNav);
     menus.tick();
@@ -323,13 +397,16 @@ export async function create(ctx) {
 
   // overlays drawn after the HUD (hoisted: render runs every frame)
   const BIG2 = { scale: 2 };
+  function menuDraw(L) { L.origin(uiOx, uiOy); menus.draw(L); L.origin(0, 0); }
   function matchExtra(L) {
-    if (overlay) menus.draw(L);
-    if (input.touch.active && input.touch.layout?.mode === 'turn') { L.dim = true; drawTextC(L, 'TURN YOUR DEVICE', 120, 4, BIG2); }
+    if (!overlay) drawZoom(L);
+    if (overlay) menuDraw(L);
+    if (input.touch.active && input.touch.layout?.mode === 'turn') { L.dim = true; drawTextC(L, 'TURN YOUR DEVICE', (L.h >> 1) - 8, 4, BIG2, L.w >> 1); }
   }
-  const menuExtra = (L) => menus.draw(L);
+  const menuExtra = (L) => menuDraw(L);
 
   function render(alpha) {
+    if (syncFrame() && figReq && menus.screen === 'teams') buildFigures(figReq);   // figures follow the menu origin
     layer.clear();
     if (flow === 'match' && match) {
       const frozen = overlay !== null;
@@ -344,7 +421,7 @@ export async function create(ctx) {
       return;
     }
     if (menus.screen === 'teams' && teamR) {
-      menus.draw(layer);
+      menuDraw(layer);
       teamR.frame(teamView);
       return;
     }
@@ -368,6 +445,9 @@ export async function create(ctx) {
       match: () => match, demo: () => demo, audio,
       nav: (ev) => onNav(ev),
       startMatch: (sel) => startMatch(matchCfg({ mode: 'cpu', home: 'BRA', away: 'ARG', ...sel })),
+      /** U2 QA: set the zoom offset (clamped to the screen's levels); returns main.js zoomInfo(). */
+      setZoom: (z) => { const zi = ctx.zoomInfo?.(); if (zi) zoomStep(z - zi.offset, true); return ctx.zoomInfo?.() || null; },
+      zoomStep: (d) => { zoomStep(d, true); return ctx.zoomInfo?.() || null; },
       get figReq() { return figReq; },
     };
   }

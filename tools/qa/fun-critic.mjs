@@ -33,7 +33,7 @@ const { createMatch, inputFromVector, createInput } = await imp('src/game/state.
 const { createSim } = await imp('src/game/sim.js');
 const { award } = await imp('src/game/rules.js');
 const { matchSetup } = await imp('src/game/teams.js');
-const { LENGTH, WIDTH, CX } = await imp('src/game/pitch.js');
+const PITCH = await imp('src/game/pitch.js');   // live bindings (U2: LENGTH/WIDTH/CX follow setPitchScale)
 const { attackGoalY } = await imp('src/game/common.js');
 
 const args = process.argv.slice(2);
@@ -88,7 +88,7 @@ if (want('latency')) {
   // tap pass: press at t=0 for k ticks, release at t=k. Latency from press and from release.
   for (const hold of [1, 3, 6]) {
     const { st, sim } = live(3); clear(st, 1, 5);
-    const i = st.ctrlOf[0]; put(st.players[i], CX, 70, UP); put(st.players[7], CX + 1, 55); give(st, i);
+    const i = st.ctrlOf[0]; put(st.players[i], PITCH.CX, 70, UP); put(st.players[7], PITCH.CX + 1, 55); give(st, i);
     const ev = run(st, sim, 40, (t, o) => inputFromVector(0, -1, t < hold, false, o));
     const k = ev.find((e) => e.kind === 'kick' && e.by === i);
     L[`tapPass_hold${hold}`] = k ? { type: k.type, pressToKick_ticks: k.t, releaseToKick_ticks: k.t - hold } : 'no kick';
@@ -96,7 +96,7 @@ if (want('latency')) {
   // hold shot
   for (const hold of [10, 24, 36]) {
     const { st, sim } = live(3); clear(st, 1, 5);
-    const i = st.ctrlOf[0]; put(st.players[i], CX, 30, UP); give(st, i);
+    const i = st.ctrlOf[0]; put(st.players[i], PITCH.CX, 30, UP); give(st, i);
     const ev = run(st, sim, 60, (t, o) => inputFromVector(0, -1, t < hold, false, o));
     const k = ev.find((e) => e.kind === 'kick' && e.by === i);
     L[`shot_hold${hold}`] = k ? { type: k.type, power: r2(k.power), pressToKick_ticks: k.t, releaseToKick_ticks: k.t - hold } : 'no kick';
@@ -104,14 +104,14 @@ if (want('latency')) {
   // lob (fire2) and chip (back + tap)
   {
     const { st, sim } = live(3); clear(st, 1, 5);
-    const i = st.ctrlOf[0]; put(st.players[i], CX, 50, UP); give(st, i);
+    const i = st.ctrlOf[0]; put(st.players[i], PITCH.CX, 50, UP); give(st, i);
     const ev = run(st, sim, 20, (t, o) => inputFromVector(0, -1, false, t === 0, o));
     const k = ev.find((e) => e.kind === 'kick' && e.by === i);
     L.lob = k ? { type: k.type, pressToKick_ticks: k.t } : 'no kick';
   }
   {
     const { st, sim } = live(3); clear(st, 1, 5);
-    const i = st.ctrlOf[0]; put(st.players[i], CX, 50, UP); give(st, i);
+    const i = st.ctrlOf[0]; put(st.players[i], PITCH.CX, 50, UP); give(st, i);
     const ev = run(st, sim, 20, (t, o) => inputFromVector(0, 1, t < 2, false, o));
     const k = ev.find((e) => e.kind === 'kick' && e.by === i);
     L.backTapChip = k ? { type: k.type, pressToKick_ticks: k.t, releaseToKick_ticks: k.t - 2 } : 'no kick';
@@ -120,8 +120,8 @@ if (want('latency')) {
   {
     const { st, sim } = live(3); clear(st, 1, 5);
     const i = st.ctrlOf[0], v = 20;
-    put(st.players[v], CX, 50, Math.PI / 2); give(st, v);
-    put(st.players[i], CX, 52.5, UP);
+    put(st.players[v], PITCH.CX, 50, Math.PI / 2); give(st, v);
+    put(st.players[i], PITCH.CX, 52.5, UP);
     let slideT = -1;
     run(st, sim, 20, (t, o) => { if (slideT < 0 && st.players[i].act === 'slide') slideT = t; inputFromVector(0, -1, t === 1, false, o); });
     L.slide_pressToAct_ticks = slideT < 0 ? 'no slide' : slideT - 1;
@@ -146,7 +146,7 @@ if (want('dribble')) {
   const D = {};
   const path = (name, n, dirFn) => {
     const { st, sim } = live(3); clear(st, 1, 2); clear(st, 0, 108);
-    const i = st.ctrlOf[0]; put(st.players[i], CX, 90, UP); give(st, i);
+    const i = st.ctrlOf[0]; put(st.players[i], PITCH.CX, 90, UP); give(st, i);
     let lostAt = -1, maxD = 0, sumD = 0, cnt = 0, fwd = 0;
     run(st, sim, n, (t, o) => {
       const [dx, dy] = dirFn(t); inputFromVector(dx, dy, false, false, o);
@@ -155,7 +155,7 @@ if (want('dribble')) {
       if (lostAt < 0) { const d = Math.hypot(b.x - p.x, b.y - p.y); maxD = Math.max(maxD, d); sumD += d; cnt++; }
     });
     const p = st.players[i];
-    D[name] = { ticks: n, lostAtTick: lostAt, ballFootMax_m: r2(maxD), ballFootMean_m: r2(sumD / Math.max(1, cnt)), endSpeed_mps: r2(Math.hypot(p.vx, p.vy)), moved_m: r2(Math.hypot(p.x - CX, p.y - 90)) };
+    D[name] = { ticks: n, lostAtTick: lostAt, ballFootMax_m: r2(maxD), ballFootMean_m: r2(sumD / Math.max(1, cnt)), endSpeed_mps: r2(Math.hypot(p.vx, p.vy)), moved_m: r2(Math.hypot(p.x - PITCH.CX, p.y - 90)) };
   };
   path('straight_3s', 180, () => [0, -1]);
   path('turn90_every40', 200, (t) => (((t / 40) | 0) % 2 ? [1, 0] : [0, -1]));
@@ -167,8 +167,8 @@ if (want('dribble')) {
     const res = [];
     for (const v of [10, 14, 18, 22]) {
       const { st, sim } = live(3); clear(st, 1, 5);
-      const i = st.ctrlOf[0]; put(st.players[i], CX, 60, UP);
-      const b = st.ball; b.owner = -1; b.flags = 0; b.x = CX; b.y = 40; b.z = 0; b.vx = 0; b.vy = v; b.vz = 0; b.lastTouch = 5; b.lastTeam = 0; st.aux.kickId = -1;
+      const i = st.ctrlOf[0]; put(st.players[i], PITCH.CX, 60, UP);
+      const b = st.ball; b.owner = -1; b.flags = 0; b.x = PITCH.CX; b.y = 40; b.z = 0; b.vx = 0; b.vy = v; b.vz = 0; b.lastTouch = 5; b.lastTeam = 0; st.aux.kickId = -1;
       let got = -1;
       run(st, sim, 300, (t) => { if (got < 0 && st.ball.owner === i) got = t; });
       res.push({ v_mps: v, trapped: got >= 0, ticks: got });
@@ -187,7 +187,7 @@ function shotTrial(seed, x, dy, hold, mode, D = DATA.normal) {
   const i = st.ctrlOf[0], gy = attackGoalY(0, st.half), y = gy + dy;
   // aim: 'centre' = goal centre; 'far'/'near' = 1 m outside the far/near post (goal assist pulls it in);
   // 'farCurl' = far-post aim + aftertouch stick toward the goal centre for the window
-  const side = x <= CX ? 1 : -1, tx = mode === 'centre' ? CX : mode === 'near' ? CX - side * 4.7 : CX + side * 4.7;
+  const side = x <= PITCH.CX ? 1 : -1, tx = mode === 'centre' ? PITCH.CX : mode === 'near' ? PITCH.CX - side * 4.7 : PITCH.CX + side * 4.7;
   const ax = tx - x, ay = gy - y;
   put(st.players[i], x, y, Math.atan2(ay, ax)); give(st, i); // lint-allow: QA tool
   let kicked = -1;
@@ -207,7 +207,7 @@ if (want('shooting')) {
   const S = { grid: [], byDist: {}, byMode: {}, byHold: {} };
   const N = +opt('n', 10);
   const acc = (o, k, g) => { (o[k] ??= [0, 0]); o[k][0] += g; o[k][1]++; };
-  for (const dy of [8, 11, 16, 22, 28]) for (const x of [CX - 12, CX - 6, CX]) for (const hold of [16, 26, 36]) for (const mode of ['centre', 'far', 'farCurl', 'near']) {
+  for (const dy of [8, 11, 16, 22, 28]) for (const x of [PITCH.CX - 12, PITCH.CX - 6, PITCH.CX]) for (const hold of [16, 26, 36]) for (const mode of ['centre', 'far', 'farCurl', 'near']) {
     let g = 0, sv = 0;
     for (let k = 0; k < N; k++) { const r = shotTrial(100 + k, x, dy, hold, mode); g += r.goal; sv += r.save; }
     S.grid.push({ x, d: dy, hold, mode, goal: r2(g / N), save: r2(sv / N) });
@@ -239,8 +239,8 @@ if (want('tackles')) {
     for (let seed = 1; seed <= N; seed++) {
       const { st, sim } = live(seed); clear(st, 1, 5); st.aux.ref = 1;
       const i = st.ctrlOf[0], v = 20;
-      put(st.players[v], CX, 50, Math.PI / 2); give(st, v);
-      put(st.players[i], CX + ox, 50 + oy, face);
+      put(st.players[v], PITCH.CX, 50, Math.PI / 2); give(st, v);
+      put(st.players[i], PITCH.CX + ox, 50 + oy, face);
       const ev = run(st, sim, 90, (t, o) => {
         const b = st.ball, p = st.players[i];
         inputFromVector(b.x - p.x, b.y - p.y, t === 1, false, o);
@@ -262,9 +262,9 @@ if (want('tackles')) {
 if (want('setpieces')) {
   const P = {};
   const kinds = [
-    ['throw', 0, 0, 40], ['throw', 1, WIDTH, 70], ['corner', 0, 0, 0], ['corner', 1, WIDTH, LENGTH],
-    ['goalkick', 0, CX - 9, LENGTH - 5.5], ['goalkick', 1, CX - 9, 5.5], ['freekick', 0, CX, 25], ['freekick', 1, CX, LENGTH - 30],
-    ['penalty', 0, CX, 11], ['penalty', 1, CX, LENGTH - 11],
+    ['throw', 0, 0, 40], ['throw', 1, PITCH.WIDTH, 70], ['corner', 0, 0, 0], ['corner', 1, PITCH.WIDTH, PITCH.LENGTH],
+    ['goalkick', 0, PITCH.CX - 9, PITCH.LENGTH - 5.5], ['goalkick', 1, PITCH.CX - 9, 5.5], ['freekick', 0, PITCH.CX, 25], ['freekick', 1, PITCH.CX, PITCH.LENGTH - 30],
+    ['penalty', 0, PITCH.CX, 11], ['penalty', 1, PITCH.CX, PITCH.LENGTH - 11],
   ];
   for (const human of ['idle', 'tap', 'none']) {
     for (const [kind, team, x, y] of kinds) {
@@ -290,7 +290,7 @@ if (want('setpieces')) {
     // force a goal at ~3 s of play
     let forced = false;
     while (st.phase !== 'end' && st.tick < 20000) {
-      if (!forced && st.phase === 'play' && st.phaseT > 3) { forced = true; b.owner = -1; b.flags = 0; b.x = CX; b.y = 3; b.z = 0.3; b.vx = 0; b.vy = -20; b.vz = 0; b.lastTouch = 9; b.lastTeam = 0; st.players[11].x = CX + 26; st.players[11].y = 3; }
+      if (!forced && st.phase === 'play' && st.phaseT > 3) { forced = true; b.owner = -1; b.flags = 0; b.x = PITCH.CX; b.y = 3; b.z = 0.3; b.vx = 0; b.vy = -20; b.vz = 0; b.lastTouch = 9; b.lastTeam = 0; st.players[11].x = PITCH.CX + 26; st.players[11].y = 3; }
       for (const e of sim.step(st, [createInput(), null])) if (e.kind === 'goal') goalsSeen++;
       since++;
       if (st.phase !== last) { seq.push(`${last}(${since})`); if (['kickoff'].includes(last)) maxRestart = Math.max(maxRestart, since); last = st.phase; since = 0; }
@@ -319,7 +319,7 @@ function matchProbe(D, seed, home, away, mode) {
     stillT = !moved && !['goal', 'halftime', 'end'].includes(st.phase) ? stillT + 1 : 0; stillMax = Math.max(stillMax, stillT);
     deadT = ['kickoff', 'throw', 'corner', 'goalkick', 'freekick', 'penalty'].includes(st.phase) ? deadT + 1 : 0; deadMax = Math.max(deadMax, deadT);
     if (st.phase === 'play') {
-      let o = 0; for (const p of st.players) if (!p.sentOff && (p.x < -1.5 || p.x > WIDTH + 1.5 || p.y < -1.5 || p.y > LENGTH + 1.5)) o++;
+      let o = 0; for (const p of st.players) if (!p.sentOff && (p.x < -1.5 || p.x > PITCH.WIDTH + 1.5 || p.y < -1.5 || p.y > PITCH.LENGTH + 1.5)) o++;
       if (o) outside++; outsideMax = Math.max(outsideMax, o);
     }
   }
@@ -349,7 +349,7 @@ if (want('lopsided')) {
       for (const e of ev) if (e.kind === 'goal') H.goals[e.team]++;
       H.shots[0] += st.aux.shots0 - s0; H.shots[1] += st.aux.shots1 - s1;
       if (st.phase === 'play') {
-        H.yHist[Math.min(4, Math.max(0, Math.floor(st.ball.y / (LENGTH / 5))))]++;
+        H.yHist[Math.min(4, Math.max(0, Math.floor(st.ball.y / (PITCH.LENGTH / 5))))]++;
         if (st.ball.owner >= 0) { lastPoss = st.players[st.ball.owner].team; if (st.ball.flags & 2) H.gkHold[lastPoss]++; }
         if (lastPoss >= 0) H.poss[lastPoss]++;
       }
@@ -370,7 +370,7 @@ if (want('extra')) {
     const keep = [], reach = [];
     for (let seed = 1; seed <= 30; seed++) {
       const { st, sim } = live(seed, {}, DATA[lvl]);
-      const i = st.ctrlOf[0]; put(st.players[i], CX, LENGTH / 2, UP); give(st, i);
+      const i = st.ctrlOf[0]; put(st.players[i], PITCH.CX, PITCH.LENGTH / 2, UP); give(st, i);
       let lost = -1;
       run(st, sim, 600, (t, o) => { if (lost < 0 && st.ball.owner !== i) lost = t; if (lost < 0) inputFromVector(0, -1, false, false, o); });
       keep.push(lost < 0 ? 600 : lost); reach.push(lost < 0 ? 1 : 0);
@@ -382,7 +382,7 @@ if (want('extra')) {
     let g = 0; const N = 40;
     for (let seed = 1; seed <= N; seed++) {
       const { st, sim } = live(seed, who === 'cpu' ? { humans: [null, null], away: KEEPER_TEAMS[seed % 8] } : { away: KEEPER_TEAMS[seed % 8] });
-      award(sim, st, 'penalty', 0, CX, 11);
+      award(sim, st, 'penalty', 0, PITCH.CX, 11);
       const ev = run(st, sim, 400, (t, o) => { if (who !== 'cpu' && st.phase === 'penalty' && st.phaseT > 0.4) inputFromVector(who === 'humanCorner' ? 0.45 : 0, -1, st.phaseT < 0.7, false, o); });
       g += ev.some((e) => e.kind === 'goal' && e.team === 0) ? 1 : 0;
     }
@@ -396,7 +396,7 @@ if (want('extra')) {
       sim.step(st, [null, null]);
       if (st.phase !== 'play') continue;
       ticks++; let o = 0;
-      for (const p of st.players) { if (p.sentOff) continue; const d = Math.max(-p.x, p.x - WIDTH, -p.y, p.y - LENGTH); if (d > 1) { o++; worst = Math.max(worst, d); } }
+      for (const p of st.players) { if (p.sentOff) continue; const d = Math.max(-p.x, p.x - PITCH.WIDTH, -p.y, p.y - PITCH.LENGTH); if (d > 1) { o++; worst = Math.max(worst, d); } }
       if (o) outT++; maxOut = Math.max(maxOut, o);
     }
   }

@@ -33,7 +33,7 @@ export function initAI(ctx) {
 }
 
 export function assignRoles(ctx, state, poss) {
-  const A = ctx.T.ai.roles, b = state.ball, w = ctx.aiw, role = w.role, markOf = w.markOf;
+  const A = ctx.AI.roles, b = state.ball, w = ctx.aiw, role = w.role, markOf = w.markOf;
   role.fill(0); markOf.fill(-1);
   const rcv = state.aux.passTo;
   for (let t = 0; t < 2; t++) {

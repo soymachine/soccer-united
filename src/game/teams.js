@@ -135,5 +135,6 @@ export function matchSetup(teamsJson, o = {}) {
     halfLength_s: o.halfLength_s,
     humans: o.humans ?? [{ team: 0 }, null],
     kickoffTeam: o.kickoffTeam ?? 0,
+    pitchScale: o.pitchScale,          // U2: undefined → the active pitch (createMatch)
   };
 }

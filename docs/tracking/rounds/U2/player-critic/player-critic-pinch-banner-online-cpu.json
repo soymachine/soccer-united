@@ -1,0 +1,475 @@
+{
+ "date": "2026-12-07T20:24:53.596Z",
+ "checks": [
+  {
+   "name": "pinch: spread fingers zooms in, pinch zooms out (CDP two-finger touch)",
+   "pass": true,
+   "z0": 1,
+   "spread": 2,
+   "pinch": 0,
+   "scales": [
+    3,
+    4,
+    5
+   ],
+   "fillA": true,
+   "fillB": true,
+   "nonUniform": [
+    404,
+    0
+   ]
+  },
+  {
+   "name": "banner GOAL! at far level (frame 960x540)",
+   "pass": true,
+   "scored": true,
+   "band": {
+    "fullRows": 53,
+    "whiteX": [
+     437,
+     519
+    ],
+    "W": 960
+   },
+   "centreDx": -2,
+   "file": "docs/tracking/rounds/U2/player-critic/banner_zoomfar.png"
+  },
+  {
+   "name": "banner GOAL! at near level (frame 320x180)",
+   "pass": true,
+   "scored": true,
+   "band": {
+    "fullRows": 53,
+    "whiteX": [
+     117,
+     199
+    ],
+    "W": 320
+   },
+   "centreDx": -2,
+   "file": "docs/tracking/rounds/U2/player-critic/banner_zoomnear.png"
+  },
+  {
+   "name": "online: host CLASSIC reaches the guest (guest stored HUGE)",
+   "pass": true,
+   "hostAux": 1,
+   "guestAux": 1,
+   "guestPitchScale": 1,
+   "pxL": [
+    870,
+    870
+   ],
+   "guestStoredStill": "huge",
+   "guestCamRange": {
+    "x0": -30,
+    "x1": 246,
+    "y0": -42,
+    "y1": 661
+   }
+  },
+  {
+   "name": "online: guest zoom independent of host (and vice versa)",
+   "pass": true,
+   "host": [
+    1,
+    1,
+    2
+   ],
+   "guest": [
+    2,
+    1,
+    1
+   ],
+   "hostFrame": [
+    342,
+    192
+   ],
+   "guestFrame": [
+    633,
+    293
+   ]
+  },
+  {
+   "name": "online: guest cannot change PITCH SIZE mid-match",
+   "pass": true,
+   "before": {
+    "flow": "match:pause",
+    "opt": "huge"
+   },
+   "after": {
+    "opt": "huge",
+    "aux": 1
+   }
+  },
+  {
+   "name": "online: both fill screen, no errors",
+   "pass": true,
+   "errs": [],
+   "hostBars": {
+    "top": 0,
+    "bot": 0,
+    "left": 0,
+    "right": 0
+   },
+   "guestFlow": "match:pause"
+  },
+  {
+   "name": "cpu classic: 60 s of CPU play, team y-spread sensible, no errors",
+   "pass": true,
+   "pitch_m": [
+    68.04712404712406,
+    109.92779783393502
+   ],
+   "samples": [
+    {
+     "tick": 600,
+     "phase": "play",
+     "score": [
+      0,
+      0
+     ],
+     "ball": [
+      49.1,
+      86.5
+     ],
+     "spreadY": [
+      32.9,
+      83.8
+     ],
+     "cam": [
+      -118,
+      355
+     ],
+     "lim": {
+      "x0": -118,
+      "x1": -118,
+      "y0": -42,
+      "y1": 355
+     },
+     "file": "docs/tracking/rounds/U2/player-critic/cpu_classic_t600.png",
+     "nonUniform": 0
+    },
+    {
+     "tick": 1200,
+     "phase": "goalkick",
+     "score": [
+      0,
+      0
+     ],
+     "ball": [
+      42.9,
+      104.4
+     ],
+     "spreadY": [
+      15.8,
+      99.2
+     ],
+     "cam": [
+      -118,
+      355
+     ],
+     "lim": {
+      "x0": -118,
+      "x1": -118,
+      "y0": -42,
+      "y1": 355
+     },
+     "file": "docs/tracking/rounds/U2/player-critic/cpu_classic_t1200.png",
+     "nonUniform": 0
+    },
+    {
+     "tick": 1800,
+     "phase": "play",
+     "score": [
+      0,
+      0
+     ],
+     "ball": [
+      37.8,
+      93.9
+     ],
+     "spreadY": [
+      42.8,
+      88.9
+     ],
+     "cam": [
+      -118,
+      355
+     ],
+     "lim": {
+      "x0": -118,
+      "x1": -118,
+      "y0": -42,
+      "y1": 355
+     },
+     "file": "docs/tracking/rounds/U2/player-critic/cpu_classic_t1800.png",
+     "nonUniform": 0
+    },
+    {
+     "tick": 1968,
+     "phase": "goal",
+     "score": [
+      0,
+      1
+     ],
+     "ball": [
+      29.1,
+      111.4
+     ],
+     "spreadY": [
+      47.4,
+      93.3
+     ],
+     "cam": [
+      -118,
+      355
+     ],
+     "lim": {
+      "x0": -118,
+      "x1": -118,
+      "y0": -42,
+      "y1": 355
+     },
+     "file": "docs/tracking/rounds/U2/player-critic/cpu_classic_t1968.png",
+     "nonUniform": 0
+    },
+    {
+     "tick": 2568,
+     "phase": "play",
+     "score": [
+      0,
+      1
+     ],
+     "ball": [
+      47.9,
+      87.3
+     ],
+     "spreadY": [
+      37.9,
+      82.9
+     ],
+     "cam": [
+      -118,
+      355
+     ],
+     "lim": {
+      "x0": -118,
+      "x1": -118,
+      "y0": -42,
+      "y1": 355
+     },
+     "file": "docs/tracking/rounds/U2/player-critic/cpu_classic_t2568.png",
+     "nonUniform": 0
+    },
+    {
+     "tick": 3168,
+     "phase": "goalkick",
+     "score": [
+      0,
+      1
+     ],
+     "ball": [
+      42.9,
+      104.4
+     ],
+     "spreadY": [
+      37.1,
+      100.5
+     ],
+     "cam": [
+      -118,
+      355
+     ],
+     "lim": {
+      "x0": -118,
+      "x1": -118,
+      "y0": -42,
+      "y1": 355
+     },
+     "file": "docs/tracking/rounds/U2/player-critic/cpu_classic_t3168.png",
+     "nonUniform": 0
+    }
+   ]
+  },
+  {
+   "name": "cpu huge: 60 s of CPU play, team y-spread sensible, no errors",
+   "pass": true,
+   "pitch_m": [
+    101.97643797643798,
+    165.01805054151623
+   ],
+   "samples": [
+    {
+     "tick": 600,
+     "phase": "play",
+     "score": [
+      0,
+      0
+     ],
+     "ball": [
+      54.8,
+      100.9
+     ],
+     "spreadY": [
+      67.2,
+      108.9
+     ],
+     "cam": [
+      86,
+      540
+     ],
+     "lim": {
+      "x0": -30,
+      "x1": 153,
+      "y0": -42,
+      "y1": 791
+     },
+     "file": "docs/tracking/rounds/U2/player-critic/cpu_huge_t600.png",
+     "nonUniform": 0
+    },
+    {
+     "tick": 1200,
+     "phase": "play",
+     "score": [
+      0,
+      0
+     ],
+     "ball": [
+      57.6,
+      154
+     ],
+     "spreadY": [
+      27.7,
+      140.7
+     ],
+     "cam": [
+      88,
+      791
+     ],
+     "lim": {
+      "x0": -30,
+      "x1": 153,
+      "y0": -42,
+      "y1": 791
+     },
+     "file": "docs/tracking/rounds/U2/player-critic/cpu_huge_t1200.png",
+     "nonUniform": 0
+    },
+    {
+     "tick": 1472,
+     "phase": "goal",
+     "score": [
+      0,
+      1
+     ],
+     "ball": [
+      47.5,
+      165.1
+     ],
+     "spreadY": [
+      27.1,
+      147.2
+     ],
+     "cam": [
+      6,
+      791
+     ],
+     "lim": {
+      "x0": -30,
+      "x1": 153,
+      "y0": -42,
+      "y1": 791
+     },
+     "file": "docs/tracking/rounds/U2/player-critic/cpu_huge_t1472.png",
+     "nonUniform": 0
+    },
+    {
+     "tick": 1968,
+     "phase": "play",
+     "score": [
+      0,
+      1
+     ],
+     "ball": [
+      46.5,
+      88.5
+     ],
+     "spreadY": [
+      99.5,
+      85.4
+     ],
+     "cam": [
+      24,
+      413
+     ],
+     "lim": {
+      "x0": -30,
+      "x1": 153,
+      "y0": -42,
+      "y1": 791
+     },
+     "file": "docs/tracking/rounds/U2/player-critic/cpu_huge_t1968.png",
+     "nonUniform": 0
+    },
+    {
+     "tick": 2568,
+     "phase": "play",
+     "score": [
+      0,
+      1
+     ],
+     "ball": [
+      52.8,
+      161.5
+     ],
+     "spreadY": [
+      30.9,
+      153.4
+     ],
+     "cam": [
+      37,
+      791
+     ],
+     "lim": {
+      "x0": -30,
+      "x1": 153,
+      "y0": -42,
+      "y1": 791
+     },
+     "file": "docs/tracking/rounds/U2/player-critic/cpu_huge_t2568.png",
+     "nonUniform": 0
+    },
+    {
+     "tick": 2948,
+     "phase": "goal",
+     "score": [
+      0,
+      2
+     ],
+     "ball": [
+      46.7,
+      166.5
+     ],
+     "spreadY": [
+      67.4,
+      160
+     ],
+     "cam": [
+      66,
+      791
+     ],
+     "lim": {
+      "x0": -30,
+      "x1": 153,
+      "y0": -42,
+      "y1": 791
+     },
+     "file": "docs/tracking/rounds/U2/player-critic/cpu_huge_t2948.png",
+     "nonUniform": 0
+    }
+   ]
+  }
+ ],
+ "passed": 9,
+ "failed": 0
+}

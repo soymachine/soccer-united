@@ -286,7 +286,7 @@ export function decodePingPong(bytes, out = { type: 0, t0: 0, tRemote: 0 }) {
 // FULL keyframe — every MatchState field, exact (f64 for continuous values).
 // Carries form/ctl/aux (D-S6-2). Sent on the reliable channel.
 // ---------------------------------------------------------------------------
-const FULL_VERSION = 1;
+const FULL_VERSION = 2;   // 2 (U2): + f64 aux.pitch after the AUX_KEYS block
 
 function writer(cap) {
   const w = { buf: new Uint8Array(cap), v: null, o: 0 };
@@ -356,6 +356,7 @@ function writeFull(w, s) {
   const aux = s.aux ?? makeAux({}, s.rngState);
   W.u8(w, AUX_KEYS.length);
   for (let k = 0; k < AUX_KEYS.length; k++) W.f64(w, aux[AUX_KEYS[k]]);
+  W.f64(w, aux.pitch ?? 0);          // U2 (D-U2-game-3): pitch scale of the match; ≤ 0 = unknown (the sim keeps the active pitch)
 }
 
 /**
@@ -409,6 +410,7 @@ export function decodeFull(bytes, state) {
   if (!state.aux) state.aux = makeAux({}, state.rngState);
   const na = R.u8(r);
   for (let k = 0; k < na; k++) { const x = R.f64(r); if (k < AUX_KEYS.length) state.aux[AUX_KEYS[k]] = x; }
+  state.aux.pitch = R.f64(r);   // exact; sim.step applies a value > 0 (pitch.setPitchScale) on the next tick
   return state;
 }
 

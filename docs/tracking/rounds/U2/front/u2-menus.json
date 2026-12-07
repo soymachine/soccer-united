@@ -1,0 +1,597 @@
+{
+ "fails": 0,
+ "report": [
+  {
+   "vp": "1920x1080",
+   "name": "title",
+   "flow": "menu:title",
+   "frame": [
+    480,
+    270
+   ],
+   "scale": 4,
+   "zoom": {
+    "scales": [
+     2,
+     3,
+     4,
+     5,
+     6
+    ],
+    "index": 2,
+    "def": 2,
+    "scale": 4,
+    "fw": 480,
+    "fh": 270,
+    "n": 5,
+    "offset": 0
+   },
+   "file": "docs/tracking/rounds/U2/front/menu_1920x1080_title.png"
+  },
+  {
+   "vp": "1920x1080",
+   "name": "options",
+   "flow": "menu:options",
+   "frame": [
+    480,
+    270
+   ],
+   "scale": 4,
+   "zoom": {
+    "scales": [
+     2,
+     3,
+     4,
+     5,
+     6
+    ],
+    "index": 2,
+    "def": 2,
+    "scale": 4,
+    "fw": 480,
+    "fh": 270,
+    "n": 5,
+    "offset": 0
+   },
+   "file": "docs/tracking/rounds/U2/front/menu_1920x1080_options.png"
+  },
+  {
+   "vp": "1920x1080",
+   "name": "teams",
+   "flow": "menu:teams",
+   "frame": [
+    480,
+    270
+   ],
+   "scale": 4,
+   "zoom": {
+    "scales": [
+     2,
+     3,
+     4,
+     5,
+     6
+    ],
+    "index": 2,
+    "def": 2,
+    "scale": 4,
+    "fw": 480,
+    "fh": 270,
+    "n": 5,
+    "offset": 0
+   },
+   "file": "docs/tracking/rounds/U2/front/menu_1920x1080_teams.png"
+  },
+  {
+   "vp": "1920x1080",
+   "name": "play_near",
+   "flow": "match:play",
+   "frame": [
+    320,
+    180
+   ],
+   "scale": 6,
+   "zoom": {
+    "scales": [
+     2,
+     3,
+     4,
+     5,
+     6
+    ],
+    "index": 4,
+    "def": 2,
+    "scale": 6,
+    "fw": 320,
+    "fh": 180,
+    "n": 5,
+    "offset": 2
+   },
+   "file": "docs/tracking/rounds/U2/front/menu_1920x1080_play_near.png"
+  },
+  {
+   "vp": "1920x1080",
+   "name": "pause_near",
+   "flow": "match:pause",
+   "frame": [
+    480,
+    270
+   ],
+   "scale": 4,
+   "zoom": {
+    "scales": [
+     2,
+     3,
+     4,
+     5,
+     6
+    ],
+    "index": 4,
+    "def": 2,
+    "scale": 4,
+    "fw": 480,
+    "fh": 270,
+    "n": 5,
+    "offset": 2
+   },
+   "file": "docs/tracking/rounds/U2/front/menu_1920x1080_pause_near.png"
+  },
+  {
+   "vp": "1920x1080",
+   "name": "resume_near",
+   "flow": "match:play",
+   "frame": [
+    320,
+    180
+   ],
+   "scale": 6,
+   "zoom": {
+    "scales": [
+     2,
+     3,
+     4,
+     5,
+     6
+    ],
+    "index": 4,
+    "def": 2,
+    "scale": 6,
+    "fw": 320,
+    "fh": 180,
+    "n": 5,
+    "offset": 2
+   },
+   "file": "docs/tracking/rounds/U2/front/menu_1920x1080_resume_near.png"
+  },
+  {
+   "vp": "1920x1080",
+   "name": "pitch_classic_far",
+   "flow": "match:play",
+   "frame": [
+    960,
+    540
+   ],
+   "scale": 2,
+   "zoom": {
+    "scales": [
+     2,
+     3,
+     4,
+     5,
+     6
+    ],
+    "index": 0,
+    "def": 2,
+    "scale": 2,
+    "fw": 960,
+    "fh": 540,
+    "n": 5,
+    "offset": -2
+   },
+   "file": "docs/tracking/rounds/U2/front/menu_1920x1080_pitch_classic_far.png"
+  },
+  {
+   "id": "classic",
+   "pitchScale": 1,
+   "aux": 1,
+   "px": [
+    722,
+    870
+   ]
+  },
+  {
+   "vp": "1920x1080",
+   "name": "pitch_medium_far",
+   "flow": "match:play",
+   "frame": [
+    960,
+    540
+   ],
+   "scale": 2,
+   "zoom": {
+    "scales": [
+     2,
+     3,
+     4,
+     5,
+     6
+    ],
+    "index": 0,
+    "def": 2,
+    "scale": 2,
+    "fw": 960,
+    "fh": 540,
+    "n": 5,
+    "offset": -2
+   },
+   "file": "docs/tracking/rounds/U2/front/menu_1920x1080_pitch_medium_far.png"
+  },
+  {
+   "id": "medium",
+   "pitchScale": 1.1666666666666667,
+   "aux": 1.1666666666666667,
+   "px": [
+    842,
+    1016
+   ]
+  },
+  {
+   "vp": "1920x1080",
+   "name": "pitch_large_far",
+   "flow": "match:play",
+   "frame": [
+    960,
+    540
+   ],
+   "scale": 2,
+   "zoom": {
+    "scales": [
+     2,
+     3,
+     4,
+     5,
+     6
+    ],
+    "index": 0,
+    "def": 2,
+    "scale": 2,
+    "fw": 960,
+    "fh": 540,
+    "n": 5,
+    "offset": -2
+   },
+   "file": "docs/tracking/rounds/U2/front/menu_1920x1080_pitch_large_far.png"
+  },
+  {
+   "id": "large",
+   "pitchScale": 1.3333333333333333,
+   "aux": 1.3333333333333333,
+   "px": [
+    962,
+    1160
+   ]
+  },
+  {
+   "vp": "1920x1080",
+   "name": "pitch_huge_far",
+   "flow": "match:play",
+   "frame": [
+    960,
+    540
+   ],
+   "scale": 2,
+   "zoom": {
+    "scales": [
+     2,
+     3,
+     4,
+     5,
+     6
+    ],
+    "index": 0,
+    "def": 2,
+    "scale": 2,
+    "fw": 960,
+    "fh": 540,
+    "n": 5,
+    "offset": -2
+   },
+   "file": "docs/tracking/rounds/U2/front/menu_1920x1080_pitch_huge_far.png"
+  },
+  {
+   "id": "huge",
+   "pitchScale": 1.5,
+   "aux": 1.5,
+   "px": [
+    1082,
+    1306
+   ]
+  },
+  {
+   "vp": "390x844p",
+   "name": "title",
+   "flow": "menu:title",
+   "frame": [
+    390,
+    844
+   ],
+   "scale": 3,
+   "zoom": {
+    "scales": [
+     3,
+     4,
+     5
+    ],
+    "index": 1,
+    "def": 1,
+    "scale": 3,
+    "fw": 390,
+    "fh": 844,
+    "n": 3,
+    "offset": 0
+   },
+   "file": "docs/tracking/rounds/U2/front/menu_390x844p_title.png"
+  },
+  {
+   "vp": "390x844p",
+   "name": "options",
+   "flow": "menu:options",
+   "frame": [
+    390,
+    844
+   ],
+   "scale": 3,
+   "zoom": {
+    "scales": [
+     3,
+     4,
+     5
+    ],
+    "index": 1,
+    "def": 1,
+    "scale": 3,
+    "fw": 390,
+    "fh": 844,
+    "n": 3,
+    "offset": 0
+   },
+   "file": "docs/tracking/rounds/U2/front/menu_390x844p_options.png"
+  },
+  {
+   "vp": "390x844p",
+   "name": "teams",
+   "flow": "menu:teams",
+   "frame": [
+    390,
+    844
+   ],
+   "scale": 3,
+   "zoom": {
+    "scales": [
+     3,
+     4,
+     5
+    ],
+    "index": 1,
+    "def": 1,
+    "scale": 3,
+    "fw": 390,
+    "fh": 844,
+    "n": 3,
+    "offset": 0
+   },
+   "file": "docs/tracking/rounds/U2/front/menu_390x844p_teams.png"
+  },
+  {
+   "vp": "390x844p",
+   "name": "play_near",
+   "flow": "match:play",
+   "frame": [
+    234,
+    507
+   ],
+   "scale": 5,
+   "zoom": {
+    "scales": [
+     3,
+     4,
+     5
+    ],
+    "index": 2,
+    "def": 1,
+    "scale": 5,
+    "fw": 234,
+    "fh": 507,
+    "n": 3,
+    "offset": 1
+   },
+   "file": "docs/tracking/rounds/U2/front/menu_390x844p_play_near.png"
+  },
+  {
+   "vp": "390x844p",
+   "name": "pause_near",
+   "flow": "match:pause",
+   "frame": [
+    390,
+    844
+   ],
+   "scale": 3,
+   "zoom": {
+    "scales": [
+     3,
+     4,
+     5
+    ],
+    "index": 2,
+    "def": 1,
+    "scale": 3,
+    "fw": 390,
+    "fh": 844,
+    "n": 3,
+    "offset": 1
+   },
+   "file": "docs/tracking/rounds/U2/front/menu_390x844p_pause_near.png"
+  },
+  {
+   "vp": "390x844p",
+   "name": "resume_near",
+   "flow": "match:play",
+   "frame": [
+    234,
+    507
+   ],
+   "scale": 5,
+   "zoom": {
+    "scales": [
+     3,
+     4,
+     5
+    ],
+    "index": 2,
+    "def": 1,
+    "scale": 5,
+    "fw": 234,
+    "fh": 507,
+    "n": 3,
+    "offset": 1
+   },
+   "file": "docs/tracking/rounds/U2/front/menu_390x844p_resume_near.png"
+  },
+  {
+   "vp": "390x844p",
+   "name": "pitch_classic_far",
+   "flow": "match:play",
+   "frame": [
+    390,
+    844
+   ],
+   "scale": 3,
+   "zoom": {
+    "scales": [
+     3,
+     4,
+     5
+    ],
+    "index": 0,
+    "def": 1,
+    "scale": 3,
+    "fw": 390,
+    "fh": 844,
+    "n": 3,
+    "offset": -1
+   },
+   "file": "docs/tracking/rounds/U2/front/menu_390x844p_pitch_classic_far.png"
+  },
+  {
+   "id": "classic",
+   "pitchScale": 1,
+   "aux": 1,
+   "px": [
+    722,
+    870
+   ]
+  },
+  {
+   "vp": "390x844p",
+   "name": "pitch_medium_far",
+   "flow": "match:play",
+   "frame": [
+    390,
+    844
+   ],
+   "scale": 3,
+   "zoom": {
+    "scales": [
+     3,
+     4,
+     5
+    ],
+    "index": 0,
+    "def": 1,
+    "scale": 3,
+    "fw": 390,
+    "fh": 844,
+    "n": 3,
+    "offset": -1
+   },
+   "file": "docs/tracking/rounds/U2/front/menu_390x844p_pitch_medium_far.png"
+  },
+  {
+   "id": "medium",
+   "pitchScale": 1.1666666666666667,
+   "aux": 1.1666666666666667,
+   "px": [
+    842,
+    1016
+   ]
+  },
+  {
+   "vp": "390x844p",
+   "name": "pitch_large_far",
+   "flow": "match:play",
+   "frame": [
+    390,
+    844
+   ],
+   "scale": 3,
+   "zoom": {
+    "scales": [
+     3,
+     4,
+     5
+    ],
+    "index": 0,
+    "def": 1,
+    "scale": 3,
+    "fw": 390,
+    "fh": 844,
+    "n": 3,
+    "offset": -1
+   },
+   "file": "docs/tracking/rounds/U2/front/menu_390x844p_pitch_large_far.png"
+  },
+  {
+   "id": "large",
+   "pitchScale": 1.3333333333333333,
+   "aux": 1.3333333333333333,
+   "px": [
+    962,
+    1160
+   ]
+  },
+  {
+   "vp": "390x844p",
+   "name": "pitch_huge_far",
+   "flow": "match:play",
+   "frame": [
+    390,
+    844
+   ],
+   "scale": 3,
+   "zoom": {
+    "scales": [
+     3,
+     4,
+     5
+    ],
+    "index": 0,
+    "def": 1,
+    "scale": 3,
+    "fw": 390,
+    "fh": 844,
+    "n": 3,
+    "offset": -1
+   },
+   "file": "docs/tracking/rounds/U2/front/menu_390x844p_pitch_huge_far.png"
+  },
+  {
+   "id": "huge",
+   "pitchScale": 1.5,
+   "aux": 1.5,
+   "px": [
+    1082,
+    1306
+   ]
+  }
+ ]
+}

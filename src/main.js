@@ -6,6 +6,9 @@
 //   ?seed=<n|str>  match seed (u32; strings are hashed). Default: random.
 //   ?debug[=1]     debug overlay (fps, scale, tick)
 //   ?bench[=1]     benchmark mode flag for tools/qa/perf.mjs (read by scenes)
+//   ?fill=0|1      fullscreen variable framebuffer (U2, render/viewport.js). Default: on for
+//                  the 'game' scene, off (fixed 320×256 letterboxed frame) for every other scene
+//   ?zoom=<n>      initial zoom offset in fill mode (0 = default level, + nearer, − farther)
 //   any other key is kept in params.raw for scenes/tools (e.g. ?ticks=).
 //
 // QA hook: window.__SU = { ready, error, params, T, teams, layout, loop,
@@ -16,8 +19,13 @@
 //   ctx = { gl, glc, canvas, T, teams, params, layout, renderer, present, FRAME_W, FRAME_H }
 //   ctx.renderer is created lazily on first access (the blank scene never
 //   builds the pass graph); renderer timing is on only for ?debug / ?bench.
-//   layout = { scale, x, y, w, h, cw, ch } in device px, top-left origin,
-//   kept current on resize. Scenes draw with `ctx.renderer.frame(view)` (the
+//   layout = { scale, x, y, w, h, cw, ch, fw, fh } in device px, top-left origin,
+//   kept current on resize; fw × fh = the logical framebuffer (320×256 in fixed
+//   mode; ceil(cw/scale) × ceil(ch/scale) in fill mode, U2). Renderers resize
+//   their targets to it lazily (renderer.frame).
+//   Fill mode (U2): ctx.fill = true; ctx.setZoom(z) (offset from the default
+//   level), ctx.setUiMode(on) (menus: a level that holds 320×256),
+//   ctx.zoomInfo() → { scales, index, def, scale, fw, fh, n }. Scenes draw with `ctx.renderer.frame(view)` (the
 //   S1 pass graph, render/renderer.js); `ctx.present(rgb)` is the boot-time
 //   blank fill used only by the 'blank' scene.
 //   Scenes: blank (default), pitch (S1: scrollable pitch, arrow keys),
@@ -32,6 +40,7 @@ import { seedFrom } from './engine/math/prng.js';
 import { createGLContext } from './engine/gl/context.js';
 import { createRenderer } from './engine/render/renderer.js';
 import { setProfile, profileFromTuning, PROFILES } from './game/pitch.js';
+import { zoomLevels, levelIndex, menuScale, fillLayout } from './engine/render/viewport.js';
 
 /** Scenes that render at the LEGACY scale profile (ref fixtures, locked style tests). */
 export const LEGACY_SCENES = new Set(['ref', 'ref-poses']);
@@ -117,8 +126,11 @@ async function boot() {
   SU.profile = setProfile(profParam && profParam !== 'legacy' && PROFILES[profParam] ? profParam : profileFromTuning(T, legacy));
 
   // ---- Canvas sizing in device pixels ----
-  const layout = { scale: 1, x: 0, y: 0, w: FRAME_W, h: FRAME_H, cw: FRAME_W, ch: FRAME_H };
+  const layout = { scale: 1, x: 0, y: 0, w: FRAME_W, h: FRAME_H, cw: FRAME_W, ch: FRAME_H, fw: FRAME_W, fh: FRAME_H };
   SU.layout = layout;
+  // U2 fill mode: the whole canvas is game pixels at an integer zoom scale
+  const fill = params.raw.fill != null ? params.raw.fill !== '0' && params.raw.fill !== 'false' : params.scene === 'game';
+  let zoom = Number(params.raw.zoom) | 0, uiMode = false, levels = null, levelIdx = 0;
   let devW = 0, devH = 0;
   function resize(entryW, entryH) {
     const dpr = window.devicePixelRatio || 1;
@@ -129,16 +141,32 @@ async function boot() {
     devH = entryH != null && Math.abs(entryH - estH) <= 1 ? entryH : estH;
     if (canvas.width !== devW) canvas.width = devW;
     if (canvas.height !== devH) canvas.height = devH;
-    Object.assign(layout, computeLayout(devW, devH, T.render.frame.minScale ?? 1, maxScale, frameTop));
+    if (fill) {
+      levels = zoomLevels(devW, devH, T.render.zoom || undefined);
+      levelIdx = levelIndex(levels, zoom);
+      const s = levels.scales[levelIdx];
+      fillLayout(devW, devH, uiMode ? menuScale(levels, devW, devH, s) : s, layout);
+    } else {
+      Object.assign(layout, computeLayout(devW, devH, T.render.frame.minScale ?? 1, maxScale, frameTop), { fw: FRAME_W, fh: FRAME_H });
+    }
+  }
+  /** Fill mode: zoom offset from the default level (clamped to the screen's levels when applied). */
+  function setZoom(z) { zoom = z | 0; if (fill) resize(); return zoomInfo(); }
+  /** Fill mode: menus on screen (the frame must hold the 320×256 menu layout). */
+  function setUiMode(on) { if (uiMode !== !!on) { uiMode = !!on; if (fill) resize(); } }
+  function zoomInfo() {
+    if (!fill || !levels) return { scales: [layout.scale], index: 0, def: 0, scale: layout.scale, fw: layout.fw, fh: layout.fh, n: 1, offset: 0 };
+    return { scales: levels.scales, index: levelIdx, def: levels.def, scale: layout.scale, fw: layout.fw, fh: layout.fh, n: levels.scales.length, offset: levelIdx - levels.def };
   }
   // Options → PIXEL SCALE (S7): 'auto' = the largest integer scale that fits, n = at most n.
   let maxScale = Infinity, frameTop = false;
   function setPixelScale(v) {
+    if (fill) return;   // fill mode: the zoom level is the pixel scale (setZoom)
     maxScale = Number(v) > 0 ? Number(v) : Infinity;
     resize();
   }
   /** Portrait touch play: frame at the top of the screen (hud.md §4). */
-  function setFrameTop(on) { if (frameTop !== !!on) { frameTop = !!on; resize(); } }
+  function setFrameTop(on) { if (fill) return; if (frameTop !== !!on) { frameTop = !!on; resize(); } }
   resize();
   try {
     // Exact device-pixel size where supported (avoids rounding blur at fractional DPR).
@@ -185,7 +213,9 @@ async function boot() {
     return;
   }
   const mod = await loader();
-  const ctx = { gl, glc, canvas, T, teams, params, layout, present, FRAME_W, FRAME_H, setPixelScale, setFrameTop, get renderer() { return getRenderer(); } };
+  const ctx = { gl, glc, canvas, T, teams, params, layout, present, FRAME_W, FRAME_H, setPixelScale, setFrameTop,
+    fill, setZoom, setUiMode, zoomInfo, get renderer() { return getRenderer(); } };
+  SU.zoomInfo = zoomInfo;
   const scene = (SU.scene = await mod.create(ctx));
 
   // ---- Debug overlay ----
@@ -210,7 +240,7 @@ async function boot() {
         fps = fpsN / fpsT; fpsT = 0; fpsN = 0;
         const r = SU.renderer, st = r ? r.stats : null;
         dbg.textContent = `scene ${params.scene}  seed ${params.seed}\n` +
-          `${layout.cw}x${layout.ch} dev px  scale x${layout.scale}  fps ${fps.toFixed(0)}  tick ${loop.tick}\n` +
+          `${layout.cw}x${layout.ch} dev px  scale x${layout.scale}  frame ${layout.fw}x${layout.fh}  fps ${fps.toFixed(0)}  tick ${loop.tick}\n` +
           (st ? `draws ${st.drawCalls}  cpu ${st.cpuMs.toFixed(2)} ms` +
             Object.entries(st.gpuMs).map(([k, v]) => `  ${k} ${v.toFixed(2)}`).join('') : 'renderer off') +
           (scene.view ? `  cam ${scene.view.camPx}  view ${scene.view.debugView}` : '');

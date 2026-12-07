@@ -8,6 +8,11 @@
   "_windup_doc": "U1-fix-front (D-U1-front-2): while a HUMAN player winds up a driven kick (fire held, act windup) the follow target moves windupLead_px along his facing (y scaled by SY/SX), through the same leadSmooth_hz low-pass; 56 px = 12.4 m at x1.5, about 40 % of the 30 m view. matePips: off-screen team-mate edge pips while a human has the ball (hud.js).",
   "matePips": { "enabled": true, "range_m": 45 },
   "attackBiasY_px": 20,
+  "viewScale": {
+    "_doc": "U2 (D-U2-front-2): the px values here are for a 320x256 view. In the variable fill frame (w x h) the deadzone scales by w/320, h/256 (same screen fraction); leadMax, windupLead and attackBiasY scale by min(w/320, h/256) (y: h/256) clamped to [min, max], so a far zoom does not push the ball to the screen edge and a near zoom still leads. Clamp margins stay in world px; a view larger than pitch + margins is centred on the pitch.",
+    "min": 0.75,
+    "max": 1.5
+  },
   "deadzone_px": [18, 15],
   "follow_hz": 7,
   "followShot_hz": 10,

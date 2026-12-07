@@ -31,7 +31,7 @@ uniform int uDim;
 uniform int uZoomN;
 uniform ivec4 uZoomDst[2];         // x, y, w, h (screen px)
 uniform ivec3 uZoomSrc[2];         // sx, sy, k
-uniform ivec2 uFrame;              // 320, 256
+uniform ivec2 uFrame;              // layer size (= the frame: 320×256, or the U2 variable frame)
 out vec4 o;
 
 vec3 sceneAt(ivec2 s) {            // screen px → frame colour (undimmed)
@@ -65,17 +65,23 @@ void main() {
 export function createHudPass(glc, { margin = 1, width = 320, height = 256 } = {}) {
   const gl = glc.gl;
   const prog = createProgram(glc, { name: 'hud', fs: FS, defines: { MARGIN: margin } });
-  const TW = width + 2 * margin, TH = height + 2 * margin;
+  let TW = width + 2 * margin, TH = height + 2 * margin;
   const layerTex = createDataTexture(glc, { name: 'hudLayer', w: width, h: height, format: 'r8ui', data: new Uint8Array(width * height) });
   const palData = new Uint8Array(256 * 4);
   const palTex = createDataTexture(glc, { name: 'hudPalette', w: 256, h: 1, format: 'rgba8', data: palData });
-  const scratch = createTarget(glc, { name: 'hudScratch', w: TW, h: TH, color: 'rgba8' });
+  let scratch = createTarget(glc, { name: 'hudScratch', w: TW, h: TH, color: 'rgba8' });
   let layerVersion = -1, layerRef = null, palVersion = -1;
   const zoomDst = new Int32Array(8), zoomSrc = new Int32Array(6);
 
   return {
     name: 'hud',
     target: 'resolve',
+    /** U2: the frame size changed: re-allocate the scratch copy of the resolve target. */
+    resize(w, h) {
+      TW = w + 2 * margin; TH = h + 2 * margin;
+      scratch.dispose();
+      scratch = createTarget(glc, { name: 'hudScratch', w: TW, h: TH, color: 'rgba8' });
+    },
     draw(fc) {
       const L = fc.view.hudLayer;
       if (!L || (!L.used && !L.dim && !L.zoomN)) return;
@@ -88,7 +94,8 @@ export function createHudPass(glc, { margin = 1, width = 320, height = 256 } = {
         palTex.update(palData);
         palVersion = fc.palette.version;
       }
-      if (L.version !== layerVersion || L !== layerRef) { layerTex.update(L.px); layerVersion = L.version; layerRef = L; }
+      // (a layer of another size, e.g. after a zoom change, re-allocates the texture: update(data, w, h))
+      if (L.version !== layerVersion || L !== layerRef || layerTex.w !== L.w || layerTex.h !== L.h) { layerTex.update(L.px, L.w, L.h); layerVersion = L.version; layerRef = L; }
       const zn = L.zoomN | 0;
       const target = fc.targets.resolve;
       if (L.dim || zn > 0) {
@@ -107,7 +114,7 @@ export function createHudPass(glc, { margin = 1, width = 320, height = 256 } = {
       bindTexture(gl, 2, palTex.tex, u.uPal);
       gl.uniform1i(u.uTargetH, TH);
       gl.uniform1i(u.uDim, L.dim ? 1 : 0);
-      gl.uniform2i(u.uFrame, width, height);
+      gl.uniform2i(u.uFrame, L.w, L.h);
       gl.uniform1i(u.uZoomN, Math.min(2, zn));
       if (zn > 0) {
         for (let i = 0; i < 2; i++) {

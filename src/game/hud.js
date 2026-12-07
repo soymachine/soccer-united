@@ -52,18 +52,34 @@ export const T_CAPTION = 48;             // set-piece captions 0.8 s
 export const T_STOPPAGE_STRIP = 60;      // dead time ≥ 1 s shows the score strip
 export const BANNER_ROWS = [96, 151];
 export const CAPTION_ROWS = [112, 135];
+// Boxes below are for the 320×256 frame; in a U2 variable frame (layer L.w × L.h)
+// they keep their distance to the right / bottom edges (radarBox, arrowClamp).
 export const RADAR = Object.freeze({ x0: 276, y0: 200, x1: 315, y1: 251 });
 export const ARROW_CLAMP = Object.freeze({ x0: 2, x1: 317, y0: 18, y1: 253 });
+/**
+ * Radar box anchored bottom-right of a W×H frame (= RADAR at 320×256). U2-fix: k = 2 (an
+ * 80×104 box, every radar px doubled) when the frame covers ≥ 1.8× 320×256 (far zoom), so the
+ * radar keeps a readable on-screen size; k = 1 otherwise.
+ */
+export function radarBox(W, H, out = { x0: 0, y0: 0, x1: 0, y1: 0, k: 1 }) {
+  const k = Math.min(W / 320, H / 256) >= 1.8 ? 2 : 1;
+  out.k = k; out.x1 = W - 5; out.y1 = H - 5; out.x0 = out.x1 - (40 * k - 1); out.y0 = out.y1 - (52 * k - 1);
+  return out;
+}
+/** Edge-arrow clamp box of a W×H frame (= ARROW_CLAMP at 320×256). */
+export function arrowClamp(W, H, out = { x0: 0, y0: 0, x1: 0, y1: 0 }) { out.x0 = 2; out.x1 = W - 3; out.y0 = 18; out.y1 = H - 3; return out; }
 
 /** Kick types that are shots when they are struck (others count only when they end in a save / goal). */
 const SHOT_KICKS = new Set(['shot', 'volley', 'chip', 'penalty']);
 
 const clampI = (v, a, b) => (v < a ? a : v > b ? b : v);
+/** Live radar box (radarBox of the frame being drawn; RADAR at 320×256). */
+const RB = radarBox(320, 256);
 /** Radar px (D-DL3: same scale on both axes, 40×48 pitch letterboxed in the 40×52 box). */
-const radarX = (wx) => RADAR.x0 + Math.floor(wx * 40 / PX.width);
-const clampRX = (v) => clampI(v, RADAR.x0 + 1, RADAR.x1 - 2);
-const clampRY = (v) => clampI(v, RADAR.y0 + 3, RADAR.y0 + 47);
-const radarY = (wy) => RADAR.y0 + 2 + Math.floor(wy * 48 / PX.length);
+const radarX = (wx) => RB.x0 + Math.floor(wx * 40 * RB.k / PX.width);
+const clampRX = (v) => clampI(v, RB.x0 + RB.k, RB.x1 - 3 * RB.k + 1);
+const clampRY = (v) => clampI(v, RB.y0 + 3 * RB.k, RB.y0 + 47 * RB.k);
+const radarY = (wy) => RB.y0 + 2 * RB.k + Math.floor(wy * 48 * RB.k / PX.length);
 
 /** Starters in the sim's order (GK, DF, MF, FW, as state.createMatch picks them). */
 export function startersOf(team) {
@@ -204,6 +220,15 @@ export function createHud({ T, setup, palette = null }) {
   }
 
   const markerUp = Math.round(18 * WORLD_SCALE);
+  // ---- frame size (U2): the layer being drawn (320×256, or the variable fill frame) ----
+  let FW = 320, FH = 256;
+  const AC = arrowClamp(320, 256);
+  function frameSize(w, h) {
+    if (w === FW && h === FH) return;
+    FW = w; FH = h;
+    arrowClamp(w, h, AC); radarBox(w, h, RB);
+    PIP.x1 = w - 5; PIP.y1 = h - 5;
+  }
   /** Marker / arrow for human slot k (0 = P1 solid U1, 1 = P2 hollow U2). */
   function drawMarker(L, state, prev, alpha, cam, k, tick) {
     const id = state.ctrlOf[k];
@@ -213,7 +238,7 @@ export function createHud({ T, setup, palette = null }) {
     const sp = screenOf(state, prev, alpha, id, cam), x = sp[0], gy0 = sp[1];
     const gy = gy0 - Math.round(((heights[id] ?? 1) - 1) * WORLD_SCALE);   // height-class offset (±1 row ×worldScale)
     // (x, gy0 are copied out of the shared pos scratch before any other call)
-    if (x < 0 || x > 319 || gy0 < 8 || gy0 > 255) { drawArrow(L, x, gy0, k, ink, tick); return; }
+    if (x < 0 || x > FW - 1 || gy0 < 8 || gy0 > FH - 1) { drawArrow(L, x, gy0, k, ink, tick); return; }
     if (p.sentOff) return;
     // blink rules (hud.md §2)
     const sw = tick - s.switchTick[k];
@@ -226,13 +251,13 @@ export function createHud({ T, setup, palette = null }) {
   /** Edge arrow + digit (hud.md §2, D-DL3): the 12×8 (or 8×14) box is clamped inside ARROW_CLAMP. */
   function drawArrow(L, x, y, k, ink, tick) {
     if ((tick % 45) >= 30) return;                      // 30 on / 15 off
-    const A = ARROWS[k], digit = k ? '2' : '1', C = ARROW_CLAMP;
-    const ox = x < 0 ? -x : x > 319 ? x - 319 : 0;
-    const oy = y < 8 ? 8 - y : y > 255 ? y - 255 : 0;
+    const A = ARROWS[k], digit = k ? '2' : '1', C = AC;
+    const ox = x < 0 ? -x : x > FW - 1 ? x - (FW - 1) : 0;
+    const oy = y < 8 ? 8 - y : y > FH - 1 ? y - (FH - 1) : 0;
     if (ox >= oy) {
       // horizontal edge: box = digit 5 + gap 2 + arrow 4 + shadow 1 = 12 wide, 8 tall
       const top = clampI(y - 3, C.y0, C.y1 - 7);
-      if (x > 319) {
+      if (x > FW - 1) {
         const ax = C.x1 - 1 - (A.r.w - 1);              // arrow ink ends at 316, shadow 317
         drawText(L, digit, ax - 2 - 5, top, ink);
         drawShape(L, A.r, ax, top, ink);
@@ -243,7 +268,7 @@ export function createHud({ T, setup, palette = null }) {
     } else {
       // vertical edge: box = arrow 4 + gap 2 + digit 7 + shadow 1 = 14 tall, 8 wide
       const left = clampI(x - 3, C.x0, C.x1 - 7);
-      if (y > 255) {
+      if (y > FH - 1) {
         const ay = C.y1 - 1 - (A.d.h - 1);
         drawText(L, digit, left + 1, ay - 2 - 7, ink);
         drawShape(L, A.d, left, ay, ink);
@@ -267,7 +292,7 @@ export function createHud({ T, setup, palette = null }) {
   const tctx = { T };
   const pipR = (T.camera?.matePips?.range_m ?? T.gameplay?.controls?.passMax_m ?? 45);
   const pipOn = T.camera?.matePips?.enabled !== false;
-  const PIP = Object.freeze({ x0: 4, x1: 315, y0: 21, y1: 251 });   // pip centres: clear of the top text row (4..15)
+  const PIP = { x0: 4, x1: 315, y0: 21, y1: 251 };   // pip centres: clear of the top text row (4..15); x1/y1 follow the frame (U2)
   const bodyUp = Math.round(6 * WORLD_SCALE);                       // aim the ray at the figure's body, not its feet
   function drawMates(L, state, prev, alpha, cam, k, radar) {
     const id = state.ctrlOf[k];
@@ -285,15 +310,15 @@ export function createHud({ T, setup, palette = null }) {
       const dx = q.x - p.x, dy = q.y - p.y;
       if (dx * dx + dy * dy > R2) continue;
       const sp = screenOf(state, prev, alpha, j, cam), x = sp[0], gy = sp[1], y = gy - bodyUp;
-      if (x >= -4 && x <= 323 && gy >= 8 && gy <= 255 + 2 * bodyUp) continue;   // upper body on screen: the figure shows
-      // ray from the screen centre (160, 128) to the mate, cut at the pip box
-      const rx = x - 160, ry = y - 128;
+      if (x >= -4 && x <= FW + 3 && gy >= 8 && gy <= FH - 1 + 2 * bodyUp) continue;   // upper body on screen: the figure shows
+      // ray from the screen centre (160, 128 at 320×256) to the mate, cut at the pip box
+      const mx = FW >> 1, my = FH >> 1, rx = x - mx, ry = y - my;
       let t = 1;
-      if (rx > 0) t = Math.min(t, (PIP.x1 - 160) / rx); else if (rx < 0) t = Math.min(t, (PIP.x0 - 160) / rx);
-      if (ry > 0) t = Math.min(t, (PIP.y1 - 128) / ry); else if (ry < 0) t = Math.min(t, (PIP.y0 - 128) / ry);
-      let cx = clampI(Math.round(160 + rx * t), PIP.x0, PIP.x1), cy = clampI(Math.round(128 + ry * t), PIP.y0, PIP.y1);
-      if (radar && cx >= RADAR.x0 - 3 && cy >= RADAR.y0 - 3) {   // keep clear of the radar box (bottom-right)
-        if (cy >= PIP.y1) cx = RADAR.x0 - 4; else cy = RADAR.y0 - 4;
+      if (rx > 0) t = Math.min(t, (PIP.x1 - mx) / rx); else if (rx < 0) t = Math.min(t, (PIP.x0 - mx) / rx);
+      if (ry > 0) t = Math.min(t, (PIP.y1 - my) / ry); else if (ry < 0) t = Math.min(t, (PIP.y0 - my) / ry);
+      let cx = clampI(Math.round(mx + rx * t), PIP.x0, PIP.x1), cy = clampI(Math.round(my + ry * t), PIP.y0, PIP.y1);
+      if (radar && cx >= RB.x0 - 3 && cy >= RB.y0 - 3) {   // keep clear of the radar box (bottom-right)
+        if (cy >= PIP.y1) cx = RB.x0 - 4; else cy = RB.y0 - 4;
       }
       if (j === tgt) fillRect(L, cx - 3, cy - 3, cx + 3, cy + 3, ring);   // tap target: 7x7, slot-colour outer ring
       fillRect(L, cx - 2, cy - 2, cx + 2, cy + 2, IDX.BLACK);
@@ -341,10 +366,11 @@ export function createHud({ T, setup, palette = null }) {
     const B = s.banner, t = tick - B.t0;
     if (t < 0 || t >= T_BANNER) return;
     // wipe: 32 px per tick from the centre outwards (5 ticks to full width)
-    const half = Math.min(160, 32 * (t + 1));
-    fillRect(L, 160 - half, BANNER_ROWS[0], 159 + half, BANNER_ROWS[1], IDX.PANEL);
-    fillRect(L, 160 - half, BANNER_ROWS[0] - 1, 159 + half, BANNER_ROWS[0] - 1, SHADOW);
-    fillRect(L, 160 - half, BANNER_ROWS[1] + 1, 159 + half, BANNER_ROWS[1] + 1, SHADOW);
+    const mx = FW >> 1, dy = (FH >> 1) - 128;   // U2: centred in the frame (rows as at 320×256 + dy)
+    const half = Math.min(mx, 32 * (t + 1)), x0 = mx - half, x1 = FW - mx - 1 + half;   // x1 = FW − 1 at full width (odd FW too)
+    fillRect(L, x0, BANNER_ROWS[0] + dy, x1, BANNER_ROWS[1] + dy, IDX.PANEL);
+    fillRect(L, x0, BANNER_ROWS[0] - 1 + dy, x1, BANNER_ROWS[0] - 1 + dy, SHADOW);
+    fillRect(L, x0, BANNER_ROWS[1] + 1 + dy, x1, BANNER_ROWS[1] + 1 + dy, SHADOW);
     if (t < 5) return;
     // letters drop in one at a time, every 3 ticks (each falls 6 px over 3 ticks)
     const n = Math.min(5, 1 + Math.floor((t - 5) / 3));
@@ -352,10 +378,10 @@ export function createHud({ T, setup, palette = null }) {
     const last = n - 1, lt = (t - 5) - 3 * last;
     if (lt < 3) bannerDy[last] = -6 + 2 * lt;
     bannerOpts.limit = n;
-    drawText(L, 'GOAL!', 117, 102, IDX.WHITE, bannerOpts);
+    drawText(L, 'GOAL!', mx - 43, 102 + dy, IDX.WHITE, bannerOpts);
     if (t >= T_BANNER_LINE2) {
-      drawTextC(L, B.line2, 130, IDX.WHITE);
-      drawTextC(L, B.line3, 140, IDX.WHITE);
+      drawTextC(L, B.line2, 130 + dy, IDX.WHITE, undefined, mx);
+      drawTextC(L, B.line3, 140 + dy, IDX.WHITE, undefined, mx);
     }
   }
   const bannerDy = new Int8Array(5);
@@ -365,22 +391,23 @@ export function createHud({ T, setup, palette = null }) {
   function drawCaption(L, tick) {
     const C = s.caption, t = tick - C.t0;
     if (t < 0 || t >= T_CAPTION) { s.caption = null; return; }
-    fillRect(L, 0, CAPTION_ROWS[0], 319, CAPTION_ROWS[1], IDX.PANEL);
-    fillRect(L, 0, CAPTION_ROWS[0] - 1, 319, CAPTION_ROWS[0] - 1, SHADOW);
-    fillRect(L, 0, CAPTION_ROWS[1] + 1, 319, CAPTION_ROWS[1] + 1, SHADOW);
-    drawTextC(L, C.text, 117, IDX.WHITE, BIG2);
+    const dy = (FH >> 1) - 128;
+    fillRect(L, 0, CAPTION_ROWS[0] + dy, FW - 1, CAPTION_ROWS[1] + dy, IDX.PANEL);
+    fillRect(L, 0, CAPTION_ROWS[0] - 1 + dy, FW - 1, CAPTION_ROWS[0] - 1 + dy, SHADOW);
+    fillRect(L, 0, CAPTION_ROWS[1] + 1 + dy, FW - 1, CAPTION_ROWS[1] + 1 + dy, SHADOW);
+    drawTextC(L, C.text, 117 + dy, IDX.WHITE, BIG2, FW >> 1);
   }
 
   /** Radar (hud.md §1, D-DL3): same scale on both axes, pitch 40×48 letterboxed in 40×52. */
   function drawRadar(L, state, cam) {
-    const R = RADAR;
+    const R = RB;
     fillRect(L, R.x0, R.y0, R.x1, R.y1, IDX.PANEL);
-    const py0 = R.y0 + 2, py1 = R.y0 + 49;
+    const k = R.k, py0 = R.y0 + 2 * k, py1 = R.y0 + 49 * k, hy = R.y0 + 26 * k;
     strokeRect(L, R.x0, py0, R.x1, py1, IDX.GREY);
-    fillRect(L, R.x0, R.y0 + 26, R.x1, R.y0 + 26, IDX.GREY);   // halfway line
+    fillRect(L, R.x0, hy, R.x1, hy, IDX.GREY);   // halfway line
     const rx = radarX, ry = radarY;
     // camera view rect
-    const vx0 = rx(cam[0]), vy0 = ry(cam[1]), vx1 = rx(cam[0] + 319), vy1 = ry(cam[1] + 255);
+    const vx0 = rx(cam[0]), vy0 = ry(cam[1]), vx1 = rx(cam[0] + FW - 1), vy1 = ry(cam[1] + FH - 1);
     const cx0 = Math.max(R.x0, vx0), cx1 = Math.min(R.x1, vx1), cy0 = Math.max(R.y0, vy0), cy1 = Math.min(R.y1, vy1);
     if (cx0 <= cx1 && cy0 <= cy1) strokeRect(L, cx0, cy0, cx1, cy1, IDX.WHITE);
     for (let i = 0; i < state.players.length; i++) {
@@ -388,10 +415,11 @@ export function createHud({ T, setup, palette = null }) {
       if (p.sentOff) continue;
       const col = i % 11 === 0 ? gkShirt[p.team] : shirt[p.team];
       const x = clampRX(rx(p.x * SX)), y = clampRY(ry(p.y * SY));
-      fillRect(L, x, y, x + 1, y + 1, col);
+      fillRect(L, x, y, x + 2 * k - 1, y + 2 * k - 1, col);
     }
     const b = state.ball;
-    fillRect(L, clampRX(rx(b.x * SX)), clampRY(ry(b.y * SY)), clampRX(rx(b.x * SX)), clampRY(ry(b.y * SY)), IDX.WHITE);
+    const bx = clampRX(rx(b.x * SX)), by = clampRY(ry(b.y * SY));
+    fillRect(L, bx, by, bx + k - 1, by + k - 1, IDX.WHITE);
   }
 
   /** Online link bars (hud.md §1). net = { rtt (ms), stalledMs }. */
@@ -399,9 +427,10 @@ export function createHud({ T, setup, palette = null }) {
     const stalled = (net.stalledMs || 0) > 500;
     if (stalled && (tick & 31) >= 16) { /* blink off */ } else {
       const ink = net.rtt < 120 ? IDX.WHITE : net.rtt >= 250 ? IDX.RED : IDX.GREY;
-      fillRect(L, 4, 251, 4, 251, ink); fillRect(L, 6, 249, 6, 251, ink); fillRect(L, 8, 247, 8, 251, ink);
+      const b = FH - 5;
+      fillRect(L, 4, b, 4, b, ink); fillRect(L, 6, b - 2, 6, b, ink); fillRect(L, 8, b - 4, 8, b, ink);
     }
-    if (stalled) drawTextC(L, 'WAITING...', 120, IDX.WHITE);
+    if (stalled) drawTextC(L, 'WAITING...', (FH >> 1) - 8, IDX.WHITE, undefined, FW >> 1);
   }
 
   /**
@@ -412,11 +441,12 @@ export function createHud({ T, setup, palette = null }) {
    */
   function draw(L, o) {
     const state = o.state, tick = state.tick, cam = o.camPx;
+    frameSize(L.w, L.h);
     roots = o.roots || null;
     quickRestarts = o.quickRestarts !== false;
     if (o.replay) {
       if ((tick % 60) < 30) drawText(L, 'REPLAY', 6, 6, IDX.WHITE);
-      drawTextR(L, 'FIRE:SKIP', 314, 6, IDX.GREY);      // the clock's place (no clock in a replay; B3-fix-ui)
+      drawTextR(L, 'FIRE:SKIP', FW - 6, 6, IDX.GREY);      // the clock's place (no clock in a replay; B3-fix-ui)
     } else {
       if (o.markers !== false) {
         if (pipOn && o.pips !== false) for (let k = 0; k < 2; k++) drawMates(L, state, o.prev, o.alpha ?? 1, cam, k, !!o.radar);
@@ -425,13 +455,13 @@ export function createHud({ T, setup, palette = null }) {
       const strip = stripShown(state, o.paused);
       if (strip) {
         const str = scoreText(state), w = textWidth(str);
-        textBox(L, str, 160 - Math.floor(w / 2), IDX.WHITE);
+        textBox(L, str, (FW >> 1) - Math.floor(w / 2), IDX.WHITE);
       } else {
         const b = state.ball;
         const id = b.owner >= 0 ? b.owner : (tick - s.lostTick < T_HOLDER_AFTER ? s.lastOwner : -1);
         if (id >= 0) textBox(L, holderText(id, state), 6, holderInk[state.players[id].team]);
       }
-      drawTextR(L, clockText(state), 314, 6, IDX.WHITE);
+      drawTextR(L, clockText(state), FW - 6, 6, IDX.WHITE);
     }
     if (o.radar) drawRadar(L, state, cam);
     // banner / captions are live-only: a replayed tick must not re-show them (director.js),

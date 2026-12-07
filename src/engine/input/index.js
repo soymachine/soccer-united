@@ -4,7 +4,7 @@
 //   const inp = createInput({ getFrameRect, bindings });
 //   inp.poll()                          // once per sim tick: gamepads, touch auto-release
 //   inp.drainNav(fn)                    // fn({ type, ch?, x?, y?, text?, pad? }) since the last drain
-//        types: up down left right fire back pause char paste tap
+//        types: up down left right fire back pause char paste tap zoomIn zoomOut (U2: +/− keys, wheel, pinch)
 //   inp.player(slot, out)               // out = { dx, dy, fire, fire2 } for human slot 0 / 1
 //   inp.setMode('menu' | 'play')        // touch overlay only in play
 //   inp.textEntry(on)                   // hidden <input> to raise the OS keyboard (room code, touch)
@@ -30,6 +30,8 @@ const NAV_KEYS = {
   ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right',
   Enter: 'fire', NumpadEnter: 'fire', Space: 'fire', KeyX: 'fire', KeyF: 'fire',
   Escape: 'back', Backspace: 'back', KeyZ: 'back', KeyG: 'back',
+  // U2 zoom (play only; the scene ignores them in menus): + / − on the main row and the keypad
+  Equal: 'zoomIn', NumpadAdd: 'zoomIn', Minus: 'zoomOut', NumpadSubtract: 'zoomOut',
 };
 const NAV_WASD = { KeyW: 'up', KeyS: 'down', KeyA: 'left', KeyD: 'right' };
 
@@ -42,7 +44,20 @@ export function createInput({ getFrameRect, bindings = DEFAULT_BINDINGS, leftHan
     getFrameRect, leftHanded,
     onTap: (x, y, kind) => push({ type: 'tap', x, y, kind }),
     onPause: () => push({ type: 'pause' }),
+    onZoom: (d) => push({ type: d > 0 ? 'zoomIn' : 'zoomOut', src: 'pinch' }),
   });
+  // U2: mouse wheel / trackpad pinch (ctrl+wheel) → zoom steps (one step per ~100 px of wheel)
+  let wheelAcc = 0, wheelT = 0;
+  const onWheel = (e) => {
+    if (e.ctrlKey) e.preventDefault?.();          // trackpad pinch: never the browser page zoom
+    const now = performance.now();
+    if (now - wheelT > 400) wheelAcc = 0;
+    wheelT = now;
+    wheelAcc += e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY * (e.ctrlKey ? 8 : 1);
+    if (wheelAcc <= -100) { wheelAcc = 0; push({ type: 'zoomIn', src: 'wheel' }); }
+    else if (wheelAcc >= 100) { wheelAcc = 0; push({ type: 'zoomOut', src: 'wheel' }); }
+  };
+  window.addEventListener('wheel', onWheel, { passive: false });
   let mode = 'menu', textMode = false, wasdNav = true;
   let hidden = null;
 
@@ -126,6 +141,7 @@ export function createInput({ getFrameRect, bindings = DEFAULT_BINDINGS, leftHan
     dispose() {
       kb.dispose(); touch.dispose();
       window.removeEventListener('paste', onPaste);
+      window.removeEventListener('wheel', onWheel);
       hidden?.remove();
     },
   };

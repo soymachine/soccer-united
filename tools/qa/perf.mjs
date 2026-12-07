@@ -4,6 +4,9 @@
 //
 //   node tools/qa/perf.mjs [--seconds 60] [--seed 1] [--scene match] [--out file.json]
 //        [--prev file.json] [--warmup 1] [--gpu] [--param k=v ...]  (extra URL params, e.g. cpu=1)
+//        [--viewport WxH]  (U2: e.g. --scene game --param go=match --param zoom=-9 --viewport 1920x1080 = the 960×540 frame)
+//        [--expect-frame WxH] [--expect-scale n]  (U2-fix: fail unless the frame MEASURED (sampled at the
+//        end of the real-time run) is exactly this; out.layout = that frame, out.layoutAtOpen = at page open)
 //
 // Loads index.html?scene=match&bench=1&seed=<seed> (60 s AI-vs-AI at a fixed
 // seed once S6/S7 provide the match scene). If the scene does not exist yet it
@@ -99,6 +102,14 @@ function installProbe({ maxFrames, pan }) {
   return { hasMem, hasStep: !!step0, hasRender: !!render0, pan: !!panStep, crossOriginIsolated: !!window.crossOriginIsolated, timerResolutionMs: Math.round(res * 1e6) / 1e6 };
 }
 
+/** Page function: the presented frame (device canvas, integer scale, logical frame size, zoom level). */
+function readLayout() {
+  const S = window.__su || window.__SU, L = S.layout;
+  if (!L) return null;
+  const z = S.zoomInfo ? S.zoomInfo() : null;
+  return { flow: S.game?.flow?.() ?? null, cw: L.cw, ch: L.ch, scale: L.scale, fw: L.fw, fh: L.fh, zoomIndex: z?.index ?? null, zoomOffset: z?.offset ?? null, zoomScales: z?.scales ?? null };
+}
+
 function stats(arr) {
   if (!arr.length) return null;
   const s = Float64Array.from(arr).sort();
@@ -137,7 +148,7 @@ export async function bench(o) {
     out.probe = probe;
     const info = await describe(page);
     Object.assign(out, { renderer: info.rendererString, software: info.software, gpuTimer: info.gpuTimer, passes: info.passes,
-      layout: await page.evaluate(() => { const L = (window.__su || window.__SU).layout; return L ? { cw: L.cw, ch: L.ch, scale: L.scale } : null; }) });
+      layoutAtOpen: await page.evaluate(readLayout) });
     if (info.software) out.warnings.push('software renderer (SwiftShader): frame rate and GPU time are not representative of real hardware');
     const heap0 = await page.evaluate(() => performance.memory?.usedJSHeapSize ?? 0);
     await page.waitForTimeout((o.warmup ?? 1) * 1000);
@@ -152,6 +163,12 @@ export async function bench(o) {
         longTasks: P.longTasks, longTaskMs: P.longTaskMs, gpuPass: { ...(S.renderer?.stats?.gpuMs || {}) }, heapEnd: performance.memory?.usedJSHeapSize ?? 0 };
     });
     const wall = (Date.now() - t0) / 1000;
+    // U2-fix: the frame actually measured (zoom / UI level are applied after page open)
+    out.layout = await page.evaluate(readLayout);
+    out.frameSize = out.layout ? `${out.layout.fw}x${out.layout.fh}` : null;
+    if (o.params?.go === 'match' && out.layout && !String(out.layout.flow).startsWith('match')) throw new Error(`go=match but the measured flow is ${out.layout.flow}`);
+    if (o.expectFrame && out.frameSize !== o.expectFrame) throw new Error(`measured frame ${out.frameSize} (scale ${out.layout?.scale}) != expected ${o.expectFrame}`);
+    if (o.expectScale != null && out.layout?.scale !== o.expectScale) throw new Error(`measured layout.scale ${out.layout?.scale} != expected ${o.expectScale}`);
     // Synchronous allocation probe: gc(), then N × (step + render) with no browser
     // frame in between; the heap delta / N is the game's own per-frame allocation
     // (young generation is far larger than N frames' worth, so no GC interferes).
@@ -287,7 +304,7 @@ export async function bench(o) {
 export function summaryLine(r) {
   const s = r.stats, b = r.budgets, f = (x) => (x === null || x === undefined ? 'n/a' : x);
   const mark = (x) => (x.pass === null ? 'unmeasured' : x.pass ? 'ok' : 'OVER');
-  return `perf: ${r.scene}${r.fallback ? ` (fallback ${r.fallback})` : ''} ${r.frames} frames ${r.fps} fps | frame p95 ${f(s.frameMs?.p95)} ms | ` +
+  return `perf: ${r.scene}${r.fallback ? ` (fallback ${r.fallback})` : ''}${r.frameSize ? ` frame ${r.frameSize} s${r.layout.scale}` : ''} ${r.frames} frames ${r.fps} fps | frame p95 ${f(s.frameMs?.p95)} ms | ` +
     `sim p95 ${f(s.simMsPerFrame?.p95)} ms [${mark(b.simMs)}] | prep p50/p95 ${f(s.renderPrepMs?.p50)}/${f(s.renderPrepMs?.p95)} ms [${mark(b.renderPrepMs)}] | ` +
     `gpu p95 ${f(s.gpuMs?.p95)} [${mark(b.gpuMs)}] | draws max ${f(s.drawCalls?.max)} [${mark(b.drawCalls)}] | ` +
     `alloc ~${f(s.allocBytesPerFrame)} B/frame (floor ${f(b.allocs.noiseFloor)}), ${f(s.gcCount)} GCs [${mark(b.allocs)}] | long tasks ${s.longTasks} | heap Δ ${s.jsHeapDeltaMB} MB` +
@@ -301,6 +318,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   try {
     const r = await bench({ seconds: Number(a.seconds ?? 60), seed: a.seed ?? 1, scene: a.scene, out: outFile, prev: a.prev && path.resolve(a.prev),
       warmup: Number(a.warmup ?? 1), gpu: !!a.gpu, allocWindows: a['alloc-windows'] !== undefined ? Number(a['alloc-windows']) : undefined, allocFrames: a['alloc-frames'] !== undefined ? Number(a['alloc-frames']) : undefined, allocSlack: a['alloc-slack'] !== undefined ? Number(a['alloc-slack']) : undefined,
+      expectFrame: a['expect-frame'] ? String(a['expect-frame']) : undefined, expectScale: a['expect-scale'] !== undefined ? Number(a['expect-scale']) : undefined,
+      viewport: a.viewport ? (([w, h]) => ({ width: Number(w), height: Number(h) }))(String(a.viewport).split('x')) : undefined,   // U2: --viewport 1920x1080
       params: [].concat(a.param || []).reduce((m, kv) => { const [k, v] = String(kv).split('='); m[k] = v ?? '1'; return m; }, {}) });
     console.log(summaryLine(r));
     for (const w of r.warnings) console.log(`warning: ${w}`);

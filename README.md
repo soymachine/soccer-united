@@ -30,7 +30,10 @@ Tests: `node --test`. QA tools: `tools/qa/README.md`.
 | Fire | Space / X | F |
 | B (lob / switch) | Z | G |
 | Pause | Esc / P | Esc / P |
+| Zoom in / out (in play) | `+` / `-` (also numpad), mouse wheel, trackpad pinch | same |
 | Gamepad | stick / d-pad, A = fire, B = B, Start = pause | |
+
+On touch screens, pinch with two fingers (not on a control) to zoom.
 
 ### With the ball (one fire button)
 - **Tap fire** (released within 0.15 s): a ground pass to the **nearest
@@ -60,14 +63,34 @@ Tests: `node --test`. QA tools: `tools/qa/README.md`.
 - **Keeper with the ball** (P1 controls him while he holds it): tap to throw,
   hold to punt.
 
+## Pitch size and zoom
+
+The game always fills the whole screen (any aspect ratio, portrait phones
+included) with crisp, square game pixels:
+- **ZOOM** (OPTIONS, or `+`/`-`, wheel, pinch in play) picks the integer pixel
+  size, so it sets how much of the pitch you see. Zooming out shows more pitch
+  with smaller pixels. The available levels depend on the screen (on 1920×1080:
+  320×180 up to 960×540 game px visible). The default level shows about the
+  classic 256 rows. A short ZOOM bar shows the level. It is saved in the
+  browser and is local to each player online.
+- **PITCH SIZE** (OPTIONS) is CLASSIC (68 × 110 m), MEDIUM (× 7/6), LARGE
+  (× 4/3, the default, about 90.7 × 146.6 m) or HUGE (× 3/2, 102 × 165 m). The
+  players, ball and goals keep their size. Online, the host's choice applies to
+  both players (the guest's row shows `HOST: <size>`).
+
+Design notes: `docs/tracking/DECISIONS.md` D-U2-*.
+
 ## Scale settings
 
 Two values control the scale of the game:
 - `data/tuning/render.json` → `worldScale` (default **1.5**) sets the pixels per
   metre for the players, ball, goals and shadows. With 1.5 the players are about
   19 to 21 px tall.
-- `data/tuning/gameplay.json` → `pitchScale` (default **4/3**) sets the pitch
-  size: 68 × 110 m times the value, so about 90.7 × 146.6 m.
+- `data/tuning/gameplay.json` → `pitchScale` (default **4/3**) is the default
+  pitch size: 68 × 110 m times the value, so about 90.7 × 146.6 m. The
+  PITCH SIZE option overrides it per match.
+- `data/tuning/render.json` → `zoom` bounds the zoom levels (cover range and a
+  pixel-count cap).
 
 The pitch markings and goals stay at real size. `?scene=ref` and the style tests
 always use the legacy scale (1 × 1). The design notes are in

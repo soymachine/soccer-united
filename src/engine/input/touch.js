@@ -3,7 +3,8 @@
 // The controls are UI, not game rendering: they are drawn on a separate DOM
 // canvas over the game canvas, in CSS px, so they can live in the letterbox
 // and stay crisp. Pixel-art style: shapes rasterized at an integer scale
-// t = max(2, round(dpr·2)), white at 35 % opacity (70 % pressed). The game
+// t = max(2, round(dpr·2)) device px (fill mode: a multiple of the game
+// pixel scale, on the game pixel grid, U2-fix), white at 35 % opacity (70 % pressed). The game
 // frame itself stays palette-exact.
 //
 //   const tc = createTouch({ getFrameRect, onTap, onPause });
@@ -21,6 +22,9 @@
 //   mode 'overlay'  bars too narrow: controls over the bottom 45 % of the frame
 //   mode 'portrait' frame on top, controls below (stick left half, buttons right half)
 //   mode 'turn'     portrait with < 160 CSS px below the frame: show TURN YOUR DEVICE
+//   U2 fill mode (opts.fill: the frame covers the whole screen): 'overlay' in every
+//   orientation (portrait too: stick bottom-left, buttons bottom-right, never 'turn').
+// Pinch (U2): two touches that are not on a control → onZoom(+1 | −1) per 1.3× change.
 
 import { FONT } from '../render/font.js';
 
@@ -34,13 +38,19 @@ export const TOUCH = Object.freeze({
  * Control placement in CSS px. frame = { x, y, w, h } (CSS px).
  * opts = { leftHanded, safe: { top, right, bottom, left } }.
  */
-export function computeTouchLayout(vw, vh, frame, { leftHanded = false, safe = null } = {}) {
+export function computeTouchLayout(vw, vh, frame, { leftHanded = false, safe = null, fill = false } = {}) {
   const S = safe || { top: 0, right: 0, bottom: 0, left: 0 };
   const portrait = vh > vw;
   const barL = frame.x, barR = vw - (frame.x + frame.w);
   const below = vh - (frame.y + frame.h);
   let mode, stickZone, btnZone;
-  if (portrait) {
+  if (fill) {
+    // U2: the game fills the screen: controls over its lower part (portrait: lower 45 %)
+    mode = 'overlay';
+    const top = portrait ? vh * 0.55 : Math.max(vh * 0.15, vh * 0.55);
+    stickZone = { x: 0, y: top, w: vw * (portrait ? 0.5 : 0.4), h: vh - top };
+    btnZone = { x: vw * (portrait ? 0.5 : 0.6), y: top, w: vw * (portrait ? 0.5 : 0.4), h: vh - top };
+  } else if (portrait) {
     mode = below < TOUCH.MIN_BELOW ? 'turn' : 'portrait';
     const top = frame.y + frame.h;
     stickZone = { x: 0, y: top, w: vw / 2, h: vh - top };
@@ -61,7 +71,8 @@ export function computeTouchLayout(vw, vh, frame, { leftHanded = false, safe = n
   if (mode === 'bars') bx = Math.max(bx, btnZone.x + br + 4);          // keep B inside the bar (never over the frame)
   if (mode === 'portrait' || mode === 'turn') { fy = Math.max(fy, btnZone.y + fr + 40); by = fy + TOUCH.B_OFF[1]; }
   let pause = { x: vw - TOUCH.PAUSE - 4 - S.right, y: 4 + S.top, w: TOUCH.PAUSE, h: TOUCH.PAUSE };
-  if (portrait) pause = { x: vw - TOUCH.PAUSE - 4 - S.right, y: frame.y + frame.h + 4, w: TOUCH.PAUSE, h: TOUCH.PAUSE };
+  if (fill) pause.y = 44 + S.top;   // U2: under the HUD clock row (the frame fills the screen: no letterbox for it)
+  if (portrait && !fill) pause = { x: vw - TOUCH.PAUSE - 4 - S.right, y: frame.y + frame.h + 4, w: TOUCH.PAUSE, h: TOUCH.PAUSE };
   let L = { mode, stickZone, btnZone, fire: { cx: fx, cy: fy, r: fr }, b: { cx: bx, cy: by, r: br }, pause, portrait };
   if (leftHanded) {
     const m = (c) => ({ ...c, cx: vw - c.cx });
@@ -86,7 +97,7 @@ export function quantizeStick(ox, oy, R = TOUCH.R, out = { dx: 0, dy: 0, mag: 0,
 const inRect = (x, y, r) => x >= r.x && y >= r.y && x < r.x + r.w && y < r.y + r.h;
 const inCircle = (x, y, c) => (x - c.cx) ** 2 + (y - c.cy) ** 2 <= c.r * c.r;
 
-export function createTouch({ getFrameRect, onTap = null, onPause = null, leftHanded = () => false } = {}) {
+export function createTouch({ getFrameRect, onTap = null, onPause = null, onZoom = null, leftHanded = () => false } = {}) {
   const cv = document.createElement('canvas');
   Object.assign(cv.style, { position: 'fixed', left: '0', top: '0', width: '100vw', height: '100vh', pointerEvents: 'none', zIndex: 3, display: 'none' });
   document.body.appendChild(cv);
@@ -98,14 +109,14 @@ export function createTouch({ getFrameRect, onTap = null, onPause = null, leftHa
     lastUse: 0,
   };
   const ptr = new Map();          // pointerId → { ctl: 'stick'|'fire'|'b'|'pause'|'tap', x0, y0, x, y, t }
-  const st = { shown: false, cx: 0, cy: 0, on: false, kx: 0, ky: 0, fireHeld: 0, dirty: true };
+  const st = { shown: false, cx: 0, cy: 0, on: false, kx: 0, ky: 0, fireHeld: 0, dirty: true, fx: 0, fy: 0, fw: 0, ffw: 0 };
 
   function relayout() {
     const f = getFrameRect();
     const cs = getComputedStyle(document.documentElement);
     const sv = (k) => parseFloat(cs.getPropertyValue(`--sa-${k}`)) || 0;
     tc.layout = computeTouchLayout(window.innerWidth, window.innerHeight, f,
-      { leftHanded: leftHanded(), safe: { top: sv('top'), right: sv('right'), bottom: sv('bottom'), left: sv('left') } });
+      { leftHanded: leftHanded(), safe: { top: sv('top'), right: sv('right'), bottom: sv('bottom'), left: sv('left') }, fill: !!f.fill });
     st.dirty = true;
   }
 
@@ -125,12 +136,28 @@ export function createTouch({ getFrameRect, onTap = null, onPause = null, leftHa
     if (ctl === 'fire') { tc.fire = true; st.fireHeld = 0; }
     if (ctl === 'b') tc.fire2 = true;
     if (ctl === 'pause' && onPause) onPause();
-    ptr.set(e.pointerId, { ctl, x0: x, y0: y, t: performance.now() });
+    ptr.set(e.pointerId, { ctl, x0: x, y0: y, x, y, t: performance.now(), pinch: false });
+    if (touch && (ctl === 'tap' || ctl === 'none')) pinchStart();
     st.dirty = true;
     if (touch) e.preventDefault?.();
   }
+  // ---- U2 pinch zoom: two free touches (not on a control) ----
+  const pin = { a: null, b: null, d0: 0 };
+  function pinchStart() {
+    pin.a = pin.b = null;
+    for (const p of ptr.values()) if (p.ctl === 'tap' || p.ctl === 'none') { if (!pin.a) pin.a = p; else if (!pin.b) pin.b = p; }
+    if (pin.a && pin.b) { pin.a.pinch = pin.b.pinch = true; pin.d0 = Math.hypot(pin.a.x - pin.b.x, pin.a.y - pin.b.y) || 1; }
+  }
+  function pinchMove() {
+    if (!pin.a || !pin.b || !onZoom) return;
+    const d = Math.hypot(pin.a.x - pin.b.x, pin.a.y - pin.b.y);
+    if (d > pin.d0 * 1.3) { pin.d0 = d; onZoom(1); } else if (d < pin.d0 / 1.3) { pin.d0 = d; onZoom(-1); }
+  }
+
   function move(e) {
     const p = ptr.get(e.pointerId); if (!p) return;
+    p.x = e.clientX; p.y = e.clientY;
+    if (p.pinch) { pinchMove(); return; }
     if (p.ctl === 'stick') {
       let ox = e.clientX - st.cx, oy = e.clientY - st.cy;
       const l = Math.hypot(ox, oy), R = TOUCH.R;
@@ -144,13 +171,16 @@ export function createTouch({ getFrameRect, onTap = null, onPause = null, leftHa
   function up(e) {
     const p = ptr.get(e.pointerId); if (!p) return;
     ptr.delete(e.pointerId);
+    if (p === pin.a || p === pin.b) { pin.a = pin.b = null; }
+    if (p.pinch) { st.dirty = true; return; }      // a pinch finger never taps
     if (p.ctl === 'stick') { st.on = false; tc.stick.dx = tc.stick.dy = tc.stick.mag = 0; tc.stick.sector = -1; }
     if (p.ctl === 'fire') tc.fire = false;
     if (p.ctl === 'b') tc.fire2 = false;
     if (p.ctl === 'tap' && onTap && e.type === 'pointerup') {
       const f = getFrameRect();
-      const fx = Math.floor((e.clientX - f.x) * 320 / f.w), fy = Math.floor((e.clientY - f.y) * 256 / f.h);
-      if (fx >= 0 && fy >= 0 && fx < 320 && fy < 256) onTap(fx, fy, e.pointerType);
+      const FW = f.fw || 320, FH = f.fh || 256;   // U2: frame px of the variable frame
+      const fx = Math.floor((e.clientX - f.x) * FW / f.w), fy = Math.floor((e.clientY - f.y) * FH / f.h);
+      if (fx >= 0 && fy >= 0 && fx < FW && fy < FH) onTap(fx, fy, e.pointerType);
     }
     st.dirty = true;
   }
@@ -163,34 +193,52 @@ export function createTouch({ getFrameRect, onTap = null, onPause = null, leftHa
   window.addEventListener('resize', relayout);
 
   // ---- pixel-art drawing ----
-  function disc(cx, cy, r, t, ring, fillFrac = 1) {
-    const ra = Math.round(r / t);
+  // Drawn in DEVICE px. U2-fix: in fill mode the art px is a multiple of the game pixel scale
+  // and every block sits on the game pixel grid (layout.x/y + n·s), so control pixels and game
+  // pixels have the same size and edges at every zoom (was 2 CSS px = 6 device px over s = 3..5).
+  const G = { x0: 0, y0: 0, s: 1, t: 2 };
+  const snapX = (v) => G.x0 + Math.round((v - G.x0) / G.s) * G.s;
+  const snapY = (v) => G.y0 + Math.round((v - G.y0) / G.s) * G.s;
+  function disc(cx, cy, r, t, ring, fillFrac = 1) {   // cx, cy, r in CSS px; t in device px
+    const d = G.dpr, ra = Math.max(1, Math.round(r * d / t));
+    const bx = snapX(cx * d - t / 2), by = snapY(cy * d - t / 2);
     for (let j = -ra - 1; j <= ra + 1; j++) for (let i = -ra - 1; i <= ra + 1; i++) {
-      const d = Math.hypot(i, j);
-      const on = ring ? Math.abs(d - ra) < 0.5 : d <= ra - 0.3;   // -0.3: no 1-px nubs on the axes
+      const dd = Math.hypot(i, j);
+      const on = ring ? Math.abs(dd - ra) < 0.5 : dd <= ra - 0.3;   // -0.3: no 1-px nubs on the axes
       if (!on) continue;
       if (fillFrac < 1) {   // clockwise from 12 o'clock
         const a = (Math.atan2(i, -j) + 2 * Math.PI) % (2 * Math.PI);
         if (a > fillFrac * 2 * Math.PI) continue;
       }
-      g.fillRect(Math.round(cx + i * t - t / 2), Math.round(cy + j * t - t / 2), t, t);
+      g.fillRect(bx + i * t, by + j * t, t, t);
     }
   }
   function label(ch, cx, cy, t) {
     const gl = FONT.get(ch); if (!gl) return;
-    for (let r = 0; r < 7; r++) for (let c = 0; c < 5; c++) if (gl[r * 5 + c]) g.fillRect(Math.round(cx + (c - 2.5) * t), Math.round(cy + (r - 3.5) * t), t, t);
+    const d = G.dpr, bx = snapX(cx * d - 2.5 * t), by = snapY(cy * d - 3.5 * t);
+    for (let r = 0; r < 7; r++) for (let c = 0; c < 5; c++) if (gl[r * 5 + c]) g.fillRect(bx + c * t, by + r * t, t, t);
   }
   function draw() {
     const show = tc.mode === 'play' && tc.active;
     if (show !== st.shown) { st.shown = show; cv.style.display = show ? 'block' : 'none'; }
-    if (!show || !st.dirty) return;
+    if (!show) return;
+    const f = getFrameRect();
+    // U2-fix: redraw when the game pixel grid changes (zoom / resize), so the art stays on it
+    if (f.x !== st.fx || f.y !== st.fy || f.w !== st.fw || f.fw !== st.ffw) { st.fx = f.x; st.fy = f.y; st.fw = f.w; st.ffw = f.fw; st.dirty = true; }
+    if (!st.dirty) return;
     st.dirty = false;
     const dpr = window.devicePixelRatio || 1;
     const W = Math.round(window.innerWidth * dpr), H = Math.round(window.innerHeight * dpr);
     if (cv.width !== W) cv.width = W; if (cv.height !== H) cv.height = H;
-    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.setTransform(1, 0, 0, 1, 0, 0);
     g.clearRect(0, 0, W, H);
-    const t = Math.max(2, Math.round(dpr * 2)) / dpr;   // art px in CSS px
+    G.dpr = dpr;
+    if (f.fill && f.fw > 0 && f.w > 0) {
+      // game pixel grid in device px; art px = k·s ≈ the old 2 CSS px look
+      G.s = Math.max(1, Math.round(f.w * dpr / f.fw)); G.x0 = Math.round(f.x * dpr); G.y0 = Math.round(f.y * dpr);
+      G.t = G.s * Math.max(1, Math.round(2 * dpr / G.s));
+    } else { G.s = 1; G.x0 = G.y0 = 0; G.t = Math.max(2, Math.round(dpr * 2)); }
+    const t = G.t;
     const L = tc.layout;
     const a = (on) => `rgba(240,240,240,${on ? 0.7 : 0.35})`;
     if (st.on) { g.fillStyle = a(false); disc(st.cx, st.cy, TOUCH.R, t, true); g.fillStyle = a(true); disc(st.kx, st.ky, TOUCH.KNOB, t, false); }
@@ -201,11 +249,14 @@ export function createTouch({ getFrameRect, onTap = null, onPause = null, leftHa
       g.fillStyle = 'rgba(240,240,240,0.14)'; disc(cx, cy, TOUCH.R, t, true); disc(cx, cy, TOUCH.KNOB, t, false);
     }
     g.fillStyle = a(tc.fire); disc(L.fire.cx, L.fire.cy, L.fire.r, t, false);
-    if (tc.fire) { g.fillStyle = 'rgba(240,224,64,0.8)'; disc(L.fire.cx, L.fire.cy, L.fire.r + 3 * t, t, true, Math.ceil(Math.min(1, st.fireHeld / (TOUCH.AUTO_RELEASE_S * 60)) * 8) / 8); }
+    if (tc.fire) { g.fillStyle = 'rgba(240,224,64,0.8)'; disc(L.fire.cx, L.fire.cy, L.fire.r + 3 * t / dpr, t, true, Math.ceil(Math.min(1, st.fireHeld / (TOUCH.AUTO_RELEASE_S * 60)) * 8) / 8); }
     g.fillStyle = a(tc.fire2); disc(L.b.cx, L.b.cy, L.b.r, t, false);
     g.fillStyle = 'rgba(0,0,0,0.6)'; label('A', L.fire.cx, L.fire.cy, t); label('B', L.b.cx, L.b.cy, t);
-    g.fillStyle = a(false); g.fillRect(L.pause.x, L.pause.y, L.pause.w, L.pause.h);
-    g.fillStyle = 'rgba(0,0,0,0.6)'; label('❚', L.pause.x + L.pause.w / 2, L.pause.y + L.pause.h / 2, Math.max(2, Math.round(t)));
+    const px0 = snapX(L.pause.x * dpr), py0 = snapY(L.pause.y * dpr);
+    const px1 = Math.max(px0 + G.s, snapX((L.pause.x + L.pause.w) * dpr)), py1 = Math.max(py0 + G.s, snapY((L.pause.y + L.pause.h) * dpr));
+    g.fillStyle = a(false); g.fillRect(px0, py0, px1 - px0, py1 - py0);
+    const tp = G.s > 1 ? G.s * Math.max(1, Math.round(Math.max(2, Math.round(t / dpr)) * dpr / G.s)) : Math.max(2, Math.round(t / dpr)) * dpr;
+    g.fillStyle = 'rgba(0,0,0,0.6)'; label('❚', (px0 + px1) / 2 / dpr, (py0 + py1) / 2 / dpr, tp);
   }
 
   Object.assign(tc, {

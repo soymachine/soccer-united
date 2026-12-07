@@ -1,6 +1,6 @@
 # STATUS — Soccer United (owned by orchestrator)
 
-_Last updated: 2026-12-07 — U1 (user feedback) done; awaiting owner playtest_
+_Last updated: 2026-12-07 — U2 (pitch size presets + fullscreen zoom) done; awaiting owner playtest_
 
 ## Goal
 Browser 90s-style top-down pixel soccer, own WebGL engine (no libraries),
@@ -50,3 +50,9 @@ online multiplayer by room code on a free backend.
 - fun normal 100: 2.30 goals, 20 s/shot, save 0.67, pass completion 0.91. Ref scene (legacy) unchanged.
 - node --test 321: 318 pass / 1 fail (side-slide foul rate 9/20) / 2 todo.
 - Open: game-scene alloc 21–24 kB/frame; shots 14.8/match (B3 20.4); shot speed only +6–9 %; curl gives no edge vs keeper; view ~30×32 m.
+
+## U2 result (2026-12-07)
+- Pitch size presets CLASSIC 1 / MEDIUM 7/6 / LARGE 4/3 (default) / HUGE 3/2 in OPTIONS; host's choice applies online (FULL keyframe v2). Report: docs/tracking/rounds/U2/U2.md.
+- Fullscreen variable framebuffer (integer pixel scale, no bars); live zoom with +/-, wheel, pinch, OPTIONS → ZOOM; persisted. Ref scene byte-identical.
+- node --test 336: 333 pass / 1 fail (side-slide, pre-existing) / 2 todo. Fun normal+hard pass on all presets; easy ~2.0 goals (borderline).
+- Open: real-GPU fps at 960×540; HUD text small at farthest zoom; easy balance.

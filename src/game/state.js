@@ -18,7 +18,7 @@
 import { atan2, sin, cos, PI, TAU } from '../engine/math/dmath.js';
 import { createHasher } from '../engine/math/hash.js';
 import { seedFrom } from '../engine/math/prng.js';
-import { CX, CY, LENGTH, WIDTH, PITCH_SCALE, defendedEnd } from './pitch.js';
+import { CX, CY, LENGTH, WIDTH, PITCH_SCALE, defendedEnd, setPitchScale } from './pitch.js';
 
 // ---------------------------------------------------------------------------
 // Enumerations (order is part of the hash/codec contract: append only)
@@ -136,6 +136,12 @@ export function makeCtl() { return stabilizeShape({ fireT: -1, prevFire: false, 
  *             aftertouch gesture check (−1 neutral); a change of direction is a gesture (control.js)
  *  atG        U1: aftertouch gesture flags of the last human kick (control.js AT_G_*):
  *             1 lob allowed (shot / strong pass), 2 lob done, 4 curl done
+ *
+ * aux.pitch (U2, D-U2-game-1) is NOT in AUX_KEYS: the pitch scale of this match (pitch.js
+ * PITCH_SCALE when it was created). sim.step applies it (setPitchScale) when it differs from
+ * the active one; copyMatch and the FULL keyframe carry it. It is not hashed separately (the
+ * hash of goldens on the default pitch stays the same): every player position depends on it
+ * from tick 0 (kick-off slots scale with the pitch), so a pitch mismatch shows in the hash.
  */
 export const AUX_KEYS = Object.freeze(['started', 'ref', 'halfLen', 'firstKick', 'kickId', 'kickT', 'noOwnId', 'noOwnT',
   'passTo', 'noDirect', 'takeT', 'holdT', 'react0', 'react1', 'penDive', 'slideBall', 'slideBody', 'actHit', 'shot',
@@ -151,6 +157,7 @@ export function makeAux(setup = {}, rngState = 0) {
     react0: 0, react1: 0, penDive: 9, slideBall: 0, slideBody: 0, actHit: 0, shot: 0,
     shots0: 0, shots1: 0, onTgt0: 0, onTgt1: 0, saves0: 0, saves1: 0, fouls0: 0, fouls1: 0, stillT: 0, dry0: 0, dry1: 0,
     atRef: -1, atG: 0,
+    pitch: PITCH_SCALE,
   });
 }
 const DEFAULT_ATTR = Object.freeze({ speed: 5, shooting: 5, passing: 5, tackling: 5, keeping: 5 });
@@ -199,9 +206,12 @@ function startersOf(team) {
  * @param {object[]} [setup.teams]           two teams.json team objects (optional)
  * @param {number} [setup.kickoffTeam=0]     team that kicks off
  * @param {Array<{team:number}|null>} [setup.humans]  human slots 0/1 → team
+ * @param {number} [setup.pitchScale]       U2: pitch size (pitch.PITCH_PRESETS; clamped). Applied
+ *                                          with pitch.setPitchScale first; omitted → the active one.
  * @returns MatchState
  */
 export function createMatch(setup = {}) {
+  if (setup.pitchScale !== undefined && setup.pitchScale !== null) setPitchScale(setup.pitchScale);   // U2: before anything reads the pitch
   const kickoffTeam = setup.kickoffTeam ?? 0;
   const state = {
     tick: 0,
@@ -371,7 +381,7 @@ function copyMatch(d, s) {
   y.react0 = x.react0; y.react1 = x.react1; y.penDive = x.penDive; y.slideBall = x.slideBall; y.slideBody = x.slideBody;
   y.actHit = x.actHit; y.shot = x.shot; y.shots0 = x.shots0; y.shots1 = x.shots1; y.onTgt0 = x.onTgt0; y.onTgt1 = x.onTgt1;
   y.saves0 = x.saves0; y.saves1 = x.saves1; y.fouls0 = x.fouls0; y.fouls1 = x.fouls1; y.stillT = x.stillT;
-  y.dry0 = x.dry0; y.dry1 = x.dry1; y.atRef = x.atRef; y.atG = x.atG;
+  y.dry0 = x.dry0; y.dry1 = x.dry1; y.atRef = x.atRef; y.atG = x.atG; y.pitch = x.pitch;
   return d;
 }
 

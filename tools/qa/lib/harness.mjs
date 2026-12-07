@@ -24,15 +24,19 @@ export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '
 export const FRAME_W = 320, FRAME_H = 256;
 
 /** Parse `--key value`, `--key=value` and bare `--flag` into an object (+ `_` positional). */
+// Repeatable flags collect into an array (U2-fix: `--param go=match --param zoom=-9` kept only
+// the LAST --param, so perf.mjs silently benchmarked the title screen). Other keys: last wins.
+const REPEATABLE = new Set(['param']);
 export function parseArgs(argv = process.argv.slice(2)) {
   const out = { _: [] };
+  const set = (k, v) => { if (REPEATABLE.has(k) && out[k] !== undefined) out[k] = [].concat(out[k], v); else out[k] = v; };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (!a.startsWith('--')) { out._.push(a); continue; }
     const eq = a.indexOf('=');
-    if (eq > 0) { out[a.slice(2, eq)] = a.slice(eq + 1); continue; }
+    if (eq > 0) { set(a.slice(2, eq), a.slice(eq + 1)); continue; }
     const k = a.slice(2), n = argv[i + 1];
-    if (n !== undefined && !n.startsWith('--')) { out[k] = n; i++; } else out[k] = true;
+    if (n !== undefined && !n.startsWith('--')) { set(k, n); i++; } else set(k, true);
   }
   return out;
 }

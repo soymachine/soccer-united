@@ -47,7 +47,7 @@ function penaltyGuess(ctx, state, i) {
 }
 
 export function keeperThink(ctx, state, i) {
-  const K = ctx.T.gameplay.keeper, KA = ctx.T.ai.keeper, p = state.players[i], b = state.ball, aux = state.aux, dt = ctx.dt;
+  const K = ctx.T.gameplay.keeper, KA = ctx.AI.keeper, p = state.players[i], b = state.ball, aux = state.aux, dt = ctx.dt;
   const team = p.team, end = defendedEnd(team, state.half), gy = goalLineY(end), into = intoPitch(end);
   ctx.ivx[i] = 0; ctx.ivy[i] = 0;
   if (p.act === 'dive' || p.act === 'down' || p.act === 'kick' || p.act === 'catch') return;
@@ -80,7 +80,7 @@ export function keeperThink(ctx, state, i) {
 
 /** Shot heading for the mouth: react, dive (true = dived) or step across (target → _s[4..6]). */
 function keeperThreat(ctx, state, i) {
-  const K = ctx.T.gameplay.keeper, KA = ctx.T.ai.keeper, p = state.players[i], b = state.ball, aux = state.aux, dt = ctx.dt;
+  const K = ctx.T.gameplay.keeper, KA = ctx.AI.keeper, p = state.players[i], b = state.ball, aux = state.aux, dt = ctx.dt;
   const team = p.team, end = defendedEnd(team, state.half), gy = goalLineY(end), into = intoPitch(end);
   // reaction timer per team (named fields, not aux[key]: keyed double stores box in V8)
   // per-shot reaction jitter (B2-fix-game): the timer starts at ±reactJitter·reaction, drawn
@@ -101,7 +101,7 @@ function keeperThreat(ctx, state, i) {
 
 /** After the reaction time: dive at the closest approach of the ball's path if it is due now (true = dived). */
 function tryDive(ctx, state, i) {
-  const K = ctx.T.gameplay.keeper, KA = ctx.T.ai.keeper, p = state.players[i], b = state.ball;
+  const K = ctx.T.gameplay.keeper, KA = ctx.AI.keeper, p = state.players[i], b = state.ball;
   const team = p.team, gy = goalLineY(defendedEnd(team, state.half));
   const lv = levelOf(ctx, state, team);
   const vxy2 = b.vx * b.vx + b.vy * b.vy;
@@ -148,7 +148,7 @@ function tryDive(ctx, state, i) {
 
 /** No shot coming: read a wind-up, rush, narrow or hold the arc (target → _s[4..6]). */
 function keeperPosition(ctx, state, i) {
-  const K = ctx.T.gameplay.keeper, KA = ctx.T.ai.keeper, p = state.players[i], b = state.ball, aux = state.aux, dt = ctx.dt;
+  const K = ctx.T.gameplay.keeper, KA = ctx.AI.keeper, p = state.players[i], b = state.ball, aux = state.aux, dt = ctx.dt;
   const team = p.team, end = defendedEnd(team, state.half), gy = goalLineY(end), into = intoPitch(end);
   const vxy2 = b.vx * b.vx + b.vy * b.vy;
   let tx, ty, speed = K.moveSpeed_mps;
@@ -213,7 +213,7 @@ function keeperPosition(ctx, state, i) {
 
 /** Steer toward the target in _s[4..6] (tx, ty, speed). */
 function moveTo(ctx, state, i) {
-  const KA = ctx.T.ai.keeper, p = state.players[i], b = state.ball, top = ctx.T.gameplay.player.topSpeed_mps;
+  const KA = ctx.AI.keeper, p = state.players[i], b = state.ball, top = ctx.T.gameplay.player.topSpeed_mps;
   const dx = _s[4] - p.x, dy = _s[5] - p.y, d = sqrt(dx * dx + dy * dy);
   let speed = _s[6];
   if (d < 0.15) { atan2To(b.y - p.y, b.x - p.x, _s, 1); p.face = _s[1]; return; }
@@ -232,7 +232,7 @@ const _s = new Float64Array(7);
 function startReaction(ctx, state, team) {
   const aux = state.aux, reaction = _s[0];   // reaction time passed in _s[0] (no boxed double argument)
   if ((team === 0 ? aux.react0 : aux.react1) !== 0) return;
-  const j = (rand(state) - 0.5) * 2 * ctx.T.ai.keeper.reactJitter * reaction;
+  const j = (rand(state) - 0.5) * 2 * ctx.AI.keeper.reactJitter * reaction;
   if (team === 0) aux.react0 = j; else aux.react1 = j;
 }
 
@@ -263,10 +263,10 @@ function clearRun(state, team) {
 
 /** Throw to the best lane-safe team-mate within reach, else punt upfield toward the forwards. */
 function distribute(ctx, state, i) {
-  const KA = ctx.T.ai.keeper, Kk = ctx.T.gameplay.kicks, p = state.players[i], b = state.ball, team = p.team;
+  const KA = ctx.AI.keeper, Kk = ctx.T.gameplay.kicks, p = state.players[i], b = state.ball, team = p.team;
   const att = attackAngle(team, state.half);
   let best = -1, bu = KA.throwMinU;
-  const vAvg = Kk.gkThrow.v_mps * ctx.T.ai.lanes.ballSpeedFrac;
+  const vAvg = Kk.gkThrow.v_mps * ctx.AI.lanes.ballSpeedFrac;
   for (let j = team * 11 + 1; j < team * 11 + 11; j++) {
     const q = state.players[j];
     if (q.sentOff || isScripted(q.act)) continue;

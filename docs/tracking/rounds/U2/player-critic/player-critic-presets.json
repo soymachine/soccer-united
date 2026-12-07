@@ -1,0 +1,341 @@
+{
+ "date": "2026-12-07T20:21:27.954Z",
+ "checks": [
+  {
+   "name": "preset classic: keys → stored → match pitch",
+   "pass": true,
+   "want": "classic",
+   "optionsFlow": "menu:options",
+   "stored": {
+    "ps": "classic",
+    "ls": "classic"
+   },
+   "flow": "match:play",
+   "aux": 1,
+   "pitch_m": [
+    68.05,
+    109.93
+   ],
+   "pitch_px": [
+    722,
+    870
+   ],
+   "pxPerM": [
+    10.61,
+    7.914
+   ],
+   "camRange_px": [
+    100,
+    553
+   ],
+   "farFrame": [
+    683,
+    384
+   ],
+   "farView_m": [
+    64.4,
+    48.5
+   ],
+   "lengthScreens": 2.27,
+   "fill": true,
+   "nonUniform": 0,
+   "errs": []
+  },
+  {
+   "name": "preset medium: keys → stored → match pitch",
+   "pass": true,
+   "want": "medium",
+   "optionsFlow": "menu:options",
+   "stored": {
+    "ps": "medium",
+    "ls": "medium"
+   },
+   "flow": "match:play",
+   "aux": 1.1666666666666667,
+   "pitch_m": [
+    79.36,
+    128.38
+   ],
+   "pitch_px": [
+    842,
+    1016
+   ],
+   "pxPerM": [
+    10.61,
+    7.914
+   ],
+   "camRange_px": [
+    220,
+    699
+   ],
+   "farFrame": [
+    683,
+    384
+   ],
+   "farView_m": [
+    64.4,
+    48.5
+   ],
+   "lengthScreens": 2.65,
+   "fill": true,
+   "nonUniform": 0,
+   "errs": []
+  },
+  {
+   "name": "preset large: keys → stored → match pitch",
+   "pass": false,
+   "want": "large",
+   "optionsFlow": "menu:options",
+   "stored": {
+    "ps": "large"
+   },
+   "flow": "match:play",
+   "aux": 1.3333333333333333,
+   "pitch_m": [
+    90.67,
+    146.57
+   ],
+   "pitch_px": [
+    962,
+    1160
+   ],
+   "pxPerM": [
+    10.61,
+    7.914
+   ],
+   "camRange_px": [
+    340,
+    843
+   ],
+   "farFrame": [
+    683,
+    384
+   ],
+   "farView_m": [
+    64.4,
+    48.5
+   ],
+   "lengthScreens": 3.02,
+   "fill": true,
+   "nonUniform": 0,
+   "errs": []
+  },
+  {
+   "name": "preset huge: keys → stored → match pitch",
+   "pass": true,
+   "want": "huge",
+   "optionsFlow": "menu:options",
+   "stored": {
+    "ps": "huge",
+    "ls": "huge"
+   },
+   "flow": "match:play",
+   "aux": 1.5,
+   "pitch_m": [
+    101.98,
+    165.02
+   ],
+   "pitch_px": [
+    1082,
+    1306
+   ],
+   "pxPerM": [
+    10.61,
+    7.914
+   ],
+   "camRange_px": [
+    460,
+    989
+   ],
+   "farFrame": [
+    683,
+    384
+   ],
+   "farView_m": [
+    64.4,
+    48.5
+   ],
+   "lengthScreens": 3.4,
+   "fill": true,
+   "nonUniform": 0,
+   "errs": []
+  },
+  {
+   "name": "presets: pitch width strictly increasing, px/m constant",
+   "pass": true,
+   "widths": [
+    68.05,
+    79.36,
+    90.67,
+    101.98
+   ],
+   "lengths": [
+    109.93,
+    128.38,
+    146.57,
+    165.02
+   ]
+  },
+  {
+   "name": "presets: MEDIUM persists after reload and is used by the next match",
+   "pass": true,
+   "ps": "medium",
+   "aux": 1.1666666666666667
+  }
+ ],
+ "presets": [
+  {
+   "want": "classic",
+   "optionsFlow": "menu:options",
+   "stored": {
+    "ps": "classic",
+    "ls": "classic"
+   },
+   "flow": "match:play",
+   "aux": 1,
+   "pitch_m": [
+    68.05,
+    109.93
+   ],
+   "pitch_px": [
+    722,
+    870
+   ],
+   "pxPerM": [
+    10.61,
+    7.914
+   ],
+   "camRange_px": [
+    100,
+    553
+   ],
+   "farFrame": [
+    683,
+    384
+   ],
+   "farView_m": [
+    64.4,
+    48.5
+   ],
+   "lengthScreens": 2.27,
+   "fill": true,
+   "nonUniform": 0,
+   "errs": []
+  },
+  {
+   "want": "medium",
+   "optionsFlow": "menu:options",
+   "stored": {
+    "ps": "medium",
+    "ls": "medium"
+   },
+   "flow": "match:play",
+   "aux": 1.1666666666666667,
+   "pitch_m": [
+    79.36,
+    128.38
+   ],
+   "pitch_px": [
+    842,
+    1016
+   ],
+   "pxPerM": [
+    10.61,
+    7.914
+   ],
+   "camRange_px": [
+    220,
+    699
+   ],
+   "farFrame": [
+    683,
+    384
+   ],
+   "farView_m": [
+    64.4,
+    48.5
+   ],
+   "lengthScreens": 2.65,
+   "fill": true,
+   "nonUniform": 0,
+   "errs": []
+  },
+  {
+   "want": "large",
+   "optionsFlow": "menu:options",
+   "stored": {
+    "ps": "large"
+   },
+   "flow": "match:play",
+   "aux": 1.3333333333333333,
+   "pitch_m": [
+    90.67,
+    146.57
+   ],
+   "pitch_px": [
+    962,
+    1160
+   ],
+   "pxPerM": [
+    10.61,
+    7.914
+   ],
+   "camRange_px": [
+    340,
+    843
+   ],
+   "farFrame": [
+    683,
+    384
+   ],
+   "farView_m": [
+    64.4,
+    48.5
+   ],
+   "lengthScreens": 3.02,
+   "fill": true,
+   "nonUniform": 0,
+   "errs": []
+  },
+  {
+   "want": "huge",
+   "optionsFlow": "menu:options",
+   "stored": {
+    "ps": "huge",
+    "ls": "huge"
+   },
+   "flow": "match:play",
+   "aux": 1.5,
+   "pitch_m": [
+    101.98,
+    165.02
+   ],
+   "pitch_px": [
+    1082,
+    1306
+   ],
+   "pxPerM": [
+    10.61,
+    7.914
+   ],
+   "camRange_px": [
+    460,
+    989
+   ],
+   "farFrame": [
+    683,
+    384
+   ],
+   "farView_m": [
+    64.4,
+    48.5
+   ],
+   "lengthScreens": 3.4,
+   "fill": true,
+   "nonUniform": 0,
+   "errs": []
+  }
+ ],
+ "passed": 5,
+ "failed": 1
+}

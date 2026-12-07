@@ -27,7 +27,7 @@ const _r = new Float64Array(5);      // laneMarginR argument register (no boxed 
 
 /** Shared defensive-line depth (m from own goal) for both teams this tick. */
 export function prepareShape(ctx, state, poss) {
-  const F = ctx.T.ai.formations, b = state.ball, w = ctx.aiw;
+  const F = ctx.AI.formations, b = state.ball, w = ctx.aiw;
   for (let t = 0; t < 2; t++) {
     const sgn = attackSign(t, state.half), og = ownGoalY(t, state.half);
     const slots = formationOf(ctx.T, state.form?.[t]).slots;
@@ -49,7 +49,7 @@ export function prepareShape(ctx, state, poss) {
 
 /** Formation target (world m) of player i into out[0..1]; poss = team in possession or −1. */
 export function formationTarget(ctx, state, i, poss, out) {
-  const F = ctx.T.ai.formations, p = state.players[i], b = state.ball, t = p.team, w = ctx.aiw;
+  const F = ctx.AI.formations, p = state.players[i], b = state.ball, t = p.team, w = ctx.aiw;
   const sgn = attackSign(t, state.half), og = ownGoalY(t, state.half);
   homeOf(ctx.T, state, i, _h, 0);
   const homeD = (_h[1] - og) * sgn;
@@ -88,7 +88,7 @@ export function formationTarget(ctx, state, i, poss, out) {
  * the most open lane from the ball. Writes out[0..1].
  */
 export function supportTarget(ctx, state, i, out) {
-  const A = ctx.T.ai.roles, p = state.players[i], b = state.ball, t = p.team;
+  const A = ctx.AI.roles, p = state.players[i], b = state.ball, t = p.team;
   formationTarget(ctx, state, i, t, out);
   const sgn = attackSign(t, state.half), gy = attackGoalY(t, state.half);
   // timed forward run: one FW/MF per window, rotating over the slots
@@ -101,7 +101,7 @@ export function supportTarget(ctx, state, i, out) {
   }
   if ((gy - out[1]) * sgn < 6) out[1] = gy - sgn * 6;
   // lateral options: keep the one with the best lane from the ball
-  const L = ctx.T.ai.lanes;
+  const L = ctx.AI.lanes;
   let bx = out[0], bm = -1e9;
   for (let k = -1; k <= 1; k++) {
     const x = clamp(out[0] + k * A.supportShift_m, 2, WIDTH - 2);

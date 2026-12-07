@@ -1,0 +1,180 @@
+{
+ "when": "2026-12-07T20:02:25.043Z",
+ "runs": {
+  "touch": {
+   "errors": [],
+   "landscape": {
+    "layout": {
+     "scale": 4,
+     "x": 0,
+     "y": -1,
+     "w": 2532,
+     "h": 1172,
+     "cw": 2532,
+     "ch": 1170,
+     "fw": 633,
+     "fh": 293
+    },
+    "frameCss": {
+     "x": 0,
+     "y": -0.3333333333333333,
+     "w": 844,
+     "h": 390.6666666666667,
+     "fw": 633,
+     "fh": 293
+    },
+    "titleTap": true,
+    "audioAfterTap": "running",
+    "touchOnly": true,
+    "local2": {
+     "label": "LOCAL 2 PLAYERS",
+     "disabled": true,
+     "hint": "NEEDS 2 PADS OR KEYBOARD"
+    },
+    "vsCpuTwoTaps": true,
+    "vsCpuTapsNeeded": 2,
+    "matchFromTaps": true,
+    "touchLayout": {
+     "active": true,
+     "layout": {
+      "mode": "overlay",
+      "stickZone": {
+       "x": 0,
+       "y": 214.50000000000003,
+       "w": 337.6,
+       "h": 175.49999999999997
+      },
+      "btnZone": {
+       "x": 506.4,
+       "y": 214.50000000000003,
+       "w": 337.6,
+       "h": 175.49999999999997
+      },
+      "fire": {
+       "cx": 780,
+       "cy": 306,
+       "r": 38
+      },
+      "b": {
+       "cx": 696,
+       "cy": 250,
+       "r": 28
+      },
+      "pause": {
+       "x": 808,
+       "y": 4,
+       "w": 32,
+       "h": 32
+      },
+      "portrait": false
+     }
+    },
+    "used": {
+     "stick": [
+      126.6,
+      292.5
+     ],
+     "fire": [
+      780,
+      306
+     ]
+    },
+    "stickRead": {
+     "dx": 1,
+     "dy": 0,
+     "mag": 1,
+     "sector": 0
+    },
+    "p1MovedX_m": 3.07,
+    "fireRead": true,
+    "errorsNow": 0
+   },
+   "portrait": {
+    "layout": {
+     "scale": 3,
+     "x": 0,
+     "y": 0,
+     "w": 1170,
+     "h": 2532,
+     "cw": 1170,
+     "ch": 2532,
+     "fw": 390,
+     "fh": 844
+    },
+    "frameCss": {
+     "x": 0,
+     "y": 0,
+     "w": 390,
+     "h": 844,
+     "fw": 390,
+     "fh": 844
+    },
+    "titleTap": true,
+    "audioAfterTap": "running",
+    "touchOnly": true,
+    "local2": {
+     "label": "LOCAL 2 PLAYERS",
+     "disabled": true,
+     "hint": "NEEDS 2 PADS OR KEYBOARD"
+    },
+    "vsCpuTwoTaps": true,
+    "vsCpuTapsNeeded": 2,
+    "matchFromTaps": true,
+    "touchLayout": {
+     "active": true,
+     "layout": {
+      "mode": "overlay",
+      "stickZone": {
+       "x": 0,
+       "y": 464.20000000000005,
+       "w": 195,
+       "h": 379.79999999999995
+      },
+      "btnZone": {
+       "x": 195,
+       "y": 464.20000000000005,
+       "w": 195,
+       "h": 379.79999999999995
+      },
+      "fire": {
+       "cx": 326,
+       "cy": 760,
+       "r": 38
+      },
+      "b": {
+       "cx": 242,
+       "cy": 704,
+       "r": 28
+      },
+      "pause": {
+       "x": 354,
+       "y": 4,
+       "w": 32,
+       "h": 32
+      },
+      "portrait": true
+     }
+    },
+    "used": {
+     "stick": [
+      58.5,
+      633
+     ],
+     "fire": [
+      326,
+      760
+     ]
+    },
+    "stickRead": {
+     "dx": 1,
+     "dy": 0,
+     "mag": 1,
+     "sector": 0
+    },
+    "p1MovedX_m": -2.36,
+    "fireRead": true,
+    "errorsNow": 0
+   }
+  }
+ }
+}

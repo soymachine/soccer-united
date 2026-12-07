@@ -302,14 +302,14 @@ function autoSwitch(ctx, state, s) {
     if (b.owner !== cur) setControl(state, s, b.owner);
     return;
   }
-  if (p.act === 'slide' && ctx.T.ai.switching.neverDuringSlide) return;
+  if (p.act === 'slide' && ctx.AI.switching.neverDuringSlide) return;
   // our pass in flight (U1-fix-game, D-U1-fix-1): the slot stays on the kicker while the
   // aftertouch gesture window is open (the stick still bends / lifts the kick), then moves
   // to the intended receiver. Switching at the kick made every arrow pressed to steer the
   // receiver a ±90° gesture that curled the pass away from him (2.8–6.9 m off target).
   const rc = state.aux.passTo;
   if (b.owner < 0 && rc >= 0 && rc !== cur && b.at.kicker === cur && state.players[rc].team === team &&
-      ctx.T.ai.switching.toReceiverAfterPass) {
+      ctx.AI.switching.toReceiverAfterPass) {
     if (b.at.t < (ctx.T.gameplay.aftertouch.gesture_s ?? 0)) return;
     setControl(state, s, rc);
     return;
@@ -327,7 +327,7 @@ function autoSwitch(ctx, state, s) {
   if (best < 0 || best === cur) return;
   const curT = leaveGK || p.act === 'down' ? 1e9 : ctx.ttb[cur];
   if (curT < 1e9 && dist(p.x, p.y, b.x, b.y) < SWITCH_KEEP_M) return;
-  if (leaveGK || (curT - bt > SWITCH_MARGIN_S && state.ctl[s].switchT >= ctx.T.ai.switching.hysteresis_s)) setControl(state, s, best);
+  if (leaveGK || (curT - bt > SWITCH_MARGIN_S && state.ctl[s].switchT >= ctx.AI.switching.hysteresis_s)) setControl(state, s, best);
 }
 
 /** Manual switch: the quickest-to-ball team-mate other than the current player. */

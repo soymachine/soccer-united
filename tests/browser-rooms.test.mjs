@@ -51,7 +51,7 @@ test('rooms: create → join → 60 s play → kill guest → rejoin, hashes con
     const code = await H.evaluate(async (o) => {
       const r = await __R.room.createRoom({ ...o, T: __R.T, teams: __R.teams, name: 'Host' });
       __R.watch(r);
-      r.on('ready', () => r.start({ home: 'BRA', away: 'SCO', halfLength_s: 300, seed: 7 }));
+      r.on('ready', () => r.start({ home: 'BRA', away: 'SCO', halfLength_s: 300, seed: 7, pitchScale: 1 }));   // U2: the host's pitch (CLASSIC), not the pages' default 4/3
       __R.drive();
       return r.code;
     }, roomOpts);
@@ -72,6 +72,14 @@ test('rooms: create → join → 60 s play → kill guest → rejoin, hashes con
     t.diagnostic(`after ${PLAY_S} s host ${JSON.stringify(h1)}`);
     t.diagnostic(`after ${PLAY_S} s guest ${JSON.stringify(g1)}`);
     const expectTicks = PLAY_S * 60;
+    // U2 (D-U2-game-3): the guest page (its own pitch module, default LARGE) plays on the host's CLASSIC pitch
+    const pitchOf = (p) => p.evaluate(async () => {
+      const P = await import('/src/game/pitch.js'), s = __R.r.session;
+      return { active: P.PITCH_SCALE, length: P.LENGTH, config: __R.r.config?.pitchScale, aux: (s.role === 'host' ? s.state : s.view).aux.pitch };
+    });
+    const hp = await pitchOf(H), gp = await pitchOf(G);
+    t.diagnostic(`pitch host ${JSON.stringify(hp)} guest ${JSON.stringify(gp)}`);
+    assert.deepEqual(gp, hp); assert.equal(gp.active, 1); assert.equal(gp.aux, 1);
     assert.equal(h1.status, 'playing'); assert.equal(g1.status, 'playing');
     assert.ok(h1.tick > expectTicks * 0.9 && h1.tick < expectTicks * 1.1, `host ran ~60 Hz (${h1.tick} ticks in ${PLAY_S} s)`);
     assert.ok(g1.tick >= h1.tick && g1.tick - h1.tick < 15, `guest leads the host by a few ticks (${g1.tick} vs ${h1.tick})`);
