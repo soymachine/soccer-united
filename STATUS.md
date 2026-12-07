@@ -1,6 +1,6 @@
 # STATUS — Soccer United (owned by orchestrator)
 
-_Last updated: 2026-12-06 — B2 done (224 pass / 0 fail / 4 todo); B3 running_
+_Last updated: 2026-12-07 — B3 done; U1 (user feedback round) running_
 
 ## Goal
 Browser 90s-style top-down pixel soccer, own WebGL engine (no libraries),
@@ -38,5 +38,9 @@ online multiplayer by room code on a free backend.
 - Snapshot lacks half/attack-direction → add in S8a.
 - Touch control layout, stamina effect, audio parameters unspecified → S7/S6.
 
+## Current round: U1 (user feedback)
+- Scale: players x1.5 (world px/m x1.5), pitch x4/3 metres (= x2 px); faster ball; tap pass → nearest team-mate; hold → stronger pass in facing; opposite direction after kick → lob; ±90° after kick → curl; better keeper; AI for more space.
+- Deferred B4 items: sprite IoU ≥0.90, alloc ≤8 B, CPU backswing, flaky seed tests, replay 59/60.
+
 ## Open issues / blockers
-- B1 carry-overs: apply 110 m pitch (D-ORC-4), alloc slack 8 B (D-ORC-5), `match` scene for perf, CONTACT→EVENT mapping, motion-critic notes (lean, foot skate, no backswing, short arms).
+- Needs a human: cross-network WebRTC test on two real machines; GPU timing on real hardware.
