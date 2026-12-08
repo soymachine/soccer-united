@@ -150,7 +150,7 @@ function offBall(ctx, state, i, poss, sposs) {
         // up the pitch is sprinted to, so the forwards actually join the attack on the long
         // pitch (they jogged and stayed ~5 m ahead of the ball while their spot was ~30 m ahead)
         const ahead = (_t[1] - p.y) * attackSign(p.team, state.half);
-        if (ahead > (A.roles.attackSprint_m ?? 1e9) || w.early[i]) full = true;
+        if (ahead > (A.roles.attackSprint_m ?? 1e9)) full = true;   // U5c: a mistimed run is no longer a sprint (D-U5c-game-2)
         // U5 counter (§3.2): everyone sprints forward in the window after the opponent lost it
         if (A.roles.counterSprint > 0 && ahead > 0) {
           const lt = p.team === 0 ? state.aux.lossT1 : state.aux.lossT0;

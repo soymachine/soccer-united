@@ -35,7 +35,7 @@ import { FX, dutyRow } from '../tactics.js';
 const _h = new Float64Array(2);
 const _sc = new Float64Array(2);     // sincosAt register
 const _r = new Float64Array(5);      // laneMarginR argument register (no boxed doubles)
-const _hm = new Float64Array(1);     // holdMargin result register
+const _hm = new Float64Array(4);     // holdMargin / holdLimit register ([1] run-window weight, −1 none; [2] scratch; [3] early-run gate in)
 
 /** Shared defensive-line depth (m from own goal) for both teams this tick. */
 export function prepareShape(ctx, state, poss) {
@@ -124,6 +124,59 @@ function earlyRun(O, p, i, slot) {
   return ((Math.imul(slot + 1, 0x9E3779B1) ^ Math.imul(i + 1, 0x85EBCA77)) >>> 0) % 1000 < O.earlyRun_pm * (1.2 - 0.08 * p.attr.positioning);
 }
 
+/**
+ * U5c (D-U5c-game-2): offside hold limit of player i (depth from his own goal) into _hm[0].
+ * Normally offLine − holdMargin. In a mistimed run window (earlyRun hash) the limit
+ * drifts smoothly past the line and back: offLine − holdMargin + (holdMargin + earlyDepth_m)·tri,
+ * tri a triangle 0 → 1 → 0 over the run window, so the target never jumps (the U5 early run jumped
+ * to offLine + earlyDepth and sprinted: a sudden move the online guest could not predict).
+ * The run is weighted by the gate in _hm[3] (earlyGate, 0..1): a hard on/off gate (ball beyond 0.35·L,
+ * forward near the line) flipped mid-window and made the target jump back by up to 12 m in a tick.
+ * Sets aiw.early[i] while the limit is past the line.
+ */
+function holdLimit(ctx, state, i, row) {
+  const t = state.players[i].team, O = ctx.AIt[t].offside, w = ctx.aiw;
+  holdMargin(ctx, state, i, row);
+  const hm = _hm[0];
+  _hm[0] = w.offLine[t] - hm; _hm[1] = -1;
+  if (!(_hm[3] > 0)) return;
+  const win = Math.max(1, (ctx.AIt[t].roles.supportRunEvery_s / ctx.dt + 0.5) | 0), slot = (state.tick / win) | 0;   // Smis: no boxed doubles
+  if (!earlyRun(O, state.players[i], i, slot)) return;
+  // doubles kept in the _hm register, not in locals: this branch boxed ~7 HeapNumbers per aiThink
+  // (ai.test allocation bound); same arithmetic and bits as tri/ol/far locals
+  _hm[1] = (state.tick - slot * win) / win;                 // phase in the window
+  _hm[1] = (_hm[1] < 0.5 ? 2 * _hm[1] : 2 - 2 * _hm[1]) * _hm[3];   // tri 0 → 1 → 0, times the gate
+  // the run aims past the opponents' SHAPE line (their AI line target, a function of the ball and
+  // their tactic) rather than past the live second-last defender: a line held by a human defender is
+  // mispredicted online for a moment, and a run keyed to it moved the forward with that error
+  _hm[2] = LENGTH - w.line[1 - t];
+  if (_hm[2] < CY) _hm[2] = CY;
+  _hm[0] += (_hm[2] + O.earlyDepth_m - _hm[0]) * _hm[1];
+  if (_hm[0] > w.offLine[t]) w.early[i] = 1;
+}
+
+/**
+ * U5c (D-U5c-game-2): smooth early-run gate into _hm[3] (0..1): a ramp on the ball's depth from team
+ * t's goal (0.30·L → 0.40·L, 0.35 → 0.45 for a deep side: no mistimed runs in the own build-up, where a deep-holding forward was
+ * caught 2× a match) times, when `useD`, a ramp on the forward's formation depth _hm[3] (in) between
+ * offLine − 12 m and offLine − 4 m (a forward far from the line does not run past it). Ramps, not
+ * on/off tests, so the gate never flips mid-window.
+ */
+function earlyGate(ctx, t, useD) {
+  const w = ctx.aiw;
+  // deep sides (forwards who wait, fwHold, or a block ≥ 4 m deeper than the base: LOW BLOCK, CERROJO,
+  // CONTRAGOLPE, MID BLOCK) start later: their outlet run in 0.30–0.35·L was caught offside ~1.5× a
+  // match and cost them their points
+  const Ft = ctx.AIt[t].formations, deep = Ft.fwHold > 0 || Ft.defendShift_m > ctx.AI.formations.defendShift_m + 4;
+  _hm[2] = (w.ballD[t] - (deep ? 0.35 : 0.30) * LENGTH) / (0.10 * LENGTH);
+  if (_hm[2] < 0) _hm[2] = 0; else if (_hm[2] > 1) _hm[2] = 1;
+  if (useD) {
+    _hm[3] = (_hm[3] - (w.offLine[t] - 12)) / 8;
+    if (_hm[3] < 0) _hm[3] = 0; else if (_hm[3] > 1) _hm[3] = 1;
+    _hm[3] *= _hm[2];
+  } else _hm[3] = _hm[2];
+}
+
 /** Formation target (world m) of player i into out[0..1]; poss = team in possession or −1. */
 export function formationTarget(ctx, state, i, poss, out) {
   const p = state.players[i], b = state.ball, t = p.team, w = ctx.aiw, F = ctx.AIt[t].formations, fx = ctx.dutyFx;
@@ -194,15 +247,12 @@ export function formationTarget(ctx, state, i, poss, out) {
     d += fx[row + FX.inD_m];
     // offside (§3.4.4): forwards hold the line (the receiver of a pass in flight is free)
     if (state.aux.offRule && p.role === 'FW' && state.aux.passTo !== i) {
-      const O = ctx.AIt[t].offside, win = Math.max(1, Math.round(ctx.AIt[t].roles.supportRunEvery_s / ctx.dt));
-      if (earlyRun(O, p, i, Math.floor(state.tick / win)) && d > w.offLine[t] - 8) {
-        w.early[i] = 1;                                  // a mistimed run off the shoulder (sprinted, team.js)
-        if (d < w.offLine[t] + O.earlyDepth_m) d = w.offLine[t] + O.earlyDepth_m;
-      } else {
-        holdMargin(ctx, state, i, row);
-        const lim = w.offLine[t] - _hm[0];
-        if (d > lim) d = lim;
-      }
+      // U5c (D-U5c-game-2): a mistimed run is a smooth drift past the line, not a jump + sprint
+      // mistimed runs only in a settled attack (ball in the opponents' half): a counter's outlet waits
+      // on the shoulder (fwShoulder) and is not thrown away offside
+      _hm[3] = d; earlyGate(ctx, t, 1); holdLimit(ctx, state, i, row);
+      if (_hm[1] > 0) d += (_hm[0] - d) * _hm[1];        // in the run window he drifts up to the moving limit
+      if (d > _hm[0]) d = _hm[0];
     }
   }
   if (d < F.minLineDepth_m) d = F.minLineDepth_m;
@@ -230,10 +280,11 @@ export function supportTarget(ctx, state, i, out) {
     out[1] += sgn * (A.runDepth_m + ctx.dutyFx[row + FX.runDepthAdd_m]);
     out[0] = CX + (out[0] - CX) * 0.7;
     // offside: the run starts ON the line (the pass is led beyond it; the receiver is then free);
-    // a forward's mistimed run (formationTarget, aiw.early) is not held back.
-    if (state.aux.offRule && state.aux.passTo !== i && !ctx.aiw.early[i]) {
-      holdMargin(ctx, state, i, row);
-      const lim = ctx.aiw.offLine[t] - _hm[0];
+    // U5c: a forward in a mistimed-run window is held to the same smoothly moving limit (holdLimit).
+    if (state.aux.offRule && state.aux.passTo !== i) {
+      if (p.role === 'FW') earlyGate(ctx, t, 0); else _hm[3] = 0;
+      holdLimit(ctx, state, i, row);
+      const lim = _hm[0];
       if ((out[1] - og) * sgn > lim) out[1] = og + sgn * lim;
     }
   }

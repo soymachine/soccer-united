@@ -73,7 +73,7 @@
     "fwHoldFrac": 0.5, "fwShoulder_m": 0, "counterShift_m": 0,
     "_mfGapOut_doc": "U5-fix-game (D-U5-fix-game-1): out of possession, midfielders stay within line + mfGapOut_m (0 = off; compact TIGHT 16 m): the low / mid block drops as two banks instead of a 27 m DF–MF gap; a MF marker's spot is capped at line + mfGapOut_m + markSlack_m (team.js MARK).",
     "mfGapOut_m": 0, "mfGapZone": 1,
-    "markSlack_m": 4
+    "markSlack_m": 2
   },
   "roles": {
     "_doc": "Roles are recomputed every tick (ai/roles.js). CHASE = min time-to-ball (intercept solver step/horizon). PRESS second quickest within pressRange, pressGoalSide_m goal-side of the carrier. MARK: formation spot within markRange of the ball, nearest free opponent within markPick_m, markGoalSide_m goal-side and markBallSide of the way toward the ball (lane cut). SUPPORT: formation spot ± supportShift_m sideways for the most open lane (a side step must win by supportStay_s), one forward run of runDepth_m for runTime_s every supportRunEvery_s. CPU headers/volleys only once the ball has been in flight headerGap_s since the last kick. Challenge timing (B2-fix-game): a CHASE player within jockeyRange_m of the opposing carrier stands level.jockey_m goal-side of him and commits only in challengeWindow_s windows whose stateless hash < level.challengeCommit.",
@@ -198,6 +198,8 @@
     "longPressRelief": 0.5,
     "_U5_doc": "U5: fwdBonus (xG per 10 m of forward progress of a pass / long ball; directness), switchBonus (long switches), counterBonus (in the counter window), keepPerDribble (dribble keep chance per dribbling point above 5), pLPerHeading (long-ball success per heading point of the target above 5).",
     "fwdBonus": 0,
+    "_fwdPatientTo_doc": "U5c (D-U5c-game-3): a negative fwdBonus (patient directness) applies only within fwdPatientTo·L of the own goal; beyond it the forward bonus is 0 (1 = everywhere).",
+    "fwdPatientTo": 0.55,
     "switchBonus": 0,
     "counterBonus": 0,
     "_through_doc": "U5-fix-game (D-U5-fix-game-2): CPU through ball into the space behind the opponents' offside line, for a FW/MF on the line (onside, within throughNear_m), when that space (line to goal line) is ≥ throughMinSpace_m. 6 targets: max(throughLead_m, throughLeadFrac·space) (or 0.6×) beyond the line, x ± throughSide_m, ≤ throughKeeper_m short of the goal line. throughLoft 0: ground pass at the CPU pass speed (the lane p caps it); 1: lofted, flight clamp(d/throughFlight_mps, throughT_s), landing at throughLand·d. p = race (receiver, − throughRunStart_s·forward fraction if already running; nearest opponent incl. keeper, outfield + throughTurn_s unless already running back) at throughPerS per s, clamped throughPClamp; value V(throughCarry_m further on)·(1 + throughSpaceMul·(space − min)/min) + throughBonus.",
@@ -293,8 +295,8 @@
     "switchVision": 6,
     "wobble_m": 2,
     "wobblePeriod_ticks": 300,
-    "earlyRun_pm": 150,
-    "earlyDepth_m": 2.5
+    "earlyRun_pm": 1000,
+    "earlyDepth_m": 7
   },
   "switching": {
     "_doc": "U3 (D-U3-game-1): auto false = control moves automatically only to a team-mate who gains the ball (and off the keeper after his release); FIRE without the ball out of slide reach switches to the team-mate nearest the ball if he is nearer by > fireMargin_m (not within cooldown_s of the last switch), else slides at the ball within lungeMax_m; FIRE2 switches to the nearest. auto true = the U1 follow (min time-to-ball with hysteresis_s, pass receiver after the gesture window).",
@@ -344,7 +346,7 @@
     },
     "hard": {
       "decisionInterval_s": 0.15,
-      "aimSigma_deg": 2,
+      "aimSigma_deg": 0.8,
       "stealMul": 1.4,
       "slideRate_perS": 5.6,
       "cpuSpeedMul": 1.03,

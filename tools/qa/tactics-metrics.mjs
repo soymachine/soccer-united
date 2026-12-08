@@ -5,6 +5,7 @@
 //   node tools/qa/tactics-metrics.mjs --auto              # automatic assignment of every team (+ indexes)
 //   node tools/qa/tactics-metrics.mjs --bands --n 60      # score-state adjustments ON vs OFF
 //   node tools/qa/tactics-metrics.mjs --attr vision --n 30   # attribute probe: whole team at 9 vs 1
+//   [--jobs 4] (U5c: worker threads, presets mode; identical numbers) [--seed0 1]
 //   [--half 150] [--out docs/tracking/rounds/U5/tactics-metrics] [--no-write] [--quiet]
 //
 // CPU vs CPU matches on pairFor() teams (LARGE pitch, the default). The preset under test plays home in
@@ -16,6 +17,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { loadAll, pairFor, runFunMatch } from './fun.mjs';
+import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const imp = (p) => import(pathToFileURL(path.join(ROOT, p)).href);
@@ -37,7 +39,7 @@ function zeroSide() {
     shots: 0, shotsAgainst: 0, shotsFar: 0, shotsAgainstFar: 0, goals: 0, against: 0,
     fouls: 0, yellows: 0, reds: 0, offsCommitted: 0, offsProvoked: 0, stamina: 0, sprintT: 0, runT: 0,
     recToShot: [], points: 0,
-    gapS: 0, gapN: 0, blkS: 0, blkN: 0, headers: 0, dispossessed: 0, passTried: 0,
+    gapS: 0, gapN: 0, bankS: 0, bankN: 0, blkS: 0, blkN: 0, headers: 0, dispossessed: 0, passTried: 0,
     winLineS: 0, winLineN: 0, winShots: 0, winT: 0,
   };
 }
@@ -132,7 +134,7 @@ export function measureMatch(T, teams, o) {
       const s = S[t];
       s.play += dt;
       if (posT === t) s.poss += dt;
-      let dfS = 0, dfN = 0, mn = 1e9, mx = -1e9, xmn = 1e9, xmx = -1e9, fwMax = -1e9, behind = 0, mfS = 0, mfN = 0, bmn = 1e9, bmx = -1e9;
+      let mfNearD = 1e18, mfNear = 0, dfS = 0, dfN = 0, mn = 1e9, mx = -1e9, xmn = 1e9, xmx = -1e9, fwMax = -1e9, behind = 0, mfS = 0, mfN = 0, bmn = 1e9, bmx = -1e9;
       const bd = depth(t, b.y, half);
       for (let k = 1; k < 11; k++) {
         const p = ps[t * 11 + k];
@@ -141,7 +143,7 @@ export function measureMatch(T, teams, o) {
         if (p.role === 'DF') { dfS += d; dfN++; }
         if (d < mn) mn = d; if (d > mx) mx = d; if (p.x < xmn) xmn = p.x; if (p.x > xmx) xmx = p.x;
         if (p.role === 'FW' && d > fwMax) fwMax = d;
-        if (p.role === 'MF') { mfS += d; mfN++; }
+        if (p.role === 'MF') { mfS += d; mfN++; const bd2 = (p.x - b.x) ** 2 + (p.y - b.y) ** 2; if (bd2 < mfNearD) { mfNearD = bd2; mfNear = d; } }
         if (p.role !== 'FW') { if (d < bmn) bmn = d; if (d > bmx) bmx = d; }
         if (d < bd) behind++;
         const sp = Math.hypot(p.vx, p.vy);
@@ -152,7 +154,12 @@ export function measureMatch(T, teams, o) {
         s.lenS += mx - mn; s.widS += xmn < 1e8 ? xmx - xmn : 0; s.oopN++;
         if (fwMax > -1e8) { s.fwDepthS += fwMax; s.fwN++; }
         // U5-fix-game (D-U5-tactics-critic-2): DF–MF gap with the ball in the middle third; block length without FW
-        if (dfN && mfN && bd >= L / 3 && bd < 2 * L / 3) { s.gapS += mfS / mfN - dfS / dfN; s.gapN++; }
+        if (dfN && mfN && bd >= L / 3 && bd < 2 * L / 3) {
+          s.gapS += mfS / mfN - dfS / dfN; s.gapN++;
+          // U5c-game (D-U5c-game-4): the midfield BANK = the midfielders without the one nearest the ball
+          // (he is the one who steps out to press / chase); the gap between the DF line and that bank
+          if (mfN > 1) { s.bankS += (mfS - mfNear) / (mfN - 1) - dfS / dfN; s.bankN++; }
+        }
         if (bmx > bmn) { s.blkS += bmx - bmn; s.blkN++; }
       } else if (posT === t) {
         s.widIpS += xmx - xmn; s.ipN++;
@@ -207,6 +214,7 @@ export function aggregate(sides) {
     sprintPct: r(100 * sum((s) => s.sprintT) / Math.max(1e-9, 10 * sum((s) => s.play)), 1),
     recToShot_s: r(median(sides.flatMap((s) => s.recToShot)), 1),
     gap_m: r(sum((s) => s.gapS) / Math.max(1, sum((s) => s.gapN)), 1),
+    bankGap_m: r(sum((s) => s.bankS) / Math.max(1, sum((s) => s.bankN)), 1),
     block_m: r(sum((s) => s.blkS) / Math.max(1, sum((s) => s.blkN)), 1),
     headers: r(sum((s) => s.headers) / n, 2),
     passAcc: r(100 * sum((s) => s.passOk) / Math.max(1, sum((s) => s.passes)), 1),
@@ -224,11 +232,15 @@ const CHECKS = {
     ['high rec ≥ 1.3×', p.recHigh >= 1.3 * b.recHigh], ['stamina ≤ −0.05', p.stamina90 - b.stamina90 <= -0.05]],
   asfixia: (p, b) => [['PPDA ≤ 0.65×', p.ppda <= 0.65 * b.ppda], ['high rec ≥ 1.6×', p.recHigh >= 1.6 * b.recHigh],
     ['fouls ≤ 1.6× & ≤ 3.25/side', p.fouls <= Math.max(1.6 * b.fouls, 0.5) && p.fouls <= 3.25], ['stamina ≤ −0.10', p.stamina90 - b.stamina90 <= -0.10]],
-  // U5b-game (D-U5b-game-6): the two-bank cap is off (D-U5b-game-3), so the gap check now guards against a split block (≤ base + 4 m) instead of asking for 14 m
+  // U5c-game (D-U5c-game-4): compactness = the DF line to the midfield BANK (midfielders without the one
+  // nearest the ball, who steps out), ball in the middle third. Real compact blocks keep the lines 10–15 m
+  // apart; the LARGE pitch is 1.4× longer (146.6 / 105 m), so ≤ 21 m here (≈ 15 m on a 105 m pitch) and
+  // ≥ 4 m tighter than the BALANCED base (replaces U5b's "≤ base + 4 m", which any split block passed)
   'bloque-medio': (p, b) => [['PPDA ≥ 1.2×', p.ppda >= 1.2 * b.ppda], ['line −2..−8 m', p.line_m - b.line_m <= -2 && p.line_m - b.line_m >= -8],
-    ['block (no FW) ≤ −4 m', p.block_m - b.block_m <= -4], ['DF–MF gap ≤ base + 4 m', p.gap_m <= b.gap_m + 4]],
+    ['block (no FW) ≤ −4 m', p.block_m - b.block_m <= -4], ['DF–MF bank gap ≤ 21 m & ≤ base − 4 m', p.bankGap_m <= 21 && p.bankGap_m <= b.bankGap_m - 4]],
   'bloque-bajo': (p, b) => [['line ≤ −10 m', p.line_m - b.line_m <= -10], ['PPDA ≥ 1.5×', p.ppda >= 1.5 * b.ppda],
-    ['own-third rec ≥ +10 pp', p.recOwnPct - b.recOwnPct >= 10], ['possession ≤ 47 %', p.possession <= 47], ['DF–MF gap ≤ base + 4 m', p.gap_m <= b.gap_m + 4]],
+    ['own-third rec ≥ +10 pp', p.recOwnPct - b.recOwnPct >= 10], ['possession ≤ 47 %', p.possession <= 47],
+    ['DF–MF bank gap ≤ 21 m & ≤ base − 4 m', p.bankGap_m <= 21 && p.bankGap_m <= b.bankGap_m - 4]],
   // D-U5-tactics-critic-2: CERROJO keeps its forwards up (fwHold), so its compactness is the block without them
   cerrojo: (p, b) => [['line ≤ −14 m', p.line_m - b.line_m <= -14], ['block (no FW) ≤ −8 m', p.block_m - b.block_m <= -8],
     ['shots against from > 18 m ≥ +10 pp', p.shotsAgainstFarPct - b.shotsAgainstFarPct >= 10]],
@@ -251,6 +263,55 @@ function tacFor(T, id) {
   return { rec: p.rec, duty: p.duty, formation: p.formation };
 }
 
+function setMatches(D, args, testId, vsId) {
+  const vs = tacFor(D.T, vsId), te = testId ? tacFor(D.T, testId) : vs, list = [];
+  for (let k = 0; k < args.n; k++) {
+    const [home, away] = pairFor(D.teams, k), s = k % 2;
+    const tacs = [null, null], duties = [null, null], forms = [null, null];
+    for (let t = 0; t < 2; t++) {
+      const x = t === s ? te : vs;
+      tacs[t] = x.rec;
+      forms[t] = x.formation ?? D.teams.teams.find((q) => q.code === (t === 0 ? home : away)).formation;
+      // U5c-game: the preset's duties by tag → slot indices (state.makeDuty ignores a {tag: id} object, so
+      // until U5c tactics-metrics played every preset with the slot-default duties)
+      duties[t] = TAC.dutiesFor(D.T, forms[t], x.duty);
+    }
+    list.push({ s, o: { seed: (args.seed0 ?? 1) + k, home, away, halfLength_s: args.half, offside: args.offside, difficulty: args.difficulty,
+      tactics: tacs, duties, formations: forms } });
+  }
+  return list;
+}
+
+// U5c-game: --jobs N runs the matches of a set on N worker threads (same seeds, same per-match results;
+// the sim is deterministic and every match is independent, so the aggregate is identical to the serial run)
+let _pool = null;
+function pool(jobs) {
+  if (_pool) return _pool;
+  const ws = Array.from({ length: jobs }, () => new Worker(new URL(import.meta.url), { workerData: { tacticsWorker: true } }));
+  const wait = new Map();
+  for (const w of ws) { w.unref(); w.on('message', (m) => { wait.get(m.id)(m.S); wait.delete(m.id); }); }
+  let k = 0, id = 0;
+  _pool = { close() { for (const w of ws) w.terminate(); }, run(job) { return new Promise((res) => { id++; wait.set(id, res); ws[k++ % ws.length].postMessage({ id, ...job }); }); } };
+  return _pool;
+}
+if (!isMainThread && workerData?.tacticsWorker) {
+  const cache = {};
+  parentPort.on('message', ({ id, difficulty, o }) => {
+    const D = (cache[difficulty] ??= loadAll({ difficulty }));
+    const S = measureMatch(D.T, D.teams, o);
+    parentPort.postMessage({ id, S: { 0: S[0], 1: S[1], match: S.match } });
+  });
+}
+
+export async function runSetPar(D, args, testId, vsId) {
+  if (!(args.jobs > 1)) return runSet(D, args, testId, vsId);
+  const P = pool(args.jobs), list = setMatches(D, args, testId, vsId);
+  const out = await Promise.all(list.map(({ o }) => P.run({ difficulty: args.difficulty, o })));
+  const sides = [], others = [], matches = [];
+  out.forEach((S, k) => { const s = list[k].s; sides.push(S[s]); others.push(S[1 - s]); matches.push(S.match); });
+  return { test: aggregate(sides), opp: aggregate(others), matches };
+}
+
 export function runSet(D, args, testId, vsId, extra = {}) {
   const sides = [], others = [], matches = [];
   const vs = tacFor(D.T, vsId), te = testId ? tacFor(D.T, testId) : vs;
@@ -259,10 +320,13 @@ export function runSet(D, args, testId, vsId, extra = {}) {
     const tacs = [null, null], duties = [null, null], forms = [null, null];
     for (let t = 0; t < 2; t++) {
       const x = t === s ? te : vs;
-      tacs[t] = x.rec; duties[t] = x.duty;
+      tacs[t] = x.rec;
       forms[t] = x.formation ?? D.teams.teams.find((q) => q.code === (t === 0 ? home : away)).formation;
+      // U5c-game: the preset's duties by tag → slot indices (state.makeDuty ignores a {tag: id} object, so
+      // until U5c tactics-metrics played every preset with the slot-default duties)
+      duties[t] = TAC.dutiesFor(D.T, forms[t], x.duty);
     }
-    const o = { seed: 1 + k, home, away, halfLength_s: args.half, offside: args.offside, difficulty: args.difficulty,
+    const o = { seed: (args.seed0 ?? 1) + k, home, away, halfLength_s: args.half, offside: args.offside, difficulty: args.difficulty,
       tactics: tacs, duties, formations: forms, ...extra.match?.(k, s) };
     const S = measureMatch(D.T, D.teams, o);
     sides.push(S[s]); others.push(S[1 - s]); matches.push(S.match);
@@ -272,14 +336,14 @@ export function runSet(D, args, testId, vsId, extra = {}) {
 
 function fmtRow(id, a, b) {
   const d = (k, dp = 1) => (a[k] == null || b[k] == null ? '–' : `${a[k]} (${a[k] - b[k] >= 0 ? '+' : ''}${r(a[k] - b[k], dp)})`);
-  return `| ${id} | ${d('line_m')} | ${d('length_m')} | ${d('ppda', 2)} | ${d('recHigh')} | ${d('recOwnPct')} | ${d('possession')} | ${d('passes')} | ${d('passLen_m')} | ${d('longPct')} | ${d('fwDepth_m')} | ${d('behindBall', 2)} | ${d('shots', 2)} | ${d('shotsAgainst', 2)} | ${d('offsProvoked', 2)} | ${d('fouls', 2)} | ${d('stamina90', 3)} | ${a.pointsPct} | ${r(a.goals + a.against, 2)} | ${d('gap_m')} | ${d('block_m')} |`;
+  return `| ${id} | ${d('line_m')} | ${d('length_m')} | ${d('ppda', 2)} | ${d('recHigh')} | ${d('recOwnPct')} | ${d('possession')} | ${d('passes')} | ${d('passLen_m')} | ${d('longPct')} | ${d('fwDepth_m')} | ${d('behindBall', 2)} | ${d('shots', 2)} | ${d('shotsAgainst', 2)} | ${d('offsProvoked', 2)} | ${d('fouls', 2)} | ${d('stamina90', 3)} | ${a.pointsPct} | ${r(a.goals + a.against, 2)} | ${d('gap_m')} | ${d('bankGap_m')} | ${d('block_m')} |`;
 }
-const HEAD = '| preset | line m | length m | PPDA | high rec | own-third rec % | poss % | passes | pass len m | long % | FW depth m | behind ball | shots | shots vs | offs provoked | fouls | stamina 90\' | pts % | goals/match | DF–MF gap m (mid third) | block no FW m |\n|' + '---|'.repeat(21);
+const HEAD = '| preset | line m | length m | PPDA | high rec | own-third rec % | poss % | passes | pass len m | long % | FW depth m | behind ball | shots | shots vs | offs provoked | fouls | stamina 90\' | pts % | goals/match | DF–MF gap m (mid third) | DF–MF bank gap m | block no FW m |\n|' + '---|'.repeat(22);
 
 async function presetsMode(D, args) {
   const ids = args.preset === 'all' ? D.T.tactics.presets.map((p) => p.id).filter((id) => id !== args.vs) : args.preset.split(',');
   const t0 = Date.now();
-  const base = runSet(D, args, null, args.vs);
+  const base = await runSetPar(D, args, null, args.vs);
   let hardBase = null, DH = null;
   const rows = [], json = { args, base: base.test, presets: {} };
   let allPass = true;
@@ -290,8 +354,8 @@ async function presetsMode(D, args) {
     // U5-verify (D-U5-verify-1): the AI level comes from T (makeTuning difficulty), not from the match setup,
     // so a hard run needs a hard-loaded T (before, "hard" played the normal AI level)
     const Dx = hard ? (DH ??= loadAll({ difficulty: 'hard' })) : D;
-    const bse = hard ? (hardBase ??= runSet(Dx, a2, null, args.vs)) : base;
-    const res = runSet(Dx, a2, id, args.vs);
+    const bse = hard ? (hardBase ??= await runSetPar(Dx, a2, null, args.vs)) : base;
+    const res = await runSetPar(Dx, a2, id, args.vs);
     const chk = (CHECKS[id] ?? (() => []))(res.test, bse.test);
     if (TRAP_PRESETS.has(id) && args.offside) chk.push(['offsides provoked ≥ 1.5×', res.test.offsProvoked >= 1.5 * Math.max(0.05, bse.test.offsProvoked)]);
     const gpm = res.test.goals + res.test.against;
@@ -399,7 +463,7 @@ function parseArgs(argv) {
   const a = { n: 40, preset: 'all', vs: 'equilibrado', offside: true, difficulty: 'normal', half: 150, out: 'docs/tracking/rounds/U5/tactics-metrics', write: true, quiet: false, mode: 'presets', attr: null };
   for (let i = 0; i < argv.length; i++) {
     const k = argv[i], v = argv[i + 1];
-    if (k === '--n') { a.n = +v; i++; } else if (k === '--preset') { a.preset = v; i++; } else if (k === '--vs') { a.vs = v; i++; }
+    if (k === '--n') { a.n = +v; i++; } else if (k === '--jobs') { a.jobs = +v; i++; } else if (k === '--seed0') { a.seed0 = +v; i++; } else if (k === '--preset') { a.preset = v; i++; } else if (k === '--vs') { a.vs = v; i++; }
     else if (k === '--offside') { a.offside = v !== 'off'; i++; } else if (k === '--difficulty') { a.difficulty = v; i++; }
     else if (k === '--half') { a.half = +v; i++; } else if (k === '--out') { a.out = v; i++; }
     else if (k === '--no-write') a.write = false; else if (k === '--quiet') a.quiet = true;
@@ -416,7 +480,7 @@ async function main() {
   const { md, json, pass } = await fn(D, args);
   if (args.write) {
     const suffix = args.mode === 'presets' ? '' : `-${args.mode}${args.attr ? '-' + args.attr : ''}`;
-    const base = path.join(ROOT, args.out + suffix);
+    const base = path.resolve(ROOT, args.out + suffix);
     fs.mkdirSync(path.dirname(base), { recursive: true });
     fs.writeFileSync(base + '.md', md);
     fs.writeFileSync(base + '.json', JSON.stringify(json, null, 1));
@@ -424,7 +488,8 @@ async function main() {
   }
   if (args.mode === 'presets' && !args.quiet) console.log(md);
   console.log(pass ? 'tactics-metrics: PASS' : 'tactics-metrics: FAIL');
+  _pool?.close();
   process.exitCode = pass ? 0 : 1;
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await main();
+if (isMainThread && process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await main();

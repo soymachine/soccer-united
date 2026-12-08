@@ -27,7 +27,7 @@ test('spot-check SYNTHESIS §2–§3 values', async () => {
     'camera.follow_hz': 7, 'camera.leadMax_px': 64, 'camera.clampMargin_px.top': 42, 'camera.snapHysteresis_px': 0.6,
     'render.frame.width_px': 320, 'render.frame.height_px': 256, 'render.light.sunDir.0': -0.55, 'render.shadow.shadowIndex': 7,
     'anim.animFps_hz': 12, 'anim.locomotion.cycleRun_m': 2.4 /* D-FA2 (was 4.0) */, 'anim.rig.headRadius_rp': 2.4,
-    'ai.levels.hard.aimSigma_deg': 2,   /* U1-fix-game D-U1-fix-3 (was 2.5) */ 'ai.roles.repick_s': 0.2,
+    'ai.levels.hard.aimSigma_deg': 0.8,   /* U5c-game D-U5c-game-6: finer than normal 1.0 (was 2; U1-fix-game 2.5) */ 'ai.roles.repick_s': 0.2,
   };
   for (const [p, v] of Object.entries(expect)) assert.equal(get(T, p), v, p);
   assert.equal(T.render.palette.base.length, 11);

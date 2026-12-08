@@ -1,6 +1,6 @@
 # STATUS — Soccer United (owned by orchestrator)
 
-_Last updated: 2026-12-08 — U4 (staged fouls, send-off run, tap/hold, 11v11 audit) done; awaiting owner playtest_
+_Last updated: 2026-12-08 — U5 (tactics, offside, player stats) U5/U5b/U5c done; awaiting owner playtest_
 
 ## Goal
 Browser 90s-style top-down pixel soccer, own WebGL engine (no libraries),
@@ -70,3 +70,13 @@ online multiplayer by room code on a free backend.
 - 11v11 audit: no bug (22 in state and drawn, all presets); perception from 45×34 m view. RADAR now ON by default.
 - node --test 381: 379 pass / 0 fail / 2 todo. Ref scene byte-identical. fun LARGE: 2.20 goals, 20.5 s/shot, save 0.65.
 - Open: red stoppage 12–14 s on LARGE; match-scene alloc 5.8 kB/frame (sim-side); fouls 3.95/match slightly under target. Report: docs/tracking/rounds/U4/U4.md.
+
+## U5 result (owner round 5: tactics + player stats) — 2026-12-08
+- Research docs/research/tacticas-modernas.md (ES, 33 sources); design docs/design/tactics.md (contract).
+- data/tactics.json: 24 team settings + 20 per-slot roles, 10 presets; per-team AI tuning in state, synced online.
+- Offside rule implemented (default ON), trap step-up, mistimed runs: ~1.0–1.2 offsides/match.
+- 5 new stats (endurance, positioning, vision, heading, dribbling) used by the sim; fatigue; role suitability; SQUAD + TACTIC screens (pre-match + pause).
+- CPU auto-assignment (EQ 8, CG 5, PA 4, JD 3, POS 2, BB 1, MB 1) + in-match score/minute bands.
+- fun100 auto PASS on 3 seed sets (2.06–2.34 goals, 20.4–21.6 s/shot) but partly via a curled-shot stat fix: real shot volume 10.5/match vs U4 14.2.
+- All presets 30–70 % pts vs BALANCED on seeds 1–80 (LOW BLOCK 26 % on seeds 1001+). 7/9 presets still fail ≥1 fine identity check (MID BLOCK compactness, POSSESSION share, DIRECT pass length, PA/ASF PPDA).
+- node --test 430: 427 pass / 0 fail / 3 todo. Ref scene byte-identical. Report docs/tracking/rounds/U5/U5.md.

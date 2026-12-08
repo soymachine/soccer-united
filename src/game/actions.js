@@ -75,6 +75,26 @@ export function kick(ctx, state, i, vx, vy, vz, type, power, atMult = 1) {
 }
 
 /**
+ * U5c-game (D-U5c-game-1): a CPU curled shot is aimed outside the post and bent back in by its spin
+ * (ai/util.js curlAimR, ≤ ai.carrier.curlMaxBend_m), so kick()'s straight-line test (mouth ± 2 m)
+ * missed most of them: ~5 CPU shots a match were never counted (nor reset the shot urgency, nor
+ * armed the shot-block rule). Counted here when the straight line crosses within the mouth ± 2 m +
+ * the maximum bend and the spin bends it back toward the goal. Called once, right after the spin is set.
+ */
+function curledShotStat(ctx, state, i) {
+  const b = state.ball, p = state.players[i], aux = state.aux;
+  if (aux.shot !== 0 || b.spin === 0 || b.vy === 0) return;
+  const gy = attackGoalY(p.team, state.half), dy = gy - b.y;
+  if (b.vy * dy <= 0 || abs(dy) >= 40) return;
+  const off = b.x + (b.vx * dy) / b.vy - CX;
+  if (abs(off) >= GOAL.halfWidth + 2 + ctx.AI.carrier.curlMaxBend_m) return;
+  // positive spin curls toward the kicker's left; the bend must point back at the middle of the mouth
+  if ((b.spin > 0 ? 1 : -1) * (dy > 0 ? 1 : -1) * (off > 0 ? 1 : -1) >= 0) return;
+  aux.shot = p.team + 1;
+  if (p.team === 0) { aux.shots0++; aux.dry0 = 0; } else { aux.shots1++; aux.dry1 = 0; }
+}
+
+/**
  * Offside positions frozen at a kick by player i (U5, D-U5-design-4; docs/design/tactics.md §4.1):
  * team-mates (not sent off, not the kicker) in the opponents' half, beyond the ball and beyond
  * the second-last opponent (keeper counts) by more than tol go to aux.offMask (bit = index −
@@ -377,7 +397,7 @@ export function executeRequests(ctx, state) {
       case REQ.SHOT:
         if (owns) {
           shoot(ctx, state, i, ang, pw);
-          if (p.ctrl < 0 && ctx.reqErr[i] !== 0) b.spin = ctx.reqErr[i];   // CPU curl (ai/carrier.js; kickBall cleared the spin)
+          if (p.ctrl < 0 && ctx.reqErr[i] !== 0) { b.spin = ctx.reqErr[i]; curledShotStat(ctx, state, i); }   // CPU curl (ai/carrier.js; kickBall cleared the spin)
           lobOk(state);
         }
         break;

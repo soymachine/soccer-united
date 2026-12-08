@@ -366,6 +366,31 @@ cambia nada) y la lee la función indicada.
 | fwHold | `formations.fwHold` **nueva** [**0**,1]; `fwHoldFrac` 0.5 (constante) | `formationTarget`: sin balón, la `d` de los FW ≥ `fwHoldFrac`·L − 5 | Profundidad media de los FW al defender +8 m o más |
 | corners | `setPieces.shortCorner` 0.2 → [0.05,**0.2**,0.5] | `setpiece.js` | Córners en corto ×0.25 / ×2.5 |
 
+### 3.2b Mecanismos añadidos en U5b y U5c (estado real del código)
+
+La tabla de §3.2 es el contrato de U5. Después, U5b y U5c añadieron estas
+claves y reglas (valores de `data/tuning/ai.json` y `data/tactics.json`):
+
+| Mecanismo | Claves | Dónde | Qué hace |
+|---|---|---|---|
+| Lectura tardía de una línea que sube (U5b) | `offside.readLag_s` 0.6 | `shape.holdMargin`, `carrier.decide` | Si la línea rival sube **en bloque** (`lineState` > 0: TRAP o subida tras pase atrás), el margen de espera del atacante y el filtro de receptores del pasador se reducen en velocidad de la línea × `readLag_s` × (1.3 − 0.1·colocación/visión). Una línea plana que solo deriva no se lee mal (ruido para la predicción online) |
+| Implicación en jugada (U5b) | `gameplay.offside.involve_m` 2 | `rules.offsideCheck` | Si el receptor previsto estaba en fuera de juego en el pase y está a ≤ 2 m del balón suelto y bajo cuando otro lo toca, se pita (antes el toque de un defensa anulaba la falta) |
+| TRAP con el portador de cara (U5b) | `formations.trapHeadUp_m` [0,0,6] (lineMode), `trapAfter_s` 0.3, `trapReach_m` 45, `stepUp_m` 8 | `shape.prepareShape` | La línea en TRAP también sube cuando el portador lleva 0.3 s con el balón, nadie está a 6 m, mira hacia delante y está a ≤ 45 m de la línea. Los defensas esprintan al subir y el que marca sube con la línea |
+| Salida del contraataque (U5b) | `formations.counterShift_m` [0,14,22] (eje counter) | `shape.formationTarget` | En la ventana de contra (`carrier.counter_s` tras la pérdida rival) medios y delanteros adelantan su sitio esos metros |
+| Delantero en el hombro (U5b) | `formations.fwShoulder_m` [0,6] (eje fwHold) | `formationTarget` | Sin balón, el delantero que espera se queda 6 m por detrás de la línea de fuera de juego rival (salida directa al recuperar); el tope de longitud no lo retrasa |
+| Bloque en dos líneas (U5c) | `formations.mfGapOut_m` [0,0,**14**] y `mfGapZone` [1,1,**0.67**] (eje compact), `markSlack_m` 2 | `formationTarget`, `team.js` MARK | Sin balón y con la bola a ≤ 0.67·L de la portería propia, un medio de un bloque TIGHT no se separa más de 14 m de su línea defensiva (el que marca, 16 m). Los delanteros con fwHold siguen arriba (fwShoulder). En U5b estaba apagado (0) porque quitaba la salida a los bloques bajos; desde U5c la salida es el delantero en el hombro |
+| Paciencia solo en la salida (U5c) | `utility.fwdPatientTo` 0.55 | `carrier.decide` | Un `fwdBonus` negativo (directness 0–1, POSESION) vale solo con el balón a ≤ 0.55·L de la portería propia; más arriba el pase hacia delante no se penaliza. `directness` 1 añade +2 m de pase atrás (era +4: los pases atrás largos se perdían cerca del área) |
+| Desmarque a destiempo suave (U5c) | `offside.earlyRun_pm` 1000, `earlyDepth_m` 7 | `shape.holdLimit` | En una ventana de desmarque marcada por el hash (probabilidad `earlyRun_pm`/1000·(1.2 − 0.08·colocación)), ponderada por una compuerta suave (`shape.earlyGate`: rampa de la profundidad del balón desde la portería propia entre 0.30·L y 0.40·L —0.35·L y 0.45·L para un equipo replegado: fwHold o defendShift ≥ base + 4 m—, por una rampa de la profundidad de formación del delantero entre línea − 12 m y línea − 4 m; rampas, no condiciones sí/no, que cambiaban a media ventana y hacían saltar el objetivo hasta 12 m en un tick), el límite de espera del delantero sube en triángulo 0 → 1 → 0 durante la ventana hasta 7 m más allá de la **línea de forma** rival (`LENGTH − aiw.line[rival]`, función del balón y de la táctica, no de la posición del defensa humano). Sin saltos ni esprint (U5 saltaba a la línea + 2.5 m y esprintaba: el invitado online no lo podía predecir) |
+| Tiro con rosca en las estadísticas (U5c) | — | `actions.curledShotStat` | Un tiro de la CPU con rosca se apunta fuera del palo y vuelve; ahora cuenta como tiro (y reinicia la urgencia de tiro y arma la regla de bloqueo) si la recta cruza la línea a ≤ medio arco + 2 m + `curlMaxBend_m` y el efecto lo devuelve hacia la portería. Antes ~5 tiros por partido de la CPU no contaban |
+| Sin copia de la táctica en el front (U5b) | — | `src/game/view/tactics-api.js` | El front ya no lleva una copia de `data/tactics.json`: lee siempre la del juego |
+
+Presets retocados en U5c: POSESION `rest` 4 (= 5 vigilancias: CB, CB, LB +
+IFB y REG, el 3-2-5 de §1.3; antes 3 = solo un central atrás) y sin
+`widthIn` 2; BLOQUE MEDIO `line` 1 (−4 m) y bloque MID-LOW `defendShift`
++8 (era +5); CONTRAGOLPE `compact` 1 (no es un bloque bajo, es "sentado en
+medio"; con el tope de 14 m perdía la salida); JUEGO DIRECTO sin `counter`;
+CERROJO `tempo` 3 (era 2: con 0.48 goles por partido bajaba al 27 % de los puntos).
+
 ### 3.3 Efectos de los roles (`dutyFx`, por jugador)
 
 Campos de cada fila (todos neutros a 0 o 1):
@@ -1252,6 +1277,25 @@ mismas semillas: N = 40, LARGE, `normal`, fuera de juego ON, fatiga ON.
   escena de referencia idéntica byte a byte; asignación de memoria de la
   simulación ≤ base + 0.5 kB por fotograma (la vista se reconstruye pocas
   veces); `tests/sim-cold-alloc` igual.
+
+### 10.4b Cambios de medida en U5c
+
+- `tactics-metrics` aplica por fin los **roles del preset** (`dutiesFor` del
+  preset sobre la formación): hasta U5b pasaba `{ etiqueta: rol }` a
+  `matchSetup`, que solo acepta índices, y todos los presets jugaban con los
+  roles por defecto. Con los roles reales POSESION sacaba 16–18 % de los
+  puntos (REG como vigilancia dejaba un solo central atrás).
+- **Compacidad = hueco DF–banda de medios**: media de los medios sin el más
+  cercano al balón (el que sale a presionar) menos la línea defensiva, con la
+  bola en el tercio central. Objetivo BLOQUE MEDIO y BLOQUE BAJO: ≤ 21 m y
+  ≥ 4 m menos que la base. Justificación: un bloque compacto real deja 10–15 m
+  entre líneas; el campo LARGE mide 146.6 m (×1.4 de 105 m), luego 15 m reales
+  ≈ 21 m aquí. Sustituye al "≤ base + 4 m" de U5b, que aprobaba un bloque
+  partido. El hueco medio con todos los medios se sigue publicando.
+- **Fueras de juego**: objetivo 1–3 por partido en EQUILIBRADO contra
+  EQUILIBRADO (§10.4 decía 0.8–4).
+- `--jobs N` reparte los partidos en N hilos (mismos números que en serie);
+  `--seed0` cambia el juego de semillas.
 
 ### 10.5 Tests nuevos
 

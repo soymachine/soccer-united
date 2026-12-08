@@ -74,8 +74,11 @@ function decide(ctx, state, i) {
   const offLim = state.aux.offRule ? ctx.aiw.offLine[team] + (10 - p.attr.vision) * O.visionTol_m + mis : 1e9;
   // U5 directness / counter window (after the opponent's loss)
   const lt = team === 0 ? state.aux.lossT1 : state.aux.lossT0;
-  const fwdB = U.fwdBonus + (state.tick - lt < Cr.counter_s / ctx.dt ? U.counterBonus : 0);
   const bx = b.x, by = b.y;
+  // U5c (D-U5c-game-3): a patient side (negative fwdBonus) is patient in its own build-up only; beyond
+  // fwdPatientTo·L from its own goal it plays forward like everyone else (it shot 1.5 times a match)
+  const fb = U.fwdBonus < 0 && (by - og) * sgn > U.fwdPatientTo * LENGTH ? 0 : U.fwdBonus;
+  const fwdB = fb + (state.tick - lt < Cr.counter_s / ctx.dt ? U.counterBonus : 0);
   R[0] = bx; R[1] = by; posValueR(ctx, 1 - team, half, R, 0);
   const vOppHere = R[2];
   R[0] = p.x; R[1] = p.y; nearestOppR(state, team, R, 0);

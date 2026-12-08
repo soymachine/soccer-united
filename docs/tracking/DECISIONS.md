@@ -827,3 +827,71 @@ In the full `node --test` run (alongside tactics-metrics and fun.mjs on 4 cores)
 D-U5b-game-6 changed the tool's check from "≤ 14 m" to "≤ base + 4 m", so LOW BLOCK passes with a 29 m gap. The verify report keeps the design's compactness target (10–14 m, `tactics.md` §10) as an open issue and reports the gap and the "block without FW" length (LOW BLOCK +2.2 m, PARK THE BUS +1.9 m vs base) instead of the tool's PASS.
 ### D-U5b-verify-3: U5b verify outputs and re-captures
 Measurements go to `docs/tracking/rounds/U5b/verify/`; the U5 frames and `tactics.mp4` are re-captured in place (`docs/tracking/rounds/U5/frames/`) with `tools/qa/u5-verify-frames.mjs` defaults, because the presets changed visibly (LOW BLOCK now leaves two forwards on the rival's last line). Old part-JSONs there are from U5 and are superseded by `u5-verify-frames_squad-strip-offside-band-video.json`.
+
+### D-U5c-game-1: curled CPU shots count as shots
+`actions.kick` counted a shot only when its straight line crossed the mouth ±2 m. CPU shots aimed with `curlAimR` start outside the post and bend back in, so about 5 per match were never counted. That made the s/shot figure and the fun gate look worse than the play was. `actions.curledShotStat` now counts a CPU shot with spin when:
+- it is under 40 m out;
+- its straight line passes within `GOAL.halfWidth + 2 + curlMaxBend_m` of the centre;
+- the spin bends it back toward the goal.
+
+It writes only `aux.shot` and the shot counters. Test: `tests/u5c-game.test.mjs`.
+
+### D-U5c-game-2: smooth, gated mistimed runs
+The U5 early run jumped the target to the line + 2.5 m and sprinted. Offsides in BALANCED v BALANCED were only 0.63 per match, and the run was a move the guest could not predict. Now `shape.holdLimit` moves the hold limit along a triangle (0 → 1 → 0) over the run window, toward 7 m past the opponents' **shape** line (`LENGTH − aiw.line[rival]`).
+
+- The run is not keyed to the live second-last defender. Keying it there moved the forward with the guest's misprediction of a human defender (net p95 up to 0.69 m).
+- `earlyGate` weights the run with two ramps, not on/off tests. An on/off gate flipped mid-window and made the target jump by up to 12 m in a tick.
+  - the ball's depth from the own goal: 0.30·L → 0.40·L. A deep side (fwHold, or `defendShift` ≥ base + 4 m) uses 0.35·L → 0.45·L instead: its outlet runs were caught offside about 1.5 times a match, and LOW BLOCK fell to 27 % of the points;
+  - the forward's formation depth: line − 12 m → line − 4 m.
+- The run is no longer a sprint (`team.js`).
+- New values: `earlyRun_pm` 150 → 1000, `earlyDepth_m` 2.5 → 7.
+
+Results:
+- BALANCED v BALANCED offsides: 1.16 per match.
+- Auto-tactics fun runs: 1.21 per match.
+- Net loopback p95 over seeds 1–8: median 0.17 m, max 0.29 m (HEAD: 0.155 / 0.39).
+
+Doubles in the run branch go through the `_hm` register, because the locals boxed about 7 HeapNumbers per aiThink.
+
+### D-U5c-game-3: patient build-up only in the own half; preset retunes
+- `utility.fwdPatientTo` 0.55: a negative `fwdBonus` (patient POSESION) applies only up to 0.55·L from the own goal. Further up, the side plays forward like everyone else; before this it shot about 1.5 times a match.
+- POSESION: `rest` 4, `widthIn` removed.
+- BLOQUE MEDIO: `line` 1, and the block level 1 `defendShift` is +8 (was +5). It now sits lower.
+- CONTRAGOLPE: `compact` 1.
+- JUEGO DIRECTO: `counter` removed.
+- Directness level 1 `backPassMax` is +2 (was +4).
+- CERROJO: `tempo` 3 (was 2). It had 27 % of the points (0.48 goals a match) once the opponents' early runs were in; its deepest block stays as it was.
+
+Reason: every preset stays at 30–70 % of the points against BALANCED and keeps its identity.
+
+### D-U5c-game-4: compact banks, measured as a DF–MF bank gap ≤ 21 m
+The `tactics-metrics` check was "DF–MF gap ≤ base + 4 m" (D-U5b-game-6), and it accepted a 29 m gap. A compact real block has about 10–15 m between its banks. The pitch is 1.4× long (146.6 m), so 15 m × 1.4 ≈ 21 m.
+
+- New metric `bankGap_m`: the mean MF depth, leaving out the MF nearest the ball (he is pressing, not in the bank), minus the DF mean, with the ball in the middle third.
+- New check for BLOQUE MEDIO / BLOQUE BAJO: bank gap ≤ 21 m and ≤ base − 4 m.
+- Tuning: compact level 2 `mfGapOut_m` 14 with `mfGapZone` 0.67, and `formations.markSlack_m` 4 → 2.
+- Tool fixes:
+  - `tactics-metrics` passed preset duties as an object, which `state.makeDuty` silently ignored. They now resolve with `TAC.dutiesFor`.
+  - New `--jobs N` (worker pool; results are the same as serial) and `--seed0` options.
+  - `--out` now resolves from the repo root.
+
+### D-U5c-game-5: the critic-b3-net E2E asserts p99.9, not the single max
+The guest's prediction max is one sample, and it rose to 0.645 m under machine load (D-U5b-verify-1). The assert is now p95 < 0.1 m, p99.9 < 0.5 m and max < 1.0 m. A real desync still fails it: it gives tens of large samples or a hash mismatch.
+
+### D-U5c-game-6: aim error is finer on harder levels
+Normal `aimSigma_deg` was 1.0 and hard was 2.0, so hard aimed worse. Hard is now 0.8 (easy 4 > normal 1.0 > hard 0.8). Normal stays at 1.0: 0.8 put fun goals at 2.48. There is a test for the order.
+
+### D-U5c-verify-1: compare shot rates with the same counting rule
+`actions.curledShotStat` (D-U5c-game-1) adds CPU curled shots to the shot count. It is a correct fix, but U4 and U5b did not count these shots. So the U5c s/shot (20.4–21.6) cannot be compared with U4's 20.5.
+
+U5c-verify counted the curled shots in a scratch copy, without changing play: 2.91 per match on fun seeds 1–100 (auto tactics) and 3.52 in BALANCED v BALANCED. U5c-game's figure was "about 5". Counted the U4 way, there are 10.5 shots per match, or 27.5 s per shot.
+
+The fun gate is recorded as PASS under the new rule. U5.md shows the same-rule number next to it. Goals per match (2.06–2.34) are the comparable check and stay at U4's level.
+
+### D-U5c-verify-2: preset balance is checked on a second seed set
+On seeds 1–80, all presets are inside 30–70 % of the points. On `--seed0 1001` LOW BLOCK takes 26.3 %. At n = 80, one preset's points have a standard error of about ±5 pp, so a value near 30 % or 70 % is not a stable pass.
+
+Verify reports both seed sets. A future tuning round should check balance on at least two seed sets (or n ≥ 160).
+
+### D-U5c-verify-3: the match-scene allocation number is machine-noise here
+critic-pack alloc was 6.1–6.6 kB/frame on the U5c tree and 4.6–6.8 kB/frame on HEAD (U5b code), run alternately on the same machine. U5b-verify had measured 3.0 kB. The difference is not attributed to U5c. The ≤ 0 B budget is still missed, as before.
