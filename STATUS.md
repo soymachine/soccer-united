@@ -1,6 +1,6 @@
 # STATUS — Soccer United (owned by orchestrator)
 
-_Last updated: 2026-12-08 — U3 (owner fixes + referee/cards) done; awaiting owner playtest_
+_Last updated: 2026-12-08 — U4 (staged fouls, send-off run, tap/hold, 11v11 audit) done; awaiting owner playtest_
 
 ## Goal
 Browser 90s-style top-down pixel soccer, own WebGL engine (no libraries),
