@@ -614,7 +614,10 @@ export function autoTactic(T, team, opp, o = {}) {
   for (const k of PROFILE_KEYS) zr[k] = z[k] - zm;
   // relative strength (mean of the six indexes, ours − the rival's)
   const meanIdx = (q) => PROFILE_KEYS.reduce((a, k) => a + q[k], 0) / PROFILE_KEYS.length;
-  const strength = oppProf ? meanIdx(prof) - meanIdx(oppProf) : 0;
+  // U5b (D-U5b-game-4): no rival known (or before the draw) → against the league average, so a weak
+  // side still sits deeper / counters by default instead of falling back to EQUILIBRADO
+  const strength = oppProf ? meanIdx(prof) - meanIdx(oppProf) : norms ? meanIdx(prof) - meanIdx(norms.mu) : 0;
+  const ref = oppProf || norms;
   const scores = [];
   J.presets.forEach((p, i) => {
     const A = p.auto ?? {};
@@ -624,14 +627,14 @@ export function autoTactic(T, team, opp, o = {}) {
     const g = A.gate ?? {};
     for (const [k, v] of Object.entries(g)) {
       if (k === 'hardOnly') continue;
-      if (k === 'underdog') { if (!(oppProf && strength <= -v)) return; continue; }   // D-U5-game-8
+      if (k === 'underdog') { if (!(ref && strength <= -v)) return; continue; }   // D-U5-game-8
       if (k[0] === 'z' && k.length > 1 && PROFILE_KEYS.includes(k.slice(1))) { if (!(z[k.slice(1)] >= v)) return; continue; }   // D-U5-fix-game-6: league-relative gate
       const have = k === 'avgEndurance' ? prof.avgEndurance : prof[k];
       if (!(have >= v)) return;
     }
     let s = (A.bias ?? 0) + (A.diffBias?.[diff] ?? 0);                    // D-U5-fix-game-6: per-difficulty bias
     for (const [k, w] of Object.entries(A.w ?? {})) s += w * zr[k];
-    if (A.vsStronger && oppProf) s += A.vsStronger * clampN(-strength / (AR.strengthScale ?? 0.6), -1, 1);   // D-U5-game-8
+    if (A.vsStronger && ref) s += A.vsStronger * clampN(-strength / (AR.strengthScale ?? 0.6), -1, 1);   // D-U5-game-8
     scores.push({ i, id: p.id, s: Math.round(s * 1000) / 1000 });
   });
   scores.sort((a, b) => b.s - a.s || a.i - b.i);

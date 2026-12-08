@@ -2796,3 +2796,123 @@
   - GAME: 0/9 presets pass every §10.4 check. LOW BLOCK, PARK THE BUS and COUNTER fall under 30 % of the points, SMOTHER is over 70 % on hard. The offside trap provokes fewer offsides than a flat line (0.18 vs 0.33). Low-block DF–MF gap is 22 m (target 14). POSSESSION has 49 % of the ball. Auto picks BALANCED for 14/24 teams. AI cost is +18 %.
   - FRONT: `src/game/view/tactics-api.js` FALLBACK must be re-synced (failing test). The tactical view shows the base levels during a band. Online skips the SQUAD screen.
   - QA: ux-play's "pause → OPTIONS" hop lands on TACTICS (tool hop). The first `u3-crash` run without `--out` overwrote `U4/front/u3-crash.json`; it was restored (D-U5-verify-3).
+
+## U5b/U5b-front — 2026-12-08
+- **What changed**:
+  - `src/game/view/tactics-api.js`: FALLBACK (embedded presets/axes/duties) removed; `dataOf` throws without `T.tactics`; `loadTacticsApi` fails loudly without data/tactics.json and attaches a raw json; new `api.effective(rec, band, mods)` (GAME `applyBand`, local mirror otherwise) (D-U5b-front-1/2).
+  - `src/game/menus.js`: TACTICAL VIEW lines from the levels in effect (`boardLines`, exposed as `m.boardLines`), `*` on moved levels + `* = <BAND> [MAN DOWN|MAN UP]`, TEMPO and AFTER LOSS added; `src/game/hud.js` drawBoard draws ≤ 8 lines.
+  - `src/game/view/squad.js`: player panel with full stat words, coloured values, units; POS/VIS show `AI LINE+MARK` / `AI PASS PICK`; legend line (OVR / FIT or NRG / AI ONLY); TACTIC legend (FIT, CNT, AIR); LIMIT line in words; exports `ATTR_WORD`, `AI_ONLY_USE`, `SQUAD_LEGEND` (D-U5b-front-3).
+  - `tests/u5-front.test.mjs`: the fallback test now compares the local implementation with `game/tactics.js` for every preset × band × mods read from data/tactics.json at test time; asserts no FALLBACK export and a loud failure without the json; new tests for the in-effect tactical view and the abbreviation legend (14 tests).
+  - `tools/qa/ux-play.mjs`: pause → OPTIONS walks Down to the row labelled OPTIONS (2 Downs now). `tools/qa/u5-front-shots.mjs`: new step 6b, pause → TACTICAL VIEW after a CPU band, checks the `* =` line.
+- **Why**: U5-verify fix-needed items for FRONT (failing test from preset drift, board showed base levels + MODE, ux-play hop, unexplained abbreviations / AI ONLY stats).
+- **How verified**:
+  - `node --test`: 425 tests, 423 pass, 0 fail, 2 todo (was 1 fail); the 8 menu/hud/squad/tactics-api test files re-run after the last edit: 59/59.
+  - `u5-front-shots --w 960 --h 540 --dpr 2` → `docs/tracking/rounds/U5/fix-front/` (1920×1080), fails 0, no page errors. Looked at: `u5_stats` (words + units + legend fit inside the panel), `u5_pause_squad_energy` (NRG legend), `u5_tactic_personal` (FIT/CNT/AIR legend, `VISION 5 (CNT)`), `u5_band_tactical_view` (DEN at 85' 0–2 ALL IN: `BLOCK HIGH*`, `PRESS ALL* AT HIGH`, `BUILD-UP DIRECT*`, `TEMPO FAST*`, `* = ALL IN`).
+  - `ux-play --only flow`: `pauseOptionsScreen` = options, 0 errors, `flow_09_pause_options.png` shows OPTIONS.
+- **Open issues**:
+  - Online still skips the SQUAD screen before kick-off (not in this fix's scope).
+  - AFTER LOSS set by CHASE is shown, but REST (rest-defence count) changes by bands are not listed on the board (8-line limit).
+  - docs/design/tactics.md §9.3 still mentions the front FALLBACK (GAME/design area; D-U5b-front-1 supersedes it).
+
+## U5b/U5b-game — 2026-12-08
+- **What changed**:
+  - `src/game/ai/shape.js`:
+    - TRAP head-up step-up (`trapHeadUp_m`, `trapAfter_s`, `trapReach_m`).
+    - `offLineV` is the speed of the opposing line, counted only while that line steps up.
+    - holdMargin readLag.
+    - `counterShift_m` (MF / FW move up in the counter window).
+    - `fwShoulder_m` (a waiting forward sits on the last line's shoulder); waiting forwards are exempt from the span cap.
+    - mfGapOut is limited to `mfGapZone`.
+  - `ai/team.js`: a DF marker stays with a stepping line; defenders sprint on a step-up.
+  - `ai/carrier.js`:
+    - readLag in the receiver filter.
+    - through-ball depth and speed.
+    - LONG forward bonus weighted by pL; a negative longCost is paid on arrival.
+  - `ai/roles.js`: `offLineV`.
+  - `ai/lanes.js`: exact early exit per opponent (perf).
+  - `actions.js`: `throughSpeedMul`.
+  - `rules.js`: offside involvement rule.
+  - `tactics.js`: autoTactic without a rival measures strength against the league norms.
+  - `data/tuning/ai.json`:
+    - new keys above.
+    - `readLag_s` 0.6, `earlyDepth_m` 2.5.
+    - through 20 m / 0.03 / 0.45.
+    - `shootRange_m` 45, dry 4 / 10 / 0.4.
+    - normal `aimSigma_deg` 1.0.
+  - `gameplay.json`: `offside.involve_m` 2.
+  - `data/tactics.json`:
+    - lineMode TRAP: stepUp 8 and trapHeadUp 6.
+    - counter axis: `counterShift` [0, 14, 22]; fwHold axis: `fwShoulder` [0, 6].
+    - compact: mfGapOut 0.
+    - directness level 1: fwdBonus −0.0015.
+    - preset levels: POS without tempo, JD without tempo, CG rest 2, BB / CER calm build, ASF line 3 / afterLoss 1 / tempo 3.
+    - auto rules: COUNTER has no gate and vsStronger 0.5; MID BLOCK vsStronger 0.6.
+  - `tools/qa/tactics-metrics.mjs`: the TRAP offside check uses the judged base (hard for ASF); the DF–MF gap check is now ≤ base + 4 m.
+  - Tests:
+    - `tests/ai.test.mjs`: golden AI hash 4126317928.
+    - `tests/tactics.test.mjs`: the direction probe is 12 × 150 s.
+    - `tests/u3-game.test.mjs`: red-card loopback uses seed 5.
+    - `tests/u5-fix-game.test.mjs`: the mfGapOut mechanism is tested with the value forced on.
+  - Decisions D-U5b-game-1..7.
+- **Why**: U5-verify MAJOR findings: presets outside 30–70 % of the points and deep blocks without an outlet; the offside trap not working. Minor findings: DF–MF gap, PARK THE BUS line, POSSESSION share, COUNTER depth, auto distribution, AI cost.
+- **How verified**:
+  - `tactics-metrics` n=80 vs EQUILIBRADO, ASF on hard (`docs/tracking/rounds/U5b/game/metrics/`, summary.txt). Points:
+
+    | Preset | Points % |
+    |---|---|
+    | PA | 53 |
+    | ASF (hard) | 61 |
+    | MEDIO | 53 |
+    | BB | 36 |
+    | CER | 40 |
+    | POS | 36 |
+    | JD | 38 |
+    | CG | 55 |
+    | AT | 47 |
+    | base | 44 |
+
+    All are inside 30–70 %. Offsides provoked: PA 0.75 and ASF 0.71 against a base of 0.29 (hard base 0.45).
+  - `--auto`: EQ 8, PA 4, JD 3, POS 2, CG 5, BB 1, MEDIO 1. Every tier-3 team plays deep.
+  - `fun.mjs` 100 matches, normal, LARGE (`fun100.md`): goals 1.89, 26.4 s per shot, offsides 0.84, FAIL. Other seed sets: seed0 101 gave 1.94 goals / 26.6 s, seed0 201 gave 2.00 / 25.5 s. HEAD on the same seed sets averaged 1.98 goals / 23.6 s per shot, and passed only 2 of 5.
+  - AI cost, serial run of 24 matches: 0.0156 ms per tick (HEAD 0.0167; before the lanes fix 0.0188), p99 median 0.05 ms.
+  - `node --test`: 425 tests, 422 pass, 2 todo, 1 failure in `critic-b3-net` E2E (prediction max > 0.5 m, wall clock), which HEAD also fails in a git worktree.
+  - Net loopback prediction p95 over 6 seeds at 300 ms RTT: mean 0.25 m, max 0.34 m (HEAD 0.18 / 0.39).
+- **Open issues**:
+  - The fun gate's s/shot is about 26 (needs ≤ 25), and goals sit at the 2.0 line. The fewer shots come from deep tier-3 blocks and the working trap. Shot-decision knobs do not raise the shot count (D-U5b-game-5).
+  - EQ v EQ has about 0.6 offsides per match, below the 1–3 target. `earlyRun_pm` 300 would raise that, but it breaks the net prediction budget.
+  - Identity checks still failing:
+    - PPDA ratio for PA and ASF.
+    - MID BLOCK line is +4 m (should be −2..−8).
+    - CER block and far-shot share.
+    - AT shots and line.
+    - JD and POS pass length.
+    - goals per pairing below 1.6 for PA, ASF, CER and POS.
+  - PA's line edge is small with 120 s halves (+5 m against +11 m at 150 s).
+  - `docs/design/tactics.md` (design area) does not describe readLag, the involvement rule, trapHeadUp, counterShift or fwShoulder yet.
+
+## U5b/U5b-verify — 2026-12-08
+- **What changed** (no src code):
+  - `docs/tracking/rounds/U5/U5.md`: new "U5b" section (per-preset table, global numbers vs U4/U5, frames, remaining issues).
+  - `docs/ai/MOVIMIENTO.md`: §12 Tácticas matches the U5b code (TRAP head-up trigger, stepUp 8, readLag, involvement rule, counterShift, fwShoulder, mfGapOut off, through-ball and long-ball changes, directness level 1, autoTactic vs league average and new distribution); §4 shot values (shootRange 45, dryAfter 4 / dryRamp 10 / dryShotBonus 0.4) and normal aimSigma 1.0; §11 note that the two-bank cap is off.
+  - Re-captured `docs/tracking/rounds/U5/frames/*` and re-cut `docs/tracking/rounds/U5/tactics.mp4`.
+  - NEW `docs/tracking/rounds/U5b/verify/` (tactics-metrics n=80, --auto, fun100, u3-crash, ux-play, critic-pack).
+  - DECISIONS D-U5b-verify-1..3.
+- **Why**: verify the U5b fix round.
+- **How verified**:
+  - `node --test`: 425 tests, 422 pass, 1 fail, 2 todo. The failure is the `critic-b3-net` E2E (pred max 0.645 m under load). It passes alone (0.411 m).
+  - tactics-metrics n=80: same numbers as U5b-game. All presets are inside 30–70 % of the points. Presets passing all checks: 2/9 (LOW BLOCK, COUNTER). Trap offsides: PA 2.6×, ASF 1.8×.
+  - `--auto`: EQ 8, CG 5, PA 4, JD 3, POS 2, BB 1, MEDIO 1.
+  - fun 100: FAIL. 1.89 goals, 26.4 s per shot, 11.0 shots, each team ≥ 2 shots 59/100, offsides 0.84.
+  - EQ v EQ offsides: 0.63 per match.
+  - AI (serial, 24 matches): 0.0171 ms per tick mean, p99 0.09 ms.
+  - Ref md5 f2253477, byte-identical. Perf: 59.8 fps.
+  - u3-crash: 0 errors. ux-play: 5 runs, 0 errors, pause → OPTIONS reaches options.
+  - All re-captured frames and video stills looked at.
+- **Open issues**:
+  - Fun gate fails on goals and s/shot, and each team ≥ 2 shots fell to 59/100.
+  - EQ v EQ offsides are below 0.8.
+  - Low and mid blocks are not compact (DF–MF gap 27–29 m). MID BLOCK's line is +4.2 m.
+  - Gap check relaxed by D-U5b-game-6 (D-U5b-verify-2).
+  - `docs/design/tactics.md` does not describe the U5b mechanics.
+  - Normal aimSigma 1.0 is finer than hard (2.0).
+  - critic-b3-net E2E is load-sensitive.

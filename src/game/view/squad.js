@@ -48,6 +48,16 @@ const HELP = {
 /** Profile index labels (§5.4). */
 const IDX_LAB = { line: 'LINE', press: 'PRESS', poss: 'POSS', low: 'LOW', counter: 'CNT', aerial: 'AIR' };
 const IDX_NAME = { line: 'HIGH LINE', press: 'PRESS', poss: 'POSSESSION', low: 'LOW BLOCK', counter: 'COUNTER', aerial: 'AERIAL' };
+/**
+ * U5b (D-U5b-front-3): the full word of every grid abbreviation (SPD SHT PAS TCK GK END POS VIS
+ * HEA DRI), written in the selected player's panel, and what the two AI ONLY stats steer (the
+ * sim reads them only when the computer moves the player: ai/shape.js, ai/roles.js, ai/carrier.js).
+ */
+export const ATTR_WORD = { speed: 'SPEED', shooting: 'SHOOTING', passing: 'PASSING', tackling: 'TACKLING', keeping: 'KEEPING',
+  endurance: 'ENDURANCE', positioning: 'POSITION', vision: 'VISION', heading: 'HEADING', dribbling: 'DRIBBLING' };
+export const AI_ONLY_USE = { positioning: 'AI LINE+MARK', vision: 'AI PASS PICK' };
+/** Legend under the SQUAD panel (≤ 52 chars): the column titles that are not stats. */
+export const SQUAD_LEGEND = { pick: 'OVR=BEST ROLE  FIT=IN HIS ROLE  POS/VIS=AI ONLY', pause: 'OVR=BEST ROLE  NRG=ENERGY LEFT  POS/VIS=AI ONLY' };
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
@@ -257,9 +267,6 @@ export function createSquad({ T, api, env = {} }) {
     for (const i of api.dutiesForRole(grp)) best = Math.max(best, api.roleSuitability(p, i) | 0);
     return Math.min(99, best);
   }
-  function bar10(L, x, y, v, ink) {
-    for (let k = 0; k < 10; k++) fillRect(L, x + 3 * k, y, x + 3 * k + 1, y + 5, k < v ? ink : BLACK);
-  }
   function drawSquad(L) {
     const u = U()[o.side] ?? W, pause = o.mode === 'pause';
     // header: one row of 3-letter titles, each underlined on its own (columns 19 px, 2-px gaps)
@@ -312,15 +319,19 @@ export function createSquad({ T, api, env = {} }) {
       const grpRole = p.pos === 'GK' ? 'GK' : p.pos;
       const best = api.dutiesForRole(grpRole).map((i) => [api.duty(i).id, api.roleSuitability(p, i)]).sort((a, b) => b[1] - a[1]).slice(0, 2);
       drawTextR(L, `BEST ${best.map(([id, s]) => `${id} ${s}`).join(' ')}`, 313, y0, G);
+      // U5b (D-U5b-front-3): full stat words (the grid's abbreviations spelled out), the value
+      // coloured by level, then its game units; POS / VIS (grey) say what the AI uses them for
       ATTRS.forEach((a, i) => {
-        const col = i < 5 ? 0 : 1, rr = i % 5, x = 6 + col * 158, y = y0 + 10 + 8 * rr, v = attrOf(p, a);
-        drawText(L, ATTR_SHORT[i], x, y, AI_ONLY.has(a) ? G : W);
-        bar10(L, x + 20, y + 1, v, inkOf(v, u));
-        drawTextR(L, String(v), x + 61, y, W);
-        const un = api.attrUnits(a, v) || (AI_ONLY.has(a) ? 'AI ONLY' : '');
-        if (un) drawText(L, un.slice(0, col ? 13 : 14), x + 69, y, G);
+        const col = i < 5 ? 0 : 1, rr = i % 5, x = 6 + col * 157, y = y0 + 10 + 8 * rr, v = attrOf(p, a), ai = AI_ONLY.has(a);
+        drawText(L, ATTR_WORD[a] || ATTR_SHORT[i], x, y, ai ? G : W);
+        drawTextR(L, String(v), x + 71, y, inkOf(v, u));
+        let un = ai ? AI_ONLY_USE[a] || 'AI ONLY' : api.attrUnits(a, v) || '';
+        if (un.length > 12) un = un.replace(/ (DEG|M\/S|M)$/, '$1');
+        if (un) drawText(L, un.slice(0, 12), x + 79, y, G);
       });
     }
+    // legend for the non-stat column titles (the stat words are in the panel above)
+    if (!(sq.t - sq.msgT < 120 && sq.msg)) drawText(L, pause ? SQUAD_LEGEND.pause : SQUAD_LEGEND.pick, 6, 237, G);
     const k = keyset(), touch = env.lastDevice?.() === 'touch';
     const foot = touch ? (pause ? 'TAP TACTIC: CHANGE IT' : sq.pick >= 0 ? 'TAP ANOTHER PLAYER: SWAP' : 'TAP 2 PLAYERS: SWAP  ROLE: NEXT') : pause ? `${k.tab}:TACTIC  ${k.back}:BACK  STATS + ENERGY` : sq.pick >= 0 ? `${k.ok}:SWAP WITH THIS  ${k.back}:CANCEL`
       : `${k.ok}:SWAP  ◀▶:ROLE  ${k.auto}:AUTO  ${k.tab}:TAB  ${k.play}:PLAY`;
@@ -382,7 +393,7 @@ export function createSquad({ T, api, env = {} }) {
     if (lim) {
       drawText(L, `LIMIT #${lim.num} ${String(lim.short).toUpperCase().slice(0, 8)}`, fx, 126, G);
       const ai = ATTRS.indexOf(lim.attr);
-      drawText(L, `${ATTR_SHORT[ai] ?? lim.attr} ${lim.v} (${IDX_NAME[lim.index] || ''})`.slice(0, 18), fx, 135, G);
+      drawText(L, `${ATTR_WORD[lim.attr] ?? ATTR_SHORT[ai] ?? lim.attr} ${lim.v} (${IDX_LAB[lim.index] || ''})`.slice(0, 18), fx, 135, G);
     }
     if (prof) {
       const ks = Object.keys(IDX_LAB);
@@ -403,6 +414,8 @@ export function createSquad({ T, api, env = {} }) {
     drawText(L, h[1], 6, 211, W);
     const need = needLine();
     if (need) drawText(L, need, 6, 222, U()[o.side] ?? W);
+    // U5b (D-U5b-front-3): what FIT and the index labels mean
+    if (!(sq.t - sq.msgT < 120 && sq.msg)) drawText(L, 'FIT: HOW THE XI SUITS IT  CNT COUNTER  AIR AERIAL', 6, 233, G);
     const k = keyset();
     const touch = env.lastDevice?.() === 'touch';
     footer(L, touch ? 'TAP ◀ ▶ TO CHANGE  TAP SQUAD: PLAYERS' : `▲▼:ROW  ◀▶:CHANGE  ${k.tab}:TAB  ${k.play}:${o.mode === 'pause' ? 'APPLY' : 'PLAY'}  ${k.back}:BACK`, o.mode === 'pause' ? 'APPLY' : 'PLAY', false);

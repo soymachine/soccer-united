@@ -73,6 +73,10 @@ export function laneMarginR(ctx, state, team, R, o, rcv = -1) {
         if (mr > mm) mm = mr;
       }
       if (mm < m) m = mm;
+      // U5b perf (D-U5b-game-7): the foot point is the nearest point of the path, so no later
+      // sample of this opponent can beat react + (foot distance)/spd − full flight time; once that
+      // bound is ≥ m his downstream samples cannot lower m (1e-9 s guard ≫ rounding): same result
+      if (s === 0 && to - len / vAvg - 1e-9 >= m) break;
     }
   }
   return m > 1000 ? 1000000 : (m * 1000) | 0;

@@ -46,6 +46,7 @@ export function initAI(ctx) {
     dfAvg: new Float64Array(2),     // mean home depth of the team's defenders (formation)
     lineState: new Int8Array(2),    // U5: −1 drop, 0 hold, +1 step up (trap)
     offLine: new Float64Array(2),   // U5: offside line team t attacks (depth from t's own goal)
+    offLineV: new Float64Array(2),  // U5b: speed at which that line steps toward team t (m/s, ≥ 0)
     shadowRcv: new Int16Array(2),   // U5: opponent whose pass line the presser shadows (−1 none)
     engage: new Float64Array(2),    // U5: engage depth this tick (m from own goal)
     early: new Int8Array(22),       // U5: 1 = this support run is mistimed (shape.supportTarget; sprinted)

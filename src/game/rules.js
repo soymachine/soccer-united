@@ -344,7 +344,17 @@ function goalScored(ctx, state, team) {
  * tick has his save / deflection (then he becomes neutral: aux.offBy). True = whistled.
  */
 export function offsideCheck(ctx, state) {
-  const b = state.ball, aux = state.aux, lt = ctx.offHit >= 0 ? ctx.offHit : b.lastTouch;   // offHit: a masked mate's own kick (header)
+  const b = state.ball, aux = state.aux;
+  let lt = ctx.offHit >= 0 ? ctx.offHit : b.lastTouch;   // offHit: a masked mate's own kick (header)
+  // U5b (D-U5b-game-2): the intended receiver of the pass, frozen offside, who gets within
+  // offside.involve_m of the loose ball is involved in play (attempting to play a ball close to
+  // him) — whistled even if a defender or the keeper then gets there first
+  const pt = aux.passTo, inv = ctx.T.gameplay.offside?.involve_m ?? 0;
+  if (inv > 0 && pt >= 0 && b.owner < 0 && b.z < 2.5 && lt !== pt && state.players[pt].team === aux.offTeam &&
+      ((aux.offMask >> (pt - aux.offTeam * 11)) & 1)) {
+    const r = state.players[pt], dx = r.x - b.x, dy = r.y - b.y;
+    if (dx * dx + dy * dy < inv * inv) lt = pt;
+  }
   if (lt < 0 || lt === aux.offBy) return false;
   const q = state.players[lt], t = aux.offTeam;
   if (q.team === t) {

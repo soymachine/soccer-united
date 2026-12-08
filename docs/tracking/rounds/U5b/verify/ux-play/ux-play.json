@@ -1,0 +1,755 @@
+{
+ "when": "2026-12-08T19:25:29.032Z",
+ "runs": {
+  "flow": {
+   "hops": [
+    {
+     "label": "title→play menu",
+     "key": "Enter",
+     "ok": true,
+     "ms": 83,
+     "flow": "menu:play"
+    },
+    {
+     "label": "play→options",
+     "key": "Enter",
+     "ok": true,
+     "ms": 53,
+     "flow": "menu:options"
+    },
+    {
+     "label": "options→back (Esc)",
+     "key": "Escape",
+     "ok": true,
+     "ms": 54,
+     "flow": "menu:play"
+    },
+    {
+     "label": "play→teams (VS CPU)",
+     "key": "Enter",
+     "ok": true,
+     "ms": 66,
+     "flow": "menu:teams"
+    },
+    {
+     "label": "teams lock P1 → CPU pick → confirm → match:play",
+     "ok": true,
+     "ms": 1301
+    },
+    {
+     "label": "Esc → pause",
+     "ok": true,
+     "ms": 50
+    },
+    {
+     "label": "pause→options",
+     "key": "Enter",
+     "ok": true,
+     "ms": 53,
+     "flow": "match:pause"
+    },
+    {
+     "label": "half time → continue (Enter)",
+     "key": "Enter",
+     "ok": true,
+     "ms": 52,
+     "flow": "match:play"
+    },
+    {
+     "label": "full time → MAIN MENU",
+     "key": "Enter",
+     "ok": true,
+     "ms": 68,
+     "flow": "menu:title"
+    },
+    {
+     "label": "title → play again",
+     "key": "Enter",
+     "ok": true,
+     "ms": 54,
+     "flow": "menu:play"
+    }
+   ],
+   "errors": [],
+   "notes": [],
+   "bootMs": 796,
+   "audioBeforeGesture": "locked",
+   "titleFlow": "menu:title",
+   "audioAfterGesture": "running",
+   "difficultyAfterRight": "hard",
+   "selAfterOptionsBack": 0,
+   "teamPick": [
+    "FRA:away",
+    "ARG:home"
+   ],
+   "matchCfg": {
+    "home": "FRA",
+    "away": "ITA",
+    "kits": [
+     "away",
+     "home"
+    ],
+    "half": 150
+   },
+   "kickoff": {
+    "phase": "play",
+    "ms": 3779.599999997765,
+    "tick": 242,
+    "ctrl": 9,
+    "wallMs": 4016,
+    "note": "ticks in kickoff phase before play (human must tap to kick off, or auto-take)"
+   },
+   "play1": {
+    "shots": 0,
+    "passes": 12,
+    "frames": 2407,
+    "liveFrames": 2407,
+    "frameMs": {
+     "p50": 16.7,
+     "p95": 17.1,
+     "max": 33.4,
+     "over33": 0,
+     "over50": 0
+    },
+    "camera": {
+     "moveFrames": 1878,
+     "reversals": 40,
+     "reversalPer100Moves": 2.1,
+     "jumpsOver6px": 0,
+     "ballFromCentre": {
+      "p50": 20.07,
+      "p95": 99.84,
+      "max": 130
+     },
+     "fastBallFromCentre": {
+      "n": 859,
+      "p95": 84.92,
+      "max": 128
+     },
+     "ballOffscreenFrames": 0,
+     "ballOffscreenMaxPx": 0,
+     "ballNearEdgeFrames": 0
+    },
+    "latency": {
+     "n": 9,
+     "releaseToKickTicks": {
+      "p50": 0,
+      "max": 0
+     },
+     "pressToKickTicks": {
+      "p50": 3,
+      "max": 3
+     },
+     "keyupToFrameMs": {
+      "p50": 8.4,
+      "p95": 10.7
+     },
+     "kickToFrameMs": {
+      "p50": 0.5
+     }
+    },
+    "humanKicks": 10,
+    "allKicks": 24
+   },
+   "goalByPlay": false,
+   "play2": {
+    "shots": 2,
+    "passes": 0,
+    "frames": 496,
+    "liveFrames": 496,
+    "frameMs": {
+     "p50": 16.7,
+     "p95": 17,
+     "max": 117.8,
+     "over33": 1,
+     "over50": 1
+    },
+    "camera": {
+     "moveFrames": 210,
+     "reversals": 1,
+     "reversalPer100Moves": 0.5,
+     "jumpsOver6px": 55,
+     "ballFromCentre": {
+      "p50": 149.26,
+      "p95": 378.69,
+      "max": 845
+     },
+     "fastBallFromCentre": {
+      "n": 85,
+      "p95": 59.5,
+      "max": 60
+     },
+     "ballOffscreenFrames": 37,
+     "ballOffscreenMaxPx": 716,
+     "ballNearEdgeFrames": 2
+    },
+    "latency": {
+     "n": 1,
+     "releaseToKickTicks": {
+      "p50": 0,
+      "max": 0
+     },
+     "pressToKickTicks": {
+      "p50": 18,
+      "max": 18
+     },
+     "keyupToFrameMs": {
+      "p50": 7,
+      "p95": 7
+     },
+     "kickToFrameMs": {
+      "p50": 0.5
+     }
+    },
+    "humanKicks": 1,
+    "allKicks": 2
+   },
+   "goal": false,
+   "tapLatency": [
+    {
+     "human": false,
+     "downToKick": 67,
+     "upToKick": 64,
+     "upToFrameMs": 1073.9,
+     "downToFrameMs": 1124.9
+    },
+    {
+     "human": true,
+     "downToKick": 4,
+     "upToKick": 0,
+     "upToFrameMs": 10.5,
+     "downToFrameMs": 68.4
+    },
+    {
+     "human": true,
+     "downToKick": 3,
+     "upToKick": 0,
+     "upToFrameMs": 3.4,
+     "downToFrameMs": 54.4
+    },
+    {
+     "human": true,
+     "downToKick": 4,
+     "upToKick": 0,
+     "upToFrameMs": 10.8,
+     "downToFrameMs": 68.2
+    },
+    {
+     "human": true,
+     "downToKick": 3,
+     "upToKick": 0,
+     "upToFrameMs": 2.7,
+     "downToFrameMs": 53.8
+    },
+    {
+     "human": true,
+     "downToKick": 4,
+     "upToKick": 0,
+     "upToFrameMs": 9.4,
+     "downToFrameMs": 68.8
+    },
+    {
+     "human": true,
+     "downToKick": 4,
+     "upToKick": 0,
+     "upToFrameMs": 10,
+     "downToFrameMs": 68.8
+    },
+    {
+     "human": true,
+     "downToKick": 4,
+     "upToKick": 0,
+     "upToFrameMs": 8.2,
+     "downToFrameMs": 68.4
+    }
+   ],
+   "noBallPress": [
+    {
+     "what": "slide",
+     "ticks": 12
+    },
+    {
+     "what": "idle",
+     "ticks": 14
+    },
+    {
+     "what": "slide",
+     "ticks": 12
+    },
+    {
+     "what": "nothing in 600 ms"
+    },
+    {
+     "what": "slide",
+     "ticks": 12
+    }
+   ],
+   "pauseFrozen": true,
+   "pauseOptionsScreen": "options",
+   "afterOptionsEsc": {
+    "flow": "match:pause",
+    "screen": "pause"
+   },
+   "afterSecondEsc": {
+    "flow": "match:play",
+    "screen": "pause"
+   },
+   "resumedFlow": "match:play",
+   "halfTime": {
+    "flow": "match:half",
+    "ms": 3028
+   },
+   "secondHalf": {
+    "half": 1,
+    "phase": "halftime",
+    "clock": 65.6
+   },
+   "play3": {
+    "frames": 730,
+    "liveFrames": 730,
+    "frameMs": {
+     "p50": 16.7,
+     "p95": 17,
+     "max": 55.6,
+     "over33": 1,
+     "over50": 1
+    },
+    "camera": {
+     "moveFrames": 585,
+     "reversals": 11,
+     "reversalPer100Moves": 1.9,
+     "jumpsOver6px": 29,
+     "ballFromCentre": {
+      "p50": 21.1,
+      "p95": 105.42,
+      "max": 387
+     },
+     "fastBallFromCentre": {
+      "n": 290,
+      "p95": 30.12,
+      "max": 94
+     },
+     "ballOffscreenFrames": 22,
+     "ballOffscreenMaxPx": 176,
+     "ballNearEdgeFrames": 1
+    },
+    "latency": {
+     "n": 6,
+     "releaseToKickTicks": {
+      "p50": 0,
+      "max": 0
+     },
+     "pressToKickTicks": {
+      "p50": 3,
+      "max": 3
+     },
+     "keyupToFrameMs": {
+      "p50": 7.9,
+      "p95": 9.1
+     },
+     "kickToFrameMs": {
+      "p50": 0.5
+     }
+    },
+    "humanKicks": 6,
+    "allKicks": 10
+   },
+   "fullTime": {
+    "flow": "match:full",
+    "ms": 2000,
+    "score": [
+     0,
+     0
+    ]
+   },
+   "fullSel0": 0,
+   "fullAfterEsc": "match:full",
+   "fullSelAfter2Down": 2,
+   "video": "docs/tracking/rounds/U5b/verify/ux-play/video/flow.webm"
+  },
+  "twoP": {
+   "errors": [],
+   "selOn2P": {
+    "label": "LOCAL 2 PLAYERS",
+    "disabled": false,
+    "hint": "P2: WASD+F"
+   },
+   "teams": true,
+   "teamSelect": {
+    "before": [
+     "BRA",
+     "ARG"
+    ],
+    "afterD": [
+     "BRA",
+     "GER"
+    ],
+    "afterRight": [
+     "ARG",
+     "GER"
+    ],
+    "p2MovedRightPanelOnly": true,
+    "p1MovedLeftOnly": true
+   },
+   "matchStarted": true,
+   "ctrl": {
+    "ctrlOf": [
+     9,
+     20
+    ],
+    "teams": [
+     0,
+     1
+    ]
+   },
+   "play": {
+    "p1": {
+     "shots": 0,
+     "passes": 5
+    },
+    "p2": {
+     "shots": 0,
+     "passes": 6
+    },
+    "frames": 903,
+    "liveFrames": 903,
+    "frameMs": {
+     "p50": 16.7,
+     "p95": 17.1,
+     "max": 24.2,
+     "over33": 0,
+     "over50": 0
+    },
+    "camera": {
+     "moveFrames": 727,
+     "reversals": 13,
+     "reversalPer100Moves": 1.8,
+     "jumpsOver6px": 0,
+     "ballFromCentre": {
+      "p50": 18.39,
+      "p95": 30.89,
+      "max": 35
+     },
+     "fastBallFromCentre": {
+      "n": 298,
+      "p95": 31.87,
+      "max": 35
+     },
+     "ballOffscreenFrames": 0,
+     "ballOffscreenMaxPx": 0,
+     "ballNearEdgeFrames": 0
+    },
+    "latency": {
+     "n": 9,
+     "releaseToKickTicks": {
+      "p50": 0,
+      "max": 0
+     },
+     "pressToKickTicks": {
+      "p50": 3,
+      "max": 3
+     },
+     "keyupToFrameMs": {
+      "p50": 7.8,
+      "p95": 10.8
+     },
+     "kickToFrameMs": {
+      "p50": 0.7
+     }
+    },
+    "humanKicks": 10,
+    "allKicks": 10,
+    "p2Kicks": 10
+   },
+   "p2Offscreen": {
+    "frames": 361,
+    "p1Off": 0,
+    "p2Off": 0
+   },
+   "pauseByP": true,
+   "flowAfterP": "match:play",
+   "video": "docs/tracking/rounds/U5b/verify/ux-play/video/twoP.webm"
+  },
+  "touch": {
+   "errors": [],
+   "landscape": {
+    "layout": {
+     "scale": 4,
+     "x": 0,
+     "y": -1,
+     "w": 2532,
+     "h": 1172,
+     "cw": 2532,
+     "ch": 1170,
+     "fw": 633,
+     "fh": 293
+    },
+    "frameCss": {
+     "x": 0,
+     "y": -0.3333333333333333,
+     "w": 844,
+     "h": 390.6666666666667,
+     "fw": 633,
+     "fh": 293
+    },
+    "titleTap": true,
+    "audioAfterTap": "running",
+    "touchOnly": true,
+    "local2": {
+     "label": "LOCAL 2 PLAYERS",
+     "disabled": true,
+     "hint": "NEEDS 2 PADS OR KEYBOARD"
+    },
+    "vsCpuTwoTaps": true,
+    "vsCpuTapsNeeded": 2,
+    "matchFromTaps": true,
+    "touchLayout": {
+     "active": true,
+     "layout": {
+      "mode": "overlay",
+      "stickZone": {
+       "x": 0,
+       "y": 214.50000000000003,
+       "w": 337.6,
+       "h": 175.49999999999997
+      },
+      "btnZone": {
+       "x": 506.4,
+       "y": 214.50000000000003,
+       "w": 337.6,
+       "h": 175.49999999999997
+      },
+      "fire": {
+       "cx": 780,
+       "cy": 306,
+       "r": 38
+      },
+      "b": {
+       "cx": 696,
+       "cy": 250,
+       "r": 28
+      },
+      "pause": {
+       "x": 808,
+       "y": 44,
+       "w": 32,
+       "h": 32
+      },
+      "portrait": false
+     }
+    },
+    "used": {
+     "stick": [
+      126.6,
+      292.5
+     ],
+     "fire": [
+      780,
+      306
+     ]
+    },
+    "stickRead": {
+     "dx": 1,
+     "dy": 0,
+     "mag": 1,
+     "sector": 0
+    },
+    "p1MovedX_m": 0,
+    "fireRead": true,
+    "errorsNow": 0
+   },
+   "portrait": {
+    "layout": {
+     "scale": 3,
+     "x": 0,
+     "y": 0,
+     "w": 1170,
+     "h": 2532,
+     "cw": 1170,
+     "ch": 2532,
+     "fw": 390,
+     "fh": 844
+    },
+    "frameCss": {
+     "x": 0,
+     "y": 0,
+     "w": 390,
+     "h": 844,
+     "fw": 390,
+     "fh": 844
+    },
+    "titleTap": true,
+    "audioAfterTap": "running",
+    "touchOnly": true,
+    "local2": {
+     "label": "LOCAL 2 PLAYERS",
+     "disabled": true,
+     "hint": "NEEDS 2 PADS OR KEYBOARD"
+    },
+    "vsCpuTwoTaps": true,
+    "vsCpuTapsNeeded": 2,
+    "matchFromTaps": true,
+    "touchLayout": {
+     "active": true,
+     "layout": {
+      "mode": "overlay",
+      "stickZone": {
+       "x": 0,
+       "y": 464.20000000000005,
+       "w": 195,
+       "h": 379.79999999999995
+      },
+      "btnZone": {
+       "x": 195,
+       "y": 464.20000000000005,
+       "w": 195,
+       "h": 379.79999999999995
+      },
+      "fire": {
+       "cx": 326,
+       "cy": 760,
+       "r": 38
+      },
+      "b": {
+       "cx": 242,
+       "cy": 704,
+       "r": 28
+      },
+      "pause": {
+       "x": 354,
+       "y": 44,
+       "w": 32,
+       "h": 32
+      },
+      "portrait": true
+     }
+    },
+    "used": {
+     "stick": [
+      58.5,
+      633
+     ],
+     "fire": [
+      326,
+      760
+     ]
+    },
+    "stickRead": {
+     "dx": 1,
+     "dy": 0,
+     "mag": 1,
+     "sector": 0
+    },
+    "p1MovedX_m": 0,
+    "fireRead": true,
+    "errorsNow": 0
+   }
+  },
+  "pad": {
+   "errors": [],
+   "titleA": true,
+   "audioAfterPadOnly": "locked",
+   "dpadSel": 1,
+   "teams": true,
+   "match": true,
+   "stickMovedX_m": 0,
+   "startPauses": true,
+   "bResumes": true,
+   "video": "docs/tracking/rounds/U5b/verify/ux-play/video/pad.webm"
+  },
+  "online": {
+   "errors": [],
+   "createMs": 171,
+   "hostCode": "C4V3A",
+   "joinScreen": true,
+   "guestToTeamsMs": 1614,
+   "guestTeams": true,
+   "hostTeams": true,
+   "guestTeamKeyEffect": {
+    "before": [
+     "BRA",
+     "ARG"
+    ],
+    "after": [
+     "BRA",
+     "ARG"
+    ]
+   },
+   "guestSeesHostPick": true,
+   "bothPlaying": true,
+   "guestPlay": {
+    "frames": 583,
+    "liveFrames": 583,
+    "frameMs": {
+     "p50": 17.2,
+     "p95": 22,
+     "max": 27.9,
+     "over33": 0,
+     "over50": 0
+    },
+    "camera": {
+     "moveFrames": 83,
+     "reversals": 0,
+     "reversalPer100Moves": 0,
+     "jumpsOver6px": 0,
+     "ballFromCentre": {
+      "p50": 15.29,
+      "p95": 21.21,
+      "max": 29
+     },
+     "fastBallFromCentre": {
+      "n": 26,
+      "p95": 18.65,
+      "max": 19
+     },
+     "ballOffscreenFrames": 0,
+     "ballOffscreenMaxPx": 0,
+     "ballNearEdgeFrames": 0
+    },
+    "latency": {
+     "n": 0,
+     "releaseToKickTicks": {
+      "p50": null,
+      "max": null
+     },
+     "pressToKickTicks": {
+      "p50": null,
+      "max": null
+     },
+     "keyupToFrameMs": {
+      "p50": null,
+      "p95": null
+     },
+     "kickToFrameMs": {
+      "p50": 0.7
+     }
+    },
+    "humanKicks": 1,
+    "allKicks": 1
+   },
+   "guestState": {
+    "phase": "play",
+    "ctrl": [
+     7,
+     21
+    ],
+    "score": [
+     0,
+     0
+    ],
+    "tick": 806
+   },
+   "guestPause": {
+    "guestFlow": "match:pause",
+    "hostFlow": "match:play"
+   },
+   "afterHostQuit": {
+    "host": "menu:title",
+    "guest": "match:left"
+   },
+   "videoHost": "docs/tracking/rounds/U5b/verify/ux-play/video/online_host.webm",
+   "videoGuest": "docs/tracking/rounds/U5b/verify/ux-play/video/online_guest.webm"
+  }
+ },
+ "squadPasses": 6
+}

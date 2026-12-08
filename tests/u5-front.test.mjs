@@ -8,13 +8,17 @@
 //  - pad LB / RB / Y → tabPrev / tabNext / auto;
 //  - HUD: OFFSIDE caption (also with quick restarts, the free kick keeps it), tactic notice
 //    (band names, MAN DOWN), full-time OFFSIDES row, radar offside line, names follow the lineup;
-//  - the front's fallback data matches data/tactics.json (names, levels) and the real module is used.
+//  - the real module is used; there is no embedded copy of data/tactics.json (U5b: it drifted);
+//    the front's local implementation over the json agrees with game/tactics.js for every preset
+//    IN THE FILE (read at test time, no hard-coded levels); tactical view = levels in effect;
+//  - the SQUAD screen spells out every abbreviation (stat words, legend, AI ONLY uses).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { loadData, ROOT } from './helpers/sim-harness.mjs';
 import * as TM from '../src/game/tactics.js';
-import { wrapApi, FALLBACK, CONTROLS, PERSONAL } from '../src/game/view/tactics-api.js';
+import { wrapApi, loadTacticsApi, CONTROLS, PERSONAL, PRESET_EN } from '../src/game/view/tactics-api.js';
+import { ATTR_WORD, AI_ONLY_USE, SQUAD_LEGEND } from '../src/game/view/squad.js';
 import { loadSavedTactic, saveTactic } from '../src/game/view/squad.js';
 import { createMenus, loadOptions, saveOptions, OPTIONS_VERSION, DEFAULT_OPTIONS } from '../src/game/menus.js';
 import { createHud, T_OFFSIDE, T_NOTICE } from '../src/game/hud.js';
@@ -314,21 +318,57 @@ test('HUD: radar offside line = the second-last defender (never in the own half)
   assert.equal(h2.names[10], (benchFw.shortAscii || benchFw.short).toUpperCase().slice(0, 12));
 });
 
-test('tactics api: the real game/tactics.js is used; the front fallback matches data/tactics.json', () => {
+test('tactics api: the real game/tactics.js is used; no embedded copy; local code agrees with the json', async () => {
   assert.equal(api.real, true);
   const real = JSON.parse(fs.readFileSync(`${ROOT}/data/tactics.json`, 'utf8'));
-  assert.deepEqual(FALLBACK.keys, real.keys);
-  assert.deepEqual(FALLBACK.presets.map((p) => p.name), real.presets.map((p) => p.name));
-  const fb = wrapApi({ formations: T.formations, ai: T.ai, gameplay: T.gameplay }, null);   // no T.tactics: FALLBACK
-  assert.equal(fb.real, false);
+  const TA = await import('../src/game/view/tactics-api.js');
+  assert.equal(TA.FALLBACK, undefined, 'no embedded tactics data in the front (D-U5b-front-1)');
+  assert.throws(() => wrapApi({ formations: T.formations }, null).keys, /tactics\.json/);
+  await assert.rejects(loadTacticsApi({ formations: T.formations }, { fetchJson: async () => null }), /tactics\.json/);
+  // the front's local implementation (no GAME module) over the CURRENT json = game/tactics.js
+  const loc = wrapApi({ formations: T.formations, ai: T.ai, gameplay: T.gameplay, tactics: real }, null);
+  assert.equal(loc.real, false);
+  assert.deepEqual(loc.keys, real.keys);
+  assert.equal(loc.presetList().length, real.presets.length);
   real.presets.forEach((p, i) => {
-    const a = fb.makeTacRec(i), b = TM.makeTacRec(T, i);
-    for (const k of real.keys) if (k !== 'auto') assert.equal(a[k], b[k], `${p.name}.${k}`);
+    assert.ok(PRESET_EN[p.id], `English menu name for ${p.id}`);
+    const a = loc.makeTacRec(i), b = TM.makeTacRec(T, i);
+    for (const k of real.keys) if (k !== 'auto') assert.equal(a[k], b[k], `${p.id}.${k}`);
+    for (let band = 0; band < (real.adjust?.bands?.length || 1); band++) {
+      for (const mods of [0, 1, 2]) assert.deepEqual(loc.effective(b, band, mods), TM.applyBand(T, b, band, mods), `${p.id} band ${band} mods ${mods}`);
+    }
   });
   for (const k of CONTROLS) {
     assert.ok(real.axes[k], k);
-    assert.equal(fb.nLevels(k), api.nLevels(k), `${k} levels`);
+    assert.equal(loc.nLevels(k), api.nLevels(k), `${k} levels`);
   }
-  assert.deepEqual(FALLBACK.dutyOrder, real.dutyOrder);
-  for (const id of real.dutyOrder) assert.deepEqual(FALLBACK.duties[id].group, real.duties[id].group, id);
+  assert.deepEqual(api.dutyOrder(), real.dutyOrder);
+});
+
+test('pause TACTICAL VIEW shows the levels in effect (applyBand), starred, with the band named', () => {
+  const setup = matchSetup(teams, { home: 'BRA', away: 'ARG', humans: [{ team: 0 }, null] });
+  const state = createMatch(setup);
+  const { m } = mkMenus({ env: { state: () => state } });
+  const base = state.tac[1];
+  const l0 = m.boardLines(state, 1);
+  assert.ok(!l0.some((s) => s.includes('*')), 'no band: no star');
+  // CHASE (band 3) + man down: block / press / after loss move per data/tactics.json adjust
+  state.aux.adj1 = 3 | (1 << 3);
+  const eff = TM.applyBand(T, base, 3, 1);
+  const l1 = m.boardLines(state, 1);
+  assert.ok(l1.length <= 8 && l1.every((s) => s.length <= 25), JSON.stringify(l1));
+  assert.ok(l1[1].includes(`BLOCK ${api.levelName('block', eff.block)}`), l1[1]);
+  assert.ok(l1[2].startsWith(`PRESS ${api.levelName('press', eff.press)}`), l1[2]);
+  assert.ok(l1.some((s) => s.startsWith(`AFTER LOSS ${api.levelName('afterLoss', eff.afterLoss)}`)), 'after loss in effect');
+  if (eff.block !== base.block) assert.ok(l1[1].endsWith('*'), 'a moved level is starred');
+  assert.equal(l1[l1.length - 1], '* = CHASE MAN DOWN');
+  assert.ok(!l1.some((s) => s.startsWith('MODE ')), 'no more base levels + MODE');
+});
+
+test('SQUAD: every abbreviation is spelled out (stat words, legend, AI ONLY uses)', () => {
+  for (const a of ['speed', 'shooting', 'passing', 'tackling', 'keeping', 'endurance', 'positioning', 'vision', 'heading', 'dribbling']) {
+    assert.ok(ATTR_WORD[a] && ATTR_WORD[a].length <= 9, a);
+  }
+  for (const k of ['positioning', 'vision']) assert.ok(/^AI /.test(AI_ONLY_USE[k]) && AI_ONLY_USE[k].length <= 12, k);
+  for (const k of ['pick', 'pause']) { assert.ok(SQUAD_LEGEND[k].length <= 51, k); assert.match(SQUAD_LEGEND[k], /OVR=.*(FIT|NRG)=.*AI ONLY/); }
 });

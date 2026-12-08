@@ -200,11 +200,13 @@ test('mid-match change: applyTacticChange changes the team\'s AI view (tacSig) a
   assert.equal(TAC.applyTacticChange(T, st, 0, { rec: g.rec }), false, 'no change → false');
 });
 
-test('preset metric directions (short probe, 6 matches each vs EQUILIBRADO)', async () => {
+// U5b-game: 12 matches of 150 s halves (the tactics-metrics / fun length); 6 × 120 s was inside
+// the noise after the U5b tuning (EQ base line 48.8 m at n 6 vs 42–44 m at n ≥ 12)
+test('preset metric directions (short probe, 12 matches each vs EQUILIBRADO)', { timeout: 600000 }, async () => {
   const { runSet } = await import('../tools/qa/tactics-metrics.mjs');
   const { loadAll } = await import('../tools/qa/fun.mjs');
   const L = loadAll();
-  const args = { n: 6, half: 120, offside: true, difficulty: 'normal' };
+  const args = { n: 12, half: 150, offside: true, difficulty: 'normal' };
   const base = runSet(L, args, null, 'equilibrado').test;
   const hi = runSet(L, args, 'presion-alta', 'equilibrado').test;
   const lo = runSet(L, args, 'bloque-bajo', 'equilibrado').test;

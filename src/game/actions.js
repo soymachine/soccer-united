@@ -185,7 +185,7 @@ function throughBall(ctx, state, i, j, ang, d) {
     kickAlong(ctx, state, i, ang + err, (d * U.throughLand) / t, 0.5 * ctx.BP.g * t, 'lob', -1);
   } else {
     const K = passTable(ctx, state.players[i]);
-    kickAlong(ctx, state, i, ang + err, clamp(K.v0PerM * d + K.v0Base_mps, K.v0Min_mps, K.v0Max_mps), 0, 'pass', -1);
+    kickAlong(ctx, state, i, ang + err, clamp(K.v0PerM * d + K.v0Base_mps, K.v0Min_mps, K.v0Max_mps) * (U.throughSpeedMul ?? 1), 0, 'pass', -1);
   }
   state.aux.passTo = j;
 }

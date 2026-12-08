@@ -159,8 +159,17 @@ try {
   });
   console.log('band', JSON.stringify(band));
   report.push({ band });
-  if (band.seen) await snap('cpu_band_notice', null, 2);
-  else console.log('note: no CPU band event (GAME adjustTick not active?)');
+  if (band.seen) {
+    await snap('cpu_band_notice', null, 2);
+    // ---- 6b. U5b-front: pause → TACTICAL VIEW shows the CPU's levels IN EFFECT (applyBand, '*') ----
+    await snap('band_tactical_view', nav('pause', 'tabNext'), 1);
+    const bl = await page.evaluate(() => { const g = __SU.game, s = g.match().state; return { screen: g.menus.screen, lines: g.menus.boardLines(s, 1), adj1: s.aux.adj1 }; });
+    console.log('band view', JSON.stringify(bl));
+    report.push({ bandView: bl });
+    if (bl.screen !== 'board') fail(`band tactical view not open: ${bl.screen}`);
+    if (!bl.lines.some((l) => l.startsWith('* = '))) fail(`band view without the band line: ${bl.lines}`);
+    await page.evaluate(() => { __SU.game.nav({ type: 'back' }); __SU.game.nav({ type: 'pause' }); });
+  } else console.log('note: no CPU band event (GAME adjustTick not active?)');
   if (errs.length) { fail('errors'); console.log(errs.slice(0, 10)); }
   await ctxB.close();
 } finally { await browser.close(); await srv.close(); }

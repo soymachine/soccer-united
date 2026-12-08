@@ -358,7 +358,11 @@ try {
     const t1 = await page.evaluate(() => window.__SU.game.match().state.tick); await sleep(500);
     R.pauseFrozen = (await page.evaluate(() => window.__SU.game.match().state.tick)) === t1;
     await shot(page, 'flow_08_pause');
-    await press(page, 'ArrowDown'); await hop('pause→options', 'Enter', /match:pause/, 1000);
+    // U5b-front: pause = RESUME, TACTICS, OPTIONS, QUIT MATCH → walk Down to the OPTIONS row by
+    // its label (was one fixed Down, which landed on TACTICS since U5)
+    const optDowns = await page.evaluate(() => { const m = window.__SU.game.menus; const i = m.items().findIndex((it) => it.label === 'OPTIONS'); return i < 0 ? 2 : i - (m.sel | 0); }).catch(() => 2);
+    for (let k = 0; k < optDowns; k++) await press(page, 'ArrowDown');
+    await hop('pause→options', 'Enter', /match:pause/, 1000);
     R.pauseOptionsScreen = await page.evaluate(() => window.__SU.game.menus.screen);
     await shot(page, 'flow_09_pause_options');
     await press(page, 'Escape'); await sleep(150);

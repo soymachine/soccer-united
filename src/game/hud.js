@@ -624,10 +624,10 @@ export function createHud({ T, setup, palette = null }) {
       fillRect(L, tx, ty + 2, tx + 4, ty + 6, IDX.BLACK); fillRect(L, tx + 1, ty + 3, tx + 3, ty + 5, shirt[t]);
       drawText(L, `${codes[t]}  ${defendedEnd(t, half) === 0 ? 'DEFENDS TOP' : 'DEFENDS BOTTOM'}`, tx + 8, ty, IDX.WHITE);
       const lines = info.lines?.[t] || [];
-      lines.slice(0, 6).forEach((s, i) => drawText(L, String(s).slice(0, 25), tx, ty + 11 + 9 * i, i === 0 ? shirt[t] : IDX.WHITE));
+      lines.slice(0, 8).forEach((s, i) => drawText(L, String(s).slice(0, 25), tx, ty + 11 + 9 * i, i === 0 ? shirt[t] : IDX.WHITE));
       const m = meas[t];
       if (m) {
-        const yy = ty + 11 + 9 * Math.min(6, lines.length) + 3;
+        const yy = ty + 11 + 9 * Math.min(8, lines.length) + 3;   // U5b: ≤ 8 lines (in effect + band)
         drawText(L, `BACK LINE ${Math.round(m.line)} M FROM GOAL`, tx, yy, IDX.GREY);
         drawText(L, `SHAPE ${Math.round(m.len)} M LONG ${Math.round(m.wid)} WIDE`, tx, yy + 9, IDX.GREY);
       }

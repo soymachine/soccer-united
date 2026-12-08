@@ -69,7 +69,9 @@ function decide(ctx, state, i) {
   const att = attackAngle(team, half);
   const noise = lvl.decisionNoise * (1.4 - 0.08 * p.attr.vision);              // U5 vision
   // U5 offside (§3.4.5): receivers deeper than offLine + (10 − vision)·visionTol are skipped
-  const offLim = state.aux.offRule ? ctx.aiw.offLine[team] + (10 - p.attr.vision) * O.visionTol_m : 1e9;
+  // U5b (D-U5b-game-2): a line stepping up is read late by the passer too (readLag × (1.3 − 0.1·vision))
+  const mis = ctx.aiw.offLineV[team] * O.readLag_s * (1.3 - 0.1 * p.attr.vision);
+  const offLim = state.aux.offRule ? ctx.aiw.offLine[team] + (10 - p.attr.vision) * O.visionTol_m + mis : 1e9;
   // U5 directness / counter window (after the opponent's loss)
   const lt = team === 0 ? state.aux.lossT1 : state.aux.lossT0;
   const fwdB = U.fwdBonus + (state.tick - lt < Cr.counter_s / ctx.dt ? U.counterBonus : 0);
@@ -130,7 +132,7 @@ function decide(ctx, state, i) {
 
   // ---- through ball (U5-fix-game, D-U5-fix-game-2): into the space behind a high line ----
   const offL = ctx.aiw.offLine[team], space = LENGTH - offL;
-  if (space >= U.throughMinSpace_m && depth > LENGTH * 0.25) {
+  if (space >= U.throughMinSpace_m && depth > LENGTH * U.throughMinDepth) {
     const plT = ctx.T.gameplay.player, lf = U.throughLeadFrac * space;
     let lead = lf > U.throughLead_m ? lf : U.throughLead_m;
     if (lead > space - U.throughKeeper_m) lead = space - U.throughKeeper_m;
@@ -138,7 +140,7 @@ function decide(ctx, state, i) {
       const q = state.players[j];
       if (j === i || q.sentOff || q.role === 'DF' || isScripted(q.act)) continue;
       const dq = (q.y - og) * sgn;
-      if (dq > offL - 0.3 || dq > offLim || dq < offL - U.throughNear_m) continue;   // onside, near the line
+      if (dq > offL - 0.3 + mis || dq > offLim || dq < offL - U.throughNear_m) continue;   // onside (as the passer reads it), near the line
       for (let c = 0; c < 6; c++) {                       // 6 targets: lead × {1, 0.6}, x ± throughSide_m (the emptiest wins)
         const td = offL + (c < 3 ? lead : 0.6 * lead);
         const cx0 = q.x + (CX - q.x) * 0.2 + ((c % 3) - 1) * U.throughSide_m;
@@ -147,7 +149,8 @@ function decide(ctx, state, i) {
         if (d < Cr.passMin_m || d > Cr.passMax_m * 1.3) continue;
         // over the top (throughLoft 1; flight time clamp(d / throughFlight_mps, throughT_s)) or along the
         // ground at the CPU pass speed (throughLoft 0: the lane must be open too) — actions.throughBall
-        const K = ctx.T.gameplay.kicks.pass, gv = K.v0PerM * d + K.v0Base_mps, v0 = gv < K.v0Min_mps ? K.v0Min_mps : gv > K.v0Max_mps ? K.v0Max_mps : gv;
+        // U5b (D-U5b-game-1): the ground through ball is driven (× throughSpeedMul of the CPU pass table)
+        const K = ctx.T.gameplay.kicks.pass, gv = K.v0PerM * d + K.v0Base_mps, v0 = (gv < K.v0Min_mps ? K.v0Min_mps : gv > K.v0Max_mps ? K.v0Max_mps : gv) * U.throughSpeedMul;
         const tf = d / U.throughFlight_mps;
         const tb = U.throughLoft > 0 ? (tf < U.throughT_s[0] ? U.throughT_s[0] : tf > U.throughT_s[1] ? U.throughT_s[1] : tf) : d / (0.75 * v0);
         const rdx = tx - q.x, rdy = ty - q.y, topQ = plT.topSpeed_mps * (plT.speedAttrBase + plT.speedAttrPerPoint * q.attr.speed);
@@ -235,9 +238,10 @@ function decide(ctx, state, i) {
       const vMine = R[2];
       R[0] = q.x; R[1] = q.y; posValueR(ctx, 1 - team, half, R, 0);
       gaussR(state, R, 10);
-      let u = pL * vMine - (1 - pL) * R[2] * U.lossMul
-        - U.longCost * (1 - U.longPressRelief * press) + R[10] * noise;
-      if (fwd > 0) u += fwdB * fwd * 0.1;
+      // U5b (D-U5b-game-1): a negative longCost (direct build-up / directness) is a bonus paid on arrival (× pL)
+      const lc = U.longCost >= 0 ? U.longCost * (1 - U.longPressRelief * press) : U.longCost * pL;
+      let u = pL * vMine - (1 - pL) * R[2] * U.lossMul - lc + R[10] * noise;
+      if (fwd > 0) u += pL * fwdB * fwd * 0.1;   // U5b (D-U5b-game-1): directness is paid on arrival (× pL), as for a pass
       if (sw) u += U.switchBonus;
       u += fx[dutyRow(state, j) + FX.targetBonus];
       if (u > longU) { longU = u; longJ = j; }

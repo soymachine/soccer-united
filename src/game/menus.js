@@ -718,18 +718,32 @@ export function createMenus({ teams, options, env }) {
   function drawBoardScreen(L) {
     const st = env.state?.(), h = env.hud?.(), a = api();
     if (!st || !h?.drawBoard) return;
-    const lines = [0, 1].map((t) => {
-      const r = st.tac?.[t];
-      if (!r || !a) return [`FORMATION ${st.form?.[t] || ''}`];
-      const lv = (k) => a.levelName(k, r[k]);
-      const out = [a.presetName(r.preset), `${st.form?.[t] || ''}  BLOCK ${lv('block')}`, `PRESS ${lv('press')} AT ${lv('pressZone')}`,
-        `LINE ${lv('lineMode')}${st.aux?.offRule ? '' : ' (NO OFFSIDE)'}`, `BUILD-UP ${['SHORT', 'MIXED', 'DIRECT'][a.buildOf(r)] || ''}`];
-      const band = (t ? st.aux?.adj1 : st.aux?.adj0) & 7;
-      if (band > 0) out.push(`MODE ${BAND_NAMES[band] || ''}`);
-      return out;
-    });
+    // U5b (D-U5b-front-2): the levels IN EFFECT (base rec ⊕ score band ⊕ red-card mods, the
+    // sim's own applyBand), not the base levels; '*' marks a level the band / red card moved.
+    const lines = [0, 1].map((t) => boardLines(a, st, t));
     const k = keysOf();
     h.drawBoard(L, st, { lines, hint: `${k[1]}: BACK` });
+  }
+  /** BUILD-UP word: the editor's (buildOf) for the base; a band moves only directness, so then by directness. */
+  function buildWord(a, r, base) {
+    if (r === base || r.directness === base.directness) return ['SHORT', 'MIXED', 'DIRECT'][a.buildOf(r)] || '';
+    return r.directness >= 3 ? 'DIRECT' : r.directness <= 1 ? 'SHORT' : 'MIXED';
+  }
+  /** The ≤8 lines (≤25 chars) of team t on the TACTICAL VIEW (m.boardLines for tests). */
+  function boardLines(a, st, t) {
+    const base = st.tac?.[t];
+    if (!base || !a) return [`FORMATION ${st.form?.[t] || ''}`];
+    const adj = (t ? st.aux?.adj1 : st.aux?.adj0) | 0, band = adj & 7, mods = (adj >> 3) & 3;
+    const r = band || mods ? (a.effective ? a.effective(base, band, mods) : base) : base;
+    const star = (...ks) => (ks.some((k) => r[k] !== base[k]) ? '*' : '');
+    const lv = (k) => `${a.levelName(k, r[k])}${star(k)}`;
+    const why = [band > 0 ? BAND_NAMES[band] : '', mods & 1 ? 'MAN DOWN' : mods & 2 ? 'MAN UP' : ''].filter(Boolean).join(' ');
+    const out = [a.presetName(base.preset), `${st.form?.[t] || ''}  BLOCK ${lv('block')}`, `PRESS ${lv('press')} AT ${lv('pressZone')}`,
+      `LINE ${lv('lineMode')}${st.aux?.offRule ? '' : ' (NO OFFSIDE)'}`,
+      `BUILD-UP ${buildWord(a, r, base)}${buildWord(a, r, base) !== buildWord(a, base, base) ? '*' : ''}`,
+      `TEMPO ${lv('tempo')}`, `AFTER LOSS ${lv('afterLoss')}`];
+    if (why) out.push(`* = ${why}`.slice(0, 25));
+    return out;
   }
 
   /** Online: the other side quit or timed out (B3-fix-ui; before, the normal FULL TIME card showed). */
@@ -789,5 +803,6 @@ export function createMenus({ teams, options, env }) {
     resetFull() { fullSel = 0; m.sel = 0; },
   });
   Object.defineProperty(m, 'squad', { get: () => squad });   // U5: the SQUAD / TACTIC screen (QA, tests)
+  m.boardLines = (st, t) => boardLines(api(), st, t);
   return m;
 }

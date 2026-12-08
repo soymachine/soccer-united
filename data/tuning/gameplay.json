@@ -387,6 +387,8 @@
   },
   "offside": {
     "_doc": "U5 offside law (D-U5-design-4, rules.js offsideSnapshot/offsideCheck): at each kick in open play, team-mates beyond halfway, beyond the ball and beyond the second-last opponent (keeper counts) by more than tolerance_m are frozen in aux.offMask; the first touch by one of them is offside (indirect free kick at his spot). Throw-ins, goal kicks and corners are exempt.",
-    "tolerance_m": 0.3
+    "tolerance_m": 0.3,
+    "_involve_doc": "U5b (D-U5b-game-2): the intended receiver of the pass, frozen offside, who comes within involve_m of the loose ball (z < 2.5 m) is involved in play and whistled, even if a defender then touches it first (0 = touch only).",
+    "involve_m": 2
   }
 }

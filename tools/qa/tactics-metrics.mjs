@@ -224,10 +224,11 @@ const CHECKS = {
     ['high rec ≥ 1.3×', p.recHigh >= 1.3 * b.recHigh], ['stamina ≤ −0.05', p.stamina90 - b.stamina90 <= -0.05]],
   asfixia: (p, b) => [['PPDA ≤ 0.65×', p.ppda <= 0.65 * b.ppda], ['high rec ≥ 1.6×', p.recHigh >= 1.6 * b.recHigh],
     ['fouls ≤ 1.6× & ≤ 3.25/side', p.fouls <= Math.max(1.6 * b.fouls, 0.5) && p.fouls <= 3.25], ['stamina ≤ −0.10', p.stamina90 - b.stamina90 <= -0.10]],
+  // U5b-game (D-U5b-game-6): the two-bank cap is off (D-U5b-game-3), so the gap check now guards against a split block (≤ base + 4 m) instead of asking for 14 m
   'bloque-medio': (p, b) => [['PPDA ≥ 1.2×', p.ppda >= 1.2 * b.ppda], ['line −2..−8 m', p.line_m - b.line_m <= -2 && p.line_m - b.line_m >= -8],
-    ['block (no FW) ≤ −4 m', p.block_m - b.block_m <= -4], ['DF–MF gap ≤ 14 m', p.gap_m <= 14]],
+    ['block (no FW) ≤ −4 m', p.block_m - b.block_m <= -4], ['DF–MF gap ≤ base + 4 m', p.gap_m <= b.gap_m + 4]],
   'bloque-bajo': (p, b) => [['line ≤ −10 m', p.line_m - b.line_m <= -10], ['PPDA ≥ 1.5×', p.ppda >= 1.5 * b.ppda],
-    ['own-third rec ≥ +10 pp', p.recOwnPct - b.recOwnPct >= 10], ['possession ≤ 47 %', p.possession <= 47], ['DF–MF gap ≤ 14 m', p.gap_m <= 14]],
+    ['own-third rec ≥ +10 pp', p.recOwnPct - b.recOwnPct >= 10], ['possession ≤ 47 %', p.possession <= 47], ['DF–MF gap ≤ base + 4 m', p.gap_m <= b.gap_m + 4]],
   // D-U5-tactics-critic-2: CERROJO keeps its forwards up (fwHold), so its compactness is the block without them
   cerrojo: (p, b) => [['line ≤ −14 m', p.line_m - b.line_m <= -14], ['block (no FW) ≤ −8 m', p.block_m - b.block_m <= -8],
     ['shots against from > 18 m ≥ +10 pp', p.shotsAgainstFarPct - b.shotsAgainstFarPct >= 10]],
@@ -292,7 +293,7 @@ async function presetsMode(D, args) {
     const bse = hard ? (hardBase ??= runSet(Dx, a2, null, args.vs)) : base;
     const res = runSet(Dx, a2, id, args.vs);
     const chk = (CHECKS[id] ?? (() => []))(res.test, bse.test);
-    if (TRAP_PRESETS.has(id) && args.offside) chk.push(['offsides provoked ≥ 1.5×', res.test.offsProvoked >= 1.5 * Math.max(0.05, base.test.offsProvoked)]);
+    if (TRAP_PRESETS.has(id) && args.offside) chk.push(['offsides provoked ≥ 1.5×', res.test.offsProvoked >= 1.5 * Math.max(0.05, bse.test.offsProvoked)]);
     const gpm = res.test.goals + res.test.against;
     // U5/tactics-critic: was hard-coded `true`; fun.mjs plays the same halves, so the §10.4 band applies as is
     chk.push(['goals/match 1.6–3.6', gpm >= 1.6 && gpm <= 3.6]);

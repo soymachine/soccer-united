@@ -94,7 +94,7 @@ el rollback reproducen exactamente lo mismo.
 |---|---|---|---|---|
 | decisionInterval_s | 0.3 | **0.25** | 0.15 | Cada cuánto vuelve a decidir el portador |
 | decisionNoise | 0.03 | **0.025** | 0.01 | Ruido en las utilidades: un CPU fácil elige peor |
-| aimSigma_deg | 4 | **2.5** | 2 | Error de puntería del tiro |
+| aimSigma_deg | 4 | **1.0** | 2 | Error de puntería del tiro (U5b: normal 1.5 → 1.0; queda más fino que hard) |
 | passSigma_deg | 3.5 | **3** | 1.5 | Error del pase |
 | stealMul | 0.5 | **1.0** | 1.4 | Multiplicador del robo de pie |
 | slideRate_perS | 1.0 | **4** | 5.6 | Frecuencia de entradas en plancha de la CPU |
@@ -229,7 +229,7 @@ limitado a 0..1.
 
 | Opción | Utilidad | Umbrales y claves |
 |---|---|---|
-| **Tiro** | xG × shootMul − shotCost + urgencia × dryShotBonus | Solo a ≤ `carrier.shootRange_m` 34 m y si la parte libre de la portería ≥ `shootOpenCone` 0.24 × (1 − ½·urgencia), o siempre a < `alwaysShoot_m` 10 m. Ver la fórmula del xG debajo de la tabla |
+| **Tiro** | xG × shootMul − shotCost + urgencia × dryShotBonus | Solo a ≤ `carrier.shootRange_m` 45 m (U5b) y si la parte libre de la portería ≥ `shootOpenCone` 0.24 × (1 − ½·urgencia), o siempre a < `alwaysShoot_m` 10 m. Ver la fórmula del xG debajo de la tabla |
 | **Pase** a j | p·(V(destino) + openBonus·libre) − (1 − p)·V_rival(aquí)·lossMul − passCost | Ver el detalle del pase debajo de la tabla |
 | **Conducción** | keep·V(5 m delante) − (1 − keep)·max(V_rival aquí, allí)·lossMul | Ver el detalle de la conducción debajo de la tabla |
 | **Balón largo / cambio de orientación** | pL·V(él) − (1 − pL)·V_rival(él)·lossMul − longCost·(1 − 0.5·press) | Solo si la bola está a menos de `longMaxDepth_m` 73 m de tu portería. Destino a ≥ `longMinFwd_m` 26 m por delante, o un cambio de orientación de ≥ `switchMinDx_m` 28 m en horizontal con el compañero a no más de `switchBack_m` 5 m por detrás. Distancia ≤ `longMax_m` 62. pL = (dist. al rival − longFreeMin_m 2) / longFreeRange_m 8, en [0.1, 0.8]. longCost 0 |
@@ -246,8 +246,8 @@ xG = clamp(xgAt0 − d/xgFalloff_m) × ángulo × (xgBlockedW + (1 − xgBlocked
   shotCost 0.
 - Desde xgLongFrom_m 18 m, el xG se reduce linealmente hasta 0 en 20 m más
   (`xgLongFade_m`).
-- **Urgencia:** tras `dryAfter_s` 6 s sin tirar, sube de 0 a 1 en
-  `dryRamp_s` 15 s. `dryShotBonus` vale 0.3.
+- **Urgencia:** tras `dryAfter_s` 4 s sin tirar, sube de 0 a 1 en
+  `dryRamp_s` 10 s. `dryShotBonus` vale 0.4 (U5b, D-U5b-game-5).
 
 **Pase: detalle**
 
@@ -694,9 +694,12 @@ midió 28/29 toques con cambio y 7/7 entradas.
   cercano (los defensas tardan `throughTurn_s` en girarse). Resuelve en
   parte el punto 5 de §10.
 - **Bloque compacto (`shape.formationTarget`, `team.js` MARK).** Con
-  COMPACT TIGHT (`formations.mfGapOut_m` 16 m) los medios sin balón no se
-  alejan más de 16 m de la línea defensiva, y un medio que marca no sube
-  más de 16 + 4 m: dos líneas juntas.
+  `formations.mfGapOut_m` > 0 los medios sin balón no se alejan más de esa
+  distancia de la línea defensiva, y un medio que marca no sube más de
+  `mfGapOut_m` + 4 m: dos líneas juntas. **Desde U5b está apagado**
+  (`mfGapOut_m` 0 en todos los niveles de COMPACT, D-U5b-game-3): le
+  quitaba la salida al bloque bajo. El mecanismo sigue en el código, con
+  `mfGapZone` (solo actúa con el balón a < zona·L de nuestra portería).
 - **Jugador humano parado (`roles.assignRoles`).** Un portador humano a
   menos de 2 m/s, tras 3 s de posesión de su equipo, siempre tiene un
   perseguidor, aunque el bloque rival sea bajo (`roles.stallEngage_s`).
@@ -709,7 +712,7 @@ midió 28/29 toques con cambio y 7/7 entradas.
 ## 12. Tácticas (U5)
 
 Este apartado describe, leyendo el código de la ronda U5 (con los
-arreglos de U5-fix-game), **qué cambia en el movimiento y en las
+arreglos de U5-fix-game y de U5b), **qué cambia en el movimiento y en las
 decisiones** cada parámetro de táctica, cada rol por puesto (*duty*) y cada
 estadística de jugador, y cómo la CPU elige su táctica. El diseño completo
 está en `docs/design/tactics.md`; las cifras medidas, en
@@ -752,8 +755,8 @@ campo de 105 m, multiplica por 0.72. "L" es el largo del campo.
 |---|---|---|
 | `block` BLOQUE (LOW, MID-LOW, **MID**, MID-HIGH, HIGH) | `formations.defendShift_m` += 11 / 5 / **0** / −5 / −10 (base −12); `formations.followMulOut` = 0.67 / 0.83 / **1** / 1.05 / 1.11; `formations.lineMax_m` += −14 / −6 / **0** / +5 / +11 (base 77); `keeper.sweepPos_m` 0/0/**0**/1.5/3; `keeper.sweepRush_m` 0/0/**0**/3/6 | `shape.prepareShape`: sin balón la línea hace `line −= defendShift_m`, así que la base **sube** 12 m al defender; el bloque bajo solo 1 m y el alto 22 m. `lineMax_m` es el tope de la línea (63 m bajo, 88 m alto). `shape.formationTarget`: los MF/FW siguen la profundidad del balón con `follow[1] × followMulOut` (bajo: 0.67, se quedan más cerca de su sitio). `keeper.js`: el portero se adelanta y sale más lejos con el bloque alto |
 | `line` ALTURA (−2 … **0** … +2) | `formations.lineOffset_m` = −8 / −4 / **0** / +4 / +8 | Se suma a la línea en `prepareShape`, siempre (con y sin balón) |
-| `lineMode` LÍNEA (**HOLD**, DROP, TRAP) | `formations.dropOff_m` = **0** / 6 / 6; `formations.stepUp_m` = **0** / 0 / 5 | `prepareShape`, rival con la bola. *Cubierto* = un compañero a < `stepUpCover_m` (2.5 m) del portador o el portador mirando hacia su campo. **DROP**: portador no cubierto, mirando hacia delante y con el balón a < `dropZone` (0.6)·L de nuestra portería → la línea baja 6 m (`aiw.lineState = −1`). **TRAP** (solo con fuera de juego activado): portador cubierto, o un pase hacia atrás del rival más rápido que `backPassVy_mps` (4 m/s) → la línea sube 5 m (`lineState = +1`); cada DF se retrasa `(1 − positioning/10)·trapLag_m` (3 m): un defensa que lee mal el juego deja a un rival en juego |
-| `compact` COMPACTO (LOOSE, **NORMAL**, TIGHT) | `formations.spanMulOut` = 1.15 / **1** / 0.75; `formations.gapMulOut` = 1.2 / **1** / 0.8; `formations.mfGapOut_m` = 0 / **0** / 16 | `formationTarget`, solo sin balón: los MF/FW quedan entre `línea + minGap·gapMulOut` (10 m base) y `línea + maxSpan·spanMulOut` (64 m base). Con TIGHT, además, ningún MF se aleja más de 16 m de la línea, y un MF que marca (`team.js` MARK) no sube más de 16 + `markSlack_m` (4) m: dos líneas juntas |
+| `lineMode` LÍNEA (**HOLD**, DROP, TRAP) | `formations.dropOff_m` = **0** / 6 / 6; `formations.stepUp_m` = **0** / 0 / 8; `formations.trapHeadUp_m` = **0** / 0 / 6 | `prepareShape`, rival con la bola. *Cubierto* = un compañero a < `stepUpCover_m` (2.5 m) del portador o el portador mirando hacia su campo. **DROP**: portador no cubierto, mirando hacia delante y con el balón a < `dropZone` (0.6)·L de nuestra portería → la línea baja 6 m (`aiw.lineState = −1`). **TRAP** (solo con fuera de juego activado): la línea sube 8 m (`lineState = +1`) si el portador está cubierto, si el rival da un pase hacia atrás más rápido que `backPassVy_mps` (4 m/s), o (U5b) si el portador **levanta la cabeza**: lleva ≥ `trapAfter_s` 0.3 s conduciendo, nadie nuestro a < `trapHeadUp_m` 6 m, mira hacia delante y está a < `trapReach_m` 45 m de nuestra línea (en ese caso no se aplica DROP). Al subir, los DF esprintan y un DF que marca sube con la línea (deja al delantero en fuera de juego). Cada DF se retrasa `(1 − positioning/10)·trapLag_m` (3 m): un defensa que lee mal el juego deja a un rival en juego. Los atacantes leen tarde una línea que sube (ver `readLag_s` debajo de la tabla) |
+| `compact` COMPACTO (LOOSE, **NORMAL**, TIGHT) | `formations.spanMulOut` = 1.15 / **1** / 0.75; `formations.gapMulOut` = 1.2 / **1** / 0.8; `formations.mfGapOut_m` = 0 / **0** / 0 (U5b; era 16 con TIGHT) | `formationTarget`, solo sin balón: los MF/FW quedan entre `línea + minGap·gapMulOut` (10 m base) y `línea + maxSpan·spanMulOut` (64 m base); un FW que espera arriba (`fwHold`) no tiene este tope. El tope de "dos líneas" (`mfGapOut_m`, §11) está apagado desde U5b (D-U5b-game-3) |
 | `widthOut` ANCHO SIN BALÓN (NARROW, **NORMAL**, WIDE) | `formations.defendWidthMul` × 0.86 / **1** / 1.08; `formations.follow[0]` = 0.52 / **0.45** / 0.42 | `formationTarget`: la x del sitio se aprieta hacia el centro (× `defendWidthMul`) y sigue más o menos al balón en lo ancho (`follow[0]`) |
 | `press` PRESIÓN (NONE, LOW, **MID**, HIGH, ALL) | `roles.pressers` = 0 / 1 / **1** / 2 / 2; `roles.pressRange_m` += −3 / 0 / **0** / +3 / +6 (base 8); `roles.commitMul` = 0.7 / 0.85 / **1** / 1.15 / 1.3; `roles.jockeyMul` = 1.4 / 1.2 / **1** / 0.85 / 0.7; `roles.slideMul` = 0.8 / 0.9 / **1** / 1.1 / 1.2 | `roles.assignRoles`: además del más rápido (CHASE), los `pressers` siguientes más rápidos pasan a PRESS si están a menos de `pressRange_m` del portador. `team.js:jockey`: la probabilidad de entrar en cada ventana es `challengeCommit × commitMul`, y la distancia de espera `jockey_m × jockeyMul`. `team.js:maybeSlide`: la frecuencia de entradas en plancha × `slideMul` |
 | `pressZone` PRESIONAR EN (OWN THIRD, MIDFIELD, HIGH, **EVERYWHERE**) | `roles.engageDepth` = 0.35 / 0.55 / 0.75 / **1.0** (× L) | `assignRoles`: si el portador está más lejos de nuestra portería que `engageDepth·L`, el más rápido no va a por él: pasa a **SCREEN** (`team.js`), se coloca en la línea portador–portería a esa profundidad y espera. Nadie hace PRESS |
@@ -765,6 +768,19 @@ campo de 105 m, multiplica por 0.72. "L" es el largo del campo.
 
 Además, sin depender de la táctica:
 
+- **Lectura tardía de la línea (U5b, `offside.readLag_s` 0.6 s).** Cuando
+  la línea rival sube como bloque (`lineState` > 0 del rival), cada
+  atacante calcula su margen de fuera de juego con retraso:
+  `holdMargin −= velocidad de la línea hacia él × readLag_s × (1.3 −
+  0.1·positioning)` (`shape.holdMargin`). El portador elige receptores con
+  el mismo error (`× (1.3 − 0.1·vision)`, `carrier.js`). Con una línea
+  plana no se aplica (movía los objetivos y rompía la predicción online).
+  `earlyDepth_m` del desmarque mal medido pasa de 1.5 a 2.5 m;
+  `earlyRun_pm` sigue en 150.
+- **Regla de implicación (U5b, `gameplay.offside.involve_m` 2 m,
+  `rules.offsideCheck`).** Si el receptor del pase estaba en fuera de juego
+  y llega a < 2 m del balón suelto y bajo (z < 2.5 m), se pita aunque un
+  defensa o el portero toque antes la bola.
 - **Jugador humano parado** (`roles.stallEngage_s` 3 s, `stallSpeed_mps`
   2): un portador humano a menos de 2 m/s, 3 s después de que su equipo
   recupere, siempre tiene un perseguidor, aunque el bloque rival sea bajo.
@@ -777,22 +793,25 @@ Además, sin depender de la táctica:
 | Eje (niveles) | Claves (valores por nivel) | Qué hace en el código |
 |---|---|---|
 | `buildUp` SALIDA (SHORT, **MIXED**, LONG) | `setPieces.shortGoalKick` = 0.9 / **0.5** / 0.1; `keeper.throwChance` = 0.95 / **0.85** / 0.5; `utility.longCost` += 0.02 / **0** / −0.02; `carrier.longMaxDepth_m` × 0.8 / **1** / 1.2 | Saque de puerta corto o largo (`setpiece.js`); el portero saca con la mano o en largo (`keeper.js:distribute`); el balón largo cuesta más o menos y se permite desde más o menos lejos (`carrier.js`, opción "long ball") |
-| `directness` VERTICALIDAD (0 … **2** … 4) | `utility.fwdBonus` = −0.006 / −0.003 / **0** / 0.004 / 0.008; `carrier.backPassMax_m` += 8 / 4 / **0** / −4 / −8; `utility.longCost` += 0.02 / 0.01 / **0** / −0.01 / −0.02 | `carrier.decide`: cada metro hacia delante de un pase suma `fwdBonus·0.1` a su utilidad; el pase hacia atrás máximo crece o se acorta; el balón largo sale más o menos a cuenta |
+| `directness` VERTICALIDAD (0 … **2** … 4) | `utility.fwdBonus` = −0.006 / −0.0015 / **0** / 0.004 / 0.008 (U5b: nivel 1 era −0.003); `carrier.backPassMax_m` += 8 / 4 / **0** / −4 / −8; `utility.longCost` += 0.02 / 0.01 / **0** / −0.01 / −0.02 | `carrier.decide`: cada metro hacia delante de un pase suma `fwdBonus·0.1` a su utilidad; el pase hacia atrás máximo crece o se acorta; el balón largo sale más o menos a cuenta. Desde U5b, en el balón largo el bonus hacia delante y un `longCost` negativo se cobran solo si llega (× pL) |
 | `tempo` RITMO (SLOW … **2** … FAST) | `carrier.tempoMul` = 1.6 / 1.3 / **1** / 0.85 / 0.7; `roles.supportRunEvery_s` += 2 / 1 / **0** / −0.5 / −1 | `carrier.js:carrier`: el portador decide cada `decisionInterval_s × tempoMul` (0.25 s en normal → 0.4 s lento, 0.175 s rápido). Los desmarques de ruptura (`shape.supportTarget`) salen más o menos a menudo |
 | `widthIn` ANCHO CON BALÓN (NARROW, **NORMAL**, WIDE) | `formations.attackWidthMul` × 0.85 / **1** / 1.12 | `formationTarget`: la x de cada sitio se abre o se cierra respecto al centro |
 | `rest` DEFENSA DE REPLIEGUE (**AUTO**, 2, 3, 4, 5) | `formations.rest` = **−1** / 2 / 3 / 4 / 5 | `compileDuties` marca a N jugadores como `isRest` (AUTO = los DF de la formación; los roles SW/IFB/REG cuentan primero, WB nunca; luego DF, MF, FW por profundidad). Con balón, en `formationTarget`, un DF de repliegue se queda en la línea y un MF/FW de repliegue en `línea + minGap` (10 m); los demás suben |
 | `switches` CAMBIOS DE ORIENTACIÓN (FEW, **NORMAL**, MANY) | `carrier.switchMinDx_m` += 20 / **0** / −6; `utility.switchBonus` = 0 / **0** / 0.02 | `carrier.decide`: un balón largo cruzado cuenta como cambio si recorre ≥ `switchMinDx_m` a lo ancho; MANY le suma 0.02 de utilidad. Solo lo intenta un portador con `vision ≥ 6` |
 | `crossing` CENTROS (FEW, **NORMAL**, MANY) | `utility.crossBase` × 0.5 / **1** / 1.5; `utility.crossPerMate` × 0.7 / **1** / 1.3 | Utilidad del centro = `crossBase + crossPerMate·(compañeros en el área, máx. 4)·(su heading medio / 5) + bonus de TM` |
-| `counter` CONTRAATAQUE (**OFF**, ON, MAX) | `carrier.counter_s` = **0** / 4 / 6; `utility.counterBonus` = **0** / 0.005 / 0.01; `roles.counterSprint` = **0** / 1 / 1 | Durante `counter_s` tras una pérdida del rival: el portador valora más ir hacia delante (`fwdBonus + counterBonus`) y todos los que tienen su sitio por delante esprintan (`team.js`, rol SUPPORT) |
-| `fwHold` DELANTEROS ARRIBA (**OFF**, ON) | `formations.fwHold` = **0** / 1 | `formationTarget`: sin balón, un FW nunca baja de `fwHoldFrac·L − 5` (0.5·L − 5 m) desde su portería: se queda esperando la contra |
+| `counter` CONTRAATAQUE (**OFF**, ON, MAX) | `carrier.counter_s` = **0** / 4 / 6; `utility.counterBonus` = **0** / 0.005 / 0.01; `roles.counterSprint` = **0** / 1 / 1; `formations.counterShift_m` = **0** / 14 / 22 (U5b) | Durante `counter_s` tras una pérdida del rival: el portador valora más ir hacia delante (`fwdBonus + counterBonus`), todos los que tienen su sitio por delante esprintan (`team.js`, rol SUPPORT) y (U5b) el sitio de los MF y FW sube `counterShift_m` (`formationTarget`): hay gente arriba a la que pasar |
+| `fwHold` DELANTEROS ARRIBA (**OFF**, ON) | `formations.fwHold` = **0** / 1; `formations.fwShoulder_m` = **0** / 6 (U5b) | `formationTarget`: sin balón, un FW nunca baja de `fwHoldFrac·L − 5` (0.5·L − 5 m) desde su portería, y (U5b) se queda a 6 m de la línea del fuera de juego rival (menos la lectura tardía), en el hombro del último defensa; el tope de longitud del bloque no lo baja. Se queda esperando la contra |
 | `corners` CÓRNERS (TO BOX, **MIXED**, SHORT) | `setPieces.shortCorner` = 0.05 / **0.2** / 0.5 | Probabilidad de sacar el córner en corto (`setpiece.js`) |
 
 Además, sin depender de la táctica, **el pase al hueco**
 (`carrier.js` opción 7, `actions.throughBall`, U5-fix-game) castiga una
-línea alta: si detrás de la línea rival quedan ≥ `throughMinSpace_m` (40 m),
-el portador busca un FW/MF habilitado cerca de la línea y le pasa al
-espacio si gana la carrera al defensa más cercano (que tarda
-`throughTurn_s` = 0.35 s en girarse).
+línea alta: si detrás de la línea rival quedan ≥ `throughMinSpace_m` (40 m)
+y el portador está a más de `throughMinDepth` (0.12·L, U5b; era 0.25·L) de
+su portería, busca un FW/MF habilitado a < `throughNear_m` (20 m, U5b;
+era 14) de la línea y le pasa al espacio si gana la carrera al defensa más
+cercano (que tarda `throughTurn_s` = 0.35 s en girarse). Desde U5b el pase
+va raso y fuerte (velocidad × `throughSpeedMul` 1.3), apunta más lejos
+(`throughLeadFrac` 0.45 del espacio) y vale más (`throughBonus` 0.03).
 
 ### 12.4 Roles por puesto (*duties*)
 
@@ -842,8 +861,8 @@ mueve la IA.
 | `endurance` END | Fatiga (`sim.js:fatigue`, por minuto de juego): esprintar resta `0.021·f`, correr `0.005·f`, andar suma 0.006, el descanso +0.2; `f = 1.5 − 0.1·end`. La velocidad punta se multiplica por `1 − 0.1·(1 − stamina)`. Con stamina < 0.35 presiona más tarde (§12.2). Robo: `× (1 − 0.5·(1 − stamina del que roba))` y `× (1 + 0.5·(1 − stamina del portador))` |
 | `heading` HEA | Alcance de cabeza `+0.04 m` por punto sobre 5; duelo aéreo `p = clamp(0.5 + 0.06·Δheading, 0.1, 0.9)`; error de dirección `±4°·(10 − hea)/5`; potencia `× (1 + 0.04·(hea − 5))` (`actions.js`). La CPU valora más un balón largo a un receptor bueno de cabeza (+0.03 por punto) y un centro según el heading del área |
 | `dribbling` DRI | Velocidad con balón `× (0.96 + 0.008·dri)` (`sim.js`); la CPU valora conservar el balón `+0.02` por punto sobre 5 (`carrier.js`); umbral de control de un balón rápido 10 → 17 m/s; resiste el robo (fórmula de TCK) |
-| `positioning` POS (AI ONLY) | Fuera de juego: margen `holdMargin = 0.4 − (5 − pos)·0.25 m` y oscilación `2·(1.2 − 0.08·pos)` m; desmarque adelantado (fuera de juego) con probabilidad `150‰·(1.2 − 0.08·pos)` por ventana; retraso en la trampa `(1 − pos/10)·3 m`; radio para elegir a quién marcar `× (0.8 + 0.04·pos)` |
-| `vision` VIS (AI ONLY) | Ruido de decisión del portador `× (1.4 − 0.08·vis)`; no pasa a compañeros más allá de `línea del fuera de juego + (10 − vis)·0.8 m`; cambio de orientación solo con `vis ≥ 6` |
+| `positioning` POS (AI ONLY) | Fuera de juego: margen `holdMargin = 0.4 − (5 − pos)·0.25 m` y oscilación `2·(1.2 − 0.08·pos)` m; desmarque adelantado (fuera de juego) con probabilidad `150‰·(1.2 − 0.08·pos)` por ventana; retraso en la trampa `(1 − pos/10)·3 m`; lectura tardía de una línea que sube `× (1.3 − 0.1·pos)` (U5b); radio para elegir a quién marcar `× (0.8 + 0.04·pos)` |
+| `vision` VIS (AI ONLY) | Ruido de decisión del portador `× (1.4 − 0.08·vis)`; no pasa a compañeros más allá de `línea del fuera de juego + (10 − vis)·0.8 m` (más el error de una línea que sube `× (1.3 − 0.1·vis)`, U5b); cambio de orientación solo con `vis ≥ 6` |
 
 **Aptitud por rol** (`tactics.js:roleSuitability`): media ponderada de
 los atributos del rol (`duties.*.attrW`) × 10, × 0.6 si el rol no es de su
@@ -876,15 +895,17 @@ bajo y un FIT bajo: mejor un bloque medio o bajo.
 1. Perfil del equipo (§12.5) y del rival. `z` = cada índice frente a la
    media y la desviación de los 24 equipos (`leagueNorms`); `zr` = `z` menos
    la media de sus seis `z` (en qué es **relativamente** mejor el equipo).
-   Fuerza relativa `Δ` = media de los seis índices propios − la del rival.
+   Fuerza relativa `Δ` = media de los seis índices propios − la del rival;
+   sin rival (U5b, D-U5b-game-4), − la media de la liga (`norms.mu`): un
+   equipo flojo juega replegado aunque no se sepa el rival.
 2. Para cada preset sin `never` (ATAQUE TOTAL y CERROJO no se eligen solos):
    - **puertas** (`gate`): p. ej. PRESION ALTA pide LINE ≥ 6 y PRESS ≥ 5.5,
-     POSESION POSS ≥ 7, CONTRAGOLPE CNT ≥ 7, BLOQUE BAJO solo si el rival
-     es más fuerte por > 1.2 (`underdog`), ASFIXIA solo en `hard` y con
+     POSESION POSS ≥ 7, CONTRAGOLPE sin puerta desde U5b, BLOQUE BAJO solo si el rival
+     (o la media de la liga) es más fuerte por > 1.2 (`underdog`), ASFIXIA solo en `hard` y con
      `z(PRESS) ≥ 0.3`;
    - **puntuación** = `bias` + `diffBias[dificultad]` + Σ `w·zr` +
      `vsStronger·clamp(−Δ/0.6, −1, 1)` (los presets de bloque puntúan más
-     contra un rival más fuerte).
+     contra un rival más fuerte; U5b: CONTRAGOLPE 0.5, BLOQUE MEDIO 0.6).
 3. Gana la puntuación más alta; si la segunda está a < 0.15, la semilla del
    partido decide (variedad).
 4. Ajustes por el rival (`autoRules`): delanteros rivales rápidos (CNT ≥
@@ -898,9 +919,11 @@ bajo y un FIT bajo: mejor un bloque medio o bajo.
 6. Formación del preset; si cambia la formación, alineación por aptitud
    (`defaultLineup bySuitability`); roles del preset (`dutiesFor`).
 
-Resultado medido (`tactics-metrics --auto`, normal, sin rival): 5 presets
-distintos entre los 24 equipos (EQUILIBRADO 14, PRESION ALTA 4, JUEGO
-DIRECTO 3, POSESION 2, CONTRAGOLPE 1).
+Resultado medido (`tactics-metrics --auto`, normal, sin rival, U5b): 7
+presets distintos entre los 24 equipos (EQUILIBRADO 8, CONTRAGOLPE 5,
+PRESION ALTA 4, JUEGO DIRECTO 3, POSESION 2, BLOQUE BAJO 1, BLOQUE MEDIO
+1). Los seis equipos de nivel 3 juegan replegados (CONTRAGOLPE, BLOQUE
+BAJO o BLOQUE MEDIO). En U5 eran 5 presets con EQUILIBRADO 14.
 
 **Durante el partido** (`rules.js:adjustTick`, cada `eval_s` = 1 s, solo
 equipos con `tac.auto = 1`, es decir la CPU):

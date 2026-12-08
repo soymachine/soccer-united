@@ -58,7 +58,9 @@ test('stall breaker: an idle human carrier at halfway is challenged by every CPU
   }
 });
 
-test('compact block: TIGHT keeps the midfield formation targets within line + mfGapOut_m out of possession', () => {
+// U5b-game (D-U5b-game-3): the two-bank cap is off in every preset (mfGapOut_m 0: it cost the deep
+// blocks their outlets); the mechanism stays and is checked here with mfGapOut_m forced to 16
+test('compact block: mfGapOut_m (when set) keeps the midfield formation targets within line + mfGapOut_m out of possession', () => {
   const P = TAC.getPreset(T, 'bloque-bajo');
   const setup = matchSetup(D.teams, { seed: 3, home: 'ENG', away: 'FRA', humans: [null, null], T,
     tactics: [P.rec, null], duties: [P.duty, null], formations: [P.formation, undefined] });
@@ -69,7 +71,7 @@ test('compact block: TIGHT keeps the midfield formation targets within line + mf
     const b = st.ball;
     if (st.phase !== 'play' || b.owner < 0 || st.players[b.owner].team !== 1 || !sim.aiw) continue;
     const A = sim.AIt[0].formations, sgn = attackSign(0, st.half), og = ownGoalY(0, st.half), out = new Float64Array(2);
-    assert.ok(A.mfGapOut_m > 0);
+    A.mfGapOut_m = 16; A.mfGapZone = 1;
     for (let i = 1; i < 11; i++) {
       if (st.players[i].role !== 'MF') continue;
       formationTarget(sim, st, i, 1, out);

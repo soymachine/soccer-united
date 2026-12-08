@@ -21,7 +21,7 @@
 // cpuSpeedMul and keeperReaction_s.
 
 import { rand } from '../../engine/math/prng.js';
-import { CX, defendedEnd, objInPenaltyBox } from '../pitch.js';
+import { CX, LENGTH, defendedEnd, objInPenaltyBox } from '../pitch.js';
 import { REQ, atan2, atan2R, sincosAt, sqrt, abs, isScripted, isGK, isBusy, attackGoalY, attackAngle, ownGoalY, attackSign } from '../common.js';
 import { keeperThink } from './keeper.js';
 import { carrier } from './carrier.js';
@@ -129,9 +129,15 @@ function offBall(ctx, state, i, poss, sposs) {
       _t[0] = mx + (b.x - mx) * c; _t[1] = my + (b.y - my) * c;
       // U5-fix-game (D-U5-fix-game-1): in a compact block a midfielder marks in his zone, not up the pitch
       const F = A.formations;
-      if (F.mfGapOut_m > 0 && p.role === 'MF') {
+      if (F.mfGapOut_m > 0 && F.markSlack_m < 50 && p.role === 'MF' && w.ballD[p.team] < F.mfGapZone * LENGTH) {
         const sg = attackSign(p.team, state.half), lim = w.line[p.team] + F.mfGapOut_m + F.markSlack_m;
         if ((_t[1] - ogy) * sg > lim) _t[1] = ogy + sg * lim;
+      }
+      // U5b (D-U5b-game-2): on a trap step-up a defender marking a forward steps up with the line
+      // (he leaves the man offside instead of keeping him on)
+      if (w.lineState[p.team] > 0 && p.role === 'DF') {
+        const sg = attackSign(p.team, state.half), lim = w.line[p.team] - (1 - p.attr.positioning / 10) * F.trapLag_m;
+        if ((_t[1] - ogy) * sg < lim) _t[1] = ogy + sg * lim;
       }
       moveToT(ctx, state, i, _t, true, 0);
       return;
@@ -150,7 +156,10 @@ function offBall(ctx, state, i, poss, sposs) {
           const lt = p.team === 0 ? state.aux.lossT1 : state.aux.lossT0;
           if (state.tick - lt < A.carrier.counter_s / ctx.dt) full = true;
         }
-      } else formationTarget(ctx, state, i, sposs, _t);
+      } else {
+        formationTarget(ctx, state, i, sposs, _t);
+        if (w.lineState[p.team] > 0 && p.role === 'DF') full = true;   // U5b: the trap steps up at a sprint
+      }
       const rs = ctx.dutyFx[dutyRow(state, i) + FX.recSprint_m];
       moveToT(ctx, state, i, _t, full, rs > 0 ? rs : A.roles.returnSprintBeyond_m);
     }

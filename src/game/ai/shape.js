@@ -66,8 +66,13 @@ export function prepareShape(ctx, state, poss) {
         _sc[0] = o.face; sincosAt(_sc, 0);
         const fwd = -_sc[0] * sgn;                         // cos(face − the carrier's attack angle)
         const covered = near < F.stepUpCover_m * F.stepUpCover_m || fwd < -0.2;
-        if (F.dropOff_m > 0 && !covered && fwd > 0.3 && ballD < F.dropZone * LENGTH) { line -= F.dropOff_m; ls = -1; }
-        if (F.stepUp_m > 0 && aux.offRule && covered) { line += F.stepUp_m; ls = 1; }
+        // U5b (D-U5b-game-2): TRAP also steps up at the pass moment — the carrier has the ball under
+        // control (trapAfter_s on it), head up (nobody within trapHeadUp_m, facing forward) and is
+        // within trapReach_m of our line (a ball in behind is on): the whole line steps up together
+        const headUp = F.trapHeadUp_m > 0 && !covered && fwd > 0.3 && near > F.trapHeadUp_m * F.trapHeadUp_m &&
+          o.act === 'dribble' && o.actT >= F.trapAfter_s && ballD - line < F.trapReach_m;
+        if (F.dropOff_m > 0 && !covered && !headUp && fwd > 0.3 && ballD < F.dropZone * LENGTH) { line -= F.dropOff_m; ls = -1; }
+        if (F.stepUp_m > 0 && aux.offRule && (covered || headUp)) { line += F.stepUp_m; ls = 1; }
       }
     } else if (F.stepUp_m > 0 && aux.offRule && b.owner < 0 && aux.passTo >= 0 && state.players[aux.passTo].team === 1 - t &&
                b.vy * sgn > F.backPassVy_mps) {
@@ -82,17 +87,24 @@ export function prepareShape(ctx, state, poss) {
     w.dfAvg[t] = homeLine;
     // U5: the offside line team t attacks (depth from t's own goal): the opponents' second-last
     // player (keeper counts, sent-off players do not), at least halfway, at least the ball
-    let d1 = -1e9, d2 = -1e9;
+    let d1 = -1e9, d2 = -1e9, j1 = -1, j2 = -1;
     for (let j = (1 - t) * 11; j < (1 - t) * 11 + 11; j++) {
       const q = state.players[j];
       if (q.sentOff) continue;
       const d = (q.y - og) * sgn;
-      if (d > d1) { d2 = d1; d1 = d; } else if (d > d2) d2 = d;
+      if (d > d1) { d2 = d1; j2 = j1; d1 = d; j1 = j; } else if (d > d2) { d2 = d; j2 = j; }
     }
     let ol = d2 > CY ? d2 : CY;
     if (ballD > ol) ol = ballD;
     w.offLine[t] = ol;
+    // U5b (D-U5b-game-2): how fast that line comes toward us (m/s, ≥ 0): the opponents stepping up.
+    // Attackers read the line late (holdMargin: readLag), so a coordinated step-up catches them.
+    const sv = ol === d2 && j2 >= 0 ? -state.players[j2].vy * sgn : 0;
+    w.offLineV[t] = sv > 0 ? sv : 0;
   }
+  // only a line stepping up as a unit (TRAP / back-pass step, lineState > 0) is misread: a flat
+  // line's tick-to-tick drift fed the hold targets noise the net guest could not predict (p95)
+  for (let t = 0; t < 2; t++) if (w.lineState[1 - t] <= 0) w.offLineV[t] = 0;
 }
 
 /**
@@ -103,7 +115,8 @@ export function prepareShape(ctx, state, poss) {
 function holdMargin(ctx, state, i, row) {
   const O = ctx.AIt[state.players[i].team].offside, pos = state.players[i].attr.positioning;
   const per = O.wobblePeriod_ticks, ph = ((state.tick + i * 53) % per) / per, tri = ph < 0.5 ? 2 * ph : 2 - 2 * ph;
-  _hm[0] = O.holdMargin_m + ctx.dutyFx[row + FX.holdMargin_m] - (5 - pos) * O.posErr_m - O.wobble_m * (1.2 - 0.08 * pos) * tri;   // register: no boxed return
+  _hm[0] = O.holdMargin_m + ctx.dutyFx[row + FX.holdMargin_m] - (5 - pos) * O.posErr_m - O.wobble_m * (1.2 - 0.08 * pos) * tri   // register: no boxed return
+    - ctx.aiw.offLineV[state.players[i].team] * O.readLag_s * (1.3 - 0.1 * pos);   // U5b: a line stepping up is read late
 }
 
 /** U5: is player i's run in window `slot` mistimed (goes past the line)? Deterministic hash (D-U5-game-7). */
@@ -135,16 +148,34 @@ export function formationTarget(ctx, state, i, poss, out) {
     d = line + F.minGap_m;                               // MF / FW kept back as rest defence
   } else {
     d = homeD + (w.ballD[t] - CY) * F.follow[1] * (mine ? 1 : F.followMulOut);   // U5: block depth only out of possession
-    if (mine) d += p.role === 'DF' ? F.attackShift_m * 0.8 : F.attackShift_m + (p.role === 'FW' ? F.forwardExtra_m : 0);
+    if (mine) {
+      d += p.role === 'DF' ? F.attackShift_m * 0.8 : F.attackShift_m + (p.role === 'FW' ? F.forwardExtra_m : 0);
+      // U5b (D-U5b-game-1): in our counter window (the opponent just lost it) the MF / FW break
+      // ahead of the ball (counterShift_m), so the counter has men up the pitch to play to
+      if (F.counterShift_m > 0 && p.role !== 'DF') {
+        const lt = t === 0 ? state.aux.lossT1 : state.aux.lossT0;
+        if (state.tick - lt < ctx.AIt[t].carrier.counter_s / ctx.dt) d += F.counterShift_m;
+      }
+    }
     else if (poss === 1 - t) d -= F.defendShift_m;
     if (!mine) d += fx[row + FX.outD_m];
     // U5 compactness (axis compact) acts out of possession only (spanMulOut / gapMulOut; D-U5-game-9)
     const gap = mine ? F.minGap_m : F.minGap_m * F.gapMulOut, span = mine ? F.maxSpan_m : F.maxSpan_m * F.spanMulOut;
     if (d < line + gap) d = line + gap;
-    if (d > line + span) d = line + span;
+    if (d > line + span && !(F.fwHold > 0 && p.role === 'FW')) d = line + span;   // U5b: forwards who wait stay up (the outlet)
     // U5-fix-game (D-U5-fix-game-1): a compact block drops its midfield with the line (two banks)
-    if (!mine && F.mfGapOut_m > 0 && p.role === 'MF' && d > line + F.mfGapOut_m) d = line + F.mfGapOut_m;
-    if (!mine && F.fwHold > 0 && p.role === 'FW' && d < F.fwHoldFrac * LENGTH - 5) d = F.fwHoldFrac * LENGTH - 5;
+    // U5b (D-U5b-game-3): only while the ball is within mfGapZone·L of our goal (the block compresses
+    // as the ball comes; further away the midfield keeps its height and its outlets)
+    if (!mine && F.mfGapOut_m > 0 && p.role === 'MF' && d > line + F.mfGapOut_m && w.ballD[t] < F.mfGapZone * LENGTH) d = line + F.mfGapOut_m;
+    if (!mine && F.fwHold > 0 && p.role === 'FW') {
+      if (d < F.fwHoldFrac * LENGTH - 5) d = F.fwHoldFrac * LENGTH - 5;
+      // U5b (D-U5b-game-1): the outlet waits on the shoulder of the opponents' last line (fwShoulder_m
+      // short of it), so a won ball can be played straight in behind
+      if (F.fwShoulder_m > 0) {
+        const sh = w.offLine[t] - F.fwShoulder_m - w.offLineV[t] * ctx.AIt[t].offside.readLag_s;
+        if (d < sh) d = sh;
+      }
+    }
     // forwards in possession play off the opponents' last line (U1-ai-space, D-U1-ai-4): at
     // least up to fwOnLine_m short of it, however far back the own block is. With the
     // maxSpan clamp alone they stopped ~30 m from goal while the defending line sat at 6 m,
