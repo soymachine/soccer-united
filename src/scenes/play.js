@@ -154,11 +154,12 @@ export async function createPlay({ T, teams, renderer, input = null, lib = null,
       }
       cam.snap(director.holdSim ? 1 : alpha, view.camPx);
       if (mv) mv.update(view, state, prev, director.holdSim ? 1 : alpha);
-      else { view.ball = bv.update(state.ball, 0, alpha, prev.ball); view.characters.length = 0; }
+      else { view.ball = bv.updateAt(state.ball, (state.tick + alpha) / 60, alpha, prev.ball); view.characters.length = 0; }
       if (replay && !director.holdSim) replay.recordView(state.tick, view);
       if (layer && hudOpts) {
         hudOpts.state = state; hudOpts.prev = prev; hudOpts.alpha = alpha; hudOpts.camPx = view.camPx;
         hudOpts.roots = mv ? mv.draws : null;
+        hudOpts.refCard = mv ? mv.referee.card : null;   // U3: card in the referee's hand
         hud.draw(layer, hudOpts);
       }
       if (layer && director.holdSim) director.drawOverlay(layer);

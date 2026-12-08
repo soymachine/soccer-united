@@ -1,0 +1,4990 @@
+{
+ "args": {
+  "out": "docs/tracking/rounds/U3/verify/keeper-probe",
+  "quiet": true,
+  "set": [],
+  "difficulty": "normal"
+ },
+ "summary": {
+  "cases": 244,
+  "dives": 25,
+  "weirdCases": 0,
+  "byFlag": {
+   "wide": 0,
+   "slow": 0,
+   "reachable": 0,
+   "wrongdir": 0,
+   "passed": 0,
+   "early": 0,
+   "repeat": 0,
+   "own": 0,
+   "gaveup": 0,
+   "roller": 0
+  },
+  "byGroup": {
+   "shot": {
+    "cases": 120,
+    "dives": 23,
+    "weird": 0,
+    "onTarget": 120,
+    "goals": 23
+   },
+   "wide": {
+    "cases": 54,
+    "dives": 0,
+    "weird": 0,
+    "onTarget": 0,
+    "goals": 0
+   },
+   "over": {
+    "cases": 4,
+    "dives": 0,
+    "weird": 0,
+    "onTarget": 0,
+    "goals": 0
+   },
+   "roller": {
+    "cases": 27,
+    "dives": 2,
+    "weird": 0,
+    "onTarget": 23,
+    "goals": 4
+   },
+   "backpass": {
+    "cases": 27,
+    "dives": 0,
+    "weird": 0,
+    "onTarget": 7,
+    "goals": 0
+   },
+   "cross": {
+    "cases": 6,
+    "dives": 0,
+    "weird": 0,
+    "onTarget": 0,
+    "goals": 0
+   },
+   "square": {
+    "cases": 6,
+    "dives": 0,
+    "weird": 0,
+    "onTarget": 0,
+    "goals": 0
+   }
+  },
+  "onTargetSaveRate": 0.811
+ },
+ "rows": [
+  {
+   "id": "shot-0",
+   "group": "shot",
+   "from": [
+    45.3,
+    9
+   ],
+   "to": [
+    40.7,
+    0,
+    0.2
+   ],
+   "v": 19,
+   "onTarget": true,
+   "dives": 1,
+   "dive": {
+    "tick": 7,
+    "kick": 61,
+    "ballV": 18.6,
+    "ballD": 4.1,
+    "off": 2.53,
+    "tArr": 0.17,
+    "passed": false,
+    "dirErr_deg": 0,
+    "dir_deg": 153,
+    "lastTeam": 0
+   },
+   "outcome": "goal",
+   "weird": []
+  },
+  {
+   "id": "shot-1",
+   "group": "shot",
+   "from": [
+    45.3,
+    9
+   ],
+   "to": [
+    40.7,
+    0,
+    1
+   ],
+   "v": 26,
+   "onTarget": true,
+   "dives": 1,
+   "dive": {
+    "tick": 7,
+    "kick": 61,
+    "ballV": 25.2,
+    "ballD": 3.5,
+    "off": 2.53,
+    "tArr": 0.1,
+    "passed": false,
+    "dirErr_deg": 0,
+    "dir_deg": 153,
+    "lastTeam": 0
+   },
+   "outcome": "goal",
+   "weird": []
+  },
+  {
+   "id": "shot-2",
+   "group": "shot",
+   "from": [
+    45.3,
+    9
+   ],
+   "to": [
+    40.7,
+    0,
+    1.9
+   ],
+   "v": 31,
+   "onTarget": true,
+   "dives": 1,
+   "dive": {
+    "tick": 7,
+    "kick": 61,
+    "ballV": 29.9,
+    "ballD": 3.2,
+    "off": 2.53,
+    "tArr": 0.06,
+    "passed": false,
+    "dirErr_deg": 0,
+    "dir_deg": 153,
+    "lastTeam": 0
+   },
+   "outcome": "goal",
+   "weird": []
+  },
+  {
+   "id": "shot-3",
+   "group": "shot",
+   "from": [
+    45.3,
+    9
+   ],
+   "to": [
+    43.8,
+    0,
+    0.2
+   ],
+   "v": 19,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "corner",
+   "weird": []
+  },
+  {
+   "id": "shot-4",
+   "group": "shot",
+   "from": [
+    45.3,
+    9
+   ],
+   "to": [
+    43.8,
+    0,
+    1
+   ],
+   "v": 26,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "corner",
+   "weird": []
+  },
+  {
+   "id": "shot-5",
+   "group": "shot",
+   "from": [
+    45.3,
+    9
+   ],
+   "to": [
+    43.8,
+    0,
+    1.9
+   ],
+   "v": 31,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "corner",
+   "weird": []
+  },
+  {
+   "id": "shot-6",
+   "group": "shot",
+   "from": [
+    45.3,
+    9
+   ],
+   "to": [
+    45.9,
+    0,
+    0.2
+   ],
+   "v": 19,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "goal",
+   "weird": []
+  },
+  {
+   "id": "shot-7",
+   "group": "shot",
+   "from": [
+    45.3,
+    9
+   ],
+   "to": [
+    45.9,
+    0,
+    1
+   ],
+   "v": 26,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "catch",
+   "weird": []
+  },
+  {
+   "id": "shot-8",
+   "group": "shot",
+   "from": [
+    45.3,
+    9
+   ],
+   "to": [
+    45.9,
+    0,
+    1.9
+   ],
+   "v": 31,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "corner",
+   "weird": []
+  },
+  {
+   "id": "shot-9",
+   "group": "shot",
+   "from": [
+    45.3,
+    9
+   ],
+   "to": [
+    49.9,
+    0,
+    0.2
+   ],
+   "v": 19,
+   "onTarget": true,
+   "dives": 1,
+   "dive": {
+    "tick": 7,
+    "kick": 61,
+    "ballV": 18.6,
+    "ballD": 4.1,
+    "off": 2.53,
+    "tArr": 0.17,
+    "passed": false,
+    "dirErr_deg": 0,
+    "dir_deg": 27,
+    "lastTeam": 0
+   },
+   "outcome": "goal",
+   "weird": []
+  },
+  {
+   "id": "shot-10",
+   "group": "shot",
+   "from": [
+    45.3,
+    9
+   ],
+   "to": [
+    49.9,
+    0,
+    1
+   ],
+   "v": 26,
+   "onTarget": true,
+   "dives": 1,
+   "dive": {
+    "tick": 7,
+    "kick": 61,
+    "ballV": 25.2,
+    "ballD": 3.5,
+    "off": 2.53,
+    "tArr": 0.1,
+    "passed": false,
+    "dirErr_deg": 0,
+    "dir_deg": 27,
+    "lastTeam": 0
+   },
+   "outcome": "goal",
+   "weird": []
+  },
+  {
+   "id": "shot-11",
+   "group": "shot",
+   "from": [
+    45.3,
+    9
+   ],
+   "to": [
+    49.9,
+    0,
+    1.9
+   ],
+   "v": 31,
+   "onTarget": true,
+   "dives": 1,
+   "dive": {
+    "tick": 7,
+    "kick": 61,
+    "ballV": 29.9,
+    "ballD": 3.2,
+    "off": 2.53,
+    "tArr": 0.06,
+    "passed": false,
+    "dirErr_deg": 0,
+    "dir_deg": 27,
+    "lastTeam": 0
+   },
+   "outcome": "goal",
+   "weird": []
+  },
+  {
+   "id": "shot-12",
+   "group": "shot",
+   "from": [
+    31.3,
+    14
+   ],
+   "to": [
+    40.7,
+    0,
+    0.2
+   ],
+   "v": 19,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "catch",
+   "weird": []
+  },
+  {
+   "id": "shot-13",
+   "group": "shot",
+   "from": [
+    31.3,
+    14
+   ],
+   "to": [
+    40.7,
+    0,
+    1
+   ],
+   "v": 26,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "corner",
+   "weird": []
+  },
+  {
+   "id": "shot-14",
+   "group": "shot",
+   "from": [
+    31.3,
+    14
+   ],
+   "to": [
+    40.7,
+    0,
+    1.9
+   ],
+   "v": 31,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "goal",
+   "weird": []
+  },
+  {
+   "id": "shot-15",
+   "group": "shot",
+   "from": [
+    31.3,
+    14
+   ],
+   "to": [
+    43.8,
+    0,
+    0.2
+   ],
+   "v": 19,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "catch",
+   "weird": []
+  },
+  {
+   "id": "shot-16",
+   "group": "shot",
+   "from": [
+    31.3,
+    14
+   ],
+   "to": [
+    43.8,
+    0,
+    1
+   ],
+   "v": 26,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "catch",
+   "weird": []
+  },
+  {
+   "id": "shot-17",
+   "group": "shot",
+   "from": [
+    31.3,
+    14
+   ],
+   "to": [
+    43.8,
+    0,
+    1.9
+   ],
+   "v": 31,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "corner",
+   "weird": []
+  },
+  {
+   "id": "shot-18",
+   "group": "shot",
+   "from": [
+    31.3,
+    14
+   ],
+   "to": [
+    45.9,
+    0,
+    0.2
+   ],
+   "v": 19,
+   "onTarget": true,
+   "dives": 1,
+   "dive": {
+    "tick": 93,
+    "kick": 149,
+    "ballV": 37,
+    "ballD": 1,
+    "off": 1.02,
+    "tArr": 0,
+    "passed": false,
+    "dirErr_deg": 0,
+    "dir_deg": 27,
+    "lastTeam": 0
+   },
+   "outcome": "parry",
+   "weird": []
+  },
+  {
+   "id": "shot-19",
+   "group": "shot",
+   "from": [
+    31.3,
+    14
+   ],
+   "to": [
+    45.9,
+    0,
+    1
+   ],
+   "v": 26,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "catch",
+   "weird": []
+  },
+  {
+   "id": "shot-20",
+   "group": "shot",
+   "from": [
+    31.3,
+    14
+   ],
+   "to": [
+    45.9,
+    0,
+    1.9
+   ],
+   "v": 31,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "loose",
+   "weird": []
+  },
+  {
+   "id": "shot-21",
+   "group": "shot",
+   "from": [
+    31.3,
+    14
+   ],
+   "to": [
+    49.9,
+    0,
+    0.2
+   ],
+   "v": 19,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "corner",
+   "weird": []
+  },
+  {
+   "id": "shot-22",
+   "group": "shot",
+   "from": [
+    31.3,
+    14
+   ],
+   "to": [
+    49.9,
+    0,
+    1
+   ],
+   "v": 26,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "catch",
+   "weird": []
+  },
+  {
+   "id": "shot-23",
+   "group": "shot",
+   "from": [
+    31.3,
+    14
+   ],
+   "to": [
+    49.9,
+    0,
+    1.9
+   ],
+   "v": 31,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "goal",
+   "weird": []
+  },
+  {
+   "id": "shot-24",
+   "group": "shot",
+   "from": [
+    45.3,
+    14
+   ],
+   "to": [
+    40.7,
+    0,
+    0.2
+   ],
+   "v": 19,
+   "onTarget": true,
+   "dives": 1,
+   "dive": {
+    "tick": 12,
+    "kick": 61,
+    "ballV": 18.3,
+    "ballD": 5.7,
+    "off": 2.31,
+    "tArr": 0.29,
+    "passed": false,
+    "dirErr_deg": 0,
+    "dir_deg": 162,
+    "lastTeam": 0
+   },
+   "outcome": "goal",
+   "weird": []
+  },
+  {
+   "id": "shot-25",
+   "group": "shot",
+   "from": [
+    45.3,
+    14
+   ],
+   "to": [
+    40.7,
+    0,
+    1
+   ],
+   "v": 26,
+   "onTarget": true,
+   "dives": 1,
+   "dive": {
+    "tick": 7,
+    "kick": 61,
+    "ballV": 25.2,
+    "ballD": 6.4,
+    "off": 2.68,
+    "tArr": 0.23,
+    "passed": false,
+    "dirErr_deg": 0,
+    "dir_deg": 162,
+    "lastTeam": 0
+   },
+   "outcome": "goal",
+   "weird": []
+  },
+  {
+   "id": "shot-26",
+   "group": "shot",
+   "from": [
+    45.3,
+    14
+   ],
+   "to": [
+    40.7,
+    0,
+    1.9
+   ],
+   "v": 31,
+   "onTarget": true,
+   "dives": 1,
+   "dive": {
+    "tick": 7,
+    "kick": 61,
+    "ballV": 29.9,
+    "ballD": 5.9,
+    "off": 2.68,
+    "tArr": 0.18,
+    "passed": false,
+    "dirErr_deg": 0,
+    "dir_deg": 162,
+    "lastTeam": 0
+   },
+   "outcome": "parry",
+   "weird": []
+  },
+  {
+   "id": "shot-27",
+   "group": "shot",
+   "from": [
+    45.3,
+    14
+   ],
+   "to": [
+    43.8,
+    0,
+    0.2
+   ],
+   "v": 19,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "catch",
+   "weird": []
+  },
+  {
+   "id": "shot-28",
+   "group": "shot",
+   "from": [
+    45.3,
+    14
+   ],
+   "to": [
+    43.8,
+    0,
+    1
+   ],
+   "v": 26,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "catch",
+   "weird": []
+  },
+  {
+   "id": "shot-29",
+   "group": "shot",
+   "from": [
+    45.3,
+    14
+   ],
+   "to": [
+    43.8,
+    0,
+    1.9
+   ],
+   "v": 31,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "corner",
+   "weird": []
+  },
+  {
+   "id": "shot-30",
+   "group": "shot",
+   "from": [
+    45.3,
+    14
+   ],
+   "to": [
+    45.9,
+    0,
+    0.2
+   ],
+   "v": 19,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "catch",
+   "weird": []
+  },
+  {
+   "id": "shot-31",
+   "group": "shot",
+   "from": [
+    45.3,
+    14
+   ],
+   "to": [
+    45.9,
+    0,
+    1
+   ],
+   "v": 26,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "corner",
+   "weird": []
+  },
+  {
+   "id": "shot-32",
+   "group": "shot",
+   "from": [
+    45.3,
+    14
+   ],
+   "to": [
+    45.9,
+    0,
+    1.9
+   ],
+   "v": 31,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "corner",
+   "weird": []
+  },
+  {
+   "id": "shot-33",
+   "group": "shot",
+   "from": [
+    45.3,
+    14
+   ],
+   "to": [
+    49.9,
+    0,
+    0.2
+   ],
+   "v": 19,
+   "onTarget": true,
+   "dives": 1,
+   "dive": {
+    "tick": 12,
+    "kick": 61,
+    "ballV": 18.3,
+    "ballD": 5.7,
+    "off": 2.31,
+    "tArr": 0.29,
+    "passed": false,
+    "dirErr_deg": 0,
+    "dir_deg": 18,
+    "lastTeam": 0
+   },
+   "outcome": "goal",
+   "weird": []
+  },
+  {
+   "id": "shot-34",
+   "group": "shot",
+   "from": [
+    45.3,
+    14
+   ],
+   "to": [
+    49.9,
+    0,
+    1
+   ],
+   "v": 26,
+   "onTarget": true,
+   "dives": 1,
+   "dive": {
+    "tick": 7,
+    "kick": 61,
+    "ballV": 25.2,
+    "ballD": 6.4,
+    "off": 2.68,
+    "tArr": 0.23,
+    "passed": false,
+    "dirErr_deg": 0,
+    "dir_deg": 18,
+    "lastTeam": 0
+   },
+   "outcome": "goal",
+   "weird": []
+  },
+  {
+   "id": "shot-35",
+   "group": "shot",
+   "from": [
+    45.3,
+    14
+   ],
+   "to": [
+    49.9,
+    0,
+    1.9
+   ],
+   "v": 31,
+   "onTarget": true,
+   "dives": 1,
+   "dive": {
+    "tick": 7,
+    "kick": 61,
+    "ballV": 29.9,
+    "ballD": 5.9,
+    "off": 2.68,
+    "tArr": 0.18,
+    "passed": false,
+    "dirErr_deg": 0,
+    "dir_deg": 18,
+    "lastTeam": 0
+   },
+   "outcome": "parry",
+   "weird": []
+  },
+  {
+   "id": "shot-36",
+   "group": "shot",
+   "from": [
+    57.3,
+    14
+   ],
+   "to": [
+    40.7,
+    0,
+    0.2
+   ],
+   "v": 19,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "loose",
+   "weird": []
+  },
+  {
+   "id": "shot-37",
+   "group": "shot",
+   "from": [
+    57.3,
+    14
+   ],
+   "to": [
+    40.7,
+    0,
+    1
+   ],
+   "v": 26,
+   "onTarget": true,
+   "dives": 1,
+   "dive": {
+    "tick": 12,
+    "kick": 61,
+    "ballV": 24.7,
+    "ballD": 7.2,
+    "off": 1.93,
+    "tArr": 0.28,
+    "passed": false,
+    "dirErr_deg": 0,
+    "dir_deg": 130,
+    "lastTeam": 0
+   },
+   "outcome": "goal",
+   "weird": []
+  },
+  {
+   "id": "shot-38",
+   "group": "shot",
+   "from": [
+    57.3,
+    14
+   ],
+   "to": [
+    40.7,
+    0,
+    1.9
+   ],
+   "v": 31,
+   "onTarget": true,
+   "dives": 1,
+   "dive": {
+    "tick": 7,
+    "kick": 61,
+    "ballV": 29.9,
+    "ballD": 8.4,
+    "off": 2.21,
+    "tArr": 0.27,
+    "passed": false,
+    "dirErr_deg": 0,
+    "dir_deg": 130,
+    "lastTeam": 0
+   },
+   "outcome": "corner",
+   "weird": []
+  },
+  {
+   "id": "shot-39",
+   "group": "shot",
+   "from": [
+    57.3,
+    14
+   ],
+   "to": [
+    43.8,
+    0,
+    0.2
+   ],
+   "v": 19,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "catch",
+   "weird": []
+  },
+  {
+   "id": "shot-40",
+   "group": "shot",
+   "from": [
+    57.3,
+    14
+   ],
+   "to": [
+    43.8,
+    0,
+    1
+   ],
+   "v": 26,
+   "onTarget": true,
+   "dives": 1,
+   "dive": {
+    "tick": 102,
+    "kick": 157,
+    "ballV": 33.5,
+    "ballD": 2.8,
+    "off": 2.38,
+    "tArr": 0.05,
+    "passed": false,
+    "dirErr_deg": 0,
+    "dir_deg": 161,
+    "lastTeam": 0
+   },
+   "outcome": "goal",
+   "weird": []
+  },
+  {
+   "id": "shot-41",
+   "group": "shot",
+   "from": [
+    57.3,
+    14
+   ],
+   "to": [
+    43.8,
+    0,
+    1.9
+   ],
+   "v": 31,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "loose",
+   "weird": []
+  },
+  {
+   "id": "shot-42",
+   "group": "shot",
+   "from": [
+    57.3,
+    14
+   ],
+   "to": [
+    45.9,
+    0,
+    0.2
+   ],
+   "v": 19,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "catch",
+   "weird": []
+  },
+  {
+   "id": "shot-43",
+   "group": "shot",
+   "from": [
+    57.3,
+    14
+   ],
+   "to": [
+    45.9,
+    0,
+    1
+   ],
+   "v": 26,
+   "onTarget": true,
+   "dives": 1,
+   "dive": {
+    "tick": 97,
+    "kick": 152,
+    "ballV": 33.6,
+    "ballD": 3.2,
+    "off": 2.8,
+    "tArr": 0.04,
+    "passed": false,
+    "dirErr_deg": 0,
+    "dir_deg": 157,
+    "lastTeam": 0
+   },
+   "outcome": "goal",
+   "weird": []
+  },
+  {
+   "id": "shot-44",
+   "group": "shot",
+   "from": [
+    57.3,
+    14
+   ],
+   "to": [
+    45.9,
+    0,
+    1.9
+   ],
+   "v": 31,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "loose",
+   "weird": []
+  },
+  {
+   "id": "shot-45",
+   "group": "shot",
+   "from": [
+    57.3,
+    14
+   ],
+   "to": [
+    49.9,
+    0,
+    0.2
+   ],
+   "v": 19,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "goal",
+   "weird": []
+  },
+  {
+   "id": "shot-46",
+   "group": "shot",
+   "from": [
+    57.3,
+    14
+   ],
+   "to": [
+    49.9,
+    0,
+    1
+   ],
+   "v": 26,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "corner",
+   "weird": []
+  },
+  {
+   "id": "shot-47",
+   "group": "shot",
+   "from": [
+    57.3,
+    14
+   ],
+   "to": [
+    49.9,
+    0,
+    1.9
+   ],
+   "v": 31,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "goal",
+   "weird": []
+  },
+  {
+   "id": "shot-48",
+   "group": "shot",
+   "from": [
+    31.3,
+    20
+   ],
+   "to": [
+    40.7,
+    0,
+    0.2
+   ],
+   "v": 19,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "catch",
+   "weird": []
+  },
+  {
+   "id": "shot-49",
+   "group": "shot",
+   "from": [
+    31.3,
+    20
+   ],
+   "to": [
+    40.7,
+    0,
+    1
+   ],
+   "v": 26,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "catch",
+   "weird": []
+  },
+  {
+   "id": "shot-50",
+   "group": "shot",
+   "from": [
+    31.3,
+    20
+   ],
+   "to": [
+    40.7,
+    0,
+    1.9
+   ],
+   "v": 31,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "corner",
+   "weird": []
+  },
+  {
+   "id": "shot-51",
+   "group": "shot",
+   "from": [
+    31.3,
+    20
+   ],
+   "to": [
+    43.8,
+    0,
+    0.2
+   ],
+   "v": 19,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "catch",
+   "weird": []
+  },
+  {
+   "id": "shot-52",
+   "group": "shot",
+   "from": [
+    31.3,
+    20
+   ],
+   "to": [
+    43.8,
+    0,
+    1
+   ],
+   "v": 26,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "goal",
+   "weird": []
+  },
+  {
+   "id": "shot-53",
+   "group": "shot",
+   "from": [
+    31.3,
+    20
+   ],
+   "to": [
+    43.8,
+    0,
+    1.9
+   ],
+   "v": 31,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "catch",
+   "weird": []
+  },
+  {
+   "id": "shot-54",
+   "group": "shot",
+   "from": [
+    31.3,
+    20
+   ],
+   "to": [
+    45.9,
+    0,
+    0.2
+   ],
+   "v": 19,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "catch",
+   "weird": []
+  },
+  {
+   "id": "shot-55",
+   "group": "shot",
+   "from": [
+    31.3,
+    20
+   ],
+   "to": [
+    45.9,
+    0,
+    1
+   ],
+   "v": 26,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "loose",
+   "weird": []
+  },
+  {
+   "id": "shot-56",
+   "group": "shot",
+   "from": [
+    31.3,
+    20
+   ],
+   "to": [
+    45.9,
+    0,
+    1.9
+   ],
+   "v": 31,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "corner",
+   "weird": []
+  },
+  {
+   "id": "shot-57",
+   "group": "shot",
+   "from": [
+    31.3,
+    20
+   ],
+   "to": [
+    49.9,
+    0,
+    0.2
+   ],
+   "v": 19,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "catch",
+   "weird": []
+  },
+  {
+   "id": "shot-58",
+   "group": "shot",
+   "from": [
+    31.3,
+    20
+   ],
+   "to": [
+    49.9,
+    0,
+    1
+   ],
+   "v": 26,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "catch",
+   "weird": []
+  },
+  {
+   "id": "shot-59",
+   "group": "shot",
+   "from": [
+    31.3,
+    20
+   ],
+   "to": [
+    49.9,
+    0,
+    1.9
+   ],
+   "v": 31,
+   "onTarget": true,
+   "dives": 1,
+   "dive": {
+    "tick": 26,
+    "kick": 61,
+    "ballV": 27.3,
+    "ballD": 8.1,
+    "off": 2.22,
+    "tArr": 0.29,
+    "passed": false,
+    "dirErr_deg": 0,
+    "dir_deg": 43,
+    "lastTeam": 0
+   },
+   "outcome": "goal",
+   "weird": []
+  },
+  {
+   "id": "shot-60",
+   "group": "shot",
+   "from": [
+    45.3,
+    20
+   ],
+   "to": [
+    40.7,
+    0,
+    0.2
+   ],
+   "v": 19,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "catch",
+   "weird": []
+  },
+  {
+   "id": "shot-61",
+   "group": "shot",
+   "from": [
+    45.3,
+    20
+   ],
+   "to": [
+    40.7,
+    0,
+    1
+   ],
+   "v": 26,
+   "onTarget": true,
+   "dives": 2,
+   "dive": {
+    "tick": 16,
+    "kick": 61,
+    "ballV": 24.3,
+    "ballD": 7.1,
+    "off": 2.18,
+    "tArr": 0.28,
+    "passed": false,
+    "dirErr_deg": 0,
+    "dir_deg": 167,
+    "lastTeam": 0
+   },
+   "outcome": "goal",
+   "weird": []
+  },
+  {
+   "id": "shot-62",
+   "group": "shot",
+   "from": [
+    45.3,
+    20
+   ],
+   "to": [
+    40.7,
+    0,
+    1.9
+   ],
+   "v": 31,
+   "onTarget": true,
+   "dives": 1,
+   "dive": {
+    "tick": 10,
+    "kick": 61,
+    "ballV": 29.4,
+    "ballD": 8.5,
+    "off": 2.71,
+    "tArr": 0.28,
+    "passed": false,
+    "dirErr_deg": 0,
+    "dir_deg": 167,
+    "lastTeam": 0
+   },
+   "outcome": "corner",
+   "weird": []
+  },
+  {
+   "id": "shot-63",
+   "group": "shot",
+   "from": [
+    45.3,
+    20
+   ],
+   "to": [
+    43.8,
+    0,
+    0.2
+   ],
+   "v": 19,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "catch",
+   "weird": []
+  },
+  {
+   "id": "shot-64",
+   "group": "shot",
+   "from": [
+    45.3,
+    20
+   ],
+   "to": [
+    43.8,
+    0,
+    1
+   ],
+   "v": 26,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "catch",
+   "weird": []
+  },
+  {
+   "id": "shot-65",
+   "group": "shot",
+   "from": [
+    45.3,
+    20
+   ],
+   "to": [
+    43.8,
+    0,
+    1.9
+   ],
+   "v": 31,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "corner",
+   "weird": []
+  },
+  {
+   "id": "shot-66",
+   "group": "shot",
+   "from": [
+    45.3,
+    20
+   ],
+   "to": [
+    45.9,
+    0,
+    0.2
+   ],
+   "v": 19,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "catch",
+   "weird": []
+  },
+  {
+   "id": "shot-67",
+   "group": "shot",
+   "from": [
+    45.3,
+    20
+   ],
+   "to": [
+    45.9,
+    0,
+    1
+   ],
+   "v": 26,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "catch",
+   "weird": []
+  },
+  {
+   "id": "shot-68",
+   "group": "shot",
+   "from": [
+    45.3,
+    20
+   ],
+   "to": [
+    45.9,
+    0,
+    1.9
+   ],
+   "v": 31,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "corner",
+   "weird": []
+  },
+  {
+   "id": "shot-69",
+   "group": "shot",
+   "from": [
+    45.3,
+    20
+   ],
+   "to": [
+    49.9,
+    0,
+    0.2
+   ],
+   "v": 19,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "catch",
+   "weird": []
+  },
+  {
+   "id": "shot-70",
+   "group": "shot",
+   "from": [
+    45.3,
+    20
+   ],
+   "to": [
+    49.9,
+    0,
+    1
+   ],
+   "v": 26,
+   "onTarget": true,
+   "dives": 1,
+   "dive": {
+    "tick": 16,
+    "kick": 61,
+    "ballV": 24.3,
+    "ballD": 7.1,
+    "off": 2.18,
+    "tArr": 0.28,
+    "passed": false,
+    "dirErr_deg": 0,
+    "dir_deg": 13,
+    "lastTeam": 0
+   },
+   "outcome": "goal",
+   "weird": []
+  },
+  {
+   "id": "shot-71",
+   "group": "shot",
+   "from": [
+    45.3,
+    20
+   ],
+   "to": [
+    49.9,
+    0,
+    1.9
+   ],
+   "v": 31,
+   "onTarget": true,
+   "dives": 1,
+   "dive": {
+    "tick": 10,
+    "kick": 61,
+    "ballV": 29.4,
+    "ballD": 8.5,
+    "off": 2.71,
+    "tArr": 0.28,
+    "passed": false,
+    "dirErr_deg": 0,
+    "dir_deg": 13,
+    "lastTeam": 0
+   },
+   "outcome": "goal",
+   "weird": []
+  },
+  {
+   "id": "shot-72",
+   "group": "shot",
+   "from": [
+    57.3,
+    20
+   ],
+   "to": [
+    40.7,
+    0,
+    0.2
+   ],
+   "v": 19,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "catch",
+   "weird": []
+  },
+  {
+   "id": "shot-73",
+   "group": "shot",
+   "from": [
+    57.3,
+    20
+   ],
+   "to": [
+    40.7,
+    0,
+    1
+   ],
+   "v": 26,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "loose",
+   "weird": []
+  },
+  {
+   "id": "shot-74",
+   "group": "shot",
+   "from": [
+    57.3,
+    20
+   ],
+   "to": [
+    40.7,
+    0,
+    1.9
+   ],
+   "v": 31,
+   "onTarget": true,
+   "dives": 1,
+   "dive": {
+    "tick": 24,
+    "kick": 61,
+    "ballV": 27.5,
+    "ballD": 8.1,
+    "off": 2.45,
+    "tArr": 0.28,
+    "passed": false,
+    "dirErr_deg": 0,
+    "dir_deg": 140,
+    "lastTeam": 0
+   },
+   "outcome": "parry",
+   "weird": []
+  },
+  {
+   "id": "shot-75",
+   "group": "shot",
+   "from": [
+    57.3,
+    20
+   ],
+   "to": [
+    43.8,
+    0,
+    0.2
+   ],
+   "v": 19,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "catch",
+   "weird": []
+  },
+  {
+   "id": "shot-76",
+   "group": "shot",
+   "from": [
+    57.3,
+    20
+   ],
+   "to": [
+    43.8,
+    0,
+    1
+   ],
+   "v": 26,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "catch",
+   "weird": []
+  },
+  {
+   "id": "shot-77",
+   "group": "shot",
+   "from": [
+    57.3,
+    20
+   ],
+   "to": [
+    43.8,
+    0,
+    1.9
+   ],
+   "v": 31,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "corner",
+   "weird": []
+  },
+  {
+   "id": "shot-78",
+   "group": "shot",
+   "from": [
+    57.3,
+    20
+   ],
+   "to": [
+    45.9,
+    0,
+    0.2
+   ],
+   "v": 19,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "catch",
+   "weird": []
+  },
+  {
+   "id": "shot-79",
+   "group": "shot",
+   "from": [
+    57.3,
+    20
+   ],
+   "to": [
+    45.9,
+    0,
+    1
+   ],
+   "v": 26,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "catch",
+   "weird": []
+  },
+  {
+   "id": "shot-80",
+   "group": "shot",
+   "from": [
+    57.3,
+    20
+   ],
+   "to": [
+    45.9,
+    0,
+    1.9
+   ],
+   "v": 31,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "catch",
+   "weird": []
+  },
+  {
+   "id": "shot-81",
+   "group": "shot",
+   "from": [
+    57.3,
+    20
+   ],
+   "to": [
+    49.9,
+    0,
+    0.2
+   ],
+   "v": 19,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "catch",
+   "weird": []
+  },
+  {
+   "id": "shot-82",
+   "group": "shot",
+   "from": [
+    57.3,
+    20
+   ],
+   "to": [
+    49.9,
+    0,
+    1
+   ],
+   "v": 26,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "out",
+   "weird": []
+  },
+  {
+   "id": "shot-83",
+   "group": "shot",
+   "from": [
+    57.3,
+    20
+   ],
+   "to": [
+    49.9,
+    0,
+    1.9
+   ],
+   "v": 31,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "corner",
+   "weird": []
+  },
+  {
+   "id": "shot-84",
+   "group": "shot",
+   "from": [
+    31.3,
+    27
+   ],
+   "to": [
+    40.7,
+    0,
+    0.2
+   ],
+   "v": 19,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "catch",
+   "weird": []
+  },
+  {
+   "id": "shot-85",
+   "group": "shot",
+   "from": [
+    31.3,
+    27
+   ],
+   "to": [
+    40.7,
+    0,
+    1
+   ],
+   "v": 26,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "catch",
+   "weird": []
+  },
+  {
+   "id": "shot-86",
+   "group": "shot",
+   "from": [
+    31.3,
+    27
+   ],
+   "to": [
+    40.7,
+    0,
+    1.9
+   ],
+   "v": 31,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "corner",
+   "weird": []
+  },
+  {
+   "id": "shot-87",
+   "group": "shot",
+   "from": [
+    31.3,
+    27
+   ],
+   "to": [
+    43.8,
+    0,
+    0.2
+   ],
+   "v": 19,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "catch",
+   "weird": []
+  },
+  {
+   "id": "shot-88",
+   "group": "shot",
+   "from": [
+    31.3,
+    27
+   ],
+   "to": [
+    43.8,
+    0,
+    1
+   ],
+   "v": 26,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "catch",
+   "weird": []
+  },
+  {
+   "id": "shot-89",
+   "group": "shot",
+   "from": [
+    31.3,
+    27
+   ],
+   "to": [
+    43.8,
+    0,
+    1.9
+   ],
+   "v": 31,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "corner",
+   "weird": []
+  },
+  {
+   "id": "shot-90",
+   "group": "shot",
+   "from": [
+    31.3,
+    27
+   ],
+   "to": [
+    45.9,
+    0,
+    0.2
+   ],
+   "v": 19,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "catch",
+   "weird": []
+  },
+  {
+   "id": "shot-91",
+   "group": "shot",
+   "from": [
+    31.3,
+    27
+   ],
+   "to": [
+    45.9,
+    0,
+    1
+   ],
+   "v": 26,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "catch",
+   "weird": []
+  },
+  {
+   "id": "shot-92",
+   "group": "shot",
+   "from": [
+    31.3,
+    27
+   ],
+   "to": [
+    45.9,
+    0,
+    1.9
+   ],
+   "v": 31,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "corner",
+   "weird": []
+  },
+  {
+   "id": "shot-93",
+   "group": "shot",
+   "from": [
+    31.3,
+    27
+   ],
+   "to": [
+    49.9,
+    0,
+    0.2
+   ],
+   "v": 19,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "catch",
+   "weird": []
+  },
+  {
+   "id": "shot-94",
+   "group": "shot",
+   "from": [
+    31.3,
+    27
+   ],
+   "to": [
+    49.9,
+    0,
+    1
+   ],
+   "v": 26,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "catch",
+   "weird": []
+  },
+  {
+   "id": "shot-95",
+   "group": "shot",
+   "from": [
+    31.3,
+    27
+   ],
+   "to": [
+    49.9,
+    0,
+    1.9
+   ],
+   "v": 31,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "corner",
+   "weird": []
+  },
+  {
+   "id": "shot-96",
+   "group": "shot",
+   "from": [
+    45.3,
+    27
+   ],
+   "to": [
+    40.7,
+    0,
+    0.2
+   ],
+   "v": 19,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "catch",
+   "weird": []
+  },
+  {
+   "id": "shot-97",
+   "group": "shot",
+   "from": [
+    45.3,
+    27
+   ],
+   "to": [
+    40.7,
+    0,
+    1
+   ],
+   "v": 26,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "catch",
+   "weird": []
+  },
+  {
+   "id": "shot-98",
+   "group": "shot",
+   "from": [
+    45.3,
+    27
+   ],
+   "to": [
+    40.7,
+    0,
+    1.9
+   ],
+   "v": 31,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "corner",
+   "weird": []
+  },
+  {
+   "id": "shot-99",
+   "group": "shot",
+   "from": [
+    45.3,
+    27
+   ],
+   "to": [
+    43.8,
+    0,
+    0.2
+   ],
+   "v": 19,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "catch",
+   "weird": []
+  },
+  {
+   "id": "shot-100",
+   "group": "shot",
+   "from": [
+    45.3,
+    27
+   ],
+   "to": [
+    43.8,
+    0,
+    1
+   ],
+   "v": 26,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "catch",
+   "weird": []
+  },
+  {
+   "id": "shot-101",
+   "group": "shot",
+   "from": [
+    45.3,
+    27
+   ],
+   "to": [
+    43.8,
+    0,
+    1.9
+   ],
+   "v": 31,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "corner",
+   "weird": []
+  },
+  {
+   "id": "shot-102",
+   "group": "shot",
+   "from": [
+    45.3,
+    27
+   ],
+   "to": [
+    45.9,
+    0,
+    0.2
+   ],
+   "v": 19,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "catch",
+   "weird": []
+  },
+  {
+   "id": "shot-103",
+   "group": "shot",
+   "from": [
+    45.3,
+    27
+   ],
+   "to": [
+    45.9,
+    0,
+    1
+   ],
+   "v": 26,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "catch",
+   "weird": []
+  },
+  {
+   "id": "shot-104",
+   "group": "shot",
+   "from": [
+    45.3,
+    27
+   ],
+   "to": [
+    45.9,
+    0,
+    1.9
+   ],
+   "v": 31,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "catch",
+   "weird": []
+  },
+  {
+   "id": "shot-105",
+   "group": "shot",
+   "from": [
+    45.3,
+    27
+   ],
+   "to": [
+    49.9,
+    0,
+    0.2
+   ],
+   "v": 19,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "catch",
+   "weird": []
+  },
+  {
+   "id": "shot-106",
+   "group": "shot",
+   "from": [
+    45.3,
+    27
+   ],
+   "to": [
+    49.9,
+    0,
+    1
+   ],
+   "v": 26,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "catch",
+   "weird": []
+  },
+  {
+   "id": "shot-107",
+   "group": "shot",
+   "from": [
+    45.3,
+    27
+   ],
+   "to": [
+    49.9,
+    0,
+    1.9
+   ],
+   "v": 31,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "corner",
+   "weird": []
+  },
+  {
+   "id": "shot-108",
+   "group": "shot",
+   "from": [
+    57.3,
+    27
+   ],
+   "to": [
+    40.7,
+    0,
+    0.2
+   ],
+   "v": 19,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "catch",
+   "weird": []
+  },
+  {
+   "id": "shot-109",
+   "group": "shot",
+   "from": [
+    57.3,
+    27
+   ],
+   "to": [
+    40.7,
+    0,
+    1
+   ],
+   "v": 26,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "catch",
+   "weird": []
+  },
+  {
+   "id": "shot-110",
+   "group": "shot",
+   "from": [
+    57.3,
+    27
+   ],
+   "to": [
+    40.7,
+    0,
+    1.9
+   ],
+   "v": 31,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "corner",
+   "weird": []
+  },
+  {
+   "id": "shot-111",
+   "group": "shot",
+   "from": [
+    57.3,
+    27
+   ],
+   "to": [
+    43.8,
+    0,
+    0.2
+   ],
+   "v": 19,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "catch",
+   "weird": []
+  },
+  {
+   "id": "shot-112",
+   "group": "shot",
+   "from": [
+    57.3,
+    27
+   ],
+   "to": [
+    43.8,
+    0,
+    1
+   ],
+   "v": 26,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "catch",
+   "weird": []
+  },
+  {
+   "id": "shot-113",
+   "group": "shot",
+   "from": [
+    57.3,
+    27
+   ],
+   "to": [
+    43.8,
+    0,
+    1.9
+   ],
+   "v": 31,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "corner",
+   "weird": []
+  },
+  {
+   "id": "shot-114",
+   "group": "shot",
+   "from": [
+    57.3,
+    27
+   ],
+   "to": [
+    45.9,
+    0,
+    0.2
+   ],
+   "v": 19,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "catch",
+   "weird": []
+  },
+  {
+   "id": "shot-115",
+   "group": "shot",
+   "from": [
+    57.3,
+    27
+   ],
+   "to": [
+    45.9,
+    0,
+    1
+   ],
+   "v": 26,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "catch",
+   "weird": []
+  },
+  {
+   "id": "shot-116",
+   "group": "shot",
+   "from": [
+    57.3,
+    27
+   ],
+   "to": [
+    45.9,
+    0,
+    1.9
+   ],
+   "v": 31,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "corner",
+   "weird": []
+  },
+  {
+   "id": "shot-117",
+   "group": "shot",
+   "from": [
+    57.3,
+    27
+   ],
+   "to": [
+    49.9,
+    0,
+    0.2
+   ],
+   "v": 19,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "catch",
+   "weird": []
+  },
+  {
+   "id": "shot-118",
+   "group": "shot",
+   "from": [
+    57.3,
+    27
+   ],
+   "to": [
+    49.9,
+    0,
+    1
+   ],
+   "v": 26,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "catch",
+   "weird": []
+  },
+  {
+   "id": "shot-119",
+   "group": "shot",
+   "from": [
+    57.3,
+    27
+   ],
+   "to": [
+    49.9,
+    0,
+    1.9
+   ],
+   "v": 31,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "catch",
+   "weird": []
+  },
+  {
+   "id": "wide-120",
+   "group": "wide",
+   "from": [
+    35.3,
+    12
+   ],
+   "to": [
+    39.5,
+    0,
+    0.6
+   ],
+   "v": 24,
+   "onTarget": false,
+   "dives": 0,
+   "dive": null,
+   "outcome": "out",
+   "weird": []
+  },
+  {
+   "id": "wide-121",
+   "group": "wide",
+   "from": [
+    35.3,
+    12
+   ],
+   "to": [
+    51.1,
+    0,
+    0.6
+   ],
+   "v": 24,
+   "onTarget": false,
+   "dives": 0,
+   "dive": null,
+   "outcome": "out",
+   "weird": []
+  },
+  {
+   "id": "wide-122",
+   "group": "wide",
+   "from": [
+    35.3,
+    12
+   ],
+   "to": [
+    38.5,
+    0,
+    0.6
+   ],
+   "v": 24,
+   "onTarget": false,
+   "dives": 0,
+   "dive": null,
+   "outcome": "out",
+   "weird": []
+  },
+  {
+   "id": "wide-123",
+   "group": "wide",
+   "from": [
+    35.3,
+    12
+   ],
+   "to": [
+    52.1,
+    0,
+    0.6
+   ],
+   "v": 24,
+   "onTarget": false,
+   "dives": 0,
+   "dive": null,
+   "outcome": "out",
+   "weird": []
+  },
+  {
+   "id": "wide-124",
+   "group": "wide",
+   "from": [
+    35.3,
+    12
+   ],
+   "to": [
+    36.8,
+    0,
+    0.6
+   ],
+   "v": 24,
+   "onTarget": false,
+   "dives": 0,
+   "dive": null,
+   "outcome": "out",
+   "weird": []
+  },
+  {
+   "id": "wide-125",
+   "group": "wide",
+   "from": [
+    35.3,
+    12
+   ],
+   "to": [
+    53.8,
+    0,
+    0.6
+   ],
+   "v": 24,
+   "onTarget": false,
+   "dives": 0,
+   "dive": null,
+   "outcome": "out",
+   "weird": []
+  },
+  {
+   "id": "wide-126",
+   "group": "wide",
+   "from": [
+    45.3,
+    12
+   ],
+   "to": [
+    39.5,
+    0,
+    0.6
+   ],
+   "v": 24,
+   "onTarget": false,
+   "dives": 0,
+   "dive": null,
+   "outcome": "out",
+   "weird": []
+  },
+  {
+   "id": "wide-127",
+   "group": "wide",
+   "from": [
+    45.3,
+    12
+   ],
+   "to": [
+    51.1,
+    0,
+    0.6
+   ],
+   "v": 24,
+   "onTarget": false,
+   "dives": 0,
+   "dive": null,
+   "outcome": "out",
+   "weird": []
+  },
+  {
+   "id": "wide-128",
+   "group": "wide",
+   "from": [
+    45.3,
+    12
+   ],
+   "to": [
+    38.5,
+    0,
+    0.6
+   ],
+   "v": 24,
+   "onTarget": false,
+   "dives": 0,
+   "dive": null,
+   "outcome": "out",
+   "weird": []
+  },
+  {
+   "id": "wide-129",
+   "group": "wide",
+   "from": [
+    45.3,
+    12
+   ],
+   "to": [
+    52.1,
+    0,
+    0.6
+   ],
+   "v": 24,
+   "onTarget": false,
+   "dives": 0,
+   "dive": null,
+   "outcome": "out",
+   "weird": []
+  },
+  {
+   "id": "wide-130",
+   "group": "wide",
+   "from": [
+    45.3,
+    12
+   ],
+   "to": [
+    36.8,
+    0,
+    0.6
+   ],
+   "v": 24,
+   "onTarget": false,
+   "dives": 0,
+   "dive": null,
+   "outcome": "out",
+   "weird": []
+  },
+  {
+   "id": "wide-131",
+   "group": "wide",
+   "from": [
+    45.3,
+    12
+   ],
+   "to": [
+    53.8,
+    0,
+    0.6
+   ],
+   "v": 24,
+   "onTarget": false,
+   "dives": 0,
+   "dive": null,
+   "outcome": "out",
+   "weird": []
+  },
+  {
+   "id": "wide-132",
+   "group": "wide",
+   "from": [
+    55.3,
+    12
+   ],
+   "to": [
+    39.5,
+    0,
+    0.6
+   ],
+   "v": 24,
+   "onTarget": false,
+   "dives": 0,
+   "dive": null,
+   "outcome": "out",
+   "weird": []
+  },
+  {
+   "id": "wide-133",
+   "group": "wide",
+   "from": [
+    55.3,
+    12
+   ],
+   "to": [
+    51.1,
+    0,
+    0.6
+   ],
+   "v": 24,
+   "onTarget": false,
+   "dives": 0,
+   "dive": null,
+   "outcome": "out",
+   "weird": []
+  },
+  {
+   "id": "wide-134",
+   "group": "wide",
+   "from": [
+    55.3,
+    12
+   ],
+   "to": [
+    38.5,
+    0,
+    0.6
+   ],
+   "v": 24,
+   "onTarget": false,
+   "dives": 0,
+   "dive": null,
+   "outcome": "out",
+   "weird": []
+  },
+  {
+   "id": "wide-135",
+   "group": "wide",
+   "from": [
+    55.3,
+    12
+   ],
+   "to": [
+    52.1,
+    0,
+    0.6
+   ],
+   "v": 24,
+   "onTarget": false,
+   "dives": 0,
+   "dive": null,
+   "outcome": "out",
+   "weird": []
+  },
+  {
+   "id": "wide-136",
+   "group": "wide",
+   "from": [
+    55.3,
+    12
+   ],
+   "to": [
+    36.8,
+    0,
+    0.6
+   ],
+   "v": 24,
+   "onTarget": false,
+   "dives": 0,
+   "dive": null,
+   "outcome": "out",
+   "weird": []
+  },
+  {
+   "id": "wide-137",
+   "group": "wide",
+   "from": [
+    55.3,
+    12
+   ],
+   "to": [
+    53.8,
+    0,
+    0.6
+   ],
+   "v": 24,
+   "onTarget": false,
+   "dives": 0,
+   "dive": null,
+   "outcome": "out",
+   "weird": []
+  },
+  {
+   "id": "wide-138",
+   "group": "wide",
+   "from": [
+    35.3,
+    20
+   ],
+   "to": [
+    39.5,
+    0,
+    0.6
+   ],
+   "v": 24,
+   "onTarget": false,
+   "dives": 0,
+   "dive": null,
+   "outcome": "out",
+   "weird": []
+  },
+  {
+   "id": "wide-139",
+   "group": "wide",
+   "from": [
+    35.3,
+    20
+   ],
+   "to": [
+    51.1,
+    0,
+    0.6
+   ],
+   "v": 24,
+   "onTarget": false,
+   "dives": 0,
+   "dive": null,
+   "outcome": "out",
+   "weird": []
+  },
+  {
+   "id": "wide-140",
+   "group": "wide",
+   "from": [
+    35.3,
+    20
+   ],
+   "to": [
+    38.5,
+    0,
+    0.6
+   ],
+   "v": 24,
+   "onTarget": false,
+   "dives": 0,
+   "dive": null,
+   "outcome": "out",
+   "weird": []
+  },
+  {
+   "id": "wide-141",
+   "group": "wide",
+   "from": [
+    35.3,
+    20
+   ],
+   "to": [
+    52.1,
+    0,
+    0.6
+   ],
+   "v": 24,
+   "onTarget": false,
+   "dives": 0,
+   "dive": null,
+   "outcome": "out",
+   "weird": []
+  },
+  {
+   "id": "wide-142",
+   "group": "wide",
+   "from": [
+    35.3,
+    20
+   ],
+   "to": [
+    36.8,
+    0,
+    0.6
+   ],
+   "v": 24,
+   "onTarget": false,
+   "dives": 0,
+   "dive": null,
+   "outcome": "out",
+   "weird": []
+  },
+  {
+   "id": "wide-143",
+   "group": "wide",
+   "from": [
+    35.3,
+    20
+   ],
+   "to": [
+    53.8,
+    0,
+    0.6
+   ],
+   "v": 24,
+   "onTarget": false,
+   "dives": 0,
+   "dive": null,
+   "outcome": "out",
+   "weird": []
+  },
+  {
+   "id": "wide-144",
+   "group": "wide",
+   "from": [
+    45.3,
+    20
+   ],
+   "to": [
+    39.5,
+    0,
+    0.6
+   ],
+   "v": 24,
+   "onTarget": false,
+   "dives": 0,
+   "dive": null,
+   "outcome": "out",
+   "weird": []
+  },
+  {
+   "id": "wide-145",
+   "group": "wide",
+   "from": [
+    45.3,
+    20
+   ],
+   "to": [
+    51.1,
+    0,
+    0.6
+   ],
+   "v": 24,
+   "onTarget": false,
+   "dives": 0,
+   "dive": null,
+   "outcome": "out",
+   "weird": []
+  },
+  {
+   "id": "wide-146",
+   "group": "wide",
+   "from": [
+    45.3,
+    20
+   ],
+   "to": [
+    38.5,
+    0,
+    0.6
+   ],
+   "v": 24,
+   "onTarget": false,
+   "dives": 0,
+   "dive": null,
+   "outcome": "out",
+   "weird": []
+  },
+  {
+   "id": "wide-147",
+   "group": "wide",
+   "from": [
+    45.3,
+    20
+   ],
+   "to": [
+    52.1,
+    0,
+    0.6
+   ],
+   "v": 24,
+   "onTarget": false,
+   "dives": 0,
+   "dive": null,
+   "outcome": "out",
+   "weird": []
+  },
+  {
+   "id": "wide-148",
+   "group": "wide",
+   "from": [
+    45.3,
+    20
+   ],
+   "to": [
+    36.8,
+    0,
+    0.6
+   ],
+   "v": 24,
+   "onTarget": false,
+   "dives": 0,
+   "dive": null,
+   "outcome": "out",
+   "weird": []
+  },
+  {
+   "id": "wide-149",
+   "group": "wide",
+   "from": [
+    45.3,
+    20
+   ],
+   "to": [
+    53.8,
+    0,
+    0.6
+   ],
+   "v": 24,
+   "onTarget": false,
+   "dives": 0,
+   "dive": null,
+   "outcome": "out",
+   "weird": []
+  },
+  {
+   "id": "wide-150",
+   "group": "wide",
+   "from": [
+    55.3,
+    20
+   ],
+   "to": [
+    39.5,
+    0,
+    0.6
+   ],
+   "v": 24,
+   "onTarget": false,
+   "dives": 0,
+   "dive": null,
+   "outcome": "out",
+   "weird": []
+  },
+  {
+   "id": "wide-151",
+   "group": "wide",
+   "from": [
+    55.3,
+    20
+   ],
+   "to": [
+    51.1,
+    0,
+    0.6
+   ],
+   "v": 24,
+   "onTarget": false,
+   "dives": 0,
+   "dive": null,
+   "outcome": "out",
+   "weird": []
+  },
+  {
+   "id": "wide-152",
+   "group": "wide",
+   "from": [
+    55.3,
+    20
+   ],
+   "to": [
+    38.5,
+    0,
+    0.6
+   ],
+   "v": 24,
+   "onTarget": false,
+   "dives": 0,
+   "dive": null,
+   "outcome": "out",
+   "weird": []
+  },
+  {
+   "id": "wide-153",
+   "group": "wide",
+   "from": [
+    55.3,
+    20
+   ],
+   "to": [
+    52.1,
+    0,
+    0.6
+   ],
+   "v": 24,
+   "onTarget": false,
+   "dives": 0,
+   "dive": null,
+   "outcome": "out",
+   "weird": []
+  },
+  {
+   "id": "wide-154",
+   "group": "wide",
+   "from": [
+    55.3,
+    20
+   ],
+   "to": [
+    36.8,
+    0,
+    0.6
+   ],
+   "v": 24,
+   "onTarget": false,
+   "dives": 0,
+   "dive": null,
+   "outcome": "out",
+   "weird": []
+  },
+  {
+   "id": "wide-155",
+   "group": "wide",
+   "from": [
+    55.3,
+    20
+   ],
+   "to": [
+    53.8,
+    0,
+    0.6
+   ],
+   "v": 24,
+   "onTarget": false,
+   "dives": 0,
+   "dive": null,
+   "outcome": "out",
+   "weird": []
+  },
+  {
+   "id": "wide-156",
+   "group": "wide",
+   "from": [
+    35.3,
+    28
+   ],
+   "to": [
+    39.5,
+    0,
+    0.6
+   ],
+   "v": 24,
+   "onTarget": false,
+   "dives": 0,
+   "dive": null,
+   "outcome": "out",
+   "weird": []
+  },
+  {
+   "id": "wide-157",
+   "group": "wide",
+   "from": [
+    35.3,
+    28
+   ],
+   "to": [
+    51.1,
+    0,
+    0.6
+   ],
+   "v": 24,
+   "onTarget": false,
+   "dives": 0,
+   "dive": null,
+   "outcome": "out",
+   "weird": []
+  },
+  {
+   "id": "wide-158",
+   "group": "wide",
+   "from": [
+    35.3,
+    28
+   ],
+   "to": [
+    38.5,
+    0,
+    0.6
+   ],
+   "v": 24,
+   "onTarget": false,
+   "dives": 0,
+   "dive": null,
+   "outcome": "out",
+   "weird": []
+  },
+  {
+   "id": "wide-159",
+   "group": "wide",
+   "from": [
+    35.3,
+    28
+   ],
+   "to": [
+    52.1,
+    0,
+    0.6
+   ],
+   "v": 24,
+   "onTarget": false,
+   "dives": 0,
+   "dive": null,
+   "outcome": "out",
+   "weird": []
+  },
+  {
+   "id": "wide-160",
+   "group": "wide",
+   "from": [
+    35.3,
+    28
+   ],
+   "to": [
+    36.8,
+    0,
+    0.6
+   ],
+   "v": 24,
+   "onTarget": false,
+   "dives": 0,
+   "dive": null,
+   "outcome": "out",
+   "weird": []
+  },
+  {
+   "id": "wide-161",
+   "group": "wide",
+   "from": [
+    35.3,
+    28
+   ],
+   "to": [
+    53.8,
+    0,
+    0.6
+   ],
+   "v": 24,
+   "onTarget": false,
+   "dives": 0,
+   "dive": null,
+   "outcome": "out",
+   "weird": []
+  },
+  {
+   "id": "wide-162",
+   "group": "wide",
+   "from": [
+    45.3,
+    28
+   ],
+   "to": [
+    39.5,
+    0,
+    0.6
+   ],
+   "v": 24,
+   "onTarget": false,
+   "dives": 0,
+   "dive": null,
+   "outcome": "out",
+   "weird": []
+  },
+  {
+   "id": "wide-163",
+   "group": "wide",
+   "from": [
+    45.3,
+    28
+   ],
+   "to": [
+    51.1,
+    0,
+    0.6
+   ],
+   "v": 24,
+   "onTarget": false,
+   "dives": 0,
+   "dive": null,
+   "outcome": "out",
+   "weird": []
+  },
+  {
+   "id": "wide-164",
+   "group": "wide",
+   "from": [
+    45.3,
+    28
+   ],
+   "to": [
+    38.5,
+    0,
+    0.6
+   ],
+   "v": 24,
+   "onTarget": false,
+   "dives": 0,
+   "dive": null,
+   "outcome": "out",
+   "weird": []
+  },
+  {
+   "id": "wide-165",
+   "group": "wide",
+   "from": [
+    45.3,
+    28
+   ],
+   "to": [
+    52.1,
+    0,
+    0.6
+   ],
+   "v": 24,
+   "onTarget": false,
+   "dives": 0,
+   "dive": null,
+   "outcome": "out",
+   "weird": []
+  },
+  {
+   "id": "wide-166",
+   "group": "wide",
+   "from": [
+    45.3,
+    28
+   ],
+   "to": [
+    36.8,
+    0,
+    0.6
+   ],
+   "v": 24,
+   "onTarget": false,
+   "dives": 0,
+   "dive": null,
+   "outcome": "out",
+   "weird": []
+  },
+  {
+   "id": "wide-167",
+   "group": "wide",
+   "from": [
+    45.3,
+    28
+   ],
+   "to": [
+    53.8,
+    0,
+    0.6
+   ],
+   "v": 24,
+   "onTarget": false,
+   "dives": 0,
+   "dive": null,
+   "outcome": "out",
+   "weird": []
+  },
+  {
+   "id": "wide-168",
+   "group": "wide",
+   "from": [
+    55.3,
+    28
+   ],
+   "to": [
+    39.5,
+    0,
+    0.6
+   ],
+   "v": 24,
+   "onTarget": false,
+   "dives": 0,
+   "dive": null,
+   "outcome": "out",
+   "weird": []
+  },
+  {
+   "id": "wide-169",
+   "group": "wide",
+   "from": [
+    55.3,
+    28
+   ],
+   "to": [
+    51.1,
+    0,
+    0.6
+   ],
+   "v": 24,
+   "onTarget": false,
+   "dives": 0,
+   "dive": null,
+   "outcome": "out",
+   "weird": []
+  },
+  {
+   "id": "wide-170",
+   "group": "wide",
+   "from": [
+    55.3,
+    28
+   ],
+   "to": [
+    38.5,
+    0,
+    0.6
+   ],
+   "v": 24,
+   "onTarget": false,
+   "dives": 0,
+   "dive": null,
+   "outcome": "out",
+   "weird": []
+  },
+  {
+   "id": "wide-171",
+   "group": "wide",
+   "from": [
+    55.3,
+    28
+   ],
+   "to": [
+    52.1,
+    0,
+    0.6
+   ],
+   "v": 24,
+   "onTarget": false,
+   "dives": 0,
+   "dive": null,
+   "outcome": "out",
+   "weird": []
+  },
+  {
+   "id": "wide-172",
+   "group": "wide",
+   "from": [
+    55.3,
+    28
+   ],
+   "to": [
+    36.8,
+    0,
+    0.6
+   ],
+   "v": 24,
+   "onTarget": false,
+   "dives": 0,
+   "dive": null,
+   "outcome": "out",
+   "weird": []
+  },
+  {
+   "id": "wide-173",
+   "group": "wide",
+   "from": [
+    55.3,
+    28
+   ],
+   "to": [
+    53.8,
+    0,
+    0.6
+   ],
+   "v": 24,
+   "onTarget": false,
+   "dives": 0,
+   "dive": null,
+   "outcome": "out",
+   "weird": []
+  },
+  {
+   "id": "over-174",
+   "group": "over",
+   "from": [
+    39.3,
+    14
+   ],
+   "to": [
+    44.1,
+    0,
+    3.4
+   ],
+   "v": 26,
+   "onTarget": false,
+   "dives": 0,
+   "dive": null,
+   "outcome": "out",
+   "weird": []
+  },
+  {
+   "id": "over-175",
+   "group": "over",
+   "from": [
+    51.3,
+    14
+   ],
+   "to": [
+    46.5,
+    0,
+    3.4
+   ],
+   "v": 26,
+   "onTarget": false,
+   "dives": 0,
+   "dive": null,
+   "outcome": "out",
+   "weird": []
+  },
+  {
+   "id": "over-176",
+   "group": "over",
+   "from": [
+    39.3,
+    24
+   ],
+   "to": [
+    44.1,
+    0,
+    3.4
+   ],
+   "v": 26,
+   "onTarget": false,
+   "dives": 0,
+   "dive": null,
+   "outcome": "loose",
+   "weird": []
+  },
+  {
+   "id": "over-177",
+   "group": "over",
+   "from": [
+    51.3,
+    24
+   ],
+   "to": [
+    46.5,
+    0,
+    3.4
+   ],
+   "v": 26,
+   "onTarget": false,
+   "dives": 0,
+   "dive": null,
+   "outcome": "loose",
+   "weird": []
+  },
+  {
+   "id": "roller-178",
+   "group": "roller",
+   "from": [
+    37.3,
+    12
+   ],
+   "to": [
+    44.1,
+    0,
+    0
+   ],
+   "v": 7,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "catch",
+   "weird": []
+  },
+  {
+   "id": "roller-179",
+   "group": "roller",
+   "from": [
+    37.3,
+    12
+   ],
+   "to": [
+    44.1,
+    0,
+    0
+   ],
+   "v": 10,
+   "onTarget": false,
+   "dives": 0,
+   "dive": null,
+   "outcome": "catch",
+   "weird": []
+  },
+  {
+   "id": "roller-180",
+   "group": "roller",
+   "from": [
+    37.3,
+    12
+   ],
+   "to": [
+    44.1,
+    0,
+    0
+   ],
+   "v": 13,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "catch",
+   "weird": []
+  },
+  {
+   "id": "roller-181",
+   "group": "roller",
+   "from": [
+    45.3,
+    12
+   ],
+   "to": [
+    45.3,
+    0,
+    0
+   ],
+   "v": 7,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "catch",
+   "weird": []
+  },
+  {
+   "id": "roller-182",
+   "group": "roller",
+   "from": [
+    45.3,
+    12
+   ],
+   "to": [
+    45.3,
+    0,
+    0
+   ],
+   "v": 10,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "catch",
+   "weird": []
+  },
+  {
+   "id": "roller-183",
+   "group": "roller",
+   "from": [
+    45.3,
+    12
+   ],
+   "to": [
+    45.3,
+    0,
+    0
+   ],
+   "v": 13,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "catch",
+   "weird": []
+  },
+  {
+   "id": "roller-184",
+   "group": "roller",
+   "from": [
+    53.3,
+    12
+   ],
+   "to": [
+    46.5,
+    0,
+    0
+   ],
+   "v": 7,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "catch",
+   "weird": []
+  },
+  {
+   "id": "roller-185",
+   "group": "roller",
+   "from": [
+    53.3,
+    12
+   ],
+   "to": [
+    46.5,
+    0,
+    0
+   ],
+   "v": 10,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "catch",
+   "weird": []
+  },
+  {
+   "id": "roller-186",
+   "group": "roller",
+   "from": [
+    53.3,
+    12
+   ],
+   "to": [
+    46.5,
+    0,
+    0
+   ],
+   "v": 13,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "catch",
+   "weird": []
+  },
+  {
+   "id": "roller-187",
+   "group": "roller",
+   "from": [
+    37.3,
+    18
+   ],
+   "to": [
+    44.1,
+    0,
+    0
+   ],
+   "v": 7,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "goal",
+   "weird": []
+  },
+  {
+   "id": "roller-188",
+   "group": "roller",
+   "from": [
+    37.3,
+    18
+   ],
+   "to": [
+    44.1,
+    0,
+    0
+   ],
+   "v": 10,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "catch",
+   "weird": []
+  },
+  {
+   "id": "roller-189",
+   "group": "roller",
+   "from": [
+    37.3,
+    18
+   ],
+   "to": [
+    44.1,
+    0,
+    0
+   ],
+   "v": 13,
+   "onTarget": false,
+   "dives": 0,
+   "dive": null,
+   "outcome": "catch",
+   "weird": []
+  },
+  {
+   "id": "roller-190",
+   "group": "roller",
+   "from": [
+    45.3,
+    18
+   ],
+   "to": [
+    45.3,
+    0,
+    0
+   ],
+   "v": 7,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "out",
+   "weird": []
+  },
+  {
+   "id": "roller-191",
+   "group": "roller",
+   "from": [
+    45.3,
+    18
+   ],
+   "to": [
+    45.3,
+    0,
+    0
+   ],
+   "v": 10,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "catch",
+   "weird": []
+  },
+  {
+   "id": "roller-192",
+   "group": "roller",
+   "from": [
+    45.3,
+    18
+   ],
+   "to": [
+    45.3,
+    0,
+    0
+   ],
+   "v": 13,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "catch",
+   "weird": []
+  },
+  {
+   "id": "roller-193",
+   "group": "roller",
+   "from": [
+    53.3,
+    18
+   ],
+   "to": [
+    46.5,
+    0,
+    0
+   ],
+   "v": 7,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "goal",
+   "weird": []
+  },
+  {
+   "id": "roller-194",
+   "group": "roller",
+   "from": [
+    53.3,
+    18
+   ],
+   "to": [
+    46.5,
+    0,
+    0
+   ],
+   "v": 10,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "catch",
+   "weird": []
+  },
+  {
+   "id": "roller-195",
+   "group": "roller",
+   "from": [
+    53.3,
+    18
+   ],
+   "to": [
+    46.5,
+    0,
+    0
+   ],
+   "v": 13,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "catch",
+   "weird": []
+  },
+  {
+   "id": "roller-196",
+   "group": "roller",
+   "from": [
+    37.3,
+    25
+   ],
+   "to": [
+    44.1,
+    0,
+    0
+   ],
+   "v": 7,
+   "onTarget": true,
+   "dives": 1,
+   "dive": {
+    "tick": 81,
+    "kick": 132,
+    "ballV": 35.3,
+    "ballD": 6.9,
+    "off": 1.79,
+    "tArr": 0.19,
+    "passed": false,
+    "dirErr_deg": 0,
+    "dir_deg": 28,
+    "lastTeam": 0
+   },
+   "outcome": "goal",
+   "weird": []
+  },
+  {
+   "id": "roller-197",
+   "group": "roller",
+   "from": [
+    37.3,
+    25
+   ],
+   "to": [
+    44.1,
+    0,
+    0
+   ],
+   "v": 10,
+   "onTarget": true,
+   "dives": 1,
+   "dive": {
+    "tick": 96,
+    "kick": 150,
+    "ballV": 34.3,
+    "ballD": 6.1,
+    "off": 2.27,
+    "tArr": 0.17,
+    "passed": false,
+    "dirErr_deg": 0,
+    "dir_deg": 32,
+    "lastTeam": 0
+   },
+   "outcome": "parry",
+   "weird": []
+  },
+  {
+   "id": "roller-198",
+   "group": "roller",
+   "from": [
+    37.3,
+    25
+   ],
+   "to": [
+    44.1,
+    0,
+    0
+   ],
+   "v": 13,
+   "onTarget": false,
+   "dives": 0,
+   "dive": null,
+   "outcome": "catch",
+   "weird": []
+  },
+  {
+   "id": "roller-199",
+   "group": "roller",
+   "from": [
+    45.3,
+    25
+   ],
+   "to": [
+    45.3,
+    0,
+    0
+   ],
+   "v": 7,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "out",
+   "weird": []
+  },
+  {
+   "id": "roller-200",
+   "group": "roller",
+   "from": [
+    45.3,
+    25
+   ],
+   "to": [
+    45.3,
+    0,
+    0
+   ],
+   "v": 10,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "loose",
+   "weird": []
+  },
+  {
+   "id": "roller-201",
+   "group": "roller",
+   "from": [
+    45.3,
+    25
+   ],
+   "to": [
+    45.3,
+    0,
+    0
+   ],
+   "v": 13,
+   "onTarget": false,
+   "dives": 0,
+   "dive": null,
+   "outcome": "catch",
+   "weird": []
+  },
+  {
+   "id": "roller-202",
+   "group": "roller",
+   "from": [
+    53.3,
+    25
+   ],
+   "to": [
+    46.5,
+    0,
+    0
+   ],
+   "v": 7,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "loose",
+   "weird": []
+  },
+  {
+   "id": "roller-203",
+   "group": "roller",
+   "from": [
+    53.3,
+    25
+   ],
+   "to": [
+    46.5,
+    0,
+    0
+   ],
+   "v": 10,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "goal",
+   "weird": []
+  },
+  {
+   "id": "roller-204",
+   "group": "roller",
+   "from": [
+    53.3,
+    25
+   ],
+   "to": [
+    46.5,
+    0,
+    0
+   ],
+   "v": 13,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "catch",
+   "weird": []
+  },
+  {
+   "id": "backpass-205",
+   "group": "backpass",
+   "from": [
+    33.3,
+    18
+   ],
+   "to": [
+    45.6,
+    4,
+    0
+   ],
+   "v": 11,
+   "onTarget": false,
+   "dives": 0,
+   "dive": null,
+   "outcome": "mate",
+   "weird": []
+  },
+  {
+   "id": "backpass-206",
+   "group": "backpass",
+   "from": [
+    33.3,
+    18
+   ],
+   "to": [
+    45.6,
+    4,
+    0
+   ],
+   "v": 15,
+   "onTarget": false,
+   "dives": 0,
+   "dive": null,
+   "outcome": "catch",
+   "weird": []
+  },
+  {
+   "id": "backpass-207",
+   "group": "backpass",
+   "from": [
+    33.3,
+    18
+   ],
+   "to": [
+    45.6,
+    4,
+    0
+   ],
+   "v": 19,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "gathered",
+   "weird": []
+  },
+  {
+   "id": "backpass-208",
+   "group": "backpass",
+   "from": [
+    45.3,
+    18
+   ],
+   "to": [
+    46.8,
+    4,
+    0
+   ],
+   "v": 11,
+   "onTarget": false,
+   "dives": 0,
+   "dive": null,
+   "outcome": "mate",
+   "weird": []
+  },
+  {
+   "id": "backpass-209",
+   "group": "backpass",
+   "from": [
+    45.3,
+    18
+   ],
+   "to": [
+    46.8,
+    4,
+    0
+   ],
+   "v": 15,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "gathered",
+   "weird": []
+  },
+  {
+   "id": "backpass-210",
+   "group": "backpass",
+   "from": [
+    45.3,
+    18
+   ],
+   "to": [
+    46.8,
+    4,
+    0
+   ],
+   "v": 19,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "gathered",
+   "weird": []
+  },
+  {
+   "id": "backpass-211",
+   "group": "backpass",
+   "from": [
+    57.3,
+    18
+   ],
+   "to": [
+    48,
+    4,
+    0
+   ],
+   "v": 11,
+   "onTarget": false,
+   "dives": 0,
+   "dive": null,
+   "outcome": "mate",
+   "weird": []
+  },
+  {
+   "id": "backpass-212",
+   "group": "backpass",
+   "from": [
+    57.3,
+    18
+   ],
+   "to": [
+    48,
+    4,
+    0
+   ],
+   "v": 15,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "gathered",
+   "weird": []
+  },
+  {
+   "id": "backpass-213",
+   "group": "backpass",
+   "from": [
+    57.3,
+    18
+   ],
+   "to": [
+    48,
+    4,
+    0
+   ],
+   "v": 19,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "gathered",
+   "weird": []
+  },
+  {
+   "id": "backpass-214",
+   "group": "backpass",
+   "from": [
+    33.3,
+    26
+   ],
+   "to": [
+    45.6,
+    4,
+    0
+   ],
+   "v": 11,
+   "onTarget": false,
+   "dives": 0,
+   "dive": null,
+   "outcome": "mate",
+   "weird": []
+  },
+  {
+   "id": "backpass-215",
+   "group": "backpass",
+   "from": [
+    33.3,
+    26
+   ],
+   "to": [
+    45.6,
+    4,
+    0
+   ],
+   "v": 15,
+   "onTarget": false,
+   "dives": 0,
+   "dive": null,
+   "outcome": "loose",
+   "weird": []
+  },
+  {
+   "id": "backpass-216",
+   "group": "backpass",
+   "from": [
+    33.3,
+    26
+   ],
+   "to": [
+    45.6,
+    4,
+    0
+   ],
+   "v": 19,
+   "onTarget": false,
+   "dives": 0,
+   "dive": null,
+   "outcome": "gathered",
+   "weird": []
+  },
+  {
+   "id": "backpass-217",
+   "group": "backpass",
+   "from": [
+    45.3,
+    26
+   ],
+   "to": [
+    46.8,
+    4,
+    0
+   ],
+   "v": 11,
+   "onTarget": false,
+   "dives": 0,
+   "dive": null,
+   "outcome": "mate",
+   "weird": []
+  },
+  {
+   "id": "backpass-218",
+   "group": "backpass",
+   "from": [
+    45.3,
+    26
+   ],
+   "to": [
+    46.8,
+    4,
+    0
+   ],
+   "v": 15,
+   "onTarget": false,
+   "dives": 0,
+   "dive": null,
+   "outcome": "gathered",
+   "weird": []
+  },
+  {
+   "id": "backpass-219",
+   "group": "backpass",
+   "from": [
+    45.3,
+    26
+   ],
+   "to": [
+    46.8,
+    4,
+    0
+   ],
+   "v": 19,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "catch",
+   "weird": []
+  },
+  {
+   "id": "backpass-220",
+   "group": "backpass",
+   "from": [
+    57.3,
+    26
+   ],
+   "to": [
+    48,
+    4,
+    0
+   ],
+   "v": 11,
+   "onTarget": false,
+   "dives": 0,
+   "dive": null,
+   "outcome": "mate",
+   "weird": []
+  },
+  {
+   "id": "backpass-221",
+   "group": "backpass",
+   "from": [
+    57.3,
+    26
+   ],
+   "to": [
+    48,
+    4,
+    0
+   ],
+   "v": 15,
+   "onTarget": false,
+   "dives": 0,
+   "dive": null,
+   "outcome": "gathered",
+   "weird": []
+  },
+  {
+   "id": "backpass-222",
+   "group": "backpass",
+   "from": [
+    57.3,
+    26
+   ],
+   "to": [
+    48,
+    4,
+    0
+   ],
+   "v": 19,
+   "onTarget": true,
+   "dives": 0,
+   "dive": null,
+   "outcome": "catch",
+   "weird": []
+  },
+  {
+   "id": "backpass-223",
+   "group": "backpass",
+   "from": [
+    33.3,
+    34
+   ],
+   "to": [
+    45.6,
+    4,
+    0
+   ],
+   "v": 11,
+   "onTarget": false,
+   "dives": 0,
+   "dive": null,
+   "outcome": "mate",
+   "weird": []
+  },
+  {
+   "id": "backpass-224",
+   "group": "backpass",
+   "from": [
+    33.3,
+    34
+   ],
+   "to": [
+    45.6,
+    4,
+    0
+   ],
+   "v": 15,
+   "onTarget": false,
+   "dives": 0,
+   "dive": null,
+   "outcome": "loose",
+   "weird": []
+  },
+  {
+   "id": "backpass-225",
+   "group": "backpass",
+   "from": [
+    33.3,
+    34
+   ],
+   "to": [
+    45.6,
+    4,
+    0
+   ],
+   "v": 19,
+   "onTarget": false,
+   "dives": 0,
+   "dive": null,
+   "outcome": "gathered",
+   "weird": []
+  },
+  {
+   "id": "backpass-226",
+   "group": "backpass",
+   "from": [
+    45.3,
+    34
+   ],
+   "to": [
+    46.8,
+    4,
+    0
+   ],
+   "v": 11,
+   "onTarget": false,
+   "dives": 0,
+   "dive": null,
+   "outcome": "mate",
+   "weird": []
+  },
+  {
+   "id": "backpass-227",
+   "group": "backpass",
+   "from": [
+    45.3,
+    34
+   ],
+   "to": [
+    46.8,
+    4,
+    0
+   ],
+   "v": 15,
+   "onTarget": false,
+   "dives": 0,
+   "dive": null,
+   "outcome": "loose",
+   "weird": []
+  },
+  {
+   "id": "backpass-228",
+   "group": "backpass",
+   "from": [
+    45.3,
+    34
+   ],
+   "to": [
+    46.8,
+    4,
+    0
+   ],
+   "v": 19,
+   "onTarget": false,
+   "dives": 0,
+   "dive": null,
+   "outcome": "gathered",
+   "weird": []
+  },
+  {
+   "id": "backpass-229",
+   "group": "backpass",
+   "from": [
+    57.3,
+    34
+   ],
+   "to": [
+    48,
+    4,
+    0
+   ],
+   "v": 11,
+   "onTarget": false,
+   "dives": 0,
+   "dive": null,
+   "outcome": "mate",
+   "weird": []
+  },
+  {
+   "id": "backpass-230",
+   "group": "backpass",
+   "from": [
+    57.3,
+    34
+   ],
+   "to": [
+    48,
+    4,
+    0
+   ],
+   "v": 15,
+   "onTarget": false,
+   "dives": 0,
+   "dive": null,
+   "outcome": "loose",
+   "weird": []
+  },
+  {
+   "id": "backpass-231",
+   "group": "backpass",
+   "from": [
+    57.3,
+    34
+   ],
+   "to": [
+    48,
+    4,
+    0
+   ],
+   "v": 19,
+   "onTarget": false,
+   "dives": 0,
+   "dive": null,
+   "outcome": "catch",
+   "weird": []
+  },
+  {
+   "id": "cross-232",
+   "group": "cross",
+   "from": [
+    4,
+    14
+   ],
+   "to": [
+    45.3,
+    11,
+    1.6
+   ],
+   "v": 20,
+   "onTarget": false,
+   "dives": 0,
+   "dive": null,
+   "outcome": "loose",
+   "weird": []
+  },
+  {
+   "id": "cross-233",
+   "group": "cross",
+   "from": [
+    4,
+    14
+   ],
+   "to": [
+    51.3,
+    5,
+    1.6
+   ],
+   "v": 20,
+   "onTarget": false,
+   "dives": 0,
+   "dive": null,
+   "outcome": "loose",
+   "weird": []
+  },
+  {
+   "id": "cross-234",
+   "group": "cross",
+   "from": [
+    4,
+    14
+   ],
+   "to": [
+    39.3,
+    7,
+    1.6
+   ],
+   "v": 20,
+   "onTarget": false,
+   "dives": 0,
+   "dive": null,
+   "outcome": "loose",
+   "weird": []
+  },
+  {
+   "id": "cross-235",
+   "group": "cross",
+   "from": [
+    86.7,
+    14
+   ],
+   "to": [
+    45.3,
+    11,
+    1.6
+   ],
+   "v": 20,
+   "onTarget": false,
+   "dives": 0,
+   "dive": null,
+   "outcome": "loose",
+   "weird": []
+  },
+  {
+   "id": "cross-236",
+   "group": "cross",
+   "from": [
+    86.7,
+    14
+   ],
+   "to": [
+    39.3,
+    5,
+    1.6
+   ],
+   "v": 20,
+   "onTarget": false,
+   "dives": 0,
+   "dive": null,
+   "outcome": "loose",
+   "weird": []
+  },
+  {
+   "id": "cross-237",
+   "group": "cross",
+   "from": [
+    86.7,
+    14
+   ],
+   "to": [
+    51.3,
+    7,
+    1.6
+   ],
+   "v": 20,
+   "onTarget": false,
+   "dives": 0,
+   "dive": null,
+   "outcome": "loose",
+   "weird": []
+  },
+  {
+   "id": "square-238",
+   "group": "square",
+   "from": [
+    27.3,
+    7
+   ],
+   "to": [
+    63.3,
+    8,
+    0
+   ],
+   "v": 17,
+   "onTarget": false,
+   "dives": 0,
+   "dive": null,
+   "outcome": "loose",
+   "weird": []
+  },
+  {
+   "id": "square-239",
+   "group": "square",
+   "from": [
+    63.3,
+    7
+   ],
+   "to": [
+    27.3,
+    8,
+    0
+   ],
+   "v": 17,
+   "onTarget": false,
+   "dives": 0,
+   "dive": null,
+   "outcome": "loose",
+   "weird": []
+  },
+  {
+   "id": "square-240",
+   "group": "square",
+   "from": [
+    27.3,
+    12
+   ],
+   "to": [
+    63.3,
+    13,
+    0
+   ],
+   "v": 17,
+   "onTarget": false,
+   "dives": 0,
+   "dive": null,
+   "outcome": "loose",
+   "weird": []
+  },
+  {
+   "id": "square-241",
+   "group": "square",
+   "from": [
+    63.3,
+    12
+   ],
+   "to": [
+    27.3,
+    13,
+    0
+   ],
+   "v": 17,
+   "onTarget": false,
+   "dives": 0,
+   "dive": null,
+   "outcome": "loose",
+   "weird": []
+  },
+  {
+   "id": "square-242",
+   "group": "square",
+   "from": [
+    27.3,
+    16
+   ],
+   "to": [
+    63.3,
+    17,
+    0
+   ],
+   "v": 17,
+   "onTarget": false,
+   "dives": 0,
+   "dive": null,
+   "outcome": "loose",
+   "weird": []
+  },
+  {
+   "id": "square-243",
+   "group": "square",
+   "from": [
+    63.3,
+    16
+   ],
+   "to": [
+    27.3,
+    17,
+    0
+   ],
+   "v": 17,
+   "onTarget": false,
+   "dives": 0,
+   "dive": null,
+   "outcome": "loose",
+   "weird": []
+  }
+ ]
+}

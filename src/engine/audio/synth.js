@@ -93,6 +93,7 @@ function slap(ac, out, t, noise, f, q, peak, decay) {
 export const WHISTLES = {
   kickoff: [[0, 0.45]],
   foul: [[0, 0.22]],
+  card: [[0.45, 0.5]],          // U3: one long blast as the referee raises the card (after the foul blast)
   out: [[0, 0.16]],
   goal: [[0, 0.75]],
   half: [[0, 0.32], [0.42, 0.8]],

@@ -97,5 +97,15 @@
     "footSlideMax_px": 0.5,
     "kickContactTolerance_px": 1,
     "keeperHandsReach": true
+  },
+  "referee": {
+    "_doc": "U3 (D-U3-front-3) game/view/referee.js: the referee figure (state.referee). raise_s = time for the right arm to swing into a signal (whistle at the mouth, card straight up, point); pointOut = outward opening of the pointing arm (0 = exactly along the direction); skin / hair / hairStyle / height = his look (skin 1 + black hair reuse ramps the players already have). Kit: KIT_CANDIDATES in referee.js (black shirt, grey sleeves; amber / teal / purple when a team is too close), gkClashDE = minimum OKLab distance to both keepers' shirts.",
+    "raise_s": 0.18,
+    "pointOut": 0.8,
+    "skin": 1,
+    "hair": "black",
+    "hairStyle": "short",
+    "height": 1,
+    "gkClashDE": 0.12
   }
 }

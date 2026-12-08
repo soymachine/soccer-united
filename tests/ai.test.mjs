@@ -188,7 +188,9 @@ test('set pieces: every restart the AI takes resolves within 3 s; corner box pla
   // U1-scale: the bigger pitch has fewer restarts per match, so scan seeds until three kinds are seen
   let seen = {};
   for (const seed of [7, 3, 5, 9, 11]) { seen = setPieceMatch(seed); if (Object.keys(seen).length >= 3) break; }
-  for (const [k, v] of Object.entries(seen)) assert.ok(v <= 3, `${k} took ${v.toFixed(2)} s`);
+  // U3-game: a free kick / penalty after a card waits for the referee (whistle + card show, D-U3-game-3)
+  const R = loadData().T.gameplay.referee, cardWait = R.whistleHold_s + R.cardShow_s;
+  for (const [k, v] of Object.entries(seen)) assert.ok(v <= 3 + (k === 'freekick' || k === 'penalty' ? cardWait : 0), `${k} took ${v.toFixed(2)} s`);
   assert.ok(Object.keys(seen).length >= 3, `restart kinds seen: ${Object.keys(seen)}`);
 });
 function setPieceMatch(seed) {
@@ -235,7 +237,7 @@ test('difficulty: CPU teams use the selected level; the AI mates of a human use 
 // ---------------------------------------------------------------------------
 // Determinism, cost, allocation
 // ---------------------------------------------------------------------------
-const GOLDEN_AI_3600 = 716917663;  // AI vs AI, ENG–FRA seed 11, 3600 ticks (re-record on intended AI/sim changes; U1-fix-game: CPU pass table, shot/keeper tuning, keeper split, was 1748146607; U1-ai-space: lane model, shape possession, switches, ai.json U1 + U1-controls ball/keeper, was 3139896936; U1-scale: 90.7 × 146.6 m pitch + ai.json U1, was 1648316555; B3-fix-game keeper/curl/urgency, was 2057142521)
+const GOLDEN_AI_3600 = 2047734436;  // AI vs AI, ENG–FRA seed 11, 3600 ticks (re-record on intended AI/sim changes; U3-fix-game fouls/steals/tugs/slide rate/keeper collect/aim, was 2020428478; U3-game referee/fouls/cards/keeper/slides, was 716917663; U1-fix-game: CPU pass table, shot/keeper tuning, keeper split, was 1748146607; U1-ai-space: lane model, shape possession, switches, ai.json U1 + U1-controls ball/keeper, was 3139896936; U1-scale: 90.7 × 146.6 m pitch + ai.json U1, was 1648316555; B3-fix-game keeper/curl/urgency, was 2057142521)
 
 test('AI vs AI is deterministic: golden hash, and clone mid-way → same result', () => {
   const run = (st, sim, n) => { for (let t = 0; t < n; t++) sim.step(st, [null, null]); return st; };
@@ -342,7 +344,11 @@ test('open: a straight run from the centre keeps the ball longest on easy, short
       b.owner = i; b.flags = 0; b.x = p.x; b.y = p.y - 0.4; b.z = 0; b.vx = 0; b.vy = 0; b.vz = 0; b.lastTouch = i; b.lastTeam = 0; st.aux.kickId = -1; st.aux.noOwnT = 0;
       const inp = [createInput(), null];
       let t = 0;
-      for (; t < 600 && b.owner === i; t++) { inputFromVector(0, -1, false, false, inp[0]); sim.step(st, inp); }
+      for (; t < 600 && b.owner === i; t++) {
+        inputFromVector(0, -1, false, false, inp[0]);
+        // U3-game: a foul on the runner is not a lost ball (he gets the free kick)
+        if (sim.step(st, inp).some((e) => e.kind === 'foul' && e.victim === i)) { t = 600; break; }
+      }
       keep.push(t);
     }
     keep.sort((x, y) => x - y); med[lvl] = keep[15];

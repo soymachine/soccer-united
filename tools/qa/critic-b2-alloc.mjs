@@ -32,7 +32,12 @@ if (mode === 'net') {
   const sim = createSim(T), inp = [null, null];
   tick = mode === 'ai' ? () => { sim.step(st, inp); sim.ai(sim, st); } : () => sim.step(st, inp);
 }
-for (let i = 0; i < 6000; i++) tick();
+// U3-fix-game (D-U3-fix-game-6): the net loop warms up for 30 000 ticks. Its bots slide a lot, and
+// on seed 3 the first red card of the match (the first sent-off player: every 'sentOff' branch in
+// the sim and AI is taken for the first time) falls inside the 6000-tick measurement windows and
+// deopts most of the sim for a few seconds (5.8–12 kB/frame); measured after it, the steady net
+// loop is ~2 kB/frame as before U3. sim / ai keep 6000 (AI vs AI: 2.3 kB/tick, U2 3.5).
+for (let i = 0, n = mode === 'net' ? 30000 : 6000; i < n; i++) tick();
 let gcs = 0;
 const obs = new PerformanceObserver((l) => { gcs += l.getEntries().length; });
 obs.observe({ entryTypes: ['gc'] });

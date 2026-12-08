@@ -1,0 +1,69 @@
+{
+ "cases": 244,
+ "dives": 25,
+ "weirdCases": 0,
+ "byFlag": {
+  "wide": 0,
+  "slow": 0,
+  "reachable": 0,
+  "wrongdir": 0,
+  "passed": 0,
+  "early": 0,
+  "repeat": 0,
+  "own": 0,
+  "gaveup": 0,
+  "roller": 0
+ },
+ "byGroup": {
+  "shot": {
+   "cases": 120,
+   "dives": 23,
+   "weird": 0,
+   "onTarget": 120,
+   "goals": 23
+  },
+  "wide": {
+   "cases": 54,
+   "dives": 0,
+   "weird": 0,
+   "onTarget": 0,
+   "goals": 0
+  },
+  "over": {
+   "cases": 4,
+   "dives": 0,
+   "weird": 0,
+   "onTarget": 0,
+   "goals": 0
+  },
+  "roller": {
+   "cases": 27,
+   "dives": 2,
+   "weird": 0,
+   "onTarget": 23,
+   "goals": 4
+  },
+  "backpass": {
+   "cases": 27,
+   "dives": 0,
+   "weird": 0,
+   "onTarget": 7,
+   "goals": 0
+  },
+  "cross": {
+   "cases": 6,
+   "dives": 0,
+   "weird": 0,
+   "onTarget": 0,
+   "goals": 0
+  },
+  "square": {
+   "cases": 6,
+   "dives": 0,
+   "weird": 0,
+   "onTarget": 0,
+   "goals": 0
+  }
+ },
+ "onTargetSaveRate": 0.811
+}

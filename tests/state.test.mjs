@@ -10,7 +10,7 @@ const PLAYER_KEYS = ['id', 'team', 'num', 'role', 'x', 'y', 'vx', 'vy', 'face', 
 test('createMatch returns exactly the §4.3 shape', () => {
   const s = S.createMatch({ seed: 7 });
   // §4.3 keys + the S6 bookkeeping (form, ctl, aux; B2/S6a-sim)
-  assert.deepEqual(Object.keys(s).sort(), ['aux', 'ball', 'clock', 'ctl', 'ctrlOf', 'form', 'half', 'phase', 'phaseT', 'players', 'restart', 'rngState', 'score', 'tick'].sort());
+  assert.deepEqual(Object.keys(s).sort(), ['aux', 'ball', 'clock', 'ctl', 'ctrlOf', 'form', 'half', 'phase', 'phaseT', 'players', 'referee', 'restart', 'rngState', 'score', 'tick'].sort());
   assert.deepEqual(Object.keys(s.aux), [...S.AUX_KEYS, 'pitch']);   // U2: aux.pitch rides along, not hashed / not in AUX_KEYS (D-U2-game-1) assert.deepEqual(Object.keys(s.ctl[0]), [...S.CTL_KEYS]);
   assert.equal(s.tick, 0); assert.equal(s.phase, 'kickoff'); assert.equal(s.half, 1);
   assert.deepEqual(s.score, [0, 0]); assert.equal(s.rngState, 7);

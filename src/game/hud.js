@@ -51,6 +51,11 @@ export const T_BANNER_LINE2 = 30;        // line 2/3 from 0.5 s
 export const T_CAPTION = 48;             // set-piece captions 0.8 s
 export const T_STOPPAGE_STRIP = 60;      // dead time ≥ 1 s shows the score strip
 export const BANNER_ROWS = [96, 151];
+/** U3 card banner: starts with the referee's card raise (gameplay referee.whistleHold_s), holds T_CARD ticks. */
+export const T_CARD = 150;
+export const CARD_ROWS = [176, 199];      // rows at 320×256 (+ dy in a variable frame); below the set-piece caption
+export const CARD_YELLOW = [240, 224, 0];
+const CARD_TITLE = { reckless: 'YELLOW CARD', tactical: 'YELLOW CARD', dogso: 'RED CARD', serious: 'RED CARD', second: 'SECOND YELLOW' };
 export const CAPTION_ROWS = [112, 135];
 // Boxes below are for the 320×256 frame; in a U2 variable frame (layer L.w × L.h)
 // they keep their distance to the right / bottom edges (radarBox, arrowClamp).
@@ -106,7 +111,10 @@ export function createHud({ T, setup, palette = null }) {
   const codes = teams.map((t, i) => (t?.code || (i ? 'AWY' : 'HOM')).slice(0, 3));
   const add = (name, rgb) => { try { return palette ? palette.add(name, rgb) : -1; } catch { return -1; } };
   const U = [add('ui:U1', UI_COLOURS.U1), add('ui:U2', UI_COLOURS.U2)];
+  // U3 (D-U3-front-3): card colours (yellow falls back to the P1 yellow, red is base 9)
+  const CARD_INK = { yellow: (() => { const i = add('ui:card:yellow', CARD_YELLOW); return i >= 0 ? i : (U[0] >= 0 ? U[0] : IDX.WHITE); })(), red: IDX.RED };
   const panelRGB = palette ? palette.colours[IDX.PANEL] : [0, 48, 0];
+  const cardDelay = Math.round(((T.gameplay?.referee?.whistleHold_s) ?? 0.6) * 60);
 
   // per-player names / height classes and per-team shirt colours
   const names = new Array(22).fill(''), heights = new Array(22).fill(1);
@@ -126,6 +134,7 @@ export function createHud({ T, setup, palette = null }) {
 
   const stats = {
     shots: [0, 0], onTarget: [0, 0], possTicks: [0, 0], corners: [0, 0], fouls: [0, 0],
+    cards: [[0, 0], [0, 0]],            // U3: [team][yellow, red] (a second yellow counts as red)
     scorers: [],                        // { team (credited), id, name, min, own }
     poss() { const a = stats.possTicks[0], b = stats.possTicks[1], n = a + b; return n ? [Math.round(100 * a / n), 100 - Math.round(100 * a / n)] : [50, 50]; },
   };
@@ -136,6 +145,7 @@ export function createHud({ T, setup, palette = null }) {
     lastOwner: -1, lostTick: -1e9,
     ctrl: [-1, -1], switchTick: [-1e9, -1e9],
     banner: null,                       // { t0, line2, line3 }
+    card: null,                         // U3: { t0, color, title, line }
     caption: null,                      // { t0, text }
     halfShown: 1,
   };
@@ -182,6 +192,15 @@ export function createHud({ T, setup, palette = null }) {
         case 'save': onTarget(1 - e.team); break;
         case 'out': if (e.type === 'corner') stats.corners[e.team]++; break;
         case 'foul': if (e.by >= 0) stats.fouls[state.players[e.by].team]++; break;
+        case 'card': {
+          // U3: card banner from the moment the referee raises the card (after his whistle hold)
+          const id = e.player, p = state.players[id];
+          const title = CARD_TITLE[e.why] || (e.color === 'red' ? 'RED CARD' : 'YELLOW CARD');
+          s.card = { t0: state.tick + cardDelay, color: e.color === 'red' ? 'red' : 'yellow', title,
+            line: p ? `${p.num} ${names[id] || ''} ${codes[p.team]}`.replace(/ +/g, ' ').trim() : '' };
+          if (p && p.team >= 0) stats.cards[p.team][e.color === 'red' ? 1 : 0]++;
+          break;
+        }
         case 'goal': {
           const min = minuteOf(state);
           const nm = names[e.scorer] || '';
@@ -398,6 +417,42 @@ export function createHud({ T, setup, palette = null }) {
     drawTextC(L, C.text, 117 + dy, IDX.WHITE, BIG2, FW >> 1);
   }
 
+  /**
+   * U3 card banner: a band under the set-piece caption with the card (6×8 px, its colour),
+   * 'YELLOW CARD' / 'RED CARD' / 'SECOND YELLOW' and the player's number, name and team.
+   * The band slides in from the left over 6 ticks.
+   */
+  function drawCardBanner(L, tick) {
+    const C = s.card, t = tick - C.t0;
+    if (t < 0) return;
+    if (t >= T_CARD) { s.card = null; return; }
+    const dy = (FH >> 1) - 128, y0 = CARD_ROWS[0] + dy, y1 = CARD_ROWS[1] + dy;
+    const ink = CARD_INK[C.color];
+    const w = Math.max(textWidth(C.title), textWidth(C.line)) + 26;
+    const bx = (FW >> 1) - (w >> 1), slide = t < 6 ? Math.round((FW - bx) * (1 - t / 6)) : 0;
+    const x0 = bx - slide;
+    fillRect(L, x0 - 3, y0, x0 + w + 2, y1, IDX.PANEL);
+    fillRect(L, x0 - 3, y0 - 1, x0 + w + 2, y0 - 1, SHADOW);
+    fillRect(L, x0 - 3, y1 + 1, x0 + w + 2, y1 + 1, SHADOW);
+    // the card (a second yellow: yellow behind, red in front)
+    if (C.title === 'SECOND YELLOW') fillRect(L, x0 + 1, y0 + 4, x0 + 7, y0 + 13, CARD_INK.yellow);
+    fillRect(L, x0 + 4, y0 + 7, x0 + 10, y0 + 16, ink);
+    drawText(L, C.title, x0 + 18, y0 + 3, C.color === 'red' ? IDX.RED : ink);
+    drawText(L, C.line, x0 + 18, y0 + 13, IDX.WHITE);
+  }
+
+  /**
+   * U3: the card in the referee's raised hand (view/referee.js rv.card: world px of its centre),
+   * 3×4 px in the card colour with a 1-px dark outline so it reads on any background.
+   */
+  function drawRefCard(L, rc, cam) {
+    if (!rc || !rc.on) return;
+    const x = rc.px[0] - cam[0], y = rc.px[1] - cam[1];
+    if (x < 2 || y < 3 || x > FW - 4 || y > FH - 4) return;
+    fillRect(L, x - 2, y - 3, x + 2, y + 2, IDX.BLACK);
+    fillRect(L, x - 1, y - 2, x + 1, y + 1, CARD_INK[rc.color] ?? IDX.RED);
+  }
+
   /** Radar (hud.md §1, D-DL3): same scale on both axes, pitch 40×48 letterboxed in 40×52. */
   function drawRadar(L, state, cam) {
     const R = RB;
@@ -437,7 +492,8 @@ export function createHud({ T, setup, palette = null }) {
    * Draw the in-play HUD into layer L (does not clear it).
    * o = { state, prev, alpha, camPx, replay, paused, radar, quickRestarts, net, markers (default true),
    *       pips (team-mate edge pips, default true; camera.matePips),
-   *       roots (CharacterDraw[] whose rootPx anchors the markers, as drawn) }
+   *       roots (CharacterDraw[] whose rootPx anchors the markers, as drawn),
+   *       refCard (U3: view/referee.js rv.card, the card in the referee's hand) }
    */
   function draw(L, o) {
     const state = o.state, tick = state.tick, cam = o.camPx;
@@ -468,6 +524,8 @@ export function createHud({ T, setup, palette = null }) {
     // and the pause panel hides them (an undimmed empty band around it, B3-fix-ui)
     if (s.caption && !o.replay && !o.paused) drawCaption(L, tick);
     if (s.banner && !o.replay && !o.paused) drawBanner(L, state, tick);
+    if (!o.replay) drawRefCard(L, o.refCard, cam);
+    if (s.card && !o.replay && !o.paused) drawCardBanner(L, tick);
     if (o.net) drawNet(L, o.net, tick);
   }
 

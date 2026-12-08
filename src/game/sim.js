@@ -16,7 +16,10 @@
 //      (physics/collide.stepBallTick); contacts → events (events.js)
 //   6. possession: HELD glue, trap, ownership loss, auto-steal (actions.js)
 //   7. rules: goal/out/fouls/restarts/clock/halves (rules.js)
+//   7b. referee: act timeline + positioning (ai/referee.js; no PRNG, no physics body)
 //   8. tick++, phaseT += dt; return the events
+// U3: between 2 and 3, a keeper holding the ball clears his box of opponents
+// (clearKeeperBox), and sent-off players walk off the pitch (movePlayers).
 //
 // Per-sim scratch (intents, prediction buffers, physics params, contacts and
 // the events array) lives in a context made by createSim(T); step() caches
@@ -28,7 +31,8 @@ import { makeBallParams, createContacts } from '../engine/physics/ball.js';
 import { createGoals, stepBallTick } from '../engine/physics/collide.js';
 import { makeMoverParams, makeSeparationParams, stepMoverV, separateMovers } from '../engine/physics/kinematic.js';
 import { BALL_FLAGS, NUM_PLAYERS, AT_NEVER, makeAux, makeCtl, createMatch, createInput, inputFromVector, clone, copyInto, stabilizeShape } from './state.js';
-import { GOAL, CX, LENGTH, WIDTH, PITCH_SCALE, defendedEnd, objInPenaltyBox, setPitchScale } from './pitch.js';
+import { GOAL, CX, CY, LENGTH, WIDTH, PITCH_SCALE, PENALTY_BOX, defendedEnd, objInPenaltyBox, setPitchScale } from './pitch.js';
+import { stepReferee, ensureReferee } from './ai/referee.js';
 import { scaledAi } from './ai/scale.js';
 import { contactsToEvents } from './events.js';
 import { initIntercept, predictBall, timesToBall } from './ai/intercept.js';
@@ -37,7 +41,7 @@ import { aiThink, initAI } from './ai/team.js';
 import { executeRequests, stepActs, keeperSaves, dribble, possession, loseOnReverse, deflectBehind } from './actions.js';
 import { rand } from '../engine/math/prng.js';
 import { rules, initMatch } from './rules.js';
-import { REQ, isScripted, isGK, clamp, humanSlotOf, attackGoalY } from './common.js';
+import { REQ, isScripted, isGK, clamp, humanSlotOf, attackGoalY, sqrt, atan2 } from './common.js';
 
 const HELD = BALL_FLAGS.HELD;
 
@@ -62,6 +66,7 @@ export function createSim(T) {
     reqErr: new Float64Array(NUM_PLAYERS),          // CPU pass aim error (rad), ai/carrier.js
     // per-tick flags written by actions, read by rules
     taken: 0, foulBy: -1, foulOn: -1, foulX: 0, foulY: 0, foulSev: 0,
+    foulKind: 0, foulPoss: 0,                       // U3: 0 slide, 1 standing challenge, 2 aerial, 3 box steal; victim had / was getting the ball
     actBall: -1,                                    // player whose act (slide/header) played the ball this tick
   };
   ctx.SP.dt = ctx.dt;
@@ -245,6 +250,7 @@ function ensureAux(state) {
   if (!state.aux) state.aux = makeAux({}, state.rngState);
   if (!state.ctl) state.ctl = [makeCtl(), makeCtl()];
   if (!state.form) state.form = ['4-4-2', '4-4-2'];
+  ensureReferee(state);
 }
 
 /**
@@ -290,6 +296,7 @@ function stepCtx(ctx, state, inputs) {
   controlHumans(ctx, state, inputs);
   // 2. AI
   ctx.ai(ctx, state);
+  if (b.owner >= 0 && (b.flags & HELD) && isGK(b.owner) && state.phase === 'play') clearKeeperBox(ctx, state);
   // 3. kinematics
   movePlayers(ctx, state);
   // 4. actions
@@ -309,6 +316,7 @@ function stepCtx(ctx, state, inputs) {
   possession(ctx, state);
   // 7. rules
   rules(ctx, state);
+  stepReferee(ctx, state);
   // 8.
   state.tick++;
   state.phaseT += dt;
@@ -339,12 +347,53 @@ function playerContacts(ctx, state) {
   }
 }
 
+/**
+ * U3 (D-U3-game-3, owner item 6): while a keeper holds the ball, every opponent
+ * inside his penalty box (+ boxClearMargin_m) is sent out by the nearest edge
+ * (the front line or a side line) at boxClearSpeedMul × top speed, overriding
+ * the AI and the human stick, and anyone at the edge is kept out. The keeper's
+ * own team-mates are free to drop in for a throw.
+ */
+function clearKeeperBox(ctx, state) {
+  const b = state.ball, gk = state.players[b.owner], end = defendedEnd(gk.team, state.half);
+  const G = ctx.T.gameplay.keeper, m = G.boxClearMargin_m ?? 1, mul = G.boxClearSpeedMul ?? 0.8;
+  const hw = PENALTY_BOX.width / 2 + m, depth = PENALTY_BOX.depth + m, gy = end === 1 ? LENGTH : 0, into = end === 1 ? -1 : 1;
+  const top = ctx.T.gameplay.player.topSpeed_mps * mul;
+  const o0 = (1 - gk.team) * 11;
+  for (let j = o0; j < o0 + 11; j++) {
+    const q = state.players[j];
+    if (q.sentOff || isScripted(q.act)) continue;
+    const dx = q.x - CX, dIn = (q.y - gy) * into;            // depth into the pitch from the goal line
+    if (dIn > depth || dx > hw || dx < -hw) continue;
+    // exits: the front edge (depth + 0.5) or the nearer side (hw + 0.5)
+    const toFront = depth + 0.5 - dIn, toSide = hw + 0.5 - (dx < 0 ? -dx : dx);
+    let ex = 0, ey = 0;
+    if (toFront <= toSide) ey = into; else ex = dx < 0 ? -1 : 1;
+    ctx.ivx[j] = ex * top; ctx.ivy[j] = ey * top;
+    ctx.req[j] = REQ.NONE;
+  }
+}
+
+/** U3: a sent-off player walks off (≈ 2 m/s) to his spot outside the left touchline, then stands. */
+function walkOff(ctx, p, i) {
+  const tx = -3, ty = CY + (p.team ? 3 : -3) + (i % 11) * 0.5;
+  const dx = tx - p.x, dy = ty - p.y, d = sqrt(dx * dx + dy * dy), dt = ctx.dt;
+  p.actT += dt;
+  if (d < 0.1) { p.vx = 0; p.vy = 0; if (p.act !== 'idle') { p.act = 'idle'; p.actT = 0; } return; }
+  const v = d < 2 ? d : 2;
+  p.vx = (dx / d) * v; p.vy = (dy / d) * v;
+  p.x += p.vx * dt; p.y += p.vy * dt;
+  p.face = atan2(dy, dx);
+  if (p.act !== 'run') { p.act = 'run'; p.actT = 0; }
+}
+
 /** §4.8 step 3: stepMover for every free player, then separation and bounds. */
 function movePlayers(ctx, state) {
   const T = ctx.T, b = state.ball, lvl = ctx.AI.level;
   for (let i = 0; i < NUM_PLAYERS; i++) {
     const p = state.players[i];
-    if (p.sentOff || isScripted(p.act)) continue;
+    if (p.sentOff) { walkOff(ctx, p, i); continue; }
+    if (isScripted(p.act)) continue;
     const owns = b.owner === i;
     const withBall = owns && !(b.flags & HELD);
     // CPU-only teams get the difficulty speed multiplier (no rubber-banding)

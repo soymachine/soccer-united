@@ -2319,3 +2319,142 @@
   - HUD text is small at the farthest zoom on 1080p.
   - The options page attract sprite overlaps BACK at 480×270.
   - The u2-player-critic indicator probe should exclude sprites.
+
+## U3/U3-front — 2026-12-07
+- What changed:
+  - Ball roll (item 1, D-U3-front-1): `src/game/view/ball.js` (`updateAt` from sim time, air spin, |ω| cap, held = no roll), `src/game/view/match.js` + `src/scenes/play.js` call it (they passed dt 0 since B3: the root cause), `render.json ball.maxOmega_radps/airSpin/airEase_s`.
+  - Ball ground shadow (item 2, D-U3-front-2): `src/engine/render/passes/shadow.js` ball caster projects the sphere centre; `render.json shadow.ballShadowOnGround true`, `ballShadowLift`, `ballShadowOnGroundLegacy false` (ref scene unchanged).
+  - 'fbo' crash (item 4, D-U3-front-4): `src/scenes/game.js` startDemo builds the next demo before disposing the old renderer (+ generation guard, `__SU.game.actions` QA hook); `src/engine/render/renderer.js` inert after dispose (`stats.disposedFrames`).
+  - Referee/cards presentation (item 8, D-U3-front-3): new `src/game/view/referee.js` (figure, kit pick, whistle/card/point arm signals); `view/match.js` appends him and draws sent-off players on their walk-off; `view/characters.js` + `passes/characters.js` `armFree`; `src/game/replay.js` 23 figures; `src/game/hud.js` card banner, card in hand, `stats.cards`; `src/engine/audio/synth.js` 'card' whistle + `src/game/director.js` card sound; `data/tuning/anim.json referee`.
+  - Controls help (item 3 text): `src/game/menus.js` 3 new rows (FIRE NO BALL / B / AUTO SWITCH), 11-px row pitch, BACK at y 214.
+  - Tools/tests: `tools/qa/u3-ball.mjs`, `tools/qa/u3-crash.mjs`, `tools/qa/u3-referee.mjs`, `tests/u3-front.test.mjs` (8 tests), `tests/match-view.test.mjs` updated (23 figures, walk-off).
+- Why: owner feedback round U3 (items 1, 2, 4, 8 presentation, item 3 help text).
+- How verified (captures in `docs/tracking/rounds/U3/front/`, looked at):
+  - u3-ball: pattern changes 9/9 consecutive frames rolling right (9 m/s), 9/9 rolling up (7 m/s), 9/9 lofted; 0/9 at rest; ground shadow crescent 12 px at z = 0 in every rolling frame, separating in the lob.
+  - u3-crash (2 rounds, real rAF): 0 page errors; the pre-fix game.js/renderer.js reproduce "Game stopped: Cannot read properties of null (reading 'fbo')".
+  - u3-referee: natural yellow card at tick 437 (seed 7) captured whistle → card → point; forced whistle/yellow/red/point frames; banner; card in hand; sent-off walk-off drawn. Kit black for BRA-ARG.
+  - Ref scene render.png byte-identical to U2 (cmp). front-shots 14 shots 0 errors. ux-play flow 10/10 hops, all runs 0 errors (online guest shows the referee). u2-zoom --quick 0 fails. perf match scene 59.9 fps, prep p95 0.23 ms, draws 7, alloc ~1.9 kB/frame (U2 ~1.3 kB; busy host).
+  - `node --test`: 357 tests, 350 pass, 5 fail, 2 todo; all 5 fails are GAME-area (set pieces, AI golden hash, easy/hard ladder, keeper near-post probe, net-loop alloc 16 kB/frame) from the concurrent GAME work; tests/u3-front, match-view, replay, hud, render, lint pass.
+- Open issues:
+  - u1-verify-frames (?scene=match) PNGs are no longer byte-identical to U1/U2 by design (rolling ball, ground shadow, referee).
+  - View alloc +~0.6 kB/frame (ball updateAt / referee boxing); not profiled.
+  - GAME: during the run a CPU 'pass' kick event fired with the kicker's act still 'dribble' (seed 5, tick 5109) — the animator then plays no kick clip; seen once while GAME was mid-edit, later full test run passed match-view.
+  - GAME: net-loop alloc test 16 kB/frame (critic-b2-net) after the referee codec change.
+
+## U3/U3-game — 2026-12-07
+- What changed:
+  - Switching (item 3, D-U3-game-1): `src/game/control.js`.
+    - Automatic switches only in three cases: our ball winner, our set-piece taker, or leaving the keeper after his release.
+    - FIRE without the ball slides within 5 m; otherwise it switches to the team-mate nearest the ball (1.5 m margin, 0.3 s cooldown), or lunges if he is the nearest.
+    - FIRE2 switches to the nearest team-mate.
+    - Fixed a goal-kick keeper↔nearest flip every tick.
+    - `ai.json switching`; the old rule is kept behind `switching.auto`.
+  - Slide (item 5, D-U3-game-5): `gameplay.json tackle` slideBoost 4.5 and slideDecel 7. Distance from a run goes from 3.67 to 6.63 m (×1.81, ≈39 → 70 px across); from standing, 2.18 → 5.10 m. Animation duration unchanged.
+  - Keeper box (item 6, D-U3-game-3): `sim.js clearKeeperBox` walks every opponent out of the box while the keeper holds the ball. `ai/keeper.js` waits up to holdWait_s 2.8 s.
+  - Keeper dives (item 7, D-U3-game-6): `ai/keeper.js` changes:
+    - narrow threat window: mouth + 0.6 m, bar + 1 m;
+    - no dive within standing reach or step reach;
+    - one dive per kick, and none at his own parry.
+    - Save knobs: edgeMiss 0.7, diveErrMul 0.75.
+    - New `tools/qa/u3-keeper-probe.mjs` (244 cases).
+  - Referee/fouls/cards (item 8 simulation, D-U3-game-0/2/3/4):
+    - new `src/game/ai/referee.js`;
+    - `rules.js`: applyFoul cards (DOGSO, serious, reckless, tactical, second yellow); keeper never sent off; 7-player minimum; taker fallback; sendOff;
+    - `actions.js`: challengeFoul, slide severity, contestFoul;
+    - `state.js`: referee (with `next`), REF_ACTS, aux yel/red/gkDive, slotOf;
+    - `teams.js`: 10-man shape via applySendOffShape;
+    - `events.js`: card.team/why, foul.x/y;
+    - `sim.js`: referee step, walk-off;
+    - `net/codec.js`: referee in spare snapshot bits (still 215 B); FULL v3.
+    - Tuning: `gameplay.json` cards, referee, tackle.ch*/sev*; `ai.json` roles.slideReach_m 3.4, slideFacing 0.3, slideRate 0.5/2.0/2.8.
+  - Tests: new `tests/u3-game.test.mjs` (13 tests).
+  - Re-recorded goldens:
+    - sim GOLDEN_HASH_600 2857042334;
+    - AI GOLDEN_AI_3600 2020428478;
+    - determinism tape and createMatchSeed42 3446081222.
+  - Other test updates:
+    - state shape (+referee);
+    - tuning slideDecel 7;
+    - ai.test: set-piece limit +card wait for free kicks; a foul on the runner is not a lost ball.
+  - Tools: `tools/qa/fun.mjs` (Y/R/send-offs, fouls/yellows/reds checks). `tools/qa/critic-b2-alloc.mjs` net warm-up 30 000 ticks.
+  - Docs: `docs/design/ai-movement.md`, the owner's requested document (in Spanish): how players move and which knobs to tune.
+- Why: owner feedback round U3, items 3, 5, 6, 7, 8 and the movement-decisions document.
+- How verified:
+  - Tests:
+    - `tests/u3-game.test.mjs` 13/13 pass: switching ×4 (incl. a full match with 0 A→B→A flips), slide ratio, box clear within 3 s, keeper probe subset 0 weird, fouls/cards in 4 AI matches, forced red, second yellow, determinism, codec 215 B + FULL v3, loopback with a red card + keyframes.
+    - Full `node --test`: 357 tests, 354 pass, 1 fail (the FRONT match-view windup clip test, see open issues), 2 todo.
+  - Keeper probe: before (U2 knobs) 23 weird of 73 dives (10 wide, 13 reachable); after, 0 weird of 40 dives. Files: `docs/tracking/rounds/U3/game/keeper-probe-{before,after}.{json,md}`.
+  - fun normal (`docs/tracking/rounds/U3/game/fun-normal-*`):
+
+    | Pitch | Matches | Goals | s/shot | Save | Fouls | Yellows | Reds | §3.6 |
+    |---|---|---|---|---|---|---|---|---|
+    | LARGE | 100 | 2.08 | 20.5 | 0.60 | 4.16 | 1.36 | 0.16 | PASS |
+    | HUGE | 30 | 2.23 | — | 0.62 | 4.07 | — | — | PASS |
+    | CLASSIC | 30 | 1.83 | — | 0.71 | 4.9 | — | — | goals FAIL |
+    | MEDIUM | 30 | 1.93 | — | 0.65 | 4.6 | — | — | goals FAIL |
+
+    Across 30-match reruns of the same tuning, CLASSIC gave 1.83–2.10 and MEDIUM 1.93.
+  - Net-loop alloc: 2.0 kB/frame with the longer warm-up. With 6000 ticks it measured 16 kB/frame, from interpreter boxing on first-time foul paths; 30 000 ticks gives the same as HEAD.
+- Open issues:
+  - Goals sit around 2.0 on the small pitches.
+    - The narrow keeper threat window removes the old "wide dive → parry → rebound" goals. Widening it to 1.5 m adds about 0.3 goals/match but brings back wide dives.
+    - reactionMul 0.95 or edgeMiss 0.75 add goals but break the fun-critic near-post and corner-penalty tests.
+  - FRONT: `tests/match-view.test.mjs` "human windup holds the shot clip" fails at the end of this round. A driven *pass* from windup gets clip null in view/match.js. The sim changes moved which seeds produce it; the mapping is FRONT's.
+  - FRONT reported a CPU 'pass' event with the kicker's act still 'dribble' (seen once). Not reproduced here.
+  - A human hammering FIRE now slides often and collects cards. The bot in the 10-minute net critic got team 1 down to 7 players.
+  - sim+AI warm alloc TODO test reads 103–134 B/tick (was 64–80); rare-path deopts.
+
+## U3/player-critic — 2026-12-08
+- Added `tools/qa/u3-player-critic-sim.mjs` (sim probe: control-change classification, flip-flops, keeper-hold box, fouls/cards by kind and by human vs CPU; `--chase|--near|--cpu`) and `tools/qa/u3-player-critic.mjs` (real-time keyboard play in Playwright; output in `docs/tracking/rounds/U3/player-critic/`). No src changes.
+- Verified: node --test 357 → 353 pass / 2 fail (AI cost budget under host load, match-view windup clip) / 2 todo; u3-ball 4/4 PASS; u3-crash 0 errors; keeper probe 0 flagged dives; CPU-only 20 matches: 4.0 fouls, 1.05 Y, 0.10 R; 21/21 keeper holds released with the box clear; 0 automatic switches while defending (sim + real keyboard).
+- Open issues: (1) a human chasing the carrier without pressing anything commits 7.3 standing "challenge" fouls per match (CPU team 3.0) and wins the ball standing only 6 times in 10 matches; near-FIRE play gives 0.8 reds/match. (2) Keeper fails slow central rollers: roller-182 (10 m/s at his body) bounces off him, roller-183 he backs away from a ball stopped 0.6 m in front; 8/24 on-target rollers conceded, which the probe does not flag. (3) Control goes 6→7→6 inside 0.2 s when a foul gives the free kick to the previous player (3 in 10 matches). (4) If the controlled player is nearest but more than 7 m away, FIRE does nothing.
+
+## U3/regression-critic — 2026-12-08
+- Files: none in src/tests/tools; `docs/tracking/rounds/U3/critic-pack.{md,json}`, `refcompare/`, `shots/`, `perf.json` regenerated by critic-pack.
+- node --test (357): 354 pass, 1 fail (`match-view` "human windup holds the shot clip": windup released as a driven `pass` with clip null), 2 todo. Under host load also: critic-b2-net step p99 0.65 ms and critic-b3-net E2E pred max 0.662 m (> 0.5); both pass when re-run alone (p99 0.068 ms; max 0.247 m).
+- critic-pack --round U3 --prev-round U2: ref render.png byte-identical to U1/U2 (md5 f2253477…), no referee in ?scene=ref; 11/11 sprites.
+- fun.mjs 100 normal large: goals 2.08 (U2 2.30), s/shot 20.48 (19.97), save 0.60 (0.67; saves/match 3.73→2.49), shot accuracy 0.30 (0.38), eachTeam2Shots 76/100 (85/100, 11 zero-shot matches), fouls 4.16, Y 1.36, R 0.16.
+- perf: game go=match 59.9 fps, prep p95 0.235 ms, 8 draws, alloc ~2.9 kB/frame; match scene 59.9 fps, 7 draws, alloc ~2.8 kB/frame (U2 ~1.2–2.1 kB). view-alloc probe: view 82 B, frame 52 B.
+- ux-play flow 10/10 + online: 0 errors; u2-zoom --quick 0 fails. Frames looked at: match t300/t900, ball roll strip, yellow-card banner, controls page, online guest view, full time.
+- Open issues: see the critic report (windup clip, save/on-target regression, alloc growth, net E2E flake margin, controls-page column headers, codec comment "k = 0..73" vs 56 bits).
+
+## U3/U3-fix-front — 2026-12-08
+- `src/game/view/match.js` (D-U3-front-5): a windup that ends without act 'kick' (pass saved/deflected straight back → 'dribble', or out of play → 'idle', same tick) while the player had the ball on the previous tick and is `ball.lastTouch` now releases the held 'shot' clip at contact instead of stopping it. Fixes the critic major (`{type:'pass', clip:null, from:'windup'}`); `tests/match-view.test.mjs` unchanged, 5/5 pass. CPU-only 6 seeds × 3 min: 853 kicks, 0 without a clip (all non-'kick' kick events are headers/volleys on the header clip). The CPU 'dribble' kick (seed 5 tick 5109) did not reproduce.
+- `src/game/menus.js` (D-U3-front-6): controls page. The P1/P2 table now holds only keys; the actions are full-width lines below it: "FIRE/SPACE: SLIDE IF BALL WITHIN 5 M / ELSE SWITCH TO MATE 1.5 M+ NEARER / B: SWITCH TO MATE NEAREST BALL / AUTO: ONLY WHEN A MATE GETS THE BALL", plus the kick, PAD and ZOOM lines. New `tools/qa/u3-controls-shot.mjs` takes a screenshot (`docs/tracking/rounds/U3/front/controls_1280x1024.png`, checked by eye: readable, nothing overlaps BACK, 0 page errors).
+- How verified: full `node --test` 357: 352 pass / 3 fail / 2 todo. All 3 failures are in GAME files the other fixer was editing during the run (actions/control/rules.js and gameplay/ai.json changed 00:24–00:27): golden hash, switching flip-flop, keeper probe. None of them touches view/menus. `critic-b3-net` passes alone (21/22 in a full-file run: lossy p95 0.545 once under load, then 0.138 when rerun alone; join test max 0.247 m).
+- Open issues: (1) net prediction flake under load/loss. Not traced to referee/card ticks (`measure()` counts only phase 'play' with the same controlled player). Under load it is more likely the longer, wider U3 human slides (5 m trigger, 6.5 m travel) hitting the guest's player, which the guest cannot predict (src/net + GAME area). (2) The controls text quotes slideTriggerDist_m 5 and fireMargin_m 1.5; it must change if GAME retunes them. (3) The 'AI cost' timing test is load-sensitive; it did not fail in this run.
+
+## U3/U3-fix-game — 2026-12-08
+- Files:
+  - Code: src/game/actions.js (autoSteal steals first plus a body steal, stealWin, challengeFoul charge/tug, slide body hitbox, keeper edgeMinV); src/game/rules.js (second-yellow margin, restart taker keeps the human); src/game/control.js (fireNoBall margin only in lunge range); src/game/ai/keeper.js (loose ball in the box); src/game/ai/referee.js (clearPath without boxed args); src/net/codec.js (comment k = 0..55).
+  - Tuning: data/tuning/gameplay.json (tackle/cards/keeper) and ai.json (levels slideRate, tugP, normal aimSigma 2.5; keeper.looseCollect_mps).
+  - Tools: tools/qa/u3-keeper-probe.mjs (gaveup/roller flags) and critic-b2-alloc.mjs (warm-up 30000, justified).
+  - Tests: u3-game, sim, ai (GOLDEN_AI_3600 2047734436; GOLDEN_HASH_600 unchanged).
+  - Decisions: D-U3-fix-game-1..6.
+- Why: U3 critic majors (standing fouls, too many cards, rollers, save/accuracy regression) and minors (restart flips, fireNoBall, alloc, codec comment).
+- How verified:
+  - node --test: 357 tests, 355 pass, 0 fail, 2 todo.
+  - Player-critic sim, 30 matches each (rounds/U3/game-fix/player-sim-*.json), per match:
+    - chase: human standing fouls 1.5 (was 7.3).
+    - near: 2.47 Y, 0.20 R (was 4.1 / 0.8).
+    - hammer: 2.87 Y, 0.53 R.
+    - CPU only: 4.4 fouls, 1.07 Y, 0.10 R.
+    - OTHER 0 and flips 0 (hammer 4). CPU keeper holds released with the box clear: 51/51.
+  - Keeper probe: 244 cases, 0 weird (new flags would have caught 37 gaveup and 4 roller cases on the old code). On-target save rate 0.81. Rollers conceded 4/23.
+  - fun.mjs, 100 normal matches (rounds/U3/game-fix/fun-normal-*):
+
+    | Pitch | Goals | s/shot | Accuracy | Save | Both teams ≥ 2 shots |
+    |---|---|---|---|---|---|
+    | LARGE | 2.09 | 22.2 | 0.34 | 0.66 | 88/100 |
+    | CLASSIC | 1.69 | — | — | 0.77 | — |
+    | MEDIUM | 1.94 | — | — | 0.70 | — |
+    | HUGE | 2.21 | 25.6 | — | 0.61 | 70/100 |
+
+    LARGE before the fix: save 0.60, accuracy 0.30, 76/100.
+  - Alloc: net 1.27 kB/frame, sim 2.3–2.8 kB/tick.
+- Open issues:
+  1. FRONT: the controls text "SWITCH TO MATE 1.5 M+ NEARER" is now true only within lunge range; beyond it, FIRE switches to any nearer mate.
+  2. HUGE s/shot 25.6 (> 25) and both-teams-≥-2-shots 70/100. aimSigma 3 fixes HUGE (22.4 s/shot, 82/100) but drops LARGE to 76/100, so 2.5 is kept.
+  3. CLASSIC save 0.77 (U2 0.73) and MEDIUM goals 1.94: the small pitches are insensitive to keeper knobs.
+  4. The fun.mjs "yellows" check fails on the small pitches (0.62–0.94 per match).
+  5. Human-bot scoring is low.

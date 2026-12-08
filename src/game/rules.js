@@ -21,7 +21,8 @@ import {
   CX, WIDTH, LENGTH, GOAL, GOAL_AREA, ballOut, isGoal, defendedEnd, attackedEnd, goalLineY, intoPitch,
   inPenaltyBox, penaltySpot, corner, goalKickSpot, PENALTY_BOX,
 } from './pitch.js';
-import { kickoffLayouts, formationOf } from './teams.js';
+import { kickoffLayouts, formationOf, applySendOffShape } from './teams.js';
+import { refereeFoul } from './ai/referee.js';
 import { emit } from './events.js';
 import { defaultAim } from './control.js';
 import { REQ, clamp, dist, setControl, isGK, atan2, cos, sin, sqrt } from './common.js';
@@ -124,6 +125,13 @@ export function award(ctx, state, kind, team, x, y) {
 }
 
 /** Nearest eligible outfield player of the team (keeper for goal kicks; best shooter for penalties). */
+/** Players of `team` not sent off. */
+function onPitch(state, team) {
+  let n = 0;
+  for (let j = team * TEAM_SIZE; j < team * TEAM_SIZE + TEAM_SIZE; j++) if (!state.players[j].sentOff) n++;
+  return n;
+}
+
 function chooseTaker(state, kind, team, x, y) {
   if (kind === 'goalkick') return team * TEAM_SIZE;
   let best = -1, bs = 1e9;
@@ -133,8 +141,19 @@ function chooseTaker(state, kind, team, x, y) {
     const s = kind === 'penalty' ? -q.attr.shooting * 100 + j : dist(q.x, q.y, x, y);
     if (s < bs) { bs = s; best = j; }
   }
-  return best;
+  // U3-fix-game (D-U3-fix-game-4): the human-controlled player of the team takes it when he is
+  // within TAKER_KEEP_M of the nearest candidate's distance (no A→B→A control flip at a restart)
+  if (kind !== 'penalty' && best >= 0) {
+    for (let s = 0; s < 2; s++) {
+      const c = state.ctrlOf[s];
+      if (c < 0 || c === best || c % TEAM_SIZE === 0) continue;
+      const q = state.players[c];
+      if (q.team === team && !q.sentOff && dist(q.x, q.y, x, y) <= bs + TAKER_KEEP_M) { best = c; break; }
+    }
+  }
+  return best >= 0 ? best : team * TEAM_SIZE;   // no outfield player left: the keeper
 }
+const TAKER_KEEP_M = 4;
 
 /** Push opponents of `team` out to radius R from (x, y). */
 function keepAway(state, team, x, y, R) {
@@ -323,22 +342,37 @@ function ballOutOfPlay(ctx, state, out) {
   }
 }
 
-/** Foul from a slide: cards by severity, then a free kick or (in the fouler's box) a penalty. */
+/**
+ * A foul (slide, standing challenge, aerial, box steal; ctx.foul* set by actions.js):
+ * whistle, card decision (D-U3-game-2), then a free kick or (in the fouler's box) a
+ * penalty. The referee whistles, shows the card and points (ai/referee.js); the CPU
+ * taker waits for the card to be shown.
+ */
 function applyFoul(ctx, state) {
-  const Tk = ctx.T.gameplay.tackle, by = ctx.foulBy, victim = ctx.foulOn, p = state.players[by], aux = state.aux;
+  const G = ctx.T.gameplay, Tk = G.tackle, by = ctx.foulBy, victim = ctx.foulOn, p = state.players[by], aux = state.aux;
   ctx.foulBy = -1;
   const defEnd = defendedEnd(p.team, state.half);
   const pen = inPenaltyBox(ctx.foulX, ctx.foulY, defEnd) ? 1 : 0;
   if (p.team === 0) aux.fouls0++; else aux.fouls1++;
-  emit(ctx.events, state.tick, 'foul', 'by', by, 'victim', victim, 'penalty', pen);
+  emit(ctx.events, state.tick, 'foul', 'by', by, 'victim', victim, 'penalty', pen, 'x', ctx.foulX, 'y', ctx.foulY);
   emit(ctx.events, state.tick, 'whistle', 'why', 'foul');
-  const sev = ctx.foulSev;
-  if (sev > Tk.yellowSeverity) {
-    const red = sev > Tk.redSeverity || p.card >= 1;
-    p.card = red ? 2 : 1;
-    emit(ctx.events, state.tick, 'card', 'player', by, 'color', red ? 'red' : 'yellow');
-    if (red) sendOff(state, by);
+  const why = cardFor(ctx, state, by, victim, pen, defEnd);       // 0 none, else CARD_WHY index + 1
+  let color = '';
+  if (why) {
+    let red = why === 3 || why === 4;                          // dogso, serious
+    if (!red && p.card >= 1) red = true;                       // second yellow
+    if (isGK(by) && red) { red = false; if (p.card >= 1) color = 'none'; }   // keepers are not sent off (no outfield keeper, D-U3-game-2)
+    // a team is never reduced below cards.minPlayers (Law 3: 7): a further red is not shown
+    if (red && onPitch(state, p.team) <= (ctx.T.gameplay.cards?.minPlayers ?? 7)) { red = false; if (p.card >= 1) color = 'none'; }
+    if (color !== 'none') {
+      color = red ? 'red' : 'yellow';
+      const w = red && why !== 3 && why !== 4 ? 'second' : WHY[why - 1];
+      if (!red || w === 'second') { if (p.team === 0) aux.yel0++; else aux.yel1++; }
+      p.card = red ? 2 : 1;
+      emit(ctx.events, state.tick, 'card', 'player', by, 'color', color, 'team', p.team, 'why', w);
+    } else color = '';
   }
+  refereeFoul(state, by, color || 'point');
   if (pen) {
     penaltySpot(defEnd, _p);
     award(ctx, state, 'penalty', 1 - p.team, _p[0], _p[1]);
@@ -349,15 +383,77 @@ function applyFoul(ctx, state) {
     if ((y - gy) * into < GOAL_AREA.depth && Math.abs(x - CX) < GOAL.halfWidth + 6) y = gy + into * GOAL_AREA.depth;
     award(ctx, state, 'freekick', 1 - p.team, x, y);
   }
+  // the CPU taker waits for the whistle (and the card) to be over
+  const R = G.referee;
+  if (R) aux.takeT += (R.whistleHold_s ?? 0.6) * 0.5 + (color ? R.cardShow_s ?? 1.6 : 0);
+  if (color === 'red') sendOff(ctx, state, by);
+}
+const WHY = ['reckless', 'tactical', 'dogso', 'serious', 'second'];
+
+/**
+ * Card for a foul (U3, D-U3-game-2) → 0 none, or CARD_WHY index + 1:
+ *  dogso (3)    the victim had (or was about to get) the ball within cards.dogsoDist_m of the
+ *               goal with at most cards.dogsoMaxDefenders of the fouler's team goal-side of him
+ *               (the keeper counts); in the box a slide at the ball is only a yellow (penalty given)
+ *  serious (4)  severity > tackle.redSeverity
+ *  reckless (1) severity > tackle.yellowSeverity
+ *  tactical (2) stopping a promising attack: the victim had the ball in the fouler's half with
+ *               at most cards.spaMaxDefenders goal-side of him; booked with cards.spaP
+ * Severity is set by the foul site (ctx.foulSev); referee strictness (tackle.refereeMul) scales it.
+ */
+function cardFor(ctx, state, by, victim, pen, defEnd) {
+  const Tk = ctx.T.gameplay.tackle, C = ctx.T.gameplay.cards, aux = state.aux;
+  if (!C) return ctx.foulSev > Tk.yellowSeverity ? (ctx.foulSev > Tk.redSeverity ? 4 : 1) : 0;
+  const ref = Tk.refereeMul[aux.ref] ?? 1, sev = ctx.foulSev * (1 + (ref - 1) * C.strictnessSev);
+  // U3-fix-game (D-U3-fix-game-2): a player already on a yellow gets some benefit of the
+  // doubt (the reckless threshold + secondYellowMargin, the tactical booking × secondYellowSpaMul)
+  const booked = state.players[by].card >= 1;
+  const yThr = Tk.yellowSeverity + (booked ? C.secondYellowMargin ?? 0 : 0);
+  const spa = C.spaP * ref * (booked ? C.secondYellowSpaMul ?? 1 : 1);
+  const v = victim >= 0 ? state.players[victim] : null, poss = ctx.foulPoss;
+  if (v && poss) {
+    const gy = goalLineY(defEnd), dv = Math.abs(v.y - gy), dGoal = dist(v.x, v.y, CX, gy);
+    let goalSide = 0;
+    for (let j = state.players[by].team * TEAM_SIZE; j < state.players[by].team * TEAM_SIZE + TEAM_SIZE; j++) {
+      const q = state.players[j];
+      if (j === by || q.sentOff || q.act === 'down') continue;
+      if (Math.abs(q.y - gy) < dv - 0.5 && Math.abs(q.x - v.x) < Math.abs(q.y - v.y) + 6) goalSide++;
+    }
+    if (dGoal < C.dogsoDist_m && goalSide <= C.dogsoMaxDefenders) {
+      if (!(pen && ctx.foulKind === 0)) return 3;
+      return 1;
+    }
+    if (sev > Tk.redSeverity) return 4;
+    if (sev > yThr) return 1;
+    if (dv < LENGTH / 2 && goalSide <= C.spaMaxDefenders && rand(state) < spa) return 2;
+    return 0;
+  }
+  if (sev > Tk.redSeverity) return 4;
+  if (sev > yThr) return 1;
+  return 0;
 }
 
-/** Red card: the player leaves the pitch; a human controlling him moves on. */
-function sendOff(state, i) {
+/**
+ * Red card: the player is sent off (he walks off, sim.walkOff); a human controlling
+ * him moves to the team-mate nearest the ball; his team's formation closes up
+ * (teams.applySendOffShape, state.slotOf).
+ */
+function sendOff(ctx, state, i) {
   const p = state.players[i];
-  p.sentOff = true; p.x = -4; p.y = LENGTH / 2 + (p.team ? 4 : -4); p.vx = 0; p.vy = 0; p.act = 'idle';
+  p.sentOff = true; p.vx = 0; p.vy = 0; p.act = 'idle'; p.actT = 0;
+  if (p.team === 0) state.aux.red0++; else state.aux.red1++;
   if (state.ball.owner === i) state.ball.owner = -1;
+  applySendOffShape(ctx.T, state, p.team);
   for (let s = 0; s < 2; s++) {
     if (state.ctrlOf[s] !== i) continue;
-    for (let j = p.team * TEAM_SIZE + 9; j > p.team * TEAM_SIZE; j--) if (!state.players[j].sentOff) { setControl(state, s, j); break; }
+    const b = state.ball;
+    let best = -1, bd = 1e18;
+    for (let j = p.team * TEAM_SIZE + 1; j < p.team * TEAM_SIZE + TEAM_SIZE; j++) {
+      const q = state.players[j];
+      if (q.sentOff) continue;
+      const dx = q.x - b.x, dy = q.y - b.y, d2 = dx * dx + dy * dy;
+      if (d2 < bd) { bd = d2; best = j; }
+    }
+    if (best >= 0) setControl(state, s, best);
   }
 }

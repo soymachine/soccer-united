@@ -9,8 +9,8 @@
 //   deflect  { x, y, speed, player }             ball bounced off a player body
 //   goal     { team, scorer, own: 0|1 }          team = team credited with the goal
 //   out      { type: 'throw'|'corner'|'goalkick', team }   team = team awarded the restart
-//   foul     { by, victim, penalty: 0|1 }
-//   card     { player, color: 'yellow'|'red' }
+//   foul     { by, victim, penalty: 0|1, x, y }     U3: x, y = foul spot (m)
+//   card     { player, color: 'yellow'|'red', team, why }   U3: why 'reckless'|'tactical'|'dogso'|'serious'|'second'
 //   whistle  { why: 'foul'|'out'|'goal'|'half'|'end'|'kickoff' }
 //   save     { gk, team, catch: 0|1 }
 //   tackle   { by, victim, won: 0|1, slide: 0|1 }
@@ -38,12 +38,13 @@ const _ring = new Array(32).fill(null);
 let _ri = 0;
 
 /** Append one event record to `out` (allocates the record: events are rare). */
-export function emit(out, tick, kind, a, av, b, bv, c, cv, d, dv) {
+export function emit(out, tick, kind, a, av, b, bv, c, cv, d, dv, f, fv) {
   const e = { t: tick, kind };
   if (a !== undefined) e[a] = av;
   if (b !== undefined) e[b] = bv;
   if (c !== undefined) e[c] = cv;
   if (d !== undefined) e[d] = dv;
+  if (f !== undefined) e[f] = fv;
   out.push(e);
   _ring[_ri = (_ri + 1) & 31] = e;    // keep recent records' hidden classes alive across GCs (see SHAPES)
   return e;
@@ -76,8 +77,8 @@ export function contactsToEvents(contacts, tick, out, minBounce = 1.5) {
 // templates pin the hidden classes for the lifetime of the module.
 const SHAPES = [];
 emit(SHAPES, 0, 'kick', 'by', 0, 'team', 0, 'type', 'pass', 'power', 0.5);
-emit(SHAPES, 0, 'card', 'player', 0, 'color', 'yellow');
-emit(SHAPES, 0, 'foul', 'by', 0, 'victim', 0, 'penalty', 0);
+emit(SHAPES, 0, 'card', 'player', 0, 'color', 'yellow', 'team', 0, 'why', 'reckless');
+emit(SHAPES, 0, 'foul', 'by', 0, 'victim', 0, 'penalty', 0, 'x', 0.5, 'y', 0.5);
 emit(SHAPES, 0, 'goal', 'team', 0, 'scorer', 0, 'own', 0);
 emit(SHAPES, 0, 'out', 'type', 'throw', 'team', 0);
 emit(SHAPES, 0, 'phase', 'phase', 'play', 'prev', 'kickoff');

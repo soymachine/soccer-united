@@ -71,6 +71,9 @@
     "jockeyRange_m": 3.5,
     "challengeWindow_s": 0.5,
     "boxSlideMul": 4,
+    "_slideReach_doc": "U3 (D-U3-game-5): CPU slides start within slideReach_m of the ball (was a hard-coded 2.4 m; the U3 slide travels ~1.75x further).",
+    "slideReach_m": 3.4,
+    "slideFacing": 0.3,
     "attackSprint_m": 6,
     "receiveContest_m": 0,
     "headerShoot_m": 20
@@ -178,7 +181,17 @@
     "rushCarrier_m": 4,
     "rushWindup_m": 5,
     "readWindup": 0.5,
-    "readWindupDist_m": 25
+    "readWindupDist_m": 25,
+    "_U3_doc": "U3 (D-U3-game-6, owner: 'keepers still dive strangely'): a shot is a threat only if it crosses the goal line within the posts + wideMargin_m and below the bar + overMargin_m (was posts + 1.5 m, any height; 0.35 / 0.3 cut goals on the small pitches below 2, 0.6 / 1 still 0 wide dives in tools/qa/u3-keeper-probe.mjs). No dive at a ball whose closest approach is within standReachMul × his standing reach, or that he can walk across to: (off − reach) < moveSpeed × stepFrac × (time − 0.08 s). oneDivePerKick: never a second dive at the same kick.",
+    "wideMargin_m": 0.6,
+    "overMargin_m": 1,
+    "standReachMul": 1.0,
+    "stepFrac": 0.7,
+    "looseCollect_mps": 8,
+    "_U3fix_doc": "U3-fix-game (D-U3-fix-game-3): looseCollect_mps 8: a loose ball slower than this inside his own box is his to collect whoever touched it last (his own parry, a block, a back pass), and he goes for it even beyond keeper.rushDist_m (a ball lying 0.6 m in front of him used to send him back to his line).",
+    "oneDivePerKick": true,
+    "_holdWait_doc": "U3 (D-U3-game-3): after hold_s the CPU keeper waits up to holdWait_s (total hold time) while any opponent is still inside his box (they walk out: sim.clearKeeperBox).",
+    "holdWait_s": 2.8
   },
   "setPieces": {
     "_doc": "CPU set pieces (ai/setpiece.js). Throw-in: two nearest mates offer throwOfferIn_m into the pitch, ± throwOfferAlong_m; taker needs p ≥ throwMinP else throws long. shortCorner / shortGoalKick chances of a short option (if lane-safe). Free kick: shoot within freeKickShoot_m; attacking MF/FW move into the box when the kick is within freeKickBox_m of the goal line; defenders within wallHold_m of the ball (the wall) hold. Direct free kicks (B3-fix-game) are struck at freeKickPower and curled round the wall (carrier.curlSpin, ai/util.js curlAimR).",
@@ -193,49 +206,63 @@
     "freeKickBox_m": 40,
     "wallHold_m": 10.5
   },
-  "switching": { "hysteresis_s": 0.25, "toReceiverAfterPass": true, "neverDuringSlide": true },
+  "switching": {
+    "_doc": "U3 (D-U3-game-1): auto false = control moves automatically only to a team-mate who gains the ball (and off the keeper after his release); FIRE without the ball out of slide reach switches to the team-mate nearest the ball if he is nearer by > fireMargin_m (not within cooldown_s of the last switch), else slides at the ball within lungeMax_m; FIRE2 switches to the nearest. auto true = the U1 follow (min time-to-ball with hysteresis_s, pass receiver after the gesture window).",
+    "auto": false,
+    "fireMargin_m": 1.5,
+    "cooldown_s": 0.3,
+    "_U3fix_doc": "U3-fix-game (D-U3-fix-game-4/5): the restart taker is the controlled player when he is within 4 m of the nearest candidate's distance (rules.chooseTaker: no A → B → A flip at a free kick). FIRE beyond lungeMax_m switches to any nearer team-mate (fireMargin_m only applies within lunge range). A delay before control follows a new carrier was tried and dropped: the CPU played the ball for the human during the delay (net test: 70 → 15 human presses).",
+    "lungeMax_m": 7,
+    "hysteresis_s": 0.25,
+    "toReceiverAfterPass": true,
+    "neverDuringSlide": true
+  },
   "difficulty": "normal",
   "matesLevel": "normal",
   "levels": {
     "_doc": "§3.4 difficulty table (+ S6b knobs): decisionNoise = σ of the utility noise (xG units), passSigma_deg = CPU pass aim error σ, keeperRead = how late (0 early … 1 last moment) the keeper commits to a dive. jockey_m / challengeCommit: chaser stand-off distance and challenge-window commit chance (B2-fix-game). No rubber-banding. keeperReaction_s overrides gameplay.keeper.reaction_s.",
+    "_U3fix_doc": "U3-fix-game (D-U3-fix-game-1): slideRate_perS easy 0.5 → 1.0, normal 2.0 → 4.0, hard 2.8 → 5.6 and tugP (new): per 0.1 s chance that a beaten CPU defender beside / behind the carrier, in his own half and not charging, pulls him back (a tactical foul, actions.challengeFoul). Standing fouls now need a charge, so the CPU's fouls come from slides and these pulls (CPU-only matches 4.4–4.7 fouls). normal aimSigma_deg 3 → 2.5 (LARGE 100 matches: goals 2.03 → 2.16, save rate 0.67 → 0.65, shot accuracy 0.35 → 0.34).",
     "easy": {
       "decisionInterval_s": 0.3,
       "aimSigma_deg": 4,
       "stealMul": 0.5,
-      "slideRate_perS": 0.2,
+      "slideRate_perS": 1.0,
       "cpuSpeedMul": 0.96,
       "keeperReaction_s": 0.26,
       "decisionNoise": 0.03,
       "passSigma_deg": 3.5,
       "keeperRead": 0,
       "jockey_m": 2.5,
-      "challengeCommit": 0.25
+      "challengeCommit": 0.25,
+      "tugP": 0.6
     },
     "normal": {
       "decisionInterval_s": 0.25,
-      "aimSigma_deg": 3,
+      "aimSigma_deg": 2.5,
       "stealMul": 1.0,
-      "slideRate_perS": 0.5,
+      "slideRate_perS": 4,
       "cpuSpeedMul": 1.0,
       "keeperReaction_s": 0.18,
       "decisionNoise": 0.025,
       "passSigma_deg": 3,
       "keeperRead": 0.3,
       "jockey_m": 1.8,
-      "challengeCommit": 0.5
+      "challengeCommit": 0.5,
+      "tugP": 0.9
     },
     "hard": {
       "decisionInterval_s": 0.15,
       "aimSigma_deg": 2,
       "stealMul": 1.4,
-      "slideRate_perS": 0.8,
+      "slideRate_perS": 5.6,
       "cpuSpeedMul": 1.03,
       "keeperReaction_s": 0.12,
       "decisionNoise": 0.01,
       "passSigma_deg": 1.5,
       "keeperRead": 0.5,
       "jockey_m": 0.9,
-      "challengeCommit": 0.6
+      "challengeCommit": 0.6,
+      "tugP": 1.0
     }
   }
 }

@@ -14,8 +14,8 @@
 //                   fire2 (B)                     lob along the stick
 //   keeper holding  tap → throw, hold → punt; auto-release after keeper.holdAutoRelease_s
 //   no ball         fire, ball in the air 0.4–2.4 m within 2.5 m → header / volley
-//                   fire, ground ball within 3.5 m not ours       → slide tackle
-//                   fire otherwise, or fire2                      → switch player
+//                   fire, ground ball within 5 m not ours         → slide tackle
+//                   fire otherwise: switch to the mate nearest the ball (U3), fire2 likewise
 //   set piece taker the stick aims (throw-ins ±80° of square), tap / hold as above;
 //                   auto-take after controls.autoTakeAfter_s
 //   after any kick  the stick bends the ball for aftertouch.window_s (0.30 s); and
@@ -23,11 +23,23 @@
 //                   gesture (U1, D-U1-6): opposite the kick → lob (shot / strong pass
 //                   only), ±90° → curl toward that side (any human pass or shot)
 //
-// Switching (§3.4): the slot always controls its team's ball owner (the keeper
-// too, while he holds it — the only time a human controls the keeper in open
-// play). Otherwise it follows the minimum time-to-ball outfield player with
-// hysteresis (switching.hysteresis_s), never during a slide; after a pass
-// control moves to the receiver (actions.passToPlayer).
+// Switching (U3, D-U3-game-1, owner: "the controlled player should not change so
+// quickly; space switches to the player nearest the ball, never automatically"):
+//   automatic  ONLY when a team-mate gains possession (receives a pass, wins the
+//              ball, the keeper catches it, a restart taker): control goes to the
+//              carrier. Also when the controlled keeper has released the ball (the
+//              keeper is only human-controlled while he holds it) and after a
+//              send-off: to the team-mate nearest the ball. Never while defending.
+//   FIRE (no ball)  header if a ball is in the air within reach; else a slide if
+//              the ball (not ours, on the ground) is within slideTriggerDist_m (5 m);
+//              else, if a team-mate is nearer the ball by more than
+//              switching.fireMargin_m, switch to the team-mate nearest the ball;
+//              else (we already are the nearest) a slide toward the ball within
+//              switching.lungeMax_m. A FIRE press within switching.cooldown_s of a
+//              switch never switches again (no flip-flop on a double press).
+//   FIRE2 (B)  switch to the team-mate nearest the ball (other than the current one).
+// The legacy U1 automatic follow (min time-to-ball with hysteresis, the pass
+// receiver after the gesture window) is kept behind ai.switching.auto = true.
 //
 // State lives in state.ctl[slot] (fire hold time, previous buttons, aftertouch
 // kicker, switch timer, set-piece aim). Allocation-free.
@@ -223,8 +235,9 @@ export function controlHumans(ctx, state, inputs) {
         request(ctx, i, REQ.HEADER, aim, 1);
       } else if (!ourBall && b.z < C.airBallZ_m[0] && d <= C.slideTriggerDist_m) {
         request(ctx, i, REQ.SLIDE, mag > 0 ? ctx.stickAng[s] : atan2(b.y - p.y, b.x - p.x), 1);
-      } else manualSwitch(ctx, state, s);
-    } else if (press2) manualSwitch(ctx, state, s);
+      } else if (ctx.AI.switching.auto) manualSwitch(ctx, state, s);
+      else fireNoBall(ctx, state, s, i, d, ourBall, mag);
+    } else if (press2) { if (ctx.AI.switching.auto) manualSwitch(ctx, state, s); else switchNearest(ctx, state, s, true); }
   }
 }
 
@@ -288,8 +301,77 @@ export function defaultAim(state, team) {
   }
 }
 
-/** Automatic control (owner, keeper with the ball, set-piece taker, min time-to-ball). */
+/**
+ * U3 (D-U3-game-1) FIRE without the ball and out of slide reach: switch to the
+ * team-mate nearest the ball when he is nearer by more than fireMargin_m (and the
+ * last switch is older than cooldown_s; beyond lungeMax_m any nearer team-mate, U3-fix-game);
+ * otherwise we are the nearest: lunge (slide) at the ball if it is not ours and within
+ * lungeMax_m. Nearest and farther than lungeMax_m: nothing (no one is better placed).
+ */
+function fireNoBall(ctx, state, s, i, d, ourBall, mag) {
+  const SW = ctx.AI.switching, b = state.ball, p = state.players[i];
+  const j = nearestMate(state, p.team, i);
+  if (j >= 0) {
+    const q = state.players[j], dj = dist(q.x, q.y, b.x, b.y);
+    // U3-fix-game (D-U3-fix-game-5): the fireMargin_m hysteresis only applies while we could still
+    // lunge (d ≤ lungeMax_m); beyond it any nearer team-mate takes over, so FIRE always does something
+    // unless we are the nearest outfielder (then nothing: there is no one better placed)
+    if (dj + (d <= SW.lungeMax_m ? SW.fireMargin_m : 0) < d) { if (state.ctl[s].switchT >= SW.cooldown_s) setControl(state, s, j); return; }
+  }
+  if (!ourBall && b.z < ctx.T.gameplay.controls.airBallZ_m[0] && d <= SW.lungeMax_m) {
+    request(ctx, i, REQ.SLIDE, mag > 0 ? ctx.stickAng[s] : atan2(b.y - p.y, b.x - p.x), 1);
+  }
+}
+
+/** Team-mate (outfield, on the pitch, not on the floor) nearest the ball, excluding `skip`; −1 none. */
+function nearestMate(state, team, skip) {
+  const b = state.ball;
+  let best = -1, bd = 1e18;
+  for (let j = team * 11 + 1; j < team * 11 + 11; j++) {
+    const q = state.players[j];
+    if (j === skip || q.sentOff || q.act === 'down') continue;
+    const dx = q.x - b.x, dy = q.y - b.y, d2 = dx * dx + dy * dy;
+    if (d2 < bd) { bd = d2; best = j; }
+  }
+  return best;
+}
+
+/** FIRE2 / forced: control to the team-mate nearest the ball (other than the current one). */
+function switchNearest(ctx, state, s, manual) {
+  const cur = state.ctrlOf[s], j = nearestMate(state, state.players[cur].team, cur);
+  if (j < 0) return;
+  if (manual && state.ctl[s].switchT < ctx.AI.switching.cooldown_s * 0.5) return;
+  setControl(state, s, j);
+}
+
+/**
+ * Automatic control (U3): a set-piece taker of our team, our ball owner (the keeper
+ * too, while he holds it), the keeper once he has let go → nearest to the ball.
+ * Nothing else (no following the ball while defending). ai.switching.auto = true
+ * restores the U1 follow (autoSwitchLegacy).
+ */
 function autoSwitch(ctx, state, s) {
+  if (ctx.AI.switching.auto) { autoSwitchLegacy(ctx, state, s); return; }
+  const b = state.ball, cur = state.ctrlOf[s], p = state.players[cur], team = p.team;
+  if (state.phase !== 'play') {
+    const r = state.restart;
+    if (r && r.team === team && r.takerId >= 0) { if (r.takerId !== cur) setControl(state, s, r.takerId); }
+    else if (isGK(cur) && !(b.owner === cur)) switchNearest(ctx, state, s, false);
+    return;
+  }
+  if (b.owner >= 0 && state.players[b.owner].team === team) {
+    if (b.owner !== cur) setControl(state, s, b.owner);
+    return;
+  }
+  // the keeper is only controlled while he holds the ball (after his throw / punt, or a
+  // restart he took): to the team-mate nearest the ball once the kick's gesture window is over
+  if ((isGK(cur) && !(b.flags & BALL_FLAGS.HELD && b.owner === cur) && !(b.at.kicker === cur && b.at.t < (ctx.T.gameplay.aftertouch.gesture_s ?? 0))) || p.sentOff) {
+    switchNearest(ctx, state, s, false);
+  }
+}
+
+/** U1 automatic control (owner, keeper with the ball, set-piece taker, min time-to-ball). */
+function autoSwitchLegacy(ctx, state, s) {
   const b = state.ball, cur = state.ctrlOf[s], p = state.players[cur], team = p.team;
   // set-piece taker of our team
   if (state.phase !== 'play') {

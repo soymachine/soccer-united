@@ -43,7 +43,7 @@
 
 import { createProgram } from '../../gl/program.js';
 import { createDataTexture, createEmptyVAO, bindTexture } from '../../gl/target.js';
-import { SX, SY } from '../projection.js';
+import { SX, SY, SZ } from '../projection.js';
 import { WORLD_SCALE } from '../../../game/pitch.js';
 import { createSun, lights as lightList } from '../../light/sun.js';
 import { goalGeometry, goalShadowParams, flagAnchors, FLAG } from '../goal.js';
@@ -274,6 +274,9 @@ export function createShadowPass(glc, { T, margin = 1, maxInstances = 512 } = {}
   cacheFlagK();
   // ball shadow radius px (×worldScale, U1), computed once: a fresh double per frame would be boxed
   const ballShadowR = Math.round((T.render.ball?.renderRadius_px ?? 2) * WORLD_SCALE * 1000) / 1000;
+  const ballGroundShadow = SC.ballShadowOnGround === true;
+  // height (m) added to the ball's lowest point: the sphere centre (r px / SZ) × ballShadowLift
+  const ballLift = Math.round(((T.render.ball?.renderRadius_px ?? 2) * WORLD_SCALE / SZ) * (SC.ballShadowLift ?? 1) * 1e6) / 1e6;
   const ballCaster = {
     name: 'ball',
     castShadow(e) {
@@ -281,8 +284,12 @@ export function createShadowPass(glc, { T, margin = 1, maxInstances = 512 } = {}
       if (!b || b.hidden) return;
       ballGround(b, tmp);
       const z = b.z || 0;
-      if (z <= 0) return;                   // on the ground: hidden under the ball (§2.5)
-      e.projectPx(tmp[0], tmp[1], z, tmpB);
+      // U3 (D-U3-front-2): on the ground the shadow is the sun projection of the sphere
+      // CENTRE (height = render radius), so it peeks out ~2 px toward the shadow side
+      // (+x, +y) as a crescent. The legacy ref profile keeps §2.5 (hidden under the ball).
+      const ground = ballGroundShadow && (WORLD_SCALE !== 1 || SC.ballShadowOnGroundLegacy === true);
+      if (z <= 0 && !ground) return;        // on the ground: hidden under the ball (§2.5)
+      e.projectPx(tmp[0], tmp[1], ground ? z + ballLift : z, tmpB);
       const r = ballShadowR;
       // the shadow disc sits on the pixel corner of its rounded ground point, like the ball (§2.7)
       e.disc(Math.round(tmpB[0]), Math.round(tmpB[1]), r);

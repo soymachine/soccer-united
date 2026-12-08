@@ -35,7 +35,8 @@ function run({ n = 3600, seed = 4, humans = [null, null], half = 90, home, away,
     copyInto(prev, state);
     const ev = sim.step(state, [bots[0] ? bots[0](state) : null, bots[1] ? bots[1](state) : null]);
     mv.update(view, state, prev, 1);
-    assert.equal(view.characters.length, state.players.filter((p) => !p.sentOff).length);
+    // U3: + the referee; a sent-off player is drawn while he walks off (x ≥ −2)
+    assert.equal(view.characters.length, state.players.filter((p) => !p.sentOff || p.x >= -2).length + (state.referee ? 1 : 0));
     for (let i = 0; i < 22; i++) {
       const a = state.players[i].act;
       if (a !== lastAct[i]) { const k = `${a}:${mv.animators[i].action || 'loco'}`; pairs[k] = (pairs[k] || 0) + 1; lastAct[i] = a; }
@@ -135,13 +136,14 @@ test('match view: human windup holds the shot clip and releases it on the kick',
   for (const k of w) assert.equal(k.clip, 'shot', JSON.stringify(k));
 });
 
-test('match view: teleports reset the animator; sent-off players are skipped', () => {
+test('match view: teleports reset the animator; sent-off players drawn on the walk-off, then skipped', () => {
   const setup = matchSetup(teams, { seed: 1, humans: [null, null] });
   const state = createMatch(setup), prev = createMatch(setup);
   const mv = createMatchView({ T, palette: createPalette(T.render.palette), lib, setup });
   const view = { characters: [] };
   mv.update(view, state, prev, 0.5);
-  assert.equal(view.characters.length, 22);
+  assert.equal(view.characters.length, 23, '22 players + the referee (U3)');
+  assert.equal(view.characters[22], mv.referee.draw);
   copyInto(prev, state);
   state.players[4].x += 10; state.tick++;
   mv.update(view, state, prev, 0.5);
@@ -149,7 +151,10 @@ test('match view: teleports reset the animator; sent-off players are skipped', (
   assert.ok(mv.stats.resets >= 1);
   state.players[7].sentOff = true; state.tick++;
   mv.update(view, state, prev, 1);
-  assert.equal(view.characters.length, 21);
+  assert.ok(view.characters.includes(mv.draws[7]), 'U3: drawn while he walks off');
+  state.players[7].x = -3; state.tick++;
+  mv.update(view, state, prev, 1);
+  assert.equal(view.characters.length, 22);
   assert.ok(!view.characters.includes(mv.draws[7]));
 });
 

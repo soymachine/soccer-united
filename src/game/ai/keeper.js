@@ -25,7 +25,7 @@
 import { rand } from '../../engine/math/prng.js';
 import { atan2To } from '../../engine/math/dmath.js';
 import { BALL_FLAGS } from '../state.js';
-import { CX, GOAL, WIDTH, LENGTH, defendedEnd, goalLineY, intoPitch } from '../pitch.js';
+import { CX, GOAL, WIDTH, LENGTH, defendedEnd, goalLineY, intoPitch, objInPenaltyBox } from '../pitch.js';
 import { startDive } from '../actions.js';
 import { REQ, atan2, sqrt, abs, clamp, dist, attackAngle, DEG, isScripted } from '../common.js';
 import { posValue, nearestOpp, levelOf, gaussR } from './util.js';
@@ -55,6 +55,8 @@ export function keeperThink(ctx, state, i) {
   // ---- holding the ball: distribute ----
   if (b.owner === i && (b.flags & BALL_FLAGS.HELD)) {
     if (aux.holdT < KA.hold_s) return;
+    // U3 (D-U3-game-3): wait (up to holdWait_s) while opponents are still leaving the box
+    if (KA.holdWait_s && aux.holdT < KA.holdWait_s && oppInBox(state, team, end)) return;
     distribute(ctx, state, i);
     return;
   }
@@ -69,9 +71,13 @@ export function keeperThink(ctx, state, i) {
   const vxy2 = b.vx * b.vx + b.vy * b.vy;
   let threat = false;
   if (b.owner < 0 && vxy2 > 64 && b.vy * into < 0) {
+    // U3 (D-U3-game-6): a threat is a ball that crosses the goal line inside the posts + wideMargin_m
+    // and under the bar + overMargin_m (was posts + 1.5 m at any height: he dived at balls going
+    // 1–2 m wide). Back passes count too (a team-mate's ball can go in); the step rule below
+    // makes him collect the slow ones instead of diving
     const tl = (gy - b.y) / b.vy;
-    const xAt = b.x + b.vx * tl;
-    if (tl > 0 && tl < 2 && abs(xAt - CX) < GOAL.halfWidth + 1.5) threat = true;
+    const xAt = b.x + b.vx * tl, zAt = b.z + b.vz * tl - 0.5 * ctx.BP.g * tl * tl;
+    if (tl > 0 && tl < 2 && abs(xAt - CX) < GOAL.halfWidth + (KA.wideMargin_m ?? 1.5) && zAt < GOAL.crossbarZ + (KA.overMargin_m ?? 9)) threat = true;
   }
   if (threat) { if (keeperThreat(ctx, state, i)) return; }
   else keeperPosition(ctx, state, i);
@@ -128,6 +134,17 @@ function tryDive(ctx, state, i) {
   // never so early that the dive (diveTime_s in the air) is over before the ball arrives
   if (need > KA.diveLeadMax_s) need = KA.diveLeadMax_s;
   if (!(tc > 0 && off > K.bodyReach_m * 0.8 && off < K.bodyReach_m + K.diveReach_m + 0.3 && tc < need && zAt < 2.2)) return false;
+  // U3 (D-U3-game-6): no dive at a ball he can take standing or with a step — within his
+  // standing reach, or close enough to walk across before it arrives (slow balls) — and
+  // only one dive per kick (aux.gkDive0/1 = the tick of the kick he dived at)
+  const Rs = K.bodyReach_m * (K.reachAttrBase + K.reachAttrPerPoint * p.attr.keeping) * (KA.standReachMul ?? 0);
+  if (off <= Rs) return false;
+  if (KA.stepFrac && off - Rs < K.moveSpeed_mps * KA.stepFrac * (tc - 0.08)) return false;
+  const kickTick = state.tick - Math.round(state.aux.kickT / ctx.dt);
+  if (KA.oneDivePerKick && (team === 0 ? state.aux.gkDive0 : state.aux.gkDive1) === kickTick) return false;
+  // ...and none at his own parry (the rebound of the ball he just pushed away: he is getting up)
+  if (KA.oneDivePerKick && b.lastTouch === i && state.aux.kickId === i) return false;
+  if (team === 0) state.aux.gkDive0 = kickTick; else state.aux.gkDive1 = kickTick;
   // misjudged line (B3-fix-game): one draw at the dive shifts the point he dives at across
   // the ball's path by N(0, diveErr_m·(1 − ½·keeperRead)); diving to the exact point (below)
   // alone saved ~75 % of shots
@@ -162,10 +179,14 @@ function keeperPosition(ctx, state, i) {
     if (team === 0) aux.react0 += dt * KA.readWindup; else aux.react1 += dt * KA.readWindup;
   } else if (team === 0) aux.react0 = 0; else aux.react1 = 0;
   const gbx = b.x - CX, gby = b.y - gy, dBall = sqrt(gbx * gbx + gby * gby);
-  const theirs = b.owner >= 0 ? state.players[b.owner].team !== team : b.lastTeam !== team || vxy2 < 4;
+  // U3-fix-game (D-U3-fix-game-3): a loose ball slower than looseCollect_mps inside his own box is
+  // his to collect whoever touched it last (his own parry / a block / a back pass): he used to
+  // back off to his line from a ball lying 0.6 m in front of him while the striker ran in
+  const loose = b.owner < 0 && b.z < 1 && vxy2 < (KA.looseCollect_mps ?? 0) * (KA.looseCollect_mps ?? 0) && objInPenaltyBox(b, end);
+  const theirs = b.owner >= 0 ? state.players[b.owner].team !== team : b.lastTeam !== team || vxy2 < 4 || loose;
   // ---- rush a loose / opposing ball close to goal ----
   let rush = false;
-  if (theirs && dBall < K.rushDist_m && b.z < 1 && (b.owner < 0 || clearRun(state, team))) {
+  if (theirs && (dBall < K.rushDist_m || loose) && b.z < 1 && (b.owner < 0 || clearRun(state, team))) {
     const mx = p.x - b.x, my = p.y - b.y, dMe = sqrt(mx * mx + my * my);
     // a dribbled ball is only rushed when the keeper is close to it; from further out he
     // narrows the angle instead (rushing from 10 m left the near post open, B2-fix-game)
@@ -259,6 +280,15 @@ function clearRun(state, team) {
     if (ex * ex + ey * ey < 2.25) return false;
   }
   return true;
+}
+
+/** An opponent of `team` (on the pitch) inside the penalty box at `end`. */
+function oppInBox(state, team, end) {
+  for (let j = (1 - team) * 11; j < (1 - team) * 11 + 11; j++) {
+    const q = state.players[j];
+    if (!q.sentOff && objInPenaltyBox(q, end)) return true;
+  }
+  return false;
 }
 
 /** Throw to the best lane-safe team-mate within reach, else punt upfield toward the forwards. */

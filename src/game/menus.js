@@ -163,7 +163,7 @@ export function createMenus({ teams, options, env }) {
         return out;
       }
       case 'controls':
-        return [{ label: 'BACK', x: 40, y: 200, fire: () => back() }];
+        return [{ label: 'BACK', x: 40, y: 214, fire: () => back() }];   // U3: below the 14 help rows
       case 'create':
         return [{ label: 'COPY LINK', x: 88, y: 160, fire: () => copyLink() }];
       case 'join':
@@ -555,13 +555,26 @@ export function createMenus({ teams, options, env }) {
   }
   function drawControls(L) {
     drawTextC(L, 'CONTROLS', 16, W, { scale: 2 });
-    const rows = [['', 'P1', 'P2'], ['MOVE', 'ARROWS', 'WASD'], ['FIRE', 'SPACE/X', 'F'], ['B', 'Z', 'G'], ['PAUSE', 'ESC/P', 'ESC/P'],
-      // U1 (D-U1-5/6): tap = pass to the nearest mate, hold = hard pass / shot along the stick,
-      // then within ~0.4 s: stick back = lob, stick to a side = curl
-      ['TAP FIRE', 'PASS', 'NEAREST MATE'], ['HOLD FIRE', 'HARD PASS', 'SHOT NEAR GOAL'],
-      ['THEN BACK', 'LOB IT', 'AFTER HOLD'], ['THEN SIDE', 'CURL IT', 'AFTER ANY KICK'],
-      ['B', 'LOB/SWITCH', ''], ['PAD', 'A=FIRE B=B', 'START=PAUSE'], ['ZOOM', '+ / -', 'WHEEL/PINCH']];   // U2
-    rows.forEach((r, i) => { drawText(L, r[0], 40, 52 + 12 * i, G); drawText(L, r[1], 136, 52 + 12 * i, W); drawText(L, r[2], 220, 52 + 12 * i, W); });
+    // keys per player (P1 / P2 columns)
+    const keys = [['', 'P1', 'P2'], ['MOVE', 'ARROWS', 'WASD'], ['FIRE', 'SPACE/X', 'F'], ['B', 'Z', 'G'], ['PAUSE', 'ESC/P', 'ESC/P']];
+    keys.forEach((r, i) => { drawText(L, r[0], 40, 46 + 11 * i, G); drawText(L, r[1], 136, 46 + 11 * i, W); drawText(L, r[2], 220, 46 + 11 * i, W); });
+    // U3-fix-front (critic: rows under P1/P2 read as per-player): what the buttons do is the
+    // same for both players, so it is written as full-width lines below the key table.
+    // U1 (D-U1-5/6) kicks; U3 (D-U3-game-1, owner item 3) switching: FIRE without the ball
+    // slides when the ball is within controls.slideTriggerDist_m (5 m), else switches to the
+    // mate nearest the ball if he is ai.switching.fireMargin_m (1.5 m) nearer; the only
+    // automatic switch is to a team-mate who gains the ball.
+    const how = [
+      ['WITH BALL', 'TAP FIRE: PASS TO NEAREST MATE'],
+      ['', 'HOLD FIRE: HARD PASS, SHOT NEAR GOAL'],
+      ['', 'THEN STICK BACK: LOB  SIDE: CURL'],
+      ['NO BALL', 'FIRE/SPACE: SLIDE IF BALL WITHIN 5 M'],
+      ['', 'ELSE SWITCH TO MATE 1.5 M+ NEARER'],
+      ['', 'B: SWITCH TO MATE NEAREST BALL'],
+      ['AUTO', 'ONLY WHEN A MATE GETS THE BALL'],
+      ['PAD', 'A=FIRE  B=B  START=PAUSE'],
+      ['ZOOM', '+ / -  WHEEL  PINCH']];   // U2
+    how.forEach((r, i) => { const y = 106 + 10 * i; if (r[0]) drawText(L, r[0], 16, y, G); drawText(L, r[1], 76, y, W); });
     drawItems(L, items());
   }
 

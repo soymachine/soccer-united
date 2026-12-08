@@ -166,11 +166,11 @@ function maybeSlide(ctx, state, i, poss) {
   const b = state.ball, p = state.players[i];
   if (poss !== 1 - p.team || b.z > 0.3 || isBusy(p)) return;
   const dx = b.x - p.x, dy = b.y - p.y, d = sqrt(dx * dx + dy * dy);
-  if (d > 2.4 || d < 0.5) return;
+  if (d > (ctx.AI.roles.slideReach_m ?? 2.4) || d < 0.5) return;
   // facing test cos(atan2(ball − p) − face) ≥ 0.7, through the register (no boxed doubles)
   _t[0] = b.y - p.y; _t[1] = b.x - p.x; atan2R(_t, 0);
   _t[0] -= p.face; sincosAt(_t, 0);
-  if (_t[1] < 0.7) return;
+  if (_t[1] < (ctx.AI.roles.slideFacing ?? 0.7)) return;
   // last-ditch: a carrier inside our box draws more (and riskier) slides (penalties, B3/sim-alloc-balance)
   const box = objInPenaltyBox(state.players[b.owner], defendedEnd(p.team, state.half)) ? ctx.AI.roles.boxSlideMul ?? 1 : 1;
   if (rand(state) >= levelOf(ctx, state, p.team).slideRate_perS * box * ctx.dt) return;

@@ -1,0 +1,97 @@
+{
+ "errors": [],
+ "A": {
+  "samples": 690,
+  "defendingTicks": 89,
+  "changes": [
+   {
+    "tick": 273,
+    "from": 9,
+    "to": 10,
+    "ownTeam": 0,
+    "prevOwnTeam": 0,
+    "own": 10,
+    "phase": "play"
+   },
+   {
+    "tick": 1145,
+    "from": 10,
+    "to": 8,
+    "ownTeam": 0,
+    "prevOwnTeam": -1,
+    "own": 8,
+    "phase": "play"
+   },
+   {
+    "tick": 1484,
+    "from": 8,
+    "to": 2,
+    "ownTeam": 0,
+    "prevOwnTeam": -1,
+    "own": 2,
+    "phase": "play"
+   },
+   {
+    "tick": 2318,
+    "from": 2,
+    "to": 8,
+    "ownTeam": 0,
+    "prevOwnTeam": 0,
+    "own": 8,
+    "phase": "play"
+   }
+  ],
+  "autoWhileDefending": 0
+ },
+ "B": {
+  "presses": 3,
+  "switched": 1,
+  "toNearest": 1,
+  "slid": 1,
+  "none": 1,
+  "flips": 0,
+  "detail": [
+   {
+    "kind": "none",
+    "from": 8,
+    "to": 8,
+    "dBall": 8.5,
+    "near": 8,
+    "nd": 8.5
+   },
+   {
+    "kind": "switch",
+    "from": 8,
+    "to": 7,
+    "dBall": 13.8,
+    "near": 7,
+    "nd": 9.4
+   },
+   {
+    "kind": "slide",
+    "from": 6,
+    "to": 6,
+    "dBall": 5.8,
+    "near": 6,
+    "nd": 5.8
+   }
+  ]
+ },
+ "shots": [
+  "docs/tracking/rounds/U3/player-critic/play_A_0.png",
+  "docs/tracking/rounds/U3/player-critic/play_A_1.png",
+  "docs/tracking/rounds/U3/player-critic/play_A_2.png",
+  "docs/tracking/rounds/U3/player-critic/play_A_3.png",
+  "docs/tracking/rounds/U3/player-critic/play_A_4.png",
+  "docs/tracking/rounds/U3/player-critic/play_A_5.png",
+  "docs/tracking/rounds/U3/player-critic/play_A_6.png",
+  "docs/tracking/rounds/U3/player-critic/play_A_7.png",
+  "docs/tracking/rounds/U3/player-critic/play_A_8.png",
+  "docs/tracking/rounds/U3/player-critic/play_A_9.png",
+  "docs/tracking/rounds/U3/player-critic/play_A_10.png",
+  "docs/tracking/rounds/U3/player-critic/play_A_11.png",
+  "docs/tracking/rounds/U3/player-critic/play_A_12.png",
+  "docs/tracking/rounds/U3/player-critic/play_A_13.png",
+  "docs/tracking/rounds/U3/player-critic/play_B_end.png"
+ ]
+}

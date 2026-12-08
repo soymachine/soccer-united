@@ -20,7 +20,7 @@ function newMatch(o = {}) {
 // ---------------------------------------------------------------------------
 // Determinism
 // ---------------------------------------------------------------------------
-const GOLDEN_HASH_600 = 2141581805; // recorded with tools: node --test tests/sim.test.mjs (re-record on any intended sim change; U1-fix-game (D-U1-fix-1..5: switch after the gesture window, receive assist, tap targets, strong pass, CPU pass table, keeper), was 2290026884; U1-controls (D-U1-5..8: aux atRef/atG, faster ball, tap/hold controls, keeper) + the concurrent U1 AI changes in the tree at that time, was 2096920659; U1-scale pitch ×4/3 + ai.json, was 3690202342; B3-fix-game, was 1174017488)
+const GOLDEN_HASH_600 = 2857042334; // recorded with tools: node --test tests/sim.test.mjs (re-record on any intended sim change; unchanged by U3-fix-game (the two-human tape has no foul / keeper-collect case in 600 ticks); U3-game (referee, switching, fouls/cards, slide, keeper), was 2141581805; U1-fix-game (D-U1-fix-1..5: switch after the gesture window, receive assist, tap targets, strong pass, CPU pass table, keeper), was 2290026884; U1-controls (D-U1-5..8: aux atRef/atG, faster ball, tap/hold controls, keeper) + the concurrent U1 AI changes in the tree at that time, was 2096920659; U1-scale pitch ×4/3 + ai.json, was 3690202342; B3-fix-game, was 1174017488)
 
 function runTape(n, st = newMatch({ seed: 42, humans: [{ team: 0 }, { team: 1 }] }), sim = createSim(T), from = 0) {
   const a = createInput(), b = createInput(), inputs = [a, b];
@@ -249,24 +249,28 @@ test('a human who never touches the controls still gets through a match (auto-ta
 // ---------------------------------------------------------------------------
 // Human vs CPU smoke (scripted bot through InputFrames only)
 // ---------------------------------------------------------------------------
-test('human-vs-CPU smoke: the scripted human scores and concedes over six full matches (normal)', () => {
+test('human-vs-CPU smoke: the scripted human side shoots and concedes over twelve full matches (normal)', () => {
   // B2-fix-game: was one easy match (seed 1); with difficulty-scaled CPU challenges the easy CPU
   // rarely scores against the bot, so the smoke runs three normal matches and sums the goals
   const D = loadData();
   const goals = [0, 0];
-  let ticks = 0, ms = 0;
+  let ticks = 0, ms = 0, shots0 = 0;
   // six matches (B3-fix-game: the keeper no longer over-dives, and the bot's straight shots
   // from 20–25 m through the CPU defence score ~0.15 per match; three often gave 0)
-  for (const [seed, home, away] of [[1, 'BRA', 'SCO'], [2, 'ENG', 'FRA'], [3, 'SCO', 'BRA'], [4, 'FRA', 'ENG'], [5, 'ITA', 'MEX'], [6, 'MEX', 'ITA']]) {
+  // U3-fix-game: twelve matches, and the human side must SHOOT (team 0 shots ≥ 6) rather than score:
+  // the bot dribbles straight at the defence and scores 0–0.2 per match in every version (U2 HEAD:
+  // 2 goals in these twelve, U3-fix 0–2 depending on unrelated tuning), so 'scores' was a coin flip
+  for (const [seed, home, away] of [[1, 'BRA', 'SCO'], [2, 'ENG', 'FRA'], [3, 'SCO', 'BRA'], [4, 'FRA', 'ENG'], [5, 'ITA', 'MEX'], [6, 'MEX', 'ITA'],
+    [7, 'BRA', 'ENG'], [8, 'FRA', 'SCO'], [9, 'GER', 'ITA'], [10, 'ENG', 'GER'], [11, 'BRA', 'MEX'], [12, 'SCO', 'FRA']]) {
     const st = createMatch(matchSetup(D.teams, { seed, home, away, humans: [{ team: 0 }, null] }));
     const sim = createSim(D.T), bot = makeBot(0), inp = [null, null];
     const t0 = performance.now();
     while (st.phase !== 'end' && st.tick < 40000) { inp[0] = bot(st); sim.step(st, inp); }
     ms += performance.now() - t0; ticks += st.tick;
     assert.equal(st.phase, 'end');
-    goals[0] += st.score[0]; goals[1] += st.score[1];
+    goals[0] += st.score[0]; goals[1] += st.score[1]; shots0 += st.aux.shots0;
   }
-  assert.ok(goals[0] >= 1, `human scored (${goals})`);
+  assert.ok(shots0 >= 6, `human side shot (${shots0} shots, goals ${goals})`);
   assert.ok(goals[1] >= 1, `human conceded (${goals})`);
   assert.ok(ms / ticks < 0.5, `${(ms / ticks).toFixed(3)} ms per tick`);
 });

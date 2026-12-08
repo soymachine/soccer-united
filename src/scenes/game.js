@@ -343,7 +343,7 @@ export async function create(ctx) {
   else if (q.go) { menus.go('play'); if (q.go !== 'play') menus.go(q.go); }
 
   // ---- per tick ----
-  const hudOpts = { state: null, prev: null, alpha: 1, camPx: null, replay: false, paused: false, radar: false, quickRestarts: true, net: null, roots: null };
+  const hudOpts = { state: null, prev: null, alpha: 1, camPx: null, replay: false, paused: false, radar: false, quickRestarts: true, net: null, roots: null, refCard: null };
   const netInfo = { rtt: 0, stalledMs: 0 };
   function emit(ev, state, kind) { for (let i = 0; i < listeners.length; i++) listeners[i](ev, state, kind); }
 
@@ -455,6 +455,8 @@ export async function create(ctx) {
     window.__SU.game = {
       flow: () => (flow === 'match' ? `match:${overlay || 'play'}` : `menu:${menus.screen}`),
       menus, layer, input, options,
+      /** U3 QA (tools/qa/u3-crash.mjs): fire a menu action ('rematch', 'resume', 'mainMenu', ...). */
+      actions: (kind, data) => env.actions(kind, data),
       match: () => match, demo: () => demo, audio,
       nav: (ev) => onNav(ev),
       startMatch: (sel) => startMatch(matchCfg({ mode: 'cpu', home: 'BRA', away: 'ARG', ...sel })),

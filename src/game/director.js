@@ -105,6 +105,8 @@ export function createDirector({ T, cam, replay = null, audio = null, online = f
         case 'tackle': if (e.slide || e.won) sound('tackle', e.won ? 1 : 0.6); break;
         case 'save': sound(e.catch ? 'catch' : 'kick', e.catch ? 0.8 : 0.7); if (!e.catch && audio) audio.ooh(); break;
         case 'whistle': if (!replaying) sound('whistle', 0, e.why); break;
+        // U3: a card: a second, long blast as it is shown; the crowd reacts to a red
+        case 'card': if (!replaying) { sound('whistle', 0, 'card'); if (e.color === 'red' && audio) audio.ooh(); } break;
         case 'goal': if (audio) audio.roar(); break;
         // the sim has no kick-off whistle event: blow it as the kick-off is taken
         case 'phase': if (!replaying && e.phase === 'play' && e.prev === 'kickoff') sound('whistle', 0, 'kickoff'); break;

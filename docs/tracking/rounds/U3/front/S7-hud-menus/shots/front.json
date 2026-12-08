@@ -1,0 +1,83 @@
+{
+  "shots": [
+    {
+      "name": "01_title",
+      "flow": "menu:title"
+    },
+    {
+      "name": "02_play",
+      "flow": "menu:play"
+    },
+    {
+      "name": "03_options",
+      "flow": "menu:options"
+    },
+    {
+      "name": "04_join",
+      "flow": "menu:join"
+    },
+    {
+      "name": "05_teams",
+      "flow": "menu:teams"
+    },
+    {
+      "name": "06_teams_cpu",
+      "flow": "menu:teams"
+    },
+    {
+      "name": "07_kickoff",
+      "flow": "match:play"
+    },
+    {
+      "name": "08_play",
+      "flow": "match:play"
+    },
+    {
+      "name": "09_arrow",
+      "flow": "match:play"
+    },
+    {
+      "name": "10_goal",
+      "flow": "match:play"
+    },
+    {
+      "name": "11_pause",
+      "flow": "match:pause"
+    },
+    {
+      "name": "12_resume",
+      "flow": "match:play"
+    },
+    {
+      "name": "13_halftime",
+      "flow": "match:half"
+    },
+    {
+      "name": "14_fulltime",
+      "flow": "match:full"
+    }
+  ],
+  "errors": [],
+  "marker": {
+    "rowsRelGround": [
+      "-27..-24"
+    ],
+    "colsRelHead": [
+      "-3..3"
+    ]
+  },
+  "arrow": {
+    "ticks": 1,
+    "inkBoxWithShadow": [
+      2,
+      240,
+      160,
+      253
+    ],
+    "player": [
+      46.48263242168328,
+      85.1238224395753
+    ]
+  },
+  "ok": true
+}

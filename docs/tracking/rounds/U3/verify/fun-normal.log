@@ -1,0 +1,110 @@
+{
+ "matches": 100,
+ "goalsPerMatch": 2.09,
+ "homeGoals": 102,
+ "awayGoals": 107,
+ "shotsPerMatch": 12.95,
+ "secondsPerShot": 22.19,
+ "shotAccuracy": 0.34,
+ "savesPerMatch": 2.92,
+ "saveRate": 0.66,
+ "possessionSwingsPerMatch": 42.97,
+ "passesPerMatch": 155.67,
+ "passCompletion": 0.9,
+ "deliveriesPerMatch": 187.97,
+ "deliveryCompletion": 0.81,
+ "avgPassLength_m": 12.64,
+ "longPassesPerMatch": 8.29,
+ "longPassAttemptsPerMatch": 18.68,
+ "switchesPerMatch": 6.42,
+ "crossesPerMatch": 2.73,
+ "crossCompletion": 0.4,
+ "thirdsShare": [
+  0.23,
+  0.51,
+  0.25
+ ],
+ "homePossession": 0.5,
+ "setPiecesPerMatch": {
+  "kickoff": 3.09,
+  "throw": 1.14,
+  "corner": 1.46,
+  "goalkick": 0.93,
+  "freekick": 4.24,
+  "penalty": 0.19
+ },
+ "restartDeadMedian_s": 1.22,
+ "restartDeadMax_s": 3.68,
+ "stuckStates": 0,
+ "stillMax_s": 3.68,
+ "longestNoShot_s": 147.55,
+ "foulsPerMatch": 4.43,
+ "yellowsPerMatch": 1.1,
+ "redsPerMatch": 0.09,
+ "sendOffsPerMatch": 0.09,
+ "stepMsPerTick": 0.0224,
+ "aiMsPerTick": 0.0124,
+ "aiP99MsPerTick": 0.08,
+ "acceptance": {
+  "goals": {
+   "value": 2.09,
+   "target": "2–8",
+   "pass": true
+  },
+  "stuck": {
+   "value": 0,
+   "target": "0",
+   "pass": true
+  },
+  "restartDead": {
+   "value": 1.22,
+   "target": "≤ 3 s median",
+   "pass": true
+  },
+  "shotRate": {
+   "value": 22.19,
+   "target": "≤ 25 s per shot",
+   "pass": true
+  },
+  "saveRate": {
+   "value": 0.66,
+   "target": "0.45–0.75",
+   "pass": true
+  },
+  "aiBudget": {
+   "value": 0.08,
+   "target": "≤ 0.3 ms p99 (22 players)",
+   "pass": true
+  }
+ },
+ "pass": true,
+ "funChecks": {
+  "eachTeam2Shots": {
+   "value": "88/100",
+   "target": "each team ≥ 2 shots in every match",
+   "pass": false,
+   "lowShotMatches": 12,
+   "zeroShotMatches": 6
+  },
+  "fouls": {
+   "value": 4.43,
+   "target": "4–10 per match",
+   "pass": true
+  },
+  "yellows": {
+   "value": 1.1,
+   "target": "1–3 per match",
+   "pass": true
+  },
+  "reds": {
+   "value": 0.09,
+   "target": "0.05–0.2 per match",
+   "pass": true
+  }
+ },
+ "pitchScale": 1.3333333333333333,
+ "pitch_m": [
+  90.67,
+  146.57
+ ]
+}

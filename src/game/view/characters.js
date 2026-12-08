@@ -162,6 +162,7 @@ export function createCharacterView({ T, palette, rigOverride = null }) {
       yawStep: 2, face: Math.PI / 2,
       ramps: { shirt: 0, shirt2: 0, shorts: 0, socks: 0, boots: 0, skin: 0, hair: 0, glove: 0 },
       pattern: 'plain', look: { hairStyle: 'short', height: 1 }, flags: 0,
+      armFree: false,     // U3: true = the pass does not clamp the arms to armMaxX_px (referee signals)
       // pass-side caches (pattern / hair style ids), declared here so the object shape is stable
       _patName: null, _patId: 0, _hairName: null, _hairId: 0,
     };

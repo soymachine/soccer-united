@@ -490,7 +490,7 @@ export function createCharactersPass(glc, { T, margin = 1, maxCharacters } = {})
     // width budget (B3): elbows / hands at most armMaxX_px from the spine column on screen
     // (swinging arms in the diagonal facings made run figures 10–11 px wide; spec 8–9)
     const am = shape.armMaxX_px;
-    if (am < 50 && J[11] >= shape.uprightMinZ_m) {   // upright figures only (a slide's arms reach out)
+    if (am < 50 && !c.armFree && J[11] >= shape.uprightMinZ_m) {   // upright figures only (a slide's arms reach out); U3: not the referee's signals
       const cx = data[base + 4];
       for (let q = 0; q < 4; q++) {
         const o = base + (q < 2 ? 5 + q : 6 + q) * 4;   // elL 5, haL 6, elR 8, haR 9

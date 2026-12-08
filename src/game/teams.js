@@ -13,7 +13,7 @@
 
 import { deltaE, hexToRgb } from '../engine/math/oklab.js';
 import { CX, CY, LENGTH, WIDTH, PITCH_SCALE, CENTRE_CIRCLE_R, defendedEnd } from './pitch.js';
-import { TEAM_SIZE, ROLES } from './state.js';
+import { TEAM_SIZE, ROLES, slotOf } from './state.js';
 
 /** Built-in fallback (same numbers as data/formations.json "4-4-2"). */
 export const DEFAULT_FORMATIONS = Object.freeze({
@@ -71,11 +71,42 @@ export function toWorld(team, half, x, d, out, o = 0) {
   return out;
 }
 
-/** Home position (world metres, ball on the centre spot) of player index i. */
+/**
+ * Home position (world metres, ball on the centre spot) of player index i.
+ * U3 (D-U3-game-4): a 10-man team uses state.slotOf (the vacant slot is filled
+ * from the front), and a lone remaining forward plays through the middle.
+ */
 export function homeOf(T, state, i, out, o = 0) {
   const p = state.players[i];
-  const slot = formationOf(T, state.form?.[p.team]).slots[i % TEAM_SIZE];
-  return toWorld(p.team, state.half, slot.x, slot.d, out, o);
+  const slots = formationOf(T, state.form?.[p.team]).slots, k = slotOf(state, i), slot = slots[k];
+  let x = slot.x;
+  if (k !== i % TEAM_SIZE || shortHanded(state, p.team)) {
+    if (slot.role === 'FW' && activeInRole(state, slots, p.team, 'FW') === 1) x = SLOT_W / 2;
+  }
+  return toWorld(p.team, state.half, x, slot.d, out, o);
+}
+const SLOT_W = 68;
+function shortHanded(state, t) {
+  for (let j = t * TEAM_SIZE + 1; j < t * TEAM_SIZE + TEAM_SIZE; j++) if (state.players[j].sentOff) return true;
+  return false;
+}
+function activeInRole(state, slots, t, role) {
+  let n = 0;
+  for (let j = t * TEAM_SIZE + 1; j < t * TEAM_SIZE + TEAM_SIZE; j++) if (!state.players[j].sentOff && slots[slotOf(state, j)].role === role) n++;
+  return n;
+}
+
+/**
+ * After a send-off (U3): every active outfield player of team t takes the role of
+ * his (remapped) formation slot, so the shape and the role logic (DF line, FW runs)
+ * see a 10-man formation. Deterministic; call from rules.js at the card.
+ */
+export function applySendOffShape(T, state, t) {
+  const slots = formationOf(T, state.form?.[t]).slots;
+  for (let j = t * TEAM_SIZE + 1; j < t * TEAM_SIZE + TEAM_SIZE; j++) {
+    const q = state.players[j];
+    if (!q.sentOff) q.role = slots[slotOf(state, j)].role;
+  }
 }
 
 /**

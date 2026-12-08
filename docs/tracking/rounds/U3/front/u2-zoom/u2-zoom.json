@@ -1,0 +1,200 @@
+{
+ "date": "2026-12-07T23:03:47.485Z",
+ "pitch": "large",
+ "ticks": 900,
+ "viewports": [
+  {
+   "name": "1920x1080",
+   "width": 1920,
+   "height": 1080,
+   "dpr": 1,
+   "levels": [
+    2,
+    3,
+    4,
+    5,
+    6
+   ],
+   "def": 2,
+   "shots": [
+    {
+     "level": 0,
+     "scale": 2,
+     "frame": [
+      960,
+      540
+     ],
+     "offset": [
+      0,
+      0
+     ],
+     "default": false,
+     "fill": true,
+     "pixelMismatch": 0,
+     "pixels": 2073600,
+     "edgeBlack": 14,
+     "hudX": [
+      4,
+      953
+     ],
+     "hudOk": true,
+     "cam": [
+      33,
+      357
+     ],
+     "lim": {
+      "x0": -30,
+      "x1": 33,
+      "y0": -42,
+      "y1": 645
+     },
+     "camOk": true,
+     "file": "docs/tracking/rounds/U3/front/u2-zoom/1920x1080_z0_s2_960x540.png",
+     "ok": true
+    },
+    {
+     "level": 1,
+     "scale": 3,
+     "frame": [
+      640,
+      360
+     ],
+     "offset": [
+      0,
+      0
+     ],
+     "default": false,
+     "fill": true,
+     "pixelMismatch": 0,
+     "pixels": 2073600,
+     "edgeBlack": 0,
+     "hudX": [
+      4,
+      633
+     ],
+     "hudOk": true,
+     "cam": [
+      193,
+      447
+     ],
+     "lim": {
+      "x0": -30,
+      "x1": 353,
+      "y0": -42,
+      "y1": 825
+     },
+     "camOk": true,
+     "file": "docs/tracking/rounds/U3/front/u2-zoom/1920x1080_z1_s3_640x360.png",
+     "ok": true
+    },
+    {
+     "level": 2,
+     "scale": 4,
+     "frame": [
+      480,
+      270
+     ],
+     "offset": [
+      0,
+      0
+     ],
+     "default": true,
+     "fill": true,
+     "pixelMismatch": 0,
+     "pixels": 2073600,
+     "edgeBlack": 0,
+     "hudX": [
+      4,
+      473
+     ],
+     "hudOk": true,
+     "cam": [
+      304,
+      492
+     ],
+     "lim": {
+      "x0": -30,
+      "x1": 513,
+      "y0": -42,
+      "y1": 915
+     },
+     "camOk": true,
+     "file": "docs/tracking/rounds/U3/front/u2-zoom/1920x1080_z2_s4_480x270.png",
+     "ok": true
+    },
+    {
+     "level": 3,
+     "scale": 5,
+     "frame": [
+      384,
+      216
+     ],
+     "offset": [
+      0,
+      0
+     ],
+     "default": false,
+     "fill": true,
+     "pixelMismatch": 0,
+     "pixels": 2073600,
+     "edgeBlack": 0,
+     "hudX": [
+      368,
+      377
+     ],
+     "hudOk": true,
+     "cam": [
+      379,
+      521
+     ],
+     "lim": {
+      "x0": -30,
+      "x1": 609,
+      "y0": -42,
+      "y1": 969
+     },
+     "camOk": true,
+     "file": "docs/tracking/rounds/U3/front/u2-zoom/1920x1080_z3_s5_384x216.png",
+     "ok": true
+    },
+    {
+     "level": 4,
+     "scale": 6,
+     "frame": [
+      320,
+      180
+     ],
+     "offset": [
+      0,
+      0
+     ],
+     "default": false,
+     "fill": true,
+     "pixelMismatch": 0,
+     "pixels": 2073600,
+     "edgeBlack": 60,
+     "hudX": [
+      304,
+      313
+     ],
+     "hudOk": true,
+     "cam": [
+      435,
+      541
+     ],
+     "lim": {
+      "x0": -30,
+      "x1": 673,
+      "y0": -42,
+      "y1": 1005
+     },
+     "camOk": true,
+     "file": "docs/tracking/rounds/U3/front/u2-zoom/1920x1080_z4_s6_320x180.png",
+     "ok": true
+    }
+   ],
+   "errors": []
+  }
+ ],
+ "fails": 0
+}

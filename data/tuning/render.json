@@ -63,7 +63,10 @@
     "netBackCoverage": 0.75,
     "goalFrameCoverage": 1.0,
     "bayerSize": 2,
-    "ballShadowOnGround": false,
+    "ballShadowOnGround": true,
+    "ballShadowLift": 1,
+    "ballShadowOnGroundLegacy": false,
+    "_ballShadowOnGround_doc": "U3 (D-U3-front-2): owner feedback 'the ball should have some shadow even when rolling'. true = the ball shadow is cast from the sphere CENTRE (lowest point + render radius x ballShadowLift) at every height, so at z = 0 a 1-2 px crescent shows on the sun's shadow side (+x, +y) and in the air it separates as before. The legacy ref profile keeps the locked §2.5 look (hidden at z = 0) unless ballShadowOnGroundLegacy.",
     "netSideCoverage": 1.0,
     "goalPostWidth_px": 2,
     "goalBarThickness_m": 0.14,
@@ -201,6 +204,10 @@
     "shadeThreshold": -0.16,
     "rollRadius_m": 0.285,
     "spinScale": 1.0,
+    "maxOmega_radps": 34,
+    "airSpin": 0.6,
+    "airEase_s": 0.08,
+    "_roll_doc": "U3 (D-U3-front-1): game/view/ball.js integrates the pattern from the ELAPSED sim time (updateAt). maxOmega_radps caps the drawn spin (34 rad/s = 0.57 rad per 60 Hz frame, ~9.7 m/s of roll): faster balls would strobe backwards on a 6x6-px disc. In the air the pattern eases (airEase_s) toward airSpin x the rolling rate of the horizontal velocity.",
     "_model_doc": "render/ball.js: black where the body-frame normal is within acos(panelCos) of a truncated-icosahedron pentagon centre (BALL_REST_AXES_VIEW reproduces pattern at the identity rotation), grey where n.Lview < shadeThreshold. rollRadius_m sets the visual roll rate (render radius 0.285 m)."
   },
   "debug": {

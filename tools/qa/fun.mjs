@@ -17,7 +17,9 @@
 //   possession swings, passes attempted / completed, ball time in each third,
 //   set pieces by kind, restart dead time (median / max), stuck states
 //   (> 8 s with the ball not moving outside goal/half-time), longest open-play
-//   gap without a shot, home/away goal split, AI and step cost per tick.
+//   gap without a shot, home/away goal split, AI and step cost per tick; U3: fouls, yellow
+//   cards, red cards (incl. second yellows) and send-offs per match (fun checks 4–10 fouls,
+//   1–3 yellows, 0.05–0.2 reds; reported, no exit code).
 // It then checks the §3.6 acceptance:
 //   2–8 goals/match, 0 stuck states, median restart dead time ≤ 3 s,
 //   ≥ 1 shot per 25 s of play, keeper save rate 45–75 % (U1: was 70 %).
@@ -195,6 +197,10 @@ export function runFunMatch(T, teams, o) {
   m.onTarget = [st.aux.onTgt0, st.aux.onTgt1];
   m.saves = [st.aux.saves0, st.aux.saves1];
   m.fouls = st.aux.fouls0 + st.aux.fouls1;
+  // U3 (owner item 8): cards and send-offs
+  m.yellows = (st.aux.yel0 ?? 0) + (st.aux.yel1 ?? 0);
+  m.reds = (st.aux.red0 ?? 0) + (st.aux.red1 ?? 0);
+  m.sendOffs = st.players.filter((p) => p.sentOff).length;
   return m;
 }
 
@@ -242,6 +248,9 @@ export function summarize(ms) {
     stuckStates: sum((m) => m.stuck), stillMax_s: r2(Math.max(...ms.map((m) => m.stuckMax))),
     longestNoShot_s: r2(Math.max(...ms.map((m) => m.longestNoShot))),
     foulsPerMatch: r2(sum((m) => m.fouls) / n),
+    yellowsPerMatch: r2(sum((m) => m.yellows ?? 0) / n),
+    redsPerMatch: r2(sum((m) => m.reds ?? 0) / n),
+    sendOffsPerMatch: r2(sum((m) => m.sendOffs ?? 0) / n),
     stepMsPerTick: Math.round(sum((m) => m.stepMs) / n * 1e4) / 1e4,
     aiMsPerTick: ms[0].aiMsPerTick == null ? null : Math.round(sum((m) => m.aiMsPerTick) / n * 1e4) / 1e4,
     aiP99MsPerTick: ms[0].aiP99Ms == null ? null : Math.max(...ms.map((m) => m.aiP99Ms)),
@@ -262,6 +271,10 @@ export function summarize(ms) {
   const zero = ms.filter((m) => m.shots[0] === 0 || m.shots[1] === 0).length;
   s.funChecks = {
     eachTeam2Shots: { value: `${n - low}/${n}`, target: 'each team ≥ 2 shots in every match', pass: low === 0, lowShotMatches: low, zeroShotMatches: zero },
+    // U3 (owner item 8, D-U3-game-2): referee targets, reported beside §3.6 (no exit code)
+    fouls: { value: s.foulsPerMatch, target: '4–10 per match', pass: s.foulsPerMatch >= 4 && s.foulsPerMatch <= 10 },
+    yellows: { value: s.yellowsPerMatch, target: '1–3 per match', pass: s.yellowsPerMatch >= 1 && s.yellowsPerMatch <= 3 },
+    reds: { value: s.redsPerMatch, target: '0.05–0.2 per match', pass: s.redsPerMatch >= 0.05 && s.redsPerMatch <= 0.2 },
   };
   return s;
 }
@@ -277,10 +290,10 @@ export function toMarkdown(s, ms, args) {
   for (const [k, a] of Object.entries(s.funChecks || {})) L.push(`| ${k} (fun check, not §3.6) | ${a.value} | ${a.target} | ${a.pass ? 'yes' : '**no**'} |`);
   L.push('', '## Totals', '', '| Metric | Value |', '|---|---|');
   for (const [k, v] of Object.entries(s)) if (k !== 'acceptance' && k !== 'funChecks' && k !== 'pass' && k !== 'matches') L.push(`| ${k} | ${typeof v === 'object' ? JSON.stringify(v) : v} |`);
-  L.push('', '## Matches', '', '| seed | home–away | score | shots | on tgt | saves | swings | passes ok/all | dead med s | thirds % | stuck |', '|---|---|---|---|---|---|---|---|---|---|---|');
+  L.push('', '## Matches', '', '| seed | home–away | score | shots | on tgt | saves | swings | passes ok/all | dead med s | thirds % | stuck | fouls | Y/R |', '|---|---|---|---|---|---|---|---|---|---|---|---|---|');
   for (const m of ms.list) {
     const tt = m.thirds[0] + m.thirds[1] + m.thirds[2] || 1;
-    L.push(`| ${m.seed} | ${m.home}–${m.away} | ${m.score[0]}–${m.score[1]} | ${m.shots[0]}+${m.shots[1]} | ${m.onTarget[0]}+${m.onTarget[1]} | ${m.saves[0]}+${m.saves[1]} | ${m.swings} | ${m.passesOk}/${m.passes} | ${r2(median(m.dead))} | ${m.thirds.map((v) => Math.round((100 * v) / tt)).join('/')} | ${m.stuck} |`);
+    L.push(`| ${m.seed} | ${m.home}–${m.away} | ${m.score[0]}–${m.score[1]} | ${m.shots[0]}+${m.shots[1]} | ${m.onTarget[0]}+${m.onTarget[1]} | ${m.saves[0]}+${m.saves[1]} | ${m.swings} | ${m.passesOk}/${m.passes} | ${r2(median(m.dead))} | ${m.thirds.map((v) => Math.round((100 * v) / tt)).join('/')} | ${m.stuck} | ${m.fouls} | ${m.yellows ?? 0}/${m.reds ?? 0} |`);
   }
   L.push('', 'Thirds are relative to the home side: defensive / middle / attacking third of the home team.', '');
   return L.join('\n');
@@ -317,7 +330,7 @@ async function main() {
     const [home, away] = pairFor(teams, k);
     const m = runFunMatch(T, teams, { seed: args.seed0 + k, home, away, halfLength_s: args.half, profile: true, pitchScale });
     list.push(m);
-    if (!args.quiet) console.error(`#${k} seed ${m.seed} ${home}-${away} ${m.score.join('-')} shots ${m.shots.join('+')} saves ${m.saves.join('+')} swings ${m.swings} passes ${m.passesOk}/${m.passes} stuck ${m.stuck} ai ${m.aiMsPerTick?.toFixed(4)} ms`);
+    if (!args.quiet) console.error(`#${k} seed ${m.seed} ${home}-${away} ${m.score.join('-')} shots ${m.shots.join('+')} saves ${m.saves.join('+')} swings ${m.swings} passes ${m.passesOk}/${m.passes} fouls ${m.fouls} cards ${m.yellows}Y/${m.reds}R stuck ${m.stuck} ai ${m.aiMsPerTick?.toFixed(4)} ms`);
   }
   const s = summarize(list);
   s.pitchScale = PITCH.PITCH_SCALE; s.pitch_m = [+PITCH.WIDTH.toFixed(2), +PITCH.LENGTH.toFixed(2)];

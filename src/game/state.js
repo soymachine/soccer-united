@@ -34,6 +34,10 @@ export const RESTART_KINDS = Object.freeze(['kickoff', 'throw', 'corner', 'goalk
 export const BALL_FLAGS = Object.freeze({ IN_NET: 1, HELD: 2, OUT: 4 });
 /** InputFrame button bits in the codec's low nibble. */
 export const BUTTONS = Object.freeze({ FIRE: 1, FIRE2: 2 });
+/** Referee acts (U3, D-U3-game-0; state.referee.act). Append only (snapshot 3-bit field). */
+export const REF_ACTS = Object.freeze(['idle', 'run', 'whistle', 'point', 'yellow', 'red']);
+/** card event `why` values (U3). */
+export const CARD_WHY = Object.freeze(['reckless', 'tactical', 'dogso', 'serious', 'second']);
 
 export const TEAM_SIZE = 11;
 export const NUM_PLAYERS = 22;
@@ -136,6 +140,8 @@ export function makeCtl() { return stabilizeShape({ fireT: -1, prevFire: false, 
  *             aftertouch gesture check (−1 neutral); a change of direction is a gesture (control.js)
  *  atG        U1: aftertouch gesture flags of the last human kick (control.js AT_G_*):
  *             1 lob allowed (shot / strong pass), 2 lob done, 4 curl done
+ *  yel0/1 red0/1  U3: yellow cards shown / players sent off per team (match statistics)
+ *  gkDive0/1  U3: tick of the kick the team's CPU keeper last dived at (one dive per kick; −1 none)
  *
  * aux.pitch (U2, D-U2-game-1) is NOT in AUX_KEYS: the pitch scale of this match (pitch.js
  * PITCH_SCALE when it was created). sim.step applies it (setPitchScale) when it differs from
@@ -146,7 +152,7 @@ export function makeCtl() { return stabilizeShape({ fireT: -1, prevFire: false, 
 export const AUX_KEYS = Object.freeze(['started', 'ref', 'halfLen', 'firstKick', 'kickId', 'kickT', 'noOwnId', 'noOwnT',
   'passTo', 'noDirect', 'takeT', 'holdT', 'react0', 'react1', 'penDive', 'slideBall', 'slideBody', 'actHit', 'shot',
   'shots0', 'shots1', 'onTgt0', 'onTgt1', 'saves0', 'saves1', 'fouls0', 'fouls1', 'stillT', 'dry0', 'dry1',
-  'atRef', 'atG']);
+  'atRef', 'atG', 'yel0', 'yel1', 'red0', 'red1', 'gkDive0', 'gkDive1']);
 export function makeAux(setup = {}, rngState = 0) {
   // One object literal in AUX_KEYS order (B3/sim-alloc-balance): 28 properties added by
   // keyed stores (a[k] = 0) sent the object to dictionary mode, where every double
@@ -156,7 +162,7 @@ export function makeAux(setup = {}, rngState = 0) {
     kickId: -1, kickT: 0, noOwnId: -1, noOwnT: 0, passTo: -1, noDirect: 0, takeT: 0, holdT: 0,
     react0: 0, react1: 0, penDive: 9, slideBall: 0, slideBody: 0, actHit: 0, shot: 0,
     shots0: 0, shots1: 0, onTgt0: 0, onTgt1: 0, saves0: 0, saves1: 0, fouls0: 0, fouls1: 0, stillT: 0, dry0: 0, dry1: 0,
-    atRef: -1, atG: 0,
+    atRef: -1, atG: 0, yel0: 0, yel1: 0, red0: 0, red1: 0, gkDive0: -1, gkDive1: -1,
     pitch: PITCH_SCALE,
   });
 }
@@ -184,6 +190,43 @@ export function makeBall() {
     flags: 0,
   };
   return stabilizeShape(b);
+}
+
+/**
+ * The referee (U3, D-U3-game-0): sim-owned, not a physics body (ai/referee.js
+ * moves him; rules.js sets his acts). act ∈ REF_ACTS, actT s in the act, target =
+ * player index the act is about (−1 none). During 'point' face = pointing direction.
+ * next = REF_ACTS index of the act that follows the whistle (sim-internal; not in the snapshot).
+ */
+export function makeReferee() {
+  return stabilizeShape({ x: CX - 8, y: CY - 6, vx: 0, vy: 0, face: 0, act: 'idle', actT: 0, target: -1, next: 0 });
+}
+
+/**
+ * Formation slot of player i (U3, D-U3-game-4): i % 11 unless his team has had
+ * outfield players sent off. Each vacant outfield slot (ascending) is taken by
+ * the highest-indexed active team-mate whose own slot is higher (the forwards
+ * drop in first: a 10-man team keeps its defence and plays one forward short).
+ * Pure function of the sentOff flags (no stored mapping): rollback/replay safe.
+ */
+export function slotOf(state, i) {
+  const t = i < TEAM_SIZE ? 0 : 1, base = t * TEAM_SIZE, k = i - base, P = state.players;
+  if (k === 0) return 0;
+  let any = false;
+  for (let j = 1; j < TEAM_SIZE; j++) if (P[base + j].sentOff) { any = true; break; }
+  if (!any) return k;
+  let used = 0;                                    // bit j: player base + j already moved
+  let mine = k;
+  for (let s = 1; s < TEAM_SIZE; s++) {
+    if (!P[base + s].sentOff) continue;
+    for (let j = TEAM_SIZE - 1; j > s; j--) {
+      if (P[base + j].sentOff || (used >> j) & 1) continue;
+      used |= 1 << j;
+      if (j === k) mine = s;
+      break;
+    }
+  }
+  return mine;
 }
 
 /**
@@ -225,6 +268,7 @@ export function createMatch(setup = {}) {
     form: [setup.formations?.[0] ?? '4-4-2', setup.formations?.[1] ?? '4-4-2'],   // formation names (data/formations.json)
     ctl: [makeCtl(), makeCtl()],
     aux: null,
+    referee: makeReferee(),
   };
   state.aux = makeAux(setup, state.rngState);
   stabilizeShape(state);
@@ -263,7 +307,7 @@ export function createMatch(setup = {}) {
 export function placeForKickoff(state, kickoffTeam, layouts = null) {
   for (let i = 0; i < NUM_PLAYERS; i++) {
     const p = state.players[i];
-    const k = i % TEAM_SIZE;
+    const k = slotOf(state, i);                    // U3: a 10-man team fills the vacant slot
     const bottom = defendedEnd(p.team, state.half) === 1;
     // layouts[team][k] = [x, d] (d = m from own goal line, bottom-goal frame; teams.js kickoffSlots)
     const L = layouts?.[p.team]?.[k];
@@ -271,7 +315,7 @@ export function placeForKickoff(state, kickoffTeam, layouts = null) {
     const xd = L || KICKOFF_442[k];
     let x = xd[0] * ks, y = LENGTH - xd[1] * ks;
     if (!bottom) { x = WIDTH - x; y = LENGTH - y; }
-    if (p.sentOff) { x = -4; y = CY + (p.team ? 3 : -3) + k * 0.2; }  // sent-off players stay off the pitch
+    if (p.sentOff) { x = -4; y = CY + (p.team ? 3 : -3) + (i % TEAM_SIZE) * 0.2; }  // sent-off players stay off the pitch
     p.x = x; p.y = y; p.vx = 0; p.vy = 0;
     p.face = bottom ? -PI / 2 : PI / 2;            // face the opponent goal
     p.act = 'idle'; p.actT = 0; p.actDir = p.face;
@@ -297,12 +341,12 @@ export function placeForKickoff(state, kickoffTeam, layouts = null) {
 // Adding a MatchState field: add it to makeX/copyMatch below (state.test
 // compares copyInto/clone against a JSON round trip of a played match).
 // ---------------------------------------------------------------------------
-const MATCH_KEYS = 14;            // tick phase phaseT clock half score rngState restart ball players ctrlOf form ctl aux
+const MATCH_KEYS = 15;            // tick phase phaseT clock half score rngState restart ball players ctrlOf form ctl aux referee
 const _spareRestart = new WeakMap();   // dst → restart object kept while dst.restart is null (no realloc)
 
 /** True if v has exactly the MatchState shape copyMatch knows. */
 function isMatchState(v) {
-  if (!v || typeof v !== 'object' || !Array.isArray(v.players) || !v.ball || !v.aux || !v.ctl || !v.form) return false;
+  if (!v || typeof v !== 'object' || !Array.isArray(v.players) || !v.ball || !v.aux || !v.ctl || !v.form || !v.referee) return false;
   let n = 0;
   for (const k in v) if (k) n++;   // fast-mode objects: enum cache, no allocation
   return n === MATCH_KEYS;
@@ -327,7 +371,7 @@ function emptyMatch(src) {
   const st = {
     tick: 0, phase: 'kickoff', phaseT: 0, clock: 0, half: 1, score: [0, 0], rngState: 0,
     restart: null, ball: makeBall(), players: [], ctrlOf: [-1, -1], form: ['', ''],
-    ctl: [makeCtl(), makeCtl()], aux: makeAux({}, 0),
+    ctl: [makeCtl(), makeCtl()], aux: makeAux({}, 0), referee: makeReferee(),
   };
   stabilizeShape(st);
   for (let i = 0; i < src.players.length; i++) st.players.push(makePlayer(i));
@@ -381,7 +425,10 @@ function copyMatch(d, s) {
   y.react0 = x.react0; y.react1 = x.react1; y.penDive = x.penDive; y.slideBall = x.slideBall; y.slideBody = x.slideBody;
   y.actHit = x.actHit; y.shot = x.shot; y.shots0 = x.shots0; y.shots1 = x.shots1; y.onTgt0 = x.onTgt0; y.onTgt1 = x.onTgt1;
   y.saves0 = x.saves0; y.saves1 = x.saves1; y.fouls0 = x.fouls0; y.fouls1 = x.fouls1; y.stillT = x.stillT;
-  y.dry0 = x.dry0; y.dry1 = x.dry1; y.atRef = x.atRef; y.atG = x.atG; y.pitch = x.pitch;
+  y.dry0 = x.dry0; y.dry1 = x.dry1; y.atRef = x.atRef; y.atG = x.atG;
+  y.yel0 = x.yel0; y.yel1 = x.yel1; y.red0 = x.red0; y.red1 = x.red1; y.gkDive0 = x.gkDive0; y.gkDive1 = x.gkDive1; y.pitch = x.pitch;
+  const sr2 = s.referee, dr = d.referee;
+  dr.x = sr2.x; dr.y = sr2.y; dr.vx = sr2.vx; dr.vy = sr2.vy; dr.face = sr2.face; dr.act = sr2.act; dr.actT = sr2.actT; dr.target = sr2.target; dr.next = sr2.next;
   return d;
 }
 
@@ -431,6 +478,8 @@ export function quantize(state) {
     p.vx = qv(p.vx, Q.VEL); p.vy = qv(p.vy, Q.VEL);
     p.face = quantizeAngle(p.face);
   }
+  const r = state.referee;
+  if (r) { r.x = qv(r.x, Q.POS); r.y = qv(r.y, Q.POS); r.face = quantizeAngle(r.face); }
   return state;
 }
 
@@ -473,6 +522,9 @@ export function hashState(state) {
     }
   } else h.u32(0);
   if (state.aux) { const a = state.aux; for (let i = 0; i < AUX_KEYS.length; i++) h.q(a[AUX_KEYS[i]], Q.TIME); } else h.u32(0);
+  const rf = state.referee;   // U3: the referee is sim state (absent in pre-U3 states: 0 marker)
+  if (rf) h.u32(1).q(rf.x, Q.POS).q(rf.y, Q.POS).q(rf.vx, Q.VEL).q(rf.vy, Q.VEL).q(rf.face, Q.TIME).u32(indexOf(REF_ACTS, rf.act)).q(rf.actT, Q.TIME).i32(rf.target).u32(rf.next | 0);
+  else h.u32(0);
   return h.value;
 }
 

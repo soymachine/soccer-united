@@ -1,0 +1,472 @@
+{
+ "date": "2026-12-07T22:54:36.683Z",
+ "seed": 7,
+ "natural": {
+  "fouls": 1,
+  "cards": [
+   {
+    "tick": 437,
+    "act": "whistle",
+    "target": 20
+   }
+  ],
+  "acts": {
+   "run": 1,
+   "whistle": 1
+  },
+  "firstCardTick": 437,
+  "ticks": 37
+ },
+ "forced": [
+  {
+   "fw": 427,
+   "fh": 240,
+   "refPx": 1,
+   "box": [
+    246,
+    0,
+    246,
+    0
+   ],
+   "root": [
+    245,
+    -1
+   ],
+   "inList": true,
+   "ref": {
+    "x": 44.83,
+    "y": 74.89,
+    "act": "whistle",
+    "actT": 0.03,
+    "target": 20
+   },
+   "card": {
+    "on": false,
+    "color": "yellow",
+    "px": [
+     0,
+     0
+    ]
+   },
+   "kit": "black",
+   "tick": 438,
+   "phase": "freekick"
+  },
+  {
+   "fw": 427,
+   "fh": 240,
+   "refPx": 159,
+   "box": [
+    246,
+    2,
+    257,
+    23
+   ],
+   "root": [
+    252,
+    22
+   ],
+   "inList": true,
+   "ref": {
+    "x": 45.26,
+    "y": 75.69,
+    "act": "whistle",
+    "actT": 0.37,
+    "target": 20
+   },
+   "card": {
+    "on": false,
+    "color": "yellow",
+    "px": [
+     0,
+     0
+    ]
+   },
+   "kit": "black",
+   "tick": 458,
+   "phase": "freekick"
+  },
+  {
+   "fw": 427,
+   "fh": 240,
+   "refPx": 157,
+   "box": [
+    252,
+    19,
+    262,
+    39
+   ],
+   "root": [
+    257,
+    39
+   ],
+   "inList": true,
+   "ref": {
+    "x": 45.35,
+    "y": 75.85,
+    "act": "yellow",
+    "actT": 0.1,
+    "target": 20
+   },
+   "card": {
+    "on": true,
+    "color": "yellow",
+    "px": [
+     477,
+     583
+    ]
+   },
+   "kit": "black",
+   "tick": 478,
+   "phase": "freekick"
+  },
+  {
+   "fw": 427,
+   "fh": 240,
+   "refPx": 161,
+   "box": [
+    252,
+    19,
+    262,
+    39
+   ],
+   "root": [
+    257,
+    39
+   ],
+   "inList": true,
+   "ref": {
+    "x": 45.35,
+    "y": 75.85,
+    "act": "yellow",
+    "actT": 0.6,
+    "target": 20
+   },
+   "card": {
+    "on": true,
+    "color": "yellow",
+    "px": [
+     477,
+     580
+    ]
+   },
+   "kit": "black",
+   "tick": 508,
+   "phase": "freekick"
+  },
+  {
+   "fw": 427,
+   "fh": 240,
+   "refPx": 161,
+   "box": [
+    252,
+    19,
+    262,
+    39
+   ],
+   "root": [
+    257,
+    39
+   ],
+   "inList": true,
+   "ref": {
+    "x": 45.35,
+    "y": 75.85,
+    "act": "yellow",
+    "actT": 1.27,
+    "target": 20
+   },
+   "card": {
+    "on": true,
+    "color": "yellow",
+    "px": [
+     477,
+     580
+    ]
+   },
+   "kit": "black",
+   "tick": 548,
+   "phase": "freekick"
+  },
+  {
+   "act": "whistle",
+   "fw": 427,
+   "fh": 240,
+   "refPx": 153,
+   "box": [
+    250,
+    19,
+    264,
+    39
+   ],
+   "root": [
+    257,
+    39
+   ],
+   "inList": true,
+   "ref": {
+    "x": 45.35,
+    "y": 75.85,
+    "act": "whistle",
+    "actT": 0.2,
+    "target": 21
+   },
+   "card": {
+    "on": false,
+    "color": "yellow",
+    "px": [
+     477,
+     580
+    ]
+   },
+   "kit": "black",
+   "tick": 560,
+   "phase": "freekick"
+  },
+  {
+   "act": "yellow+0.7s",
+   "fw": 427,
+   "fh": 240,
+   "refPx": 159,
+   "box": [
+    250,
+    19,
+    264,
+    39
+   ],
+   "root": [
+    257,
+    39
+   ],
+   "inList": true,
+   "ref": {
+    "x": 45.35,
+    "y": 75.85,
+    "act": "yellow",
+    "actT": 0.7,
+    "target": 21
+   },
+   "card": {
+    "on": true,
+    "color": "yellow",
+    "px": [
+     475,
+     582
+    ]
+   },
+   "kit": "black",
+   "tick": 602,
+   "phase": "freekick"
+  },
+  {
+   "act": "yellow",
+   "fw": 427,
+   "fh": 240,
+   "refPx": 158,
+   "box": [
+    250,
+    19,
+    264,
+    39
+   ],
+   "root": [
+    257,
+    39
+   ],
+   "inList": true,
+   "ref": {
+    "x": 45.35,
+    "y": 75.85,
+    "act": "yellow",
+    "actT": 0.2,
+    "target": 21
+   },
+   "card": {
+    "on": true,
+    "color": "yellow",
+    "px": [
+     475,
+     582
+    ]
+   },
+   "kit": "black",
+   "tick": 572,
+   "phase": "freekick"
+  },
+  {
+   "act": "red+0.7s",
+   "fw": 427,
+   "fh": 240,
+   "refPx": 156,
+   "box": [
+    250,
+    19,
+    264,
+    39
+   ],
+   "root": [
+    257,
+    39
+   ],
+   "inList": true,
+   "ref": {
+    "x": 45.35,
+    "y": 75.85,
+    "act": "red",
+    "actT": 0.7,
+    "target": 21
+   },
+   "card": {
+    "on": true,
+    "color": "red",
+    "px": [
+     475,
+     582
+    ]
+   },
+   "kit": "black",
+   "tick": 644,
+   "phase": "freekick"
+  },
+  {
+   "act": "red",
+   "fw": 427,
+   "fh": 240,
+   "refPx": 157,
+   "box": [
+    250,
+    19,
+    264,
+    39
+   ],
+   "root": [
+    257,
+    39
+   ],
+   "inList": true,
+   "ref": {
+    "x": 45.35,
+    "y": 75.85,
+    "act": "red",
+    "actT": 0.2,
+    "target": 21
+   },
+   "card": {
+    "on": true,
+    "color": "red",
+    "px": [
+     475,
+     582
+    ]
+   },
+   "kit": "black",
+   "tick": 614,
+   "phase": "freekick"
+  },
+  {
+   "act": "point",
+   "fw": 427,
+   "fh": 240,
+   "refPx": 113,
+   "box": [
+    253,
+    19,
+    260,
+    38
+   ],
+   "root": [
+    257,
+    39
+   ],
+   "inList": true,
+   "ref": {
+    "x": 45.35,
+    "y": 75.85,
+    "act": "point",
+    "actT": 0.2,
+    "target": -1
+   },
+   "card": {
+    "on": false,
+    "color": "red",
+    "px": [
+     475,
+     582
+    ]
+   },
+   "kit": "black",
+   "tick": 656,
+   "phase": "freekick"
+  }
+ ],
+ "checks": {
+  "idle": {
+   "fw": 427,
+   "fh": 240,
+   "refPx": 63,
+   "box": [
+    185,
+    0,
+    194,
+    9
+   ],
+   "root": [
+    190,
+    8
+   ],
+   "inList": true,
+   "ref": {
+    "x": 43.4,
+    "y": 72.7,
+    "act": "run",
+    "actT": 2.55,
+    "target": -1
+   },
+   "card": {
+    "on": false,
+    "color": "yellow",
+    "px": [
+     0,
+     0
+    ]
+   },
+   "kit": "black",
+   "tick": 400,
+   "phase": "play"
+  }
+ },
+ "sentOff": [
+  {
+   "x": 74.96,
+   "act": "run",
+   "drawn": true
+  },
+  {
+   "x": 72.97,
+   "act": "run",
+   "drawn": true
+  },
+  {
+   "x": 70.97,
+   "act": "run",
+   "drawn": true
+  },
+  {
+   "x": 68.98,
+   "act": "run",
+   "drawn": true
+  },
+  {
+   "x": 66.99,
+   "act": "run",
+   "drawn": true
+  },
+  {
+   "x": 65,
+   "act": "run",
+   "drawn": true
+  }
+ ],
+ "console": [],
+ "fails": 0
+}

@@ -35,7 +35,7 @@
 import { createMatch, copyInto, encodeInput, decodeInput, EVENT_KINDS } from './state.js';
 import { SY, SZ } from './pitch.js';
 
-const NP = 22;                 // figures
+const NP = 23;                 // figures: 22 players + the referee (U3, view/referee.js REF_ID 22)
 const JN = 18 * 3, AX = 27;    // CharacterDraw joints (Float32Array 54) + axes (27)
 const PF = JN + AX;            // f32 per figure per slot
 const PS = 6;                  // f64 per figure: rootX, rootY, depthKey, yawStep, face, flags
@@ -163,13 +163,14 @@ export function createReplay({ T, setup, seconds = null }) {
   rp.bind = (mv) => {
     if (!mv) { rp.draws.length = 0; return; }
     for (let i = 0; i < NP; i++) {
-      const src = mv.draws[i];
+      const src = i < mv.draws.length ? mv.draws[i] : mv.referee?.draw;
+      if (!src) continue;
       let d = rp.draws[i];
       if (!d) d = rp.draws[i] = mv.cv.createDraw(i);
       d.objId = src.objId; d.kind = src.kind; d.pattern = src.pattern;
       Object.assign(d.ramps, src.ramps);
       d.look.hairStyle = src.look.hairStyle; d.look.height = src.look.height;
-      d.restZ = src.restZ;
+      d.restZ = src.restZ; d.armFree = !!src.armFree;
     }
   };
 
@@ -191,9 +192,11 @@ export function createReplay({ T, setup, seconds = null }) {
     const t1 = frac > 0 ? viewTick(tick + 1) : -1;
     const s1 = t1 > t0 ? slotOf(t1) : -1, f = s1 >= 0 ? frac : 0;
     const list = view.characters || (view.characters = []);
-    const n = rp.draws.length ? vN[s] : 0;
-    for (let k = 0; k < n; k++) {
+    const nRec = rp.draws.length ? vN[s] : 0;
+    let n = 0;
+    for (let k = 0; k < nRec; k++) {
       const i = vOrder[s * NP + k], d = rp.draws[i];
+      if (!d) continue;
       const fo = (s * NP + i) * PF, so = (s * NP + i) * PS;
       const J = d.joints, A = d.axes;
       for (let j = 0; j < JN; j++) J[j] = vF[fo + j];
@@ -203,7 +206,7 @@ export function createReplay({ T, setup, seconds = null }) {
       d.rootPx[0] = rx; d.rootPx[1] = ry;
       d.depthKey = f > 0 ? SZ * (ry / SY) : vS[so + 2];
       d.yawStep = vS[so + 3]; d.face = vS[so + 4]; d.flags = vS[so + 5];
-      list[k] = d;
+      list[n++] = d;
     }
     if (list.length !== n) list.length = n;
     const bo = s * BV, B = rp.ball;

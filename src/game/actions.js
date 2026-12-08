@@ -501,7 +501,7 @@ function slideContacts(ctx, state, i) {
   for (let j = 0; j < state.players.length; j++) {
     const q = state.players[j];
     if (q.team === p.team || q.sentOff || q.act === 'down' || q.act === 'slide') continue;
-    if (distToSeg(q.x, q.y, p.x, p.y, ex, ey) >= Tk.hitboxRadius_m + 0.36) continue;
+    if (distToSeg(q.x, q.y, p.x, p.y, ex, ey) >= Tk.hitboxRadius_m + (Tk.bodyHitExtra_m ?? 0.36)) continue;
     aux.slideBody |= bit;
     if (aux.slideBall & bit) return;               // won the ball first: fair
     const along = dx * cos(q.face) + dy * sin(q.face);
@@ -516,8 +516,11 @@ function slideContacts(ctx, state, i) {
     const pf = (Tk.foulBase + Tk.foulBodyFirst * (side ? Tk.foulSideMul : 1) + Tk.foulBehind * behind - tck) * ref;
     if (rand(state) < pf) {
       const sp = sqrt(p.vx * p.vx + p.vy * p.vy);
-      ctx.foulBy = i; ctx.foulOn = j; ctx.foulX = q.x; ctx.foulY = q.y;
-      ctx.foulSev = 0.1 + 0.5 * behind + sp / 30 + 0.6 * rand(state);   // yellow > 1.2 (mostly from behind), red > 1.8 or 2nd yellow
+      ctx.foulBy = i; ctx.foulOn = j; ctx.foulX = q.x; ctx.foulY = q.y; ctx.foulKind = 0;
+      ctx.foulPoss = b.owner === j || aux.passTo === j || dist(b.x, b.y, q.x, q.y) < 2 ? 1 : 0;
+      // U3 (D-U3-game-2): late = the ball was not there to win (gone / not on the slide's path)
+      const late = ballOk && (ballD < Tk.hitboxRadius_m + Tk.ballFirstSlack_m || slideReaches(ctx, p, b, dx, dy)) ? 0 : 1;
+      ctx.foulSev = Tk.sevBase + Tk.sevBehind * behind + Tk.sevLate * late + sp / Tk.sevSpeedDiv_mps + Tk.sevRand * rand(state);   // yellow > yellowSeverity, red > redSeverity or 2nd yellow
       knockDown(q, ctx.T.gameplay.player.fallAfterFoul_s);
       if (b.owner === j) b.owner = -1;
     } else if (b.owner === j) {
@@ -599,6 +602,7 @@ function aerialFoul(ctx, state, i) {
     if (q.sentOff || q.act !== 'header' || dx * dx + dy * dy > 1.44) continue;
     if (rand(state) < P) {
       ctx.foulBy = i; ctx.foulOn = j; ctx.foulX = q.x; ctx.foulY = q.y; ctx.foulSev = 0.2 * rand(state);
+      ctx.foulKind = 2; ctx.foulPoss = 0;
       knockDown(q, ctx.T.gameplay.player.fallAfterFoul_s);
     }
     return;
@@ -658,7 +662,10 @@ export function keeperSaves(ctx, state) {
       return;
     }
     // fingertips (S6b): a fast ball near the edge of reach can squeeze past (one roll per ball)
-    const edge = (off - K.edgeFrom * R) / (R * (1 - K.edgeFrom));
+    // U3-fix-game (D-U3-fix-game-3): a ball slower than edgeMinV_mps never squeezes past him (a
+    // 10 m/s roller straight at him used to 'fingertip' off his body ~16 % of the time and the
+    // rebound was scored); faster shots keep the B3 fingertip rule (the save-rate balance)
+    const edge = v >= (K.edgeMinV_mps ?? 6) ? (off - K.edgeFrom * R) / (R * (1 - K.edgeFrom)) : 0;
     // a shot he has watched for longer than edgeSeen_s is met with firmer hands (B3-fix-game):
     // the fingertip chance falls as edgeSeen_s / kickT, so 20 m+ shots slip past less often
     const seenF = shot && aux.kickT > K.edgeSeen_s ? K.edgeSeen_s / aux.kickT : 1;
@@ -833,7 +840,10 @@ export function possession(ctx, state) {
       } else {
         const rvx = b.vx - q.vx, rvy = b.vy - q.vy;
         const thr = lerp2(D.trapRelSpeedByAttr_mps, clamp((q.attr.passing - 1) / 9, 0, 1));
-        if (rvx * rvx + rvy * rvy <= thr * thr) gain(state, best);
+        if (rvx * rvx + rvy * rvy <= thr * thr) {
+          if (ctx.T.gameplay.tackle.contestRange_m > 0 && contestFoul(ctx, state, best)) return;
+          gain(state, best);
+        }
       }
     }
   }
@@ -851,31 +861,132 @@ function autoSteal(ctx, state) {
   const every = Math.round(Tk.autoStealInterval_s / ctx.dt);
   if (state.phase !== 'play' || b.owner < 0 || (b.flags & HELD) || state.tick % every !== 0) return;
   const o = state.players[b.owner];
+  // U3-fix-game (D-U3-fix-game-1): the steal is rolled first, and body contact counts
+  // (an opponent within tackle.bodyStealRange_m of the carrier, × bodyStealBehindMul from
+  // behind): running into the carrier mostly wins the ball; the foul roll comes after
+  // and needs a charge (challengeFoul)
+  const BR2 = (Tk.bodyStealRange_m ?? 0) * (Tk.bodyStealRange_m ?? 0), CR2 = Tk.challengeRange_m * Tk.challengeRange_m;
+  _sc[0] = o.face; sincosAt(_sc, 0);
+  const fx = _sc[1], fy = _sc[0];
+  let near = 0;                       // opponents within challengeRange_m (challengeFoul only runs then)
   for (let j = 0; j < state.players.length; j++) {
     const q = state.players[j];
     if (q.team === o.team || q.sentOff || isBusy(q)) continue;
+    const cx = q.x - o.x, cy = q.y - o.y, c2 = cx * cx + cy * cy;
+    if (c2 <= CR2) near++;
     const qx = b.x - q.x, qy = b.y - q.y;
-    if (sqrt(qx * qx + qy * qy) > Tk.autoStealRange_m) continue;
-    let pr = clamp(Tk.autoStealBase + Tk.autoStealPerPoint * (q.attr.tackling - o.attr.passing), Tk.autoStealClamp[0], Tk.autoStealClamp[1]);
-    if (q.ctrl < 0) pr *= levelOf(ctx, state, q.team).stealMul;
-    if (rand(state) < pr) {
-      const victim = b.owner;
-      // a challenge on a carrier inside the challenger's own box is clumsy now and then:
-      // keeper.rushFoulP for the keeper, tackle.boxStealFoulP for outfielders → penalty (B3/sim-alloc-balance)
-      if (objInPenaltyBox(o, defendedEnd(q.team, state.half)) &&
-          rand(state) < (isGK(j) ? G.keeper.rushFoulP : Tk.boxStealFoulP ?? 0)) {
-        ctx.foulBy = j; ctx.foulOn = victim; ctx.foulX = o.x; ctx.foulY = o.y;
-        ctx.foulSev = 0.1 + 0.6 * rand(state);
-        knockDown(o, G.player.fallAfterFoul_s);
-        b.owner = -1;
-        return;
-      }
-      gain(state, j);
-      aux.noOwnId = victim; aux.noOwnT = 0.3;
-      emit(ctx.events, state.tick, 'tackle', 'by', j, 'victim', victim, 'won', 1, 'slide', 0);
-      return;
+    let mul = 1;
+    if (qx * qx + qy * qy > Tk.autoStealRange_m * Tk.autoStealRange_m) {
+      if (c2 > BR2 || c2 < 1e-9) continue;
+      if ((cx * fx + cy * fy) / sqrt(c2) < -0.5) mul = Tk.bodyStealBehindMul ?? 1;
     }
+    let pr = clamp(Tk.autoStealBase + Tk.autoStealPerPoint * (q.attr.tackling - o.attr.passing), Tk.autoStealClamp[0], Tk.autoStealClamp[1]) * mul;
+    if (q.ctrl < 0) pr *= levelOf(ctx, state, q.team).stealMul;
+    if (rand(state) < pr) { stealWin(ctx, state, j); return; }
   }
+  if (near > 0 && CR2 > 0) challengeFoul(ctx, state, o);
+}
+
+/** autoSteal won by j (its own function: the rare branch does not deopt autoSteal). */
+function stealWin(ctx, state, j) {
+  const G = ctx.T.gameplay, Tk = G.tackle, b = state.ball, aux = state.aux, q = state.players[j];
+  const victim = b.owner, o = state.players[victim];
+  // a challenge on a carrier inside the challenger's own box is clumsy now and then:
+  // keeper.rushFoulP for the keeper, tackle.boxStealFoulP for outfielders → penalty (B3/sim-alloc-balance)
+  if (objInPenaltyBox(o, defendedEnd(q.team, state.half)) &&
+      rand(state) < (isGK(j) ? G.keeper.rushFoulP : Tk.boxStealFoulP ?? 0)) {
+    ctx.foulBy = j; ctx.foulOn = victim; ctx.foulX = o.x; ctx.foulY = o.y;
+    ctx.foulSev = 0.1 + 0.6 * rand(state); ctx.foulKind = 3; ctx.foulPoss = 1;
+    knockDown(o, G.player.fallAfterFoul_s);
+    b.owner = -1;
+    return;
+  }
+  gain(state, j);
+  aux.noOwnId = victim; aux.noOwnT = 0.3;
+  emit(ctx.events, state.tick, 'tackle', 'by', j, 'victim', victim, 'won', 1, 'slide', 0);
+}
+
+/**
+ * Contested reception (U3, D-U3-game-2): player g is about to take a loose ball while the
+ * intended receiver of the other team's pass (aux.passTo) is within tackle.contestRange_m
+ * of him. Coming through the receiver's back or side to get it (g behind the receiver
+ * relative to the receiver's view of the ball) is a foul with
+ *   p = (ctBase + ctBehind·behind + ctSide·side − foulPerTackling·tackling) × referee
+ * (× level chFoulMul for the CPU). True = foul called (the ball stays loose, the receiver goes down).
+ */
+function contestFoul(ctx, state, g) {
+  const G = ctx.T.gameplay, Tk = G.tackle, b = state.ball, r = state.aux.passTo;
+  if (r < 0 || isGK(g)) return false;
+  const q = state.players[g], v = state.players[r];
+  if (v.team === q.team || v.sentOff || isBusy(v)) return false;
+  const dx = q.x - v.x, dy = q.y - v.y, d2 = dx * dx + dy * dy;
+  if (d2 > Tk.contestRange_m * Tk.contestRange_m || d2 < 1e-9) return false;
+  // receiver's view of the ball: g on the far side of him from the ball = through his back
+  let bx = b.x - v.x, by = b.y - v.y;
+  const bl = sqrt(bx * bx + by * by);
+  if (bl < 1e-6) { _sc[0] = v.face; sincosAt(_sc, 0); bx = _sc[1]; by = _sc[0]; } else { bx /= bl; by /= bl; }
+  const d = sqrt(d2), c = (dx * bx + dy * by) / d;
+  const behind = c < -0.5 ? 1 : 0, side = c >= -0.5 && c <= 0.5 ? 1 : 0;
+  let pf = (Tk.ctBase + Tk.ctBehind * behind + Tk.ctSide * side - Tk.foulPerTackling * q.attr.tackling) * (Tk.refereeMul[state.aux.ref] ?? 1);
+  if (q.ctrl < 0) pf *= levelOf(ctx, state, q.team).chFoulMul ?? 1;
+  if (!(pf > 0) || rand(state) >= pf) return false;
+  const sp = sqrt(q.vx * q.vx + q.vy * q.vy);
+  ctx.foulBy = g; ctx.foulOn = r; ctx.foulX = v.x; ctx.foulY = v.y; ctx.foulKind = 1; ctx.foulPoss = 1;
+  ctx.foulSev = Tk.sevBase * 0.5 + Tk.sevBehind * behind + sp / Tk.sevSpeedDiv_mps + Tk.sevRand * rand(state);
+  knockDown(v, G.player.fallAfterFoul_s);
+  emit(ctx.events, state.tick, 'tackle', 'by', g, 'victim', r, 'won', 0, 'slide', 0);
+  return true;
+}
+
+/**
+ * Standing challenge fouls (U3, D-U3-game-2; U3-fix-game D-U3-fix-game-1): every autoSteal
+ * interval (after the steal roll), an opponent within tackle.challengeRange_m of the carrier o
+ * commits a foul (trip / push / clip) only when he CHARGES in: his closing speed
+ *   closing = (his velocity toward the carrier) − max(0, the carrier's velocity away from him)
+ * (the carrier running into a standing defender is not the defender's charge) must exceed
+ * tackle.chMinClosing_mps; then, with ch = (closing − chMinClosing) / (chChargeRef − chMinClosing) ∈ (0, 1],
+ *   p = ((chBase + chBehind·behind + chSide·side + chCharge)·ch − foulPerTackling·tackling) × referee
+ * The same rule for the human and the CPU (running alongside / behind the carrier is never a foul).
+ * CPU only: a beaten CPU defender beside / behind a carrier in his own half pulls him back
+ * (tactical foul) with level.tugP per roll (ai.json levels; cards.js may book it as 'tactical').
+ * behind = 1 when he is more than 120° off the carrier's facing, side = 1 for 60–120°.
+ * Severity sevBase·0.5 + sevBehind·behind + closing / sevSpeedDiv + sevRand·rand (tug: sevBase·0.5 + 0.5·sevRand·rand).
+ * One roll per opponent per interval; true = a foul was called (rules.js applies it).
+ */
+function challengeFoul(ctx, state, o) {
+  const G = ctx.T.gameplay, Tk = G.tackle, b = state.ball, i = b.owner;
+  const ref = Tk.refereeMul[state.aux.ref] ?? 1, R2 = Tk.challengeRange_m * Tk.challengeRange_m;
+  const c0 = Tk.chMinClosing_mps ?? 0;
+  _sc[0] = o.face; sincosAt(_sc, 0);
+  const fx = _sc[1], fy = _sc[0];
+  for (let j = (1 - o.team) * 11; j < (1 - o.team) * 11 + 11; j++) {
+    const q = state.players[j];
+    if (q.sentOff || isBusy(q) || isGK(j)) continue;
+    const dx = q.x - o.x, dy = q.y - o.y, d2 = dx * dx + dy * dy;
+    if (d2 > R2 || d2 < 1e-9) continue;
+    const d = sqrt(d2), c = (dx * fx + dy * fy) / d;
+    const behind = c < -0.5 ? 1 : 0, side = c >= -0.5 && c <= 0.5 ? 1 : 0;
+    const away = (o.vx * -dx + o.vy * -dy) / d;                           // carrier's speed away from q
+    const closing = (q.vx * -dx + q.vy * -dy) / d - (away > 0 ? away : 0);
+    let pf = 0, tug = 0;
+    if (closing > c0) {
+      const ch = closing >= Tk.chChargeRef_mps ? 1 : (closing - c0) / (Tk.chChargeRef_mps - c0);
+      pf = ((Tk.chBase + Tk.chBehind * behind + Tk.chSide * side + Tk.chCharge) * ch - Tk.foulPerTackling * q.attr.tackling) * ref;
+      if (q.ctrl < 0) pf *= levelOf(ctx, state, q.team).chFoulMul ?? 1;
+    } else if (q.ctrl < 0 && (behind || side)) {
+      const end = defendedEnd(q.team, state.half);
+      if (end === 1 ? o.y > LENGTH * 0.5 : o.y < LENGTH * 0.5) { pf = levelOf(ctx, state, q.team).tugP ?? 0; tug = 1; }
+    }
+    if (!(pf > 0) || rand(state) >= pf) continue;
+    ctx.foulBy = j; ctx.foulOn = i; ctx.foulX = o.x; ctx.foulY = o.y; ctx.foulKind = 1; ctx.foulPoss = 1;
+    ctx.foulSev = tug ? Tk.sevBase * 0.5 + 0.5 * Tk.sevRand * rand(state)
+      : Tk.sevBase * 0.5 + Tk.sevBehind * behind + closing / Tk.sevSpeedDiv_mps + Tk.sevRand * rand(state);
+    knockDown(o, G.player.fallAfterFoul_s);
+    b.owner = -1;
+    emit(ctx.events, state.tick, 'tackle', 'by', j, 'victim', i, 'won', 0, 'slide', 0);
+    return true;
+  }
+  return false;
 }
 
 /** Player j gains possession (dribble). */

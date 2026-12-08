@@ -42,6 +42,13 @@
 //                            the guest's prediction can move the host's player too.
 //  211 i16×2 vx, vy of the guest-controlled player (ctrlOf[guestSlot])
 //
+// Referee (U3, D-U3-game-0/5): 56 bits in previously spare bits, so the packet stays 215 B.
+// Bit stream k = 0..55 (44 + 12 bits): k < 44 → bit 6 + (k & 1) of the anim byte of player k >> 1;
+// k ≥ 44 → bit 6 + ((k − 44) & 1) of the flags byte of player 7 + ((k − 44) >> 1).
+// Fields in order: x u16, y u16 (Q.POS grid), face u8, act 3 bits (REF_ACTS index),
+// actT u8 (ticks, saturating at 255), target 5 bits (player index, 31 = none). vx/vy are
+// not carried (the guest interpolates positions).
+//
 // INPUT layout: u8 0x02, u32 newestTick G, u16 sendMs, u8 ackSnap (newest snapshot
 // tick & 255), u8 N = 8, then N × [u8 ang, u8 mag<<4 | buttons] for ticks G−N+1..G
 // (state.encodeInput form; 8× redundancy).
@@ -50,8 +57,8 @@
 // grid above; encode → decode then reproduces those fields exactly (tests).
 
 import {
-  PHASES, ACTS, ROLES, RESTART_KINDS, AT_NEVER, NUM_PLAYERS, AUX_KEYS, BALL_FLAGS,
-  quantize, quantizeAngle, makeCtl, makeAux,
+  PHASES, ACTS, ROLES, RESTART_KINDS, AT_NEVER, NUM_PLAYERS, AUX_KEYS, BALL_FLAGS, REF_ACTS,
+  quantize, quantizeAngle, makeCtl, makeAux, makeReferee,
 } from '../game/state.js';
 import { TAU } from '../engine/math/dmath.js';
 
@@ -104,7 +111,55 @@ export function snapshotQuantize(state) {
     p.vx = dVel(qVel(p.vx)); p.vy = dVel(qVel(p.vy));
     if (p.actT < ACT_T_MAX / TICK_HZ) p.actT = qTicks(p.actT, ACT_T_MAX) / TICK_HZ;
   }
+  const rf = state.referee;
+  if (rf) {
+    rf.x = dPos(qPos(rf.x)); rf.y = dPos(qPos(rf.y)); rf.face = dAng(qAng(rf.face));
+    if (rf.actT < ACT_T_MAX / TICK_HZ) rf.actT = qTicks(rf.actT, ACT_T_MAX) / TICK_HZ;
+    if (rf.target < 0 || rf.target > 30) rf.target = -1;
+  }
   return state;
+}
+
+// Referee bit stream in the spare snapshot bits (see the layout above).
+const REF_BITS = 56;
+function refBitAddr(k) {      // → byte offset * 8 + bit
+  if (k < 44) return (P_OFF + (k >> 1) * P_SIZE + 5) * 8 + 6 + (k & 1);
+  const j = k - 44;
+  return (P_OFF + (7 + (j >> 1)) * P_SIZE + 7) * 8 + 6 + (j & 1);
+}
+const REF_ADDR = new Int32Array(REF_BITS);
+for (let k = 0; k < REF_BITS; k++) REF_ADDR[k] = refBitAddr(k);
+const _rk = [0];
+function putBits(out, val, n) {
+  for (let i = 0; i < n; i++) {
+    const a = REF_ADDR[_rk[0]++], o = a >> 3, bit = 1 << (a & 7);
+    if ((val >>> i) & 1) out[o] |= bit; else out[o] &= ~bit;
+  }
+}
+function getBits(bytes, n) {
+  let v = 0;
+  for (let i = 0; i < n; i++) { const a = REF_ADDR[_rk[0]++]; if (bytes[a >> 3] & (1 << (a & 7))) v |= 1 << i; }
+  return v >>> 0;
+}
+function writeReferee(out, rf) {
+  _rk[0] = 0;
+  if (!rf) { putBits(out, 0, 16); putBits(out, 0, 16); putBits(out, 0, 8); putBits(out, 0, 3); putBits(out, 0, 8); putBits(out, 31, 5); return; }
+  putBits(out, qPos(rf.x), 16); putBits(out, qPos(rf.y), 16); putBits(out, qAng(rf.face), 8);
+  const a = REF_ACTS.indexOf(rf.act);
+  putBits(out, a < 0 ? 0 : a, 3); putBits(out, qTicks(rf.actT, ACT_T_MAX), 8);
+  putBits(out, rf.target >= 0 && rf.target <= 30 ? rf.target : 31, 5);
+}
+function readReferee(bytes, state) {
+  if (!state.referee) state.referee = makeReferee();
+  const rf = state.referee;
+  _rk[0] = 0;
+  rf.x = dPos(getBits(bytes, 16)); rf.y = dPos(getBits(bytes, 16)); rf.face = dAng(getBits(bytes, 8));
+  const act = REF_ACTS[getBits(bytes, 3)] ?? 'idle';
+  const at = getBits(bytes, 8);
+  if (rf.act !== act) rf.act = act;
+  if (!(at === ACT_T_MAX && rf.actT >= ACT_T_MAX / TICK_HZ)) rf.actT = at / TICK_HZ;
+  const tg = getBits(bytes, 5);
+  rf.target = tg === 31 ? -1 : tg;
 }
 
 // ---------------------------------------------------------------------------
@@ -163,6 +218,7 @@ export function encodeSnapshot(state, meta, guestSlot = 1, out = new Uint8Array(
   const gp = g >= 0 ? state.players[g] : null;
   v.setInt16(GV_OFF, gp ? qVel(gp.vx) : 0, true);
   v.setInt16(GV_OFF + 2, gp ? qVel(gp.vy) : 0, true);
+  writeReferee(out, state.referee);
   return out;
 }
 
@@ -224,6 +280,7 @@ export function decodeSnapshot(bytes, state, guestSlot = 1, meta = createSnapMet
   if (hi) { hi.ang = hbits & 255; hi.mag = (hbits >> 8) & 15; hi.fire = (hbits & 4096) !== 0; hi.fire2 = (hbits & 8192) !== 0; }
   const g = state.ctrlOf[guestSlot];
   if (g >= 0) { state.players[g].vx = dVel(v.getInt16(GV_OFF, true)); state.players[g].vy = dVel(v.getInt16(GV_OFF + 2, true)); }
+  readReferee(bytes, state);
   return meta;
 }
 
@@ -286,7 +343,7 @@ export function decodePingPong(bytes, out = { type: 0, t0: 0, tRemote: 0 }) {
 // FULL keyframe — every MatchState field, exact (f64 for continuous values).
 // Carries form/ctl/aux (D-S6-2). Sent on the reliable channel.
 // ---------------------------------------------------------------------------
-const FULL_VERSION = 2;   // 2 (U2): + f64 aux.pitch after the AUX_KEYS block
+const FULL_VERSION = 3;   // 2 (U2): + f64 aux.pitch after the AUX_KEYS block; 3 (U3): + the referee after it
 
 function writer(cap) {
   const w = { buf: new Uint8Array(cap), v: null, o: 0 };
@@ -357,6 +414,9 @@ function writeFull(w, s) {
   W.u8(w, AUX_KEYS.length);
   for (let k = 0; k < AUX_KEYS.length; k++) W.f64(w, aux[AUX_KEYS[k]]);
   W.f64(w, aux.pitch ?? 0);          // U2 (D-U2-game-3): pitch scale of the match; ≤ 0 = unknown (the sim keeps the active pitch)
+  const rf = s.referee ?? makeReferee();   // U3 (D-U3-game-0)
+  W.f64(w, rf.x); W.f64(w, rf.y); W.f64(w, rf.vx); W.f64(w, rf.vy); W.f64(w, rf.face);
+  W.u8(w, enumW(REF_ACTS, rf.act)); W.f64(w, rf.actT); W.i8(w, rf.target); W.u8(w, rf.next | 0);
 }
 
 /**
@@ -411,6 +471,10 @@ export function decodeFull(bytes, state) {
   const na = R.u8(r);
   for (let k = 0; k < na; k++) { const x = R.f64(r); if (k < AUX_KEYS.length) state.aux[AUX_KEYS[k]] = x; }
   state.aux.pitch = R.f64(r);   // exact; sim.step applies a value > 0 (pitch.setPitchScale) on the next tick
+  if (!state.referee) state.referee = makeReferee();
+  const rf = state.referee;
+  rf.x = R.f64(r); rf.y = R.f64(r); rf.vx = R.f64(r); rf.vy = R.f64(r); rf.face = R.f64(r);
+  rf.act = REF_ACTS[R.u8(r)] ?? 'idle'; rf.actT = R.f64(r); rf.target = R.i8(r); rf.next = R.u8(r);
   return state;
 }
 

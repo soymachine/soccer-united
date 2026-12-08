@@ -53,6 +53,7 @@
 
 import { createCharacterView } from './characters.js';
 import { createBallView } from './ball.js';
+import { createRefereeView } from './referee.js';
 import { createAnimator, pickCelebration } from '../../engine/anim/animator.js';
 import { hexToRgb, deltaE } from '../../engine/math/oklab.js';
 import { SX, SY } from '../pitch.js';
@@ -184,6 +185,9 @@ export function createMatchView({ T, palette, lib, setup, cv = null }) {
   }
 
   const ballView = createBallView(T);
+  // U3 (D-U3-front-3): the referee figure (state.referee), kit clear of both teams
+  const ref = createRefereeView({ T, cv, lib, teams, kits });
+  const sentOffDrawX = MV.sentOffDrawMinX_m ?? -2;   // a sent-off player is drawn while he walks off
   // reused animator inputs
   const BALL = { x: 0, y: 0, z: 0 };
   const LOOK = [0, 0, 0.5];
@@ -203,8 +207,19 @@ export function createMatchView({ T, palette, lib, setup, cv = null }) {
    * An act edge for player i (act changed, or restarted): start / release / stop clips.
    * `from` is the previous act seen by the view (may skip short acts at low fps).
    */
-  function onAct(i, p, from, ball) {
+  function onAct(i, p, from, ball, pb) {
     const an = animators[i], r = P[i], cur = an.action;
+    // U3-fix-front (D-U3-front-5): a windup released on a tick whose kick was answered at
+    // once (the pass saved / deflected back to the kicker, or out of play for a restart)
+    // never shows act 'kick' to the view: windup → dribble / idle / run. If he had the ball
+    // on the previous tick and was its last toucher, the kick happened: release the held
+    // shot clip (or start it at contact) instead of stopping it with no kick drawn.
+    if (from === 'windup' && p.act !== 'kick' && p.act !== 'windup' && p.act !== 'down' && p.act !== 'slide'
+      && pb && pb.owner === i && ball.lastTouch === i) {
+      if (cur === 'shot') an.release(0); else play(an, 'shot', { contactIn_s: 0 });
+      r.wasDive = false; r.wasSlide = false;
+      return;
+    }
     switch (p.act) {
       case 'windup':
         play(an, 'shot', {});                         // held at the windup key while act === 'windup'
@@ -301,7 +316,8 @@ export function createMatchView({ T, palette, lib, setup, cv = null }) {
     const a = alpha < 0 ? 0 : alpha > 1 ? 1 : alpha;
     const b = state.ball, pb = prev ? prev.ball : b;
     // ball: rolling view + interpolated centre for IK / look-at
-    const vb = ballView.update(b, 0, a, pb);
+    // U3 (D-U3-front-1): roll by the elapsed sim time (was dt 0: the pattern never moved)
+    const vb = ballView.updateAt(b, (state.tick + a) * simDt, a, pb);
     BALL.x = vb.x; BALL.y = vb.y; BALL.z = vb.z;
     LOOK[0] = vb.x; LOOK[1] = vb.y; LOOK[2] = vb.z + 0.11;
     const now = (state.tick + a) * simDt;
@@ -315,7 +331,8 @@ export function createMatchView({ T, palette, lib, setup, cv = null }) {
 
     for (let i = 0; i < N; i++) {
       const p = state.players[i], o = prev ? prev.players[i] : p, r = P[i], an = animators[i], d = draws[i];
-      if (p.sentOff) { r.init = false; continue; }
+      // U3: a sent-off player is drawn on his walk-off (sim: run toward x ≈ −3), then dropped
+      if (p.sentOff && p.x < sentOffDrawX) { r.init = false; continue; }
       if (r.num !== p.num) applyLook(i, p.num);
       // 1. position (no lerp across a teleport)
       const dx = p.x - o.x, dy = p.y - o.y, jump = dx * dx + dy * dy > teleport * teleport;
@@ -344,7 +361,7 @@ export function createMatchView({ T, palette, lib, setup, cv = null }) {
       // 3. act edges
       // (the edge happened on this tick: a clip started now must not advance this frame,
       // so a contact key started with contactIn 0 is drawn exactly on the kick tick)
-      if (p.act !== r.lastAct || p.actT + 1e-9 < r.lastActT) { onAct(i, p, r.lastAct, b); dt = 0; }
+      if (p.act !== r.lastAct || p.actT + 1e-9 < r.lastActT) { onAct(i, p, r.lastAct, b, pb); dt = 0; }
       r.lastAct = p.act; r.lastActT = p.actT; r.lastTick = state.tick;
       // keeper walking with the ball in his hands: locomotion (the ball stays at the chest)
       const cur = an.action;
@@ -363,6 +380,9 @@ export function createMatchView({ T, palette, lib, setup, cv = null }) {
       list[n++] = d;
       if (b.owner === i && (p.act === 'hold' || p.act === 'catch' || p.act === 'throwin')) heldBy = i;
     }
+    // U3: the referee (after the players: HUD markers index draws by player)
+    const rd = ref.update(state, prev, a, now, BALL);
+    if (rd) list[n++] = rd;
     if (list.length !== n) list.length = n;
     // held ball: between the drawn hands (throw-in, keeper catch/hold)
     if (heldBy >= 0 && animators[heldBy].heldBall(HELD)) {
@@ -374,8 +394,8 @@ export function createMatchView({ T, palette, lib, setup, cv = null }) {
   }
 
   /** Drop all animation state (e.g. after a replay seek). */
-  function reset() { for (let i = 0; i < N; i++) { P[i].init = false; P[i].num = -1; } ballView.reset(); }
+  function reset() { for (let i = 0; i < N; i++) { P[i].init = false; P[i].num = -1; } ballView.reset(); ref.reset(); }
   for (let i = 0; i < N; i++) P[i].num = -1;
 
-  return { update, reset, draws, animators, kits, kitDeltaE: kr.deltaE, cv, ballView, stats, players: P };
+  return { update, reset, draws, animators, kits, kitDeltaE: kr.deltaE, cv, ballView, stats, players: P, referee: ref };
 }
