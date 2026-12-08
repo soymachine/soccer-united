@@ -50,7 +50,7 @@ export function keeperThink(ctx, state, i) {
   const K = ctx.T.gameplay.keeper, KA = ctx.AI.keeper, p = state.players[i], b = state.ball, aux = state.aux, dt = ctx.dt;
   const team = p.team, end = defendedEnd(team, state.half), gy = goalLineY(end), into = intoPitch(end);
   ctx.ivx[i] = 0; ctx.ivy[i] = 0;
-  if (p.act === 'dive' || p.act === 'down' || p.act === 'kick' || p.act === 'catch') return;
+  if (p.act === 'dive' || p.act === 'down' || p.act === 'getup' || p.act === 'kick' || p.act === 'catch') return;
 
   // ---- holding the ball: distribute ----
   if (b.owner === i && (b.flags & BALL_FLAGS.HELD)) {

@@ -20,7 +20,7 @@ function newMatch(o = {}) {
 // ---------------------------------------------------------------------------
 // Determinism
 // ---------------------------------------------------------------------------
-const GOLDEN_HASH_600 = 2857042334; // recorded with tools: node --test tests/sim.test.mjs (re-record on any intended sim change; unchanged by U3-fix-game (the two-human tape has no foul / keeper-collect case in 600 ticks); U3-game (referee, switching, fouls/cards, slide, keeper), was 2141581805; U1-fix-game (D-U1-fix-1..5: switch after the gesture window, receive assist, tap targets, strong pass, CPU pass table, keeper), was 2290026884; U1-controls (D-U1-5..8: aux atRef/atG, faster ball, tap/hold controls, keeper) + the concurrent U1 AI changes in the tree at that time, was 2096920659; U1-scale pitch ×4/3 + ai.json, was 3690202342; B3-fix-game, was 1174017488)
+const GOLDEN_HASH_600 = 2325028519; // recorded with tools: node --test tests/sim.test.mjs (re-record on any intended sim change; U4-fix-game tapNoBall_ticks 11 + tapAlways switch (D-U4-fix-game-1/2), was 2734169025; U4-game ctl.nbT hashed + tap/hold no-ball FIRE (D-U4-game-0), was 2857042334; unchanged by U3-fix-game (the two-human tape has no foul / keeper-collect case in 600 ticks); U3-game (referee, switching, fouls/cards, slide, keeper), was 2141581805; U1-fix-game (D-U1-fix-1..5: switch after the gesture window, receive assist, tap targets, strong pass, CPU pass table, keeper), was 2290026884; U1-controls (D-U1-5..8: aux atRef/atG, faster ball, tap/hold controls, keeper) + the concurrent U1 AI changes in the tree at that time, was 2096920659; U1-scale pitch ×4/3 + ai.json, was 3690202342; B3-fix-game, was 1174017488)
 
 function runTape(n, st = newMatch({ seed: 42, humans: [{ team: 0 }, { team: 1 }] }), sim = createSim(T), from = 0) {
   const a = createInput(), b = createInput(), inputs = [a, b];
@@ -153,7 +153,8 @@ test('slide into an opponent from behind: foul → free kick, in the own box →
       const i = st.ctrlOf[0], v = 20;
       put(st.players[v], CX, vy, Math.PI / 2); give(st, v);
       put(st.players[i], CX, vy - 2.2, Math.PI / 2);
-      const ev = run(st, sim, 90, (t, o) => inputFromVector(0, 1, t === 1, false, o));
+      // U4 (D-U4-game-0): with no ball a tap switches, a HELD press slides → hold 12 ticks (> tapNoBall_ticks 11)
+      const ev = run(st, sim, 90, (t, o) => inputFromVector(0, 1, t >= 1 && t <= 12, false, o));
       if (ev.some((e) => e.kind === 'foul')) {
         const f = ev.find((e) => e.kind === 'foul');
         assert.equal(f.by, i);
@@ -165,7 +166,7 @@ test('slide into an opponent from behind: foul → free kick, in the own box →
   const fk = tryFoul(CY + 5);
   assert.ok(fk, 'a foul within 40 seeds');
   assert.equal(fk.f.penalty, 0);
-  assert.ok(fk.st.phase === 'freekick' || fk.st.phase === 'play', fk.st.phase);
+  assert.ok(['foul', 'reset', 'freekick', 'play'].includes(fk.st.phase), fk.st.phase);   // U4: staged foul sequence first
   const pk = tryFoul(LENGTH - 10);
   assert.ok(pk, 'a foul in the box within 40 seeds');
   assert.equal(pk.f.penalty, 1);

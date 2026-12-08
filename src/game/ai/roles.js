@@ -39,7 +39,7 @@ export function assignRoles(ctx, state, poss) {
   for (let t = 0; t < 2; t++) {
     const hs = humanSlotOf(state, t);
     const hp = hs >= 0 ? state.players[state.ctrlOf[hs]] : null;
-    const humanChasing = hp && !hp.sentOff && hp.act !== 'down' && hp.act !== 'slide' && !isGK(hp.id);
+    const humanChasing = hp && !hp.sentOff && hp.act !== 'down' && hp.act !== 'getup' && hp.act !== 'slide' && !isGK(hp.id);
     const rcvMine = rcv >= 0 && state.players[rcv].team === t;
     if (rcvMine && state.players[rcv].ctrl < 0 && b.owner < 0) role[rcv] = ROLE.RECEIVE;
     if (poss === t) continue;
@@ -47,7 +47,7 @@ export function assignRoles(ctx, state, poss) {
     let c1 = -1, c2 = -1, t1 = 1e9, t2 = 1e9;
     for (let j = t * 11 + 1; j < t * 11 + 11; j++) {
       const q = state.players[j];
-      if (q.ctrl >= 0 || q.sentOff || q.act === 'down') continue;
+      if (q.ctrl >= 0 || q.sentOff || q.act === 'down' || q.act === 'getup') continue;
       const tt = ctx.ttb[j];
       if (tt < t1) { c2 = c1; t2 = t1; c1 = j; t1 = tt; } else if (tt < t2) { c2 = j; t2 = tt; }
     }

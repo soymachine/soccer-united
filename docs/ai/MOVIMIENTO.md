@@ -473,29 +473,44 @@ puerta; 66 % de paradas en partidos IA contra IA.
 
 ### Con la bola
 
-- **Toque corto de FIRE** (≤ 9 ticks, 0.15 s): pase raso al compañero más
-  cercano en ±45° del stick.
+- **Toque corto de FIRE** (≤ `controls.tapMax_ticks` **9 ticks**, 0.15 s):
+  pase raso al compañero más cercano en ±45° del stick.
 - **Mantener FIRE:** chut o pase fuerte en la dirección del stick. La
   potencia crece hasta 0.6 s. Mientras se arma, el jugador corre a 0.5.
 - **B:** globo.
 - Tras patear, mover el stick al revés eleva la bola, y a 90° le da rosca
   (`gameplay.aftertouch`).
 
-### Sin la bola: FIRE se evalúa en este orden (`controlHumans`, `fireNoBall`)
+### Sin la bola: toque = cambio, mantener = entrada (U4, `controlHumans`)
 
-1. Bola en el aire entre 0.4 y 2.4 m, a ≤ 2.5 m: cabezazo o volea.
-2. La bola no es tuya, va por el suelo y está a ≤
-   `gameplay.controls.slideTriggerDist_m` **5 m**: entrada en plancha.
-3. Si un compañero está más cerca de la bola, el control **pasa al compañero
-   más cercano a la bola**. Mientras tú estés a ≤ `ai.switching.lungeMax_m`
-   7 m, tiene que estar al menos `fireMargin_m` **1.5 m** más cerca; más
-   lejos, basta con que esté más cerca. Pulsar otra vez en menos de
-   `cooldown_s` **0.3 s** tras un cambio no vuelve a cambiar.
-4. Si ya eres el más cercano y la bola rival o suelta está a ≤ 7 m, te
-   lanzas en plancha. Si no, no pasa nada.
+Petición del dueño (U4): "un click corto de espacio = cambio de jugador, un
+click mantenido = entrada". FIRE sin la bola se decide así, una sola acción
+por pulsación (`ctl.nbT`):
 
-**B sin la bola:** cambia al compañero más cercano a la bola. No funciona si
-el último cambio fue hace menos de 0.15 s.
+1. **Al pulsar**, si la bola está en el aire entre 0.4 y 2.4 m y a ≤ 2.5 m:
+   cabezazo o volea en ese mismo tick.
+2. **Toque** (se suelta en ≤ `controls.tapNoBall_ticks` **11 ticks**, 0.18 s):
+   el control pasa al **compañero más cercano a la bola que no sea el tuyo**
+   (`tapSwitch`). Si tú ya eres el más cercano, pasa al segundo más cercano:
+   cada toque cambia (`ai.switching.tapAlways` = **true**). Otro toque antes de
+   `cooldown_s` **0.3 s** desde el último cambio no hace nada. Nunca cuenta un
+   jugador expulsado ni uno que está en el suelo.
+3. **Mantener** (sigue pulsado en el tick 12): **entrada en plancha al
+   instante**, sin esperar a soltar (`holdTackle`). Dirección: la del stick; con
+   el stick suelto, hacia la bola si está a ≤ `lungeMax_m` 7 m y no es de tu
+   equipo; si no, hacia donde mira.
+4. Una pulsación que empieza mientras tu jugador termina su propio pase o chut
+   (`kick`) cuenta desde el final del gesto: mantener justo después de pasar
+   también hace la entrada.
+5. Durante `foul`, `sendoff` y `reset` (sección 9) se ignora todo lo que
+   pulse el humano.
+
+¿Por qué 11 ticks y no 9? Con teclado real los toques duran 40–140 ms (3–9
+ticks) y un click deliberado de 150–160 ms caía justo en el límite de 9
+(D-U4-fix-game-2). Con la bola el límite sigue en 9.
+
+**B sin la bola:** cambia al compañero más cercano a la bola (sin contar el
+tuyo). No funciona si el último cambio fue hace menos de 0.15 s.
 
 ### Cambios automáticos (`autoSwitch`), y solo estos
 
@@ -505,28 +520,49 @@ el último cambio fue hace menos de 0.15 s.
 - Tu portero ha soltado la bola: el control pasa al compañero más cercano.
 - Tu jugador es expulsado: el control pasa al compañero más cercano.
 
-Mientras el rival tiene la bola, nunca cambia solo.
+Mientras el rival tiene la bola, nunca cambia solo. Si tocas varias veces
+seguidas, el control alterna entre los dos mejor colocados: es tu elección en
+cada toque, no un cambio automático.
 
 La regla antigua (U1: seguir al que antes llega, con histéresis
 `hysteresis_s` 0.25 y `toReceiverAfterPass`) sigue en el código detrás de
-`ai.switching.auto` = **false**.
+`ai.switching.auto` = **false**. Con `tapAlways` = false vuelve la regla de U4
+(solo cambia si el otro está `fireMargin_m` 1.5 m más cerca).
 
 **Medir:**
 
 ```
-node tools/qa/u3-player-critic-sim.mjs --matches 10 --near
+node tools/qa/u4-player-critic.mjs --part keys
 ```
 
-Clasifica cada cambio de control. Hoy: 0 cambios "OTHER" (automáticos
-defendiendo) y 0 idas y vueltas A→B→A en 20 partidos.
+Juega con el teclado real (espacio pulsado 40–400 ms) y anota, para cada
+pulsación, los ticks pulsados y si hubo cambio o entrada. Hoy (U4-verify):
+toques de 40–140 ms 5/5 cambian y 0 entradas; 160 y 180 ms (10–11 ticks)
+cambian; 220–400 ms 3/3 entradas en el tick 11 pulsado. La ronda U4-fix-game
+midió 28/29 toques con cambio y 7/7 entradas.
 
 ---
 
 ## 8. Balón parado (`ai/setpiece.js:deadPhase`, `takeRestart`)
 
-- **Lanzador:** espera `aux.takeT`. Tras una falta, espera además el silbato
-  y la tarjeta (`rules.js:applyFoul`). El humano lanza solo a los
-  `controls.autoTakeAfter_s` 4 s.
+- **Lanzador:** espera `aux.takeT`: 0.9–1.5 s (penalti 1.2–1.8 s), sorteado
+  con la PRNG del partido. El humano lanza cuando quiere; si no, se lanza solo
+  a los `controls.autoTakeAfter_s` **4 s**.
+- **Tras una falta (U4)** no hay teletransporte: la falta pasa antes por
+  `foul` → (`sendoff`) → `reset` (sección 9). En `reset` cada jugador camina a
+  su sitio (`ai/foulseq.js:resetTarget`):
+  - el lanzador, 0.6 m detrás de la bola;
+  - la barrera, en la línea bola–portería a `match.wallDistance_m` 9.15 m;
+  - los rivales que estén más cerca de 9.15 m, hacia fuera;
+  - en un penalti, los que estén en el área van al borde, fuera del arco, y
+    el portero a su línea;
+  - el resto sigue la forma del equipo para esa jugada, al trote.
+  Velocidad máxima `foulSeq.resetSpeed_mps` **5 m/s**, o
+  `resetFarSpeed_mps` 6.5 si está a más de `resetFar_m` 15 m. La bola vuelve
+  rodando al punto a `ballReturn_mps` 15. `reset` termina cuando los que
+  tienen sitio fijo están a ≤ `settleTol_m` 0.35 m y la bola en su punto
+  (máximo `resetMax_s` 8 s). Entonces `award(..., walked)` abre la falta o el
+  penalti con todos ya colocados, y se aplica el `takeT` de arriba.
 - **Saque de banda:**
   - Los dos compañeros más cercanos se ofrecen a `throwOfferIn_m` 9 m hacia
     dentro y ±`throwOfferAlong_m` 7 m a lo largo de la banda.
@@ -544,46 +580,85 @@ defendiendo) y 0 idas y vueltas A→B→A en 20 partidos.
   - Atacantes: si la falta está a < `freeKickBox_m` 40 m de la portería, los
     delanteros y medios entran al área.
   - Todos los rivales se quedan a `match.wallDistance_m` 9.15 m.
-- **Penalti:** a una esquina, con la mitad del error de puntería.
+- **Penalti:** lo tira el mejor tirador a ≤ 30 m (para no esperar a uno que
+  camina 70 m); a una esquina, con la mitad del error de puntería.
+- **Medido (fun 100 partidos, LARGE, normal):** tiempo muerto mediano de los
+  saques normales 1.07 s (máximo 1.77 s), 0 atascos.
 
 ---
 
-## 9. Árbitro, faltas y tarjetas (`ai/referee.js`, `rules.js`)
+## 9. Árbitro, faltas y tarjetas (`ai/referee.js`, `rules.js`, `ai/foulseq.js`)
 
 - **Qué es:** no es un cuerpo físico. La bola y los jugadores lo atraviesan.
   Tampoco usa la PRNG, así que no cambia el partido. Su estado (posición,
   acción, objetivo) forma parte de la simulación: entra en el hash, va en el
-  snapshot de red (215 B, sin crecer) y en el keyframe FULL v3.
-- **Colocación** (`target`). Sistema diagonal: un punto de la diagonal
-  (0.2·ancho, 0) → (0.8·ancho, largo) a la altura de la bola, con estas
-  correcciones:
+  snapshot de red (215 B, sin crecer) y en el keyframe FULL v4.
+- **Colocación en juego** (`target`). Sistema diagonal: un punto de la
+  diagonal (0.2·ancho, 0) → (0.8·ancho, largo) a la altura de la bola, con
+  estas correcciones:
   - tirado hacia el centro: `centrePull` 0.2, máximo `centrePullMax_m` 10;
   - como mucho a `diagMaxOff_m` 16 m de lado de la bola;
   - al menos a `keepAway_m` 9 m de ella (11 m con la bola parada);
   - se aparta `pathClear_m` 3.5 m de la trayectoria prevista de la bola.
 - **Velocidad:** trota a `jog_mps` 4.2 y esprinta a `sprint_mps` 7.2 si su
   punto está a más de `sprintBeyond_m` 14 m. Aceleración `accel_mps2` 7.
-- **Secuencia de una falta:**
-  1. Silbato: se para y mira al infractor durante `whistleHold_s` 0.6 s.
-  2. Tarjeta levantada, si la hay, durante `cardShow_s` 1.6 s.
-  3. Señala la dirección del equipo que saca hasta que se lanza la falta.
-- **Medido (6 partidos IA, campo LARGE):** distancia a la bola mediana 18 m
-  (p10 8 m, p90 30 m); dentro de 2 m de la bola un 0.4 % del tiempo; a
-  14.6 m mediana del lugar de la falta. Ver los puntos débiles.
-- **Faltas y tarjetas:** apartado 5.
-- **Medir:** `fun.mjs` (faltas, amarillas, rojas por partido);
-  `u3-player-critic-sim.mjs` (faltas por tipo y por humano o CPU, motivo de
-  cada tarjeta).
+- **Secuencia de una falta (U4, D-U4-game-1).** El reloj está parado en las
+  tres fases. Las claves están en `gameplay.foulSeq` y `gameplay.referee`.
+  1. **`foul`** (mínimo `freezeMin_s` **2 s**, máximo `foulMax_s` 12):
+     - Silbato: el árbitro se para y mira al infractor `whistleHold_s` 0.6 s.
+     - Los otros 20 frenan, se quedan quietos y giran para mirar
+       (`watchTurn_degps` 240).
+     - El que entró en plancha termina su plancha (velocidad × `slideStopMul`
+       0.3 al pitar, para no pasar por encima de la víctima) y se levanta.
+     - La víctima cae alejándose del infractor (`victimPush_m` 0.8 m), queda
+       tendida `victimDown_s` **1.5 s** (acto `down`) y se levanta en
+       `getup_s` **0.6 s** (acto `getup`).
+     - La bola muerta frena a `ballDecel_mps2` 14 (velocidad máxima
+       `deadBallMax_mps` 8 al pitar): se para a ~2 m.
+     - **Con tarjeta:** el árbitro esprinta a `approach_mps` 7.5 hasta
+       ~`cardDist_m` 2.2–2.5 m del infractor, por el lado contrario a la
+       víctima, le mira y levanta la tarjeta solo si está a ≤
+       `cardRaiseMax_m` 3 m y el infractor ya está de pie. La tarjeta se ve
+       `cardShow_s` **1.8 s** (el evento `card` y el cartel del HUD salen en
+       ese momento).
+     - **Sin tarjeta:** señala la dirección de la falta.
+     - La fase acaba cuando han pasado 2 s, los dos están de pie y la
+       tarjeta, si la hay, se ha mostrado.
+  2. **`sendoff`** (solo con roja): el expulsado **corre** a
+     `sendOffRun_mps` **8 m/s** por la salida más corta (`sim.exitOf`): la
+     banda en línea recta, o la línea de fondo al lado de la portería (a ≥
+     `GOAL.halfWidth` + 6 m del centro). Todos los demás quietos. El
+     `target` del árbitro es el expulsado y la cámara le sigue. Se sigue
+     cuando está `sendOffClear_m` 1 m fuera del campo. Su equipo juega con 10
+     (`applySendOffShape`).
+  3. **`reset`**: todos vuelven caminando a sus sitios (sección 8).
+- **Tiempos medidos (U4-verify):**
+  - fun 100 partidos LARGE: del silbato al saque, mediana sin tarjeta
+    **5.2 s** (máx 7.0), amarilla **8.6 s** (máx 10.6), roja **12.4 s**
+    (máx 13.9; 4 rojas); 24.7 s por partido.
+  - 13 faltas reales (semillas 3–11, `u4-player-critic --part fouls`): los
+    demás ≤ 0.05 m/s tras 0.5 s; víctima en el suelo y levantándose 13/13;
+    paso máximo por tick 0.18 m (sin teletransportes); árbitro a 2.38–2.5 m
+    al levantar la tarjeta, 108 ticks (1.8 s).
+  - Rojas forzadas: carrera 8 m/s, fuera del campo a 7.8–9.4 s, saque a
+    9.9–11.2 s.
+- **Medido en juego normal (6 partidos IA, LARGE, U3):** distancia a la bola
+  mediana 18 m (p10 8 m, p90 30 m).
+- **Faltas y tarjetas:** cuándo hay falta y qué tarjeta, apartado 5.
+- **Medir:** `fun.mjs` (faltas, tarjetas y `foulStoppage_s` por partido);
+  `u4-player-critic.mjs --part fouls [--forceRed 1]` (cada falta tick a
+  tick); `u4-foul-frames.mjs` (capturas del juego real).
 
 ---
 
 ## 10. Puntos débiles conocidos e ideas
 
-1. **El árbitro no se acerca al infractor.** Enseña la tarjeta desde donde
-   está, a 14–36 m (mediana ~23 m). En 4 de 10 tarjetas naturales quedó
-   fuera de cámara (`tools/qa/u3-verify-cards.mjs`).
-   - Idea: durante el silbato, correr hasta ~3 m del infractor antes de
-     levantar la tarjeta, y alargar `cardShow_s` si todavía está lejos.
+1. ~~**El árbitro no se acerca al infractor.**~~ Resuelto en U4: corre a
+   ~2.4 m del infractor y la tarjeta se ve 1.8 s con él en pantalla (108/108
+   ticks en las capturas de U4-verify). Queda: **una roja lejos de la banda
+   para el juego 12–14 s** (la carrera de salida en el campo LARGE).
+   - Idea: dejar que los demás vuelvan a sus sitios mientras sale (el dueño
+     pidió que todo espere, por eso hoy no se hace).
 2. **El árbitro va por detrás del juego en contraataques** (p90 30 m de la
    bola).
    - Idea: subir `sprint_mps` o bajar `sprintBeyond_m`, o apuntar al punto

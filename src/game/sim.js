@@ -374,17 +374,47 @@ function clearKeeperBox(ctx, state) {
   }
 }
 
-/** U3: a sent-off player walks off (≈ 2 m/s) to his spot outside the left touchline, then stands. */
+/**
+ * A sent-off player leaves (U4, D-U4-game-1; owner: "the sent-off player must run off the
+ * pitch"): he RUNS (foulSeq.sendOffRun_mps, accelerating at player.accel_mps2) to the
+ * nearest way off: straight to a touchline (x = −3 / WIDTH + 3 at his y), or over the goal
+ * line (y = −3 / LENGTH + 3) at least GOAL.halfWidth + 6 m wide of the goal, whichever
+ * is shorter; then he stands there. rules.stepSendOff holds the match until he is off.
+ * The exit is a pure function of his position, so it is the same on every tick of the run.
+ */
 function walkOff(ctx, p, i) {
-  const tx = -3, ty = CY + (p.team ? 3 : -3) + (i % 11) * 0.5;
-  const dx = tx - p.x, dy = ty - p.y, d = sqrt(dx * dx + dy * dy), dt = ctx.dt;
+  const F = ctx.T.gameplay.foulSeq, dt = ctx.dt;
+  exitOf(p.x, p.y, _ex);
+  const tx = _ex[0], ty = _ex[1];
+  const dx = tx - p.x, dy = ty - p.y, d = sqrt(dx * dx + dy * dy);
   p.actT += dt;
   if (d < 0.1) { p.vx = 0; p.vy = 0; if (p.act !== 'idle') { p.act = 'idle'; p.actT = 0; } return; }
-  const v = d < 2 ? d : 2;
+  const top = F ? F.sendOffRun_mps : 2, s0 = sqrt(p.vx * p.vx + p.vy * p.vy);
+  let v = s0 + ctx.T.gameplay.player.accel_mps2 * dt;
+  if (v > top) v = top;
+  if (v > d * 3) v = d * 3;
   p.vx = (dx / d) * v; p.vy = (dy / d) * v;
   p.x += p.vx * dt; p.y += p.vy * dt;
   p.face = atan2(dy, dx);
   if (p.act !== 'run') { p.act = 'run'; p.actT = 0; }
+}
+const _ex = new Float64Array(2);
+const EXIT_OUT_M = 3;
+
+/** Nearest exit off the pitch from (x, y) → out[0..1] (see walkOff). Already off: stay. */
+export function exitOf(x, y, out) {
+  if (x < -EXIT_OUT_M + 0.05 || x > WIDTH + EXIT_OUT_M - 0.05 || y < -EXIT_OUT_M + 0.05 || y > LENGTH + EXIT_OUT_M - 0.05) { out[0] = x; out[1] = y; return out; }
+  if (x < 0 || x > WIDTH) { out[0] = x < 0 ? -EXIT_OUT_M : WIDTH + EXIT_OUT_M; out[1] = y; return out; }   // already over a touchline
+  if (y < 0 || y > LENGTH) { out[0] = x; out[1] = y < 0 ? -EXIT_OUT_M : LENGTH + EXIT_OUT_M; return out; }
+  // touchline: straight across
+  const left = x < CX, txs = left ? -EXIT_OUT_M : WIDTH + EXIT_OUT_M, ds = left ? x - txs : txs - x;
+  // goal line: beside the goal (|x − CX| ≥ halfWidth + 6)
+  const top = y < CY, tyg = top ? -EXIT_OUT_M : LENGTH + EXIT_OUT_M, gw = GOAL.halfWidth + 6;
+  let gx = x;
+  if (gx > CX - gw && gx < CX + gw) gx = gx < CX ? CX - gw : CX + gw;
+  const ddx = gx - x, ddy = tyg - y, dg = sqrt(ddx * ddx + ddy * ddy);
+  if (dg < ds) { out[0] = gx; out[1] = tyg; } else { out[0] = txs; out[1] = clamp(y, 4, LENGTH - 4); }
+  return out;
 }
 
 /** §4.8 step 3: stepMover for every free player, then separation and bounds. */

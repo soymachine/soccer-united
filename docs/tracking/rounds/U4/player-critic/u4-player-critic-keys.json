@@ -1,0 +1,247 @@
+{
+ "part": "keys",
+ "date": "2026-12-08T08:36:54.171Z",
+ "errors": [],
+ "events": [
+  {
+   "t": 1206,
+   "kind": "foul",
+   "by": 21,
+   "victim": 6,
+   "penalty": 0,
+   "x": 57.828651096076605,
+   "y": 132.9477693637891,
+   "tick": 1207
+  },
+  {
+   "t": 1938,
+   "kind": "foul",
+   "by": 21,
+   "victim": 2,
+   "penalty": 0,
+   "x": 53.45506792878281,
+   "y": 141.72112940217002,
+   "tick": 1939
+  },
+  {
+   "t": 2562,
+   "kind": "foul",
+   "by": 21,
+   "victim": 2,
+   "penalty": 0,
+   "x": 61.95768991510603,
+   "y": 140.5079798757466,
+   "tick": 2563
+  },
+  {
+   "t": 3073,
+   "kind": "foul",
+   "by": 21,
+   "victim": 6,
+   "penalty": 0,
+   "x": 62.53222258401767,
+   "y": 133.6564640928497,
+   "tick": 3074
+  },
+  {
+   "t": 3204,
+   "kind": "card",
+   "player": 21,
+   "color": "yellow",
+   "team": 1,
+   "why": "reckless",
+   "tick": 3205
+  },
+  {
+   "t": 4858,
+   "kind": "foul",
+   "by": 10,
+   "victim": 20,
+   "penalty": 0,
+   "x": 37.02824343997983,
+   "y": 102.95295407950266,
+   "tick": 4859
+  },
+  {
+   "t": 5514,
+   "kind": "foul",
+   "by": 21,
+   "victim": 6,
+   "penalty": 0,
+   "x": 46.9372621677759,
+   "y": 122.36459198103319,
+   "tick": 5515
+  },
+  {
+   "t": 7162,
+   "kind": "foul",
+   "by": 3,
+   "victim": 21,
+   "penalty": 1,
+   "x": 40.004772245126254,
+   "y": 140.08579271706435,
+   "tick": 7163
+  },
+  {
+   "t": 7366,
+   "kind": "card",
+   "player": 3,
+   "color": "yellow",
+   "team": 0,
+   "why": "reckless",
+   "tick": 7367
+  }
+ ],
+ "simTicksPerSec": 60,
+ "presses": [
+  {
+   "dur": 40,
+   "isHold": false,
+   "dBall": 13.9,
+   "near": 8,
+   "ctrlWasNearest": false,
+   "held": 3,
+   "ctrl0": 7,
+   "sw": 3,
+   "slide": -1,
+   "hdr": false,
+   "ctrlEnd": 8,
+   "phase0": "play",
+   "ms": 30
+  },
+  {
+   "dur": 70,
+   "isHold": false,
+   "dBall": 9.7,
+   "near": 8,
+   "ctrlWasNearest": true,
+   "held": 5,
+   "ctrl0": 8,
+   "sw": 5,
+   "slide": -1,
+   "hdr": false,
+   "ctrlEnd": 7,
+   "phase0": "play",
+   "ms": 66
+  },
+  {
+   "dur": 100,
+   "isHold": false,
+   "dBall": 14,
+   "near": 10,
+   "ctrlWasNearest": false,
+   "held": 6,
+   "ctrl0": 7,
+   "sw": 6,
+   "slide": -1,
+   "hdr": false,
+   "ctrlEnd": 8,
+   "phase0": "play",
+   "ms": 84
+  },
+  {
+   "dur": 120,
+   "isHold": false,
+   "dBall": 14.2,
+   "near": 6,
+   "ctrlWasNearest": false,
+   "held": 8,
+   "ctrl0": 8,
+   "sw": 8,
+   "slide": -1,
+   "hdr": false,
+   "ctrlEnd": 6,
+   "phase0": "play",
+   "ms": 108
+  },
+  {
+   "dur": 140,
+   "isHold": false,
+   "dBall": 11.3,
+   "near": 7,
+   "ctrlWasNearest": false,
+   "held": 9,
+   "ctrl0": 6,
+   "sw": 9,
+   "slide": -1,
+   "hdr": false,
+   "ctrlEnd": 7,
+   "phase0": "play",
+   "ms": 133
+  },
+  {
+   "dur": 220,
+   "isHold": true,
+   "dBall": 3.9,
+   "near": 10,
+   "ctrlWasNearest": true,
+   "held": 14,
+   "ctrl0": 10,
+   "sw": -1,
+   "slide": 9,
+   "hdr": false,
+   "ctrlEnd": 10,
+   "phase0": "play",
+   "ms": 217
+  }
+ ],
+ "sum": {
+  "taps": 5,
+  "tapSwitch": 5,
+  "tapSlide": 0,
+  "tapNothing": 0,
+  "tapNothingWhileNearest": 0,
+  "tapHeader": 0,
+  "tapsByDur": {
+   "40": {
+    "n": 1,
+    "heldTicks": [
+     3
+    ],
+    "switch": 1,
+    "slide": 0
+   },
+   "70": {
+    "n": 1,
+    "heldTicks": [
+     5
+    ],
+    "switch": 1,
+    "slide": 0
+   },
+   "100": {
+    "n": 1,
+    "heldTicks": [
+     6
+    ],
+    "switch": 1,
+    "slide": 0
+   },
+   "120": {
+    "n": 1,
+    "heldTicks": [
+     8
+    ],
+    "switch": 1,
+    "slide": 0
+   },
+   "140": {
+    "n": 1,
+    "heldTicks": [
+     9
+    ],
+    "switch": 1,
+    "slide": 0
+   }
+  },
+  "holds": 1,
+  "holdSlide": 1,
+  "holdSwitch": 0,
+  "holdNothing": 0,
+  "holdSlideTick": [
+   9
+  ],
+  "fouls": 7,
+  "cards": 2
+ }
+}

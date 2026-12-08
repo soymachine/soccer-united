@@ -19,7 +19,7 @@ import { CX, GOAL, LENGTH, WIDTH, defendedEnd, attackedEnd, inPenaltyBox, objInP
 import { emit } from './events.js';
 import { levelOf } from './ai/util.js';
 import {
-  REQ, cos, sin, atan2, wrapAngle, DEG, sqrt, abs, clamp, lerp, lerp2, dist, distToSeg, isScripted, isBusy,
+  REQ, cos, sin, atan2, wrapAngle, DEG, sqrt, abs, clamp, lerp, lerp2, dist, distToSeg, isScripted, isBusy, isFloored,
   attackGoalY, attackAngle, isGK, setControl, planSpeed, sincosAt,
 } from './common.js';
 
@@ -408,7 +408,10 @@ export function restartKick(ctx, state, i, ang, pw) {
 // Acts with scripted motion (slide, header, dive, down) — §4.8 step 4
 // ---------------------------------------------------------------------------
 
-/** Knock a player down for `dur` s (act 'down'; actDir holds the duration while down). */
+/**
+ * Knock a player down for `dur` s in all: act 'down' (actDir = dur while down), whose last
+ * foulSeq.getup_s become the act 'getup' (actDir = its duration; U4, D-U4-game-0).
+ */
 export function knockDown(p, dur) { p.act = 'down'; p.actT = 0; p.actDir = dur; }
 
 /** Start a slide tackle along ang: v0 = max(v, slideMinV) + slideBoost (§3.2). */
@@ -457,8 +460,17 @@ export function stepActs(ctx, state) {
         if (p.actT >= Tk.slideDuration_s) knockDown(p, Tk.downTime_s);
         break;
       }
-      case 'down':
+      case 'down': {
+        // U4 (D-U4-game-0): the last getup_s of the knock-down is the 'getup' act (same total time)
         p.vx *= 0.85; p.vy *= 0.85; p.x += p.vx * dt; p.y += p.vy * dt;
+        const gu = G.foulSeq ? G.foulSeq.getup_s : 0, rest = p.actDir - p.actT;
+        if (rest <= gu) {
+          if (rest > 0) { p.act = 'getup'; p.actT = 0; p.actDir = rest; p.vx = 0; p.vy = 0; }
+          else { p.act = 'idle'; p.actT = 0; p.actDir = p.face; p.vx = 0; p.vy = 0; }
+        }
+        break;
+      }
+      case 'getup':
         if (p.actT >= p.actDir) { p.act = 'idle'; p.actT = 0; p.actDir = p.face; p.vx = 0; p.vy = 0; }
         break;
       case 'header': {
@@ -491,6 +503,7 @@ export function stepActs(ctx, state) {
  * always "first").
  */
 function slideContacts(ctx, state, i) {
+  if (state.phase !== 'play') return;              // U4: a slide finishing during the foul stoppage touches nothing
   const Tk = ctx.T.gameplay.tackle, p = state.players[i], b = state.ball, aux = state.aux, bit = 1 << i;
   const dx = cos(p.actDir), dy = sin(p.actDir);
   const ex = p.x + dx * Tk.hitboxLength_m, ey = p.y + dy * Tk.hitboxLength_m;
@@ -500,7 +513,7 @@ function slideContacts(ctx, state, i) {
   if (aux.slideBody & bit) return;
   for (let j = 0; j < state.players.length; j++) {
     const q = state.players[j];
-    if (q.team === p.team || q.sentOff || q.act === 'down' || q.act === 'slide') continue;
+    if (q.team === p.team || q.sentOff || isFloored(q.act) || q.act === 'slide') continue;
     if (distToSeg(q.x, q.y, p.x, p.y, ex, ey) >= Tk.hitboxRadius_m + (Tk.bodyHitExtra_m ?? 0.36)) continue;
     aux.slideBody |= bit;
     if (aux.slideBall & bit) return;               // won the ball first: fair
@@ -569,6 +582,7 @@ function slideWinBall(ctx, state, i) {
 /** Header / volley contact during a 'header' act (one contact per act). */
 function headerContact(ctx, state, i, diving) {
   const G = ctx.T.gameplay, p = state.players[i], b = state.ball, aux = state.aux, bit = 1 << i;
+  if (state.phase !== 'play') return;              // U4: dead ball during the foul stoppage
   if ((aux.actHit & bit) || ctx.actBall >= 0 || b.owner >= 0 || (b.flags & HELD)) return;
   const reach = diving ? 1.1 : 0.9;
   if (dist(p.x, p.y, b.x, b.y) > reach || b.z > G.header.headZ_m[1] + G.header.jumpBoost_m - ctx.BP.r) return;
@@ -631,10 +645,10 @@ export function startDive(ctx, state, i, ang) {
  */
 export function keeperSaves(ctx, state) {
   const K = ctx.T.gameplay.keeper, b = state.ball, aux = state.aux, dt = ctx.dt;
-  if (b.owner >= 0 || (b.flags & HELD) || state.phase !== 'play') return;
+  if (b.owner >= 0 || (b.flags & HELD) || state.phase !== 'play' || ctx.foulBy >= 0) return;   // U4: no catch on a foul tick (the whistle wins)
   for (let t = 0; t < 2; t++) {
     const i = t * 11, p = state.players[i];
-    if (p.sentOff || p.act === 'down' || p.act === 'kick') continue;
+    if (p.sentOff || isFloored(p.act) || p.act === 'kick') continue;
     if (aux.kickId === i && aux.kickT < 0.4) continue;
     if (aux.noOwnId === i && aux.noOwnT > 0) continue;
     const end = defendedEnd(t, state.half);
@@ -812,7 +826,7 @@ export function possession(ctx, state) {
     const ox = b.x - o.x, oy = b.y - o.y;
     if (o.sentOff || isScripted(o.act) || b.z > D.ownMaxZ_m || sqrt(ox * ox + oy * oy) > D.ownDist_m) b.owner = -1;
   }
-  if (state.phase !== 'play') return;
+  if (state.phase !== 'play' || ctx.foulBy >= 0) return;   // U4: a foul this tick: the whistle wins (no gather / steal)
   aux.dry0 += dt; aux.dry1 += dt;                    // open play since each team's last shot
   if (b.owner < 0) {
     let best = -1, bd = 1e9;
@@ -956,7 +970,7 @@ function contestFoul(ctx, state, g) {
 function challengeFoul(ctx, state, o) {
   const G = ctx.T.gameplay, Tk = G.tackle, b = state.ball, i = b.owner;
   const ref = Tk.refereeMul[state.aux.ref] ?? 1, R2 = Tk.challengeRange_m * Tk.challengeRange_m;
-  const c0 = Tk.chMinClosing_mps ?? 0;
+  const c0 = Tk.chMinClosing_mps ?? 0, stillV2 = (Tk.chStill_mps ?? 0) * (Tk.chStill_mps ?? 0);
   _sc[0] = o.face; sincosAt(_sc, 0);
   const fx = _sc[1], fy = _sc[0];
   for (let j = (1 - o.team) * 11; j < (1 - o.team) * 11 + 11; j++) {
@@ -977,6 +991,9 @@ function challengeFoul(ctx, state, o) {
       const end = defendedEnd(q.team, state.half);
       if (end === 1 ? o.y > LENGTH * 0.5 : o.y < LENGTH * 0.5) { pf = levelOf(ctx, state, q.team).tugP ?? 0; tug = 1; }
     }
+    // U4-fix-game (D-U4-fix-game-5): a CPU defender at a HUMAN carrier who stands / shields (speed
+    // < chStill_mps) plays for the ball (autoSteal); he neither keeps charging nor pulls him back
+    if (q.ctrl < 0 && o.ctrl >= 0 && pf > 0 && o.vx * o.vx + o.vy * o.vy < stillV2) pf *= Tk.chStillMul ?? 1;
     if (!(pf > 0) || rand(state) >= pf) continue;
     ctx.foulBy = j; ctx.foulOn = i; ctx.foulX = o.x; ctx.foulY = o.y; ctx.foulKind = 1; ctx.foulPoss = 1;
     ctx.foulSev = tug ? Tk.sevBase * 0.5 + 0.5 * Tk.sevRand * rand(state)

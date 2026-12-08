@@ -13,9 +13,14 @@
 //                                                 windupSpeedMul while winding up
 //                   fire2 (B)                     lob along the stick
 //   keeper holding  tap → throw, hold → punt; auto-release after keeper.holdAutoRelease_s
-//   no ball         fire, ball in the air 0.4–2.4 m within 2.5 m → header / volley
-//                   fire, ground ball within 5 m not ours         → slide tackle
-//                   fire otherwise: switch to the mate nearest the ball (U3), fire2 likewise
+//   no ball (U4, D-U4-game-0; owner: "short click of space = switch, held click = tackle")
+//                   press, ball in the air 0.4–2.4 m within reach → header / volley at once
+//                   TAP (released within tapNoBall_ticks, 11 = 0.18 s; U4-fix-game) → switch to
+//                   the team-mate nearest the ball other than him (the next-nearest when he is nearest)
+//                   HOLD (still held on tick tapNoBall_ticks + 1) → slide tackle along the stick
+//                   (a press during his own 'kick' counts from the end of the kick)
+//                   (neutral stick: at the ball within lungeMax_m if not ours, else facing);
+//                   fire2 (B) always switches
 //   set piece taker the stick aims (throw-ins ±80° of square), tap / hold as above;
 //                   auto-take after controls.autoTakeAfter_s
 //   after any kick  the stick bends the ball for aftertouch.window_s (0.30 s); and
@@ -30,13 +35,12 @@
 //              carrier. Also when the controlled keeper has released the ball (the
 //              keeper is only human-controlled while he holds it) and after a
 //              send-off: to the team-mate nearest the ball. Never while defending.
-//   FIRE (no ball)  header if a ball is in the air within reach; else a slide if
-//              the ball (not ours, on the ground) is within slideTriggerDist_m (5 m);
-//              else, if a team-mate is nearer the ball by more than
-//              switching.fireMargin_m, switch to the team-mate nearest the ball;
-//              else (we already are the nearest) a slide toward the ball within
-//              switching.lungeMax_m. A FIRE press within switching.cooldown_s of a
-//              switch never switches again (no flip-flop on a double press).
+//   FIRE (no ball)  U4-fix-game (D-U4-fix-game-1): a TAP always switches (switching.tapAlways)
+//              to the team-mate nearest the ball other than the controlled one, unless the
+//              last switch is younger than switching.cooldown_s (tapAlways false = the U4
+//              rule: only to a mate nearer by fireMargin_m). A HOLD slides (see above);
+//              a press acts once (ctl.nbT = -2).
+//              During 'foul' / 'sendoff' / 'reset' input is ignored.
 //   FIRE2 (B)  switch to the team-mate nearest the ball (other than the current one).
 // The legacy U1 automatic follow (min time-to-ball with hysteresis, the pass
 // receiver after the gesture window) is kept behind ai.switching.auto = true.
@@ -163,10 +167,13 @@ export function controlHumans(ctx, state, inputs) {
     ctx.ivx[i] = sx * top; ctx.ivy[i] = sy * top;
 
     const ph = state.phase;
-    if (ph === 'goal' || ph === 'halftime' || ph === 'end') { ctx.ivx[i] = 0; ctx.ivy[i] = 0; c.fireT = -1; continue; }
+    if (ph === 'goal' || ph === 'halftime' || ph === 'end') { ctx.ivx[i] = 0; ctx.ivy[i] = 0; c.fireT = -1; c.nbT = -1; continue; }
+    // U4 (D-U4-game-1): staged foul — the human's player stands / walks back with everybody (ai/foulseq.js)
+    if (ph === 'foul' || ph === 'sendoff' || ph === 'reset') { ctx.ivx[i] = 0; ctx.ivy[i] = 0; c.fireT = -1; c.nbT = -1; continue; }
 
     // ---- set-piece taker ----
     if (ph !== 'play') {
+      c.nbT = -1;
       if (!state.restart || state.restart.takerId !== i) { c.fireT = -1; continue; }
       ctx.ivx[i] = 0; ctx.ivy[i] = 0;
       if (mag > 0) c.aim = clampAim(state, ctx.stickAng[s]);
@@ -182,8 +189,12 @@ export function controlHumans(ctx, state, inputs) {
       continue;
     }
 
-    if (isScripted(p.act) || p.act === 'kick') { c.fireT = -1; continue; }
+    if (isScripted(p.act)) { c.fireT = -1; c.nbT = fire ? -2 : -1; continue; }
+    // U4-fix-game (D-U4-fix-game-2): a press made during his own 'kick' is armed (nbT 0) but only
+    // starts counting once the kick ends, so a hold right after a pass can still slide
+    if (p.act === 'kick') { c.fireT = -1; if (press) c.nbT = 0; else if (!fire) c.nbT = -1; continue; }
     const owns = b.owner === i;
+    if (owns) c.nbT = fire ? -2 : -1;     // a press made with the ball never becomes a no-ball tap/hold
 
     // ---- keeper holding the ball ----
     if (owns && (b.flags & BALL_FLAGS.HELD)) {
@@ -227,17 +238,27 @@ export function controlHumans(ctx, state, inputs) {
       const k = ctx.ttk[i] * 3, ex = ctx.path[k] - p.x, ey = ctx.path[k + 1] - p.y, ed = sqrt(ex * ex + ey * ey);
       if (ed > 0.2) { const v = (ed * 4 < top ? ed * 4 : top) / ed; ctx.ivx[i] = ex * v; ctx.ivy[i] = ey * v; }
     }
+    // U4 (D-U4-game-1, owner: "a short tap of space = switch player, a held press = tackle"):
+    //   press   a ball in the air within reach → header / volley at once (timing matters)
+    //   hold    reaching the tap threshold (tapMax_ticks) → slide tackle at once
+    //   tap     released within the threshold → switch to the team-mate nearest the ball
+    const d = dist(p.x, p.y, b.x, b.y);
     if (press) {
-      const d = dist(p.x, p.y, b.x, b.y), zc = b.z + ctx.BP.r;
-      const ourBall = b.owner >= 0 && state.players[b.owner].team === p.team;
+      const zc = b.z + ctx.BP.r;
       if (b.owner < 0 && zc >= C.airBallZ_m[0] && zc <= C.airBallZ_m[1] && d <= C.airBallDist_m) {
         const aim = mag > 0 ? ctx.stickAng[s] : atan2(attackGoalY(p.team, state.half) - p.y, CX - p.x);
         request(ctx, i, REQ.HEADER, aim, 1);
-      } else if (!ourBall && b.z < C.airBallZ_m[0] && d <= C.slideTriggerDist_m) {
-        request(ctx, i, REQ.SLIDE, mag > 0 ? ctx.stickAng[s] : atan2(b.y - p.y, b.x - p.x), 1);
-      } else if (ctx.AI.switching.auto) manualSwitch(ctx, state, s);
-      else fireNoBall(ctx, state, s, i, d, ourBall, mag);
-    } else if (press2) { if (ctx.AI.switching.auto) manualSwitch(ctx, state, s); else switchNearest(ctx, state, s, true); }
+        c.nbT = -2;
+      } else c.nbT = 0;
+    } else if (fire && c.nbT >= 0) {
+      c.nbT += dt;
+      if (!isTapN(C.tapNoBall_ticks ?? C.tapMax_ticks, c.nbT, dt)) { holdTackle(ctx, state, s, i, d, mag); c.nbT = -2; }
+    } else if (release && c.nbT >= 0) {
+      c.nbT = -1;
+      if (ctx.AI.switching.auto) manualSwitch(ctx, state, s);
+      else tapSwitch(ctx, state, s, i, d);
+    } else if (!fire) c.nbT = -1;
+    if (press2) { if (ctx.AI.switching.auto) manualSwitch(ctx, state, s); else switchNearest(ctx, state, s, true); }
   }
 }
 
@@ -246,6 +267,8 @@ export function controlHumans(ctx, state, inputs) {
  * for round(fireT/dt) + 1 ticks; ≤ tapMax_ticks is a tap (U1: threshold in ticks).
  */
 function isTap(C, fireT, dt) { return fireT < (C.tapMax_ticks - 0.5) * dt; }
+/** Same with an explicit threshold (U4-fix-game: controls.tapNoBall_ticks for tap-switch / hold-slide). */
+function isTapN(ticks, t, dt) { return t < (ticks - 0.5) * dt; }
 
 /** Shot / pass / restart power from the hold time: 0 at the tap threshold → 1 at holdMax. */
 function holdPower(C, t, dt) {
@@ -302,25 +325,32 @@ export function defaultAim(state, team) {
 }
 
 /**
- * U3 (D-U3-game-1) FIRE without the ball and out of slide reach: switch to the
- * team-mate nearest the ball when he is nearer by more than fireMargin_m (and the
- * last switch is older than cooldown_s; beyond lungeMax_m any nearer team-mate, U3-fix-game);
- * otherwise we are the nearest: lunge (slide) at the ball if it is not ours and within
- * lungeMax_m. Nearest and farther than lungeMax_m: nothing (no one is better placed).
+ * Tap FIRE without the ball (U4-fix-game, D-U4-fix-game-1): switch to the team-mate nearest the
+ * ball other than the controlled one (so the next-nearest when we are nearest: every tap visibly
+ * does something), not within switching.cooldown_s of the last switch. switching.tapAlways false
+ * = the U4 rule (D-U4-game-1): only when he is nearer than us, by fireMargin_m within lungeMax_m.
  */
-function fireNoBall(ctx, state, s, i, d, ourBall, mag) {
+function tapSwitch(ctx, state, s, i, d) {
   const SW = ctx.AI.switching, b = state.ball, p = state.players[i];
   const j = nearestMate(state, p.team, i);
-  if (j >= 0) {
-    const q = state.players[j], dj = dist(q.x, q.y, b.x, b.y);
-    // U3-fix-game (D-U3-fix-game-5): the fireMargin_m hysteresis only applies while we could still
-    // lunge (d ≤ lungeMax_m); beyond it any nearer team-mate takes over, so FIRE always does something
-    // unless we are the nearest outfielder (then nothing: there is no one better placed)
-    if (dj + (d <= SW.lungeMax_m ? SW.fireMargin_m : 0) < d) { if (state.ctl[s].switchT >= SW.cooldown_s) setControl(state, s, j); return; }
-  }
-  if (!ourBall && b.z < ctx.T.gameplay.controls.airBallZ_m[0] && d <= SW.lungeMax_m) {
-    request(ctx, i, REQ.SLIDE, mag > 0 ? ctx.stickAng[s] : atan2(b.y - p.y, b.x - p.x), 1);
-  }
+  if (j < 0 || state.ctl[s].switchT < SW.cooldown_s) return;
+  if (SW.tapAlways) { setControl(state, s, j); return; }   // U4-fix-game (D-U4-fix-game-1): every tap switches
+  const q = state.players[j], dj = dist(q.x, q.y, b.x, b.y);
+  if (dj + (d <= SW.lungeMax_m ? SW.fireMargin_m : 0) < d) setControl(state, s, j);
+}
+
+/**
+ * U4 (D-U4-game-1) FIRE held to the tap threshold without the ball: slide tackle now, along the
+ * stick; with the stick neutral at the ball when it is within switching.lungeMax_m (and not a
+ * team-mate's), else along the facing.
+ */
+function holdTackle(ctx, state, s, i, d, mag) {
+  const b = state.ball, p = state.players[i];
+  const ourBall = b.owner >= 0 && state.players[b.owner].team === p.team;
+  let a = p.face;
+  if (mag > 0) a = ctx.stickAng[s];
+  else if (!ourBall && d <= ctx.AI.switching.lungeMax_m && d > 1e-6) a = atan2(b.y - p.y, b.x - p.x);
+  request(ctx, i, REQ.SLIDE, a, 1);
 }
 
 /** Team-mate (outfield, on the pitch, not on the floor) nearest the ball, excluding `skip`; −1 none. */
@@ -329,7 +359,7 @@ function nearestMate(state, team, skip) {
   let best = -1, bd = 1e18;
   for (let j = team * 11 + 1; j < team * 11 + 11; j++) {
     const q = state.players[j];
-    if (j === skip || q.sentOff || q.act === 'down') continue;
+    if (j === skip || q.sentOff || q.act === 'down' || q.act === 'getup') continue;
     const dx = q.x - b.x, dy = q.y - b.y, d2 = dx * dx + dy * dy;
     if (d2 < bd) { bd = d2; best = j; }
   }
@@ -407,7 +437,7 @@ function autoSwitchLegacy(ctx, state, s) {
     if (ctx.ttb[j] < bt) { bt = ctx.ttb[j]; best = j; }
   }
   if (best < 0 || best === cur) return;
-  const curT = leaveGK || p.act === 'down' ? 1e9 : ctx.ttb[cur];
+  const curT = leaveGK || p.act === 'down' || p.act === 'getup' ? 1e9 : ctx.ttb[cur];
   if (curT < 1e9 && dist(p.x, p.y, b.x, b.y) < SWITCH_KEEP_M) return;
   if (leaveGK || (curT - bt > SWITCH_MARGIN_S && state.ctl[s].switchT >= ctx.AI.switching.hysteresis_s)) setControl(state, s, best);
 }

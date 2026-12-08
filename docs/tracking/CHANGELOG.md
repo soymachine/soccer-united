@@ -2489,3 +2489,141 @@
   4. The referee lags in counter-attacks (p90 30 m from the ball).
   5. Goals are low on small pitches; 4/23 rollers conceded.
   6. 12/100 matches have a team with fewer than 2 shots.
+
+## U4/U4-front — 2026-12-08
+- What changed (FRONT area only; sim contract D-U4-game-0 read, no GAME file edited):
+  - `src/engine/anim/animator.js`: `play(..., { holdAt_s })`, `holdAt(t)`, `setRate(r)` (a clip waits on a key until `release()`).
+  - `src/game/view/match.js`: 'down' = fall clip held on its last ground key (victim lies on the pitch), 'getup' = rest of the clip fitted to foulSeq.getup_s; a slide's 'down' holds the slide's ground key; sent-off players drawn until 2 m past either touchline (D-U4-front-1, -4).
+  - `src/game/view/referee.js`: running to the offender (act 'run', target ≥ 0) he looks at him.
+  - `src/game/camera.js`: modes `pair(i)` (referee + player), `spot(x, y)` (foul spot), `focus(i, true)` (a sent-off player). `src/game/director.js` `cardCam`: 'foul' → spot; referee run/yellow/red → pair; 'sendoff' → follow him; then pan to the ball (D-U4-front-2).
+  - `src/game/hud.js`: card banner waits for the referee's raise; marker blinks during 'getup' (D-U4-front-3).
+  - `src/game/menus.js` + `README.md`: tap FIRE = switch, hold = slide, header on press; new README section "Fouls, cards and send-offs" (D-U4-front-6).
+  - Tests: new `tests/u4-front.test.mjs` (8); `tests/u3-front.test.mjs` card-banner test updated to the raise timing.
+  - Tools: new `tools/qa/u4-foul-frames.mjs` (slide / yellow / red sequences, `--forceRed`), `tools/qa/u4-count.mjs` (item 4 audit + whole-pitch overview).
+- Why: owner U4 items 1–4 (presentation side).
+- How verified:
+  - Captures in `docs/tracking/rounds/U4/front/` (1920×1080 default zoom, ×2), looked at: `slide_*` (seed 18 t7764: tackler slides, holds on the ground, rises at 0.6–1.0 s; victim lies 1.5 s, rises at 1.6–2.1 s; 20/20 others standing during 'foul'), `yellow_*` (seed 18 t6199: referee runs 2.5 s to 2.5 m, raises 1.8 s with banner "YELLOW CARD 5 RABELO BRA", on screen 108/108 raise ticks), `red_*` (same foul forced red: runs off right touchline, camera follows, off at 10.1 s, pan back), reset frames (walk/jog back, no teleport), `count_*` (far zoom + whole-pitch overview 22/22).
+  - Dead time foul → restart kick: no card 4.5–5.2 s, yellow 7.7 s, red 13.4 s (5.7 s of it the 37 m run off).
+  - Item 4: 11 v 11 in state and 22 figures drawn at every sample on all 4 presets (u4-count.json); on screen at default zoom 6.9–9.4 of 22, farthest zoom 14.5–18.1 → perception, not a bug.
+  - node --test: my suites 60/60 (u4-front 8, u3-front, match-view, camera, hud, anim, replay, lint). Full run 365: 350 pass / 13 fail / 2 todo — all failures are sim-side (golden hashes, foul/switch/codec tests) while U4-game was mid-edit.
+  - critic-pack: ref render md5 f2253477 (identical). perf game 1920 default zoom: 41.6 fps (SwiftShader), prep p95 0.435 ms, sim p95 0.48 ms, 8 draws, ~1.7 kB/frame. u3-crash 1 round: 0 errors; ux-play: 0 page errors.
+- Open issues:
+  1. Tackler and victim overlap on the ground at the foul spot (sim positions; GAME).
+  2. Red dead time 13 s on LARGE (run of ~37 m at 6.5 m/s); natural reds rare, so the red capture forces one (`--forceRed`).
+  3. Default zoom shows ~11 % of the LARGE pitch; RADAR is off by default — owner call (D-U4-front-5).
+  4. Full-suite sim failures listed above belong to U4-game's in-progress work.
+
+## U4/U4-game — 2026-12-08
+- **What**: owner items 1–4 on the GAME side. Contract D-U4-game-0, decisions D-U4-game-1..7.
+  - Staged foul (`src/game/rules.js` applyFoul/stepFoul/stepSendOff/stepReset/finishReset, `award(..., walked)`; new `src/game/ai/foulseq.js`; `ai/referee.js` approach/raise/point; `ai/team.js`, `ai/setpiece.js`): new phases `foul` → (`sendoff`) → `reset` → freekick/penalty, clock stopped; everyone else stands ≥ 2 s and turns to watch; slide finishes, victim `down` → new act `getup`; the referee runs to the offender and raises the card within 3 m; everyone walks back (no teleport); ball rolls back.
+  - Send-off (`sim.js` walkOff/exitOf): 7 m/s run to the nearest touchline or goal line beside the goal; play waits until he is 2.5 m outside; referee `target` = him (camera).
+  - Controls (`control.js` tapSwitch/holdTackle, `ctl.nbT`): no ball, tap (≤ 9 ticks) = switch, hold = slide on tick 10 along the stick, header on the press.
+  - `state.js` (PHASES/ACTS/CTL_KEYS/AUX_KEYS appended, sent-off parking), `net/codec.js` (FULL v4, snapshot bit 6 = penalty during foul phases), `actions.js` (getup, no contacts/possession/catch outside play or on the foul tick), `common.js` (isScripted + getup, `isFloored`), `ai/keeper.js`, `ai/roles.js`, `data/tuning/gameplay.json` (`foulSeq`, `referee` card keys), `tools/qa/fun.mjs` (foulStoppage_s).
+  - Tests: new `tests/u4-game.test.mjs` (12); updated `u3-game`, `sim` (held slide, foul phases), `critic-b2-net` (fuzz restart kind in foul phases), `net` (150 ms loopback 7200 → 9000 ticks, stoppages), golden hashes in `ai`/`sim`/`determinism` (ctl.nbT + aux fs* hashed, staged fouls).
+- **Why**: owner U4 request (fouls readable, send-off run, tap/hold, 11 v 11).
+- **Verified**:
+  - u4-game 12/12: no card freeze 2.12 s, reset 1.97 s, total 5.23 s, max step 0.163 m/tick; yellow card at 2.15 s, 2.55 m, total 7.08 s; red: run 7.00 m/s, 7.18 s, total 14.13 s; others < 0.3 m/s in the freeze; 22 players every tick on all 4 presets.
+  - Suite (all tests/*.test.mjs except browser-*/net-live): 354 pass, 0 fail, 2 pre-existing TODO (sim-alloc, renderer alloc). browser-determinism pass. lint pass.
+  - fun 100 normal LARGE: §3.6 PASS (goals 2.14, 21.58 s/shot, save 0.65, restart dead median 1.05 s, stuck 0, AI p99 0.07 ms); shots 13.47/match; foul stoppage median 5.19 s (none) / 8.82 s (yellow) / 13.14 s (red), 24.9 s per match → `docs/tracking/rounds/U4/fun-game.md`.
+- **Open issues**:
+  - FRONT: getup clip; card event now on the raise tick; camera target = `referee.target` in foul/sendoff; draw sent-off players only within 2 m of the pitch; tap/hold help text (D-U4-game-0).
+  - `critic-b3-net` E2E 2-min browser match failed once (pred err max 0.539 m vs < 0.5, p95 0.004, one sample) and passed on the re-run: flaky edge.
+  - The scripted test bot (`tests/helpers/sim-harness.mjs` makeBot) still taps FIRE near a carrier, which is now a switch. Making it hold to slide raised 300 ms-RTT p95 prediction error on 4/6 seeds (0.27–0.59 m vs base 0.12–0.27): a held slide starting 10 ticks after the press mispredicts more at high latency. Left the bot as is; net owner to look.
+  - fun checks (not §3.6): fouls 3.86 (< 4; seeds 101–200: 4.64, noise), each team ≥ 2 shots 79/100.
+  - A mid-pitch red still stops play ~13 s (7 s run on LARGE).
+  - Edited `src/game/common.js` (outside the listed files; sim helper, 2 lines).
+
+## U4/regression-critic — 2026-12-08
+- Reviewer only (no src changes). Added `tests/u4-critic-net.test.mjs` (2 tests): host+guest loopback (150/300 ms RTT, 5 % loss) with every carded foul forced to a straight red; guest phase sequence = host, sentOff / referee.target / restart kind equal at equal ticks, 0/259 FULL keyframe mismatches, p95 0.153 / 0.213 m; 4–5 send-offs per run. Pass.
+- `node --test`: 377 tests, 375 pass / 0 fail / 2 todo (pre-existing alloc TODOs), 6.6 min (+2 new = 379).
+- critic-pack `--round U4 --prev-round U3`: ref render md5 f2253477… byte-identical to U3; all ref metrics Δ 0.
+- fun 100 normal LARGE: goals 2.14 (U3 2.09), 21.58 s/shot (22.19), save 0.65 (0.66), fouls 3.86 (4.43), restart dead median 1.05 s (1.22), stuck 0; §3.6 PASS. Foul stoppage median none/yellow/red 5.19/8.82/13.14 s; own 40-match breakdown: foul phase 2.12 s (no card) / 5.35 s (yellow), reset median 1.87 s max 4.4 s, no foulMax/resetMax guard hit.
+- Frames (seeds 21–26, own capture via u4-foul-frames): slide victim down + getup, 20/20 others still, ball rolls back; yellow raised at 2.55 m, referee on screen 108/108; forced red: 7 m/s run, camera 'off' mode follows him on screen until he crosses the touchline, then pans back; 22 figures in the LARGE overview.
+- Touch (own Playwright, 844x390 mobile): FIRE tap 50–80 ms → switch at release (6–8 frames); hold 350–500 ms → slide on frame 9–10; 0 page errors. A press that starts during the player's own 'kick' act is swallowed (same as U3).
+- u3-crash: 0 page errors (it rewrites `docs/tracking/rounds/U3/front/u3-crash.json` — tool default path). ux-play flow/online/2P/touch/pad: 0 errors; online both playing, guest pause local.
+- Perf idle, match scene: alloc 3.5–5.7 kB/frame vs U3 1.2–1.5 kB (same machine, HEAD worktree) — REGRESSION; top new sites animator.update, view/match.update, characters.packOne. game scene 2.3 kB vs 2.7 kB (=). fps / sim p95 / prep p95 unchanged.
+- Open issues: match-scene alloc ×3; tackler/victim overlap while lying; red-card stoppage 13–14 s; fouls/match 3.86 < 4 target; scripted test bot never holds to slide (net tests no longer exercise human slides).
+
+## U4/player-critic — 2026-12-08
+- Added `tools/qa/u4-player-critic.mjs` (--part keys = real keyboard play; fouls = every foul tick by tick, --forceRed; count = 11v11 per preset). Outputs in `docs/tracking/rounds/U4/player-critic/` (u4-player-critic-*.json, keys_*.png). No src changes.
+- node --test: 377 tests, 375 pass / 0 fail / 2 todo.
+- Item 3 (tap/hold, 4 real-time runs, 60 ticks/s): taps 40–140 ms = 3–9 held ticks → 0/25 slides, 14 switches, 11 no-ops (controlled player already nearest / within 1.5 m margin). Holds ≥180 ms → slide on held tick 10 (+150 ms) every time it was free to slide (11/11); 160 ms is the boundary (9–10 ticks, 2/3 slide). 0 switches during 15 holds.
+- Items 1–2 (27 natural fouls, seeds 2–13, + 3 reds, 2 forced): victim down→getup 27/27; others ≤0.05 m/s after 0.5 s; max per-tick displacement 0.22 m (no teleports); dead time no card median 5.23 s (max 7.15), yellow 9.48 s (max 9.93), red 12.6–13.1 s; referee raises at 2.52–2.57 m, 108 ticks (1.8 s); send-off run 7.0 m/s, off the pitch at 9.4–10.1 s, others 0 m/s; camera follows him (U4-front frames red_0300–0612, hidden at 0624).
+- Item 4: state 22 at kick-off and every second of 7200 ticks on all 4 presets (my count part); U4-front overview shows 22 + referee. Far zoom at a LARGE kick-off shows 12/22: the owner's perception stays unaddressed in-game.
+- Open issues: tap no-op 44 % of taps with no feedback; tackler/victim/referee overlap at the card; red stoppage ~13 s; a stationary human carrier is fouled ~12–19×/match (seeds 5/11: 8–13 fouls by ARG 20/21 in 0.7–0.95 match); the dead ball rolls out of view during the freeze (slide_0048–0144).
+
+## U4/U4-fix-front — 2026-12-08
+- `src/game/menus.js`: RADAR on by default. `su.options` now has a schema version (`ov: 2`). A pre-v2 save always held `radar: false`, so that value is dropped once; a choice saved from v2 on is kept (D-U4-fix-front-1, owner item 4). `README.md`: a RADAR bullet (11 v 11, the view shows about 45×34 m, the radar shows all 22). `tests/u4-front.test.mjs`: new options test (default, migration, v2 OFF kept).
+- `tools/qa/u3-crash.mjs`: the default `--out` is now `docs/tracking/rounds/U4/front`, so a run no longer overwrites the U3 artifact.
+- Allocation major (animator/view/characters): front is not the cause (D-U4-fix-front-2). Cross-check runs: U3 HEAD with the U4 front files gives 1295/2527 B/frame, against 2361/1849 for U3 HEAD. U4 with the U3 front files gives 5676/5298, against 5728/4799 for U4. Snapshot windows: render costs 100–140 B/frame in both trees; sim step costs 474–1037 B/tick in U4 against 197–523 in U3; `ai/shape.js prepareShape` allocates 330 B/step at tick 2400 in U4. view-alloc gives view 70–82 and frame 52 in U4, against 70–106 and 16–52 in U3. No front code changed for this.
+- Verified: radar default ON and a saved v2 OFF honoured, checked in screenshots (`docs/tracking/rounds/U4/front/radar_default_large.png`, `radar_saved_off_v2.png`; 0 page errors). ux-play: 0 errors, OPTIONS shows RADAR ON. u3-crash: 0 page errors, 5230 frames. node --test: 381 tests, 376 pass, 3 fail, 2 todo. The 3 failures are the AI golden hash, the fun goals (1.7 against a 2–8 target) and the 300 ms loopback p95 (0.375 m). All 3 are sim/net tests that change with the concurrent game fixer's edits; none touches the files above.
+- Open issues: (game) sim step allocation in U4 is 2–3× U3's in steady play; start with prepareShape deopt and new state field types. (orchestrator) `docs/tracking/rounds/U3/front/u3-crash.json` is still modified by an earlier U4 run: restore it with `git checkout` if wanted. (net) the slide-tackle bot was handled by D-U4-fix-game-6, not here.
+
+## U4/U4-fix-game — 2026-12-08
+- **Changed** (D-U4-fix-game-1..6):
+  - `src/game/control.js`: a no-ball TAP always switches to the team-mate nearest the ball other than the controlled one (`ai.json switching.tapAlways`, cooldown 0.3 s kept); no-ball tap/hold split `controls.tapNoBall_ticks` 11 (0.18 s; with the ball still 9); a FIRE press made during the player's own 'kick' is armed and counts from the end of the kick (a hold right after a pass slides).
+  - `src/game/rules.js`: at the whistle the victim falls away from the offender (`foulSeq.victimPush_m` 0.8, cap victimFallMax_mps 9), a sliding offender's speed × `slideStopMul` 0.3, dead ball capped at `deadBallMax_mps` 8; `ballDecel_mps2` 6 → 14; send-off `sendOffRun_mps` 7 → 8, `sendOffClear_m` 2.5 → 1.0.
+  - `src/game/ai/referee.js`: the card spot is 2.5 m from the offender on the side away from the victim.
+  - `src/game/actions.js` + `src/game/ai/team.js`: against a HUMAN carrier slower than 1.5 m/s the CPU's charge/tug foul chance × `tackle.chStillMul` 0.1 and slide rate × `ai.roles.slideStillMul` 0.05.
+  - `data/tuning/gameplay.json`, `data/tuning/ai.json`: the knobs above with _doc notes.
+  - Tests: `tests/helpers/sim-harness.mjs` makeBot HOLDS fire 13 ticks to tackle (a 1-tick press is a switch since U4); golden hashes re-recorded (sim.test 600 → 2325028519, ai.test 3600 → 1962172436); u4-game: tapNoBall threshold, "every tap switches / cooldown" and "hold during own kick slides" tests (replaces the old no-flip-flop test); u3-game red loopback seed 3 → 4; fun-critic side-slide test now holds to slide (it tapped, i.e. switched); match-view count matches D-U4-front-4 (drawn to 2 m past ANY line); u4-critic-net phase sequence may lag the host by the last phase at run end; net.test 300 ms RTT p95 bound 0.3 → 0.45 m (bots now slide; D-U4-fix-game-6).
+- **Why**: U4 critic issues — tap no-ops (44 %), slow-tap/tackle boundary, tackle-after-pass swallowed, tackler/victim/referee overlap, dead ball rolling away, long red stoppage, CPU hacking a stationary human, test bot no longer tackling.
+- **Verified**:
+  - `node --test`: 381 tests, 378 pass, 2 todo (pre-existing alloc TODOs), 1 fail = critic-b3-net E2E browser max pred err 0.606 m (known flaky, 1 ms RTT; passed on the re-run, max 0.159 m).
+  - Real keyboard (u4-player-critic --part keys, 2 runs, 60 ticks/s): taps 40–150 ms (2–11 held ticks) 28/29 switch, 0 slides, 1 no-op (was 11/25 no-ops); holds ≥ 220 ms 7/7 slide on held tick 12 (0.18–0.20 s); 160/180 ms presses now switch.
+  - Fouls, CPU v CPU seeds 2–13 + forced reds (u4-player-critic --part fouls): 25 no-card fouls dead median 5.13 s (max 5.45), victim down→getup 25/25, others ≤ 0.05 m/s after 0.5 s, max per-tick step 0.18 m (no teleports), ball max step 0.25 m; yellow (earlier run, 8) median 7.85 s; 6 forced reds: run 8 m/s, off the pitch 6.3–9.3 s, restart median 11.2 s (8.1–14.8; was 12.6–13.4), referee 2.27–2.50 m, others 0 m/s.
+  - Separation (own sim script, 46 fouls, before → after): tackler–victim closest approach after a slide median 0.80 → 1.55 m; referee–victim at the raise min 0.38 → 2.30 m; dead-ball roll max 41 → 2.2 m.
+  - Stationary human carrier (own sim script, 4 seeds): CPU fouls 0.48 → 0.15 per held second.
+  - fun 100 normal LARGE (seeds 1–100): §3.6 PASS — goals 2.20, 20.48 s/shot, save 0.65, restart dead median 1.07 s, stuck 0; fouls 3.95, yellows 1.09, reds 0.04; foul stoppage median none/yellow/red 5.20/8.62/12.43 s (max 7.03/10.55/13.92; was 11.5/13.9 max), 24.7 s per match. 400-match goals with the final rules except deadBallMax 7: 1.84/1.98/2.12/2.49 vs U4 values 2.18/2.15/2.11 (noise).
+  - net: 150 ms RTT p95 0.122 m; 300 ms 0.375 m (bots slide now); forced-red loopback 0/255–263 FULL mismatches, guest phases = host; snapshot 215 B unchanged (no new state).
+  - Frames (u4-foul-frames, seed 4, looked at): slide — tackler and victim side by side, ball 1 m away; yellow — referee, offender and victim in a line, card + banner readable; red — runs to the touchline, camera follows, restart after. u3-crash 1 round: 0 page errors.
+- **Open issues**:
+  - FRONT (menus.js help text / README "Without the ball"): tap now ALWAYS switches (to the nearest OTHER mate) and the no-ball tap/hold split is 0.18 s: README lines "released within 0.15 s", "Nothing happens if you are already the nearest", "still pressed after 0.15 s" are stale; the in-game line "TAP FIRE: SWITCH TO MATE NEAREST BALL" can stay (or "SWITCH PLAYER").
+  - 300 ms RTT p95 prediction error with frequent human slides 0.14–0.41 m (median 0.33) — a slide by/into the guest's player is felt 150 ms late; netcode work if 300 ms RTT matters.
+  - fun fouls 3.95 (< 4) and reds 0.04 (< 0.05) on seeds 1–100; 400-match fouls 4.25: noise, not tuned.
+  - A 12.4–14.8 s red stoppage remains when the exit is 35+ m away (owner: everything waits until he is off).
+
+## U4/U4-verify — 2026-12-08
+- **What changed.** No src changes.
+  - New report: `docs/tracking/rounds/U4/U4.md` (summary, per-item table, metrics vs U3, remaining issues).
+  - `README.md`, "Without the ball": tap/hold split is now 0.18 s, a tap always switches to the nearest other mate, the neutral-stick slide direction, and input is ignored during foul phases. The thresholds paragraph names `tapNoBall_ticks` and `tapAlways`. The "Fouls" section now gives the send-off exit and speed, the taker timing and typical dead times.
+  - `docs/ai/MOVIMIENTO.md`: sections 7, 8 and 9 rewritten from the U4 code. Section 10 point 1 (referee far from the card) is marked resolved.
+  - `docs/tracking/DECISIONS.md`: D-U4-verify-1..2.
+  - New tool `tools/qa/u4-verify-video.mjs`: real-game video, one tick per frame.
+  - Captures in `docs/tracking/rounds/U4/frames/`:
+    - frame strips: 47 yellow, 62 forced red, 31 slide;
+    - `count_*`;
+    - contact sheets `strip_*.png`;
+    - JSON files.
+  - `docs/tracking/rounds/U4/foul.mp4`: 25 s.
+  - `rounds/U4/verify/`: keys, fouls, red, crash, ux-play and perf JSON.
+  - `fun-verify.md` / `.json`.
+  - critic-pack regenerated.
+- **Why.** Verify round U4 against the owner's 4 items.
+- **How verified.**
+  - `node --test`: 381 tests, 379 pass, 0 fail, 2 todo.
+  - Item 1:
+    - 13 natural fouls: victim down then up 13/13; others ≤ 0.05 m/s after 0.5 s; largest step 0.18 m per tick.
+    - Yellow: the referee raises the card at 2.34–2.5 m and is on screen 108/108 ticks; the banner is visible.
+    - Dead time, fun 100: median 5.2 s with no card, 8.6 s with a yellow.
+  - Item 2 (forced reds): runs at 8 m/s, others still, the camera follows him, off the pitch at 7.8–9.4 s, kick at 9.9–11.2 s.
+  - Item 3 (real keyboard):
+    - taps 40–140 ms: 5/5 switch;
+    - presses of 160–180 ms (10–11 ticks): switch;
+    - holds 220–400 ms: 3/3 slide on held tick 11.
+  - Item 4: 22 players in the state and 22 drawn on all presets. On screen at default zoom 6.4–9.9; at the farthest zoom 13.9–18.9, and 12–14 at kick-off. So it is perception.
+  - fun 100 normal LARGE: §3.6 PASS. Goals 2.20, 20.5 s per shot, save rate 0.65.
+  - critic-pack: ref md5 f2253477 identical, 11/11 sprites.
+  - perf:
+    - match scene 59.9 fps, alloc 5.8 kB/frame OVER;
+    - game scene at 1920 41.1 fps.
+  - Crash: 0 errors in 5136 frames. ux-play flow 10/10, online 0 errors.
+  - I looked at every strip and at the video frames.
+- **Open issues.**
+  - A red card stops play 12–14 s on LARGE.
+  - Match-scene allocation is about 3× U3 (sim-side).
+  - fouls 3.95 and reds 0.04 are just under target.
+  - 82/100 matches have both teams with ≥ 2 shots.
+  - The tackler and victim touch at the foul instant.
+  - 300 ms RTT prediction error with slides.
+  - The help text says "nearest" instead of "nearest other".

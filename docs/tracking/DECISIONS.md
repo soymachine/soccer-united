@@ -530,3 +530,119 @@
 - The document is written in Spanish from the current code. Every section gives `file:function`, the exact `ai.json` / `gameplay.json` keys with their current values, how to measure a change, and the known weaknesses.
 - `docs/design/ai-movement.md` (U3-game) covers similar ground. MOVIMIENTO.md is the owner-facing reference; when the two disagree, MOVIMIENTO.md wins until the next AI change re-checks it.
 - Slide distances are reported in sim metres. Pixels are derived from the U2 projection: 10.6 px/m across the pitch, 7.9 px/m along it. Screen deltas are not used because the camera moves during a slide.
+
+## U4/U4-game — staged fouls, send-off run, tap-switch / hold-tackle, 11v11 audit (2026-12-08)
+### D-U4-game-0: API contract for the FRONT builder (written first; GAME side owns it)
+- **New phases** (`state.PHASES`, appended: indices 10, 11, 12; snapshot phase nibble still fits):
+  - `'foul'` — the staged stoppage after every foul whistle. The clock is stopped. Every player except the
+    tackler/victim stands (intent 0, he decelerates to rest in ≈ 0.2 s and turns to watch the foul spot); human
+    sticks/buttons are ignored. The ball is dead (no owner), it rolls to a stop inside the pitch.
+    Ends when phaseT ≥ `gameplay.foulSeq.freezeMin_s` (2.0) AND the victim and the offender are standing
+    (act not `slide`/`down`/`getup`) AND, with a card, the card has been shown for `referee.cardShow_s`.
+  - `'sendoff'` — only after a red (straight or second yellow). At its first tick the player gets `sentOff = true`
+    (control moves off him, his team's shape closes up). He RUNS (act `run`, `foulSeq.sendOffRun_mps` 7) to the
+    nearest way off (`sim.exitOf`): straight over the nearer touchline (x → −3 / WIDTH + 3 at his y), or over the goal
+    line (y → −3 / LENGTH + 3) at least goal half-width + 6 m wide of the goal, whichever is shorter. Everyone else stands
+    still. Ends when he is more than `foulSeq.sendOffClear_m` (2.5) outside the pitch; afterwards he stays there (and
+    at the next kick-off he is parked at x = −4 or WIDTH + 4). FRONT: draw a sent-off player only while he is within
+    2 m of the pitch (−2 ≤ x ≤ WIDTH + 2 and −2 ≤ y ≤ LENGTH + 2) — the U3 rule `x < −2` must be extended.
+    **Camera target during `'sendoff'`: `state.referee.target`** (= the sent-off player; also the only
+    `sentOff` player inside −2.5..WIDTH+2.5).
+  - `'reset'` — everyone walks/jogs (≤ `foulSeq.resetSpeed_mps` 5.5) from where he is to his restart spot: taker
+    0.6 m behind the ball facing the default aim, the wall on the ball–goal line at wallDistance, penalty box
+    cleared + keeper on his line, other opponents out to wallDistance_m, everybody else to the set-piece shape.
+    The ball rolls back to the spot. No teleport (max per-tick displacement = run speed). Human input ignored. The clock is
+    stopped. Ends when the fixed-target players are within `foulSeq.settleTol_m` and the ball is on the spot (or
+    `foulSeq.resetMax_s` 8) → phase `'freekick'` / `'penalty'` (award without re-placing anyone).
+  - `'freekick'` / `'penalty'` as before: the CPU taker waits aux.takeT (0.9–1.5 s; penalties 1.2–1.8 s), a human taker
+    may take at once (autoTakeAfter_s still applies). The referee points until the kick.
+  - `state.restart` is already set during `'foul'`/`'sendoff'`/`'reset'`: `kind` = the awarded `'freekick'|'penalty'`,
+    `team` = awarded team, `x, y` = the spot; `takerId` = −1 until `'reset'` starts, then the taker.
+- **New player act** `'getup'` (`state.ACTS`, appended, index 13): EVERY `'down'` (foul victim, slide end, diving header,
+  keeper dive) is now `'down'` (lying) followed by `'getup'` for `foulSeq.getup_s` (0.6 s), then `'idle'`. The total
+  time on the floor is unchanged for open-play knock-downs (`knockDown(p, dur)`: `'down'` for dur − getup, `'getup'` for
+  the rest; `p.actDir` = the act's duration while `'down'`/`'getup'`). The foul victim gets `foulSeq.victimDown_s` (1.5)
+  of `'down'` (the fall + lying) + `getup_s`. FRONT: `'down'` = fall and lie (hold the floor pose), `'getup'` = rise.
+- **Referee** (no new REF_ACTS) during `'foul'`: `whistle` (whistleHold_s 0.6, he brakes, faces the offender) →
+  no card: `point` (stands, arm toward the awarded team's attack) | card: `run` with `target` = offender (sprints at
+  `referee.approach_mps` 7.5 to `referee.cardDist_m` 2.2 m from him; the ONLY time `act` is `run` with `target ≥ 0`)
+  → `yellow`/`red` (`target` = offender, faces him, `cardShow_s` 1.8 s; raised only once he is ≤ 3 m away and the
+  offender is on his feet). During `'sendoff'`: `point` along the way to the exit, `target` = the sent-off player.
+  During `'reset'`: run/idle to his dead-ball spot (`target` −1); `'freekick'`/`'penalty'`: `point` until the kick.
+  **Camera during `'foul'`: keep `referee` and `players[referee.target]` in view whenever `target ≥ 0`.**
+- **Events**: `foul {by, victim, penalty, x, y}` + `whistle {why:'foul'}` at the foul tick (unchanged).
+  **`card {player, color, team, why}` is now emitted on the tick the referee RAISES the card** (referee act
+  becomes `yellow`/`red`), not at the foul tick; `p.card` and aux `yel*/red*` change on that tick too.
+  `phase` events for `'foul'`, `'sendoff'`, `'reset'` as for any phase.
+- **Aux** (AUX_KEYS appended, hashed, FULL v4): `fsBy` offender, `fsOn` victim, `fsCard` 0 none / 1 yellow / 2 red /
+  3 second yellow, `fsWhy` CARD_WHY index (−1), `fsShown` 1 once the card was raised, `fsMask` bitmask of the players
+  with a fixed walk-in target (wall / penalty box movers). Sim-internal; FRONT does not need them.
+- **Controls (owner item 3)** — new `state.ctl[s].nbT` (s FIRE held without the ball, −1 idle; CTL_KEYS appended).
+  Without the ball: **tap FIRE** (released within `controls.tapMax_ticks` 9 = 0.15 s) = switch to the team-mate
+  nearest the ball (if he is nearer than us; within 7 m of the ball he must be 1.5 m nearer; 0.3 s cooldown);
+  **hold FIRE** = slide tackle at once when the hold reaches the threshold (10th tick), along the stick (neutral
+  stick: at the ball if it is within 7 m, else along the facing); a ball in the air within reach (0.4–2.4 m high,
+  2.5 m away) is headed on the PRESS. B (FIRE2) = switch (unchanged). With the ball nothing changed.
+  Help text (menus.js / README): "NO BALL: TAP FIRE = SWITCH TO MATE NEAREST BALL, HOLD FIRE = SLIDE TACKLE,
+  BALL IN THE AIR: FIRE = HEADER, B = SWITCH".
+
+### D-U4-game-1: staged foul timeline, clock stopped
+Foul → phase `'foul'` (≥ foulSeq.freezeMin_s 2.0 s; ends when victim and offender are upright and any card is done; guard foulMax_s 12) → `'sendoff'` (red only) → `'reset'` (walk to restart spots, ≤ resetMax_s 8) → `award(..., walked)` → freekick/penalty with NO teleport. The victim's `'down'` ends with a separate `'getup'` act (getup_s 0.6, same total time) so FRONT can play a rise clip. The card is raised (event + `p.card` + aux yel/red counts) only when the referee is ≤ cardRaiseMax_m 3 m from an upright offender. The match clock is stopped in all three phases: the owner asked for time "to see it all", and counting 5–14 s per foul against a 150 s half would eat the play time. Why not a timer-only freeze: walking back must end on the spots, so `reset` ends on arrival (settleTol_m 0.35), not on a clock.
+### D-U4-game-2: send-off exit = nearest touchline or goal line beside the goal, at 7 m/s
+`sim.exitOf`: the shorter of (touchline, y clamped 4..L−4) and (goal line with |x−CX| ≥ GOAL.halfWidth + 6), 3 m outside. sendOffRun_mps 7 (a sprint, not the old walk); play waits until he is sendOffClear_m 2.5 m outside. Mid-pitch red on LARGE is still ~7 s of running (45 m); accepted: the owner asked that everything wait and the camera follow.
+### D-U4-game-3: penalty taker within 30 m; no catch/possession on the foul tick
+After a walk-back a 70 m penalty taker took 10 s; chooseTaker now prefers the best shooter within PEN_TAKER_NEAR_M 30. A keeper catch or possession change on the foul tick handed control to the keeper (flip-flop): `keeperSaves`/`possession` skip while `ctx.foulBy >= 0`; slides and headers make no contacts outside 'play'.
+### D-U4-game-4: tap = switch, hold = slide, header on the press
+No-ball FIRE: header at once if the ball is in the air within reach; released within tapMax_ticks (9) → switch; still held on tick 10 → slide (no wait for the release, so the tackle is not late by the hold). Neutral stick: at the ball within lungeMax_m if it is not ours, else facing. One action per press (`ctl.nbT = -2`). Reusing tapMax_ticks keeps one "tap" definition for the whole game. Cost: a tackle starts 0.15 s after the press (it used to start on the press).
+### D-U4-game-5: snapshot keeps the restart kind during foul phases
+Ball-flags byte bit 6 = restart kind 'penalty' while phase is foul/sendoff/reset (otherwise the guest could not tell free kick from penalty for the HUD / walk targets). 215 B unchanged; FULL_VERSION 4 (ctl.nbT, aux fs*).
+### D-U4-game-6: 11 v 11 audit — no state bug
+22 players at every kick-off and every open-play tick on all 4 presets (u4-game test 12); only reds remove players. The "fewer players" impression is the view (~45×34 m of 90.7×146.6 m); FRONT owns it (D-U4-front-5).
+### D-U4-game-7: foul-rate change is noise
+fun 100 seeds 1–100: fouls 3.86 vs base 4.43; seeds 101–200: 4.64 vs base 4.18. The rand order in cardFor is unchanged; the sequence only diverges after the first foul.
+
+## U4/U4-front — staged foul presentation, card/send-off camera, tap/hold help text, 11 v 11 audit (2026-12-08)
+### D-U4-front-1: a knocked-down player lies on the pitch until the sim says 'getup'
+- Contract D-U4-game-0: every knock-down is 'down' (fall + lie) then 'getup' (foulSeq.getup_s 0.6 s). The existing `fall` clip (hand-keyed trip, ground k2–5, getup k6–10) already is a "fouled" fall, so no new clip: the view plays it at fallRate 1 and HOLDS it on the last ground key (new animator option `holdAt_s` / method `holdAt(t)`); 'getup' releases it and `setRate` fits the rest of the clip (get-up keys, plus any fall keys not yet shown when the down was short) into getup_s (rate clamped 0.4–3). A slide's 'down' holds the slide clip on its ground key k7 the same way. Any act other than 'down' releases a hold (never stuck lying). Dives keep their clip.
+- Why: the U3 view fitted the whole fall clip to the down time (rate ≥ 0.6, so ≤ 1.5 s); the victim's 1.5 s on the floor + 0.6 s get-up would have stretched the impact into slow motion.
+- Capture tools must render every tick: the view advances clips by the frame dt clamped to maxAnimDt_s 0.1, so sampling every 12 ticks slowed every clip ×2 (seen in the first capture: get-ups still running while players jogged).
+### D-U4-front-2: the camera holds the foul spot, frames the card, follows the sent-off player
+- director.cardCam (state-driven: the same for host, guest and any view of the state): phase 'foul' → `camera.spot(restart.x, restart.y)` (the dead ball rolls away; without this the view followed it and the tackle left the screen); referee act 'run'/'yellow'/'red' with target ≥ 0 during 'foul' → `camera.pair(target)` (midpoint of referee and offender, bodies not feet); phase 'sendoff' → `camera.focus(referee.target, true)` (focus now allowed on a sent-off player, followSendOff_hz 5); leaving these → focus(-1) + a scripted pan back to the ball. Restart pans that fire inside a card stage are skipped (the end pan covers them).
+- Whistle / point without a card do not pair: the referee may be 20–30 m away and the midpoint would push the foul off-centre; the owner asked to see the tackle and the fall.
+### D-U4-front-3: card banner on the raise; no FOUL caption over the foul
+- The card event now comes on the raise tick (D-U4-game-0); hud.js still keeps the banner `pending` until state.referee.act is yellow/red (or 8 s / no referee → U3 timing), so it works with either event timing (tests/u3-front updated).
+- A 'FOUL' set-piece caption was tried and dropped: the caption band sits at mid-screen, exactly over the foul spot the camera now centres on.
+- The HUD marker of a controlled player blinks during 'getup' as during 'down'.
+### D-U4-front-4: sent-off players are drawn until 2 m past ANY line
+- The sim runs him to the NEAREST touchline (x → −3 or WIDTH + 3). The view drops a sent-off player once x < −2, x > WIDTH + 2 (or the same past a goal line); before only x < −2 (he would have stood forever beside the right touchline).
+### D-U4-front-5: item 4 (11 v 11) is perception, not a bug — evidence
+- tools/qa/u4-count.mjs, all 4 presets, a full CPU match sampled every 15 s: 11 v 11 in state at every sample, view.characters = 22 players + referee at every sample (maxCharacters 26 ≥ 23, no culling, no impostor limit), no wrong sentOff flags. On screen at the default zoom (45 × 34 m) only 6–9 players on average (LARGE 7.3 of 22); at the farthest zoom (90 × 68 m) 15–20; a kick-off at the farthest zoom shows 12–14 because the pitch is 110–165 m long. The whole-pitch overview (same tick, camera stepped down the pitch, G-buffer union) shows 22/22 + referee on every preset.
+- Not changed: the default zoom and the radar default (OPTIONS → RADAR ON shows all 22 dots) are owner choices; noted in the report.
+### D-U4-front-6: controls help text for tap = switch / hold = slide
+- NO BALL lines: "TAP FIRE: SWITCH TO MATE NEAREST BALL", "HOLD FIRE: SLIDE TACKLE ALONG STICK", "BALL IN THE AIR NEAR YOU: HEADER", "B: SWITCH TO MATE NEAREST BALL" (≤ 39 chars, 10 rows from y 104; screenshot rounds/U4/front/controls_1280x1024.png). README "Without the ball" + a new "Fouls, cards and send-offs" section.
+### D-U4-player-critic-1: how the tap/hold split is judged from the player's seat
+- Real rAF loop + Playwright keyboard (tools/qa/u4-player-critic.mjs --part keys): SPACE presses of 40/70/100/120/140 ms (taps) and 160/180/220/300/400 ms (holds), held ticks and outcome read from a per-tick log (wrapped match.step), not from the code. A tap "works" only if it visibly does something; a tap that is a no-op because the controlled player is already nearest counts against the feel (the owner's complaint was "switching doesn't work well"), even though it follows D-U4-game-1.
+- Fouls judged on every natural foul of 10 CPU v CPU seeds tick by tick (others' speed, act timelines, per-tick max displacement > 0.2 m = teleport, referee distance/raise ticks, dead time) plus the U4-front frames looked at by eye.
+### D-U4-fix-game-1: every no-ball tap switches (to the nearest OTHER mate)
+Player critic: 11/25 real-keyboard taps (44 %) did nothing because the controlled player was already nearest or within the 1.5 m fireMargin, so the owner would still feel "switching doesn't work". Now (`ai.json switching.tapAlways` true) a tap always switches to the team-mate nearest the ball other than the controlled one — the next-nearest when he is nearest — unless the last switch is younger than `cooldown_s` 0.3 s. Repeated taps therefore cycle between the two best-placed players; that is the player's explicit choice each time, not the automatic flip-flop D-U3-game-1 forbids (control still never moves by itself while defending). The help text "TAP FIRE: SWITCH TO MATE NEAREST BALL" stays true (FRONT/README note: "nearest other mate"; "nothing happens if you are the nearest" is no longer true). `tapAlways false` restores the U4 margin rule. Rejected: a 'no switch' marker flash — it explains the no-op but keeps it.
+### D-U4-fix-game-2: no-ball tap threshold 11 ticks (0.18 s); a press during the own kick still counts
+`controls.tapNoBall_ticks` 11 (with the ball `tapMax_ticks` 9 is unchanged). Measured taps were 40–140 ms = 3–9 held ticks and a deliberate 150–160 ms click sat on the 9-tick boundary (2/3 slid). The critic suggested 7–8 ticks; lowering the threshold would turn MORE slow taps into tackles, so it goes the other way: 2 ticks of margin above the slowest measured tap, at a cost of +33 ms before a held tackle starts (slide on held tick 12, 0.18–0.20 s). A FIRE press that starts during the player's own 'kick' act is armed (`ctl.nbT` 0) and counts from the end of the kick, so a hold right after a pass slides (was swallowed, nbT −2). Scripted acts (slide, down, getup, dive, header) still swallow the press.
+### D-U4-fix-game-3: tackler, victim and referee do not overlap
+At the whistle the victim falls AWAY from the offender (along the slide, else offender → victim) by `foulSeq.victimPush_m` 0.8 m on top of his own momentum (fall speed capped at victimFallMax_mps 9; 'down' decays it ×0.85 a tick → ≤ 0.12 m a tick, no teleport), and a sliding offender's speed is cut to `slideStopMul` 0.3 (the slide stops at the man instead of carrying him over the victim). The referee's card spot is 2.5 m from the offender on the side away from the victim (weight 2) bent toward the side he comes from (weight 1), when the victim lies within 4 m. Measured (CPU v CPU seeds 2–13, 46 fouls, before → after): closest tackler–victim approach in the 1.5 s after a slide foul median 0.80 → 1.55 m; referee–victim at the raise min 0.38 → 2.30 m (median 3.86); referee–offender 2.29–2.54 m (unchanged).
+### D-U4-fix-game-4: dead ball stops near the foul; send-off 8 m/s, play resumes 1 m past the line
+`foulSeq.ballDecel_mps2` 6 → 14 and the ball's speed capped at `deadBallMax_mps` 8 at the whistle: max roll during the freeze 2.2 m (same 46 fouls before: 41 m for a ball just struck). (7 m/s also worked; 8 kept the 20-match fun gate test at 2.4 goals — 7 gave 1.7 there, which 400 matches show is noise: 1.84/1.98/2.12/2.49 vs 2.18/2.15/2.11 with the U4 values.) Red card: `sendOffRun_mps` 7 → 8 and `sendOffClear_m` 2.5 → 1.0 (FRONT keeps drawing him to 2 m past the line, so the camera still sees him leave). The owner's "everything is stopped until he has left the pitch" is kept literally (no early reset). Measured forced reds (6, seeds 4–12, u4-player-critic --part fouls --forceRed): run 8 m/s, off the pitch 6.3–9.3 s after the foul, others 0 m/s, restart 8.1–14.8 s (median 11.2 s; critic before: 12.6–13.4 s, fun median 13.1 s).
+### D-U4-fix-game-5: the CPU does not hack a human standing on the ball
+A human holding the ball still drew 17–21 CPU fouls per 3-minute test match (0.40 a held second), almost all CPU slides plus standing charges/tugs. Against a HUMAN carrier slower than 1.5 m/s the CPU slide rate is × `ai.roles.slideStillMul` 0.05 and charge/tug foul chances × `tackle.chStillMul` 0.1: the CPU plays for the ball on foot (autoSteal) instead. Human carriers only, so CPU v CPU balance is untouched (the all-carriers variant dropped fun goals 2.14 → 1.92 and reds 0.08 → 0.03). Measured (human holds still whenever he has the ball, BRA–ARG seeds 3/5/7/11, 3-minute matches): CPU fouls on him 74 in 154 s held (0.48/s) → 34 in 233 s (0.15/s), i.e. ~18 → ~8.5 per test match.
+### D-U4-fix-game-6: test bot holds FIRE to tackle
+`tests/helpers/sim-harness.mjs` makeBot pressed FIRE for 1 tick near a carrier, which since U4 is a tap = switch (and with tapAlways it switched AWAY from the player at the ball, raising 300 ms-RTT p95 prediction error to 0.31–0.38 m). It now holds 13 ticks (a slide), as a player would. Cost: at 300 ms RTT the guest's prediction error grows when his player slides or is slid into (seeds 1–8 p95 0.14–0.41 m, median 0.33, vs 0.07–0.43, median 0.23, with the old no-slide bot; tap-bot + tapAlways median 0.32). net.test's 300 ms bound is 0.45 m (150 ms keeps < 0.3; u4-critic-net forced reds 0.11/0.24 m). Golden hashes re-recorded (sim 600: 2325028519, AI 3600: 1962172436); u3-game red-card loopback seed 3 → 4 (seed 3 drew no red any more; 4–9 all do).
+
+### D-U4-fix-front-1: RADAR ON by default (owner item 4, perception)
+State is 11 v 11 on every preset (D-U4-game-6, D-U4-front-5), but the default view shows ~45×34 m, so about 8/22 players are on screen on LARGE (12/22 at the farthest zoom at kick-off). Of the three remedies offered (radar default, wide establishing view, farther default zoom), the radar is the only one that shows all 22 at every moment, costs nothing (an existing, tested HUD element, 40×52 px bottom-right), and keeps the zoom/pixel scale the game was tuned for. An establishing shot would need a frame-size change mid-match (zoom = framebuffer size) and still loses the players a second later. `su.options` gets a schema version (`ov: 2`): an older save always carried `radar: false` (the old default was written by every save), so that value is dropped once; a choice saved from v2 on is kept. Reversible by flipping DEFAULT_OPTIONS.radar.
+
+### D-U4-fix-front-2: the U4 allocation increase is sim-side, not the animator/view
+Critic: match scene 3.5–5.7 kB/frame (U4) vs 1.2–1.5 kB (U3), blamed on animator holdAt/setRate. Cross-check: U3 HEAD + the 7 U4 front files = 1295 / 2527 B/frame (U3 HEAD 2361 / 1849); U4 + the U3 front files = 5676 / 5298 (U4 5728 / 4799), same host, perf.mjs 15 windows. Repeatable snapshot windows (state restored, 60 ticks × 9, seed 1, ticks 1200–7200): render after a step costs 100–140 B/frame in both trees; sim step costs 474–1037 B/tick in U4 vs 197–523 in U3; top site at tick 2400 is ai/shape.js prepareShape (330 B/step in U4, absent in U3 at that tick; shape.js itself is unchanged, so a deopt from new sim state types). view-alloc.mjs: view 70–82 / frame 52 B/frame in U4 vs 70–106 / 16–52 in U3. perf.mjs's single reading is dominated by which phase its windows land in (corner/goal windows read 10–19 kB/frame in both trees). The front was left as is (holdAt/rate are created as numbers once per play(): a one-time field-representation change, no per-frame boxing); the sim item goes to the game owner.
+
+### D-U4-verify-1: the foul video is a natural yellow from kick-off, not a forced card
+`docs/tracking/rounds/U4/foul.mp4` uses BRA–ARG seed 14, ticks 0–1500 (25 s at 60 fps). This is the first natural yellow card in the seeds that `u4-foul-frames` searches: the foul comes at 7.6 s, the card at 11.0 s, the restart at 15.65 s. The window shows open play, the whole staged sequence, and about 9 s of play after the kick, with nothing forced. The red-card strip does use `--forceRed`, because natural reds are rare (0.04 per match). Recorded with a new tool, `tools/qa/u4-verify-video.mjs`, which renders one tick per frame in hold mode.
+### D-U4-verify-2: item 4 verdict — no bug; no in-game zoom can show all 22 on LARGE
+State, view and draw counts are 22 at every sample on all 4 presets (u4-count). The farthest zoom shows 90.5×68.2 m, and the LARGE pitch is 90.7×146.6 m. Players spread along its length, so at most 12–14 of 22 fit on screen at kick-off. All 22 are visible in two places: the radar, which is on by default since D-U4-fix-front-1, and the QA whole-pitch overview. The overview is a capture camera, not an in-game zoom. The report says this plainly instead of claiming that a farthest-zoom frame shows 22.

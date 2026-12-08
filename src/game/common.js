@@ -31,7 +31,9 @@ export const REQ = Object.freeze({
 });
 
 /** Acts during which the sim, not the mover, drives the player (scripted motion). */
-export function isScripted(act) { return act === 'slide' || act === 'down' || act === 'dive' || act === 'header'; }
+export function isScripted(act) { return act === 'slide' || act === 'down' || act === 'getup' || act === 'dive' || act === 'header'; }
+/** On the floor (knocked down or getting up; U4). */
+export function isFloored(act) { return act === 'down' || act === 'getup'; }
 /** Player cannot act (play the ball, tackle) right now. */
 export function isBusy(p) { return p.sentOff || isScripted(p.act) || p.act === 'kick'; }
 

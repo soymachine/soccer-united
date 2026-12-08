@@ -13,7 +13,7 @@ import { createSim } from '../src/game/sim.js';
 import { createPalette } from '../src/engine/render/palette.js';
 import { createClipLibrary } from '../src/engine/anim/clip.js';
 import { createMatchView, resolveKits, PLAYER_OBJ_BASE } from '../src/game/view/match.js';
-import { SX } from '../src/game/pitch.js';
+import { SX, WIDTH, LENGTH } from '../src/game/pitch.js';
 
 const read = (p) => JSON.parse(fs.readFileSync(`${ROOT}/${p}`, 'utf8'));
 const JSONS = Object.fromEntries(fs.readdirSync(`${ROOT}/data/anim`).filter((f) => f.endsWith('.json') && !f.startsWith('_'))
@@ -36,7 +36,8 @@ function run({ n = 3600, seed = 4, humans = [null, null], half = 90, home, away,
     const ev = sim.step(state, [bots[0] ? bots[0](state) : null, bots[1] ? bots[1](state) : null]);
     mv.update(view, state, prev, 1);
     // U3: + the referee; a sent-off player is drawn while he walks off (x ≥ −2)
-    assert.equal(view.characters.length, state.players.filter((p) => !p.sentOff || p.x >= -2).length + (state.referee ? 1 : 0));
+    // U4 (D-U4-front-4): drawn until 2 m past ANY line (he may leave by either touchline or a goal line)
+    assert.equal(view.characters.length, state.players.filter((p) => !p.sentOff || (p.x >= -2 && p.x <= WIDTH + 2 && p.y >= -2 && p.y <= LENGTH + 2)).length + (state.referee ? 1 : 0));
     for (let i = 0; i < 22; i++) {
       const a = state.players[i].act;
       if (a !== lastAct[i]) { const k = `${a}:${mv.animators[i].action || 'loco'}`; pairs[k] = (pairs[k] || 0) + 1; lastAct[i] = a; }

@@ -19,7 +19,9 @@
 //   (> 8 s with the ball not moving outside goal/half-time), longest open-play
 //   gap without a shot, home/away goal split, AI and step cost per tick; U3: fouls, yellow
 //   cards, red cards (incl. second yellows) and send-offs per match (fun checks 4–10 fouls,
-//   1–3 yellows, 0.05–0.2 reds; reported, no exit code).
+//   1–3 yellows, 0.05–0.2 reds; reported, no exit code). U4: foul stoppage time (foul whistle →
+//   open play: the staged 'foul' / 'sendoff' / 'reset' phases + the free kick wait) per class
+//   (no card / yellow / red: n, median, max) and per match; those phases are not "stuck".
 // It then checks the §3.6 acceptance:
 //   2–8 goals/match, 0 stuck states, median restart dead time ≤ 3 s,
 //   ≥ 1 shot per 25 s of play, keeper save rate 45–75 % (U1: was 70 %).
@@ -109,10 +111,11 @@ export function runFunMatch(T, teams, o) {
     swings: 0, passes: 0, passesOk: 0, thirds: [0, 0, 0], possT: [0, 0],
     setPieces: { kickoff: 0, throw: 0, corner: 0, goalkick: 0, freekick: 0, penalty: 0 },
     deliveries: 0, deliveriesOk: 0, passLenSum: 0, longOk: 0, longAll: 0, switches: 0, crosses: 0, crossesOk: 0,
-    dead: [], stuck: 0, stuckMax: 0, longestNoShot: 0, playS: 0, fouls: 0, cards: 0,
+    dead: [], foulStop: [], stuck: 0, stuckMax: 0, longestNoShot: 0, playS: 0, fouls: 0, cards: 0,
     stepMs: 0, aiMsPerTick: 0, ticks: 0,
   };
   let lastPossTeam = -1, pendingPass = -1, phaseStart = 0, lastShotT = 0, stillT = 0;
+  let foulT0 = -1, foulCard = 0;                        // U4: staged foul in progress (tick of the whistle, card class)
   // delivery in flight (U1-ai-space): team, kind (cross?), kick spot; resolved by the next touch.
   // A header / volley / shot of the same team counts as reaching a team-mate (aerial balls).
   let dTeam = -1, dCross = false, dx0 = 0, dy0 = 0;
@@ -134,8 +137,11 @@ export function runFunMatch(T, teams, o) {
     const prevPhase = st.phase;
     const evs = sim.step(st, inputs);
     for (const e of evs) {
+      if (e.kind === 'foul') { foulT0 = st.tick; foulCard = 0; }
+      if (e.kind === 'card' && foulT0 >= 0) foulCard = e.color === 'red' ? 2 : 1;
       if (e.kind === 'phase') {
         if (RESTARTS.has(e.prev) && e.phase === 'play') m.dead.push((st.tick - phaseStart) * dt);
+        if (e.phase === 'play' && foulT0 >= 0) { m.foulStop.push([foulCard, (st.tick - foulT0) * dt]); foulT0 = -1; }
         if (RESTARTS.has(e.phase)) { phaseStart = st.tick; m.setPieces[e.phase]++; }
       } else if (e.kind === 'kick') {
         pendingPass = -1;                                   // any new kick ends the previous pass
@@ -171,7 +177,8 @@ export function runFunMatch(T, teams, o) {
     // stuck: ball not moving outside goal/half-time phases
     const moved = Math.abs(b.x - lx) + Math.abs(b.y - ly) + Math.abs(b.z - lz) > 1e-4;
     lx = b.x; ly = b.y; lz = b.z;
-    if (!moved && st.phase !== 'goal' && st.phase !== 'halftime' && st.phase !== 'end') {
+    if (!moved && st.phase !== 'goal' && st.phase !== 'halftime' && st.phase !== 'end' &&
+        st.phase !== 'foul' && st.phase !== 'sendoff' && st.phase !== 'reset') {
       stillT += dt;
     } else {
       if (stillT > STUCK_S) m.stuck++;
@@ -251,6 +258,12 @@ export function summarize(ms) {
     yellowsPerMatch: r2(sum((m) => m.yellows ?? 0) / n),
     redsPerMatch: r2(sum((m) => m.reds ?? 0) / n),
     sendOffsPerMatch: r2(sum((m) => m.sendOffs ?? 0) / n),
+    // U4: foul stoppage (whistle → open play) by card class, and per match
+    foulStoppage_s: Object.fromEntries(['none', 'yellow', 'red'].map((name, c) => {
+      const v = ms.flatMap((m) => (m.foulStop ?? []).filter((f) => f[0] === c).map((f) => f[1]));
+      return [name, { n: v.length, median: r2(median(v)), max: r2(v.length ? Math.max(...v) : 0) }];
+    })),
+    foulStoppagePerMatch_s: r2(sum((m) => (m.foulStop ?? []).reduce((a, f) => a + f[1], 0)) / n),
     stepMsPerTick: Math.round(sum((m) => m.stepMs) / n * 1e4) / 1e4,
     aiMsPerTick: ms[0].aiMsPerTick == null ? null : Math.round(sum((m) => m.aiMsPerTick) / n * 1e4) / 1e4,
     aiP99MsPerTick: ms[0].aiP99Ms == null ? null : Math.max(...ms.map((m) => m.aiP99Ms)),
@@ -340,7 +353,7 @@ async function main() {
   const js = args.json ? path.resolve(args.json) : md.replace(/\.md$/, '.json');
   const argStr = process.argv.slice(2).join(' ');
   fs.writeFileSync(md, toMarkdown(s, { list, difficulty: args.difficulty, half: args.half }, argStr));
-  fs.writeFileSync(js, JSON.stringify({ args, summary: s, matches: list.map((m) => ({ ...m, dead: undefined, deadMedian: r2(median(m.dead)) })) }, null, 1));
+  fs.writeFileSync(js, JSON.stringify({ args, summary: s, matches: list.map((m) => ({ ...m, dead: undefined, foulStop: undefined, deadMedian: r2(median(m.dead)) })) }, null, 1));
   console.log(JSON.stringify(s, null, 1));
   if (!s.pass) process.exitCode = 1;
 }

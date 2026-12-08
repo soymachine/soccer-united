@@ -173,6 +173,9 @@ export function createRefereeView({ T, cv, lib, teams, kits }) {
     INP.speed = sig ? 0 : r.speed; INP.face = f; INP.x = sx; INP.y = sy;
     INP.hold = false; INP.heightClass = d.look.height; INP.dt = dt;
     if (ball) { INP.ball.x = ball.x; INP.ball.y = ball.y; INP.ball.z = ball.z; LOOK[0] = ball.x; LOOK[1] = ball.y; LOOK[2] = ball.z + 0.11; INP.lookAt = sig ? null : LOOK; }
+    // U4 (D-U4-game-0): running to the offender to show a card (act 'run', target ≥ 0): he looks at him
+    const tp = rf.act === 'run' && rf.target >= 0 && state.players ? state.players[rf.target] : null;
+    if (tp) { LOOK[0] = tp.x; LOOK[1] = tp.y; LOOK[2] = 1.6; INP.lookAt = LOOK; }
     an.update(undefined, INP);
     POSE.x = sx; POSE.y = sy; POSE.face = f; POSE.pose = an.pose;
     cv.pose(d, POSE);

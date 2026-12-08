@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { createMatch, createInput, inputFromVector, clone, copyInto, hashState, slotOf, REF_ACTS, BALL_FLAGS } from '../src/game/state.js';
 import { createSim } from '../src/game/sim.js';
 import { startSlide } from '../src/game/actions.js';
-import { CX, CY, LENGTH, PENALTY_BOX, objInPenaltyBox, defendedEnd } from '../src/game/pitch.js';
+import { CX, CY, LENGTH, WIDTH, PENALTY_BOX, objInPenaltyBox, defendedEnd } from '../src/game/pitch.js';
 import { formationOf } from '../src/game/teams.js';
 import {
   SNAPSHOT_BYTES, encodeSnapshot, decodeSnapshot, snapshotQuantize, createSnapMeta, encodeFull, decodeFull, MSG, fullTick,
@@ -51,6 +51,7 @@ test('switching: no automatic switch while defending (the opponents keep the bal
 });
 
 test('switching: FIRE out of tackle reach switches to the team-mate nearest the ball; FIRE again in reach slides', () => {
+  // U4 (D-U4-game-1): a TAP switches, a HOLD (past controls.tapMax_ticks) slides
   const { st, sim } = openPlay();
   control(st, 0, 5);
   put(st.players[5], CX - 25, CY + 25);
@@ -58,18 +59,18 @@ test('switching: FIRE out of tackle reach switches to the team-mate nearest the 
   put(st.players[14], CX + 10, CY - 3);
   giveBall(st, 14);
   const inp = idle(); inp[0].fire = true;
-  sim.step(st, inp);
+  sim.step(st, inp); sim.step(st, idle());                     // tap: press, release
   assert.equal(st.ctrlOf[0], 7, 'switched to the nearest team-mate');
   assert.notEqual(st.players[5].act, 'slide');
-  // a second press right away is not another switch: he is the nearest and within reach → slide
-  const rel = idle(); sim.step(st, rel); sim.step(st, rel);
+  const rel = idle();
   for (let t = 0; t < 20; t++) sim.step(st, rel);             // past the switch cooldown
   put(st.players[14], CX + 10, CY - 3); giveBall(st, 14);
   const b = st.ball, p = st.players[7];
   assert.ok(Math.hypot(b.x - p.x, b.y - p.y) <= D.T.gameplay.controls.slideTriggerDist_m, 'in reach');
-  const f = idle(); f[0].fire = true; sim.step(st, f);
+  const f = idle(); f[0].fire = true;
+  for (let t = 0; t < (D.T.gameplay.controls.tapNoBall_ticks ?? D.T.gameplay.controls.tapMax_ticks) + 1 && p.act !== 'slide'; t++) sim.step(st, f);
   assert.equal(st.ctrlOf[0], 7);
-  assert.equal(p.act, 'slide', 'FIRE in tackle reach slides');
+  assert.equal(p.act, 'slide', 'FIRE held in tackle reach slides');
 });
 
 test('switching: a team-mate who gains the ball gets control at once (the only automatic switch)', () => {
@@ -219,16 +220,20 @@ test('red card: the fouler is sent off and walks off, his team plays 10 with a f
   giveBall(st, 19);
   put(st.players[fouler], CX, CY - 0.9, Math.PI / 2);          // right behind him
   let card = null, foul = null;
-  for (let t = 0; t < 12 && !card; t++) { charge(st.players[fouler]); for (const e of sim.step(st, [null, null])) { if (e.kind === 'card') card = { ...e }; if (e.kind === 'foul') foul = { ...e }; } }
+  for (let t = 0; t < 12 && !foul; t++) { charge(st.players[fouler]); for (const e of sim.step(st, [null, null])) { if (e.kind === 'card') card = { ...e }; if (e.kind === 'foul') foul = { ...e }; } }
   assert.ok(foul && foul.by === fouler && typeof foul.x === 'number', 'foul event with the spot');
-  assert.ok(card && card.player === fouler && card.color === 'red' && card.team === 0, JSON.stringify(card));
-  const p = st.players[fouler];
-  assert.equal(p.sentOff, true); assert.equal(p.card, 2); assert.equal(st.aux.red0, 1);
+  // U4 (D-U4-game-0): the referee whistles, runs to him and only then raises the card
+  assert.equal(st.phase, 'foul');
   assert.equal(st.referee.act, 'whistle'); assert.equal(st.referee.target, fouler);
-  // whistle → red → point
   const seen = new Set();
-  for (let t = 0; t < 60 * 3; t++) { sim.step(st, [null, null]); seen.add(st.referee.act); }
-  assert.ok(seen.has('red'), [...seen].join(','));
+  for (let t = 0; t < 60 * 10 && !card; t++) { for (const e of sim.step(st, [null, null])) if (e.kind === 'card') card = { ...e }; seen.add(st.referee.act); }
+  assert.ok(card && card.player === fouler && card.color === 'red' && card.team === 0, JSON.stringify(card));
+  assert.ok(seen.has('run'), [...seen].join(','));
+  assert.equal(st.referee.act, 'red');
+  const p = st.players[fouler];
+  assert.equal(p.card, 2); assert.equal(st.aux.red0, 1);
+  for (let t = 0; t < 60 * 10 && st.phase !== 'sendoff'; t++) sim.step(st, [null, null]);
+  assert.equal(st.phase, 'sendoff'); assert.equal(p.sentOff, true);
   // formation: the slot-10 forward dropped into the vacant DF slot; 4 DF, 4 MF, 1 FW remain
   assert.equal(slotOf(st, 10), 2);
   const roles = { DF: 0, MF: 0, FW: 0 };
@@ -239,7 +244,7 @@ test('red card: the fouler is sent off and walks off, his team plays 10 with a f
   // he walks off and the 10 play on (no further cards: the red-for-everything tuning is reset)
   T.gameplay.tackle.redSeverity = 99; T.gameplay.tackle.yellowSeverity = 99; T.gameplay.cards.dogsoDist_m = 0;
   for (let t = 0; t < 60 * 30; t++) sim.step(st, [null, null]);
-  assert.ok(p.x < 0, `sent-off player off the pitch (x ${p.x.toFixed(1)})`);
+  assert.ok(p.x < -2 || p.x > WIDTH + 2 || p.y < -2 || p.y > LENGTH + 2, `sent-off player off the pitch (${p.x.toFixed(1)}, ${p.y.toFixed(1)})`);
   let onPitch = 0;
   for (let j = 0; j < 11; j++) { const q = st.players[j]; if (!q.sentOff && q.x > -1 && q.x < 200) onPitch++; }
   assert.equal(onPitch, 10);
@@ -256,7 +261,8 @@ test('second yellow is a red (why "second")', () => {
   put(st.players[19], CX, CY, Math.PI / 2); giveBall(st, 19);
   put(st.players[3], CX, CY - 0.9, Math.PI / 2);
   let card = null;
-  for (let t = 0; t < 12 && !card; t++) { charge(st.players[3]); for (const e of sim.step(st, [null, null])) if (e.kind === 'card') card = { ...e }; }
+  for (let t = 0; t < 12 && st.phase === 'play'; t++) { charge(st.players[3]); sim.step(st, [null, null]); }
+  for (let t = 0; t < 60 * 20 && st.phase !== 'freekick'; t++) for (const e of sim.step(st, [null, null])) if (e.kind === 'card') card = { ...e };
   assert.ok(card && card.color === 'red' && card.why === 'second', JSON.stringify(card));
   assert.equal(st.players[3].sentOff, true);
 });
@@ -279,7 +285,9 @@ test('codec: snapshot stays 215 B and carries the referee exactly; FULL v3 carri
   const { st, sim } = openPlay(T, { humans: [{ team: 0 }, { team: 1 }] });
   alignSteal(st, sim, idle());
   put(st.players[19], CX, CY, Math.PI / 2); giveBall(st, 19); put(st.players[2], CX, CY - 0.9, Math.PI / 2);
-  for (let t = 0; t < 70; t++) { if (t < 12 && !st.players[2].sentOff) charge(st.players[2]); sim.step(st, idle()); }
+  for (let t = 0; t < 12 && st.phase === 'play'; t++) { charge(st.players[2]); sim.step(st, idle()); }
+  for (let t = 0; t < 60 * 10 && st.referee.act !== 'red'; t++) sim.step(st, idle());   // U4: raised after the run to him
+  for (let t = 0; t < 20; t++) sim.step(st, idle());
   assert.ok(['red', 'whistle'].includes(st.referee.act), st.referee.act);
   const q = clone(st); snapshotQuantize(q);
   const meta = createSnapMeta(); meta.hostInput = { ang: 200, mag: 15, fire: true, fire2: true };
@@ -294,7 +302,7 @@ test('codec: snapshot stays 215 B and carries the referee exactly; FULL v3 carri
     assert.equal(out.players[i].sentOff, q.players[i].sentOff); assert.equal(out.players[i].ctrl, q.players[i].ctrl);
   }
   const full = encodeFull(st), back = decodeFull(full, createMatch(SET()));
-  assert.equal(full[1], 3, 'FULL v3');
+  assert.equal(full[1], 4, 'FULL v4 (U4)');
   assert.equal(hashState(back), hashState(st));
   assert.deepEqual(back.referee, st.referee);
   assert.equal(back.aux.red0, 1);
@@ -303,7 +311,7 @@ test('codec: snapshot stays 215 B and carries the referee exactly; FULL v3 carri
 test('loopback host + guest with a red card: guest gets the card event, the sent-off flag and the referee; keyframes match', () => {
   const T = loadData().T;
   T.gameplay.tackle.chBase = 0.9; T.gameplay.tackle.yellowSeverity = 0.2; T.gameplay.tackle.redSeverity = 1.0;
-  const setup = matchSetup(D.teams, { seed: 3, home: 'BRA', away: 'SCO', humans: [{ team: 0 }, { team: 1 }], halfLength_s: 150 });
+  const setup = matchSetup(D.teams, { seed: 4,   /* U4-fix-game: seed 3 drew no red after the tap/hold and foul-sequence tuning (seeds 4–9 all do) */ home: 'BRA', away: 'SCO', humans: [{ team: 0 }, { team: 1 }], halfLength_s: 150 });
   const hostState = createMatch(setup);
   const link = createLoopback({ latencyMs: 60, jitterMs: 10, loss: 0.03, seed: 4 });
   const { host, guest } = wireLoopback(link, { T, state: hostState, sim: createSim(T) },

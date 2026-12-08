@@ -1,0 +1,1361 @@
+{
+ "part": "fouls",
+ "date": "2026-12-08T09:59:23.530Z",
+ "errors": [],
+ "fouls": [
+  {
+   "seed": 3,
+   "tick": 793,
+   "by": 6,
+   "vic": 20,
+   "pen": 0,
+   "forcedRed": false,
+   "card": 0,
+   "tackAct0": "run",
+   "vicAct0": "down",
+   "tackActs": [
+    [
+     "run",
+     0
+    ],
+    [
+     "idle",
+     0.2
+    ],
+    [
+     "run",
+     2.15
+    ],
+    [
+     "idle",
+     4.17
+    ]
+   ],
+   "vicActs": [
+    [
+     "down",
+     0
+    ],
+    [
+     "getup",
+     1.52
+    ],
+    [
+     "idle",
+     2.12
+    ],
+    [
+     "run",
+     2.15
+    ],
+    [
+     "idle",
+     2.97
+    ],
+    [
+     "kick",
+     5.28
+    ]
+   ],
+   "phases": [
+    [
+     "foul",
+     0
+    ],
+    [
+     "reset",
+     2.12
+    ],
+    [
+     "freekick",
+     4.13
+    ],
+    [
+     "play",
+     5.28
+    ]
+   ],
+   "othersMaxV_foul": 8.56,
+   "othersMaxV_foulAfter05": 0,
+   "othersMaxV_sendoff": 0,
+   "maxStep_m": 0.166,
+   "maxStepWho": 20,
+   "maxStepPhase": "foul@0.02",
+   "ballMaxStep_m": 0.25,
+   "ballMaxStepPhase": "reset@2.13",
+   "raiseT": -1,
+   "raiseDist": -1,
+   "raiseTicks": 0,
+   "refMaxV": 7.08,
+   "offT": -1,
+   "soRunV": 0,
+   "restartPhaseT": 4.13,
+   "kickT": 5.28,
+   "restartKind": "freekick",
+   "onPitch": [
+    11,
+    11
+   ],
+   "resetTimeout": false,
+   "resetEndPhaseT": 0.016666666666666666
+  },
+  {
+   "seed": 3,
+   "tick": 2533,
+   "by": 7,
+   "vic": 20,
+   "pen": 0,
+   "forcedRed": false,
+   "card": 0,
+   "tackAct0": "run",
+   "vicAct0": "down",
+   "tackActs": [
+    [
+     "run",
+     0
+    ],
+    [
+     "idle",
+     0.15
+    ],
+    [
+     "run",
+     2.15
+    ],
+    [
+     "idle",
+     3.85
+    ]
+   ],
+   "vicActs": [
+    [
+     "down",
+     0
+    ],
+    [
+     "getup",
+     1.52
+    ],
+    [
+     "idle",
+     2.12
+    ],
+    [
+     "run",
+     2.15
+    ],
+    [
+     "idle",
+     2.3
+    ],
+    [
+     "kick",
+     5.12
+    ]
+   ],
+   "phases": [
+    [
+     "foul",
+     0
+    ],
+    [
+     "reset",
+     2.12
+    ],
+    [
+     "freekick",
+     3.82
+    ],
+    [
+     "play",
+     5.12
+    ]
+   ],
+   "othersMaxV_foul": 8.57,
+   "othersMaxV_foulAfter05": 0,
+   "othersMaxV_sendoff": 0,
+   "maxStep_m": 0.15,
+   "maxStepWho": 16,
+   "maxStepPhase": "freekick@4.65",
+   "ballMaxStep_m": 0.25,
+   "ballMaxStepPhase": "reset@2.13",
+   "raiseT": -1,
+   "raiseDist": -1,
+   "raiseTicks": 0,
+   "refMaxV": 4.2,
+   "offT": -1,
+   "soRunV": 0,
+   "restartPhaseT": 3.82,
+   "kickT": 5.12,
+   "restartKind": "freekick",
+   "onPitch": [
+    11,
+    11
+   ],
+   "resetTimeout": false,
+   "resetEndPhaseT": 0.016666666666666666
+  },
+  {
+   "seed": 3,
+   "tick": 3031,
+   "by": 5,
+   "vic": 20,
+   "pen": 0,
+   "forcedRed": false,
+   "card": 0,
+   "tackAct0": "run",
+   "vicAct0": "down",
+   "tackActs": [
+    [
+     "run",
+     0
+    ],
+    [
+     "idle",
+     0.18
+    ],
+    [
+     "run",
+     2.15
+    ],
+    [
+     "idle",
+     4.1
+    ]
+   ],
+   "vicActs": [
+    [
+     "down",
+     0
+    ],
+    [
+     "getup",
+     1.52
+    ],
+    [
+     "idle",
+     2.12
+    ],
+    [
+     "run",
+     2.15
+    ],
+    [
+     "idle",
+     2.87
+    ],
+    [
+     "kick",
+     5.43
+    ]
+   ],
+   "phases": [
+    [
+     "foul",
+     0
+    ],
+    [
+     "reset",
+     2.12
+    ],
+    [
+     "freekick",
+     4.07
+    ],
+    [
+     "play",
+     5.43
+    ]
+   ],
+   "othersMaxV_foul": 6.07,
+   "othersMaxV_foulAfter05": 0,
+   "othersMaxV_sendoff": 0,
+   "maxStep_m": 0.15,
+   "maxStepWho": 16,
+   "maxStepPhase": "play@5.43",
+   "ballMaxStep_m": 0.218,
+   "ballMaxStepPhase": "reset@2.13",
+   "raiseT": -1,
+   "raiseDist": -1,
+   "raiseTicks": 0,
+   "refMaxV": 2.07,
+   "offT": -1,
+   "soRunV": 0,
+   "restartPhaseT": 4.07,
+   "kickT": 5.43,
+   "restartKind": "freekick",
+   "onPitch": [
+    11,
+    11
+   ],
+   "resetTimeout": false,
+   "resetEndPhaseT": 0.016666666666666666
+  },
+  {
+   "seed": 5,
+   "tick": 337,
+   "by": 21,
+   "vic": 6,
+   "pen": 0,
+   "forcedRed": false,
+   "card": 0,
+   "tackAct0": "run",
+   "vicAct0": "down",
+   "tackActs": [
+    [
+     "run",
+     0
+    ],
+    [
+     "idle",
+     0.22
+    ],
+    [
+     "run",
+     2.15
+    ],
+    [
+     "idle",
+     4.02
+    ]
+   ],
+   "vicActs": [
+    [
+     "down",
+     0
+    ],
+    [
+     "getup",
+     1.52
+    ],
+    [
+     "idle",
+     2.12
+    ],
+    [
+     "run",
+     2.15
+    ],
+    [
+     "idle",
+     2.87
+    ],
+    [
+     "kick",
+     5.05
+    ]
+   ],
+   "phases": [
+    [
+     "foul",
+     0
+    ],
+    [
+     "reset",
+     2.12
+    ],
+    [
+     "freekick",
+     3.98
+    ],
+    [
+     "play",
+     5.05
+    ]
+   ],
+   "othersMaxV_foul": 8.31,
+   "othersMaxV_foulAfter05": 0,
+   "othersMaxV_sendoff": 0,
+   "maxStep_m": 0.139,
+   "maxStepWho": 7,
+   "maxStepPhase": "foul@0.02",
+   "ballMaxStep_m": 0.25,
+   "ballMaxStepPhase": "reset@2.13",
+   "raiseT": -1,
+   "raiseDist": -1,
+   "raiseTicks": 0,
+   "refMaxV": 3.4,
+   "offT": -1,
+   "soRunV": 0,
+   "restartPhaseT": 3.98,
+   "kickT": 5.05,
+   "restartKind": "freekick",
+   "onPitch": [
+    11,
+    11
+   ],
+   "resetTimeout": false,
+   "resetEndPhaseT": 0.016666666666666666
+  },
+  {
+   "seed": 5,
+   "tick": 5659,
+   "by": 20,
+   "vic": 10,
+   "pen": 0,
+   "forcedRed": false,
+   "card": 0,
+   "tackAct0": "run",
+   "vicAct0": "down",
+   "tackActs": [
+    [
+     "run",
+     0
+    ],
+    [
+     "idle",
+     0.13
+    ],
+    [
+     "run",
+     2.15
+    ],
+    [
+     "idle",
+     4
+    ]
+   ],
+   "vicActs": [
+    [
+     "down",
+     0
+    ],
+    [
+     "getup",
+     1.52
+    ],
+    [
+     "idle",
+     2.12
+    ],
+    [
+     "run",
+     2.15
+    ],
+    [
+     "idle",
+     2.77
+    ],
+    [
+     "kick",
+     4.88
+    ]
+   ],
+   "phases": [
+    [
+     "foul",
+     0
+    ],
+    [
+     "reset",
+     2.12
+    ],
+    [
+     "freekick",
+     3.97
+    ],
+    [
+     "play",
+     4.88
+    ]
+   ],
+   "othersMaxV_foul": 7.51,
+   "othersMaxV_foulAfter05": 0,
+   "othersMaxV_sendoff": 0,
+   "maxStep_m": 0.15,
+   "maxStepWho": 9,
+   "maxStepPhase": "freekick@4.72",
+   "ballMaxStep_m": 0.25,
+   "ballMaxStepPhase": "reset@2.13",
+   "raiseT": -1,
+   "raiseDist": -1,
+   "raiseTicks": 0,
+   "refMaxV": 2.78,
+   "offT": -1,
+   "soRunV": 0,
+   "restartPhaseT": 3.97,
+   "kickT": 4.88,
+   "restartKind": "freekick",
+   "onPitch": [
+    11,
+    11
+   ],
+   "resetTimeout": false,
+   "resetEndPhaseT": 0.016666666666666666
+  },
+  {
+   "seed": 5,
+   "tick": 7663,
+   "by": 9,
+   "vic": 18,
+   "pen": 0,
+   "forcedRed": false,
+   "card": 0,
+   "tackAct0": "run",
+   "vicAct0": "down",
+   "tackActs": [
+    [
+     "run",
+     0
+    ],
+    [
+     "idle",
+     0.2
+    ],
+    [
+     "run",
+     2.15
+    ],
+    [
+     "idle",
+     3.95
+    ]
+   ],
+   "vicActs": [
+    [
+     "down",
+     0
+    ],
+    [
+     "getup",
+     1.52
+    ],
+    [
+     "idle",
+     2.12
+    ],
+    [
+     "run",
+     2.15
+    ],
+    [
+     "idle",
+     2.9
+    ],
+    [
+     "kick",
+     5.38
+    ]
+   ],
+   "phases": [
+    [
+     "foul",
+     0
+    ],
+    [
+     "reset",
+     2.12
+    ],
+    [
+     "freekick",
+     3.92
+    ],
+    [
+     "play",
+     5.38
+    ]
+   ],
+   "othersMaxV_foul": 8.57,
+   "othersMaxV_foulAfter05": 0,
+   "othersMaxV_sendoff": 0,
+   "maxStep_m": 0.143,
+   "maxStepWho": 21,
+   "maxStepPhase": "foul@0.02",
+   "ballMaxStep_m": 0.25,
+   "ballMaxStepPhase": "reset@2.13",
+   "raiseT": -1,
+   "raiseDist": -1,
+   "raiseTicks": 0,
+   "refMaxV": 4.2,
+   "offT": -1,
+   "soRunV": 0,
+   "restartPhaseT": 3.92,
+   "kickT": 5.38,
+   "restartKind": "freekick",
+   "onPitch": [
+    11,
+    11
+   ],
+   "resetTimeout": false,
+   "resetEndPhaseT": 0.016666666666666666
+  },
+  {
+   "seed": 5,
+   "tick": 9537,
+   "by": 18,
+   "vic": 10,
+   "pen": 0,
+   "forcedRed": false,
+   "card": 0,
+   "tackAct0": "slide",
+   "vicAct0": "down",
+   "tackActs": [
+    [
+     "slide",
+     0
+    ],
+    [
+     "down",
+     0.35
+    ],
+    [
+     "getup",
+     0.37
+    ],
+    [
+     "idle",
+     0.82
+    ],
+    [
+     "run",
+     2.15
+    ],
+    [
+     "idle",
+     3.95
+    ]
+   ],
+   "vicActs": [
+    [
+     "down",
+     0
+    ],
+    [
+     "getup",
+     1.52
+    ],
+    [
+     "idle",
+     2.12
+    ],
+    [
+     "run",
+     2.15
+    ],
+    [
+     "idle",
+     2.75
+    ],
+    [
+     "kick",
+     5.17
+    ]
+   ],
+   "phases": [
+    [
+     "foul",
+     0
+    ],
+    [
+     "reset",
+     2.12
+    ],
+    [
+     "freekick",
+     3.92
+    ],
+    [
+     "play",
+     5.17
+    ]
+   ],
+   "othersMaxV_foul": 8.82,
+   "othersMaxV_foulAfter05": 0,
+   "othersMaxV_sendoff": 0,
+   "maxStep_m": 0.15,
+   "maxStepWho": 9,
+   "maxStepPhase": "play@5.17",
+   "ballMaxStep_m": 0.25,
+   "ballMaxStepPhase": "reset@2.20",
+   "raiseT": -1,
+   "raiseDist": -1,
+   "raiseTicks": 0,
+   "refMaxV": 6.24,
+   "offT": -1,
+   "soRunV": 0,
+   "restartPhaseT": 3.92,
+   "kickT": 5.17,
+   "restartKind": "freekick",
+   "onPitch": [
+    11,
+    11
+   ],
+   "resetTimeout": false,
+   "resetEndPhaseT": 0.016666666666666666
+  },
+  {
+   "seed": 7,
+   "tick": 1861,
+   "by": 21,
+   "vic": 6,
+   "pen": 0,
+   "forcedRed": false,
+   "card": 0,
+   "tackAct0": "run",
+   "vicAct0": "down",
+   "tackActs": [
+    [
+     "run",
+     0
+    ],
+    [
+     "idle",
+     0.22
+    ],
+    [
+     "run",
+     2.15
+    ],
+    [
+     "idle",
+     4.1
+    ]
+   ],
+   "vicActs": [
+    [
+     "down",
+     0
+    ],
+    [
+     "getup",
+     1.52
+    ],
+    [
+     "idle",
+     2.12
+    ],
+    [
+     "run",
+     2.15
+    ],
+    [
+     "idle",
+     2.92
+    ],
+    [
+     "kick",
+     5.23
+    ]
+   ],
+   "phases": [
+    [
+     "foul",
+     0
+    ],
+    [
+     "reset",
+     2.12
+    ],
+    [
+     "freekick",
+     4.07
+    ],
+    [
+     "play",
+     5.23
+    ]
+   ],
+   "othersMaxV_foul": 8.82,
+   "othersMaxV_foulAfter05": 0.05,
+   "othersMaxV_sendoff": 0,
+   "maxStep_m": 0.182,
+   "maxStepWho": 6,
+   "maxStepPhase": "foul@0.02",
+   "ballMaxStep_m": 0.25,
+   "ballMaxStepPhase": "reset@2.13",
+   "raiseT": -1,
+   "raiseDist": -1,
+   "raiseTicks": 0,
+   "refMaxV": 3.85,
+   "offT": -1,
+   "soRunV": 0,
+   "restartPhaseT": 4.07,
+   "kickT": 5.23,
+   "restartKind": "freekick",
+   "onPitch": [
+    11,
+    11
+   ],
+   "resetTimeout": false,
+   "resetEndPhaseT": 0.016666666666666666
+  },
+  {
+   "seed": 9,
+   "tick": 2993,
+   "by": 9,
+   "vic": 18,
+   "pen": 0,
+   "forcedRed": false,
+   "card": 1,
+   "tackAct0": "slide",
+   "vicAct0": "down",
+   "tackActs": [
+    [
+     "slide",
+     0
+    ],
+    [
+     "down",
+     0.5
+    ],
+    [
+     "getup",
+     0.52
+    ],
+    [
+     "idle",
+     0.97
+    ],
+    [
+     "run",
+     4.68
+    ],
+    [
+     "idle",
+     6.57
+    ]
+   ],
+   "vicActs": [
+    [
+     "down",
+     0
+    ],
+    [
+     "getup",
+     1.52
+    ],
+    [
+     "idle",
+     2.12
+    ],
+    [
+     "run",
+     4.68
+    ],
+    [
+     "idle",
+     5.02
+    ],
+    [
+     "kick",
+     7.75
+    ]
+   ],
+   "phases": [
+    [
+     "foul",
+     0
+    ],
+    [
+     "reset",
+     4.65
+    ],
+    [
+     "freekick",
+     6.53
+    ],
+    [
+     "play",
+     7.75
+    ]
+   ],
+   "othersMaxV_foul": 7.87,
+   "othersMaxV_foulAfter05": 0,
+   "othersMaxV_sendoff": 0,
+   "maxStep_m": 0.131,
+   "maxStepWho": 13,
+   "maxStepPhase": "foul@0.02",
+   "ballMaxStep_m": 0.25,
+   "ballMaxStepPhase": "reset@4.68",
+   "raiseT": 2.83,
+   "raiseDist": 2.5,
+   "raiseTicks": 108,
+   "refMaxV": 7.5,
+   "offT": -1,
+   "soRunV": 0,
+   "restartPhaseT": 6.53,
+   "kickT": 7.75,
+   "restartKind": "freekick",
+   "onPitch": [
+    11,
+    11
+   ],
+   "resetTimeout": false,
+   "resetEndPhaseT": 0.016666666666666666
+  },
+  {
+   "seed": 9,
+   "tick": 5269,
+   "by": 18,
+   "vic": 6,
+   "pen": 0,
+   "forcedRed": false,
+   "card": 0,
+   "tackAct0": "slide",
+   "vicAct0": "down",
+   "tackActs": [
+    [
+     "slide",
+     0
+    ],
+    [
+     "down",
+     0.42
+    ],
+    [
+     "getup",
+     0.43
+    ],
+    [
+     "idle",
+     0.88
+    ],
+    [
+     "run",
+     2.15
+    ],
+    [
+     "idle",
+     3.98
+    ]
+   ],
+   "vicActs": [
+    [
+     "down",
+     0
+    ],
+    [
+     "getup",
+     1.52
+    ],
+    [
+     "idle",
+     2.12
+    ],
+    [
+     "run",
+     2.15
+    ],
+    [
+     "idle",
+     2.87
+    ],
+    [
+     "kick",
+     5.17
+    ]
+   ],
+   "phases": [
+    [
+     "foul",
+     0
+    ],
+    [
+     "reset",
+     2.12
+    ],
+    [
+     "freekick",
+     3.95
+    ],
+    [
+     "play",
+     5.17
+    ]
+   ],
+   "othersMaxV_foul": 8.05,
+   "othersMaxV_foulAfter05": 0.01,
+   "othersMaxV_sendoff": 0,
+   "maxStep_m": 0.134,
+   "maxStepWho": 17,
+   "maxStepPhase": "foul@0.02",
+   "ballMaxStep_m": 0.25,
+   "ballMaxStepPhase": "reset@2.18",
+   "raiseT": -1,
+   "raiseDist": -1,
+   "raiseTicks": 0,
+   "refMaxV": 4.08,
+   "offT": -1,
+   "soRunV": 0,
+   "restartPhaseT": 3.95,
+   "kickT": 5.17,
+   "restartKind": "freekick",
+   "onPitch": [
+    11,
+    11
+   ],
+   "resetTimeout": false,
+   "resetEndPhaseT": 0.016666666666666666
+  },
+  {
+   "seed": 9,
+   "tick": 6937,
+   "by": 16,
+   "vic": 8,
+   "pen": 0,
+   "forcedRed": false,
+   "card": 0,
+   "tackAct0": "run",
+   "vicAct0": "down",
+   "tackActs": [
+    [
+     "run",
+     0
+    ],
+    [
+     "idle",
+     0.17
+    ],
+    [
+     "run",
+     2.15
+    ],
+    [
+     "idle",
+     4.12
+    ]
+   ],
+   "vicActs": [
+    [
+     "down",
+     0
+    ],
+    [
+     "getup",
+     1.52
+    ],
+    [
+     "idle",
+     2.12
+    ],
+    [
+     "run",
+     2.15
+    ],
+    [
+     "idle",
+     2.87
+    ],
+    [
+     "kick",
+     5.57
+    ]
+   ],
+   "phases": [
+    [
+     "foul",
+     0
+    ],
+    [
+     "reset",
+     2.12
+    ],
+    [
+     "freekick",
+     4.08
+    ],
+    [
+     "play",
+     5.57
+    ]
+   ],
+   "othersMaxV_foul": 8.31,
+   "othersMaxV_foulAfter05": 0,
+   "othersMaxV_sendoff": 0,
+   "maxStep_m": 0.15,
+   "maxStepWho": 7,
+   "maxStepPhase": "freekick@4.78",
+   "ballMaxStep_m": 0.25,
+   "ballMaxStepPhase": "reset@2.13",
+   "raiseT": -1,
+   "raiseDist": -1,
+   "raiseTicks": 0,
+   "refMaxV": 2.8,
+   "offT": -1,
+   "soRunV": 0,
+   "restartPhaseT": 4.08,
+   "kickT": 5.57,
+   "restartKind": "freekick",
+   "onPitch": [
+    11,
+    11
+   ],
+   "resetTimeout": false,
+   "resetEndPhaseT": 0.016666666666666666
+  },
+  {
+   "seed": 11,
+   "tick": 5918,
+   "by": 20,
+   "vic": 10,
+   "pen": 0,
+   "forcedRed": false,
+   "card": 1,
+   "tackAct0": "slide",
+   "vicAct0": "down",
+   "tackActs": [
+    [
+     "slide",
+     0
+    ],
+    [
+     "down",
+     0.45
+    ],
+    [
+     "getup",
+     0.47
+    ],
+    [
+     "idle",
+     0.92
+    ],
+    [
+     "run",
+     3.87
+    ],
+    [
+     "idle",
+     5.73
+    ]
+   ],
+   "vicActs": [
+    [
+     "down",
+     0
+    ],
+    [
+     "getup",
+     1.52
+    ],
+    [
+     "idle",
+     2.12
+    ],
+    [
+     "run",
+     3.87
+    ],
+    [
+     "idle",
+     4.45
+    ],
+    [
+     "kick",
+     6.95
+    ]
+   ],
+   "phases": [
+    [
+     "foul",
+     0
+    ],
+    [
+     "reset",
+     3.83
+    ],
+    [
+     "freekick",
+     5.7
+    ],
+    [
+     "play",
+     6.95
+    ]
+   ],
+   "othersMaxV_foul": 8.82,
+   "othersMaxV_foulAfter05": 0,
+   "othersMaxV_sendoff": 0,
+   "maxStep_m": 0.159,
+   "maxStepWho": 8,
+   "maxStepPhase": "freekick@5.82",
+   "ballMaxStep_m": 0.25,
+   "ballMaxStepPhase": "reset@3.88",
+   "raiseT": 2.02,
+   "raiseDist": 2.38,
+   "raiseTicks": 108,
+   "refMaxV": 7.5,
+   "offT": -1,
+   "soRunV": 0,
+   "restartPhaseT": 5.7,
+   "kickT": 6.95,
+   "restartKind": "freekick",
+   "onPitch": [
+    11,
+    11
+   ],
+   "resetTimeout": false,
+   "resetEndPhaseT": 0.016666666666666666
+  },
+  {
+   "seed": 11,
+   "tick": 7477,
+   "by": 13,
+   "vic": 9,
+   "pen": 0,
+   "forcedRed": false,
+   "card": 1,
+   "tackAct0": "run",
+   "vicAct0": "down",
+   "tackActs": [
+    [
+     "run",
+     0
+    ],
+    [
+     "idle",
+     0.03
+    ],
+    [
+     "run",
+     5.13
+    ],
+    [
+     "idle",
+     7.03
+    ]
+   ],
+   "vicActs": [
+    [
+     "down",
+     0
+    ],
+    [
+     "getup",
+     1.52
+    ],
+    [
+     "idle",
+     2.12
+    ],
+    [
+     "run",
+     5.13
+    ],
+    [
+     "idle",
+     5.85
+    ],
+    [
+     "kick",
+     8.43
+    ]
+   ],
+   "phases": [
+    [
+     "foul",
+     0
+    ],
+    [
+     "reset",
+     5.1
+    ],
+    [
+     "freekick",
+     7
+    ],
+    [
+     "play",
+     8.43
+    ]
+   ],
+   "othersMaxV_foul": 8.05,
+   "othersMaxV_foulAfter05": 0,
+   "othersMaxV_sendoff": 0,
+   "maxStep_m": 0.15,
+   "maxStepWho": 10,
+   "maxStepPhase": "freekick@8.00",
+   "ballMaxStep_m": 0.25,
+   "ballMaxStepPhase": "reset@5.13",
+   "raiseT": 3.28,
+   "raiseDist": 2.38,
+   "raiseTicks": 108,
+   "refMaxV": 7.5,
+   "offT": -1,
+   "soRunV": 0,
+   "restartPhaseT": 7,
+   "kickT": 8.43,
+   "restartKind": "freekick",
+   "onPitch": [
+    11,
+    11
+   ],
+   "resetTimeout": false,
+   "resetEndPhaseT": 0.016666666666666666
+  }
+ ],
+ "sum": {
+  "none": {
+   "n": 10,
+   "deadMed": 5.23,
+   "deadMax": 5.57,
+   "restartPhaseMed": 3.98,
+   "othersMaxV_after05": 0.05,
+   "maxStep": 0.182,
+   "ballMaxStep": 0.25,
+   "raiseDist": [
+    -1,
+    -1,
+    -1,
+    -1,
+    -1,
+    -1,
+    -1,
+    -1,
+    -1,
+    -1
+   ],
+   "raiseTicks": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "vicDownFrac": "10/10",
+   "vicGetup": "10/10"
+  },
+  "yellow": {
+   "n": 3,
+   "deadMed": 7.75,
+   "deadMax": 8.43,
+   "restartPhaseMed": 6.53,
+   "othersMaxV_after05": 0,
+   "maxStep": 0.159,
+   "ballMaxStep": 0.25,
+   "raiseDist": [
+    2.5,
+    2.38,
+    2.38
+   ],
+   "raiseTicks": [
+    108,
+    108,
+    108
+   ],
+   "vicDownFrac": "3/3",
+   "vicGetup": "3/3"
+  },
+  "red": {
+   "n": 0,
+   "deadMed": null,
+   "deadMax": null,
+   "restartPhaseMed": null,
+   "othersMaxV_after05": null,
+   "maxStep": null,
+   "ballMaxStep": null,
+   "raiseDist": [],
+   "raiseTicks": [],
+   "vicDownFrac": "0/0",
+   "vicGetup": "0/0"
+  },
+  "teleports": [],
+  "ballJumps": [],
+  "reds": []
+ }
+}

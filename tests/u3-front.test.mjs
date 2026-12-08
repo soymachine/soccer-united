@@ -105,7 +105,13 @@ test('HUD: card banner after the whistle hold, with the player; card in the refe
   const ink = () => { let n = 0; for (let y = CARD_ROWS[0]; y <= CARD_ROWS[1]; y++) for (let x = 0; x < 320; x++) if (L.px[y * 320 + x]) n++; return n; };
   L.clear(); hud.draw(L, { state, prev: state, alpha: 1, camPx: [0, 0], markers: false });
   assert.equal(ink(), 0, 'not before the referee raises the card');
+  // U4 (D-U4-front-3): the referee runs to the player first; the banner waits for his raise
   state.tick += Math.round(T.gameplay.referee.whistleHold_s * 60) + 8;
+  state.referee.act = 'run'; hud.update(state, []);
+  L.clear(); hud.draw(L, { state, prev: state, alpha: 1, camPx: [0, 0], markers: false });
+  assert.equal(ink(), 0, 'not while the referee is still running to him');
+  state.tick += 60; state.referee.act = 'yellow'; hud.update(state, []);
+  state.tick += 8;
   L.clear(); hud.draw(L, { state, prev: state, alpha: 1, camPx: [0, 0], markers: false });
   assert.ok(ink() > 200, `banner ink ${ink()}`);
   assert.deepEqual(hud.stats.cards, [[0, 0], [1, 0]]);

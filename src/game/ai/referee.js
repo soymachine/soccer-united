@@ -47,13 +47,25 @@ export function ensureReferee(state) {
 }
 
 /**
- * rules.js at a foul: whistle now, then `nextAct` ('yellow' | 'red' | 'point'),
- * about player `by`.
+ * rules.js at a foul: whistle now, then `nextAct` about player `by`: 'run' = run to
+ * him to show a card (U4: rules.raiseCard raises it once he is there), 'point' = no card.
  */
 export function refereeFoul(state, by, nextAct) {
   const r = ensureReferee(state);
   r.act = 'whistle'; r.actT = 0; r.target = by;
   r.next = REF_ACTS.indexOf(nextAct);
+}
+
+/** rules.js (U4): raise the card ('yellow' | 'red') to player `by` now. */
+export function refereeRaise(state, by, color) {
+  const r = ensureReferee(state);
+  r.act = color; r.actT = 0; r.target = by; r.next = 0;
+}
+
+/** rules.js (U4): the walk back is over, the free kick / penalty is on: point until it is taken. */
+export function refereePoint(state) {
+  const r = ensureReferee(state);
+  r.act = 'point'; r.actT = 0; r.target = -1; r.next = 0;
 }
 
 const _t = new Float64Array(3);
@@ -67,22 +79,33 @@ export function stepReferee(ctx, state) {
   // ---- act timeline ----
   if (r.act === 'whistle') {
     still = true;
-    if (r.actT >= R.whistleHold_s) { r.act = REF_ACTS[r.next] ?? 'point'; r.actT = 0; r.next = 0; }
+    if (r.actT >= R.whistleHold_s) {
+      r.act = REF_ACTS[r.next] ?? 'point'; r.actT = 0; r.next = 0;
+      if (r.act !== 'run') r.target = -1;          // no card: point; card: run to him (target kept)
+    }
   } else if (r.act === 'yellow' || r.act === 'red') {
     still = true;
-    if (r.actT >= R.cardShow_s) { r.act = 'point'; r.actT = 0; r.target = -1; }
+    if (r.actT >= R.cardShow_s) {
+      // U4: after a red he points the player off (target kept: the camera follows him in 'sendoff')
+      r.act = 'point'; r.actT = 0;
+      if (!(state.aux.fsCard >= 2 && (ph === 'foul' || ph === 'sendoff'))) r.target = -1;
+    }
   } else if (r.act === 'point') {
-    if (ph === 'freekick' || ph === 'penalty') still = true;
+    if (ph === 'freekick' || ph === 'penalty' || ph === 'foul' || ph === 'sendoff') still = true;
     else { r.act = 'idle'; r.actT = 0; r.target = -1; }
   }
   if (r.act === 'whistle' || r.act === 'yellow' || r.act === 'red') {
     const q = r.target >= 0 ? state.players[r.target] : null;
     if (q) r.face = atan2(q.y - r.y, q.x - r.x);
+  } else if (r.act === 'point' && ph === 'sendoff' && r.target >= 0) {
+    r.face = state.players[r.target].x < CX ? Math.PI : 0;    // toward the touchline he leaves by
   } else if (r.act === 'point' && state.restart) {
     r.face = attackAngle(state.restart.team, state.half);
   }
   // ---- movement ----
   if (still) { brake(r, R.accel_mps2 * dt); r.x += r.vx * dt; r.y += r.vy * dt; return; }
+  // U4 (D-U4-game-1): run to the offender to show the card (act stays 'run', target = him)
+  if (r.act === 'run' && r.target >= 0 && ph === 'foul') { approach(ctx, state, R, r); return; }
   target(ctx, state, R);
   const dx = _t[0] - r.x, dy = _t[1] - r.y, d = sqrt(dx * dx + dy * dy);
   let want = d > R.sprintBeyond_m ? R.sprint_mps : R.jog_mps;
@@ -98,6 +121,38 @@ export function stepReferee(ctx, state) {
   else r.face = atan2(b.y - r.y, b.x - r.x);
   const loco = v2 > RUN_V2 ? 'run' : 'idle';
   if (r.act !== loco) { r.act = loco; r.actT = 0; }
+}
+
+/** U4: sprint to cardDist_m from the offender (the side the referee comes from), face him when near. */
+function approach(ctx, state, R, r) {
+  const q = state.players[r.target], dt = ctx.dt;
+  let ux = r.x - q.x, uy = r.y - q.y;
+  const ul = sqrt(ux * ux + uy * uy);
+  if (ul < 1e-6) { ux = -1; uy = 0; } else { ux /= ul; uy /= ul; }
+  // U4-fix-game (D-U4-fix-game-3): stand on the side AWAY from the victim (when he lies within
+  // 4 m of the offender), bent toward the side the referee comes from, so the three do not overlap
+  const vi = state.aux.fsOn, v = vi >= 0 ? state.players[vi] : null;
+  if (v) {
+    let ax = q.x - v.x, ay = q.y - v.y;
+    const al = sqrt(ax * ax + ay * ay);
+    if (al > 1e-6 && al < 4) {
+      ax /= al; ay /= al;
+      let nx = ax * 2 + ux, ny = ay * 2 + uy;
+      const nl = sqrt(nx * nx + ny * ny);
+      if (nl > 1e-6) { nx /= nl; ny /= nl; } else { nx = ax; ny = ay; }
+      ux = nx; uy = ny;
+    }
+  }
+  const tx = clamp(q.x + ux * R.cardDist_m, -1.5, WIDTH + 1.5), ty = clamp(q.y + uy * R.cardDist_m, -1.5, LENGTH + 1.5);
+  const dx = tx - r.x, dy = ty - r.y, d = sqrt(dx * dx + dy * dy);
+  let want = R.approach_mps ?? R.sprint_mps;
+  if (want > d * 2.5) want = d * 2.5;
+  let wx = 0, wy = 0;
+  if (d > 0.05) { wx = (dx / d) * want; wy = (dy / d) * want; }
+  const ax = wx - r.vx, ay = wy - r.vy, al = sqrt(ax * ax + ay * ay), amax = R.accel_mps2 * 1.5 * dt;
+  if (al > amax) { r.vx += (ax / al) * amax; r.vy += (ay / al) * amax; } else { r.vx = wx; r.vy = wy; }
+  r.x += r.vx * dt; r.y += r.vy * dt;
+  r.face = ul < 6 || r.vx * r.vx + r.vy * r.vy < 6.25 ? atan2(q.y - r.y, q.x - r.x) : atan2(r.vy, r.vx);
 }
 
 function brake(r, dv) {

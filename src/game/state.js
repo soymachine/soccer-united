@@ -23,8 +23,10 @@ import { CX, CY, LENGTH, WIDTH, PITCH_SCALE, defendedEnd, setPitchScale } from '
 // ---------------------------------------------------------------------------
 // Enumerations (order is part of the hash/codec contract: append only)
 // ---------------------------------------------------------------------------
-export const PHASES = Object.freeze(['kickoff', 'play', 'goal', 'throw', 'corner', 'goalkick', 'freekick', 'penalty', 'halftime', 'end']);
-export const ACTS = Object.freeze(['idle', 'run', 'dribble', 'windup', 'kick', 'slide', 'down', 'header', 'dive', 'catch', 'hold', 'throwin', 'celebrate']);
+export const PHASES = Object.freeze(['kickoff', 'play', 'goal', 'throw', 'corner', 'goalkick', 'freekick', 'penalty', 'halftime', 'end',
+  'foul', 'sendoff', 'reset']);   // U4 (D-U4-game-0): staged foul stoppage, send-off run, walk back to the restart spots
+export const ACTS = Object.freeze(['idle', 'run', 'dribble', 'windup', 'kick', 'slide', 'down', 'header', 'dive', 'catch', 'hold', 'throwin', 'celebrate',
+  'getup']);   // U4 (D-U4-game-0): every 'down' ends with 'getup' (foulSeq.getup_s) before 'idle'
 export const ROLES = Object.freeze(['GK', 'DF', 'MF', 'FW']);
 export const EVENT_KINDS = Object.freeze(['kick', 'bounce', 'post', 'goal', 'out', 'foul', 'card', 'whistle', 'save', 'tackle', 'phase',
   'net', 'deflect']);   // B2/S6a: + net (ball hits a net panel), deflect (ball off a player body)
@@ -114,8 +116,9 @@ export function makeRestartRec(kind, team, x, y, takerId) {
   return stabilizeShape({ kind, team, x, y, takerId });
 }
 
-export const CTL_KEYS = Object.freeze(['fireT', 'prevFire', 'prevFire2', 'atKicker', 'switchT', 'aim']);
-export function makeCtl() { return stabilizeShape({ fireT: -1, prevFire: false, prevFire2: false, atKicker: -1, switchT: 0, aim: 0 }); }
+export const CTL_KEYS = Object.freeze(['fireT', 'prevFire', 'prevFire2', 'atKicker', 'switchT', 'aim', 'nbT']);
+/** nbT (U4, D-U4-game-0): s FIRE has been held WITHOUT the ball (−1 idle, −2 = this press already acted). */
+export function makeCtl() { return stabilizeShape({ fireT: -1, prevFire: false, prevFire2: false, atKicker: -1, switchT: 0, aim: 0, nbT: -1 }); }
 
 /**
  * Match bookkeeping (src/game/rules.js, actions.js, ai/*). All numbers.
@@ -142,6 +145,10 @@ export function makeCtl() { return stabilizeShape({ fireT: -1, prevFire: false, 
  *             1 lob allowed (shot / strong pass), 2 lob done, 4 curl done
  *  yel0/1 red0/1  U3: yellow cards shown / players sent off per team (match statistics)
  *  gkDive0/1  U3: tick of the kick the team's CPU keeper last dived at (one dive per kick; −1 none)
+ *  fsBy/fsOn  U4 (D-U4-game-0): offender / victim of the foul being staged (phases foul, sendoff, reset)
+ *  fsCard     U4: card decided for it (0 none, 1 yellow, 2 straight red, 3 second yellow); fsWhy CARD_WHY index (−1)
+ *  fsShown    U4: 1 once the referee raised the card
+ *  fsMask     U4: bitmask of players with a fixed walk-in target in 'reset' (wall / penalty box movers)
  *
  * aux.pitch (U2, D-U2-game-1) is NOT in AUX_KEYS: the pitch scale of this match (pitch.js
  * PITCH_SCALE when it was created). sim.step applies it (setPitchScale) when it differs from
@@ -152,7 +159,8 @@ export function makeCtl() { return stabilizeShape({ fireT: -1, prevFire: false, 
 export const AUX_KEYS = Object.freeze(['started', 'ref', 'halfLen', 'firstKick', 'kickId', 'kickT', 'noOwnId', 'noOwnT',
   'passTo', 'noDirect', 'takeT', 'holdT', 'react0', 'react1', 'penDive', 'slideBall', 'slideBody', 'actHit', 'shot',
   'shots0', 'shots1', 'onTgt0', 'onTgt1', 'saves0', 'saves1', 'fouls0', 'fouls1', 'stillT', 'dry0', 'dry1',
-  'atRef', 'atG', 'yel0', 'yel1', 'red0', 'red1', 'gkDive0', 'gkDive1']);
+  'atRef', 'atG', 'yel0', 'yel1', 'red0', 'red1', 'gkDive0', 'gkDive1',
+  'fsBy', 'fsOn', 'fsCard', 'fsWhy', 'fsShown', 'fsMask']);
 export function makeAux(setup = {}, rngState = 0) {
   // One object literal in AUX_KEYS order (B3/sim-alloc-balance): 28 properties added by
   // keyed stores (a[k] = 0) sent the object to dictionary mode, where every double
@@ -163,6 +171,7 @@ export function makeAux(setup = {}, rngState = 0) {
     react0: 0, react1: 0, penDive: 9, slideBall: 0, slideBody: 0, actHit: 0, shot: 0,
     shots0: 0, shots1: 0, onTgt0: 0, onTgt1: 0, saves0: 0, saves1: 0, fouls0: 0, fouls1: 0, stillT: 0, dry0: 0, dry1: 0,
     atRef: -1, atG: 0, yel0: 0, yel1: 0, red0: 0, red1: 0, gkDive0: -1, gkDive1: -1,
+    fsBy: -1, fsOn: -1, fsCard: 0, fsWhy: -1, fsShown: 0, fsMask: 0,
     pitch: PITCH_SCALE,
   });
 }
@@ -315,7 +324,7 @@ export function placeForKickoff(state, kickoffTeam, layouts = null) {
     const xd = L || KICKOFF_442[k];
     let x = xd[0] * ks, y = LENGTH - xd[1] * ks;
     if (!bottom) { x = WIDTH - x; y = LENGTH - y; }
-    if (p.sentOff) { x = -4; y = CY + (p.team ? 3 : -3) + (i % TEAM_SIZE) * 0.2; }  // sent-off players stay off the pitch
+    if (p.sentOff) { x = p.x > CX ? WIDTH + 4 : -4; y = CY + (p.team ? 3 : -3) + (i % TEAM_SIZE) * 0.2; }  // sent-off players stay off the pitch
     p.x = x; p.y = y; p.vx = 0; p.vy = 0;
     p.face = bottom ? -PI / 2 : PI / 2;            // face the opponent goal
     p.act = 'idle'; p.actT = 0; p.actDir = p.face;
@@ -417,7 +426,7 @@ function copyMatch(d, s) {
   d.form[0] = s.form[0]; d.form[1] = s.form[1];
   for (let k = 0; k < 2; k++) {
     const c = s.ctl[k], e = d.ctl[k];
-    e.fireT = c.fireT; e.prevFire = c.prevFire; e.prevFire2 = c.prevFire2; e.atKicker = c.atKicker; e.switchT = c.switchT; e.aim = c.aim;
+    e.fireT = c.fireT; e.prevFire = c.prevFire; e.prevFire2 = c.prevFire2; e.atKicker = c.atKicker; e.switchT = c.switchT; e.aim = c.aim; e.nbT = c.nbT;
   }
   const x = s.aux, y = d.aux;
   y.started = x.started; y.ref = x.ref; y.halfLen = x.halfLen; y.firstKick = x.firstKick; y.kickId = x.kickId; y.kickT = x.kickT;
@@ -427,6 +436,7 @@ function copyMatch(d, s) {
   y.saves0 = x.saves0; y.saves1 = x.saves1; y.fouls0 = x.fouls0; y.fouls1 = x.fouls1; y.stillT = x.stillT;
   y.dry0 = x.dry0; y.dry1 = x.dry1; y.atRef = x.atRef; y.atG = x.atG;
   y.yel0 = x.yel0; y.yel1 = x.yel1; y.red0 = x.red0; y.red1 = x.red1; y.gkDive0 = x.gkDive0; y.gkDive1 = x.gkDive1; y.pitch = x.pitch;
+  y.fsBy = x.fsBy; y.fsOn = x.fsOn; y.fsCard = x.fsCard; y.fsWhy = x.fsWhy; y.fsShown = x.fsShown; y.fsMask = x.fsMask;
   const sr2 = s.referee, dr = d.referee;
   dr.x = sr2.x; dr.y = sr2.y; dr.vx = sr2.vx; dr.vy = sr2.vy; dr.face = sr2.face; dr.act = sr2.act; dr.actT = sr2.actT; dr.target = sr2.target; dr.next = sr2.next;
   return d;
@@ -518,7 +528,7 @@ export function hashState(state) {
   if (state.ctl) {
     for (let s = 0; s < 2; s++) {
       const c = state.ctl[s];
-      h.q(c.fireT, Q.TIME).bool(c.prevFire).bool(c.prevFire2).i32(c.atKicker).q(c.switchT, Q.TIME).q(c.aim, Q.TIME);
+      h.q(c.fireT, Q.TIME).bool(c.prevFire).bool(c.prevFire2).i32(c.atKicker).q(c.switchT, Q.TIME).q(c.aim, Q.TIME).q(c.nbT ?? -1, Q.TIME);
     }
   } else h.u32(0);
   if (state.aux) { const a = state.aux; for (let i = 0; i < AUX_KEYS.length; i++) h.q(a[AUX_KEYS[i]], Q.TIME); } else h.u32(0);

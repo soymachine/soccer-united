@@ -22,10 +22,11 @@ import {
   inPenaltyBox, penaltySpot, corner, goalKickSpot, PENALTY_BOX,
 } from './pitch.js';
 import { kickoffLayouts, formationOf, applySendOffShape } from './teams.js';
-import { refereeFoul } from './ai/referee.js';
+import { refereeFoul, refereeRaise, refereePoint } from './ai/referee.js';
+import { resetTarget, foulSpotOf } from './ai/foulseq.js';
 import { emit } from './events.js';
 import { defaultAim } from './control.js';
-import { REQ, clamp, dist, setControl, isGK, atan2, cos, sin, sqrt } from './common.js';
+import { REQ, clamp, dist, setControl, isGK, isFloored, atan2, cos, sin, sqrt } from './common.js';
 
 export const RESTART_PHASES = Object.freeze(['kickoff', 'throw', 'corner', 'goalkick', 'freekick', 'penalty']);
 const FORCE_TAKE_S = 7;          // any set piece is taken by then (stuck guard)
@@ -94,20 +95,22 @@ function humanTaker(state, team) {
  * opponents ≥ wallDistance away (a wall for free kicks near goal; penalty box
  * cleared for penalties; box set-up for corners).
  */
-export function award(ctx, state, kind, team, x, y) {
+export function award(ctx, state, kind, team, x, y, walked = false) {
   const M = ctx.T.gameplay.match, b = state.ball, aux = state.aux;
-  resetActs(state);
+  if (!walked) resetActs(state);
   b.x = x; b.y = y; b.z = 0; b.vx = 0; b.vy = 0; b.vz = 0; b.spin = 0;
   b.owner = -1; b.flags = 0; b.at.t = AT_NEVER; b.at.kicker = -1;
   aux.kickId = -1; aux.passTo = -1; aux.shot = 0; aux.noDirect = 0; aux.holdT = 0; aux.penDive = 9;
   aux.takeT = (kind === 'penalty' ? 1.2 : 0.9) + 0.6 * rand(state);
-  const taker = chooseTaker(state, kind, team, x, y);
+  // U4 (D-U4-game-1): after a staged foul ('reset' walk-in) the taker and every position are already set
+  const taker = walked && state.restart && state.restart.takerId >= 0 ? state.restart.takerId : chooseTaker(state, kind, team, x, y);
   if (state.restart) { const r = state.restart; r.kind = kind; r.team = team; r.x = x; r.y = y; r.takerId = taker; }
   else state.restart = makeRestartRec(kind, team, x, y, taker);
   setPhase(ctx, state, kind);
 
   // taker behind the ball, facing the default aim
   const tp = state.players[taker], aim = defaultAim(state, team);
+  if (walked) { tp.face = aim; humanTaker(state, team); return; }
   tp.x = x - cos(aim) * 0.6; tp.y = y - sin(aim) * 0.6; tp.vx = 0; tp.vy = 0; tp.face = aim;
   if (kind === 'throw') {
     tp.x = x; tp.y = y; tp.act = 'throwin';
@@ -132,13 +135,14 @@ function onPitch(state, team) {
   return n;
 }
 
-function chooseTaker(state, kind, team, x, y) {
+function chooseTaker(state, kind, team, x, y, penNear = 1e9) {
   if (kind === 'goalkick') return team * TEAM_SIZE;
   let best = -1, bs = 1e9;
   for (let j = team * TEAM_SIZE + 1; j < team * TEAM_SIZE + TEAM_SIZE; j++) {
     const q = state.players[j];
     if (q.sentOff) continue;
-    const s = kind === 'penalty' ? -q.attr.shooting * 100 + j : dist(q.x, q.y, x, y);
+    // a penalty after the walk back (U4): the best shooter among those within penNear of the spot
+    const s = kind === 'penalty' ? -q.attr.shooting * 100 + j + (dist(q.x, q.y, x, y) > penNear ? 1e4 : 0) : dist(q.x, q.y, x, y);
     if (s < bs) { bs = s; best = j; }
   }
   // U3-fix-game (D-U3-fix-game-4): the human-controlled player of the team takes it when he is
@@ -154,6 +158,7 @@ function chooseTaker(state, kind, team, x, y) {
   return best >= 0 ? best : team * TEAM_SIZE;   // no outfield player left: the keeper
 }
 const TAKER_KEEP_M = 4;
+const PEN_TAKER_NEAR_M = 30;     // U4: penalty taker after a staged foul: best shooter within 30 m (walks ≤ ~5 s)
 
 /** Push opponents of `team` out to radius R from (x, y). */
 function keepAway(state, team, x, y, R) {
@@ -238,6 +243,11 @@ function setupCorner(state, team, taker, defEnd) {
 export function rules(ctx, state) {
   const G = ctx.T.gameplay, M = G.match, b = state.ball, aux = state.aux, dt = ctx.dt;
   const ph = state.phase;
+
+  // U4 (D-U4-game-0/1): staged foul — the clock is stopped in all three
+  if (ph === 'foul') { stepFoul(ctx, state); return; }
+  if (ph === 'sendoff') { stepSendOff(ctx, state); return; }
+  if (ph === 'reset') { stepReset(ctx, state); return; }
 
   if (isRestart(ph)) {
     state.clock += ph === 'kickoff' ? 0 : dt;
@@ -344,12 +354,15 @@ function ballOutOfPlay(ctx, state, out) {
 
 /**
  * A foul (slide, standing challenge, aerial, box steal; ctx.foul* set by actions.js):
- * whistle, card decision (D-U3-game-2), then a free kick or (in the fouler's box) a
- * penalty. The referee whistles, shows the card and points (ai/referee.js); the CPU
- * taker waits for the card to be shown.
+ * whistle and the card decision (D-U3-game-2) now, then the staged stoppage (U4,
+ * D-U4-game-0/1): phase 'foul' (everyone stands, the victim falls and gets up, the
+ * referee runs to the offender and raises the card) → 'sendoff' after a red (he runs
+ * off the pitch) → 'reset' (everyone walks to the restart spots) → free kick / penalty.
+ * The card decision draws from the PRNG here, in the same order as before; the card
+ * itself (p.card, aux yel/red, the 'card' event) happens when the referee raises it.
  */
 function applyFoul(ctx, state) {
-  const G = ctx.T.gameplay, Tk = G.tackle, by = ctx.foulBy, victim = ctx.foulOn, p = state.players[by], aux = state.aux;
+  const G = ctx.T.gameplay, by = ctx.foulBy, victim = ctx.foulOn, p = state.players[by], aux = state.aux, b = state.ball;
   ctx.foulBy = -1;
   const defEnd = defendedEnd(p.team, state.half);
   const pen = inPenaltyBox(ctx.foulX, ctx.foulY, defEnd) ? 1 : 0;
@@ -357,36 +370,185 @@ function applyFoul(ctx, state) {
   emit(ctx.events, state.tick, 'foul', 'by', by, 'victim', victim, 'penalty', pen, 'x', ctx.foulX, 'y', ctx.foulY);
   emit(ctx.events, state.tick, 'whistle', 'why', 'foul');
   const why = cardFor(ctx, state, by, victim, pen, defEnd);       // 0 none, else CARD_WHY index + 1
-  let color = '';
+  let card = 0, w = -1;                                          // aux.fsCard: 0 none, 1 yellow, 2 red, 3 second yellow
   if (why) {
-    let red = why === 3 || why === 4;                          // dogso, serious
-    if (!red && p.card >= 1) red = true;                       // second yellow
-    if (isGK(by) && red) { red = false; if (p.card >= 1) color = 'none'; }   // keepers are not sent off (no outfield keeper, D-U3-game-2)
+    let red = why === 3 || why === 4, none = false;              // dogso, serious
+    if (!red && p.card >= 1) red = true;                         // second yellow
+    if (isGK(by) && red) { red = false; if (p.card >= 1) none = true; }   // keepers are not sent off (no outfield keeper, D-U3-game-2)
     // a team is never reduced below cards.minPlayers (Law 3: 7): a further red is not shown
-    if (red && onPitch(state, p.team) <= (ctx.T.gameplay.cards?.minPlayers ?? 7)) { red = false; if (p.card >= 1) color = 'none'; }
-    if (color !== 'none') {
-      color = red ? 'red' : 'yellow';
-      const w = red && why !== 3 && why !== 4 ? 'second' : WHY[why - 1];
-      if (!red || w === 'second') { if (p.team === 0) aux.yel0++; else aux.yel1++; }
-      p.card = red ? 2 : 1;
-      emit(ctx.events, state.tick, 'card', 'player', by, 'color', color, 'team', p.team, 'why', w);
-    } else color = '';
+    if (red && onPitch(state, p.team) <= (G.cards?.minPlayers ?? 7)) { red = false; if (p.card >= 1) none = true; }
+    if (!none) {
+      const second = red && why !== 3 && why !== 4;
+      card = !red ? 1 : second ? 3 : 2;
+      w = second ? 4 : why - 1;
+    }
   }
-  refereeFoul(state, by, color || 'point');
-  if (pen) {
-    penaltySpot(defEnd, _p);
-    award(ctx, state, 'penalty', 1 - p.team, _p[0], _p[1]);
+  aux.fsBy = by; aux.fsOn = victim; aux.fsCard = card; aux.fsWhy = w; aux.fsShown = 0; aux.fsMask = 0;
+  refereeFoul(state, by, card ? 'run' : 'point');
+  // the victim goes down (fall + lying) for foulSeq.victimDown_s, then gets up (getup_s)
+  const F = G.foulSeq;
+  if (victim >= 0 && F) {
+    const v = state.players[victim];
+    if (!v.sentOff && v.act !== 'slide') {
+      v.act = 'down'; v.actT = 0; v.actDir = F.victimDown_s + F.getup_s;
+      // U4-fix-game (D-U4-fix-game-3): he falls AWAY from the offender (along a slide, else
+      // offender → victim) by about victimPush_m, keeping his own momentum: 'down' decays the
+      // velocity ×0.85 a tick, so the fall travels v·dt·0.85/0.15 (no teleport: ≤ 0.12 m a tick)
+      if (p.act === 'slide') { const m = F.slideStopMul ?? 1; p.vx *= m; p.vy *= m; }   // the slide stops at the man
+      const push = F.victimPush_m ?? 0;
+      if (push > 0) {
+        let ux = v.x - p.x, uy = v.y - p.y;
+        if (p.act === 'slide') { const sv = sqrt(p.vx * p.vx + p.vy * p.vy); if (sv > 1) { ux = p.vx / sv; uy = p.vy / sv; } }
+        const ul = sqrt(ux * ux + uy * uy);
+        if (ul > 1e-6) {
+          const k = push / (ctx.dt * 0.85 / 0.15) / ul;
+          let vx = v.vx + ux * k, vy = v.vy + uy * k;
+          const sp = sqrt(vx * vx + vy * vy), cap = F.victimFallMax_mps ?? 9;
+          if (sp > cap) { vx *= cap / sp; vy *= cap / sp; }
+          v.vx = vx; v.vy = vy;
+        }
+      }
+    }
+  }
+  // the restart to come (kind, team, spot); the taker is chosen when the walk back starts
+  let x, y, kind;
+  if (pen) { penaltySpot(defEnd, _p); x = _p[0]; y = _p[1]; kind = 'penalty'; }
+  else { foulSpotOf(ctx.foulX, ctx.foulY, defEnd, _p); x = _p[0]; y = _p[1]; kind = 'freekick'; }
+  if (state.restart) { const r = state.restart; r.kind = kind; r.team = 1 - p.team; r.x = x; r.y = y; r.takerId = -1; }
+  else state.restart = makeRestartRec(kind, 1 - p.team, x, y, -1);
+  // dead ball: nobody owns it; it rolls to a stop (stepFoul). U4-fix-game (D-U4-fix-game-4): a ball
+  // moving fast at the whistle (a pass / shot just played) is capped at foulSeq.deadBallMax_mps so
+  // it stops within ~2 m instead of rolling 10-20 m out of the frame as if play went on
+  const bs = sqrt(b.vx * b.vx + b.vy * b.vy), bm = G.foulSeq?.deadBallMax_mps ?? 1e9;
+  if (bs > bm) { b.vx *= bm / bs; b.vy *= bm / bs; }
+  b.owner = -1; b.flags &= ~BALL_FLAGS.HELD; b.at.t = AT_NEVER; b.at.kicker = -1;
+  aux.kickId = -1; aux.passTo = -1; aux.shot = 0; aux.noDirect = 0; aux.holdT = 0;
+  setPhase(ctx, state, 'foul');
+}
+
+/** True when player i is on his feet (not sliding / down / getting up). */
+function upright(state, i) {
+  if (i < 0) return true;
+  const q = state.players[i];
+  return q.sentOff || !(isFloored(q.act) || q.act === 'slide' || q.act === 'dive' || q.act === 'header');
+}
+
+/** The dead ball during 'foul' / 'sendoff': it drops and rolls to a stop inside the pitch. */
+function deadRoll(ctx, state) {
+  const b = state.ball, dt = ctx.dt, F = ctx.T.gameplay.foulSeq;
+  if (b.z > 0 || b.vz > 0) {
+    b.vz -= ctx.BP.g * dt; b.z += b.vz * dt;
+    if (b.z <= 0) { b.z = 0; b.vz = b.vz < -2 ? -b.vz * 0.4 : 0; }
+  }
+  const s = sqrt(b.vx * b.vx + b.vy * b.vy), ns = s - F.ballDecel_mps2 * dt, k = ns > 0 && s > 1e-9 ? ns / s : 0;
+  b.vx *= k; b.vy *= k; b.x += b.vx * dt; b.y += b.vy * dt;
+  if (b.x < 0.3) { b.x = 0.3; b.vx = 0; } else if (b.x > WIDTH - 0.3) { b.x = WIDTH - 0.3; b.vx = 0; }
+  if (b.y < 0.3) { b.y = 0.3; b.vy = 0; } else if (b.y > LENGTH - 0.3) { b.y = LENGTH - 0.3; b.vy = 0; }
+  b.spin *= 0.9;
+}
+
+/** Phase 'foul' (U4): stand, fall/get up, referee approach + card; then 'sendoff' or 'reset'. */
+function stepFoul(ctx, state) {
+  const G = ctx.T.gameplay, F = G.foulSeq, R = G.referee, aux = state.aux, rf = state.referee, by = aux.fsBy;
+  deadRoll(ctx, state);
+  const t = state.phaseT;
+  if (aux.fsCard && !aux.fsShown && by >= 0) {
+    const q = state.players[by], dx = q.x - rf.x, dy = q.y - rf.y, d = sqrt(dx * dx + dy * dy);
+    const sp = sqrt(rf.vx * rf.vx + rf.vy * rf.vy);
+    const there = rf.act === 'run' && d <= R.cardRaiseMax_m && (sp < 1.5 || d <= R.cardDist_m + 0.2) && upright(state, by);
+    if (there || t >= F.foulMax_s - R.cardShow_s - 0.2) raiseCard(ctx, state);
+    return;
+  }
+  const cardDone = !aux.fsCard || (aux.fsShown && rf.act !== 'yellow' && rf.act !== 'red' && rf.act !== 'whistle');
+  if ((t >= F.freezeMin_s && upright(state, aux.fsOn) && upright(state, by) && cardDone) || t >= F.foulMax_s) {
+    if (aux.fsCard >= 2) { sendOff(ctx, state, by); setPhase(ctx, state, 'sendoff'); }
+    else beginReset(ctx, state);
+  }
+}
+
+/** The referee raises the decided card (U4: the 'card' event, p.card and the stats happen now). */
+function raiseCard(ctx, state) {
+  const aux = state.aux, by = aux.fsBy, p = state.players[by], red = aux.fsCard >= 2;
+  aux.fsShown = 1;
+  if (aux.fsCard !== 2) { if (p.team === 0) aux.yel0++; else aux.yel1++; }
+  if (red) { if (p.team === 0) aux.red0++; else aux.red1++; }
+  p.card = red ? 2 : 1;
+  refereeRaise(state, by, red ? 'red' : 'yellow');
+  emit(ctx.events, state.tick, 'card', 'player', by, 'color', red ? 'red' : 'yellow', 'team', p.team, 'why', WHY[aux.fsWhy] ?? 'reckless');
+}
+
+/** Phase 'sendoff' (U4): the sent-off player runs off (sim.walkOff); everyone else stands. */
+function stepSendOff(ctx, state) {
+  const F = ctx.T.gameplay.foulSeq, by = state.aux.fsBy;
+  deadRoll(ctx, state);
+  const q = by >= 0 ? state.players[by] : null;
+  const c = F.sendOffClear_m;
+  if (!q || q.x < -c || q.x > WIDTH + c || q.y < -c || q.y > LENGTH + c || state.phaseT >= F.foulMax_s) beginReset(ctx, state);
+}
+
+/** Start the walk back (U4): the taker, the walk-in set (wall / penalty box), phase 'reset'. */
+function beginReset(ctx, state) {
+  const r = state.restart, aux = state.aux, M = ctx.T.gameplay.match;
+  r.takerId = chooseTaker(state, r.kind, r.team, r.x, r.y, PEN_TAKER_NEAR_M);
+  const defTeam = 1 - r.team, defEnd = defendedEnd(defTeam, state.half);
+  let mask = 0;
+  if (r.kind === 'penalty') {
+    for (let j = 0; j < state.players.length; j++) {
+      const q = state.players[j];
+      if (q.sentOff || j === r.takerId || isGK(j)) continue;
+      if (inPenaltyBox(q.x, q.y, defEnd) || dist(q.x, q.y, r.x, r.y) < M.wallDistance_m) mask |= 1 << j;
+    }
   } else {
-    // never inside the goal area line of the defenders' own goal; on the pitch
-    let x = clamp(ctx.foulX, 0.5, WIDTH - 0.5), y = clamp(ctx.foulY, 0.5, LENGTH - 0.5);
-    const gy = goalLineY(defEnd), into = intoPitch(defEnd);
-    if ((y - gy) * into < GOAL_AREA.depth && Math.abs(x - CX) < GOAL.halfWidth + 6) y = gy + into * GOAL_AREA.depth;
-    award(ctx, state, 'freekick', 1 - p.team, x, y);
+    const gy = goalLineY(defEnd), d = dist(r.x, r.y, CX, gy);
+    let n = 0;
+    for (const w of M.wallSizes) if (d < w.under_m) { n = w.players; break; }
+    for (let k = 0; k < n; k++) {
+      let best = -1, bd = 1e9;
+      for (let j = defTeam * TEAM_SIZE + 1; j < defTeam * TEAM_SIZE + TEAM_SIZE; j++) {
+        if ((mask >> j) & 1 || state.players[j].sentOff) continue;
+        const dd = dist(state.players[j].x, state.players[j].y, r.x, r.y);
+        if (dd < bd) { bd = dd; best = j; }
+      }
+      if (best < 0) break;
+      mask |= 1 << best;
+    }
   }
-  // the CPU taker waits for the whistle (and the card) to be over
-  const R = G.referee;
-  if (R) aux.takeT += (R.whistleHold_s ?? 0.6) * 0.5 + (color ? R.cardShow_s ?? 1.6 : 0);
-  if (color === 'red') sendOff(ctx, state, by);
+  aux.fsMask = mask;
+  humanTaker(state, r.team);
+  setPhase(ctx, state, 'reset');
+}
+
+const _rt = new Float64Array(3);
+/** Phase 'reset' (U4): the ball rolls back to the spot; done when the walk-in set has arrived → the set piece. */
+function stepReset(ctx, state) {
+  const F = ctx.T.gameplay.foulSeq, r = state.restart, b = state.ball, dt = ctx.dt;
+  // the ball back to the spot (it rolls: the ball view spins it from its velocity)
+  if (b.z > 0 || b.vz > 0) { b.vz -= ctx.BP.g * dt; b.z += b.vz * dt; if (b.z <= 0) { b.z = 0; b.vz = 0; } }
+  const ex = r.x - b.x, ey = r.y - b.y, ed = sqrt(ex * ex + ey * ey);
+  let ballOk = false;
+  if (ed < 0.05) { b.x = r.x; b.y = r.y; b.vx = 0; b.vy = 0; ballOk = b.z <= 0; }
+  else { let v = ed * 6; if (v > F.ballReturn_mps) v = F.ballReturn_mps; b.vx = (ex / ed) * v; b.vy = (ey / ed) * v; b.x += b.vx * dt; b.y += b.vy * dt; }
+  let settled = ballOk;
+  if (settled) {
+    const tol2 = F.settleTol_m * F.settleTol_m;
+    for (let i = 0; i < state.players.length; i++) {
+      const p = state.players[i];
+      if (p.sentOff) continue;
+      if (resetTarget(ctx, state, i, _rt) !== 1) continue;
+      const dx = _rt[0] - p.x, dy = _rt[1] - p.y;
+      if (dx * dx + dy * dy > tol2 || isFloored(p.act)) { settled = false; break; }
+    }
+  }
+  if (settled || state.phaseT >= F.resetMax_s) finishReset(ctx, state);
+}
+
+/** End of the walk back: the free kick / penalty, nobody re-placed (no teleport). */
+function finishReset(ctx, state) {
+  const r = state.restart, b = state.ball;
+  b.x = r.x; b.y = r.y; b.z = 0; b.vx = 0; b.vy = 0; b.vz = 0;
+  award(ctx, state, r.kind, r.team, r.x, r.y, true);
+  refereePoint(state);
+  state.aux.fsMask = 0;
 }
 const WHY = ['reckless', 'tactical', 'dogso', 'serious', 'second'];
 
@@ -416,7 +578,7 @@ function cardFor(ctx, state, by, victim, pen, defEnd) {
     let goalSide = 0;
     for (let j = state.players[by].team * TEAM_SIZE; j < state.players[by].team * TEAM_SIZE + TEAM_SIZE; j++) {
       const q = state.players[j];
-      if (j === by || q.sentOff || q.act === 'down') continue;
+      if (j === by || q.sentOff || q.act === 'down' || q.act === 'getup') continue;
       if (Math.abs(q.y - gy) < dv - 0.5 && Math.abs(q.x - v.x) < Math.abs(q.y - v.y) + 6) goalSide++;
     }
     if (dGoal < C.dogsoDist_m && goalSide <= C.dogsoMaxDefenders) {
@@ -441,7 +603,6 @@ function cardFor(ctx, state, by, victim, pen, defEnd) {
 function sendOff(ctx, state, i) {
   const p = state.players[i];
   p.sentOff = true; p.vx = 0; p.vy = 0; p.act = 'idle'; p.actT = 0;
-  if (p.team === 0) state.aux.red0++; else state.aux.red1++;
   if (state.ball.owner === i) state.ball.owner = -1;
   applySendOffShape(ctx.T, state, p.team);
   for (let s = 0; s < 2; s++) {

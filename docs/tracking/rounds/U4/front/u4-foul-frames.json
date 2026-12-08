@@ -1,0 +1,4570 @@
+{
+ "date": "2026-12-08T08:00:04.931Z",
+ "every": 12,
+ "scenarios": [
+  {
+   "kind": "slide",
+   "seed": 18,
+   "foulTick": 7764,
+   "foul": {
+    "t": 7763,
+    "kind": "foul",
+    "by": 21,
+    "victim": 6,
+    "penalty": 0,
+    "x": 44.19394263587427,
+    "y": 93.70827163905753,
+    "tick": 7764
+   },
+   "card": null,
+   "tag": "slide_s18_t7764",
+   "deadTime_s": 5.05,
+   "raise_s": null,
+   "refDistAtRaise_m": -1,
+   "refOnScreenDuringRaise": "0/0",
+   "offPitch_s": null,
+   "errors": [],
+   "files": 31,
+   "rows": [
+    {
+     "t": 0,
+     "s": 0,
+     "phase": "foul",
+     "cam": "spot",
+     "dirCard": "spot",
+     "ref": {
+      "act": "whistle",
+      "x": 51.3,
+      "y": 88.4,
+      "target": 21,
+      "on": 1
+     },
+     "tackler": {
+      "act": "slide",
+      "on": 1,
+      "sentOff": false,
+      "x": 45.9,
+      "y": 92.8,
+      "anim": "slide"
+     },
+     "victim": {
+      "act": "down",
+      "on": 1,
+      "anim": "fall"
+     },
+     "moving": 0,
+     "standing": 20,
+     "banner": false
+    },
+    {
+     "t": 12,
+     "s": 0.2,
+     "phase": "foul",
+     "cam": "spot",
+     "dirCard": "spot",
+     "ref": {
+      "act": "whistle",
+      "x": 51.6,
+      "y": 88.9,
+      "target": 21,
+      "on": 1
+     },
+     "tackler": {
+      "act": "slide",
+      "on": 1,
+      "sentOff": false,
+      "x": 44.3,
+      "y": 93.8,
+      "anim": "slide"
+     },
+     "victim": {
+      "act": "down",
+      "on": 1,
+      "anim": "fall"
+     },
+     "moving": 1,
+     "standing": 19,
+     "banner": false
+    },
+    {
+     "t": 24,
+     "s": 0.4,
+     "phase": "foul",
+     "cam": "spot",
+     "dirCard": "spot",
+     "ref": {
+      "act": "whistle",
+      "x": 51.8,
+      "y": 89.2,
+      "target": 21,
+      "on": 1
+     },
+     "tackler": {
+      "act": "slide",
+      "on": 1,
+      "sentOff": false,
+      "x": 43.8,
+      "y": 94.4,
+      "anim": "slide"
+     },
+     "victim": {
+      "act": "down",
+      "on": 1,
+      "anim": "fall"
+     },
+     "moving": 0,
+     "standing": 20,
+     "banner": false
+    },
+    {
+     "t": 36,
+     "s": 0.6,
+     "phase": "foul",
+     "cam": "spot",
+     "dirCard": "spot",
+     "ref": {
+      "act": "point",
+      "x": 51.9,
+      "y": 89.3,
+      "target": -1,
+      "on": 1
+     },
+     "tackler": {
+      "act": "getup",
+      "on": 1,
+      "sentOff": false,
+      "x": 43.8,
+      "y": 94.5,
+      "anim": "slide"
+     },
+     "victim": {
+      "act": "down",
+      "on": 1,
+      "anim": "fall"
+     },
+     "moving": 0,
+     "standing": 20,
+     "banner": false
+    },
+    {
+     "t": 48,
+     "s": 0.8,
+     "phase": "foul",
+     "cam": "spot",
+     "dirCard": "spot",
+     "ref": {
+      "act": "point",
+      "x": 51.9,
+      "y": 89.3,
+      "target": -1,
+      "on": 1
+     },
+     "tackler": {
+      "act": "getup",
+      "on": 1,
+      "sentOff": false,
+      "x": 43.8,
+      "y": 94.5,
+      "anim": "slide"
+     },
+     "victim": {
+      "act": "down",
+      "on": 1,
+      "anim": "fall"
+     },
+     "moving": 0,
+     "standing": 20,
+     "banner": false
+    },
+    {
+     "t": 60,
+     "s": 1,
+     "phase": "foul",
+     "cam": "spot",
+     "dirCard": "spot",
+     "ref": {
+      "act": "point",
+      "x": 51.9,
+      "y": 89.3,
+      "target": -1,
+      "on": 1
+     },
+     "tackler": {
+      "act": "idle",
+      "on": 1,
+      "sentOff": false,
+      "x": 43.8,
+      "y": 94.5,
+      "anim": "slide"
+     },
+     "victim": {
+      "act": "down",
+      "on": 1,
+      "anim": "fall"
+     },
+     "moving": 0,
+     "standing": 20,
+     "banner": false
+    },
+    {
+     "t": 72,
+     "s": 1.2,
+     "phase": "foul",
+     "cam": "spot",
+     "dirCard": "spot",
+     "ref": {
+      "act": "point",
+      "x": 51.9,
+      "y": 89.3,
+      "target": -1,
+      "on": 1
+     },
+     "tackler": {
+      "act": "idle",
+      "on": 1,
+      "sentOff": false,
+      "x": 43.8,
+      "y": 94.5,
+      "anim": null
+     },
+     "victim": {
+      "act": "down",
+      "on": 1,
+      "anim": "fall"
+     },
+     "moving": 0,
+     "standing": 20,
+     "banner": false
+    },
+    {
+     "t": 84,
+     "s": 1.4,
+     "phase": "foul",
+     "cam": "spot",
+     "dirCard": "spot",
+     "ref": {
+      "act": "point",
+      "x": 51.9,
+      "y": 89.3,
+      "target": -1,
+      "on": 1
+     },
+     "tackler": {
+      "act": "idle",
+      "on": 1,
+      "sentOff": false,
+      "x": 43.8,
+      "y": 94.5,
+      "anim": null
+     },
+     "victim": {
+      "act": "down",
+      "on": 1,
+      "anim": "fall"
+     },
+     "moving": 0,
+     "standing": 20,
+     "banner": false
+    },
+    {
+     "t": 96,
+     "s": 1.6,
+     "phase": "foul",
+     "cam": "spot",
+     "dirCard": "spot",
+     "ref": {
+      "act": "point",
+      "x": 51.9,
+      "y": 89.3,
+      "target": -1,
+      "on": 1
+     },
+     "tackler": {
+      "act": "idle",
+      "on": 1,
+      "sentOff": false,
+      "x": 43.8,
+      "y": 94.5,
+      "anim": null
+     },
+     "victim": {
+      "act": "getup",
+      "on": 1,
+      "anim": "fall"
+     },
+     "moving": 0,
+     "standing": 20,
+     "banner": false
+    },
+    {
+     "t": 108,
+     "s": 1.8,
+     "phase": "foul",
+     "cam": "spot",
+     "dirCard": "spot",
+     "ref": {
+      "act": "point",
+      "x": 51.9,
+      "y": 89.3,
+      "target": -1,
+      "on": 1
+     },
+     "tackler": {
+      "act": "idle",
+      "on": 1,
+      "sentOff": false,
+      "x": 43.8,
+      "y": 94.5,
+      "anim": null
+     },
+     "victim": {
+      "act": "getup",
+      "on": 1,
+      "anim": "fall"
+     },
+     "moving": 0,
+     "standing": 20,
+     "banner": false
+    },
+    {
+     "t": 120,
+     "s": 2,
+     "phase": "foul",
+     "cam": "spot",
+     "dirCard": "spot",
+     "ref": {
+      "act": "point",
+      "x": 51.9,
+      "y": 89.3,
+      "target": -1,
+      "on": 1
+     },
+     "tackler": {
+      "act": "idle",
+      "on": 1,
+      "sentOff": false,
+      "x": 43.8,
+      "y": 94.5,
+      "anim": null
+     },
+     "victim": {
+      "act": "getup",
+      "on": 1,
+      "anim": "fall"
+     },
+     "moving": 0,
+     "standing": 20,
+     "banner": false
+    },
+    {
+     "t": 132,
+     "s": 2.2,
+     "phase": "reset",
+     "cam": "pan",
+     "dirCard": "",
+     "ref": {
+      "act": "run",
+      "x": 51.9,
+      "y": 89.3,
+      "target": -1,
+      "on": 1
+     },
+     "tackler": {
+      "act": "run",
+      "on": 1,
+      "sentOff": false,
+      "x": 43.8,
+      "y": 94.6,
+      "anim": null
+     },
+     "victim": {
+      "act": "run",
+      "on": 1,
+      "anim": null
+     },
+     "moving": 20,
+     "standing": 0,
+     "banner": false
+    },
+    {
+     "t": 144,
+     "s": 2.4,
+     "phase": "reset",
+     "cam": "pan",
+     "dirCard": "",
+     "ref": {
+      "act": "run",
+      "x": 52.2,
+      "y": 89.1,
+      "target": -1,
+      "on": 1
+     },
+     "tackler": {
+      "act": "run",
+      "on": 1,
+      "sentOff": false,
+      "x": 43.4,
+      "y": 95.4,
+      "anim": null
+     },
+     "victim": {
+      "act": "run",
+      "on": 1,
+      "anim": null
+     },
+     "moving": 20,
+     "standing": 0,
+     "banner": false
+    },
+    {
+     "t": 156,
+     "s": 2.6,
+     "phase": "reset",
+     "cam": "pan",
+     "dirCard": "",
+     "ref": {
+      "act": "run",
+      "x": 52.7,
+      "y": 88.9,
+      "target": -1,
+      "on": 0
+     },
+     "tackler": {
+      "act": "run",
+      "on": 1,
+      "sentOff": false,
+      "x": 42.9,
+      "y": 96.3,
+      "anim": null
+     },
+     "victim": {
+      "act": "run",
+      "on": 1,
+      "anim": null
+     },
+     "moving": 19,
+     "standing": 1,
+     "banner": false
+    },
+    {
+     "t": 168,
+     "s": 2.8,
+     "phase": "reset",
+     "cam": "pan",
+     "dirCard": "",
+     "ref": {
+      "act": "run",
+      "x": 53,
+      "y": 88.7,
+      "target": -1,
+      "on": 0
+     },
+     "tackler": {
+      "act": "run",
+      "on": 1,
+      "sentOff": false,
+      "x": 42.5,
+      "y": 97.2,
+      "anim": null
+     },
+     "victim": {
+      "act": "run",
+      "on": 1,
+      "anim": null
+     },
+     "moving": 19,
+     "standing": 1,
+     "banner": false
+    },
+    {
+     "t": 180,
+     "s": 3,
+     "phase": "reset",
+     "cam": "follow",
+     "dirCard": "",
+     "ref": {
+      "act": "run",
+      "x": 53.3,
+      "y": 88.5,
+      "target": -1,
+      "on": 1
+     },
+     "tackler": {
+      "act": "run",
+      "on": 1,
+      "sentOff": false,
+      "x": 42,
+      "y": 98.1,
+      "anim": null
+     },
+     "victim": {
+      "act": "idle",
+      "on": 1,
+      "anim": null
+     },
+     "moving": 19,
+     "standing": 1,
+     "banner": false
+    },
+    {
+     "t": 192,
+     "s": 3.2,
+     "phase": "reset",
+     "cam": "follow",
+     "dirCard": "",
+     "ref": {
+      "act": "run",
+      "x": 53.4,
+      "y": 88.5,
+      "target": -1,
+      "on": 1
+     },
+     "tackler": {
+      "act": "run",
+      "on": 1,
+      "sentOff": false,
+      "x": 41.6,
+      "y": 99,
+      "anim": null
+     },
+     "victim": {
+      "act": "idle",
+      "on": 1,
+      "anim": null
+     },
+     "moving": 17,
+     "standing": 3,
+     "banner": false
+    },
+    {
+     "t": 204,
+     "s": 3.4,
+     "phase": "reset",
+     "cam": "follow",
+     "dirCard": "",
+     "ref": {
+      "act": "idle",
+      "x": 53.5,
+      "y": 88.4,
+      "target": -1,
+      "on": 1
+     },
+     "tackler": {
+      "act": "run",
+      "on": 1,
+      "sentOff": false,
+      "x": 41.2,
+      "y": 99.9,
+      "anim": null
+     },
+     "victim": {
+      "act": "idle",
+      "on": 1,
+      "anim": null
+     },
+     "moving": 17,
+     "standing": 3,
+     "banner": false
+    },
+    {
+     "t": 216,
+     "s": 3.6,
+     "phase": "reset",
+     "cam": "follow",
+     "dirCard": "",
+     "ref": {
+      "act": "idle",
+      "x": 53.5,
+      "y": 88.4,
+      "target": -1,
+      "on": 1
+     },
+     "tackler": {
+      "act": "run",
+      "on": 1,
+      "sentOff": false,
+      "x": 40.7,
+      "y": 100.8,
+      "anim": null
+     },
+     "victim": {
+      "act": "idle",
+      "on": 1,
+      "anim": null
+     },
+     "moving": 17,
+     "standing": 3,
+     "banner": false
+    },
+    {
+     "t": 228,
+     "s": 3.8,
+     "phase": "reset",
+     "cam": "follow",
+     "dirCard": "",
+     "ref": {
+      "act": "idle",
+      "x": 53.5,
+      "y": 88.4,
+      "target": -1,
+      "on": 1
+     },
+     "tackler": {
+      "act": "run",
+      "on": 1,
+      "sentOff": false,
+      "x": 40.4,
+      "y": 101.4,
+      "anim": null
+     },
+     "victim": {
+      "act": "idle",
+      "on": 1,
+      "anim": null
+     },
+     "moving": 17,
+     "standing": 3,
+     "banner": false
+    },
+    {
+     "t": 240,
+     "s": 4,
+     "phase": "reset",
+     "cam": "follow",
+     "dirCard": "",
+     "ref": {
+      "act": "idle",
+      "x": 53.5,
+      "y": 88.4,
+      "target": -1,
+      "on": 1
+     },
+     "tackler": {
+      "act": "run",
+      "on": 1,
+      "sentOff": false,
+      "x": 40.2,
+      "y": 101.8,
+      "anim": null
+     },
+     "victim": {
+      "act": "idle",
+      "on": 1,
+      "anim": null
+     },
+     "moving": 17,
+     "standing": 3,
+     "banner": false
+    },
+    {
+     "t": 252,
+     "s": 4.2,
+     "phase": "freekick",
+     "cam": "pan",
+     "dirCard": "",
+     "ref": {
+      "act": "point",
+      "x": 53.5,
+      "y": 88.4,
+      "target": -1,
+      "on": 1
+     },
+     "tackler": {
+      "act": "idle",
+      "on": 1,
+      "sentOff": false,
+      "x": 40.2,
+      "y": 101.8,
+      "anim": null
+     },
+     "victim": {
+      "act": "idle",
+      "on": 1,
+      "anim": null
+     },
+     "moving": 17,
+     "standing": 3,
+     "banner": false
+    },
+    {
+     "t": 264,
+     "s": 4.4,
+     "phase": "freekick",
+     "cam": "pan",
+     "dirCard": "",
+     "ref": {
+      "act": "point",
+      "x": 53.5,
+      "y": 88.4,
+      "target": -1,
+      "on": 1
+     },
+     "tackler": {
+      "act": "idle",
+      "on": 1,
+      "sentOff": false,
+      "x": 40.2,
+      "y": 101.8,
+      "anim": null
+     },
+     "victim": {
+      "act": "idle",
+      "on": 1,
+      "anim": null
+     },
+     "moving": 17,
+     "standing": 3,
+     "banner": false
+    },
+    {
+     "t": 276,
+     "s": 4.6,
+     "phase": "freekick",
+     "cam": "pan",
+     "dirCard": "",
+     "ref": {
+      "act": "point",
+      "x": 53.5,
+      "y": 88.4,
+      "target": -1,
+      "on": 1
+     },
+     "tackler": {
+      "act": "idle",
+      "on": 1,
+      "sentOff": false,
+      "x": 40.2,
+      "y": 101.8,
+      "anim": null
+     },
+     "victim": {
+      "act": "idle",
+      "on": 1,
+      "anim": null
+     },
+     "moving": 6,
+     "standing": 14,
+     "banner": false
+    },
+    {
+     "t": 288,
+     "s": 4.8,
+     "phase": "freekick",
+     "cam": "follow",
+     "dirCard": "",
+     "ref": {
+      "act": "point",
+      "x": 53.5,
+      "y": 88.4,
+      "target": -1,
+      "on": 1
+     },
+     "tackler": {
+      "act": "idle",
+      "on": 1,
+      "sentOff": false,
+      "x": 40.2,
+      "y": 101.8,
+      "anim": null
+     },
+     "victim": {
+      "act": "idle",
+      "on": 1,
+      "anim": null
+     },
+     "moving": 4,
+     "standing": 16,
+     "banner": false
+    },
+    {
+     "t": 300,
+     "s": 5,
+     "phase": "freekick",
+     "cam": "follow",
+     "dirCard": "",
+     "ref": {
+      "act": "point",
+      "x": 53.5,
+      "y": 88.4,
+      "target": -1,
+      "on": 1
+     },
+     "tackler": {
+      "act": "idle",
+      "on": 1,
+      "sentOff": false,
+      "x": 40.2,
+      "y": 101.8,
+      "anim": null
+     },
+     "victim": {
+      "act": "idle",
+      "on": 1,
+      "anim": null
+     },
+     "moving": 3,
+     "standing": 17,
+     "banner": false
+    },
+    {
+     "t": 312,
+     "s": 5.2,
+     "phase": "play",
+     "cam": "follow",
+     "dirCard": "",
+     "ref": {
+      "act": "run",
+      "x": 53.5,
+      "y": 88.5,
+      "target": -1,
+      "on": 1
+     },
+     "tackler": {
+      "act": "run",
+      "on": 1,
+      "sentOff": false,
+      "x": 40.4,
+      "y": 102.1,
+      "anim": null
+     },
+     "victim": {
+      "act": "kick",
+      "on": 1,
+      "anim": "shot"
+     },
+     "moving": 20,
+     "standing": 0,
+     "banner": false
+    },
+    {
+     "t": 324,
+     "s": 5.4,
+     "phase": "play",
+     "cam": "follow",
+     "dirCard": "",
+     "ref": {
+      "act": "run",
+      "x": 53.4,
+      "y": 88.8,
+      "target": -1,
+      "on": 1
+     },
+     "tackler": {
+      "act": "run",
+      "on": 1,
+      "sentOff": false,
+      "x": 41,
+      "y": 103.4,
+      "anim": null
+     },
+     "victim": {
+      "act": "run",
+      "on": 1,
+      "anim": "shot"
+     },
+     "moving": 20,
+     "standing": 0,
+     "banner": false
+    },
+    {
+     "t": 336,
+     "s": 5.6,
+     "phase": "play",
+     "cam": "follow",
+     "dirCard": "",
+     "ref": {
+      "act": "run",
+      "x": 53.4,
+      "y": 89.5,
+      "target": -1,
+      "on": 1
+     },
+     "tackler": {
+      "act": "run",
+      "on": 1,
+      "sentOff": false,
+      "x": 41.9,
+      "y": 105,
+      "anim": null
+     },
+     "victim": {
+      "act": "run",
+      "on": 1,
+      "anim": null
+     },
+     "moving": 20,
+     "standing": 0,
+     "banner": false
+    },
+    {
+     "t": 348,
+     "s": 5.8,
+     "phase": "play",
+     "cam": "follow",
+     "dirCard": "",
+     "ref": {
+      "act": "run",
+      "x": 53.5,
+      "y": 90.3,
+      "target": -1,
+      "on": 0
+     },
+     "tackler": {
+      "act": "run",
+      "on": 1,
+      "sentOff": false,
+      "x": 42.7,
+      "y": 106.7,
+      "anim": null
+     },
+     "victim": {
+      "act": "run",
+      "on": 1,
+      "anim": null
+     },
+     "moving": 19,
+     "standing": 1,
+     "banner": false
+    },
+    {
+     "t": 360,
+     "s": 6,
+     "phase": "play",
+     "cam": "follow",
+     "dirCard": "",
+     "ref": {
+      "act": "run",
+      "x": 53.7,
+      "y": 91.1,
+      "target": -1,
+      "on": 0
+     },
+     "tackler": {
+      "act": "run",
+      "on": 1,
+      "sentOff": false,
+      "x": 43.6,
+      "y": 108.3,
+      "anim": null
+     },
+     "victim": {
+      "act": "run",
+      "on": 1,
+      "anim": null
+     },
+     "moving": 19,
+     "standing": 1,
+     "banner": false
+    }
+   ]
+  },
+  {
+   "kind": "yellow",
+   "seed": 18,
+   "foulTick": 6199,
+   "foul": {
+    "t": 6198,
+    "kind": "foul",
+    "by": 2,
+    "victim": 21,
+    "penalty": 0,
+    "x": 56.39497565872058,
+    "y": 89.4262144853551,
+    "tick": 6199
+   },
+   "card": {
+    "t": 6385,
+    "kind": "card",
+    "player": 2,
+    "color": "yellow",
+    "team": 0,
+    "why": "tactical",
+    "tick": 6386
+   },
+   "tag": "yellow_s18_t6199",
+   "deadTime_s": 7.73,
+   "raise_s": 3.12,
+   "refDistAtRaise_m": 2.52,
+   "refOnScreenDuringRaise": "108/108",
+   "offPitch_s": null,
+   "errors": [],
+   "files": 45,
+   "rows": [
+    {
+     "t": 0,
+     "s": 0,
+     "phase": "foul",
+     "cam": "spot",
+     "dirCard": "spot",
+     "ref": {
+      "act": "whistle",
+      "x": 52.3,
+      "y": 73.5,
+      "target": 2,
+      "on": 0
+     },
+     "tackler": {
+      "act": "run",
+      "on": 1,
+      "sentOff": false,
+      "x": 57,
+      "y": 90.4,
+      "anim": null
+     },
+     "victim": {
+      "act": "down",
+      "on": 1,
+      "anim": "fall"
+     },
+     "moving": 0,
+     "standing": 20,
+     "banner": false
+    },
+    {
+     "t": 12,
+     "s": 0.2,
+     "phase": "foul",
+     "cam": "spot",
+     "dirCard": "spot",
+     "ref": {
+      "act": "whistle",
+      "x": 52.1,
+      "y": 74.1,
+      "target": 2,
+      "on": 0
+     },
+     "tackler": {
+      "act": "run",
+      "on": 1,
+      "sentOff": false,
+      "x": 56.2,
+      "y": 91,
+      "anim": null
+     },
+     "victim": {
+      "act": "down",
+      "on": 1,
+      "anim": "fall"
+     },
+     "moving": 5,
+     "standing": 15,
+     "banner": false
+    },
+    {
+     "t": 24,
+     "s": 0.4,
+     "phase": "foul",
+     "cam": "spot",
+     "dirCard": "spot",
+     "ref": {
+      "act": "whistle",
+      "x": 52,
+      "y": 74.5,
+      "target": 2,
+      "on": 1
+     },
+     "tackler": {
+      "act": "idle",
+      "on": 1,
+      "sentOff": false,
+      "x": 56.2,
+      "y": 91,
+      "anim": null
+     },
+     "victim": {
+      "act": "down",
+      "on": 1,
+      "anim": "fall"
+     },
+     "moving": 0,
+     "standing": 20,
+     "banner": false
+    },
+    {
+     "t": 36,
+     "s": 0.6,
+     "phase": "foul",
+     "cam": "pair",
+     "dirCard": "show",
+     "ref": {
+      "act": "run",
+      "x": 52,
+      "y": 74.6,
+      "target": 2,
+      "on": 1
+     },
+     "tackler": {
+      "act": "idle",
+      "on": 1,
+      "sentOff": false,
+      "x": 56.2,
+      "y": 91,
+      "anim": null
+     },
+     "victim": {
+      "act": "down",
+      "on": 1,
+      "anim": "fall"
+     },
+     "moving": 0,
+     "standing": 20,
+     "banner": false
+    },
+    {
+     "t": 48,
+     "s": 0.8,
+     "phase": "foul",
+     "cam": "pair",
+     "dirCard": "show",
+     "ref": {
+      "act": "run",
+      "x": 52,
+      "y": 74.8,
+      "target": 2,
+      "on": 1
+     },
+     "tackler": {
+      "act": "idle",
+      "on": 1,
+      "sentOff": false,
+      "x": 56.2,
+      "y": 91,
+      "anim": null
+     },
+     "victim": {
+      "act": "down",
+      "on": 1,
+      "anim": "fall"
+     },
+     "moving": 0,
+     "standing": 20,
+     "banner": false
+    },
+    {
+     "t": 60,
+     "s": 1,
+     "phase": "foul",
+     "cam": "pair",
+     "dirCard": "show",
+     "ref": {
+      "act": "run",
+      "x": 52.2,
+      "y": 75.5,
+      "target": 2,
+      "on": 1
+     },
+     "tackler": {
+      "act": "idle",
+      "on": 1,
+      "sentOff": false,
+      "x": 56.2,
+      "y": 91,
+      "anim": null
+     },
+     "victim": {
+      "act": "down",
+      "on": 1,
+      "anim": "fall"
+     },
+     "moving": 0,
+     "standing": 20,
+     "banner": false
+    },
+    {
+     "t": 72,
+     "s": 1.2,
+     "phase": "foul",
+     "cam": "pair",
+     "dirCard": "show",
+     "ref": {
+      "act": "run",
+      "x": 52.5,
+      "y": 76.6,
+      "target": 2,
+      "on": 1
+     },
+     "tackler": {
+      "act": "idle",
+      "on": 1,
+      "sentOff": false,
+      "x": 56.2,
+      "y": 91,
+      "anim": null
+     },
+     "victim": {
+      "act": "down",
+      "on": 1,
+      "anim": "fall"
+     },
+     "moving": 0,
+     "standing": 20,
+     "banner": false
+    },
+    {
+     "t": 84,
+     "s": 1.4,
+     "phase": "foul",
+     "cam": "pair",
+     "dirCard": "show",
+     "ref": {
+      "act": "run",
+      "x": 52.9,
+      "y": 78,
+      "target": 2,
+      "on": 1
+     },
+     "tackler": {
+      "act": "idle",
+      "on": 1,
+      "sentOff": false,
+      "x": 56.2,
+      "y": 91,
+      "anim": null
+     },
+     "victim": {
+      "act": "down",
+      "on": 1,
+      "anim": "fall"
+     },
+     "moving": 0,
+     "standing": 20,
+     "banner": false
+    },
+    {
+     "t": 96,
+     "s": 1.6,
+     "phase": "foul",
+     "cam": "pair",
+     "dirCard": "show",
+     "ref": {
+      "act": "run",
+      "x": 53.2,
+      "y": 79.4,
+      "target": 2,
+      "on": 1
+     },
+     "tackler": {
+      "act": "idle",
+      "on": 1,
+      "sentOff": false,
+      "x": 56.2,
+      "y": 91,
+      "anim": null
+     },
+     "victim": {
+      "act": "getup",
+      "on": 1,
+      "anim": "fall"
+     },
+     "moving": 0,
+     "standing": 20,
+     "banner": false
+    },
+    {
+     "t": 108,
+     "s": 1.8,
+     "phase": "foul",
+     "cam": "pair",
+     "dirCard": "show",
+     "ref": {
+      "act": "run",
+      "x": 53.6,
+      "y": 80.9,
+      "target": 2,
+      "on": 1
+     },
+     "tackler": {
+      "act": "idle",
+      "on": 1,
+      "sentOff": false,
+      "x": 56.2,
+      "y": 91,
+      "anim": null
+     },
+     "victim": {
+      "act": "getup",
+      "on": 1,
+      "anim": "fall"
+     },
+     "moving": 0,
+     "standing": 20,
+     "banner": false
+    },
+    {
+     "t": 120,
+     "s": 2,
+     "phase": "foul",
+     "cam": "pair",
+     "dirCard": "show",
+     "ref": {
+      "act": "run",
+      "x": 54,
+      "y": 82.3,
+      "target": 2,
+      "on": 1
+     },
+     "tackler": {
+      "act": "idle",
+      "on": 1,
+      "sentOff": false,
+      "x": 56.2,
+      "y": 91,
+      "anim": null
+     },
+     "victim": {
+      "act": "getup",
+      "on": 1,
+      "anim": "fall"
+     },
+     "moving": 0,
+     "standing": 20,
+     "banner": false
+    },
+    {
+     "t": 132,
+     "s": 2.2,
+     "phase": "foul",
+     "cam": "pair",
+     "dirCard": "show",
+     "ref": {
+      "act": "run",
+      "x": 54.4,
+      "y": 83.8,
+      "target": 2,
+      "on": 1
+     },
+     "tackler": {
+      "act": "idle",
+      "on": 1,
+      "sentOff": false,
+      "x": 56.2,
+      "y": 91,
+      "anim": null
+     },
+     "victim": {
+      "act": "idle",
+      "on": 1,
+      "anim": null
+     },
+     "moving": 0,
+     "standing": 20,
+     "banner": false
+    },
+    {
+     "t": 144,
+     "s": 2.4,
+     "phase": "foul",
+     "cam": "pair",
+     "dirCard": "show",
+     "ref": {
+      "act": "run",
+      "x": 54.7,
+      "y": 85.2,
+      "target": 2,
+      "on": 1
+     },
+     "tackler": {
+      "act": "idle",
+      "on": 1,
+      "sentOff": false,
+      "x": 56.2,
+      "y": 91,
+      "anim": null
+     },
+     "victim": {
+      "act": "idle",
+      "on": 1,
+      "anim": null
+     },
+     "moving": 0,
+     "standing": 20,
+     "banner": false
+    },
+    {
+     "t": 156,
+     "s": 2.6,
+     "phase": "foul",
+     "cam": "pair",
+     "dirCard": "show",
+     "ref": {
+      "act": "run",
+      "x": 55.1,
+      "y": 86.6,
+      "target": 2,
+      "on": 1
+     },
+     "tackler": {
+      "act": "idle",
+      "on": 1,
+      "sentOff": false,
+      "x": 56.2,
+      "y": 91,
+      "anim": null
+     },
+     "victim": {
+      "act": "idle",
+      "on": 1,
+      "anim": null
+     },
+     "moving": 0,
+     "standing": 20,
+     "banner": false
+    },
+    {
+     "t": 168,
+     "s": 2.8,
+     "phase": "foul",
+     "cam": "pair",
+     "dirCard": "show",
+     "ref": {
+      "act": "run",
+      "x": 55.4,
+      "y": 87.7,
+      "target": 2,
+      "on": 1
+     },
+     "tackler": {
+      "act": "idle",
+      "on": 1,
+      "sentOff": false,
+      "x": 56.2,
+      "y": 91,
+      "anim": null
+     },
+     "victim": {
+      "act": "idle",
+      "on": 1,
+      "anim": null
+     },
+     "moving": 0,
+     "standing": 20,
+     "banner": false
+    },
+    {
+     "t": 180,
+     "s": 3,
+     "phase": "foul",
+     "cam": "pair",
+     "dirCard": "show",
+     "ref": {
+      "act": "run",
+      "x": 55.6,
+      "y": 88.4,
+      "target": 2,
+      "on": 1
+     },
+     "tackler": {
+      "act": "idle",
+      "on": 1,
+      "sentOff": false,
+      "x": 56.2,
+      "y": 91,
+      "anim": null
+     },
+     "victim": {
+      "act": "idle",
+      "on": 1,
+      "anim": null
+     },
+     "moving": 0,
+     "standing": 20,
+     "banner": false
+    },
+    {
+     "t": 187,
+     "s": 3.12,
+     "phase": "foul",
+     "cam": "pair",
+     "dirCard": "show",
+     "ref": {
+      "act": "yellow",
+      "x": 55.6,
+      "y": 88.6,
+      "target": 2,
+      "on": 1
+     },
+     "tackler": {
+      "act": "idle",
+      "on": 1,
+      "sentOff": false,
+      "x": 56.2,
+      "y": 91,
+      "anim": null
+     },
+     "victim": {
+      "act": "idle",
+      "on": 1,
+      "anim": null
+     },
+     "moving": 0,
+     "standing": 20,
+     "banner": false
+    },
+    {
+     "t": 192,
+     "s": 3.2,
+     "phase": "foul",
+     "cam": "pair",
+     "dirCard": "show",
+     "ref": {
+      "act": "yellow",
+      "x": 55.6,
+      "y": 88.6,
+      "target": 2,
+      "on": 1
+     },
+     "tackler": {
+      "act": "idle",
+      "on": 1,
+      "sentOff": false,
+      "x": 56.2,
+      "y": 91,
+      "anim": null
+     },
+     "victim": {
+      "act": "idle",
+      "on": 1,
+      "anim": null
+     },
+     "moving": 0,
+     "standing": 20,
+     "banner": false
+    },
+    {
+     "t": 204,
+     "s": 3.4,
+     "phase": "foul",
+     "cam": "pair",
+     "dirCard": "show",
+     "ref": {
+      "act": "yellow",
+      "x": 55.6,
+      "y": 88.7,
+      "target": 2,
+      "on": 1
+     },
+     "tackler": {
+      "act": "idle",
+      "on": 1,
+      "sentOff": false,
+      "x": 56.2,
+      "y": 91,
+      "anim": null
+     },
+     "victim": {
+      "act": "idle",
+      "on": 1,
+      "anim": null
+     },
+     "moving": 0,
+     "standing": 20,
+     "banner": false
+    },
+    {
+     "t": 216,
+     "s": 3.6,
+     "phase": "foul",
+     "cam": "pair",
+     "dirCard": "show",
+     "ref": {
+      "act": "yellow",
+      "x": 55.6,
+      "y": 88.7,
+      "target": 2,
+      "on": 1
+     },
+     "tackler": {
+      "act": "idle",
+      "on": 1,
+      "sentOff": false,
+      "x": 56.2,
+      "y": 91,
+      "anim": null
+     },
+     "victim": {
+      "act": "idle",
+      "on": 1,
+      "anim": null
+     },
+     "moving": 0,
+     "standing": 20,
+     "banner": false
+    },
+    {
+     "t": 228,
+     "s": 3.8,
+     "phase": "foul",
+     "cam": "pair",
+     "dirCard": "show",
+     "ref": {
+      "act": "yellow",
+      "x": 55.6,
+      "y": 88.7,
+      "target": 2,
+      "on": 1
+     },
+     "tackler": {
+      "act": "idle",
+      "on": 1,
+      "sentOff": false,
+      "x": 56.2,
+      "y": 91,
+      "anim": null
+     },
+     "victim": {
+      "act": "idle",
+      "on": 1,
+      "anim": null
+     },
+     "moving": 0,
+     "standing": 20,
+     "banner": false
+    },
+    {
+     "t": 240,
+     "s": 4,
+     "phase": "foul",
+     "cam": "pair",
+     "dirCard": "show",
+     "ref": {
+      "act": "yellow",
+      "x": 55.6,
+      "y": 88.7,
+      "target": 2,
+      "on": 1
+     },
+     "tackler": {
+      "act": "idle",
+      "on": 1,
+      "sentOff": false,
+      "x": 56.2,
+      "y": 91,
+      "anim": null
+     },
+     "victim": {
+      "act": "idle",
+      "on": 1,
+      "anim": null
+     },
+     "moving": 0,
+     "standing": 20,
+     "banner": false
+    },
+    {
+     "t": 252,
+     "s": 4.2,
+     "phase": "foul",
+     "cam": "pair",
+     "dirCard": "show",
+     "ref": {
+      "act": "yellow",
+      "x": 55.6,
+      "y": 88.7,
+      "target": 2,
+      "on": 1
+     },
+     "tackler": {
+      "act": "idle",
+      "on": 1,
+      "sentOff": false,
+      "x": 56.2,
+      "y": 91,
+      "anim": null
+     },
+     "victim": {
+      "act": "idle",
+      "on": 1,
+      "anim": null
+     },
+     "moving": 0,
+     "standing": 20,
+     "banner": false
+    },
+    {
+     "t": 264,
+     "s": 4.4,
+     "phase": "foul",
+     "cam": "pair",
+     "dirCard": "show",
+     "ref": {
+      "act": "yellow",
+      "x": 55.6,
+      "y": 88.7,
+      "target": 2,
+      "on": 1
+     },
+     "tackler": {
+      "act": "idle",
+      "on": 1,
+      "sentOff": false,
+      "x": 56.2,
+      "y": 91,
+      "anim": null
+     },
+     "victim": {
+      "act": "idle",
+      "on": 1,
+      "anim": null
+     },
+     "moving": 0,
+     "standing": 20,
+     "banner": false
+    },
+    {
+     "t": 276,
+     "s": 4.6,
+     "phase": "foul",
+     "cam": "pair",
+     "dirCard": "show",
+     "ref": {
+      "act": "yellow",
+      "x": 55.6,
+      "y": 88.7,
+      "target": 2,
+      "on": 1
+     },
+     "tackler": {
+      "act": "idle",
+      "on": 1,
+      "sentOff": false,
+      "x": 56.2,
+      "y": 91,
+      "anim": null
+     },
+     "victim": {
+      "act": "idle",
+      "on": 1,
+      "anim": null
+     },
+     "moving": 0,
+     "standing": 20,
+     "banner": false
+    },
+    {
+     "t": 288,
+     "s": 4.8,
+     "phase": "foul",
+     "cam": "pair",
+     "dirCard": "show",
+     "ref": {
+      "act": "yellow",
+      "x": 55.6,
+      "y": 88.7,
+      "target": 2,
+      "on": 1
+     },
+     "tackler": {
+      "act": "idle",
+      "on": 1,
+      "sentOff": false,
+      "x": 56.2,
+      "y": 91,
+      "anim": null
+     },
+     "victim": {
+      "act": "idle",
+      "on": 1,
+      "anim": null
+     },
+     "moving": 0,
+     "standing": 20,
+     "banner": false
+    },
+    {
+     "t": 300,
+     "s": 5,
+     "phase": "reset",
+     "cam": "pan",
+     "dirCard": "",
+     "ref": {
+      "act": "idle",
+      "x": 55.6,
+      "y": 88.6,
+      "target": -1,
+      "on": 1
+     },
+     "tackler": {
+      "act": "run",
+      "on": 1,
+      "sentOff": false,
+      "x": 56.2,
+      "y": 91.1,
+      "anim": null
+     },
+     "victim": {
+      "act": "run",
+      "on": 1,
+      "anim": null
+     },
+     "moving": 20,
+     "standing": 0,
+     "banner": false
+    },
+    {
+     "t": 312,
+     "s": 5.2,
+     "phase": "reset",
+     "cam": "pan",
+     "dirCard": "",
+     "ref": {
+      "act": "run",
+      "x": 55.4,
+      "y": 88.5,
+      "target": -1,
+      "on": 1
+     },
+     "tackler": {
+      "act": "run",
+      "on": 1,
+      "sentOff": false,
+      "x": 56.1,
+      "y": 91.9,
+      "anim": null
+     },
+     "victim": {
+      "act": "run",
+      "on": 1,
+      "anim": null
+     },
+     "moving": 19,
+     "standing": 1,
+     "banner": false
+    },
+    {
+     "t": 324,
+     "s": 5.4,
+     "phase": "reset",
+     "cam": "pan",
+     "dirCard": "",
+     "ref": {
+      "act": "run",
+      "x": 54.9,
+      "y": 88.3,
+      "target": -1,
+      "on": 1
+     },
+     "tackler": {
+      "act": "run",
+      "on": 1,
+      "sentOff": false,
+      "x": 56,
+      "y": 92.9,
+      "anim": null
+     },
+     "victim": {
+      "act": "run",
+      "on": 1,
+      "anim": null
+     },
+     "moving": 19,
+     "standing": 1,
+     "banner": false
+    },
+    {
+     "t": 336,
+     "s": 5.6,
+     "phase": "reset",
+     "cam": "pan",
+     "dirCard": "",
+     "ref": {
+      "act": "run",
+      "x": 54.1,
+      "y": 87.9,
+      "target": -1,
+      "on": 1
+     },
+     "tackler": {
+      "act": "run",
+      "on": 1,
+      "sentOff": false,
+      "x": 55.9,
+      "y": 93.9,
+      "anim": null
+     },
+     "victim": {
+      "act": "run",
+      "on": 1,
+      "anim": null
+     },
+     "moving": 19,
+     "standing": 1,
+     "banner": false
+    },
+    {
+     "t": 348,
+     "s": 5.8,
+     "phase": "reset",
+     "cam": "follow",
+     "dirCard": "",
+     "ref": {
+      "act": "run",
+      "x": 53.4,
+      "y": 87.6,
+      "target": -1,
+      "on": 1
+     },
+     "tackler": {
+      "act": "run",
+      "on": 1,
+      "sentOff": false,
+      "x": 55.8,
+      "y": 94.9,
+      "anim": null
+     },
+     "victim": {
+      "act": "idle",
+      "on": 1,
+      "anim": null
+     },
+     "moving": 19,
+     "standing": 1,
+     "banner": false
+    },
+    {
+     "t": 360,
+     "s": 6,
+     "phase": "reset",
+     "cam": "follow",
+     "dirCard": "",
+     "ref": {
+      "act": "run",
+      "x": 52.6,
+      "y": 87.2,
+      "target": -1,
+      "on": 1
+     },
+     "tackler": {
+      "act": "run",
+      "on": 1,
+      "sentOff": false,
+      "x": 55.7,
+      "y": 95.9,
+      "anim": null
+     },
+     "victim": {
+      "act": "idle",
+      "on": 1,
+      "anim": null
+     },
+     "moving": 17,
+     "standing": 3,
+     "banner": false
+    },
+    {
+     "t": 372,
+     "s": 6.2,
+     "phase": "reset",
+     "cam": "follow",
+     "dirCard": "",
+     "ref": {
+      "act": "run",
+      "x": 51.9,
+      "y": 86.9,
+      "target": -1,
+      "on": 1
+     },
+     "tackler": {
+      "act": "run",
+      "on": 1,
+      "sentOff": false,
+      "x": 55.6,
+      "y": 96.9,
+      "anim": null
+     },
+     "victim": {
+      "act": "idle",
+      "on": 1,
+      "anim": null
+     },
+     "moving": 17,
+     "standing": 3,
+     "banner": false
+    },
+    {
+     "t": 384,
+     "s": 6.4,
+     "phase": "reset",
+     "cam": "follow",
+     "dirCard": "",
+     "ref": {
+      "act": "run",
+      "x": 51.1,
+      "y": 86.5,
+      "target": -1,
+      "on": 1
+     },
+     "tackler": {
+      "act": "run",
+      "on": 1,
+      "sentOff": false,
+      "x": 55.5,
+      "y": 97.8,
+      "anim": null
+     },
+     "victim": {
+      "act": "idle",
+      "on": 1,
+      "anim": null
+     },
+     "moving": 16,
+     "standing": 4,
+     "banner": false
+    },
+    {
+     "t": 396,
+     "s": 6.6,
+     "phase": "reset",
+     "cam": "follow",
+     "dirCard": "",
+     "ref": {
+      "act": "run",
+      "x": 50.3,
+      "y": 86.2,
+      "target": -1,
+      "on": 1
+     },
+     "tackler": {
+      "act": "run",
+      "on": 1,
+      "sentOff": false,
+      "x": 55.5,
+      "y": 98.3,
+      "anim": null
+     },
+     "victim": {
+      "act": "idle",
+      "on": 1,
+      "anim": null
+     },
+     "moving": 14,
+     "standing": 6,
+     "banner": false
+    },
+    {
+     "t": 408,
+     "s": 6.8,
+     "phase": "freekick",
+     "cam": "pan",
+     "dirCard": "",
+     "ref": {
+      "act": "point",
+      "x": 49.7,
+      "y": 85.8,
+      "target": -1,
+      "on": 1
+     },
+     "tackler": {
+      "act": "idle",
+      "on": 1,
+      "sentOff": false,
+      "x": 55.5,
+      "y": 98.3,
+      "anim": null
+     },
+     "victim": {
+      "act": "idle",
+      "on": 1,
+      "anim": null
+     },
+     "moving": 11,
+     "standing": 9,
+     "banner": false
+    },
+    {
+     "t": 420,
+     "s": 7,
+     "phase": "freekick",
+     "cam": "pan",
+     "dirCard": "",
+     "ref": {
+      "act": "point",
+      "x": 49.3,
+      "y": 85.6,
+      "target": -1,
+      "on": 1
+     },
+     "tackler": {
+      "act": "idle",
+      "on": 1,
+      "sentOff": false,
+      "x": 55.5,
+      "y": 98.3,
+      "anim": null
+     },
+     "victim": {
+      "act": "idle",
+      "on": 1,
+      "anim": null
+     },
+     "moving": 9,
+     "standing": 11,
+     "banner": false
+    },
+    {
+     "t": 432,
+     "s": 7.2,
+     "phase": "freekick",
+     "cam": "pan",
+     "dirCard": "",
+     "ref": {
+      "act": "point",
+      "x": 49.1,
+      "y": 85.6,
+      "target": -1,
+      "on": 1
+     },
+     "tackler": {
+      "act": "idle",
+      "on": 1,
+      "sentOff": false,
+      "x": 55.5,
+      "y": 98.3,
+      "anim": null
+     },
+     "victim": {
+      "act": "idle",
+      "on": 1,
+      "anim": null
+     },
+     "moving": 9,
+     "standing": 11,
+     "banner": false
+    },
+    {
+     "t": 444,
+     "s": 7.4,
+     "phase": "freekick",
+     "cam": "follow",
+     "dirCard": "",
+     "ref": {
+      "act": "point",
+      "x": 49.1,
+      "y": 85.6,
+      "target": -1,
+      "on": 1
+     },
+     "tackler": {
+      "act": "idle",
+      "on": 1,
+      "sentOff": false,
+      "x": 55.5,
+      "y": 98.3,
+      "anim": null
+     },
+     "victim": {
+      "act": "idle",
+      "on": 1,
+      "anim": null
+     },
+     "moving": 8,
+     "standing": 12,
+     "banner": false
+    },
+    {
+     "t": 456,
+     "s": 7.6,
+     "phase": "freekick",
+     "cam": "follow",
+     "dirCard": "",
+     "ref": {
+      "act": "point",
+      "x": 49.1,
+      "y": 85.6,
+      "target": -1,
+      "on": 1
+     },
+     "tackler": {
+      "act": "idle",
+      "on": 1,
+      "sentOff": false,
+      "x": 55.5,
+      "y": 98.3,
+      "anim": null
+     },
+     "victim": {
+      "act": "idle",
+      "on": 1,
+      "anim": null
+     },
+     "moving": 7,
+     "standing": 13,
+     "banner": false
+    },
+    {
+     "t": 468,
+     "s": 7.8,
+     "phase": "play",
+     "cam": "follow",
+     "dirCard": "",
+     "ref": {
+      "act": "idle",
+      "x": 49.1,
+      "y": 85.6,
+      "target": -1,
+      "on": 1
+     },
+     "tackler": {
+      "act": "run",
+      "on": 1,
+      "sentOff": false,
+      "x": 55.4,
+      "y": 98.3,
+      "anim": null
+     },
+     "victim": {
+      "act": "kick",
+      "on": 1,
+      "anim": "shot"
+     },
+     "moving": 20,
+     "standing": 0,
+     "banner": false
+    },
+    {
+     "t": 480,
+     "s": 8,
+     "phase": "play",
+     "cam": "follow",
+     "dirCard": "",
+     "ref": {
+      "act": "run",
+      "x": 49,
+      "y": 85.7,
+      "target": -1,
+      "on": 1
+     },
+     "tackler": {
+      "act": "run",
+      "on": 1,
+      "sentOff": false,
+      "x": 55.1,
+      "y": 99.1,
+      "anim": null
+     },
+     "victim": {
+      "act": "idle",
+      "on": 1,
+      "anim": "shot"
+     },
+     "moving": 20,
+     "standing": 0,
+     "banner": false
+    },
+    {
+     "t": 492,
+     "s": 8.2,
+     "phase": "play",
+     "cam": "follow",
+     "dirCard": "",
+     "ref": {
+      "act": "run",
+      "x": 49.1,
+      "y": 86,
+      "target": -1,
+      "on": 0
+     },
+     "tackler": {
+      "act": "run",
+      "on": 1,
+      "sentOff": false,
+      "x": 55.3,
+      "y": 100.9,
+      "anim": null
+     },
+     "victim": {
+      "act": "run",
+      "on": 1,
+      "anim": null
+     },
+     "moving": 20,
+     "standing": 0,
+     "banner": false
+    },
+    {
+     "t": 504,
+     "s": 8.4,
+     "phase": "play",
+     "cam": "follow",
+     "dirCard": "",
+     "ref": {
+      "act": "run",
+      "x": 49.4,
+      "y": 86.5,
+      "target": -1,
+      "on": 0
+     },
+     "tackler": {
+      "act": "run",
+      "on": 1,
+      "sentOff": false,
+      "x": 55.4,
+      "y": 102.8,
+      "anim": null
+     },
+     "victim": {
+      "act": "run",
+      "on": 1,
+      "anim": null
+     },
+     "moving": 20,
+     "standing": 0,
+     "banner": false
+    },
+    {
+     "t": 516,
+     "s": 8.6,
+     "phase": "play",
+     "cam": "follow",
+     "dirCard": "",
+     "ref": {
+      "act": "run",
+      "x": 49.7,
+      "y": 87.2,
+      "target": -1,
+      "on": 0
+     },
+     "tackler": {
+      "act": "run",
+      "on": 1,
+      "sentOff": false,
+      "x": 55.5,
+      "y": 104.7,
+      "anim": null
+     },
+     "victim": {
+      "act": "run",
+      "on": 0,
+      "anim": null
+     },
+     "moving": 20,
+     "standing": 0,
+     "banner": false
+    }
+   ]
+  },
+  {
+   "kind": "red",
+   "seed": 18,
+   "foulTick": 6199,
+   "foul": {
+    "t": 6198,
+    "kind": "foul",
+    "by": 2,
+    "victim": 21,
+    "penalty": 0,
+    "x": 56.39497565872058,
+    "y": 89.4262144853551,
+    "tick": 6199
+   },
+   "card": {
+    "t": 6385,
+    "kind": "card",
+    "player": 2,
+    "color": "yellow",
+    "team": 0,
+    "why": "tactical",
+    "tick": 6386
+   },
+   "tag": "red_s18_t6199",
+   "deadTime_s": 13.35,
+   "raise_s": 3.12,
+   "refDistAtRaise_m": 2.52,
+   "refOnScreenDuringRaise": "108/108",
+   "offPitch_s": 10.07,
+   "errors": [],
+   "files": 73,
+   "rows": [
+    {
+     "t": 0,
+     "s": 0,
+     "phase": "foul",
+     "cam": "spot",
+     "dirCard": "spot",
+     "ref": {
+      "act": "whistle",
+      "x": 52.3,
+      "y": 73.5,
+      "target": 2,
+      "on": 0
+     },
+     "tackler": {
+      "act": "run",
+      "on": 1,
+      "sentOff": false,
+      "x": 57,
+      "y": 90.4,
+      "anim": null
+     },
+     "victim": {
+      "act": "down",
+      "on": 1,
+      "anim": "fall"
+     },
+     "moving": 0,
+     "standing": 20,
+     "banner": false
+    },
+    {
+     "t": 12,
+     "s": 0.2,
+     "phase": "foul",
+     "cam": "spot",
+     "dirCard": "spot",
+     "ref": {
+      "act": "whistle",
+      "x": 52.1,
+      "y": 74.1,
+      "target": 2,
+      "on": 0
+     },
+     "tackler": {
+      "act": "run",
+      "on": 1,
+      "sentOff": false,
+      "x": 56.2,
+      "y": 91,
+      "anim": null
+     },
+     "victim": {
+      "act": "down",
+      "on": 1,
+      "anim": "fall"
+     },
+     "moving": 5,
+     "standing": 15,
+     "banner": false
+    },
+    {
+     "t": 24,
+     "s": 0.4,
+     "phase": "foul",
+     "cam": "spot",
+     "dirCard": "spot",
+     "ref": {
+      "act": "whistle",
+      "x": 52,
+      "y": 74.5,
+      "target": 2,
+      "on": 1
+     },
+     "tackler": {
+      "act": "idle",
+      "on": 1,
+      "sentOff": false,
+      "x": 56.2,
+      "y": 91,
+      "anim": null
+     },
+     "victim": {
+      "act": "down",
+      "on": 1,
+      "anim": "fall"
+     },
+     "moving": 0,
+     "standing": 20,
+     "banner": false
+    },
+    {
+     "t": 36,
+     "s": 0.6,
+     "phase": "foul",
+     "cam": "pair",
+     "dirCard": "show",
+     "ref": {
+      "act": "run",
+      "x": 52,
+      "y": 74.6,
+      "target": 2,
+      "on": 1
+     },
+     "tackler": {
+      "act": "idle",
+      "on": 1,
+      "sentOff": false,
+      "x": 56.2,
+      "y": 91,
+      "anim": null
+     },
+     "victim": {
+      "act": "down",
+      "on": 1,
+      "anim": "fall"
+     },
+     "moving": 0,
+     "standing": 20,
+     "banner": false
+    },
+    {
+     "t": 48,
+     "s": 0.8,
+     "phase": "foul",
+     "cam": "pair",
+     "dirCard": "show",
+     "ref": {
+      "act": "run",
+      "x": 52,
+      "y": 74.8,
+      "target": 2,
+      "on": 1
+     },
+     "tackler": {
+      "act": "idle",
+      "on": 1,
+      "sentOff": false,
+      "x": 56.2,
+      "y": 91,
+      "anim": null
+     },
+     "victim": {
+      "act": "down",
+      "on": 1,
+      "anim": "fall"
+     },
+     "moving": 0,
+     "standing": 20,
+     "banner": false
+    },
+    {
+     "t": 60,
+     "s": 1,
+     "phase": "foul",
+     "cam": "pair",
+     "dirCard": "show",
+     "ref": {
+      "act": "run",
+      "x": 52.2,
+      "y": 75.5,
+      "target": 2,
+      "on": 1
+     },
+     "tackler": {
+      "act": "idle",
+      "on": 1,
+      "sentOff": false,
+      "x": 56.2,
+      "y": 91,
+      "anim": null
+     },
+     "victim": {
+      "act": "down",
+      "on": 1,
+      "anim": "fall"
+     },
+     "moving": 0,
+     "standing": 20,
+     "banner": false
+    },
+    {
+     "t": 72,
+     "s": 1.2,
+     "phase": "foul",
+     "cam": "pair",
+     "dirCard": "show",
+     "ref": {
+      "act": "run",
+      "x": 52.5,
+      "y": 76.6,
+      "target": 2,
+      "on": 1
+     },
+     "tackler": {
+      "act": "idle",
+      "on": 1,
+      "sentOff": false,
+      "x": 56.2,
+      "y": 91,
+      "anim": null
+     },
+     "victim": {
+      "act": "down",
+      "on": 1,
+      "anim": "fall"
+     },
+     "moving": 0,
+     "standing": 20,
+     "banner": false
+    },
+    {
+     "t": 84,
+     "s": 1.4,
+     "phase": "foul",
+     "cam": "pair",
+     "dirCard": "show",
+     "ref": {
+      "act": "run",
+      "x": 52.9,
+      "y": 78,
+      "target": 2,
+      "on": 1
+     },
+     "tackler": {
+      "act": "idle",
+      "on": 1,
+      "sentOff": false,
+      "x": 56.2,
+      "y": 91,
+      "anim": null
+     },
+     "victim": {
+      "act": "down",
+      "on": 1,
+      "anim": "fall"
+     },
+     "moving": 0,
+     "standing": 20,
+     "banner": false
+    },
+    {
+     "t": 96,
+     "s": 1.6,
+     "phase": "foul",
+     "cam": "pair",
+     "dirCard": "show",
+     "ref": {
+      "act": "run",
+      "x": 53.2,
+      "y": 79.4,
+      "target": 2,
+      "on": 1
+     },
+     "tackler": {
+      "act": "idle",
+      "on": 1,
+      "sentOff": false,
+      "x": 56.2,
+      "y": 91,
+      "anim": null
+     },
+     "victim": {
+      "act": "getup",
+      "on": 1,
+      "anim": "fall"
+     },
+     "moving": 0,
+     "standing": 20,
+     "banner": false
+    },
+    {
+     "t": 108,
+     "s": 1.8,
+     "phase": "foul",
+     "cam": "pair",
+     "dirCard": "show",
+     "ref": {
+      "act": "run",
+      "x": 53.6,
+      "y": 80.9,
+      "target": 2,
+      "on": 1
+     },
+     "tackler": {
+      "act": "idle",
+      "on": 1,
+      "sentOff": false,
+      "x": 56.2,
+      "y": 91,
+      "anim": null
+     },
+     "victim": {
+      "act": "getup",
+      "on": 1,
+      "anim": "fall"
+     },
+     "moving": 0,
+     "standing": 20,
+     "banner": false
+    },
+    {
+     "t": 120,
+     "s": 2,
+     "phase": "foul",
+     "cam": "pair",
+     "dirCard": "show",
+     "ref": {
+      "act": "run",
+      "x": 54,
+      "y": 82.3,
+      "target": 2,
+      "on": 1
+     },
+     "tackler": {
+      "act": "idle",
+      "on": 1,
+      "sentOff": false,
+      "x": 56.2,
+      "y": 91,
+      "anim": null
+     },
+     "victim": {
+      "act": "getup",
+      "on": 1,
+      "anim": "fall"
+     },
+     "moving": 0,
+     "standing": 20,
+     "banner": false
+    },
+    {
+     "t": 132,
+     "s": 2.2,
+     "phase": "foul",
+     "cam": "pair",
+     "dirCard": "show",
+     "ref": {
+      "act": "run",
+      "x": 54.4,
+      "y": 83.8,
+      "target": 2,
+      "on": 1
+     },
+     "tackler": {
+      "act": "idle",
+      "on": 1,
+      "sentOff": false,
+      "x": 56.2,
+      "y": 91,
+      "anim": null
+     },
+     "victim": {
+      "act": "idle",
+      "on": 1,
+      "anim": null
+     },
+     "moving": 0,
+     "standing": 20,
+     "banner": false
+    },
+    {
+     "t": 144,
+     "s": 2.4,
+     "phase": "foul",
+     "cam": "pair",
+     "dirCard": "show",
+     "ref": {
+      "act": "run",
+      "x": 54.7,
+      "y": 85.2,
+      "target": 2,
+      "on": 1
+     },
+     "tackler": {
+      "act": "idle",
+      "on": 1,
+      "sentOff": false,
+      "x": 56.2,
+      "y": 91,
+      "anim": null
+     },
+     "victim": {
+      "act": "idle",
+      "on": 1,
+      "anim": null
+     },
+     "moving": 0,
+     "standing": 20,
+     "banner": false
+    },
+    {
+     "t": 156,
+     "s": 2.6,
+     "phase": "foul",
+     "cam": "pair",
+     "dirCard": "show",
+     "ref": {
+      "act": "run",
+      "x": 55.1,
+      "y": 86.6,
+      "target": 2,
+      "on": 1
+     },
+     "tackler": {
+      "act": "idle",
+      "on": 1,
+      "sentOff": false,
+      "x": 56.2,
+      "y": 91,
+      "anim": null
+     },
+     "victim": {
+      "act": "idle",
+      "on": 1,
+      "anim": null
+     },
+     "moving": 0,
+     "standing": 20,
+     "banner": false
+    },
+    {
+     "t": 168,
+     "s": 2.8,
+     "phase": "foul",
+     "cam": "pair",
+     "dirCard": "show",
+     "ref": {
+      "act": "run",
+      "x": 55.4,
+      "y": 87.7,
+      "target": 2,
+      "on": 1
+     },
+     "tackler": {
+      "act": "idle",
+      "on": 1,
+      "sentOff": false,
+      "x": 56.2,
+      "y": 91,
+      "anim": null
+     },
+     "victim": {
+      "act": "idle",
+      "on": 1,
+      "anim": null
+     },
+     "moving": 0,
+     "standing": 20,
+     "banner": false
+    },
+    {
+     "t": 180,
+     "s": 3,
+     "phase": "foul",
+     "cam": "pair",
+     "dirCard": "show",
+     "ref": {
+      "act": "run",
+      "x": 55.6,
+      "y": 88.4,
+      "target": 2,
+      "on": 1
+     },
+     "tackler": {
+      "act": "idle",
+      "on": 1,
+      "sentOff": false,
+      "x": 56.2,
+      "y": 91,
+      "anim": null
+     },
+     "victim": {
+      "act": "idle",
+      "on": 1,
+      "anim": null
+     },
+     "moving": 0,
+     "standing": 20,
+     "banner": false
+    },
+    {
+     "t": 187,
+     "s": 3.12,
+     "phase": "foul",
+     "cam": "pair",
+     "dirCard": "show",
+     "ref": {
+      "act": "red",
+      "x": 55.6,
+      "y": 88.6,
+      "target": 2,
+      "on": 1
+     },
+     "tackler": {
+      "act": "idle",
+      "on": 1,
+      "sentOff": false,
+      "x": 56.2,
+      "y": 91,
+      "anim": null
+     },
+     "victim": {
+      "act": "idle",
+      "on": 1,
+      "anim": null
+     },
+     "moving": 0,
+     "standing": 20,
+     "banner": false
+    },
+    {
+     "t": 192,
+     "s": 3.2,
+     "phase": "foul",
+     "cam": "pair",
+     "dirCard": "show",
+     "ref": {
+      "act": "red",
+      "x": 55.6,
+      "y": 88.6,
+      "target": 2,
+      "on": 1
+     },
+     "tackler": {
+      "act": "idle",
+      "on": 1,
+      "sentOff": false,
+      "x": 56.2,
+      "y": 91,
+      "anim": null
+     },
+     "victim": {
+      "act": "idle",
+      "on": 1,
+      "anim": null
+     },
+     "moving": 0,
+     "standing": 20,
+     "banner": false
+    },
+    {
+     "t": 204,
+     "s": 3.4,
+     "phase": "foul",
+     "cam": "pair",
+     "dirCard": "show",
+     "ref": {
+      "act": "red",
+      "x": 55.6,
+      "y": 88.7,
+      "target": 2,
+      "on": 1
+     },
+     "tackler": {
+      "act": "idle",
+      "on": 1,
+      "sentOff": false,
+      "x": 56.2,
+      "y": 91,
+      "anim": null
+     },
+     "victim": {
+      "act": "idle",
+      "on": 1,
+      "anim": null
+     },
+     "moving": 0,
+     "standing": 20,
+     "banner": false
+    },
+    {
+     "t": 216,
+     "s": 3.6,
+     "phase": "foul",
+     "cam": "pair",
+     "dirCard": "show",
+     "ref": {
+      "act": "red",
+      "x": 55.6,
+      "y": 88.7,
+      "target": 2,
+      "on": 1
+     },
+     "tackler": {
+      "act": "idle",
+      "on": 1,
+      "sentOff": false,
+      "x": 56.2,
+      "y": 91,
+      "anim": null
+     },
+     "victim": {
+      "act": "idle",
+      "on": 1,
+      "anim": null
+     },
+     "moving": 0,
+     "standing": 20,
+     "banner": false
+    },
+    {
+     "t": 228,
+     "s": 3.8,
+     "phase": "foul",
+     "cam": "pair",
+     "dirCard": "show",
+     "ref": {
+      "act": "red",
+      "x": 55.6,
+      "y": 88.7,
+      "target": 2,
+      "on": 1
+     },
+     "tackler": {
+      "act": "idle",
+      "on": 1,
+      "sentOff": false,
+      "x": 56.2,
+      "y": 91,
+      "anim": null
+     },
+     "victim": {
+      "act": "idle",
+      "on": 1,
+      "anim": null
+     },
+     "moving": 0,
+     "standing": 20,
+     "banner": false
+    },
+    {
+     "t": 240,
+     "s": 4,
+     "phase": "foul",
+     "cam": "pair",
+     "dirCard": "show",
+     "ref": {
+      "act": "red",
+      "x": 55.6,
+      "y": 88.7,
+      "target": 2,
+      "on": 1
+     },
+     "tackler": {
+      "act": "idle",
+      "on": 1,
+      "sentOff": false,
+      "x": 56.2,
+      "y": 91,
+      "anim": null
+     },
+     "victim": {
+      "act": "idle",
+      "on": 1,
+      "anim": null
+     },
+     "moving": 0,
+     "standing": 20,
+     "banner": false
+    },
+    {
+     "t": 252,
+     "s": 4.2,
+     "phase": "foul",
+     "cam": "pair",
+     "dirCard": "show",
+     "ref": {
+      "act": "red",
+      "x": 55.6,
+      "y": 88.7,
+      "target": 2,
+      "on": 1
+     },
+     "tackler": {
+      "act": "idle",
+      "on": 1,
+      "sentOff": false,
+      "x": 56.2,
+      "y": 91,
+      "anim": null
+     },
+     "victim": {
+      "act": "idle",
+      "on": 1,
+      "anim": null
+     },
+     "moving": 0,
+     "standing": 20,
+     "banner": false
+    },
+    {
+     "t": 264,
+     "s": 4.4,
+     "phase": "foul",
+     "cam": "pair",
+     "dirCard": "show",
+     "ref": {
+      "act": "red",
+      "x": 55.6,
+      "y": 88.7,
+      "target": 2,
+      "on": 1
+     },
+     "tackler": {
+      "act": "idle",
+      "on": 1,
+      "sentOff": false,
+      "x": 56.2,
+      "y": 91,
+      "anim": null
+     },
+     "victim": {
+      "act": "idle",
+      "on": 1,
+      "anim": null
+     },
+     "moving": 0,
+     "standing": 20,
+     "banner": false
+    },
+    {
+     "t": 276,
+     "s": 4.6,
+     "phase": "foul",
+     "cam": "pair",
+     "dirCard": "show",
+     "ref": {
+      "act": "red",
+      "x": 55.6,
+      "y": 88.7,
+      "target": 2,
+      "on": 1
+     },
+     "tackler": {
+      "act": "idle",
+      "on": 1,
+      "sentOff": false,
+      "x": 56.2,
+      "y": 91,
+      "anim": null
+     },
+     "victim": {
+      "act": "idle",
+      "on": 1,
+      "anim": null
+     },
+     "moving": 0,
+     "standing": 20,
+     "banner": false
+    },
+    {
+     "t": 288,
+     "s": 4.8,
+     "phase": "foul",
+     "cam": "pair",
+     "dirCard": "show",
+     "ref": {
+      "act": "red",
+      "x": 55.6,
+      "y": 88.7,
+      "target": 2,
+      "on": 1
+     },
+     "tackler": {
+      "act": "idle",
+      "on": 1,
+      "sentOff": false,
+      "x": 56.2,
+      "y": 91,
+      "anim": null
+     },
+     "victim": {
+      "act": "idle",
+      "on": 1,
+      "anim": null
+     },
+     "moving": 0,
+     "standing": 20,
+     "banner": false
+    },
+    {
+     "t": 300,
+     "s": 5,
+     "phase": "sendoff",
+     "cam": "focus",
+     "dirCard": "off",
+     "ref": {
+      "act": "point",
+      "x": 55.6,
+      "y": 88.7,
+      "target": 2,
+      "on": 1
+     },
+     "tackler": {
+      "act": "run",
+      "on": 1,
+      "sentOff": true,
+      "x": 56.3,
+      "y": 91,
+      "anim": null
+     },
+     "victim": {
+      "act": "idle",
+      "on": 1,
+      "anim": null
+     },
+     "moving": 0,
+     "standing": 20,
+     "banner": false
+    },
+    {
+     "t": 312,
+     "s": 5.2,
+     "phase": "sendoff",
+     "cam": "focus",
+     "dirCard": "off",
+     "ref": {
+      "act": "point",
+      "x": 55.6,
+      "y": 88.7,
+      "target": 2,
+      "on": 1
+     },
+     "tackler": {
+      "act": "run",
+      "on": 1,
+      "sentOff": true,
+      "x": 57.3,
+      "y": 91,
+      "anim": null
+     },
+     "victim": {
+      "act": "idle",
+      "on": 1,
+      "anim": null
+     },
+     "moving": 0,
+     "standing": 20,
+     "banner": false
+    },
+    {
+     "t": 324,
+     "s": 5.4,
+     "phase": "sendoff",
+     "cam": "focus",
+     "dirCard": "off",
+     "ref": {
+      "act": "point",
+      "x": 55.6,
+      "y": 88.7,
+      "target": 2,
+      "on": 1
+     },
+     "tackler": {
+      "act": "run",
+      "on": 1,
+      "sentOff": true,
+      "x": 58.7,
+      "y": 91,
+      "anim": null
+     },
+     "victim": {
+      "act": "idle",
+      "on": 1,
+      "anim": null
+     },
+     "moving": 0,
+     "standing": 20,
+     "banner": false
+    },
+    {
+     "t": 336,
+     "s": 5.6,
+     "phase": "sendoff",
+     "cam": "focus",
+     "dirCard": "off",
+     "ref": {
+      "act": "point",
+      "x": 55.6,
+      "y": 88.7,
+      "target": 2,
+      "on": 1
+     },
+     "tackler": {
+      "act": "run",
+      "on": 1,
+      "sentOff": true,
+      "x": 60.1,
+      "y": 91,
+      "anim": null
+     },
+     "victim": {
+      "act": "idle",
+      "on": 1,
+      "anim": null
+     },
+     "moving": 0,
+     "standing": 20,
+     "banner": false
+    },
+    {
+     "t": 348,
+     "s": 5.8,
+     "phase": "sendoff",
+     "cam": "focus",
+     "dirCard": "off",
+     "ref": {
+      "act": "point",
+      "x": 55.6,
+      "y": 88.7,
+      "target": 2,
+      "on": 1
+     },
+     "tackler": {
+      "act": "run",
+      "on": 1,
+      "sentOff": true,
+      "x": 61.5,
+      "y": 91,
+      "anim": null
+     },
+     "victim": {
+      "act": "idle",
+      "on": 1,
+      "anim": null
+     },
+     "moving": 0,
+     "standing": 20,
+     "banner": false
+    },
+    {
+     "t": 360,
+     "s": 6,
+     "phase": "sendoff",
+     "cam": "focus",
+     "dirCard": "off",
+     "ref": {
+      "act": "point",
+      "x": 55.6,
+      "y": 88.7,
+      "target": 2,
+      "on": 1
+     },
+     "tackler": {
+      "act": "run",
+      "on": 1,
+      "sentOff": true,
+      "x": 62.9,
+      "y": 91,
+      "anim": null
+     },
+     "victim": {
+      "act": "idle",
+      "on": 1,
+      "anim": null
+     },
+     "moving": 0,
+     "standing": 20,
+     "banner": false
+    },
+    {
+     "t": 372,
+     "s": 6.2,
+     "phase": "sendoff",
+     "cam": "focus",
+     "dirCard": "off",
+     "ref": {
+      "act": "point",
+      "x": 55.6,
+      "y": 88.7,
+      "target": 2,
+      "on": 1
+     },
+     "tackler": {
+      "act": "run",
+      "on": 1,
+      "sentOff": true,
+      "x": 64.3,
+      "y": 91,
+      "anim": null
+     },
+     "victim": {
+      "act": "idle",
+      "on": 1,
+      "anim": null
+     },
+     "moving": 0,
+     "standing": 20,
+     "banner": false
+    },
+    {
+     "t": 384,
+     "s": 6.4,
+     "phase": "sendoff",
+     "cam": "focus",
+     "dirCard": "off",
+     "ref": {
+      "act": "point",
+      "x": 55.6,
+      "y": 88.7,
+      "target": 2,
+      "on": 1
+     },
+     "tackler": {
+      "act": "run",
+      "on": 1,
+      "sentOff": true,
+      "x": 65.7,
+      "y": 91,
+      "anim": null
+     },
+     "victim": {
+      "act": "idle",
+      "on": 1,
+      "anim": null
+     },
+     "moving": 0,
+     "standing": 20,
+     "banner": false
+    },
+    {
+     "t": 396,
+     "s": 6.6,
+     "phase": "sendoff",
+     "cam": "focus",
+     "dirCard": "off",
+     "ref": {
+      "act": "point",
+      "x": 55.6,
+      "y": 88.7,
+      "target": 2,
+      "on": 1
+     },
+     "tackler": {
+      "act": "run",
+      "on": 1,
+      "sentOff": true,
+      "x": 67.1,
+      "y": 91,
+      "anim": null
+     },
+     "victim": {
+      "act": "idle",
+      "on": 1,
+      "anim": null
+     },
+     "moving": 0,
+     "standing": 20,
+     "banner": false
+    },
+    {
+     "t": 408,
+     "s": 6.8,
+     "phase": "sendoff",
+     "cam": "focus",
+     "dirCard": "off",
+     "ref": {
+      "act": "point",
+      "x": 55.6,
+      "y": 88.7,
+      "target": 2,
+      "on": 1
+     },
+     "tackler": {
+      "act": "run",
+      "on": 1,
+      "sentOff": true,
+      "x": 68.5,
+      "y": 91,
+      "anim": null
+     },
+     "victim": {
+      "act": "idle",
+      "on": 1,
+      "anim": null
+     },
+     "moving": 0,
+     "standing": 20,
+     "banner": false
+    },
+    {
+     "t": 420,
+     "s": 7,
+     "phase": "sendoff",
+     "cam": "focus",
+     "dirCard": "off",
+     "ref": {
+      "act": "point",
+      "x": 55.6,
+      "y": 88.7,
+      "target": 2,
+      "on": 1
+     },
+     "tackler": {
+      "act": "run",
+      "on": 1,
+      "sentOff": true,
+      "x": 69.9,
+      "y": 91,
+      "anim": null
+     },
+     "victim": {
+      "act": "idle",
+      "on": 1,
+      "anim": null
+     },
+     "moving": 0,
+     "standing": 20,
+     "banner": false
+    },
+    {
+     "t": 432,
+     "s": 7.2,
+     "phase": "sendoff",
+     "cam": "focus",
+     "dirCard": "off",
+     "ref": {
+      "act": "point",
+      "x": 55.6,
+      "y": 88.7,
+      "target": 2,
+      "on": 1
+     },
+     "tackler": {
+      "act": "run",
+      "on": 1,
+      "sentOff": true,
+      "x": 71.3,
+      "y": 91,
+      "anim": null
+     },
+     "victim": {
+      "act": "idle",
+      "on": 1,
+      "anim": null
+     },
+     "moving": 0,
+     "standing": 20,
+     "banner": false
+    },
+    {
+     "t": 444,
+     "s": 7.4,
+     "phase": "sendoff",
+     "cam": "focus",
+     "dirCard": "off",
+     "ref": {
+      "act": "point",
+      "x": 55.6,
+      "y": 88.7,
+      "target": 2,
+      "on": 1
+     },
+     "tackler": {
+      "act": "run",
+      "on": 1,
+      "sentOff": true,
+      "x": 72.7,
+      "y": 91,
+      "anim": null
+     },
+     "victim": {
+      "act": "idle",
+      "on": 1,
+      "anim": null
+     },
+     "moving": 0,
+     "standing": 20,
+     "banner": false
+    },
+    {
+     "t": 456,
+     "s": 7.6,
+     "phase": "sendoff",
+     "cam": "focus",
+     "dirCard": "off",
+     "ref": {
+      "act": "point",
+      "x": 55.6,
+      "y": 88.7,
+      "target": 2,
+      "on": 1
+     },
+     "tackler": {
+      "act": "run",
+      "on": 1,
+      "sentOff": true,
+      "x": 74.1,
+      "y": 91,
+      "anim": null
+     },
+     "victim": {
+      "act": "idle",
+      "on": 1,
+      "anim": null
+     },
+     "moving": 0,
+     "standing": 20,
+     "banner": false
+    },
+    {
+     "t": 468,
+     "s": 7.8,
+     "phase": "sendoff",
+     "cam": "focus",
+     "dirCard": "off",
+     "ref": {
+      "act": "point",
+      "x": 55.6,
+      "y": 88.7,
+      "target": 2,
+      "on": 1
+     },
+     "tackler": {
+      "act": "run",
+      "on": 1,
+      "sentOff": true,
+      "x": 75.5,
+      "y": 91,
+      "anim": null
+     },
+     "victim": {
+      "act": "idle",
+      "on": 1,
+      "anim": null
+     },
+     "moving": 0,
+     "standing": 20,
+     "banner": false
+    },
+    {
+     "t": 480,
+     "s": 8,
+     "phase": "sendoff",
+     "cam": "focus",
+     "dirCard": "off",
+     "ref": {
+      "act": "point",
+      "x": 55.6,
+      "y": 88.7,
+      "target": 2,
+      "on": 1
+     },
+     "tackler": {
+      "act": "run",
+      "on": 1,
+      "sentOff": true,
+      "x": 76.9,
+      "y": 91,
+      "anim": null
+     },
+     "victim": {
+      "act": "idle",
+      "on": 1,
+      "anim": null
+     },
+     "moving": 0,
+     "standing": 20,
+     "banner": false
+    },
+    {
+     "t": 492,
+     "s": 8.2,
+     "phase": "sendoff",
+     "cam": "focus",
+     "dirCard": "off",
+     "ref": {
+      "act": "point",
+      "x": 55.6,
+      "y": 88.7,
+      "target": 2,
+      "on": 1
+     },
+     "tackler": {
+      "act": "run",
+      "on": 1,
+      "sentOff": true,
+      "x": 78.3,
+      "y": 91,
+      "anim": null
+     },
+     "victim": {
+      "act": "idle",
+      "on": 1,
+      "anim": null
+     },
+     "moving": 0,
+     "standing": 20,
+     "banner": false
+    },
+    {
+     "t": 504,
+     "s": 8.4,
+     "phase": "sendoff",
+     "cam": "focus",
+     "dirCard": "off",
+     "ref": {
+      "act": "point",
+      "x": 55.6,
+      "y": 88.7,
+      "target": 2,
+      "on": 1
+     },
+     "tackler": {
+      "act": "run",
+      "on": 1,
+      "sentOff": true,
+      "x": 79.7,
+      "y": 91,
+      "anim": null
+     },
+     "victim": {
+      "act": "idle",
+      "on": 1,
+      "anim": null
+     },
+     "moving": 0,
+     "standing": 20,
+     "banner": false
+    },
+    {
+     "t": 516,
+     "s": 8.6,
+     "phase": "sendoff",
+     "cam": "focus",
+     "dirCard": "off",
+     "ref": {
+      "act": "point",
+      "x": 55.6,
+      "y": 88.7,
+      "target": 2,
+      "on": 1
+     },
+     "tackler": {
+      "act": "run",
+      "on": 1,
+      "sentOff": true,
+      "x": 81.1,
+      "y": 91,
+      "anim": null
+     },
+     "victim": {
+      "act": "idle",
+      "on": 1,
+      "anim": null
+     },
+     "moving": 0,
+     "standing": 20,
+     "banner": false
+    },
+    {
+     "t": 528,
+     "s": 8.8,
+     "phase": "sendoff",
+     "cam": "focus",
+     "dirCard": "off",
+     "ref": {
+      "act": "point",
+      "x": 55.6,
+      "y": 88.7,
+      "target": 2,
+      "on": 1
+     },
+     "tackler": {
+      "act": "run",
+      "on": 1,
+      "sentOff": true,
+      "x": 82.5,
+      "y": 91,
+      "anim": null
+     },
+     "victim": {
+      "act": "idle",
+      "on": 1,
+      "anim": null
+     },
+     "moving": 0,
+     "standing": 20,
+     "banner": false
+    },
+    {
+     "t": 540,
+     "s": 9,
+     "phase": "sendoff",
+     "cam": "focus",
+     "dirCard": "off",
+     "ref": {
+      "act": "point",
+      "x": 55.6,
+      "y": 88.7,
+      "target": 2,
+      "on": 1
+     },
+     "tackler": {
+      "act": "run",
+      "on": 1,
+      "sentOff": true,
+      "x": 83.9,
+      "y": 91,
+      "anim": null
+     },
+     "victim": {
+      "act": "idle",
+      "on": 1,
+      "anim": null
+     },
+     "moving": 0,
+     "standing": 20,
+     "banner": false
+    },
+    {
+     "t": 552,
+     "s": 9.2,
+     "phase": "sendoff",
+     "cam": "focus",
+     "dirCard": "off",
+     "ref": {
+      "act": "point",
+      "x": 55.6,
+      "y": 88.7,
+      "target": 2,
+      "on": 1
+     },
+     "tackler": {
+      "act": "run",
+      "on": 1,
+      "sentOff": true,
+      "x": 85.3,
+      "y": 91,
+      "anim": null
+     },
+     "victim": {
+      "act": "idle",
+      "on": 1,
+      "anim": null
+     },
+     "moving": 0,
+     "standing": 20,
+     "banner": false
+    },
+    {
+     "t": 564,
+     "s": 9.4,
+     "phase": "sendoff",
+     "cam": "focus",
+     "dirCard": "off",
+     "ref": {
+      "act": "point",
+      "x": 55.6,
+      "y": 88.7,
+      "target": 2,
+      "on": 1
+     },
+     "tackler": {
+      "act": "run",
+      "on": 1,
+      "sentOff": true,
+      "x": 86.7,
+      "y": 91,
+      "anim": null
+     },
+     "victim": {
+      "act": "idle",
+      "on": 1,
+      "anim": null
+     },
+     "moving": 0,
+     "standing": 20,
+     "banner": false
+    },
+    {
+     "t": 576,
+     "s": 9.6,
+     "phase": "sendoff",
+     "cam": "focus",
+     "dirCard": "off",
+     "ref": {
+      "act": "point",
+      "x": 55.6,
+      "y": 88.7,
+      "target": 2,
+      "on": 1
+     },
+     "tackler": {
+      "act": "run",
+      "on": 1,
+      "sentOff": true,
+      "x": 88.1,
+      "y": 91,
+      "anim": null
+     },
+     "victim": {
+      "act": "idle",
+      "on": 1,
+      "anim": null
+     },
+     "moving": 0,
+     "standing": 20,
+     "banner": false
+    },
+    {
+     "t": 588,
+     "s": 9.8,
+     "phase": "sendoff",
+     "cam": "focus",
+     "dirCard": "off",
+     "ref": {
+      "act": "point",
+      "x": 55.6,
+      "y": 88.7,
+      "target": 2,
+      "on": 1
+     },
+     "tackler": {
+      "act": "run",
+      "on": 1,
+      "sentOff": true,
+      "x": 89.5,
+      "y": 91,
+      "anim": null
+     },
+     "victim": {
+      "act": "idle",
+      "on": 1,
+      "anim": null
+     },
+     "moving": 0,
+     "standing": 20,
+     "banner": false
+    },
+    {
+     "t": 600,
+     "s": 10,
+     "phase": "sendoff",
+     "cam": "focus",
+     "dirCard": "off",
+     "ref": {
+      "act": "point",
+      "x": 55.6,
+      "y": 88.7,
+      "target": 2,
+      "on": 1
+     },
+     "tackler": {
+      "act": "run",
+      "on": 1,
+      "sentOff": true,
+      "x": 90.9,
+      "y": 91,
+      "anim": null
+     },
+     "victim": {
+      "act": "idle",
+      "on": 1,
+      "anim": null
+     },
+     "moving": 0,
+     "standing": 20,
+     "banner": false
+    },
+    {
+     "t": 612,
+     "s": 10.2,
+     "phase": "sendoff",
+     "cam": "focus",
+     "dirCard": "off",
+     "ref": {
+      "act": "point",
+      "x": 55.6,
+      "y": 88.7,
+      "target": 2,
+      "on": 1
+     },
+     "tackler": {
+      "act": "run",
+      "on": 1,
+      "sentOff": true,
+      "x": 92.1,
+      "y": 91,
+      "anim": null
+     },
+     "victim": {
+      "act": "idle",
+      "on": 1,
+      "anim": null
+     },
+     "moving": 0,
+     "standing": 20,
+     "banner": false
+    },
+    {
+     "t": 624,
+     "s": 10.4,
+     "phase": "sendoff",
+     "cam": "focus",
+     "dirCard": "off",
+     "ref": {
+      "act": "point",
+      "x": 55.6,
+      "y": 88.7,
+      "target": 2,
+      "on": 1
+     },
+     "tackler": {
+      "act": "run",
+      "on": 0,
+      "sentOff": true,
+      "x": 92.8,
+      "y": 91,
+      "anim": null
+     },
+     "victim": {
+      "act": "idle",
+      "on": 1,
+      "anim": null
+     },
+     "moving": 0,
+     "standing": 20,
+     "banner": false
+    },
+    {
+     "t": 636,
+     "s": 10.6,
+     "phase": "reset",
+     "cam": "pan",
+     "dirCard": "",
+     "ref": {
+      "act": "idle",
+      "x": 55.6,
+      "y": 88.6,
+      "target": -1,
+      "on": 1
+     },
+     "tackler": {
+      "act": "run",
+      "on": 0,
+      "sentOff": true,
+      "x": 93.2,
+      "y": 91,
+      "anim": null
+     },
+     "victim": {
+      "act": "run",
+      "on": 1,
+      "anim": null
+     },
+     "moving": 20,
+     "standing": 0,
+     "banner": false
+    },
+    {
+     "t": 648,
+     "s": 10.8,
+     "phase": "reset",
+     "cam": "pan",
+     "dirCard": "",
+     "ref": {
+      "act": "run",
+      "x": 55.4,
+      "y": 88.6,
+      "target": -1,
+      "on": 1
+     },
+     "tackler": {
+      "act": "run",
+      "on": 0,
+      "sentOff": true,
+      "x": 93.4,
+      "y": 91,
+      "anim": null
+     },
+     "victim": {
+      "act": "run",
+      "on": 1,
+      "anim": null
+     },
+     "moving": 19,
+     "standing": 1,
+     "banner": false
+    },
+    {
+     "t": 660,
+     "s": 11,
+     "phase": "reset",
+     "cam": "pan",
+     "dirCard": "",
+     "ref": {
+      "act": "run",
+      "x": 55,
+      "y": 88.3,
+      "target": -1,
+      "on": 1
+     },
+     "tackler": {
+      "act": "run",
+      "on": 0,
+      "sentOff": true,
+      "x": 93.5,
+      "y": 91,
+      "anim": null
+     },
+     "victim": {
+      "act": "run",
+      "on": 1,
+      "anim": null
+     },
+     "moving": 19,
+     "standing": 1,
+     "banner": false
+    },
+    {
+     "t": 672,
+     "s": 11.2,
+     "phase": "reset",
+     "cam": "pan",
+     "dirCard": "",
+     "ref": {
+      "act": "run",
+      "x": 54.3,
+      "y": 88,
+      "target": -1,
+      "on": 1
+     },
+     "tackler": {
+      "act": "idle",
+      "on": 0,
+      "sentOff": true,
+      "x": 93.6,
+      "y": 91,
+      "anim": null
+     },
+     "victim": {
+      "act": "run",
+      "on": 1,
+      "anim": null
+     },
+     "moving": 19,
+     "standing": 1,
+     "banner": false
+    },
+    {
+     "t": 684,
+     "s": 11.4,
+     "phase": "reset",
+     "cam": "follow",
+     "dirCard": "",
+     "ref": {
+      "act": "run",
+      "x": 53.5,
+      "y": 87.7,
+      "target": -1,
+      "on": 1
+     },
+     "tackler": {
+      "act": "idle",
+      "on": 0,
+      "sentOff": true,
+      "x": 93.6,
+      "y": 91,
+      "anim": null
+     },
+     "victim": {
+      "act": "idle",
+      "on": 1,
+      "anim": null
+     },
+     "moving": 19,
+     "standing": 1,
+     "banner": false
+    },
+    {
+     "t": 696,
+     "s": 11.6,
+     "phase": "reset",
+     "cam": "follow",
+     "dirCard": "",
+     "ref": {
+      "act": "run",
+      "x": 52.7,
+      "y": 87.3,
+      "target": -1,
+      "on": 1
+     },
+     "tackler": {
+      "act": "idle",
+      "on": 0,
+      "sentOff": true,
+      "x": 93.6,
+      "y": 91,
+      "anim": null
+     },
+     "victim": {
+      "act": "idle",
+      "on": 1,
+      "anim": null
+     },
+     "moving": 17,
+     "standing": 3,
+     "banner": false
+    },
+    {
+     "t": 708,
+     "s": 11.8,
+     "phase": "reset",
+     "cam": "follow",
+     "dirCard": "",
+     "ref": {
+      "act": "run",
+      "x": 52,
+      "y": 86.9,
+      "target": -1,
+      "on": 1
+     },
+     "tackler": {
+      "act": "idle",
+      "on": 0,
+      "sentOff": true,
+      "x": 93.6,
+      "y": 91,
+      "anim": null
+     },
+     "victim": {
+      "act": "idle",
+      "on": 1,
+      "anim": null
+     },
+     "moving": 17,
+     "standing": 3,
+     "banner": false
+    },
+    {
+     "t": 720,
+     "s": 12,
+     "phase": "reset",
+     "cam": "follow",
+     "dirCard": "",
+     "ref": {
+      "act": "run",
+      "x": 51.2,
+      "y": 86.6,
+      "target": -1,
+      "on": 1
+     },
+     "tackler": {
+      "act": "idle",
+      "on": 0,
+      "sentOff": true,
+      "x": 93.6,
+      "y": 91,
+      "anim": null
+     },
+     "victim": {
+      "act": "idle",
+      "on": 1,
+      "anim": null
+     },
+     "moving": 16,
+     "standing": 4,
+     "banner": false
+    },
+    {
+     "t": 732,
+     "s": 12.2,
+     "phase": "reset",
+     "cam": "follow",
+     "dirCard": "",
+     "ref": {
+      "act": "run",
+      "x": 50.5,
+      "y": 86.2,
+      "target": -1,
+      "on": 1
+     },
+     "tackler": {
+      "act": "idle",
+      "on": 0,
+      "sentOff": true,
+      "x": 93.6,
+      "y": 91,
+      "anim": null
+     },
+     "victim": {
+      "act": "idle",
+      "on": 1,
+      "anim": null
+     },
+     "moving": 16,
+     "standing": 4,
+     "banner": false
+    },
+    {
+     "t": 744,
+     "s": 12.4,
+     "phase": "freekick",
+     "cam": "pan",
+     "dirCard": "",
+     "ref": {
+      "act": "point",
+      "x": 49.8,
+      "y": 85.9,
+      "target": -1,
+      "on": 1
+     },
+     "tackler": {
+      "act": "idle",
+      "on": 0,
+      "sentOff": true,
+      "x": 93.6,
+      "y": 91,
+      "anim": null
+     },
+     "victim": {
+      "act": "idle",
+      "on": 1,
+      "anim": null
+     },
+     "moving": 12,
+     "standing": 8,
+     "banner": false
+    },
+    {
+     "t": 756,
+     "s": 12.6,
+     "phase": "freekick",
+     "cam": "pan",
+     "dirCard": "",
+     "ref": {
+      "act": "point",
+      "x": 49.4,
+      "y": 85.7,
+      "target": -1,
+      "on": 1
+     },
+     "tackler": {
+      "act": "idle",
+      "on": 0,
+      "sentOff": true,
+      "x": 93.6,
+      "y": 91,
+      "anim": null
+     },
+     "victim": {
+      "act": "idle",
+      "on": 1,
+      "anim": null
+     },
+     "moving": 9,
+     "standing": 11,
+     "banner": false
+    },
+    {
+     "t": 768,
+     "s": 12.8,
+     "phase": "freekick",
+     "cam": "pan",
+     "dirCard": "",
+     "ref": {
+      "act": "point",
+      "x": 49.2,
+      "y": 85.6,
+      "target": -1,
+      "on": 1
+     },
+     "tackler": {
+      "act": "idle",
+      "on": 0,
+      "sentOff": true,
+      "x": 93.6,
+      "y": 91,
+      "anim": null
+     },
+     "victim": {
+      "act": "idle",
+      "on": 1,
+      "anim": null
+     },
+     "moving": 9,
+     "standing": 11,
+     "banner": false
+    },
+    {
+     "t": 780,
+     "s": 13,
+     "phase": "freekick",
+     "cam": "follow",
+     "dirCard": "",
+     "ref": {
+      "act": "point",
+      "x": 49.2,
+      "y": 85.6,
+      "target": -1,
+      "on": 1
+     },
+     "tackler": {
+      "act": "idle",
+      "on": 0,
+      "sentOff": true,
+      "x": 93.6,
+      "y": 91,
+      "anim": null
+     },
+     "victim": {
+      "act": "idle",
+      "on": 1,
+      "anim": null
+     },
+     "moving": 9,
+     "standing": 11,
+     "banner": false
+    },
+    {
+     "t": 792,
+     "s": 13.2,
+     "phase": "freekick",
+     "cam": "follow",
+     "dirCard": "",
+     "ref": {
+      "act": "point",
+      "x": 49.2,
+      "y": 85.6,
+      "target": -1,
+      "on": 1
+     },
+     "tackler": {
+      "act": "idle",
+      "on": 0,
+      "sentOff": true,
+      "x": 93.6,
+      "y": 91,
+      "anim": null
+     },
+     "victim": {
+      "act": "idle",
+      "on": 1,
+      "anim": null
+     },
+     "moving": 7,
+     "standing": 13,
+     "banner": false
+    },
+    {
+     "t": 804,
+     "s": 13.4,
+     "phase": "play",
+     "cam": "follow",
+     "dirCard": "",
+     "ref": {
+      "act": "idle",
+      "x": 49.2,
+      "y": 85.6,
+      "target": -1,
+      "on": 1
+     },
+     "tackler": {
+      "act": "idle",
+      "on": 0,
+      "sentOff": true,
+      "x": 93.6,
+      "y": 91,
+      "anim": null
+     },
+     "victim": {
+      "act": "kick",
+      "on": 1,
+      "anim": "shot"
+     },
+     "moving": 20,
+     "standing": 0,
+     "banner": false
+    },
+    {
+     "t": 816,
+     "s": 13.6,
+     "phase": "play",
+     "cam": "follow",
+     "dirCard": "",
+     "ref": {
+      "act": "run",
+      "x": 49,
+      "y": 85.7,
+      "target": -1,
+      "on": 1
+     },
+     "tackler": {
+      "act": "idle",
+      "on": 0,
+      "sentOff": true,
+      "x": 93.6,
+      "y": 91,
+      "anim": null
+     },
+     "victim": {
+      "act": "idle",
+      "on": 1,
+      "anim": "shot"
+     },
+     "moving": 20,
+     "standing": 0,
+     "banner": false
+    },
+    {
+     "t": 828,
+     "s": 13.8,
+     "phase": "play",
+     "cam": "follow",
+     "dirCard": "",
+     "ref": {
+      "act": "run",
+      "x": 49.1,
+      "y": 86,
+      "target": -1,
+      "on": 0
+     },
+     "tackler": {
+      "act": "idle",
+      "on": 0,
+      "sentOff": true,
+      "x": 93.6,
+      "y": 91,
+      "anim": null
+     },
+     "victim": {
+      "act": "run",
+      "on": 1,
+      "anim": null
+     },
+     "moving": 20,
+     "standing": 0,
+     "banner": false
+    },
+    {
+     "t": 840,
+     "s": 14,
+     "phase": "play",
+     "cam": "follow",
+     "dirCard": "",
+     "ref": {
+      "act": "run",
+      "x": 49.4,
+      "y": 86.5,
+      "target": -1,
+      "on": 0
+     },
+     "tackler": {
+      "act": "idle",
+      "on": 0,
+      "sentOff": true,
+      "x": 93.6,
+      "y": 91,
+      "anim": null
+     },
+     "victim": {
+      "act": "run",
+      "on": 1,
+      "anim": null
+     },
+     "moving": 20,
+     "standing": 0,
+     "banner": false
+    },
+    {
+     "t": 852,
+     "s": 14.2,
+     "phase": "play",
+     "cam": "follow",
+     "dirCard": "",
+     "ref": {
+      "act": "run",
+      "x": 49.7,
+      "y": 87.1,
+      "target": -1,
+      "on": 0
+     },
+     "tackler": {
+      "act": "idle",
+      "on": 0,
+      "sentOff": true,
+      "x": 93.6,
+      "y": 91,
+      "anim": null
+     },
+     "victim": {
+      "act": "run",
+      "on": 0,
+      "anim": null
+     },
+     "moving": 20,
+     "standing": 0,
+     "banner": false
+    }
+   ]
+  }
+ ]
+}

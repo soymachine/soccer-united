@@ -37,7 +37,7 @@ export { tapeInput, runSimTape } from './sim-tape.mjs';
  */
 export function makeBot(slot) {
   const inp = createInput();
-  let holdLeft = 0, cool = 0;
+  let holdLeft = 0, cool = 0, tackleLeft = 0, tackler = -1;
   return function bot(state) {
     const i = state.ctrlOf[slot];
     inp.fire = false; inp.fire2 = false; inp.mag = 0;
@@ -87,8 +87,11 @@ export function makeBot(slot) {
       return inp;
     }
     inputFromVector(b.x + b.vx * 0.35 - p.x, b.y + b.vy * 0.35 - p.y, false, false, inp);   // lead the ball a little
+    // U4 / U4-fix-game: without the ball a TAP switches and a HOLD slides, so the bot HOLDS
+    // fire past controls.tapNoBall_ticks (12 ticks) to tackle (a 1-tick press would switch away)
+    if (tackleLeft > 0) { tackleLeft--; inp.fire = tackleLeft > 0 && i === tackler; return inp; }
     const opp = b.owner >= 0 && state.players[b.owner].team !== p.team;
-    if (opp && len(b.x - p.x, b.y - p.y) < 1.4 && cool === 0 && (state.tick % 5) === 0) { inp.fire = true; cool = 90; }
+    if (opp && len(b.x - p.x, b.y - p.y) < 1.4 && cool === 0 && (state.tick % 5) === 0) { inp.fire = true; cool = 90; tackleLeft = 13; tackler = i; }
     return inp;
   };
 }

@@ -32,7 +32,8 @@
 //          This is the SYNTHESIS "lift" byte: v1 keeps no separate lift state, the host
 //          applies aftertouch lift itself; the guest only needs to know the window.
 //   34 u8  ball flags        bits 0-2 BALL_FLAGS (IN_NET, HELD, OUT), bit 3 aftertouch
-//                            active (derived), bits 4-5 lastTeam+1
+//                            active (derived), bits 4-5 lastTeam+1, bit 6 (U4) restart.kind is
+//                            'penalty' (the kind is not the phase during 'foul'/'sendoff'/'reset')
 //   35 22 × 8 B players      u16 x, u16 y, u8 face, u8 anim (bits 0-5 ACTS index, 6-7
 //                            variant, 0 in v1), u8 animPhase (actT in ticks, saturates
 //                            at 255), u8 flags (bits 0-1 card, bit 2 sentOff,
@@ -201,7 +202,8 @@ export function encodeSnapshot(state, meta, guestSlot = 1, out = new Uint8Array(
   v.setInt8(32, qSpin(b.spin));
   const atNever = !(b.at.t < AT_NEVER / 2);
   v.setUint8(33, atNever ? NONE8 : qTicks(b.at.t, AT_AGE_MAX));
-  v.setUint8(34, (b.flags & 7) | (!atNever && b.at.t < (meta?.atWindow ?? 0.3) ? AT_BIT : 0) | (((b.lastTeam + 1) & 3) << 4));
+  v.setUint8(34, (b.flags & 7) | (!atNever && b.at.t < (meta?.atWindow ?? 0.3) ? AT_BIT : 0) | (((b.lastTeam + 1) & 3) << 4)
+    | (r && r.kind === 'penalty' ? 64 : 0));
   const hi = meta?.hostInput;
   const hbits = hi ? (hi.ang & 255) | ((hi.mag & 15) << 8) | (hi.fire ? 1 << 12 : 0) | (hi.fire2 ? 1 << 13 : 0) : 0;
   for (let i = 0; i < NUM_PLAYERS; i++) {
@@ -246,7 +248,10 @@ export function decodeSnapshot(bytes, state, guestSlot = 1, meta = createSnapMet
   state.half = ((pb >> 4) & 3) + 1;
   if (pb & 128) {
     const team = (pb >> 6) & 1;
-    const kind = RESTART_KINDS.includes(phase) ? phase : (state.restart?.kind ?? 'kickoff');
+    // U4: during the staged foul the awarded kind rides in ball-flags bit 6 (penalty) — else free kick
+    const kind = RESTART_KINDS.includes(phase) ? phase
+      : phase === 'foul' || phase === 'sendoff' || phase === 'reset' ? (v.getUint8(34) & 64 ? 'penalty' : 'freekick')
+        : (state.restart?.kind ?? 'kickoff');
     if (!state.restart) state.restart = { kind, team, x: b.x, y: b.y, takerId: -1 };
     else { state.restart.kind = kind; state.restart.team = team; }
   } else state.restart = null;
@@ -343,7 +348,7 @@ export function decodePingPong(bytes, out = { type: 0, t0: 0, tRemote: 0 }) {
 // FULL keyframe — every MatchState field, exact (f64 for continuous values).
 // Carries form/ctl/aux (D-S6-2). Sent on the reliable channel.
 // ---------------------------------------------------------------------------
-const FULL_VERSION = 3;   // 2 (U2): + f64 aux.pitch after the AUX_KEYS block; 3 (U3): + the referee after it
+const FULL_VERSION = 4;   // 4 (U4): + ctl.nbT, AUX_KEYS + fs*; 2 (U2): + f64 aux.pitch after the AUX_KEYS block; 3 (U3): + the referee after it
 
 function writer(cap) {
   const w = { buf: new Uint8Array(cap), v: null, o: 0 };
@@ -408,7 +413,7 @@ function writeFull(w, s) {
   for (let k = 0; k < 2; k++) {
     const c = ctl[k];
     W.f64(w, c.fireT); W.u8(w, c.prevFire ? 1 : 0); W.u8(w, c.prevFire2 ? 1 : 0);
-    W.i16(w, c.atKicker); W.f64(w, c.switchT); W.f64(w, c.aim);
+    W.i16(w, c.atKicker); W.f64(w, c.switchT); W.f64(w, c.aim); W.f64(w, c.nbT ?? -1);
   }
   const aux = s.aux ?? makeAux({}, s.rngState);
   W.u8(w, AUX_KEYS.length);
@@ -465,7 +470,7 @@ export function decodeFull(bytes, state) {
   for (let k = 0; k < 2; k++) {
     const c = state.ctl[k];
     c.fireT = R.f64(r); c.prevFire = R.u8(r) === 1; c.prevFire2 = R.u8(r) === 1;
-    c.atKicker = R.i16(r); c.switchT = R.f64(r); c.aim = R.f64(r);
+    c.atKicker = R.i16(r); c.switchT = R.f64(r); c.aim = R.f64(r); c.nbT = R.f64(r);
   }
   if (!state.aux) state.aux = makeAux({}, state.rngState);
   const na = R.u8(r);

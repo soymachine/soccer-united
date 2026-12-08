@@ -101,15 +101,20 @@ test('fixed: the same near-post shot from 8 m wide is not a sure goal (x 22, was
 });
 
 test('fixed: a side slide that reaches the ball is mostly fair (foul rate ≤ 40 %, was 34/40 = 85 %)', () => {
-  let fouls = 0;
+  let fouls = 0, slides = 0;
   for (let seed = 1; seed <= 20; seed++) {
     const { st, sim } = live(seed); st.aux.ref = 1;
     for (let k = 1; k < 11; k++) put(st.players[11 + k], 2 + k * 0.8, 5);
     const i = st.ctrlOf[0], v = 20;
     put(st.players[v], CX, 50, Math.PI / 2); give(st, v);
     put(st.players[i], CX + 2.2, 50, Math.PI);
-    const ev = run(st, sim, 90, (t, o) => { const b = st.ball, p = st.players[i]; inputFromVector(b.x - p.x, b.y - p.y, t === 1, false, o); });
+    // U4 (D-U4-game-0) / U4-fix-game: without the ball a TAP switches, a HOLD past tapNoBall_ticks slides
+    const C = T.gameplay.controls, hold = (C.tapNoBall_ticks ?? C.tapMax_ticks) + 1;
+    let slid = false;
+    const ev = run(st, sim, 90, (t, o) => { const b = st.ball, p = st.players[i]; if (p.act === 'slide') slid = true; inputFromVector(b.x - p.x, b.y - p.y, t >= 1 && t <= hold, false, o); });
+    if (slid) slides++;
     if (ev.some((e) => e.kind === 'foul')) fouls++;
   }
+  assert.ok(slides >= 15, `slides ${slides}/20`);
   assert.ok(fouls <= 8, `fouls ${fouls}/20`);
 });

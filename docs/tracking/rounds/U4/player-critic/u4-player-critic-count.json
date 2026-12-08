@@ -1,0 +1,63 @@
+{
+ "part": "count",
+ "date": "2026-12-08T08:36:54.166Z",
+ "errors": [],
+ "presets": [
+  {
+   "preset": "classic",
+   "W": 68,
+   "L": 109.9,
+   "players": 22,
+   "kick": [
+    11,
+    11
+   ],
+   "minOn": 22,
+   "minAt": 60,
+   "samples": 135,
+   "reds": 0
+  },
+  {
+   "preset": "medium",
+   "W": 79.4,
+   "L": 128.4,
+   "players": 22,
+   "kick": [
+    11,
+    11
+   ],
+   "minOn": 22,
+   "minAt": 60,
+   "samples": 142,
+   "reds": 0
+  },
+  {
+   "preset": "large",
+   "W": 90.7,
+   "L": 146.6,
+   "players": 22,
+   "kick": [
+    11,
+    11
+   ],
+   "minOn": 22,
+   "minAt": 60,
+   "samples": 120,
+   "reds": 0
+  },
+  {
+   "preset": "huge",
+   "W": 102,
+   "L": 165,
+   "players": 22,
+   "kick": [
+    11,
+    11
+   ],
+   "minOn": 22,
+   "minAt": 60,
+   "samples": 135,
+   "reds": 0
+  }
+ ]
+}

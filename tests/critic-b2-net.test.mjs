@@ -22,6 +22,8 @@ import { mulberry32 } from '../src/engine/math/prng.js';
 import { createLoopback } from '../src/net/loopback.js';
 import { loadData, makeBot, matchSetup, tapeInput, ROOT } from './helpers/sim-harness.mjs';
 import { serve, launchChromium } from './helpers/browser.mjs';
+// U4: during the staged foul phases the restart is always the free kick / penalty being awarded (D-U4-game-0)
+const FOUL_SEQ = ['foul', 'sendoff', 'reset'];
 import { exactHash, runAiMatch, replayLog, runNetCritic } from './helpers/critic-b2-net.mjs';
 
 const D = loadData();
@@ -83,7 +85,7 @@ function randomState(r, base) {
   const s = clone(base);
   s.tick = I(2 ** 32); s.phase = PHASES[I(PHASES.length)]; s.half = 1 + I(2); s.clock = U(0, 6553.5);
   s.score = [I(256), I(256)];
-  s.restart = r.float() < 0.5 ? null : { kind: RESTART_KINDS.includes(s.phase) ? s.phase : 'kickoff', team: I(2), x: U(0, 68), y: U(0, 110), takerId: I(22) };
+  s.restart = r.float() < 0.5 ? null : { kind: RESTART_KINDS.includes(s.phase) ? s.phase : FOUL_SEQ.includes(s.phase) ? (r.float() < 0.5 ? 'penalty' : 'freekick') : 'kickoff', team: I(2), x: U(0, 68), y: U(0, 110), takerId: I(22) };
   const b = s.ball;
   b.x = U(-32, 223.99); b.y = U(-32, 223.99); b.z = U(0, 255.9);
   b.vx = U(-511, 511); b.vy = U(-511, 511); b.vz = U(-511, 511); b.spin = U(-1, 1);

@@ -14,14 +14,14 @@
 // (zoom + resize while paused) · context loss/restore · hidden tab ·
 // half-time · full-time → REMATCH ×2 → NEW TEAMS → MAIN MENU → demo restart.
 //
-//   node tools/qa/u3-crash.mjs [--out docs/tracking/rounds/U3/front] [--rounds 2]
+//   node tools/qa/u3-crash.mjs [--out docs/tracking/rounds/U4/front] [--rounds 2]
 
 import fs from 'node:fs';
 import path from 'node:path';
 import { ROOT, parseArgs, ensureDir, rel, startServer, launchBrowser } from './lib/harness.mjs';
 
 const args = parseArgs();
-const out = ensureDir(path.resolve(ROOT, args.out || 'docs/tracking/rounds/U3/front'));
+const out = ensureDir(path.resolve(ROOT, args.out || 'docs/tracking/rounds/U4/front'));
 const ROUNDS = Number(args.rounds || 2);
 
 const srv = await startServer();

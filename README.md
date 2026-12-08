@@ -57,19 +57,24 @@ On touch screens, pinch with two fingers (not on a control) to zoom.
 - **B**: a lob along the stick.
 
 ### Without the ball
-- **Fire**, checked in this order:
-  1. A ball in the air (0.4 to 2.4 m high) within 2.5 m: header or volley.
-  2. The ball is on the ground, not your team's, and within **5 m**: slide
-     tackle.
-  3. A team-mate is nearer the ball: control **switches to the team-mate
-     nearest the ball**. While you are within 7 m of the ball, he must be at
-     least 1.5 m nearer than you. Beyond 7 m, any nearer team-mate takes over.
-     A second press within 0.3 s of a switch does not switch again.
-  4. You are already the nearest and within 7 m of a loose or opposing ball:
-     you lunge (slide) at it. Otherwise nothing happens.
+Fire does two things, told apart by how long you press it (U4):
+- **Tap fire** (released within **0.18 s**): control **switches to the team-mate
+  nearest the ball**, not counting the player you control. If you are already
+  the nearest, it goes to the next nearest, so every tap switches. A second tap
+  within 0.3 s of a switch does nothing; nothing ever switches by itself while
+  you defend.
+- **Hold fire** (still pressed after 0.18 s): your player **slide-tackles at
+  once**, along the direction you hold. With no direction held, he slides at the
+  ball if it is within 7 m and not your team's, otherwise along his facing. You
+  do not have to release the button. A hold that starts while your player is
+  still finishing a kick counts from the end of the kick.
+- **Ball in the air** within reach (0.4 to 2.4 m high, within 2.5 m): pressing
+  fire heads or volleys it at once.
 - **B**: switches to the team-mate nearest the ball.
 - **Keeper with the ball** (P1 controls him while he holds it): tap to throw,
   hold to punt. He throws by himself after 3 s.
+- During a foul, a send-off or the walk back to the free kick, input is
+  ignored.
 
 ### When control switches by itself
 Control never changes on its own while the other team has the ball. It moves
@@ -80,9 +85,27 @@ automatically only in these cases:
 - Your keeper releases the ball: you get the team-mate nearest the ball.
 - Your player is sent off: you get the team-mate nearest the ball.
 
-Rules and thresholds: `data/tuning/ai.json switching` and
-`gameplay.json controls.slideTriggerDist_m`. The decisions are D-U3-game-1 and
-D-U3-fix-game-5.
+Rules and thresholds: `gameplay.json controls.tapMax_ticks` (the tap/hold
+split with the ball, 9 ticks = 0.15 s), `controls.tapNoBall_ticks` (without the
+ball, 11 ticks = 0.18 s) and `data/tuning/ai.json switching` (`tapAlways`,
+`cooldown_s`). The decisions are D-U3-game-1, D-U3-fix-game-5, D-U4-game-0,
+D-U4-fix-game-1 and D-U4-fix-game-2.
+
+### Fouls, cards and send-offs (U4)
+After a foul the referee whistles and play stops for a few seconds:
+- Everyone else stops and watches. A sliding tackler finishes his slide and
+  gets up. The fouled player falls, lies on the pitch and gets up.
+- With a card, the referee runs to the offender, faces him and raises the card
+  (the banner names the player). The camera keeps both of them in view.
+- After a red card, the player runs off the pitch (8 m/s) by the nearest way
+  out: a touchline, or the goal line beside the goal. Play stays stopped, and
+  the camera follows him until he is off, then pans back to the ball.
+- Then everyone walks or jogs back to the free-kick positions (taker, wall,
+  markers), and the free kick or penalty is taken. Your taker can kick as soon
+  as play restarts (or it is taken for you after 4 s); a CPU taker waits about
+  1–1.5 s.
+- Typical dead time from the whistle to the kick on the LARGE pitch: about 5 s
+  with no card, 8–9 s with a yellow, 11–13 s with a red.
 
 ## Pitch size and zoom
 
@@ -98,6 +121,10 @@ included) with crisp, square game pixels:
   (× 4/3, the default, about 90.7 × 146.6 m) or HUGE (× 3/2, 102 × 165 m). The
   players, ball and goals keep their size. Online, the host's choice applies to
   both players (the guest's row shows `HOST: <size>`).
+- **RADAR** (OPTIONS, ON by default since U4) is the mini-map in the bottom-right
+  corner: all 22 players, the ball and the camera's view. Each team plays 11 v 11,
+  but the view shows about 45 × 34 m of the pitch, so most players are off screen
+  at any moment; the radar shows where they are.
 
 Design notes: `docs/tracking/DECISIONS.md` D-U2-*.
 

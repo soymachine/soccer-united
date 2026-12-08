@@ -1,0 +1,50 @@
+# Critic pack — round U4/front
+
+Generated 2026-12-08T08:02:28.763Z in 10.3 s by `node tools/qa/critic-pack.mjs --round U4/front`. Previous round for deltas: `U3`.
+
+## 1. Refcompare (style critic)
+
+Scene `ref`. Renderer: ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver).
+Features rendered: pitch yes, characters yes, props yes, shadow yes, ball yes.
+
+| metric | value (Δ vs prev) | target | status |
+|---|---|---|---|
+| palette conformity | 100.00% (=) | 100% | PASS |
+| overall exact | 99.62% (=) | — |  |
+| grass | 99.99% (=) | 100% | FAIL |
+| lines | 100.00% (=) | 100% | PASS |
+| D arc box | 100.00% (=) | 100% | PASS |
+| penalty spot | 100.00% (=) | 100% | PASS |
+| goal rows 218–255 | 98.87% (=) | ≥ 90% (final 95%) | PASS |
+| shadow IoU | 0.841 (=) | ≥ 0.75 | PASS |
+| sprite exact (mean) | 87.30% (=) | ≥ 70% (final 85%) |  |
+| sprite silhouette IoU (mean) | 0.888 (=) | ≥ 0.80 (final 0.90) |  |
+| sprite shadow IoU (mean) | 0.793 (=) | ≥ 0.75 |  |
+| histogram L1 | 0.003 (=) | → 0 |  |
+| sprites passing | 11 / 11 | 11 / 11 | |
+
+Full table: [refcompare/score.md](refcompare/score.md).
+
+![ref | render | diff](refcompare/side_by_side_x2.png)
+
+Diff heatmap ×4: ![diff](refcompare/diff_x4.png)
+
+Crops (ref | render | diff): [ball](refcompare/crops/ball_x8.png), [dArc](refcompare/crops/dArc_x4.png), [goal](refcompare/crops/goal_x4.png), [obj00_white](refcompare/crops/obj00_white_x8.png), [obj01_red](refcompare/crops/obj01_red_x8.png), [obj02_red](refcompare/crops/obj02_red_x8.png), [obj03_white](refcompare/crops/obj03_white_x8.png), [obj04_red](refcompare/crops/obj04_red_x8.png), [obj05_red](refcompare/crops/obj05_red_x8.png), [obj06_red](refcompare/crops/obj06_red_x8.png), [obj08_white](refcompare/crops/obj08_white_x8.png), [obj09_white](refcompare/crops/obj09_white_x8.png), [obj10_white](refcompare/crops/obj10_white_x8.png), [obj13_keeper](refcompare/crops/obj13_keeper_x8.png), [spot](refcompare/crops/spot_x8.png)
+
+## 2. Shots (motion / design critics)
+
+- **pitch_refcam** (`pitch`): ticks [0](shots/pitch_refcam_t0_x3.png)
+- **pitch_pan** (`pitch`): ticks [0](shots/pitch_pan_t0_x3.png), [30](shots/pitch_pan_t30_x3.png), [60](shots/pitch_pan_t60_x3.png), [120](shots/pitch_pan_t120_x3.png); deterministic re-capture: identical
+- **pitch_centre** (`pitch`): ticks [0](shots/pitch_centre_t0_x3.png)
+- **pitch_goal_u1** (`pitch`): ticks [0](shots/pitch_goal_u1_t0_x3.png)
+- **match** (`match`): ticks [0](shots/match_t0_x3.png), [300](shots/match_t300_x3.png), [900](shots/match_t900_x3.png)
+
+![pitch_refcam](shots/pitch_refcam_t0_x3.png)
+
+## 3. Performance (perf critic)
+
+skipped (--no-perf)
+
+## Step timings
+
+refscene 1.9 s · score 0.3 s · shots 8.1 s

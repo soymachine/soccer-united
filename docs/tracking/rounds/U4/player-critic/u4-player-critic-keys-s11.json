@@ -1,0 +1,641 @@
+{
+ "part": "keys",
+ "date": "2026-12-08T08:44:27.990Z",
+ "errors": [],
+ "events": [
+  {
+   "t": 3249,
+   "kind": "foul",
+   "by": 21,
+   "victim": 6,
+   "penalty": 0,
+   "x": 52.608408057193934,
+   "y": 135.83863045655258,
+   "tick": 3250
+  },
+  {
+   "t": 6461,
+   "kind": "foul",
+   "by": 21,
+   "victim": 7,
+   "penalty": 0,
+   "x": 53.115507319011776,
+   "y": 134.21786507884215,
+   "tick": 6462
+  },
+  {
+   "t": 6641,
+   "kind": "card",
+   "player": 21,
+   "color": "yellow",
+   "team": 1,
+   "why": "reckless",
+   "tick": 6642
+  },
+  {
+   "t": 7153,
+   "kind": "foul",
+   "by": 20,
+   "victim": 6,
+   "penalty": 0,
+   "x": 57.15893478001679,
+   "y": 128.9754754742328,
+   "tick": 7154
+  },
+  {
+   "t": 8315,
+   "kind": "foul",
+   "by": 20,
+   "victim": 7,
+   "penalty": 0,
+   "x": 36.58357716298894,
+   "y": 136.87129769147157,
+   "tick": 8316
+  },
+  {
+   "t": 9282,
+   "kind": "foul",
+   "by": 21,
+   "victim": 3,
+   "penalty": 0,
+   "x": 42.20119633129921,
+   "y": 142.10459352253523,
+   "tick": 9283
+  },
+  {
+   "t": 9822,
+   "kind": "foul",
+   "by": 21,
+   "victim": 6,
+   "penalty": 0,
+   "x": 50.96970174201943,
+   "y": 133.5567455081348,
+   "tick": 9823
+  },
+  {
+   "t": 10482,
+   "kind": "foul",
+   "by": 20,
+   "victim": 3,
+   "penalty": 0,
+   "x": 42.99576943292888,
+   "y": 140.99206735938859,
+   "tick": 10483
+  },
+  {
+   "t": 10745,
+   "kind": "card",
+   "player": 20,
+   "color": "yellow",
+   "team": 1,
+   "why": "reckless",
+   "tick": 10746
+  },
+  {
+   "t": 12501,
+   "kind": "foul",
+   "by": 20,
+   "victim": 3,
+   "penalty": 0,
+   "x": 59.874226116814064,
+   "y": 54.88350002265898,
+   "tick": 12502
+  },
+  {
+   "t": 13890,
+   "kind": "foul",
+   "by": 20,
+   "victim": 6,
+   "penalty": 0,
+   "x": 39.69416740996704,
+   "y": 10.671900791438134,
+   "tick": 13891
+  },
+  {
+   "t": 14581,
+   "kind": "foul",
+   "by": 20,
+   "victim": 7,
+   "penalty": 0,
+   "x": 52.30662161427828,
+   "y": 16.115422120829077,
+   "tick": 14582
+  },
+  {
+   "t": 16101,
+   "kind": "foul",
+   "by": 6,
+   "victim": 20,
+   "penalty": 0,
+   "x": 40.44932067087543,
+   "y": 61.60586818288348,
+   "tick": 16102
+  },
+  {
+   "t": 16203,
+   "kind": "card",
+   "player": 6,
+   "color": "yellow",
+   "team": 0,
+   "why": "reckless",
+   "tick": 16204
+  },
+  {
+   "t": 17022,
+   "kind": "foul",
+   "by": 21,
+   "victim": 2,
+   "penalty": 0,
+   "x": 35.33816245082381,
+   "y": 4.955228368124038,
+   "tick": 17023
+  }
+ ],
+ "simTicksPerSec": 60,
+ "presses": [
+  {
+   "dur": 40,
+   "isHold": false,
+   "dBall": 13.9,
+   "near": 8,
+   "ctrlWasNearest": false,
+   "held": 3,
+   "ctrl0": 7,
+   "sw": 3,
+   "slide": -1,
+   "hdr": false,
+   "ctrlEnd": 8,
+   "phase0": "play",
+   "ms": 29,
+   "atRelease": {
+    "dSelf": 4.2,
+    "mate": 10,
+    "dMate": 10,
+    "switchT": 0,
+    "ctrl": 8
+   }
+  },
+  {
+   "dur": 70,
+   "isHold": false,
+   "dBall": 8,
+   "near": 8,
+   "ctrlWasNearest": true,
+   "held": 5,
+   "ctrl0": 8,
+   "sw": -1,
+   "slide": -1,
+   "hdr": false,
+   "ctrlEnd": 8,
+   "phase0": "play",
+   "ms": 66,
+   "atRelease": {
+    "dSelf": 8.7,
+    "mate": 10,
+    "dMate": 9.7,
+    "switchT": 0.53,
+    "ctrl": 8
+   }
+  },
+  {
+   "dur": 100,
+   "isHold": false,
+   "dBall": 8.1,
+   "near": 7,
+   "ctrlWasNearest": false,
+   "held": 6,
+   "ctrl0": 8,
+   "sw": -1,
+   "slide": -1,
+   "hdr": false,
+   "ctrlEnd": 8,
+   "phase0": "play",
+   "ms": 83,
+   "atRelease": {
+    "dSelf": 6.8,
+    "mate": 7,
+    "dMate": 7.3,
+    "switchT": 1.1,
+    "ctrl": 8
+   }
+  },
+  {
+   "dur": 120,
+   "isHold": false,
+   "dBall": 4.3,
+   "near": 8,
+   "ctrlWasNearest": true,
+   "held": 7,
+   "ctrl0": 8,
+   "sw": -1,
+   "slide": -1,
+   "hdr": false,
+   "ctrlEnd": 8,
+   "phase0": "play",
+   "ms": 102,
+   "atRelease": {
+    "dSelf": 4,
+    "mate": 7,
+    "dMate": 5,
+    "switchT": 1.63,
+    "ctrl": 8
+   }
+  },
+  {
+   "dur": 140,
+   "isHold": false,
+   "dBall": 26.6,
+   "near": 10,
+   "ctrlWasNearest": false,
+   "held": 9,
+   "ctrl0": 8,
+   "sw": 9,
+   "slide": -1,
+   "hdr": false,
+   "ctrlEnd": 10,
+   "phase0": "play",
+   "ms": 135,
+   "atRelease": {
+    "dSelf": 11.9,
+    "mate": 7,
+    "dMate": 19.8,
+    "switchT": 0,
+    "ctrl": 10
+   }
+  },
+  {
+   "dur": 160,
+   "isHold": true,
+   "dBall": 5.9,
+   "near": 6,
+   "ctrlWasNearest": true,
+   "held": 10,
+   "ctrl0": 6,
+   "sw": -1,
+   "slide": 9,
+   "hdr": false,
+   "ctrlEnd": 6,
+   "phase0": "play",
+   "ms": 151,
+   "atRelease": {
+    "dSelf": 5.2,
+    "mate": 9,
+    "dMate": 11.9,
+    "switchT": 6.9,
+    "ctrl": 6
+   }
+  },
+  {
+   "dur": 180,
+   "isHold": true,
+   "dBall": 4.5,
+   "near": 6,
+   "ctrlWasNearest": true,
+   "held": 11,
+   "ctrl0": 6,
+   "sw": -1,
+   "slide": 0,
+   "hdr": false,
+   "ctrlEnd": 6,
+   "phase0": "play",
+   "ms": 167,
+   "atRelease": {
+    "dSelf": 5.8,
+    "mate": 2,
+    "dMate": 9.5,
+    "switchT": 7.52,
+    "ctrl": 6
+   }
+  },
+  {
+   "dur": 220,
+   "isHold": true,
+   "dBall": 5.9,
+   "near": 6,
+   "ctrlWasNearest": true,
+   "held": 14,
+   "ctrl0": 6,
+   "sw": -1,
+   "slide": 9,
+   "hdr": false,
+   "ctrlEnd": 6,
+   "phase0": "play",
+   "ms": 215,
+   "atRelease": {
+    "dSelf": 5,
+    "mate": 9,
+    "dMate": 10.9,
+    "switchT": 10.18,
+    "ctrl": 6
+   }
+  },
+  {
+   "dur": 300,
+   "isHold": true,
+   "dBall": 4.5,
+   "near": 6,
+   "ctrlWasNearest": true,
+   "held": 19,
+   "ctrl0": 6,
+   "sw": -1,
+   "slide": -1,
+   "hdr": false,
+   "ctrlEnd": 6,
+   "phase0": "play",
+   "ms": 300,
+   "atRelease": {
+    "dSelf": 5.7,
+    "mate": 7,
+    "dMate": 8.8,
+    "switchT": 10.93,
+    "ctrl": 6
+   }
+  },
+  {
+   "dur": 400,
+   "isHold": true,
+   "dBall": 6,
+   "near": 2,
+   "ctrlWasNearest": true,
+   "held": 24,
+   "ctrl0": 2,
+   "sw": -1,
+   "slide": 9,
+   "hdr": false,
+   "ctrlEnd": 2,
+   "phase0": "play",
+   "ms": 383,
+   "atRelease": {
+    "dSelf": 2.5,
+    "mate": 6,
+    "dMate": 11,
+    "switchT": 6.43,
+    "ctrl": 2
+   }
+  },
+  {
+   "dur": 40,
+   "isHold": false,
+   "dBall": 10.9,
+   "near": 10,
+   "ctrlWasNearest": false,
+   "held": 3,
+   "ctrl0": 2,
+   "sw": -1,
+   "slide": -1,
+   "hdr": false,
+   "ctrlEnd": 2,
+   "phase0": "play",
+   "ms": 33,
+   "atRelease": {
+    "dSelf": 10.2,
+    "mate": 6,
+    "dMate": 9.4,
+    "switchT": 6.92,
+    "ctrl": 2
+   }
+  },
+  {
+   "dur": 70,
+   "isHold": false,
+   "dBall": 6.7,
+   "near": 6,
+   "ctrlWasNearest": true,
+   "held": 5,
+   "ctrl0": 6,
+   "sw": -1,
+   "slide": -1,
+   "hdr": false,
+   "ctrlEnd": 6,
+   "phase0": "play",
+   "ms": 67,
+   "atRelease": {
+    "dSelf": 5.8,
+    "mate": 7,
+    "dMate": 12.9,
+    "switchT": 9.23,
+    "ctrl": 6
+   }
+  },
+  {
+   "dur": 100,
+   "isHold": false,
+   "dBall": 70.9,
+   "near": 9,
+   "ctrlWasNearest": false,
+   "held": 6,
+   "ctrl0": 2,
+   "sw": 6,
+   "slide": -1,
+   "hdr": false,
+   "ctrlEnd": 9,
+   "phase0": "play",
+   "ms": 83,
+   "atRelease": {
+    "dSelf": 10.2,
+    "mate": 10,
+    "dMate": 21.6,
+    "switchT": 0,
+    "ctrl": 9
+   }
+  },
+  {
+   "dur": 120,
+   "isHold": false,
+   "dBall": 19.1,
+   "near": 9,
+   "ctrlWasNearest": true,
+   "held": 8,
+   "ctrl0": 9,
+   "sw": -1,
+   "slide": -1,
+   "hdr": false,
+   "ctrlEnd": 9,
+   "phase0": "play",
+   "ms": 116,
+   "atRelease": {
+    "dSelf": 17.5,
+    "mate": 5,
+    "dMate": 23.2,
+    "switchT": 0.95,
+    "ctrl": 9
+   }
+  },
+  {
+   "dur": 140,
+   "isHold": false,
+   "dBall": 28.9,
+   "near": 7,
+   "ctrlWasNearest": false,
+   "held": 9,
+   "ctrl0": 9,
+   "sw": 9,
+   "slide": -1,
+   "hdr": false,
+   "ctrlEnd": 7,
+   "phase0": "play",
+   "ms": 119,
+   "atRelease": {
+    "dSelf": 6.4,
+    "mate": 3,
+    "dMate": 13.1,
+    "switchT": 0,
+    "ctrl": 7
+   }
+  },
+  {
+   "dur": 160,
+   "isHold": true,
+   "dBall": 5.6,
+   "near": 7,
+   "ctrlWasNearest": true,
+   "held": 9,
+   "ctrl0": 7,
+   "sw": -1,
+   "slide": -1,
+   "hdr": false,
+   "ctrlEnd": 7,
+   "phase0": "play",
+   "ms": 150,
+   "atRelease": {
+    "dSelf": 4.9,
+    "mate": 3,
+    "dMate": 7.8,
+    "switchT": 0.58,
+    "ctrl": 7
+   }
+  },
+  {
+   "dur": 180,
+   "isHold": true,
+   "dBall": 1.9,
+   "near": 6,
+   "ctrlWasNearest": true,
+   "held": 11,
+   "ctrl0": 6,
+   "sw": -1,
+   "slide": 9,
+   "hdr": false,
+   "ctrlEnd": 6,
+   "phase0": "play",
+   "ms": 164,
+   "atRelease": {
+    "dSelf": 2.4,
+    "mate": 9,
+    "dMate": 14.5,
+    "switchT": 1.33,
+    "ctrl": 6
+   }
+  }
+ ],
+ "sum": {
+  "taps": 10,
+  "tapSwitch": 4,
+  "tapSlide": 0,
+  "tapNothing": 6,
+  "tapNothingWhileNearest": 4,
+  "tapHeader": 0,
+  "tapsByDur": {
+   "40": {
+    "n": 2,
+    "heldTicks": [
+     3,
+     3
+    ],
+    "switch": 1,
+    "slide": 0
+   },
+   "70": {
+    "n": 2,
+    "heldTicks": [
+     5,
+     5
+    ],
+    "switch": 0,
+    "slide": 0
+   },
+   "100": {
+    "n": 2,
+    "heldTicks": [
+     6,
+     6
+    ],
+    "switch": 1,
+    "slide": 0
+   },
+   "120": {
+    "n": 2,
+    "heldTicks": [
+     7,
+     8
+    ],
+    "switch": 0,
+    "slide": 0
+   },
+   "140": {
+    "n": 2,
+    "heldTicks": [
+     9,
+     9
+    ],
+    "switch": 2,
+    "slide": 0
+   },
+   "160": {
+    "n": 2,
+    "heldTicks": [
+     10,
+     9
+    ],
+    "switch": 0,
+    "slide": 1
+   },
+   "180": {
+    "n": 2,
+    "heldTicks": [
+     11,
+     11
+    ],
+    "switch": 0,
+    "slide": 2
+   },
+   "220": {
+    "n": 1,
+    "heldTicks": [
+     14
+    ],
+    "switch": 0,
+    "slide": 1
+   },
+   "300": {
+    "n": 1,
+    "heldTicks": [
+     19
+    ],
+    "switch": 0,
+    "slide": 0
+   },
+   "400": {
+    "n": 1,
+    "heldTicks": [
+     24
+    ],
+    "switch": 0,
+    "slide": 1
+   }
+  },
+  "holds": 7,
+  "holdSlide": 5,
+  "holdSwitch": 0,
+  "holdNothing": 2,
+  "holdSlideTick": [
+   9,
+   0,
+   9,
+   9,
+   9
+  ],
+  "fouls": 12,
+  "cards": 3
+ }
+}

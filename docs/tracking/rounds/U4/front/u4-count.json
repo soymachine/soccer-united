@@ -1,0 +1,2703 @@
+{
+ "date": "2026-12-08T08:01:06.355Z",
+ "seed": 7,
+ "ticks": 10800,
+ "presets": [
+  {
+   "preset": "classic",
+   "pitch_m": [
+    68,
+    109.9
+   ],
+   "errors": [],
+   "minActive": [
+    11,
+    11
+   ],
+   "sentOffEnd": [
+    0,
+    0
+   ],
+   "viewFiguresMin": 22,
+   "viewFiguresEqActive": true,
+   "defZoomOnScreenMean": 9.4,
+   "farZoomOnScreenMean": 18.1,
+   "defView_m": [
+    45.2,
+    34.1
+   ],
+   "farView_m": [
+    90.5,
+    68.2
+   ],
+   "farKickoffShot": {
+    "file": "docs/tracking/rounds/U4/front/count_classic_farzoom_kickoff_x2.png",
+    "playersOnScreen": 14,
+    "frame": [
+     960,
+     540
+    ]
+   },
+   "overview": {
+    "file": "docs/tracking/rounds/U4/front/count_classic_overview_t400.png",
+    "tick": 400,
+    "players": 22,
+    "referee": 1
+   },
+   "rows": [
+    {
+     "label": "kickoff",
+     "tick": 0,
+     "phase": "kickoff",
+     "active": [
+      11,
+      11
+     ],
+     "sentOff": [
+      0,
+      0
+     ],
+     "viewFigures": 22,
+     "referee": 1,
+     "defZoom": {
+      "frame": [
+       480,
+       270
+      ],
+      "m": [
+       45.2,
+       34.1
+      ],
+      "onScreen": [
+       5,
+       0
+      ],
+      "ref": 0
+     },
+     "farZoom": {
+      "frame": [
+       960,
+       540
+      ],
+      "m": [
+       90.5,
+       68.2
+      ],
+      "onScreen": [
+       11,
+       2
+      ],
+      "ref": 1
+     }
+    },
+    {
+     "label": "play",
+     "tick": 900,
+     "phase": "play",
+     "active": [
+      11,
+      11
+     ],
+     "sentOff": [
+      0,
+      0
+     ],
+     "viewFigures": 22,
+     "referee": 1,
+     "defZoom": {
+      "frame": [
+       480,
+       270
+      ],
+      "m": [
+       45.2,
+       34.1
+      ],
+      "onScreen": [
+       6,
+       5
+      ],
+      "ref": 1
+     },
+     "farZoom": {
+      "frame": [
+       960,
+       540
+      ],
+      "m": [
+       90.5,
+       68.2
+      ],
+      "onScreen": [
+       10,
+       10
+      ],
+      "ref": 1
+     }
+    },
+    {
+     "label": "play",
+     "tick": 1800,
+     "phase": "play",
+     "active": [
+      11,
+      11
+     ],
+     "sentOff": [
+      0,
+      0
+     ],
+     "viewFigures": 22,
+     "referee": 1,
+     "defZoom": {
+      "frame": [
+       480,
+       270
+      ],
+      "m": [
+       45.2,
+       34.1
+      ],
+      "onScreen": [
+       6,
+       3
+      ],
+      "ref": 1
+     },
+     "farZoom": {
+      "frame": [
+       960,
+       540
+      ],
+      "m": [
+       90.5,
+       68.2
+      ],
+      "onScreen": [
+       10,
+       6
+      ],
+      "ref": 1
+     }
+    },
+    {
+     "label": "play",
+     "tick": 2700,
+     "phase": "play",
+     "active": [
+      11,
+      11
+     ],
+     "sentOff": [
+      0,
+      0
+     ],
+     "viewFigures": 22,
+     "referee": 1,
+     "defZoom": {
+      "frame": [
+       480,
+       270
+      ],
+      "m": [
+       45.2,
+       34.1
+      ],
+      "onScreen": [
+       2,
+       7
+      ],
+      "ref": 0
+     },
+     "farZoom": {
+      "frame": [
+       960,
+       540
+      ],
+      "m": [
+       90.5,
+       68.2
+      ],
+      "onScreen": [
+       10,
+       11
+      ],
+      "ref": 1
+     }
+    },
+    {
+     "label": "play",
+     "tick": 3600,
+     "phase": "play",
+     "active": [
+      11,
+      11
+     ],
+     "sentOff": [
+      0,
+      0
+     ],
+     "viewFigures": 22,
+     "referee": 1,
+     "defZoom": {
+      "frame": [
+       480,
+       270
+      ],
+      "m": [
+       45.2,
+       34.1
+      ],
+      "onScreen": [
+       5,
+       9
+      ],
+      "ref": 1
+     },
+     "farZoom": {
+      "frame": [
+       960,
+       540
+      ],
+      "m": [
+       90.5,
+       68.2
+      ],
+      "onScreen": [
+       10,
+       11
+      ],
+      "ref": 1
+     }
+    },
+    {
+     "label": "play",
+     "tick": 4500,
+     "phase": "play",
+     "active": [
+      11,
+      11
+     ],
+     "sentOff": [
+      0,
+      0
+     ],
+     "viewFigures": 22,
+     "referee": 1,
+     "defZoom": {
+      "frame": [
+       480,
+       270
+      ],
+      "m": [
+       45.2,
+       34.1
+      ],
+      "onScreen": [
+       5,
+       8
+      ],
+      "ref": 1
+     },
+     "farZoom": {
+      "frame": [
+       960,
+       540
+      ],
+      "m": [
+       90.5,
+       68.2
+      ],
+      "onScreen": [
+       10,
+       11
+      ],
+      "ref": 1
+     }
+    },
+    {
+     "label": "play",
+     "tick": 5400,
+     "phase": "play",
+     "active": [
+      11,
+      11
+     ],
+     "sentOff": [
+      0,
+      0
+     ],
+     "viewFigures": 22,
+     "referee": 1,
+     "defZoom": {
+      "frame": [
+       480,
+       270
+      ],
+      "m": [
+       45.2,
+       34.1
+      ],
+      "onScreen": [
+       4,
+       5
+      ],
+      "ref": 1
+     },
+     "farZoom": {
+      "frame": [
+       960,
+       540
+      ],
+      "m": [
+       90.5,
+       68.2
+      ],
+      "onScreen": [
+       10,
+       10
+      ],
+      "ref": 1
+     }
+    },
+    {
+     "label": "play",
+     "tick": 6300,
+     "phase": "play",
+     "active": [
+      11,
+      11
+     ],
+     "sentOff": [
+      0,
+      0
+     ],
+     "viewFigures": 22,
+     "referee": 1,
+     "defZoom": {
+      "frame": [
+       480,
+       270
+      ],
+      "m": [
+       45.2,
+       34.1
+      ],
+      "onScreen": [
+       6,
+       3
+      ],
+      "ref": 1
+     },
+     "farZoom": {
+      "frame": [
+       960,
+       540
+      ],
+      "m": [
+       90.5,
+       68.2
+      ],
+      "onScreen": [
+       11,
+       8
+      ],
+      "ref": 1
+     }
+    },
+    {
+     "label": "play",
+     "tick": 7200,
+     "phase": "play",
+     "active": [
+      11,
+      11
+     ],
+     "sentOff": [
+      0,
+      0
+     ],
+     "viewFigures": 22,
+     "referee": 1,
+     "defZoom": {
+      "frame": [
+       480,
+       270
+      ],
+      "m": [
+       45.2,
+       34.1
+      ],
+      "onScreen": [
+       5,
+       7
+      ],
+      "ref": 1
+     },
+     "farZoom": {
+      "frame": [
+       960,
+       540
+      ],
+      "m": [
+       90.5,
+       68.2
+      ],
+      "onScreen": [
+       10,
+       10
+      ],
+      "ref": 1
+     }
+    },
+    {
+     "label": "play",
+     "tick": 8100,
+     "phase": "play",
+     "active": [
+      11,
+      11
+     ],
+     "sentOff": [
+      0,
+      0
+     ],
+     "viewFigures": 22,
+     "referee": 1,
+     "defZoom": {
+      "frame": [
+       480,
+       270
+      ],
+      "m": [
+       45.2,
+       34.1
+      ],
+      "onScreen": [
+       5,
+       3
+      ],
+      "ref": 1
+     },
+     "farZoom": {
+      "frame": [
+       960,
+       540
+      ],
+      "m": [
+       90.5,
+       68.2
+      ],
+      "onScreen": [
+       8,
+       6
+      ],
+      "ref": 1
+     }
+    },
+    {
+     "label": "play",
+     "tick": 9000,
+     "phase": "foul",
+     "active": [
+      11,
+      11
+     ],
+     "sentOff": [
+      0,
+      0
+     ],
+     "viewFigures": 22,
+     "referee": 1,
+     "defZoom": {
+      "frame": [
+       480,
+       270
+      ],
+      "m": [
+       45.2,
+       34.1
+      ],
+      "onScreen": [
+       5,
+       5
+      ],
+      "ref": 1
+     },
+     "farZoom": {
+      "frame": [
+       960,
+       540
+      ],
+      "m": [
+       90.5,
+       68.2
+      ],
+      "onScreen": [
+       10,
+       10
+      ],
+      "ref": 1
+     }
+    },
+    {
+     "label": "play",
+     "tick": 9420,
+     "phase": "kickoff",
+     "active": [
+      11,
+      11
+     ],
+     "sentOff": [
+      0,
+      0
+     ],
+     "viewFigures": 22,
+     "referee": 1,
+     "defZoom": {
+      "frame": [
+       480,
+       270
+      ],
+      "m": [
+       45.2,
+       34.1
+      ],
+      "onScreen": [
+       0,
+       5
+      ],
+      "ref": 1
+     },
+     "farZoom": {
+      "frame": [
+       960,
+       540
+      ],
+      "m": [
+       90.5,
+       68.2
+      ],
+      "onScreen": [
+       6,
+       10
+      ],
+      "ref": 1
+     }
+    },
+    {
+     "label": "play",
+     "tick": 10320,
+     "phase": "play",
+     "active": [
+      11,
+      11
+     ],
+     "sentOff": [
+      0,
+      0
+     ],
+     "viewFigures": 22,
+     "referee": 1,
+     "defZoom": {
+      "frame": [
+       480,
+       270
+      ],
+      "m": [
+       45.2,
+       34.1
+      ],
+      "onScreen": [
+       4,
+       6
+      ],
+      "ref": 1
+     },
+     "farZoom": {
+      "frame": [
+       960,
+       540
+      ],
+      "m": [
+       90.5,
+       68.2
+      ],
+      "onScreen": [
+       6,
+       10
+      ],
+      "ref": 1
+     }
+    },
+    {
+     "label": "play",
+     "tick": 11220,
+     "phase": "play",
+     "active": [
+      11,
+      11
+     ],
+     "sentOff": [
+      0,
+      0
+     ],
+     "viewFigures": 22,
+     "referee": 1,
+     "defZoom": {
+      "frame": [
+       480,
+       270
+      ],
+      "m": [
+       45.2,
+       34.1
+      ],
+      "onScreen": [
+       3,
+       4
+      ],
+      "ref": 1
+     },
+     "farZoom": {
+      "frame": [
+       960,
+       540
+      ],
+      "m": [
+       90.5,
+       68.2
+      ],
+      "onScreen": [
+       11,
+       6
+      ],
+      "ref": 1
+     }
+    }
+   ]
+  },
+  {
+   "preset": "medium",
+   "pitch_m": [
+    79.4,
+    128.4
+   ],
+   "errors": [],
+   "minActive": [
+    11,
+    11
+   ],
+   "sentOffEnd": [
+    0,
+    0
+   ],
+   "viewFiguresMin": 22,
+   "viewFiguresEqActive": true,
+   "defZoomOnScreenMean": 9.1,
+   "farZoomOnScreenMean": 16.6,
+   "defView_m": [
+    45.2,
+    34.1
+   ],
+   "farView_m": [
+    90.5,
+    68.2
+   ],
+   "farKickoffShot": {
+    "file": "docs/tracking/rounds/U4/front/count_medium_farzoom_kickoff_x2.png",
+    "playersOnScreen": 12,
+    "frame": [
+     960,
+     540
+    ]
+   },
+   "overview": {
+    "file": "docs/tracking/rounds/U4/front/count_medium_overview_t400.png",
+    "tick": 400,
+    "players": 22,
+    "referee": 1
+   },
+   "rows": [
+    {
+     "label": "kickoff",
+     "tick": 0,
+     "phase": "kickoff",
+     "active": [
+      11,
+      11
+     ],
+     "sentOff": [
+      0,
+      0
+     ],
+     "viewFigures": 22,
+     "referee": 1,
+     "defZoom": {
+      "frame": [
+       480,
+       270
+      ],
+      "m": [
+       45.2,
+       34.1
+      ],
+      "onScreen": [
+       3,
+       0
+      ],
+      "ref": 0
+     },
+     "farZoom": {
+      "frame": [
+       960,
+       540
+      ],
+      "m": [
+       90.5,
+       68.2
+      ],
+      "onScreen": [
+       11,
+       0
+      ],
+      "ref": 0
+     }
+    },
+    {
+     "label": "play",
+     "tick": 900,
+     "phase": "corner",
+     "active": [
+      11,
+      11
+     ],
+     "sentOff": [
+      0,
+      0
+     ],
+     "viewFigures": 22,
+     "referee": 1,
+     "defZoom": {
+      "frame": [
+       480,
+       270
+      ],
+      "m": [
+       45.2,
+       34.1
+      ],
+      "onScreen": [
+       7,
+       5
+      ],
+      "ref": 0
+     },
+     "farZoom": {
+      "frame": [
+       960,
+       540
+      ],
+      "m": [
+       90.5,
+       68.2
+      ],
+      "onScreen": [
+       11,
+       8
+      ],
+      "ref": 1
+     }
+    },
+    {
+     "label": "play",
+     "tick": 1800,
+     "phase": "play",
+     "active": [
+      11,
+      11
+     ],
+     "sentOff": [
+      0,
+      0
+     ],
+     "viewFigures": 22,
+     "referee": 1,
+     "defZoom": {
+      "frame": [
+       480,
+       270
+      ],
+      "m": [
+       45.2,
+       34.1
+      ],
+      "onScreen": [
+       7,
+       4
+      ],
+      "ref": 1
+     },
+     "farZoom": {
+      "frame": [
+       960,
+       540
+      ],
+      "m": [
+       90.5,
+       68.2
+      ],
+      "onScreen": [
+       11,
+       10
+      ],
+      "ref": 1
+     }
+    },
+    {
+     "label": "play",
+     "tick": 2700,
+     "phase": "play",
+     "active": [
+      11,
+      11
+     ],
+     "sentOff": [
+      0,
+      0
+     ],
+     "viewFigures": 22,
+     "referee": 1,
+     "defZoom": {
+      "frame": [
+       480,
+       270
+      ],
+      "m": [
+       45.2,
+       34.1
+      ],
+      "onScreen": [
+       5,
+       3
+      ],
+      "ref": 0
+     },
+     "farZoom": {
+      "frame": [
+       960,
+       540
+      ],
+      "m": [
+       90.5,
+       68.2
+      ],
+      "onScreen": [
+       11,
+       6
+      ],
+      "ref": 1
+     }
+    },
+    {
+     "label": "play",
+     "tick": 3600,
+     "phase": "play",
+     "active": [
+      11,
+      11
+     ],
+     "sentOff": [
+      0,
+      0
+     ],
+     "viewFigures": 22,
+     "referee": 1,
+     "defZoom": {
+      "frame": [
+       480,
+       270
+      ],
+      "m": [
+       45.2,
+       34.1
+      ],
+      "onScreen": [
+       8,
+       5
+      ],
+      "ref": 1
+     },
+     "farZoom": {
+      "frame": [
+       960,
+       540
+      ],
+      "m": [
+       90.5,
+       68.2
+      ],
+      "onScreen": [
+       11,
+       10
+      ],
+      "ref": 1
+     }
+    },
+    {
+     "label": "play",
+     "tick": 4500,
+     "phase": "play",
+     "active": [
+      11,
+      11
+     ],
+     "sentOff": [
+      0,
+      0
+     ],
+     "viewFigures": 22,
+     "referee": 1,
+     "defZoom": {
+      "frame": [
+       480,
+       270
+      ],
+      "m": [
+       45.2,
+       34.1
+      ],
+      "onScreen": [
+       5,
+       3
+      ],
+      "ref": 1
+     },
+     "farZoom": {
+      "frame": [
+       960,
+       540
+      ],
+      "m": [
+       90.5,
+       68.2
+      ],
+      "onScreen": [
+       11,
+       6
+      ],
+      "ref": 1
+     }
+    },
+    {
+     "label": "play",
+     "tick": 5400,
+     "phase": "play",
+     "active": [
+      11,
+      11
+     ],
+     "sentOff": [
+      0,
+      0
+     ],
+     "viewFigures": 22,
+     "referee": 1,
+     "defZoom": {
+      "frame": [
+       480,
+       270
+      ],
+      "m": [
+       45.2,
+       34.1
+      ],
+      "onScreen": [
+       4,
+       5
+      ],
+      "ref": 1
+     },
+     "farZoom": {
+      "frame": [
+       960,
+       540
+      ],
+      "m": [
+       90.5,
+       68.2
+      ],
+      "onScreen": [
+       6,
+       6
+      ],
+      "ref": 1
+     }
+    },
+    {
+     "label": "play",
+     "tick": 6300,
+     "phase": "foul",
+     "active": [
+      11,
+      11
+     ],
+     "sentOff": [
+      0,
+      0
+     ],
+     "viewFigures": 22,
+     "referee": 1,
+     "defZoom": {
+      "frame": [
+       480,
+       270
+      ],
+      "m": [
+       45.2,
+       34.1
+      ],
+      "onScreen": [
+       5,
+       4
+      ],
+      "ref": 1
+     },
+     "farZoom": {
+      "frame": [
+       960,
+       540
+      ],
+      "m": [
+       90.5,
+       68.2
+      ],
+      "onScreen": [
+       11,
+       6
+      ],
+      "ref": 1
+     }
+    },
+    {
+     "label": "play",
+     "tick": 7200,
+     "phase": "play",
+     "active": [
+      11,
+      11
+     ],
+     "sentOff": [
+      0,
+      0
+     ],
+     "viewFigures": 22,
+     "referee": 1,
+     "defZoom": {
+      "frame": [
+       480,
+       270
+      ],
+      "m": [
+       45.2,
+       34.1
+      ],
+      "onScreen": [
+       2,
+       1
+      ],
+      "ref": 1
+     },
+     "farZoom": {
+      "frame": [
+       960,
+       540
+      ],
+      "m": [
+       90.5,
+       68.2
+      ],
+      "onScreen": [
+       7,
+       10
+      ],
+      "ref": 1
+     }
+    },
+    {
+     "label": "play",
+     "tick": 8100,
+     "phase": "play",
+     "active": [
+      11,
+      11
+     ],
+     "sentOff": [
+      0,
+      0
+     ],
+     "viewFigures": 22,
+     "referee": 1,
+     "defZoom": {
+      "frame": [
+       480,
+       270
+      ],
+      "m": [
+       45.2,
+       34.1
+      ],
+      "onScreen": [
+       7,
+       5
+      ],
+      "ref": 0
+     },
+     "farZoom": {
+      "frame": [
+       960,
+       540
+      ],
+      "m": [
+       90.5,
+       68.2
+      ],
+      "onScreen": [
+       11,
+       6
+      ],
+      "ref": 1
+     }
+    },
+    {
+     "label": "play",
+     "tick": 8568,
+     "phase": "play",
+     "active": [
+      11,
+      11
+     ],
+     "sentOff": [
+      0,
+      0
+     ],
+     "viewFigures": 22,
+     "referee": 1,
+     "defZoom": {
+      "frame": [
+       480,
+       270
+      ],
+      "m": [
+       45.2,
+       34.1
+      ],
+      "onScreen": [
+       2,
+       2
+      ],
+      "ref": 1
+     },
+     "farZoom": {
+      "frame": [
+       960,
+       540
+      ],
+      "m": [
+       90.5,
+       68.2
+      ],
+      "onScreen": [
+       8,
+       6
+      ],
+      "ref": 1
+     }
+    },
+    {
+     "label": "play",
+     "tick": 9468,
+     "phase": "play",
+     "active": [
+      11,
+      11
+     ],
+     "sentOff": [
+      0,
+      0
+     ],
+     "viewFigures": 22,
+     "referee": 1,
+     "defZoom": {
+      "frame": [
+       480,
+       270
+      ],
+      "m": [
+       45.2,
+       34.1
+      ],
+      "onScreen": [
+       2,
+       9
+      ],
+      "ref": 1
+     },
+     "farZoom": {
+      "frame": [
+       960,
+       540
+      ],
+      "m": [
+       90.5,
+       68.2
+      ],
+      "onScreen": [
+       8,
+       11
+      ],
+      "ref": 1
+     }
+    },
+    {
+     "label": "play",
+     "tick": 10043,
+     "phase": "halftime",
+     "active": [
+      11,
+      11
+     ],
+     "sentOff": [
+      0,
+      0
+     ],
+     "viewFigures": 22,
+     "referee": 1,
+     "defZoom": {
+      "frame": [
+       480,
+       270
+      ],
+      "m": [
+       45.2,
+       34.1
+      ],
+      "onScreen": [
+       3,
+       7
+      ],
+      "ref": 1
+     },
+     "farZoom": {
+      "frame": [
+       480,
+       270
+      ],
+      "m": [
+       45.2,
+       34.1
+      ],
+      "onScreen": [
+       3,
+       7
+      ],
+      "ref": 1
+     }
+    },
+    {
+     "label": "play",
+     "tick": 10943,
+     "phase": "play",
+     "active": [
+      11,
+      11
+     ],
+     "sentOff": [
+      0,
+      0
+     ],
+     "viewFigures": 22,
+     "referee": 1,
+     "defZoom": {
+      "frame": [
+       480,
+       270
+      ],
+      "m": [
+       45.2,
+       34.1
+      ],
+      "onScreen": [
+       8,
+       6
+      ],
+      "ref": 0
+     },
+     "farZoom": {
+      "frame": [
+       960,
+       540
+      ],
+      "m": [
+       90.5,
+       68.2
+      ],
+      "onScreen": [
+       11,
+       10
+      ],
+      "ref": 1
+     }
+    }
+   ]
+  },
+  {
+   "preset": "large",
+   "pitch_m": [
+    90.7,
+    146.6
+   ],
+   "errors": [],
+   "minActive": [
+    10,
+    11
+   ],
+   "sentOffEnd": [
+    1,
+    0
+   ],
+   "viewFiguresMin": 21,
+   "viewFiguresEqActive": true,
+   "defZoomOnScreenMean": 7.9,
+   "farZoomOnScreenMean": 14.9,
+   "defView_m": [
+    45.2,
+    34.1
+   ],
+   "farView_m": [
+    90.5,
+    68.2
+   ],
+   "farKickoffShot": {
+    "file": "docs/tracking/rounds/U4/front/count_large_farzoom_kickoff_x2.png",
+    "playersOnScreen": 12,
+    "frame": [
+     960,
+     540
+    ]
+   },
+   "overview": {
+    "file": "docs/tracking/rounds/U4/front/count_large_overview_t400.png",
+    "tick": 400,
+    "players": 22,
+    "referee": 1
+   },
+   "rows": [
+    {
+     "label": "kickoff",
+     "tick": 0,
+     "phase": "kickoff",
+     "active": [
+      11,
+      11
+     ],
+     "sentOff": [
+      0,
+      0
+     ],
+     "viewFigures": 22,
+     "referee": 1,
+     "defZoom": {
+      "frame": [
+       480,
+       270
+      ],
+      "m": [
+       45.2,
+       34.1
+      ],
+      "onScreen": [
+       3,
+       0
+      ],
+      "ref": 0
+     },
+     "farZoom": {
+      "frame": [
+       960,
+       540
+      ],
+      "m": [
+       90.5,
+       68.2
+      ],
+      "onScreen": [
+       10,
+       0
+      ],
+      "ref": 0
+     }
+    },
+    {
+     "label": "play",
+     "tick": 900,
+     "phase": "play",
+     "active": [
+      11,
+      11
+     ],
+     "sentOff": [
+      0,
+      0
+     ],
+     "viewFigures": 22,
+     "referee": 1,
+     "defZoom": {
+      "frame": [
+       480,
+       270
+      ],
+      "m": [
+       45.2,
+       34.1
+      ],
+      "onScreen": [
+       4,
+       3
+      ],
+      "ref": 1
+     },
+     "farZoom": {
+      "frame": [
+       960,
+       540
+      ],
+      "m": [
+       90.5,
+       68.2
+      ],
+      "onScreen": [
+       6,
+       9
+      ],
+      "ref": 1
+     }
+    },
+    {
+     "label": "play",
+     "tick": 1800,
+     "phase": "play",
+     "active": [
+      11,
+      11
+     ],
+     "sentOff": [
+      0,
+      0
+     ],
+     "viewFigures": 22,
+     "referee": 1,
+     "defZoom": {
+      "frame": [
+       480,
+       270
+      ],
+      "m": [
+       45.2,
+       34.1
+      ],
+      "onScreen": [
+       5,
+       4
+      ],
+      "ref": 1
+     },
+     "farZoom": {
+      "frame": [
+       960,
+       540
+      ],
+      "m": [
+       90.5,
+       68.2
+      ],
+      "onScreen": [
+       6,
+       10
+      ],
+      "ref": 1
+     }
+    },
+    {
+     "label": "play",
+     "tick": 2700,
+     "phase": "play",
+     "active": [
+      11,
+      11
+     ],
+     "sentOff": [
+      0,
+      0
+     ],
+     "viewFigures": 22,
+     "referee": 1,
+     "defZoom": {
+      "frame": [
+       480,
+       270
+      ],
+      "m": [
+       45.2,
+       34.1
+      ],
+      "onScreen": [
+       5,
+       5
+      ],
+      "ref": 1
+     },
+     "farZoom": {
+      "frame": [
+       960,
+       540
+      ],
+      "m": [
+       90.5,
+       68.2
+      ],
+      "onScreen": [
+       6,
+       11
+      ],
+      "ref": 1
+     }
+    },
+    {
+     "label": "play",
+     "tick": 3600,
+     "phase": "play",
+     "active": [
+      11,
+      11
+     ],
+     "sentOff": [
+      0,
+      0
+     ],
+     "viewFigures": 22,
+     "referee": 1,
+     "defZoom": {
+      "frame": [
+       480,
+       270
+      ],
+      "m": [
+       45.2,
+       34.1
+      ],
+      "onScreen": [
+       3,
+       5
+      ],
+      "ref": 1
+     },
+     "farZoom": {
+      "frame": [
+       960,
+       540
+      ],
+      "m": [
+       90.5,
+       68.2
+      ],
+      "onScreen": [
+       8,
+       8
+      ],
+      "ref": 1
+     }
+    },
+    {
+     "label": "play",
+     "tick": 4500,
+     "phase": "foul",
+     "active": [
+      11,
+      11
+     ],
+     "sentOff": [
+      0,
+      0
+     ],
+     "viewFigures": 22,
+     "referee": 1,
+     "defZoom": {
+      "frame": [
+       480,
+       270
+      ],
+      "m": [
+       45.2,
+       34.1
+      ],
+      "onScreen": [
+       5,
+       3
+      ],
+      "ref": 1
+     },
+     "farZoom": {
+      "frame": [
+       960,
+       540
+      ],
+      "m": [
+       90.5,
+       68.2
+      ],
+      "onScreen": [
+       10,
+       8
+      ],
+      "ref": 1
+     }
+    },
+    {
+     "label": "play",
+     "tick": 5400,
+     "phase": "play",
+     "active": [
+      11,
+      11
+     ],
+     "sentOff": [
+      0,
+      0
+     ],
+     "viewFigures": 22,
+     "referee": 1,
+     "defZoom": {
+      "frame": [
+       480,
+       270
+      ],
+      "m": [
+       45.2,
+       34.1
+      ],
+      "onScreen": [
+       4,
+       2
+      ],
+      "ref": 1
+     },
+     "farZoom": {
+      "frame": [
+       960,
+       540
+      ],
+      "m": [
+       90.5,
+       68.2
+      ],
+      "onScreen": [
+       10,
+       8
+      ],
+      "ref": 1
+     }
+    },
+    {
+     "label": "play",
+     "tick": 6300,
+     "phase": "play",
+     "active": [
+      11,
+      11
+     ],
+     "sentOff": [
+      0,
+      0
+     ],
+     "viewFigures": 22,
+     "referee": 1,
+     "defZoom": {
+      "frame": [
+       480,
+       270
+      ],
+      "m": [
+       45.2,
+       34.1
+      ],
+      "onScreen": [
+       3,
+       7
+      ],
+      "ref": 1
+     },
+     "farZoom": {
+      "frame": [
+       960,
+       540
+      ],
+      "m": [
+       90.5,
+       68.2
+      ],
+      "onScreen": [
+       6,
+       9
+      ],
+      "ref": 1
+     }
+    },
+    {
+     "label": "play",
+     "tick": 7200,
+     "phase": "foul",
+     "active": [
+      11,
+      11
+     ],
+     "sentOff": [
+      0,
+      0
+     ],
+     "viewFigures": 22,
+     "referee": 1,
+     "defZoom": {
+      "frame": [
+       480,
+       270
+      ],
+      "m": [
+       45.2,
+       34.1
+      ],
+      "onScreen": [
+       4,
+       4
+      ],
+      "ref": 1
+     },
+     "farZoom": {
+      "frame": [
+       960,
+       540
+      ],
+      "m": [
+       90.5,
+       68.2
+      ],
+      "onScreen": [
+       10,
+       6
+      ],
+      "ref": 1
+     }
+    },
+    {
+     "label": "play",
+     "tick": 8100,
+     "phase": "play",
+     "active": [
+      10,
+      11
+     ],
+     "sentOff": [
+      1,
+      0
+     ],
+     "viewFigures": 21,
+     "referee": 1,
+     "defZoom": {
+      "frame": [
+       480,
+       270
+      ],
+      "m": [
+       45.2,
+       34.1
+      ],
+      "onScreen": [
+       6,
+       5
+      ],
+      "ref": 0
+     },
+     "farZoom": {
+      "frame": [
+       960,
+       540
+      ],
+      "m": [
+       90.5,
+       68.2
+      ],
+      "onScreen": [
+       10,
+       6
+      ],
+      "ref": 1
+     }
+    },
+    {
+     "label": "play",
+     "tick": 9000,
+     "phase": "play",
+     "active": [
+      10,
+      11
+     ],
+     "sentOff": [
+      1,
+      0
+     ],
+     "viewFigures": 21,
+     "referee": 1,
+     "defZoom": {
+      "frame": [
+       480,
+       270
+      ],
+      "m": [
+       45.2,
+       34.1
+      ],
+      "onScreen": [
+       6,
+       3
+      ],
+      "ref": 0
+     },
+     "farZoom": {
+      "frame": [
+       960,
+       540
+      ],
+      "m": [
+       90.5,
+       68.2
+      ],
+      "onScreen": [
+       10,
+       6
+      ],
+      "ref": 1
+     }
+    },
+    {
+     "label": "play",
+     "tick": 9735,
+     "phase": "goal",
+     "active": [
+      10,
+      11
+     ],
+     "sentOff": [
+      1,
+      0
+     ],
+     "viewFigures": 21,
+     "referee": 1,
+     "defZoom": {
+      "frame": [
+       480,
+       270
+      ],
+      "m": [
+       45.2,
+       34.1
+      ],
+      "onScreen": [
+       6,
+       2
+      ],
+      "ref": 1
+     },
+     "farZoom": {
+      "frame": [
+       960,
+       540
+      ],
+      "m": [
+       90.5,
+       68.2
+      ],
+      "onScreen": [
+       10,
+       6
+      ],
+      "ref": 1
+     }
+    },
+    {
+     "label": "play",
+     "tick": 10368,
+     "phase": "play",
+     "active": [
+      10,
+      11
+     ],
+     "sentOff": [
+      1,
+      0
+     ],
+     "viewFigures": 21,
+     "referee": 1,
+     "defZoom": {
+      "frame": [
+       480,
+       270
+      ],
+      "m": [
+       45.2,
+       34.1
+      ],
+      "onScreen": [
+       3,
+       5
+      ],
+      "ref": 1
+     },
+     "farZoom": {
+      "frame": [
+       960,
+       540
+      ],
+      "m": [
+       90.5,
+       68.2
+      ],
+      "onScreen": [
+       9,
+       6
+      ],
+      "ref": 1
+     }
+    },
+    {
+     "label": "play",
+     "tick": 10905,
+     "phase": "halftime",
+     "active": [
+      10,
+      11
+     ],
+     "sentOff": [
+      1,
+      0
+     ],
+     "viewFigures": 21,
+     "referee": 1,
+     "defZoom": {
+      "frame": [
+       480,
+       270
+      ],
+      "m": [
+       45.2,
+       34.1
+      ],
+      "onScreen": [
+       3,
+       2
+      ],
+      "ref": 1
+     },
+     "farZoom": {
+      "frame": [
+       480,
+       270
+      ],
+      "m": [
+       45.2,
+       34.1
+      ],
+      "onScreen": [
+       3,
+       2
+      ],
+      "ref": 1
+     }
+    }
+   ]
+  },
+  {
+   "preset": "huge",
+   "pitch_m": [
+    102,
+    165
+   ],
+   "errors": [],
+   "minActive": [
+    11,
+    11
+   ],
+   "sentOffEnd": [
+    0,
+    0
+   ],
+   "viewFiguresMin": 22,
+   "viewFiguresEqActive": true,
+   "defZoomOnScreenMean": 6.9,
+   "farZoomOnScreenMean": 14.5,
+   "defView_m": [
+    45.2,
+    34.1
+   ],
+   "farView_m": [
+    90.5,
+    68.2
+   ],
+   "farKickoffShot": {
+    "file": "docs/tracking/rounds/U4/front/count_huge_farzoom_kickoff_x2.png",
+    "playersOnScreen": 12,
+    "frame": [
+     960,
+     540
+    ]
+   },
+   "overview": {
+    "file": "docs/tracking/rounds/U4/front/count_huge_overview_t400.png",
+    "tick": 400,
+    "players": 22,
+    "referee": 1
+   },
+   "rows": [
+    {
+     "label": "kickoff",
+     "tick": 0,
+     "phase": "kickoff",
+     "active": [
+      11,
+      11
+     ],
+     "sentOff": [
+      0,
+      0
+     ],
+     "viewFigures": 22,
+     "referee": 1,
+     "defZoom": {
+      "frame": [
+       480,
+       270
+      ],
+      "m": [
+       45.2,
+       34.1
+      ],
+      "onScreen": [
+       3,
+       0
+      ],
+      "ref": 0
+     },
+     "farZoom": {
+      "frame": [
+       960,
+       540
+      ],
+      "m": [
+       90.5,
+       68.2
+      ],
+      "onScreen": [
+       9,
+       0
+      ],
+      "ref": 0
+     }
+    },
+    {
+     "label": "play",
+     "tick": 900,
+     "phase": "play",
+     "active": [
+      11,
+      11
+     ],
+     "sentOff": [
+      0,
+      0
+     ],
+     "viewFigures": 22,
+     "referee": 1,
+     "defZoom": {
+      "frame": [
+       480,
+       270
+      ],
+      "m": [
+       45.2,
+       34.1
+      ],
+      "onScreen": [
+       3,
+       3
+      ],
+      "ref": 1
+     },
+     "farZoom": {
+      "frame": [
+       960,
+       540
+      ],
+      "m": [
+       90.5,
+       68.2
+      ],
+      "onScreen": [
+       9,
+       6
+      ],
+      "ref": 1
+     }
+    },
+    {
+     "label": "play",
+     "tick": 1800,
+     "phase": "goal",
+     "active": [
+      11,
+      11
+     ],
+     "sentOff": [
+      0,
+      0
+     ],
+     "viewFigures": 22,
+     "referee": 1,
+     "defZoom": {
+      "frame": [
+       480,
+       270
+      ],
+      "m": [
+       45.2,
+       34.1
+      ],
+      "onScreen": [
+       4,
+       2
+      ],
+      "ref": 0
+     },
+     "farZoom": {
+      "frame": [
+       960,
+       540
+      ],
+      "m": [
+       90.5,
+       68.2
+      ],
+      "onScreen": [
+       11,
+       6
+      ],
+      "ref": 1
+     }
+    },
+    {
+     "label": "play",
+     "tick": 2268,
+     "phase": "play",
+     "active": [
+      11,
+      11
+     ],
+     "sentOff": [
+      0,
+      0
+     ],
+     "viewFigures": 22,
+     "referee": 1,
+     "defZoom": {
+      "frame": [
+       480,
+       270
+      ],
+      "m": [
+       45.2,
+       34.1
+      ],
+      "onScreen": [
+       4,
+       3
+      ],
+      "ref": 1
+     },
+     "farZoom": {
+      "frame": [
+       960,
+       540
+      ],
+      "m": [
+       90.5,
+       68.2
+      ],
+      "onScreen": [
+       6,
+       10
+      ],
+      "ref": 1
+     }
+    },
+    {
+     "label": "play",
+     "tick": 3168,
+     "phase": "play",
+     "active": [
+      11,
+      11
+     ],
+     "sentOff": [
+      0,
+      0
+     ],
+     "viewFigures": 22,
+     "referee": 1,
+     "defZoom": {
+      "frame": [
+       480,
+       270
+      ],
+      "m": [
+       45.2,
+       34.1
+      ],
+      "onScreen": [
+       4,
+       2
+      ],
+      "ref": 1
+     },
+     "farZoom": {
+      "frame": [
+       960,
+       540
+      ],
+      "m": [
+       90.5,
+       68.2
+      ],
+      "onScreen": [
+       6,
+       9
+      ],
+      "ref": 1
+     }
+    },
+    {
+     "label": "play",
+     "tick": 4068,
+     "phase": "play",
+     "active": [
+      11,
+      11
+     ],
+     "sentOff": [
+      0,
+      0
+     ],
+     "viewFigures": 22,
+     "referee": 1,
+     "defZoom": {
+      "frame": [
+       480,
+       270
+      ],
+      "m": [
+       45.2,
+       34.1
+      ],
+      "onScreen": [
+       3,
+       3
+      ],
+      "ref": 0
+     },
+     "farZoom": {
+      "frame": [
+       960,
+       540
+      ],
+      "m": [
+       90.5,
+       68.2
+      ],
+      "onScreen": [
+       10,
+       6
+      ],
+      "ref": 1
+     }
+    },
+    {
+     "label": "play",
+     "tick": 4968,
+     "phase": "freekick",
+     "active": [
+      11,
+      11
+     ],
+     "sentOff": [
+      0,
+      0
+     ],
+     "viewFigures": 22,
+     "referee": 1,
+     "defZoom": {
+      "frame": [
+       480,
+       270
+      ],
+      "m": [
+       45.2,
+       34.1
+      ],
+      "onScreen": [
+       4,
+       3
+      ],
+      "ref": 1
+     },
+     "farZoom": {
+      "frame": [
+       960,
+       540
+      ],
+      "m": [
+       90.5,
+       68.2
+      ],
+      "onScreen": [
+       6,
+       6
+      ],
+      "ref": 1
+     }
+    },
+    {
+     "label": "play",
+     "tick": 5868,
+     "phase": "play",
+     "active": [
+      11,
+      11
+     ],
+     "sentOff": [
+      0,
+      0
+     ],
+     "viewFigures": 22,
+     "referee": 1,
+     "defZoom": {
+      "frame": [
+       480,
+       270
+      ],
+      "m": [
+       45.2,
+       34.1
+      ],
+      "onScreen": [
+       4,
+       5
+      ],
+      "ref": 1
+     },
+     "farZoom": {
+      "frame": [
+       960,
+       540
+      ],
+      "m": [
+       90.5,
+       68.2
+      ],
+      "onScreen": [
+       8,
+       7
+      ],
+      "ref": 1
+     }
+    },
+    {
+     "label": "play",
+     "tick": 6768,
+     "phase": "play",
+     "active": [
+      11,
+      11
+     ],
+     "sentOff": [
+      0,
+      0
+     ],
+     "viewFigures": 22,
+     "referee": 1,
+     "defZoom": {
+      "frame": [
+       480,
+       270
+      ],
+      "m": [
+       45.2,
+       34.1
+      ],
+      "onScreen": [
+       3,
+       3
+      ],
+      "ref": 0
+     },
+     "farZoom": {
+      "frame": [
+       960,
+       540
+      ],
+      "m": [
+       90.5,
+       68.2
+      ],
+      "onScreen": [
+       9,
+       6
+      ],
+      "ref": 1
+     }
+    },
+    {
+     "label": "play",
+     "tick": 7668,
+     "phase": "reset",
+     "active": [
+      11,
+      11
+     ],
+     "sentOff": [
+      0,
+      0
+     ],
+     "viewFigures": 22,
+     "referee": 1,
+     "defZoom": {
+      "frame": [
+       480,
+       270
+      ],
+      "m": [
+       45.2,
+       34.1
+      ],
+      "onScreen": [
+       4,
+       3
+      ],
+      "ref": 1
+     },
+     "farZoom": {
+      "frame": [
+       960,
+       540
+      ],
+      "m": [
+       90.5,
+       68.2
+      ],
+      "onScreen": [
+       7,
+       6
+      ],
+      "ref": 1
+     }
+    },
+    {
+     "label": "play",
+     "tick": 8568,
+     "phase": "play",
+     "active": [
+      11,
+      11
+     ],
+     "sentOff": [
+      0,
+      0
+     ],
+     "viewFigures": 22,
+     "referee": 1,
+     "defZoom": {
+      "frame": [
+       480,
+       270
+      ],
+      "m": [
+       45.2,
+       34.1
+      ],
+      "onScreen": [
+       7,
+       3
+      ],
+      "ref": 1
+     },
+     "farZoom": {
+      "frame": [
+       960,
+       540
+      ],
+      "m": [
+       90.5,
+       68.2
+      ],
+      "onScreen": [
+       11,
+       6
+      ],
+      "ref": 1
+     }
+    },
+    {
+     "label": "play",
+     "tick": 9468,
+     "phase": "play",
+     "active": [
+      11,
+      11
+     ],
+     "sentOff": [
+      0,
+      0
+     ],
+     "viewFigures": 22,
+     "referee": 1,
+     "defZoom": {
+      "frame": [
+       480,
+       270
+      ],
+      "m": [
+       45.2,
+       34.1
+      ],
+      "onScreen": [
+       5,
+       2
+      ],
+      "ref": 0
+     },
+     "farZoom": {
+      "frame": [
+       960,
+       540
+      ],
+      "m": [
+       90.5,
+       68.2
+      ],
+      "onScreen": [
+       11,
+       6
+      ],
+      "ref": 1
+     }
+    },
+    {
+     "label": "play",
+     "tick": 10315,
+     "phase": "halftime",
+     "active": [
+      11,
+      11
+     ],
+     "sentOff": [
+      0,
+      0
+     ],
+     "viewFigures": 22,
+     "referee": 1,
+     "defZoom": {
+      "frame": [
+       480,
+       270
+      ],
+      "m": [
+       45.2,
+       34.1
+      ],
+      "onScreen": [
+       6,
+       4
+      ],
+      "ref": 1
+     },
+     "farZoom": {
+      "frame": [
+       480,
+       270
+      ],
+      "m": [
+       45.2,
+       34.1
+      ],
+      "onScreen": [
+       6,
+       4
+      ],
+      "ref": 1
+     }
+    },
+    {
+     "label": "play",
+     "tick": 11215,
+     "phase": "play",
+     "active": [
+      11,
+      11
+     ],
+     "sentOff": [
+      0,
+      0
+     ],
+     "viewFigures": 22,
+     "referee": 1,
+     "defZoom": {
+      "frame": [
+       480,
+       270
+      ],
+      "m": [
+       45.2,
+       34.1
+      ],
+      "onScreen": [
+       4,
+       2
+      ],
+      "ref": 0
+     },
+     "farZoom": {
+      "frame": [
+       960,
+       540
+      ],
+      "m": [
+       90.5,
+       68.2
+      ],
+      "onScreen": [
+       10,
+       6
+      ],
+      "ref": 1
+     }
+    }
+   ]
+  }
+ ]
+}

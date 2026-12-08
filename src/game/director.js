@@ -30,6 +30,15 @@
 // Camera cues: every restart phase in panPhases starts a scripted ease-in-out
 // pan (scriptedPan_s) onto the ball; the first kick-off starts with an intro
 // pan from the kick-off team's own goal.
+// U4 (owner items 1–2, D-U4-front-3; sim contract D-U4-game-0): in the 'foul'
+// phase, while the referee runs to the offender (act 'run', target ≥ 0) and shows
+// the card, the camera frames the referee AND the offender (camera.pair); in the
+// 'sendoff' phase it follows the sent-off player (camera.focus(i, true)) until he
+// is off the pitch, then pans back to the ball. Restart pans that fall inside
+// that sequence are deferred to its end.
+// Outside the card, the 'foul' phase holds the view on the foul spot (state.restart x, y)
+// while the dead ball rolls away.
+//   dir.card   { stage: ''|'spot'|'show'|'off', player, t (ticks in the stage) }
 // Sounds (engine/audio): kick thud by power, header, bounce by speed, post /
 // bar clang (+ crowd "ooh"), net swish, deflection, tackle scuffle, keeper
 // catch, whistles by reason, crowd bed level from the attack (ball near the
@@ -57,7 +66,8 @@ export function createDirector({ T, cam, replay = null, audio = null, online = f
     phase: 'live', t: 0, vTick: -1, vFrac: 0,
     goalTick: -1, scorer: -1,
     win: { start: 0, end: 0, slowFrom: 0, pos: 0 },
-    stats: { replays: 0, skipped: 0, pans: 0, sounds: {} },
+    stats: { replays: 0, skipped: 0, pans: 0, sounds: {}, cardCams: 0, sendOffCams: 0 },
+    card: { stage: '', player: -1, t: 0 },
     get holdSim() { return dir.phase === 'rewind' || dir.phase === 'replay' || dir.phase === 'return'; },
     get showReplay() { return dir.phase === 'rewind' || dir.phase === 'replay'; },
   };
@@ -154,6 +164,25 @@ export function createDirector({ T, cam, replay = null, audio = null, online = f
     }
   };
 
+  // ---- U4: card / send-off camera (state-driven: works the same for host, guest and replays) ----
+  // 'foul' phase + the referee running to / showing a card to players[referee.target] → frame both
+  // (camera.pair); 'sendoff' phase → follow referee.target (the sent-off player) off the pitch.
+  // Leaving either → back to the ball with a scripted pan. Whistle / point without a card keep
+  // the foul spot in view (tackler, victim): camera.spot on state.restart.
+  function cardCam(state) {
+    const C = dir.card, rf = state.referee, ph = state.phase;
+    let want = '', who = -1;
+    if (rf && rf.target >= 0 && ph === 'sendoff') { want = 'off'; who = rf.target; }
+    else if (rf && rf.target >= 0 && ph === 'foul' && (rf.act === 'run' || rf.act === 'yellow' || rf.act === 'red')) { want = 'show'; who = rf.target; }
+    else if (ph === 'foul' && state.restart) want = 'spot';      // the dead ball rolls away: stay on the foul
+    if (want === C.stage && who === C.player) { if (want) C.t++; return; }
+    if (want === 'spot') cam.spot(state.restart.x, state.restart.y);
+    else if (want === 'show') { cam.pair(who); dir.stats.cardCams++; }
+    else if (want === 'off') { cam.focus(who, true); dir.stats.sendOffCams++; }
+    else if (C.stage) { cam.focus(-1); cam.panToBall(state, panS); dir.stats.pans++; }
+    C.stage = want; C.player = who; C.t = 0;
+  }
+
   /** Called after each live sim tick with that tick's events. */
   dir.live = (state, events) => {
     if (events && events.length) {
@@ -161,16 +190,19 @@ export function createDirector({ T, cam, replay = null, audio = null, online = f
       for (let i = 0; i < events.length; i++) {
         const e = events[i];
         if (e.kind === 'phase' && panPhases.indexOf(e.phase) >= 0 && dir.phase === 'live') {
-          cam.panToBall(state, panS); dir.stats.pans++;
+          if (!dir.card.stage) { cam.panToBall(state, panS); dir.stats.pans++; }   // else: cardCam pans when the card / send-off view ends
+
         } else if (e.kind === 'phase' && e.phase === 'kickoff' && dir.phase !== 'live') {
           cam.focus(-1); cam.panToBall(state, panS); dir.stats.pans++; dir.phase = 'live';
         } else if (e.kind === 'goal') {
+          dir.card.stage = '';
           dir.phase = 'banner'; dir.t = 0; dir.goalTick = state.tick; dir.scorer = e.scorer;
           if (T.camera.holdOnScorer !== false && e.scorer >= 0 && !e.own) cam.focus(e.scorer);
         }
       }
     }
     crowdLevel(state);
+    if (dir.phase === 'live') cardCam(state);
     if (dir.phase === 'banner') {
       dir.t = state.tick - dir.goalTick;              // the banner is drawn for ticks goal .. goal + T_BANNER − 1
       if (dir.t >= T_BANNER) {

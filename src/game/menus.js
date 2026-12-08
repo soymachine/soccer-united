@@ -52,20 +52,32 @@ export function zoomName(z) { return z === 0 ? 'NORMAL' : z < 0 ? `FAR ${-z}` : 
 /** Options that can still change during an online match (hud.md §3.4). Zoom is local to each player. */
 export const ONLINE_OPTIONS = new Set(['sound', 'touchLayout', 'zoom']);
 export const DEFAULT_OPTIONS = Object.freeze({
-  halfLength: 150, difficulty: 'normal', aftertouch: 'normal', pitchType: 'normal', offside: false, radar: false,
+  halfLength: 150, difficulty: 'normal', aftertouch: 'normal', pitchType: 'normal', offside: false, radar: true,
   quickRestarts: true, sound: 7, touchLayout: 'right', zoom: 0, pitchSize: DEFAULT_PITCH_PRESET,
 });
 
+/**
+ * Stored-options schema version. 2 (U4, D-U4-fix-front-1): RADAR defaults to ON (the owner read the
+ * 11v11 match as "fewer players": the view shows ~45x34 m, so most of the 22 are off screen; the
+ * radar shows all of them). Options saved before v2 always carried radar OFF (the old default,
+ * written by every save), so their radar value is dropped once and the new default applies; a
+ * choice saved from v2 on is kept.
+ */
+export const OPTIONS_VERSION = 2;
 export function loadOptions(storage = globalThis.localStorage) {
   const o = { ...DEFAULT_OPTIONS };
   try {
     const s = JSON.parse(storage?.getItem('su.options') || '{}');
-    for (const d of OPTION_DEFS) if (d.values && d.values.includes(s[d.key])) o[d.key] = s[d.key];
+    const old = !(s.ov >= 2);
+    for (const d of OPTION_DEFS) {
+      if (old && d.key === 'radar') continue;
+      if (d.values && d.values.includes(s[d.key])) o[d.key] = s[d.key];
+    }
   } catch { /* corrupt or unavailable storage: defaults */ }
   return o;
 }
 export function saveOptions(o, storage = globalThis.localStorage) {
-  try { storage?.setItem('su.options', JSON.stringify(o)); } catch { /* private mode */ }
+  try { storage?.setItem('su.options', JSON.stringify({ ...o, ov: OPTIONS_VERSION })); } catch { /* private mode */ }
 }
 export function optionText(d, v) {
   if (d.names) return d.names[d.values.indexOf(v)] ?? String(v);
@@ -560,21 +572,23 @@ export function createMenus({ teams, options, env }) {
     keys.forEach((r, i) => { drawText(L, r[0], 40, 46 + 11 * i, G); drawText(L, r[1], 136, 46 + 11 * i, W); drawText(L, r[2], 220, 46 + 11 * i, W); });
     // U3-fix-front (critic: rows under P1/P2 read as per-player): what the buttons do is the
     // same for both players, so it is written as full-width lines below the key table.
-    // U1 (D-U1-5/6) kicks; U3 (D-U3-game-1, owner item 3) switching: FIRE without the ball
-    // slides when the ball is within controls.slideTriggerDist_m (5 m), else switches to the
-    // mate nearest the ball if he is ai.switching.fireMargin_m (1.5 m) nearer; the only
-    // automatic switch is to a team-mate who gains the ball.
+    // U1 (D-U1-5/6) kicks; U4 (D-U4-game-*, owner item 3) without the ball: a TAP of FIRE
+    // (released within gameplay.controls.tapMax_ticks, 0.15 s) switches to the mate nearest
+    // the ball; HOLDING it past that slides at once along the stick (or facing); a ball in
+    // the air within reach is headed on the press. The only automatic switch is to a
+    // team-mate who gains the ball.
     const how = [
       ['WITH BALL', 'TAP FIRE: PASS TO NEAREST MATE'],
       ['', 'HOLD FIRE: HARD PASS, SHOT NEAR GOAL'],
       ['', 'THEN STICK BACK: LOB  SIDE: CURL'],
-      ['NO BALL', 'FIRE/SPACE: SLIDE IF BALL WITHIN 5 M'],
-      ['', 'ELSE SWITCH TO MATE 1.5 M+ NEARER'],
+      ['NO BALL', 'TAP FIRE: SWITCH TO MATE NEAREST BALL'],
+      ['', 'HOLD FIRE: SLIDE TACKLE ALONG STICK'],
+      ['', 'BALL IN THE AIR NEAR YOU: HEADER'],
       ['', 'B: SWITCH TO MATE NEAREST BALL'],
       ['AUTO', 'ONLY WHEN A MATE GETS THE BALL'],
       ['PAD', 'A=FIRE  B=B  START=PAUSE'],
       ['ZOOM', '+ / -  WHEEL  PINCH']];   // U2
-    how.forEach((r, i) => { const y = 106 + 10 * i; if (r[0]) drawText(L, r[0], 16, y, G); drawText(L, r[1], 76, y, W); });
+    how.forEach((r, i) => { const y = 104 + 10 * i; if (r[0]) drawText(L, r[0], 16, y, G); drawText(L, r[1], 76, y, W); });
     drawItems(L, items());
   }
 

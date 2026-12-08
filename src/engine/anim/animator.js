@@ -180,13 +180,15 @@ export function createAnimator({ lib, T, rig = null, blend = null, tuning = null
   /**
    * Play an action clip. opts: { contactIn_s (align the contact/align key to
    * this many seconds from now), rate (playback rate, default 1), holdEnd
-   * (stay on the last key until stop()), fade (bool, default true), at (start time s) }.
+   * (stay on the last key until stop()), fade (bool, default true), at (start time s),
+   * holdAt_s (U4: clip time where the action waits until release() — a fouled player stays
+   * on the ground until the sim's down time is nearly over, then plays the get-up) }.
    * Returns false if the clip is unknown.
    */
   function play(name, opts = {}) {
     const clip = lib.get(name);
     if (!clip) return false;
-    const a = { clip, t: opts.at ?? 0, rate: opts.rate ?? 1, tAlign: -1, warp: 1, holdEnd: !!opts.holdEnd, released: false };
+    const a = { clip, t: opts.at ?? 0, rate: opts.rate ?? 1, tAlign: -1, warp: 1, holdEnd: !!opts.holdEnd, released: false, holdAt: opts.holdAt_s ?? -1 };
     const ak = alignKeyOf(clip);
     if (ak >= 0 && opts.contactIn_s !== undefined) alignTo(a, ak / clip.fps, opts.contactIn_s);
     if (clip.mode === 'phase' && clip.cycleLength_m) a.t = 0;
@@ -215,6 +217,12 @@ export function createAnimator({ lib, T, rig = null, blend = null, tuning = null
     const ak = alignKeyOf(a.clip);
     if (ak >= 0 && contactIn_s !== undefined) alignTo(a, ak / a.clip.fps, contactIn_s);
   }
+
+  /** U4: make the running action wait at clip time t_s until release() (no-op without an action). */
+  function holdAt(t_s) { const a = S.action; if (a) { a.holdAt = t_s; a.released = false; } }
+
+  /** U4: change the running action's playback rate (the get-up keys fitted to the sim's getup time). */
+  function setRate(r) { const a = S.action; if (a && r > 0) a.rate = r; }
 
   /** Stop the action and crossfade back to locomotion. */
   function stop() { if (S.action) { const c = S.action.clip; S.action = null; startFade(c.fadeOut_s); } }
@@ -350,6 +358,7 @@ export function createAnimator({ lib, T, rig = null, blend = null, tuning = null
           a.t = adv <= need ? a.t + adv * a.warp : a.tAlign + (adv - need);
         } else a.t += adv;
         if (holding && a.t > wk / c.fps) a.t = wk / c.fps;          // windupHold
+        if (a.holdAt >= 0 && !a.released && a.t > a.holdAt) a.t = a.holdAt;   // U4: ground hold until release()
         if (a.t >= c.duration_s - 1e-9 && !c.loop && !a.holdEnd) {  // finished → back to locomotion
           S.action = null; startFade(c.fadeOut_s);
           sampleLoco();
@@ -578,7 +587,7 @@ export function createAnimator({ lib, T, rig = null, blend = null, tuning = null
 
   return {
     rig, pose, rot, root, base, state: S, tuning: C, loco,
-    play, release, stop, update, reset, alignKeyOf, heldBall,
+    play, release, holdAt, setRate, stop, update, reset, alignKeyOf, heldBall,
     /** Current action clip name or null. */
     get action() { return S.action ? S.action.clip.name : null; },
     /** Current action clip time (s) or −1. */

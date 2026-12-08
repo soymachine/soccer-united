@@ -11,8 +11,11 @@
 //   cam.panTo(xPx, yPx, dur_s)        // scripted ease-in-out pan to a world-px point (centred)
 //   cam.panToBall(state, dur_s)       //   … to the ball's follow target (restarts, kick-offs)
 //   cam.focus(i)                      // follow player i instead of the ball (goal: hold on scorer); -1 = ball
+//   cam.focus(i, true)                // U4: … even when he is sent off (the walk-off: the camera follows him off)
+//   cam.pair(i)                       // U4: frame the referee AND player i (card: approach + raise); -1 = ball
+//   cam.spot(xm, ym)                  // U4: hold on a pitch point (m) — the foul spot while play is stopped
 //   cam.place(xPx, yPx)               // jump so that world point is centred (intro pans start here)
-//   cam.mode                          // 'follow' | 'pan' | 'focus'
+//   cam.mode                          // 'follow' | 'pan' | 'focus' | 'pair' | 'spot'
 //   cam.lim                           // integer clamp box of camPx { x0, x1, y0, y1 }
 //   cam.setView(w, h)                 // U2: the visible frame changed (zoom / resize): keeps the view
 //                                     // centre, recomputes the clamp box; deadzone and look-ahead scale
@@ -80,7 +83,7 @@ export function createCamera(T, { w = 320, h = 256 } = {}) {
   const cam = {
     x: 0, y: 0, px: 0, py: 0, ix: 0, iy: 0, lim,
     get w() { return w; }, get h() { return h; },
-    mode: 'follow', focusId: -1,
+    mode: 'follow', focusId: -1, focusAny: false, sx: 0, sy: 0,
     // smoothed lead / bias (world px)
     lx: 0, ly: 0, bias: 0,
     // scripted pan
@@ -93,9 +96,20 @@ export function createCamera(T, { w = 320, h = 256 } = {}) {
   function target(state, dt, out) {
     const b = state.ball;
     let tx, ty;
-    if (cam.mode === 'focus' && cam.focusId >= 0 && !state.players[cam.focusId].sentOff) {
+    if (cam.mode === 'focus' && cam.focusId >= 0 && (cam.focusAny || !state.players[cam.focusId].sentOff)) {
       const p = state.players[cam.focusId];
       tx = p.x * SX; ty = p.y * SY - 0.85 * SZ;   // the figure's body, not its feet (6 px legacy)
+      cam.lx = 0; cam.ly = 0;
+    } else if (cam.mode === 'spot') {
+      // U4: the foul spot (tackler and victim lie there; the dead ball rolls away)
+      tx = cam.sx * SX; ty = cam.sy * SY - 0.5 * SZ;
+      cam.lx = 0; cam.ly = 0;
+    } else if (cam.mode === 'pair' && cam.focusId >= 0) {
+      // U4 (D-U4-front-3): a card — the referee and the booked player both in view: the
+      // midpoint of the two (the referee runs to him, so it converges on the pair); a raised
+      // card is above the head, so the target is the bodies, not the feet
+      const p = state.players[cam.focusId], rf = state.referee || p;
+      tx = (p.x + rf.x) * 0.5 * SX; ty = (p.y + rf.y) * 0.5 * SY - 0.85 * SZ;
       cam.lx = 0; cam.ly = 0;
     } else {
       tx = b.x * SX; ty = b.y * SY;
@@ -159,8 +173,14 @@ export function createCamera(T, { w = 320, h = 256 } = {}) {
     cam.panTo(tgt[0] + w / 2, tgt[1] + h / 2, dur);
   };
   /** Follow player i (goal celebration: hold on the scorer); i < 0 = back to the ball. */
-  cam.focus = (i) => {
-    if (i >= 0) { cam.mode = 'focus'; cam.focusId = i; } else if (cam.mode === 'focus') { cam.mode = 'follow'; cam.focusId = -1; }
+  cam.focus = (i, any = false) => {
+    if (i >= 0) { cam.mode = 'focus'; cam.focusId = i; cam.focusAny = !!any; } else if (cam.mode === 'focus' || cam.mode === 'pair') { cam.mode = 'follow'; cam.focusId = -1; cam.focusAny = false; }
+  };
+  /** U4: hold the view on pitch point (xm, ym) metres until focus(-1) / a pan. */
+  cam.spot = (xm, ym) => { cam.mode = 'spot'; cam.sx = xm; cam.sy = ym; cam.focusId = -1; cam.focusAny = false; };
+  /** U4: frame the referee and player i together (card shown); i < 0 = back to the ball. */
+  cam.pair = (i) => {
+    if (i >= 0) { cam.mode = 'pair'; cam.focusId = i; cam.focusAny = false; } else cam.focus(-1);
   };
 
   cam.update = (state, dt) => {
@@ -176,7 +196,8 @@ export function createCamera(T, { w = 320, h = 256 } = {}) {
     }
     target(state, dt, tgt);
     const b = state.ball, fast = b.vx * b.vx + b.vy * b.vy > 400;
-    const hz = cam.mode === 'focus' || state.phase !== 'play' ? C.followScripted_hz : fast ? C.followShot_hz : C.follow_hz;
+    const hz = cam.mode === 'focus' || cam.mode === 'pair' || cam.mode === 'spot' ? (cam.focusAny ? C.followSendOff_hz ?? 5 : C.followScripted_hz)
+      : state.phase !== 'play' ? C.followScripted_hz : fast ? C.followShot_hz : C.follow_hz;
     let ex = tgt[0] - cam.x, ey = tgt[1] - cam.y;
     ex = Math.abs(ex) <= dzx ? 0 : ex - Math.sign(ex) * dzx;
     ey = Math.abs(ey) <= dzy ? 0 : ey - Math.sign(ey) * dzy;

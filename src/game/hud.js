@@ -115,6 +115,7 @@ export function createHud({ T, setup, palette = null }) {
   const CARD_INK = { yellow: (() => { const i = add('ui:card:yellow', CARD_YELLOW); return i >= 0 ? i : (U[0] >= 0 ? U[0] : IDX.WHITE); })(), red: IDX.RED };
   const panelRGB = palette ? palette.colours[IDX.PANEL] : [0, 48, 0];
   const cardDelay = Math.round(((T.gameplay?.referee?.whistleHold_s) ?? 0.6) * 60);
+  const CARD_WAIT = 8 * 60;             // U4: longest wait for the referee's raise (approach run)
 
   // per-player names / height classes and per-team shirt colours
   const names = new Array(22).fill(''), heights = new Array(22).fill(1);
@@ -178,6 +179,15 @@ export function createHud({ T, setup, palette = null }) {
       const c = state.ctrlOf[k];
       if (c !== s.ctrl[k]) { if (s.ctrl[k] >= 0 && c >= 0) s.switchTick[k] = state.tick; s.ctrl[k] = c; }
     }
+    // U4 (D-U4-front-3): the card banner waits for the referee to raise the card (he runs to the
+    // player first); without a referee (old replay states) or if he never raises it, it starts
+    // cardDelay after the card event as in U3
+    const C = s.card;
+    if (C && C.pending) {
+      const rf = state.referee;
+      if (rf && (rf.act === 'yellow' || rf.act === 'red')) { C.t0 = state.tick; C.pending = false; }
+      else if (!rf || state.tick - C.ev >= CARD_WAIT) { C.t0 = C.ev + cardDelay; C.pending = false; }
+    }
     if (!events) return;
     for (let i = 0; i < events.length; i++) {
       const e = events[i];
@@ -196,7 +206,7 @@ export function createHud({ T, setup, palette = null }) {
           // U3: card banner from the moment the referee raises the card (after his whistle hold)
           const id = e.player, p = state.players[id];
           const title = CARD_TITLE[e.why] || (e.color === 'red' ? 'RED CARD' : 'YELLOW CARD');
-          s.card = { t0: state.tick + cardDelay, color: e.color === 'red' ? 'red' : 'yellow', title,
+          s.card = { t0: 1e9, ev: state.tick, pending: true, color: e.color === 'red' ? 'red' : 'yellow', title,
             line: p ? `${p.num} ${names[id] || ''} ${codes[p.team]}`.replace(/ +/g, ' ').trim() : '' };
           if (p && p.team >= 0) stats.cards[p.team][e.color === 'red' ? 1 : 0]++;
           break;
@@ -261,8 +271,8 @@ export function createHud({ T, setup, palette = null }) {
     if (p.sentOff) return;
     // blink rules (hud.md §2)
     const sw = tick - s.switchTick[k];
-    const down = p.act === 'down';
-    if (down && (tick & 15) >= 8) return;               // stunned: 8 on / 8 off
+    const down = p.act === 'down' || p.act === 'getup';
+    if (down && (tick & 15) >= 8) return;               // stunned: 8 on / 8 off (U4: also while getting up)
     if (!down && sw >= 0 && sw < T_SWITCH_BLINK && (sw & 7) >= 4) return;   // switch: 4 on / 4 off
     drawShape(L, k ? MARK_HOLLOW : MARK_SOLID, x - 3, gy - markerUp, ink);   // above the head: 18 px legacy, ×worldScale (U1)
   }

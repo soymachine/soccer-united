@@ -62,3 +62,11 @@ online multiplayer by room code on a free backend.
 - fun LARGE normal 100: 2.09 goals, 22 s/shot, save 0.66. node --test 357: 354 pass / 1 flaky alloc / 2 todo. Ref scene identical.
 - Owner AI doc: docs/ai/MOVIMIENTO.md + Claude Doc "Soccer United — Cómo se mueven los jugadores (IA)".
 - Open: referee shows cards from far (off-camera 4/10); small-pitch goals ~1.8; help text wording; sim-cold-alloc near limit.
+
+## U4 result (owner round 4) — 2026-12-08
+- Staged foul: freeze ~2 s, tackler finishes slide and gets up, victim falls/gets up, referee runs to offender and shows card at ~2.4 m (on screen 108/108 ticks), everyone walks back, natural restart. Dead time median 5.2 s / 8.6 s / 12.4 s (none/yellow/red).
+- Send-off: player runs off at 8 m/s to nearest exit, play waits, camera follows.
+- Control without ball: tap FIRE (≤0.18 s) = switch to nearest other mate; hold = slide during the hold. B still switches.
+- 11v11 audit: no bug (22 in state and drawn, all presets); perception from 45×34 m view. RADAR now ON by default.
+- node --test 381: 379 pass / 0 fail / 2 todo. Ref scene byte-identical. fun LARGE: 2.20 goals, 20.5 s/shot, save 0.65.
+- Open: red stoppage 12–14 s on LARGE; match-scene alloc 5.8 kB/frame (sim-side); fouls 3.95/match slightly under target. Report: docs/tracking/rounds/U4/U4.md.

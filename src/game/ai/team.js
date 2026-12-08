@@ -26,6 +26,7 @@ import { REQ, atan2, atan2R, sincosAt, sqrt, abs, isScripted, isGK, isBusy, atta
 import { keeperThink } from './keeper.js';
 import { carrier } from './carrier.js';
 import { deadPhase } from './setpiece.js';
+import { foulSeqIntents } from './foulseq.js';
 import { ROLE, assignRoles, initAI } from './roles.js';
 import { prepareShape, formationTarget, supportTarget } from './shape.js';
 import { request, moveToT, levelOf, nearestOppR } from './util.js';
@@ -39,7 +40,14 @@ const AI_HEADER_MAX_V = 20;      // m/s: faster balls are blocked by the body, n
 export function aiThink(ctx, state) {
   const b = state.ball;
   if (!ctx.aiw) initAI(ctx);
-  if (state.phase !== 'play') { prepareShape(ctx, state, state.restart ? state.restart.team : -1); deadPhase(ctx, state); return; }
+  if (state.phase !== 'play') {
+    const ph = state.phase;
+    // U4 (D-U4-game-1): staged foul — everybody stands ('foul', 'sendoff') or walks back ('reset')
+    if (ph === 'foul' || ph === 'sendoff') { foulSeqIntents(ctx, state); return; }
+    prepareShape(ctx, state, state.restart ? state.restart.team : -1); deadPhase(ctx, state);
+    if (ph === 'reset') foulSeqIntents(ctx, state);
+    return;
+  }
   const poss = b.owner >= 0 ? state.players[b.owner].team : -1;
   // shape possession (U1-ai-space, D-U1-ai-2): a pass in flight to a team-mate keeps the passing
   // team in its attacking shape. On the 146 m pitch the ball is in flight ~70 % of open play,
@@ -172,8 +180,14 @@ function maybeSlide(ctx, state, i, poss) {
   _t[0] -= p.face; sincosAt(_t, 0);
   if (_t[1] < (ctx.AI.roles.slideFacing ?? 0.7)) return;
   // last-ditch: a carrier inside our box draws more (and riskier) slides (penalties, B3/sim-alloc-balance)
-  const box = objInPenaltyBox(state.players[b.owner], defendedEnd(p.team, state.half)) ? ctx.AI.roles.boxSlideMul ?? 1 : 1;
-  if (rand(state) >= levelOf(ctx, state, p.team).slideRate_perS * box * ctx.dt) return;
+  const o = state.players[b.owner];
+  const box = objInPenaltyBox(o, defendedEnd(p.team, state.half)) ? ctx.AI.roles.boxSlideMul ?? 1 : 1;
+  // U4-fix-game (D-U4-fix-game-5): a HUMAN carrier standing / shielding the ball (speed < slideStill_mps)
+  // is challenged on foot (autoSteal), rarely slid into: the ball is at his feet, so a slide is a foul.
+  // Human carriers only, so CPU v CPU balance (fun.mjs fouls / cards / set-piece goals) is unchanged
+  const sv = ctx.AI.roles.slideStill_mps ?? 0;
+  const still = o.ctrl >= 0 && o.vx * o.vx + o.vy * o.vy < sv * sv ? ctx.AI.roles.slideStillMul ?? 1 : 1;
+  if (rand(state) >= levelOf(ctx, state, p.team).slideRate_perS * box * still * ctx.dt) return;
   _t[0] = b.y + b.vy * 0.12 - p.y; _t[1] = b.x + b.vx * 0.12 - p.x; atan2R(_t, 0);
   request(ctx, i, REQ.SLIDE, _t[0], 1, -1);
 }

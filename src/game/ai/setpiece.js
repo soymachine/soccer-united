@@ -34,8 +34,10 @@ const _c = new Float64Array(5);          // curlAimR register (direct free kick)
 /** Intents of every AI player while the ball is dead (any phase but 'play'). */
 export function deadPhase(ctx, state) {
   const r = state.restart, b = state.ball, M = ctx.T.gameplay.match, S = ctx.AI.setPieces;
+  // U4: during the walk back after a foul ('reset') everyone positions for the kind being awarded
+  const ph = state.phase === 'reset' && r ? r.kind : state.phase;
   let off1 = -1, off2 = -1;                   // throw-in: the two nearest mates offer
-  if (r && state.phase === 'throw') {
+  if (r && ph === 'throw') {
     let d1 = 1e9, d2 = 1e9;
     for (let j = r.team * 11 + 1; j < r.team * 11 + 11; j++) {
       const q = state.players[j];
@@ -48,8 +50,8 @@ export function deadPhase(ctx, state) {
     const p = state.players[i];
     if (p.ctrl >= 0 || p.sentOff) continue;
     ctx.ivx[i] = 0; ctx.ivy[i] = 0;
-    if (isScripted(p.act) || state.phase === 'halftime' || state.phase === 'end') continue;
-    if (state.phase === 'goal') {
+    if (isScripted(p.act) || ph === 'halftime' || ph === 'end') continue;
+    if (ph === 'goal') {
       if (p.act === 'celebrate') continue;
       homeOf(ctx.T, state, i, _t, 0);
       moveToT(ctx, state, i, _t, false, 1e9);
@@ -57,17 +59,18 @@ export function deadPhase(ctx, state) {
     }
     if (!r) continue;
     if (r.takerId === i) {
+      if (state.phase !== r.kind) continue;          // U4: still walking to the ball ('reset', ai/foulseq.js)
       p.face = defaultAim(state, p.team);
-      if (state.phaseT >= state.aux.takeT) takeRestart(ctx, state, i);
+      if (state.phase === r.kind && state.phaseT >= state.aux.takeT) takeRestart(ctx, state, i);
       continue;
     }
-    if (state.phase === 'penalty' || state.phase === 'kickoff') continue;
+    if (ph === 'penalty' || ph === 'kickoff') continue;
     if (isGK(i)) { homeOf(ctx.T, state, i, _t, 0); moveToT(ctx, state, i, _t, false, 1e9); continue; }
     const mine = p.team === r.team;
     // hold set-up positions
-    if (state.phase === 'corner' && objInPenaltyBox(p, attackedEnd(r.team, state.half))) continue;
-    if (state.phase === 'freekick' && !mine) { const wx = b.x - p.x, wy = b.y - p.y; if (sqrt(wx * wx + wy * wy) < S.wallHold_m) continue; }
-    if (state.phase === 'throw' && (i === off1 || i === off2)) {
+    if (ph === 'corner' && objInPenaltyBox(p, attackedEnd(r.team, state.half))) continue;
+    if (ph === 'freekick' && !mine) { const wx = b.x - p.x, wy = b.y - p.y; if (sqrt(wx * wx + wy * wy) < S.wallHold_m) continue; }
+    if (ph === 'throw' && (i === off1 || i === off2)) {
       // short option: 9 m into the pitch, ± 7 m along the line
       const into = r.x < CX ? 1 : -1, along = (i === off1 ? 1 : -1) * attackSign(r.team, state.half);
       _t[0] = clamp(r.x + into * S.throwOfferIn_m, 2, WIDTH - 2);
@@ -76,7 +79,7 @@ export function deadPhase(ctx, state) {
       continue;
     }
     formationTarget(ctx, state, i, r.team, _t);
-    if (mine && state.phase === 'freekick' && p.role !== 'DF') {
+    if (mine && ph === 'freekick' && p.role !== 'DF') {
       const gy = attackGoalY(p.team, state.half);
       if (abs(gy - b.y) < S.freeKickBox_m) { _t[1] = gy - attackSign(p.team, state.half) * (8 + (i % 3) * 3); _t[0] = CX + ((i % 4) - 1.5) * 5; }
     }
