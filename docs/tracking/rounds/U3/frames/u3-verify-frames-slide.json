@@ -1,0 +1,51 @@
+{
+ "date": "2026-12-08T01:48:30.802Z",
+ "captures": {
+  "slide_start": {
+   "frame": [
+    480,
+    270
+   ],
+   "zoom": {
+    "scale": 4,
+    "offset": 0
+   },
+   "file": "docs/tracking/rounds/U3/frames/slide_start_x2.png"
+  },
+  "slide_end": {
+   "frame": [
+    480,
+    270
+   ],
+   "zoom": {
+    "scale": 4,
+    "offset": 0
+   },
+   "file": "docs/tracking/rounds/U3/frames/slide_end_x2.png"
+  }
+ },
+ "slide": {
+  "seed": 7,
+  "tick": 980,
+  "player": 14,
+  "ticks": 58,
+  "dist_m": 6.41,
+  "dist_px": 51.5,
+  "from_px": [
+   227,
+   139
+  ],
+  "to_px": [
+   279,
+   131
+  ]
+ },
+ "keeperHold": null,
+ "cards": [],
+ "video": null,
+ "errors": [],
+ "seedsUsed": [
+  7
+ ],
+ "missing": []
+}

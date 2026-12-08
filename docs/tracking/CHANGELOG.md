@@ -2458,3 +2458,34 @@
   3. CLASSIC save 0.77 (U2 0.73) and MEDIUM goals 1.94: the small pitches are insensitive to keeper knobs.
   4. The fun.mjs "yellows" check fails on the small pitches (0.62–0.94 per match).
   5. Human-bot scoring is low.
+
+## U3/U3-verify — 2026-12-08
+- Files:
+  - Reports: `docs/tracking/rounds/U3/U3.md` (round report), `docs/ai/MOVIMIENTO.md` (owner document in Spanish).
+  - `README.md`: controls section, with the FIRE/B switching rule and the automatic-switch cases.
+  - `docs/tracking/DECISIONS.md`: D-U3-verify-1..2.
+  - QA tools:
+    - `tools/qa/u3-verify-frames.mjs`: HELD flag bit 2, fresh-camera crops, on-screen slider, camera-independent slide px, referee crop by draw id 22, `--only` / `--skipcards`.
+    - New `tools/qa/u3-verify-cards.mjs`.
+  - Outputs: `rounds/U3/frames/` (40 PNG + json), `rounds/U3/play.mp4`, `rounds/U3/verify/`. critic-pack was regenerated in `rounds/U3/`.
+  - No src changes.
+- Why: verify round U3 against the owner's 8 items, and write the owner's movement document.
+- How verified:
+  - `node --test` 357: 354 pass / 1 fail / 2 todo. The failure is `sim-cold-alloc` at 25.3 MB vs 25; it passes alone at 17.8 and 21.4 MB.
+  - u3-ball 4/4 PASS.
+  - u3-crash 2 rounds: 0 errors in 5137 frames. ux-play flow 10/10 hops and online: 0 errors.
+  - Keeper probe: 244 cases, 0 weird, on-target save rate 0.81.
+  - fun 100 normal LARGE: 2.09 goals, 22.2 s per shot, save 0.66, 4.43 fouls, 1.10 yellows, 0.09 reds.
+  - Slide distance 3.67 → 6.63 m.
+  - Keeper hold: attackers in the box went 2 → 0 by the release.
+  - Referee distance to the ball: median 18 m.
+  - critic-pack: ref render byte-identical (md5 f2253477), 11/11 sprites.
+  - perf: match scene 59.9 fps, prep p95 0.31 ms; game at 1920 default zoom 43.4 fps (SwiftShader).
+  - I looked at every capture and at frames of the video.
+- Open issues:
+  1. The referee shows cards from 14–36 m away and is off camera in 4/10 cards (GAME/FRONT).
+  2. The help text "1.5 M+ NEARER" is inexact beyond 7 m (FRONT, menus.js).
+  3. sim-cold-alloc is flaky at its limit.
+  4. The referee lags in counter-attacks (p90 30 m from the ball).
+  5. Goals are low on small pitches; 4/23 rollers conceded.
+  6. 12/100 matches have a team with fewer than 2 shots.

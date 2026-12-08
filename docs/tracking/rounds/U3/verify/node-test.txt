@@ -2,330 +2,330 @@ TAP version 13
 # Subtest: laneMargin: open lane is positive, an opponent on the line makes it negative
 ok 1 - laneMargin: open lane is positive, an opponent on the line makes it negative
   ---
-  duration_ms: 15.519586
+  duration_ms: 26.355974
   type: 'test'
   ...
 # Subtest: possession value and xG grow toward the attacked goal and the centre
 ok 2 - possession value and xG grow toward the attacked goal and the centre
   ---
-  duration_ms: 5.446227
+  duration_ms: 6.027164
   type: 'test'
   ...
 # Subtest: shape: the block follows the ball, the line is shared and never deeper than minLineDepth
 ok 3 - shape: the block follows the ball, the line is shared and never deeper than minLineDepth
   ---
-  duration_ms: 2.066308
+  duration_ms: 6.142272
   type: 'test'
   ...
 # Subtest: carrier: alone 10 m out in front of goal → shoots at the mouth
 ok 4 - carrier: alone 10 m out in front of goal → shoots at the mouth
   ---
-  duration_ms: 3.70014
+  duration_ms: 8.278
   type: 'test'
   ...
 # Subtest: carrier: with dribbling ruled out, passes to the mate with the open lane, not the cut one
 ok 5 - carrier: with dribbling ruled out, passes to the mate with the open lane, not the cut one
   ---
-  duration_ms: 4.912329
+  duration_ms: 4.400877
   type: 'test'
   ...
 # Subtest: carrier: cornered in the own box with no options → clears or passes, never dribbles into the press
 ok 6 - carrier: cornered in the own box with no options → clears or passes, never dribbles into the press
   ---
-  duration_ms: 1.430635
+  duration_ms: 1.421153
   type: 'test'
   ...
 # Subtest: keeper: stands on the arc toward the ball; dives at a corner shot only after the reaction time
 ok 7 - keeper: stands on the arc toward the ball; dives at a corner shot only after the reaction time
   ---
-  duration_ms: 22.580008
+  duration_ms: 31.625682
   type: 'test'
   ...
 # Subtest: keeper: holds, then distributes (throw to a free mate or punt) after hold_s
 ok 8 - keeper: holds, then distributes (throw to a free mate or punt) after hold_s
   ---
-  duration_ms: 17.019285
+  duration_ms: 15.930574
   type: 'test'
   ...
 # Subtest: set pieces: every restart the AI takes resolves within 3 s; corner box players hold their spots
 ok 9 - set pieces: every restart the AI takes resolves within 3 s; corner box players hold their spots
   ---
-  duration_ms: 708.530397
+  duration_ms: 652.186775
   type: 'test'
   ...
 # Subtest: difficulty: CPU teams use the selected level; the AI mates of a human use ai.matesLevel
 ok 10 - difficulty: CPU teams use the selected level; the AI mates of a human use ai.matesLevel
   ---
-  duration_ms: 1.655974
+  duration_ms: 2.345124
   type: 'test'
   ...
 # Subtest: AI vs AI is deterministic: golden hash, and clone mid-way → same result
 ok 11 - AI vs AI is deterministic: golden hash, and clone mid-way → same result
   ---
-  duration_ms: 268.086672
+  duration_ms: 246.877683
   type: 'test'
   ...
 # Subtest: AI cost: aiThink for 22 players averages well under the 0.3 ms budget
 ok 12 - AI cost: aiThink for 22 players averages well under the 0.3 ms budget
   ---
-  duration_ms: 101.551475
+  duration_ms: 92.270522
   type: 'test'
   ...
 # Subtest: aiThink makes no per-tick object allocations (heap delta over 20k calls, --expose-gc child)
 ok 13 - aiThink makes no per-tick object allocations (heap delta over 20k calls, --expose-gc child)
   ---
-  duration_ms: 1653.898615
+  duration_ms: 1676.292998
   type: 'test'
   ...
 # Subtest: fun acceptance: 20 AI-vs-AI 5-minute matches meet SYNTHESIS §3.6
 ok 14 - fun acceptance: 20 AI-vs-AI 5-minute matches meet SYNTHESIS §3.6
   ---
-  duration_ms: 9150.506326
+  duration_ms: 9113.525237
   type: 'test'
   ...
 # Subtest: difficulty: vs the scripted bot the CPU shoots and scores more from easy to hard (24 matches each)
 ok 15 - difficulty: vs the scripted bot the CPU shoots and scores more from easy to hard (24 matches each)
   ---
-  duration_ms: 35607.208887
+  duration_ms: 32566.243435
   type: 'test'
   ...
 # Subtest: open: a straight run from the centre keeps the ball longest on easy, shortest on hard
 ok 16 - open: a straight run from the centre keeps the ball longest on easy, shortest on hard
   ---
-  duration_ms: 411.689609
+  duration_ms: 397.455982
   type: 'test'
   ...
 # Subtest: carrier: a pressed carrier deep in his own half can play a long ball to a free forward
 ok 17 - carrier: a pressed carrier deep in his own half can play a long ball to a free forward
   ---
-  duration_ms: 2.097908
+  duration_ms: 2.220199
   type: 'test'
   ...
 # Subtest: keeper: a better keeper dives faster (attribute-scaled dive speed)
 ok 18 - keeper: a better keeper dives faster (attribute-scaled dive speed)
   ---
-  duration_ms: 0.674558
+  duration_ms: 0.669148
   type: 'test'
   ...
 # Subtest: every clip in data/anim loads, validates and compiles (+ mirrors)
 ok 19 - every clip in data/anim loads, validates and compiles (+ mirrors)
   ---
-  duration_ms: 2.072914
+  duration_ms: 2.66694
   type: 'test'
   ...
 # Subtest: sampling: integer keys reproduce the keyframes (FK = validate.mjs reference), loops wrap
 ok 20 - sampling: integer keys reproduce the keyframes (FK = validate.mjs reference), loops wrap
   ---
-  duration_ms: 6.690915
+  duration_ms: 8.281633
   type: 'test'
   ...
 # Subtest: mirroring at load: dive_R = dive reflected x → −x (FK), events swapped
 ok 21 - mirroring at load: dive_R = dive reflected x → −x (FK), events swapped
   ---
-  duration_ms: 0.894304
+  duration_ms: 149.741107
   type: 'test'
   ...
 # Subtest: IK: two-bone solve reaches a reachable target and keeps bone lengths
 ok 22 - IK: two-bone solve reaches a reachable target and keeps bone lengths
   ---
-  duration_ms: 0.220232
+  duration_ms: 0.583556
   type: 'test'
   ...
 # Subtest: foot slide ≤ 0.5 px per stance at a jog (8 facings, 0.6–2.3 m/s)
 ok 23 - foot slide ≤ 0.5 px per stance at a jog (8 facings, 0.6–2.3 m/s)
   ---
-  duration_ms: 226.078641
+  duration_ms: 145.448995
   type: 'test'
   ...
 # Subtest: kick contact lands within 1 px of the ball at the kick tick
 ok 24 - kick contact lands within 1 px of the ball at the kick tick
   ---
-  duration_ms: 82.443145
+  duration_ms: 87.975615
   type: 'test'
   ...
 # Subtest: a short lead compresses the windup (backswing kept), a long one waits on key 0
 ok 25 - a short lead compresses the windup (backswing kept), a long one waits on key 0
   ---
-  duration_ms: 0.180803
+  duration_ms: 3.895736
   type: 'test'
   ...
 # Subtest: crossfades have no pops: ≤ 30° per frame from any locomotion speed into every clip and back
 ok 26 - crossfades have no pops: ≤ 30° per frame from any locomotion speed into every clip and back
   ---
-  duration_ms: 403.941038
+  duration_ms: 322.077763
   type: 'test'
   ...
 # Subtest: acceleration lean ≤ 12°, scaled for N/S facings (head moves ≤ 0.25 px), look-at clamped ±60°
 ok 27 - acceleration lean ≤ 12°, scaled for N/S facings (head moves ≤ 0.25 px), look-at clamped ±60°
   ---
-  duration_ms: 4.353028
+  duration_ms: 6.981377
   type: 'test'
   ...
 # Subtest: keeper hands meet the ball at the catch key
 ok 28 - keeper hands meet the ball at the catch key
   ---
-  duration_ms: 0.954825
+  duration_ms: 5.394178
   type: 'test'
   ...
 # Subtest: one-shots return to locomotion; celebration pick is deterministic and uses both clips
 ok 29 - one-shots return to locomotion; celebration pick is deterministic and uses both clips
   ---
-  duration_ms: 0.544633
+  duration_ms: 0.428991
   type: 'test'
   ...
 # Subtest: animator update allocates nothing in steady state (loco + plant IK + look-at; --expose-gc child)
 ok 30 - animator update allocates nothing in steady state (loco + plant IK + look-at; --expose-gc child)
   ---
-  duration_ms: 200.124069
+  duration_ms: 199.790617
   type: 'test'
   ...
 # Subtest: rotFromFrame-compatible: sampled Euler feeds skeleton.fk exactly like the raw frame
 ok 31 - rotFromFrame-compatible: sampled Euler feeds skeleton.fk exactly like the raw frame
   ---
-  duration_ms: 0.438642
+  duration_ms: 0.472623
   type: 'test'
   ...
 # Subtest: clip extensions: throw-in armReach exception lifts the hands over the head; the ball sits between them
 ok 32 - clip extensions: throw-in armReach exception lifts the hands over the head; the ball sits between them
   ---
-  duration_ms: 1.853711
+  duration_ms: 2.110785
   type: 'test'
   ...
 # Subtest: run-speed plant: a world-locked ankle during the first stance keys at 4.5 m/s
 ok 33 - run-speed plant: a world-locked ankle during the first stance keys at 4.5 m/s
   ---
-  duration_ms: 38.560352
+  duration_ms: 14.211709
   type: 'test'
   ...
 # Subtest: loop: an exception in render stops the RAF loop and reaches onError
 ok 34 - loop: an exception in render stops the RAF loop and reaches onError
   ---
-  duration_ms: 1.510014
+  duration_ms: 66.660325
   type: 'test'
   ...
 # Subtest: context: a throwing create() on restore sets glc.failed, reports once, and keeps rebuilding the rest
 ok 35 - context: a throwing create() on restore sets glc.failed, reports once, and keeps rebuilding the rest
   ---
-  duration_ms: 1.651747
+  duration_ms: 1.402137
   type: 'test'
   ...
 # Subtest: timer: off by default; pooled queries are reused, survive restore, and are deleted by dispose()
 ok 36 - timer: off by default; pooled queries are reused, survive restore, and are deleted by dispose()
   ---
-  duration_ms: 2.572151
+  duration_ms: 1.276945
   type: 'test'
   ...
 # Subtest: gbuffer include: one FLAGS source, generated GLSL consts, resolves in a shader
 ok 37 - gbuffer include: one FLAGS source, generated GLSL consts, resolves in a shader
   ---
-  duration_ms: 0.246333
+  duration_ms: 0.544525
   type: 'test'
   ...
 # Subtest: serve.mjs: traversal, encoded traversal, sibling prefix and dot-paths are refused
 ok 38 - serve.mjs: traversal, encoded traversal, sibling prefix and dot-paths are refused
   ---
-  duration_ms: 81.882346
+  duration_ms: 248.989638
   type: 'test'
   ...
 # Subtest: anim scene (clip viewer)
     # Subtest: every clip renders; one instanced draw; pause/step
     ok 1 - every clip renders; one instanced draw; pause/step
       ---
-      duration_ms: 1500.945745
+      duration_ms: 2540.605804
       type: 'test'
       ...
     # Subtest: run cycle heights per facing; shot contact key with IK on
     ok 2 - run cycle heights per facing; shot contact key with IK on
       ---
-      duration_ms: 1777.871375
+      duration_ms: 2071.055434
       type: 'test'
       ...
     1..2
 ok 39 - anim scene (clip viewer)
   ---
-  duration_ms: 3585.947844
+  duration_ms: 5185.641271
   type: 'test'
   ...
 # Subtest: boots to a blank integer-scaled, letterboxed 320x256 frame
 ok 40 - boots to a blank integer-scaled, letterboxed 320x256 frame
   ---
-  duration_ms: 2462.441178
+  duration_ms: 3095.573422
   type: 'test'
   ...
 # Subtest: characters in the browser (ref scene, chars scene, flicker)
     # Subtest: ref scene: 11 figures, heights, one draw, palette-only
     ok 1 - ref scene: 11 figures, heights, one draw, palette-only
       ---
-      duration_ms: 2238.299671
+      duration_ms: 2654.348856
       type: 'test'
       ...
     # Subtest: chars scene: turntable + kits boot without errors
     ok 2 - chars scene: turntable + kits boot without errors
       ---
-      duration_ms: 3432.149784
+      duration_ms: 3333.652725
       type: 'test'
       ...
     # Subtest: flicker: slow turn, quantized and continuous
     ok 3 - flicker: slow turn, quantized and continuous
       ---
-      duration_ms: 7974.154955
+      duration_ms: 6514.517655
       type: 'test'
       ...
     1..3
 ok 41 - characters in the browser (ref scene, chars scene, flicker)
   ---
-  duration_ms: 14003.95838
+  duration_ms: 12860.753995
   type: 'test'
   ...
 # Subtest: dmath / prng / hashState are bit-identical in Chromium and Node
 ok 42 - dmath / prng / hashState are bit-identical in Chromium and Node
   ---
-  duration_ms: 689.193464
+  duration_ms: 765.092141
   type: 'test'
   ...
 # compared 24240 float64 bit patterns + 64 prng words + 10 tape hashes; Chrome/158.0.8127.88 vs node v22.23.5
 # Subtest: online: create room → \#join=CODE link → team select → both sides play
 ok 43 - online: create room → \#join=CODE link → team select → both sides play
   ---
-  duration_ms: 7677.999653
+  duration_ms: 7571.141223
   type: 'test'
   ...
 # Subtest: GPU hud pass: HUD over the ref fixture == hud_mock.png on HUD pixels, rest untouched; dim remap exact
 ok 44 - GPU hud pass: HUD over the ref fixture == hud_mock.png on HUD pixels, rest untouched; dim remap exact
   ---
-  duration_ms: 6580.816222
+  duration_ms: 5497.039771
   type: 'test'
   ...
 # Subtest: default page boots to the title; a full friendly match is playable by keyboard to full time
 ok 45 - default page boots to the title; a full friendly match is playable by keyboard to full time
   ---
-  duration_ms: 3101.698639
+  duration_ms: 2564.335371
   type: 'test'
   ...
 # Subtest: sim tape hashes are identical in Chromium and Node; match scene plays to the end
 ok 46 - sim tape hashes are identical in Chromium and Node; match scene plays to the end
   ---
-  duration_ms: 3898.0579
+  duration_ms: 3011.473447
   type: 'test'
   ...
 # Subtest: match scene ?net=loopback runs host + guest through the loopback link
 ok 47 - match scene ?net=loopback runs host + guest through the loopback link
   ---
-  duration_ms: 3441.169805
+  duration_ms: 3490.517054
   type: 'test'
   ...
 # {"started":true,"hostTick":1832,"guestTick":1839,"snaps":1732,"presses":0,"applied":0,"rtt":135.70147738437905,"maxD":1.0776893048383749,"shownIsGuest":true,"phase":"play"}
 # Subtest: pitch scene reproduces the ref grass and lines; present, scroll, context loss, draw calls
 ok 48 - pitch scene reproduces the ref grass and lines; present, scroll, context loss, draw calls
   ---
-  duration_ms: 9103.310948
+  duration_ms: 10681.203991
   type: 'test'
   ...
 # 110 m: grass 74673/74673, lines 941/941, D arc 87/87, off-palette 0
 # Subtest: present is an exact integer upscale at x1..x6
 ok 49 - present is an exact integer upscale at x1..x6
   ---
-  duration_ms: 15398.019433
+  duration_ms: 18124.250395
   type: 'test'
   ...
 # 320x256: scale 1, 81920 device px, 0 mismatched
@@ -338,46 +338,46 @@ ok 49 - present is an exact integer upscale at x1..x6
 # Subtest: replay: every replayed whole-tick frame equals the original frame (pixels, HUD off)
 ok 50 - replay: every replayed whole-tick frame equals the original frame (pixels, HUD off)
   ---
-  duration_ms: 9440.364549
+  duration_ms: 10247.183709
   type: 'test'
   ...
 # sounds played: {"blip":1,"kick":17,"whistle":3,"bounce":25,"tackle":12,"header":4,"roar":1,"net":2,"rewind":1}
 # Subtest: audio: starts only after a user gesture (autoplay policy), events → sounds, SOUND 0 silences, menu blips
 ok 51 - audio: starts only after a user gesture (autoplay policy), events → sounds, SOUND 0 silences, menu blips
   ---
-  duration_ms: 1173.656483
+  duration_ms: 1147.559498
   type: 'test'
   ...
 # Subtest: rooms: create → join → 60 s play → kill guest → rejoin, hashes consistent
 ok 52 - rooms: create → join → 60 s play → kill guest → rejoin, hashes consistent
   ---
-  duration_ms: 76758.387195
+  duration_ms: 76771.895535
   type: 'test'
   ...
-# create 7 ms, join 57 ms
-# after 60 s host {"status":"playing","rtt":0.8566860377564798,"frames":3752,"tick":3600,"hashes":{"checks":0,"mismatches":0,"sent":129},"hostStats":{"ticks":3600,"rises":41,"pausedTicks":0,"resyncs":0},"guestStats":null,"events":["status:connecting","status:lobby","peer:joined","ready:","status:playing","start:"]}
-# after 60 s guest {"status":"playing","rtt":0.5920178700053887,"frames":3751,"tick":3602,"snaps":3600,"keyframes":129,"hashes":{"checks":129,"mismatches":0},"hostStats":null,"guestStats":{"presses":41,"maxErr":16.031145441038543,"snapsLate":0},"events":["status:playing","start:"]}
+# create 7 ms, join 54 ms
+# after 60 s host {"status":"playing","rtt":0.8202370027411994,"frames":3752,"tick":3600,"hashes":{"checks":0,"mismatches":0,"sent":134},"hostStats":{"ticks":3600,"rises":41,"pausedTicks":0,"resyncs":0},"guestStats":null,"events":["status:connecting","status:lobby","peer:joined","ready:","status:playing","start:"]}
+# after 60 s guest {"status":"playing","rtt":1.008842826529183,"frames":3753,"tick":3603,"snaps":3600,"keyframes":134,"hashes":{"checks":134,"mismatches":0},"hostStats":null,"guestStats":{"presses":41,"maxErr":0.3463154030538412,"snapsLate":0},"events":["status:playing","start:"]}
 # pitch host {"active":1,"length":109.92779783393502,"config":1,"aux":1} guest {"active":1,"length":109.92779783393502,"config":1,"aux":1}
-# guest killed → host paused in 3159 ms; rejoin + 3-2-1 in 3037 ms
-# after rejoin host {"status":"playing","rtt":1.2884573275171889,"frames":4751,"tick":4200,"hashes":{"checks":0,"mismatches":0,"sent":151},"hostStats":{"ticks":4200,"rises":46,"pausedTicks":359,"resyncs":1},"guestStats":null,"events":["status:connecting","status:lobby","peer:joined","ready:","status:playing","start:","peer:lost","status:paused","peer:back","status:countdown","status:countdown","status:countdown","status:playing"]}
-# after rejoin guest {"status":"playing","rtt":0.686508665967706,"frames":688,"tick":4202,"snaps":661,"keyframes":18,"hashes":{"checks":18,"mismatches":0},"hostStats":null,"guestStats":{"presses":7,"maxErr":0.18231891171472314,"snapsLate":0},"events":["status:countdown","start:","status:countdown","status:countdown","status:countdown","status:playing"]}
+# guest killed → host paused in 3149 ms; rejoin + 3-2-1 in 3042 ms
+# after rejoin host {"status":"playing","rtt":0.622566251907676,"frames":4746,"tick":4201,"hashes":{"checks":0,"mismatches":0,"sent":156},"hostStats":{"ticks":4201,"rises":46,"pausedTicks":353,"resyncs":1},"guestStats":null,"events":["status:connecting","status:lobby","peer:joined","ready:","status:playing","start:","peer:lost","status:paused","peer:back","status:countdown","status:countdown","status:countdown","status:playing"]}
+# after rejoin guest {"status":"playing","rtt":0.7000128528087701,"frames":689,"tick":4204,"snaps":662,"keyframes":18,"hashes":{"checks":18,"mismatches":0},"hostStats":null,"guestStats":{"presses":8,"maxErr":0.5464031192781365,"snapsLate":0},"events":["status:countdown","start:","status:countdown","status:countdown","status:countdown","status:playing"]}
 # Subtest: pitch scroll: 1-px camera steps are rigid shifts (no shimmer)
 ok 53 - pitch scroll: 1-px camera steps are rigid shifts (no shimmer)
   ---
-  duration_ms: 1116.36936
+  duration_ms: 1577.978978
   type: 'test'
   ...
 # {"+x":0,"-x":0,"+y":0,"-y":0,"diag":0,"subSpurious":0,"subBadShift":0}
 # Subtest: setView keeps the view centre and recomputes the clamp box
 ok 54 - setView keeps the view centre and recomputes the clamp box
   ---
-  duration_ms: 2.87757
+  duration_ms: 9.383732
   type: 'test'
   ...
 # Subtest: every pitch preset × frame: the camera stays in its box; oversized views are centred
 ok 55 - every pitch preset × frame: the camera stays in its box; oversized views are centred
   ---
-  duration_ms: 714.090848
+  duration_ms: 984.750298
   type: 'test'
   ...
 # seed 1 60 Hz: blips 0/0, max step 20 px
@@ -398,320 +398,320 @@ ok 55 - every pitch preset × frame: the camera stays in its box; oversized view
 # Subtest: camera clamp box is integer and inside the pitch + clampMargin_px
 ok 56 - camera clamp box is integer and inside the pitch + clampMargin_px
   ---
-  duration_ms: 0.89973
+  duration_ms: 1.139897
   type: 'test'
   ...
 # Subtest: 60 s of play at 60/144/50 Hz: camera never beyond the clamp, no 1-px ping-pong blips
 ok 57 - 60 s of play at 60/144/50 Hz: camera never beyond the clamp, no 1-px ping-pong blips
   ---
-  duration_ms: 1409.313604
+  duration_ms: 1686.664121
   type: 'test'
   ...
 # Subtest: blip detector: catches A→A+1→A, ignores real reversals
 ok 58 - blip detector: catches A→A+1→A, ignores real reversals
   ---
-  duration_ms: 0.131446
+  duration_ms: 0.153773
   type: 'test'
   ...
 # Subtest: restart/kick-off pans: ease-in-out, inside the clamp, then back to following; focus holds a player
 ok 59 - restart/kick-off pans: ease-in-out, inside the clamp, then back to following; focus holds a player
   ---
-  duration_ms: 0.550529
+  duration_ms: 3.492584
   type: 'test'
   ...
 # Subtest: U1 windup look-ahead: a human winding up moves the follow target windupLead_px along his facing (D-U1-front-2)
 ok 60 - U1 windup look-ahead: a human winding up moves the follow target windupLead_px along his facing (D-U1-front-2)
   ---
-  duration_ms: 0.434356
+  duration_ms: 0.456206
   type: 'test'
   ...
 # Subtest: shirt-vs-skin guard (skinClashDE): NED stepped, others untouched
 ok 61 - shirt-vs-skin guard (skinClashDE): NED stepped, others untouched
   ---
-  duration_ms: 4.154981
+  duration_ms: 4.067536
   type: 'test'
   ...
 # Subtest: characterCaster: enc.S / enc.emit carries the projected limb capsules
 ok 62 - characterCaster: enc.S / enc.emit carries the projected limb capsules
   ---
-  duration_ms: 0.631544
+  duration_ms: 0.601698
   type: 'test'
   ...
 # Subtest: renderer: ramps defined inside a pass; CRO checks on the screen grid
     # Subtest: a ramp defined during the characters pass resolves in the same frame
     ok 1 - a ramp defined during the characters pass resolves in the same frame
       ---
-      duration_ms: 773.337462
+      duration_ms: 1286.956258
       type: 'test'
       ...
     # Subtest: CRO home checks alternate pixel by pixel on the torso
     ok 2 - CRO home checks alternate pixel by pixel on the torso
       ---
-      duration_ms: 920.621499
+      duration_ms: 833.250863
       type: 'test'
       ...
     1..2
 ok 63 - renderer: ramps defined inside a pass; CRO checks on the screen grid
   ---
-  duration_ms: 1902.112857
+  duration_ms: 2395.67423
   type: 'test'
   ...
 # Subtest: skeleton FK matches the validate.mjs reference FK (6 clips, every key)
 ok 64 - skeleton FK matches the validate.mjs reference FK (6 clips, every key)
   ---
-  duration_ms: 9.103369
+  duration_ms: 19.249873
   type: 'test'
   ...
 # Subtest: height classes change only the leg length
 ok 65 - height classes change only the leg length
   ---
-  duration_ms: 0.196385
+  duration_ms: 0.23377
   type: 'test'
   ...
 # Subtest: toWorld: facing maps the character forward axis onto the world
 ok 66 - toWorld: facing maps the character forward axis onto the world
   ---
-  duration_ms: 0.202827
+  duration_ms: 0.247975
   type: 'test'
   ...
 # Subtest: yaw quantization: 8 steps, round to nearest, wraps
 ok 67 - yaw quantization: 8 steps, round to nearest, wraps
   ---
-  duration_ms: 0.121789
+  duration_ms: 0.128249
   type: 'test'
   ...
 # Subtest: facing hysteresis: a slow turn switches step once, not back and forth
 ok 68 - facing hysteresis: a slow turn switches step once, not back and forth
   ---
-  duration_ms: 2.463032
+  duration_ms: 3.012409
   type: 'test'
   ...
 # Subtest: kits: every teams.json kit gets ramps; the readability guard reaches dE ≥ 0.10 in ≤ 3 steps
 ok 69 - kits: every teams.json kit gets ramps; the readability guard reaches dE ≥ 0.10 in ≤ 3 steps
   ---
-  duration_ms: 5.587379
+  duration_ms: 11.117239
   type: 'test'
   ...
 # Subtest: kit / keeper / skin / hair ramps are palette ramps (flat kits, 3-level skin)
 ok 70 - kit / keeper / skin / hair ramps are palette ramps (flat kits, 3-level skin)
   ---
-  duration_ms: 0.933799
+  duration_ms: 0.84018
   type: 'test'
   ...
 # Subtest: tap pass: the nearest team-mate inside the cone of the stick wins (not the closest overall outside it)
 ok 71 - tap pass: the nearest team-mate inside the cone of the stick wins (not the closest overall outside it)
   ---
-  duration_ms: 33.704874
+  duration_ms: 45.04559
   type: 'test'
   ...
 # Subtest: tap pass: nobody in the cone → the nearest team-mate within ±tapFallbackCone_deg of the stick (U1-fix-game)
 ok 72 - tap pass: nobody in the cone → the nearest team-mate within ±tapFallbackCone_deg of the stick (U1-fix-game)
   ---
-  duration_ms: 28.96132
+  duration_ms: 39.090572
   type: 'test'
   ...
 # Subtest: tap pass: an opponent on the line to the nearest mate makes a clear mate a bit further win (U1-fix-game)
 ok 73 - tap pass: an opponent on the line to the nearest mate makes a clear mate a bit further win (U1-fix-game)
   ---
-  duration_ms: 4.154117
+  duration_ms: 7.632339
   type: 'test'
   ...
 # Subtest: tap threshold is in ticks: ≤ tapMax_ticks = tap pass, one more tick = driven kick
 ok 74 - tap threshold is in ticks: ≤ tapMax_ticks = tap pass, one more tick = driven kick
   ---
-  duration_ms: 17.154233
+  duration_ms: 22.525096
   type: 'test'
   ...
 # Subtest: hold = strong pass along the stick only, no auto-target; power (speed) grows with hold time
 ok 75 - hold = strong pass along the stick only, no auto-target; power (speed) grows with hold time
   ---
-  duration_ms: 33.34154
+  duration_ms: 38.583583
   type: 'test'
   ...
 # Subtest: hold near goal aimed at it = shot; aimed wide of it = strong pass
 ok 76 - hold near goal aimed at it = shot; aimed wide of it = strong pass
   ---
-  duration_ms: 11.989643
+  duration_ms: 21.955418
   type: 'test'
   ...
 # Subtest: lob gesture: the opposite direction inside the window lifts the ball; outside it does nothing
 ok 77 - lob gesture: the opposite direction inside the window lifts the ball; outside it does nothing
   ---
-  duration_ms: 24.294312
+  duration_ms: 22.902193
   type: 'test'
   ...
 # Subtest: curl gesture: ±90° right after the kick curls toward that side (sign checks)
 ok 78 - curl gesture: ±90° right after the kick curls toward that side (sign checks)
   ---
-  duration_ms: 25.619165
+  duration_ms: 31.012565
   type: 'test'
   ...
 # Subtest: faster ball: a full shot leaves at ≥ 34 m/s for an average shooter (was 32); a 14 m/s pass rolls ≥ 24 m (was 23)
 ok 79 - faster ball: a full shot leaves at ≥ 34 m/s for an average shooter (was 32); a 14 m/s pass rolls ≥ 24 m (was 23)
   ---
-  duration_ms: 0.354522
+  duration_ms: 0.388
   type: 'test'
   ...
 # Subtest: keeper: AI-vs-AI save rate in the U1 target band (≈ 0.65–0.75; 40 matches, wide bounds)
 ok 80 - keeper: AI-vs-AI save rate in the U1 target band (≈ 0.65–0.75; 40 matches, wide bounds)
   ---
-  duration_ms: 15211.001945
+  duration_ms: 18840.924794
   type: 'test'
   ...
 # saves 98 / on target 162 = 0.60; goals 82 in 40 matches
 # Subtest: keeper: still beatable — unopposed human far-post shots from 11–16 m score sometimes, not always
 ok 81 - keeper: still beatable — unopposed human far-post shots from 11–16 m score sometimes, not always
   ---
-  duration_ms: 71.590621
+  duration_ms: 118.80097
   type: 'test'
   ...
 # Subtest: loop runs fixed 60 Hz steps with interpolation alpha
 ok 82 - loop runs fixed 60 Hz steps with interpolation alpha
   ---
-  duration_ms: 2.087051
+  duration_ms: 2.502019
   type: 'test'
   ...
 # Subtest: loop clamps long frames (0.25 s) and honours pause/speed
 ok 83 - loop clamps long frames (0.25 s) and honours pause/speed
   ---
-  duration_ms: 0.245397
+  duration_ms: 0.242346
   type: 'test'
   ...
 # Subtest: loop start uses the scheduler
 ok 84 - loop start uses the scheduler
   ---
-  duration_ms: 0.203187
+  duration_ms: 0.187854
   type: 'test'
   ...
 # Subtest: scene registry iterates in stable id order
 ok 85 - scene registry iterates in stable id order
   ---
-  duration_ms: 0.492583
+  duration_ms: 0.391629
   type: 'test'
   ...
 # Subtest: critic: roll distance/time match the closed form of a = −(k·v + c) within 1% (or 5 mm)
 ok 86 - critic: roll distance/time match the closed form of a = −(k·v + c) within 1% (or 5 mm)
   ---
-  duration_ms: 3.523553
+  duration_ms: 3.070295
   type: 'test'
   ...
 # Subtest: critic: 120 Hz semi-implicit flight vs an independent RK4 reference (bias ≤ ~1 substep)
 ok 87 - critic: 120 Hz semi-implicit flight vs an independent RK4 reference (bias ≤ ~1 substep)
   ---
-  duration_ms: 29.344781
+  duration_ms: 35.910656
   type: 'test'
   ...
 # (30,2.5) 12.50/12.52 0.444/0.445 apex 0.272/0.272 | (30,5) 23.17/23.20 0.870/0.871 apex 1.043/1.045 | (24,8) 28.44/28.47 1.375/1.377 apex 2.608/2.611 | (22,10) 31.66/31.69 1.704/1.706 apex 4.007/4.011 | (16,12) 28.03/28.05 2.051/2.053 apex 5.801/5.806 | (12,13) 23.27/23.29 2.233/2.235 apex 6.870/6.876 | (18,6) 17.36/17.38 1.056/1.056 apex 1.534/1.536 | (32,4) 20.20/20.23 0.700/0.701 apex 0.675/0.676 | (40,1.5) 10.16/10.18 0.267/0.268 apex 0.099/0.099
 # Subtest: critic: bounce law vz = −e·vz, vxy ×0.8, spin ×0.6; stop-bounce below 1.5 m/s
 ok 88 - critic: bounce law vz = −e·vz, vxy ×0.8, spin ×0.6; stop-bounce below 1.5 m/s
   ---
-  duration_ms: 0.221948
+  duration_ms: 0.282793
   type: 'test'
   ...
 # Subtest: critic: aftertouch window is exactly 18 ticks at 60 Hz; t = window is closed; w > 0 on the last tick
 ok 89 - critic: aftertouch window is exactly 18 ticks at 60 Hz; t = window is closed; w > 0 on the last tick
   ---
-  duration_ms: 0.656701
+  duration_ms: 0.765067
   type: 'test'
   ...
 # Subtest: critic: lift/dip thresholds are strict (s·d = ±0.3 does nothing), lift/dip/curl amounts match §3.3
 ok 90 - critic: lift/dip thresholds are strict (s·d = ±0.3 does nothing), lift/dip/curl amounts match §3.3
   ---
-  duration_ms: 0.189448
+  duration_ms: 0.242553
   type: 'test'
   ...
 # Subtest: critic: curl direction — positive s·n curls toward the kick's left normal (dy, −dx), mirror-symmetric
 ok 91 - critic: curl direction — positive s·n curls toward the kick's left normal (dy, −dx), mirror-symmetric
   ---
-  duration_ms: 0.521305
+  duration_ms: 0.557392
   type: 'test'
   ...
 # Subtest: critic: ball resting exactly touching a post / inside the back net stays bit-still for 10 000 ticks, no contacts, no rng use
 ok 92 - critic: ball resting exactly touching a post / inside the back net stays bit-still for 10 000 ticks, no contacts, no rng use
   ---
-  duration_ms: 29.785797
+  duration_ms: 38.08625
   type: 'test'
   ...
 # Subtest: critic: ball centre spawned exactly on a post axis is expelled sideways, not along the post
 ok 93 - critic: ball centre spawned exactly on a post axis is expelled sideways, not along the post
   ---
-  duration_ms: 0.290659
+  duration_ms: 0.33783
   type: 'test'
   ...
 # Subtest: critic: a ball balanced exactly on top of the crossbar falls off within 2 s
 ok 94 - critic: a ball balanced exactly on top of the crossbar falls off within 2 s
   ---
-  duration_ms: 0.847284
+  duration_ms: 0.79135
   type: 'test'
   ...
 # Subtest: critic: high-speed shots (25/32/45/60 m/s) at posts, bar, junctions and net corners: no NaN, no IN_NET escape
 ok 95 - critic: high-speed shots (25/32/45/60 m/s) at posts, bar, junctions and net corners: no NaN, no IN_NET escape
   ---
-  duration_ms: 458.49273
+  duration_ms: 601.167595
   type: 'test'
   ...
 # 2808 shots, 1157 IN_NET, min centre-to-frame-axis 0.17000 (limit 0.17), frame penetrations 0, net crossings 0, escapes 0, NaN 0
 # Subtest: critic: same sweep — zero frame penetration and zero net-panel crossings
 ok 96 - critic: same sweep — zero frame penetration and zero net-panel crossings
   ---
-  duration_ms: 0.20634
+  duration_ms: 0.249686
   type: 'test'
   ...
 # Subtest: critic: repro — rising shot just under the bar must not leave the goal through the roof
 ok 97 - critic: repro — rising shot just under the bar must not leave the goal through the roof
   ---
-  duration_ms: 0.188231
+  duration_ms: 0.132814
   type: 'test'
   ...
 # Subtest: critic: post rebound keeps tangential speed and scales normal speed by e = 0.6 (|v| re-derived)
 ok 98 - critic: post rebound keeps tangential speed and scales normal speed by e = 0.6 (|v| re-derived)
   ---
-  duration_ms: 0.32916
+  duration_ms: 1.966705
   type: 'test'
   ...
 # Subtest: critic: non-finite inputs (NaN/∞ kick velocity, NaN stick) do not poison the ball state
 ok 99 - critic: non-finite inputs (NaN/∞ kick velocity, NaN stick) do not poison the ball state
   ---
-  duration_ms: 0.078667
+  duration_ms: 0.155767
   type: 'test'
   ...
 # Subtest: critic: finite inputs never produce NaN (zero-length vectors, ball at rest, dt edge cases)
 ok 100 - critic: finite inputs never produce NaN (zero-length vectors, ball at rest, dt edge cases)
   ---
-  duration_ms: 1.143696
+  duration_ms: 1.027381
   type: 'test'
   ...
 # Subtest: critic: 10 000-tick ball run is bit-identical across runs and differs per seed
 ok 101 - critic: 10 000-tick ball run is bit-identical across runs and differs per seed
   ---
-  duration_ms: 15.156844
+  duration_ms: 30.791675
   type: 'test'
   ...
 # hash 2511963898 contacts 169
 # Subtest: critic: 10 000-tick run in a fresh process (cold JIT) gives the same hash as in this process
 ok 102 - critic: 10 000-tick run in a fresh process (cold JIT) gives the same hash as in this process
   ---
-  duration_ms: 132.818951
+  duration_ms: 144.603548
   type: 'test'
   ...
 # Subtest: critic: head-on movers at top speed — closest approach vs the 0.45 m body radius
 ok 103 - critic: head-on movers at top speed — closest approach vs the 0.45 m body radius
   ---
-  duration_ms: 0.514037
+  duration_ms: 0.524613
   type: 'test'
   ...
 # closest centre distance 0.720 m (two 0.45 m bodies touch at 0.90 m)
 # Subtest: critic: physics step allocation stays under a regression ceiling (measured, bytes/tick)
 ok 104 - critic: physics step allocation stays under a regression ceiling (measured, bytes/tick)
   ---
-  duration_ms: 368.601875
+  duration_ms: 542.428056
   type: 'test'
   ...
 # ball tick 5.2 B (gcs 0); 22 movers + separation 1.1 B (gcs 0)
 # Subtest: critic: physics step allocates 0 bytes per tick (contract)
 ok 105 - critic: physics step allocates 0 bytes per tick (contract)
   ---
-  duration_ms: 359.450887
+  duration_ms: 599.896479
   type: 'test'
   ...
 # \# critic-b2-net: lint: 33 files, 0 hits, 5 lint-allow (src/game/camera.js:110, src/game/camera.js:111, src/game/camera.js:115, src/game/camera.js:120, src/game/camera.js:183)
@@ -720,31 +720,31 @@ ok 105 - critic: physics step allocates 0 bytes per tick (contract)
 # Subtest: lint: no transcendental Math.*, Math.random, ** or wall clock in src/game (sim, AI) and src/net
 ok 106 - lint: no transcendental Math.*, Math.random, ** or wall clock in src/game (sim, AI) and src/net
   ---
-  duration_ms: 29.200446
+  duration_ms: 51.632849
   type: 'test'
   ...
 # Subtest: codec fuzz: 3000 random quantized states round-trip exactly (fields, bytes, meta); FULL is bit-exact
 ok 107 - codec fuzz: 3000 random quantized states round-trip exactly (fields, bytes, meta); FULL is bit-exact
   ---
-  duration_ms: 1110.926049
+  duration_ms: 1586.202329
   type: 'test'
   ...
 # Subtest: codec boundaries: grid edges, clamping, negative zero, saturating timers, ±π facing
 ok 108 - codec boundaries: grid edges, clamping, negative zero, saturating timers, ±π facing
   ---
-  duration_ms: 1.020508
+  duration_ms: 0.977
   type: 'test'
   ...
 # Subtest: INPUT packet fuzz: exact 25 B, every frame round-trips, negative ticks neutral, truncation safe
 ok 109 - INPUT packet fuzz: exact 25 B, every frame round-trips, negative ticks neutral, truncation safe
   ---
-  duration_ms: 37.735617
+  duration_ms: 47.335251
   type: 'test'
   ...
 # Subtest: FULL keyframe mid-match → a fresh sim on the decoded state continues bit-identically (1200 ticks)
 ok 110 - FULL keyframe mid-match → a fresh sim on the decoded state continues bit-identically (1200 ticks)
   ---
-  duration_ms: 222.695625
+  duration_ms: 351.439349
   type: 'test'
   ...
 # \# critic-b2-net: RTT 250 seed 1: p50 0.002 p95 0.135 p99 0.827 max 1.77 m; presses 21/21 (forced 0); misses 32 late 43; rtt 317 lead+ 0; keyframes 132
@@ -753,67 +753,67 @@ ok 110 - FULL keyframe mid-match → a fresh sim on the decoded state continues 
 # \# critic-b2-net: RTT 500: p50 0.002 p95 0.781 p99 3.361 max 7.59 m; presses 25/25; misses 38; lead+ 0
 # \# critic-b2-net: outage: hold at 1021, cut 1026, back 1206; paused 62 ticks; shots by the silent guest [{"type":"pass","power":0.17857142857142852,"ticksAfterLastRealInput":15}]; real input again 13 ticks after reconnect; lead 6.1 → 6.1 ticks (lead+ 0); jumps 1
 # \# critic-b2-net: 10 min: 36060 host ticks, score 9,0, phase play; keyframes checked 1321; presses 310/310; p95 0.152 max 4.69 m; grid hash 3176198670
-# \# critic-b2-net: sim+AI step: mean 0.0178 ms, p99 0.0455 ms, max 0.164 ms
-# \# critic-b2-net: sim+AI heap (warm): 131.0 B/tick median (min 75.0, max 307.3)
-# \# critic-b2-net: net frame: 1269 B/frame, mean 0.135 ms, p99 0.367 ms, max 2.89 ms
+# \# critic-b2-net: sim+AI step: mean 0.0204 ms, p99 0.0620 ms, max 0.480 ms
+# \# critic-b2-net: sim+AI heap (warm): 131.0 B/tick median (min 75.0, max 307.2)
+# \# critic-b2-net: net frame: 1233 B/frame, mean 0.146 ms, p99 0.414 ms, max 8.47 ms
 # Subtest: Node vs Chromium: a full AI-vs-AI match gives bit-identical exact hashes over 3600 ticks
 ok 111 - Node vs Chromium: a full AI-vs-AI match gives bit-identical exact hashes over 3600 ticks
   ---
-  duration_ms: 574.384373
+  duration_ms: 1103.371222
   type: 'test'
   ...
 # Subtest: loopback RTT 250 ms (125 ± 25 one-way), 10 % loss, 5 % dup, reorder bursts: no lost presses, p95 < 0.5 m, host = replay
 ok 112 - loopback RTT 250 ms (125 ± 25 one-way), 10 % loss, 5 % dup, reorder bursts: no lost presses, p95 < 0.5 m, host = replay
   ---
-  duration_ms: 3936.189587
+  duration_ms: 5139.408656
   type: 'test'
   ...
 # Subtest: loopback one-way 250 ms (RTT 500), 10 % loss, reorder bursts: no lost presses, host = replay (error reported)
 ok 113 - loopback one-way 250 ms (RTT 500), 10 % loss, reorder bursts: no lost presses, host = replay (error reported)
   ---
-  duration_ms: 1511.961601
+  duration_ms: 1892.865654
   type: 'test'
   ...
 # Subtest: guest disconnect mid-kick (3 s): host warns, pauses, resumes; no press lost; host = replay
 ok 114 - guest disconnect mid-kick (3 s): host warns, pauses, resumes; no press lost; host = replay
   ---
-  duration_ms: 1463.650655
+  duration_ms: 1734.77763
   type: 'test'
   ...
 # Subtest: guest disconnect mid-kick: no full-power shot the guest never made (released at 0.2 s while silent)
 ok 115 - guest disconnect mid-kick: no full-power shot the guest never made (released at 0.2 s while silent)
   ---
-  duration_ms: 0.469194
+  duration_ms: 0.3909
   type: 'test'
   ...
 # Subtest: after a reconnect the guest lead returns to its pre-outage value (no permanent extra input delay)
 ok 116 - after a reconnect the guest lead returns to its pre-outage value (no permanent extra input delay)
   ---
-  duration_ms: 0.140375
+  duration_ms: 0.112407
   type: 'test'
   ...
 # Subtest: loopback: a reliable send at loss = 1 terminates (retransmits capped) and is still delivered in order
 ok 117 - loopback: a reliable send at loss = 1 terminates (retransmits capped) and is still delivered in order
   ---
-  duration_ms: 0.15937
+  duration_ms: 0.153508
   type: 'test'
   ...
 # Subtest: 10-minute net match (36 000 ticks, RTT 250, 10 % loss): host = replay at every minute; every keyframe exact
 ok 118 - 10-minute net match (36 000 ticks, RTT 250, 10 % loss): host = replay at every minute; every keyframe exact
   ---
-  duration_ms: 12485.6414
+  duration_ms: 14299.80234
   type: 'test'
   ...
 # Subtest: sim + AI step time (22 AI players): mean and p99 ≤ 0.3 ms
 ok 119 - sim + AI step time (22 AI players): mean and p99 ≤ 0.3 ms
   ---
-  duration_ms: 655.105225
+  duration_ms: 968.78233
   type: 'test'
   ...
 # Subtest: sim + AI: zero steady-state heap allocation per tick
 not ok 120 - sim + AI: zero steady-state heap allocation per tick # TODO B3: 64–80 B/tick median on seeds 3/11 (was ~4.6 KB), more on seeds where a rare-event deopt leaves keeperThink/possession interpreted (see CHANGELOG B3/sim-alloc-balance)
   ---
-  duration_ms: 3812.780612
+  duration_ms: 4074.307102
   type: 'test'
   location: '/home/user/soccer-united/tests/critic-b2-net.test.mjs:355:1'
   failureType: 'testCodeFailure'
@@ -836,119 +836,1462 @@ not ok 120 - sim + AI: zero steady-state heap allocation per tick # TODO B3: 64�
 # Subtest: state.copyInto allocates nothing in steady state (as documented)
 ok 121 - state.copyInto allocates nothing in steady state (as documented)
   ---
-  duration_ms: 15.826022
+  duration_ms: 22.890815
   type: 'test'
   ...
 # Subtest: net loop (host.tick + guest.frame, RTT 150): heap allocation per frame stays small
 ok 122 - net loop (host.tick + guest.frame, RTT 150): heap allocation per frame stays small
   ---
-  duration_ms: 5699.893027
+  duration_ms: 6035.77789
   type: 'test'
   ...
 # Subtest: full matches are bit-identical in Node and Chromium (4 matches, hash every 600 ticks)
 ok 123 - full matches are bit-identical in Node and Chromium (4 matches, hash every 600 ticks)
   ---
-  duration_ms: 3890.690565
+  duration_ms: 5409.847844
   type: 'test'
   ...
 # 124 periodic hashes + 4 finals equal; ticks 19014/18815/19213/18171
 # Subtest: a match result does not depend on what ran before in the process
 ok 124 - a match result does not depend on what ran before in the process
   ---
-  duration_ms: 1170.502532
+  duration_ms: 1428.796047
   type: 'test'
   ...
 # Subtest: snapshot resumed in a fresh sim context equals the continuous run
 ok 125 - snapshot resumed in a fresh sim context equals the continuous run
   ---
-  duration_ms: 1657.649845
+  duration_ms: 1846.66833
   type: 'test'
   ...
 # Subtest: one sim context stepping two matches interleaved does not leak state
 ok 126 - one sim context stepping two matches interleaved does not leak state
   ---
-  duration_ms: 727.767996
+  duration_ms: 793.641556
   type: 'test'
   ...
 # Subtest: broker: registration, max clients, id rules, ID-TAKEN and same-token rebind
 ok 127 - broker: registration, max clients, id rules, ID-TAKEN and same-token rebind
   ---
-  duration_ms: 151.017532
+  duration_ms: 188.314752
   type: 'test'
   ...
 # Subtest: broker: relay, EXPIRE for offline ids, protocol violations close the socket
 ok 128 - broker: relay, EXPIRE for offline ids, protocol violations close the socket
   ---
-  duration_ms: 270.801866
+  duration_ms: 283.295009
   type: 'test'
   ...
 # Subtest: broker: frame size 64 KB → 1009, rate 50 msg/s → 1008, idle reaping, max id age
 ok 129 - broker: frame size 64 KB → 1009, rate 50 msg/s → 1008, idle reaping, max id age
   ---
-  duration_ms: 4253.453507
+  duration_ms: 4256.245496
   type: 'test'
   ...
 # Subtest: broker: random garbage on raw TCP and on upgraded sockets never crashes the server
 ok 130 - broker: random garbage on raw TCP and on upgraded sockets never crashes the server
   ---
-  duration_ms: 759.522759
+  duration_ms: 887.541336
   type: 'test'
   ...
 # Subtest: broker DoS: a 420 KB burst of 1-byte continuation frames must not stall the event loop
 ok 131 - broker DoS: a 420 KB burst of 1-byte continuation frames must not stall the event loop
   ---
-  duration_ms: 2679.208157
+  duration_ms: 2790.957062
   type: 'test'
   ...
 # Subtest: broker DoS: control frames (PING) are counted against the message rate
 ok 132 - broker DoS: control frames (PING) are counted against the message rate
   ---
-  duration_ms: 24.51856
+  duration_ms: 30.363822
   type: 'test'
   ...
 # Subtest: broker DoS (B3-fix-net): per-address connection cap, slow readers, half-open sockets
 ok 133 - broker DoS (B3-fix-net): per-address connection cap, slow readers, half-open sockets
   ---
-  duration_ms: 2312.671244
+  duration_ms: 2338.271716
   type: 'test'
   ...
 # Subtest: host fuzz: non-INPUT binary junk of any size never throws and never changes the authoritative state
 ok 134 - host fuzz: non-INPUT binary junk of any size never throws and never changes the authoritative state
   ---
-  duration_ms: 613.1201
+  duration_ms: 897.094871
   type: 'test'
   ...
 # Subtest: host fuzz: random INPUT-typed packets (any tick/n/bytes) never throw and keep the state finite
 ok 135 - host fuzz: random INPUT-typed packets (any tick/n/bytes) never throw and keep the state finite
   ---
-  duration_ms: 136.99586
+  duration_ms: 218.093303
   type: 'test'
   ...
 # Subtest: host fuzz: JSON junk on the reliable channel ("null", numbers, arrays, wrong types)
 ok 136 - host fuzz: JSON junk on the reliable channel ("null", numbers, arrays, wrong types)
   ---
-  duration_ms: 8.542011
+  duration_ms: 16.353145
   type: 'test'
   ...
 # Subtest: room: OFFERs with a wrong / missing protocol version are rejected before any WebRTC work
 ok 137 - room: OFFERs with a wrong / missing protocol version are rejected before any WebRTC work
   ---
-  duration_ms: 328.757167
+  duration_ms: 346.029372
   type: 'test'
   ...
 # Subtest: room: join-link and code parsing edge cases
 ok 138 - room: join-link and code parsing edge cases
   ---
-  duration_ms: 0.46743
+  duration_ms: 0.483211
   type: 'test'
   ...
 # Subtest: E2E: join by \#join= link, 2-minute match: RTT, snapshot rate, prediction, hashes, presses, broker audit
 ok 139 - E2E: join by \#join= link, 2-minute match: RTT, snapshot rate, prediction, hashes, presses, broker audit
   ---
-  duration_ms: 122548.7349
+  duration_ms: 122547.069153
   type: 'test'
   ...
-# join 33 ms; 120.2 s: host 60.01 ticks/s, guest 60.01 snaps/s (late 0), keyframes 254
-# rtt median 1 ms max 1; sync rtt 9 jitter 1; pred err p50 0.002 p95 0.004 max 0.180 m (n 6850); corrections 9; offset max 1.231 m
-# hashes {"checks":254,"mismatches":0}; presses guest 83 → host rises 83 (forced 0, late inputs 3, misses 0, synthReleases 0)
+# join 35 ms; 120.2 s: host 60.01 ticks/s, guest 60.01 snaps/s (late 0), keyframes 269
+# rtt median 1 ms max 2; sync rtt 11 jitter 1; pred err p50 0.002 p95 0.004 max 0.169 m (n 6096); corrections 17; offset max 0.541 m
+# hashes {"checks":269,"mismatches":0}; presses guest 83 → host rises 83 (forced 0, late inputs 3, misses 0, synthReleases 0)
 # broker frames sent 26, types OFFER,CANDIDATE,HEARTBEAT, OFFER metadata keys v
+# Subtest: E2E: impaired network (10% loss on u, 80±40 ms one-way) and CDP throttling
+ok 140 - E2E: impaired network (10% loss on u, 80±40 ms one-way) and CDP throttling
+  ---
+  duration_ms: 42407.195264
+  type: 'test'
+  ...
+# lossy 30 s: snaps/s 27.2, host ticks/s 60.0, rtt 210 (sync 212, jitter 13), lead 10.3, pred err p50 0.002 p95 0.131 max 1.958 m (n 724), corrections 40
+# lossy hashes {"checks":75,"mismatches":0}; presses 21 → rises 20 (forced 0); dropped host 113/1443 guest 215/2231; status playing/playing; paused ticks 0
+# CDP latency 300 ms + 50/20 kB/s on the guest: room rtt 2 ms, sync rtt 9 ms (CDP throttling does NOT reach WebRTC DataChannels)
+# whole session: guest presses 29, host rises 29, forced 0
+# Subtest: E2E: malicious guest floods the host with malformed packets on u and r
+ok 141 - E2E: malicious guest floods the host with malformed packets on u and r
+  ---
+  duration_ms: 7478.995218
+  type: 'test'
+  ...
+# junk packets sent 660 (send failures 0); host 119→434 status playing; guest hashes {"checks":16,"mismatches":0}; host events status:connecting,status:lobby,peer:joined,ready:,status:playing,start:
+# host 'ready' events: 1
+# page errors during the flood: 0 
+# Subtest: E2E: guest reloads the \#join link mid-match → rejoin with a new session; host tab killed → guest closes
+ok 142 - E2E: guest reloads the \#join link mid-match → rejoin with a new session; host tab killed → guest closes
+  ---
+  duration_ms: 14597.794734
+  type: 'test'
+  ...
+# reload → rejoin + countdown 3134 ms; guest playing hashes {"checks":10,"mismatches":0} events status:countdown,start:,status:countdown,status:countdown,status:countdown,status:playing
+# host tab killed → guest peer:lost,status:paused,status:closed,closed:host-left after 3225 ms
+# Subtest: E2E: JSON "null" / "{}"-less junk on r must not raise errors on the host page
+ok 143 - E2E: JSON "null" / "{}"-less junk on r must not raise errors on the host page
+  ---
+  duration_ms: 1749.059823
+  type: 'test'
+  ...
+# 20 × "null" → 0 console errors on the host, host status playing
+# Subtest: E2E: OFFER spam from a third party cannot keep a real guest out of the lobby
+ok 144 - E2E: OFFER spam from a third party cannot keep a real guest out of the lobby
+  ---
+  duration_ms: 1448.590191
+  type: 'test'
+  ...
+# guest join under OFFER spam: ok; spam sent 6, rejected 6; host lobby
+# Subtest: E2E: signalling broker dies mid-match → match keeps running, client reconnects when it is back
+ok 145 - E2E: signalling broker dies mid-match → match keeps running, client reconnects when it is back
+  ---
+  duration_ms: 18295.634231
+  type: 'test'
+  ...
+# broker down 6 s: guest playing ticks +363 hashes {"checks":13,"mismatches":0} events status:playing,start:,error:broker-reconnecting; host playing; after restart registered ids sutd1-g-l2jww6s1vp,sutd1-6DJR2-h
+# page console errors while the broker was down: 4 console: WebSocket connection to 'ws://127.0.0.1:44699/peerjs?key=peerjs&id=sutd1-g-l2jww6s1vp&token=xgaqr0qzkx26&version=1.5.5' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED
+# Subtest: E2E: two rooms at once on one broker stay independent
+ok 146 - E2E: two rooms at once on one broker stay independent
+  ---
+  duration_ms: 20399.413604
+  type: 'test'
+  ...
+# room A WT935: host tick 1199 guest 1202 {"checks":43,"mismatches":0}; room B AYYCX: host 1199 guest 1202 {"checks":41,"mismatches":0}
+# Subtest: E2E: invalid, missing and expired codes; rejoin after the window; room-full in the lobby
+ok 147 - E2E: invalid, missing and expired codes; rejoin after the window; room-full in the lobby
+  ---
+  duration_ms: 8047.725609
+  type: 'test'
+  ...
+# missing code → room-not-found in 12 ms
+# Subtest: E2E live: two pages through wss://0.peerjs.com (random ids only)
+ok 148 - E2E live: two pages through wss://0.peerjs.com (random ids only)
+  ---
+  duration_ms: 16737.584173
+  type: 'test'
+  ...
+# cloud: create 589 ms, join 893 ms; 15 s: guest playing snaps 899 hashes {"checks":31,"mismatches":0} rtt 0; host rises 10 / guest presses 10
+# Subtest: computeVectors is reproducible within one process
+ok 149 - computeVectors is reproducible within one process
+  ---
+  duration_ms: 102.773064
+  type: 'test'
+  ...
+# Subtest: prng golden sequence (mulberry32)
+ok 150 - prng golden sequence (mulberry32)
+  ---
+  duration_ms: 0.179383
+  type: 'test'
+  ...
+# Subtest: dmath golden bit-pattern hashes
+ok 151 - dmath golden bit-pattern hashes
+  ---
+  duration_ms: 31.90175
+  type: 'test'
+  ...
+# Subtest: pseudo-sim tape golden hashes
+ok 152 - pseudo-sim tape golden hashes
+  ---
+  duration_ms: 19.432137
+  type: 'test'
+  ...
+# Subtest: createMatch is a pure function of its setup
+ok 153 - createMatch is a pure function of its setup
+  ---
+  duration_ms: 0.487299
+  type: 'test'
+  ...
+# Subtest: sin/cos accuracy over ±1000 rad and near multiples of π/2
+ok 154 - sin/cos accuracy over ±1000 rad and near multiples of π/2
+  ---
+  duration_ms: 27.585804
+  type: 'test'
+  ...
+# Subtest: sincos matches sin and cos bit-for-bit
+ok 155 - sincos matches sin and cos bit-for-bit
+  ---
+  duration_ms: 6.285168
+  type: 'test'
+  ...
+# Subtest: tan, atan, asin, acos accuracy
+ok 156 - tan, atan, asin, acos accuracy
+  ---
+  duration_ms: 28.455784
+  type: 'test'
+  ...
+# Subtest: atan2 accuracy and IEEE special cases
+ok 157 - atan2 accuracy and IEEE special cases
+  ---
+  duration_ms: 12.374595
+  type: 'test'
+  ...
+# Subtest: exp, log, pow, cbrt accuracy (relative)
+ok 158 - exp, log, pow, cbrt accuracy (relative)
+  ---
+  duration_ms: 49.023314
+  type: 'test'
+  ...
+# Subtest: sqrt is the correctly rounded Math.sqrt; hypot
+ok 159 - sqrt is the correctly rounded Math.sqrt; hypot
+  ---
+  duration_ms: 0.308595
+  type: 'test'
+  ...
+# Subtest: angle helpers
+ok 160 - angle helpers
+  ---
+  duration_ms: 11.876139
+  type: 'test'
+  ...
+# Subtest: guard: tap pass / hold shot fire on the release tick (0 ticks release→kick)
+ok 161 - guard: tap pass / hold shot fire on the release tick (0 ticks release→kick)
+  ---
+  duration_ms: 125.575136
+  type: 'test'
+  ...
+# Subtest: guard: every restart resolves within 5 s with an idle human and with no humans
+ok 162 - guard: every restart resolves within 5 s with an idle human and with no humans
+  ---
+  duration_ms: 91.813776
+  type: 'test'
+  ...
+# Subtest: fixed: a human penalty into the corner is not a sure goal (was 40/40; B2-fix-game: keeper 0 consumed the dive guess)
+ok 163 - fixed: a human penalty into the corner is not a sure goal (was 40/40; B2-fix-game: keeper 0 consumed the dive guess)
+  ---
+  duration_ms: 121.705665
+  type: 'test'
+  ...
+# Subtest: fixed: 1-v-1 from 11 m, far-corner aim, scores sometimes but not always (x 28, was 0/10)
+ok 164 - fixed: 1-v-1 from 11 m, far-corner aim, scores sometimes but not always (x 28, was 0/10)
+  ---
+  duration_ms: 58.635282
+  type: 'test'
+  ...
+# Subtest: fixed: the same near-post shot from 8 m wide is not a sure goal (x 22, was 10/10)
+ok 165 - fixed: the same near-post shot from 8 m wide is not a sure goal (x 22, was 10/10)
+  ---
+  duration_ms: 40.494322
+  type: 'test'
+  ...
+# Subtest: fixed: a side slide that reaches the ball is mostly fair (foul rate ≤ 40 %, was 34/40 = 85 %)
+ok 166 - fixed: a side slide that reaches the ball is mostly fair (foul rate ≤ 40 %, was 34/40 = 85 %)
+  ---
+  duration_ms: 106.565847
+  type: 'test'
+  ...
+# Subtest: embedded font5x7.js is up to date with docs/design/font5x7.txt
+ok 167 - embedded font5x7.js is up to date with docs/design/font5x7.txt
+  ---
+  duration_ms: 1.533297
+  type: 'test'
+  ...
+# Subtest: every glyph is 5x7 and every glyph hud.md names exists
+ok 168 - every glyph is 5x7 and every glyph hud.md names exists
+  ---
+  duration_ms: 0.291144
+  type: 'test'
+  ...
+# Subtest: text width formula and centring (hud.md §0)
+ok 169 - text width formula and centring (hud.md §0)
+  ---
+  duration_ms: 0.325434
+  type: 'test'
+  ...
+# Subtest: shadow never overwrites ink of the same string (k = 1 and big text)
+ok 170 - shadow never overwrites ink of the same string (k = 1 and big text)
+  ---
+  duration_ms: 6.799797
+  type: 'test'
+  ...
+# Subtest: edge arrows and markers have the hud.md shapes
+ok 171 - edge arrows and markers have the hud.md shapes
+  ---
+  duration_ms: 0.916776
+  type: 'test'
+  ...
+# Subtest: HUD over the ref frame reproduces ref/locked/hud_mock.png exactly
+ok 172 - HUD over the ref frame reproduces ref/locked/hud_mock.png exactly
+  ---
+  duration_ms: 24.102215
+  type: 'test'
+  ...
+# Subtest: arrow bounding box stays inside x 2..317, y 18..253 on every edge
+ok 173 - arrow bounding box stays inside x 2..317, y 18..253 on every edge
+  ---
+  duration_ms: 33.52062
+  type: 'test'
+  ...
+# Subtest: marker blink: 4/4 for 24 ticks after a switch, then steady; banner and stats from events
+ok 174 - marker blink: 4/4 for 24 ticks after a switch, then steady; banner and stats from events
+  ---
+  duration_ms: 12.162843
+  type: 'test'
+  ...
+# Subtest: HOLE and fillRect clip to the layer
+ok 175 - HOLE and fillRect clip to the layer
+  ---
+  duration_ms: 0.304984
+  type: 'test'
+  ...
+# Subtest: stats: ON TARGET never exceeds SHOTS (header / penalty / free-kick goals, saves, rebounds; B3-fix-ui)
+ok 176 - stats: ON TARGET never exceeds SHOTS (header / penalty / free-kick goals, saves, rebounds; B3-fix-ui)
+  ---
+  duration_ms: 0.832031
+  type: 'test'
+  ...
+# Subtest: U1 team-mate edge pips: off-screen mates within range, tap target ringed in the P1 colour (D-U1-front-1)
+ok 177 - U1 team-mate edge pips: off-screen mates within range, tap target ringed in the P1 colour (D-U1-front-1)
+  ---
+  duration_ms: 4.706829
+  type: 'test'
+  ...
+# Subtest: touch: landscape 844x390 puts every control in the side bars (never over the frame)
+ok 178 - touch: landscape 844x390 puts every control in the side bars (never over the frame)
+  ---
+  duration_ms: 0.782288
+  type: 'test'
+  ...
+# Subtest: touch: portrait 390x844 puts the controls below the frame; short screens ask to turn
+ok 179 - touch: portrait 390x844 puts the controls below the frame; short screens ask to turn
+  ---
+  duration_ms: 0.150267
+  type: 'test'
+  ...
+# Subtest: touch: the stick reports 16 distinct directions, a dead zone and jog/run magnitudes
+ok 180 - touch: the stick reports 16 distinct directions, a dead zone and jog/run magnitudes
+  ---
+  duration_ms: 0.286053
+  type: 'test'
+  ...
+# Subtest: room codes: alphabet without O/I/0/1, other symbols ignored, links fill all five
+ok 181 - room codes: alphabet without O/I/0/1, other symbols ignored, links fill all five
+  ---
+  duration_ms: 0.208708
+  type: 'test'
+  ...
+# Subtest: options persist and ignore unknown values
+ok 182 - options persist and ignore unknown values
+  ---
+  duration_ms: 0.650146
+  type: 'test'
+  ...
+# Subtest: computeLayout honours the PIXEL SCALE cap
+ok 183 - computeLayout honours the PIXEL SCALE cap
+  ---
+  duration_ms: 0.077189
+  type: 'test'
+  ...
+# Subtest: stripComments removes comments and strings
+ok 184 - stripComments removes comments and strings
+  ---
+  duration_ms: 0.683676
+  type: 'test'
+  ...
+# Subtest: no banned Math calls or ** in deterministic code
+ok 185 - no banned Math calls or ** in deterministic code
+  ---
+  duration_ms: 24.760039
+  type: 'test'
+  ...
+# Subtest: resolveKits: clashing home shirts → an away kit with a larger OKLab distance
+ok 186 - resolveKits: clashing home shirts → an away kit with a larger OKLab distance
+  ---
+  duration_ms: 1.713225
+  type: 'test'
+  ...
+# Subtest: match view: 22 figures, act → clip mapping, kicks drawn at their contact key
+ok 187 - match view: 22 figures, act → clip mapping, kicks drawn at their contact key
+  ---
+  duration_ms: 643.908355
+  type: 'test'
+  ...
+# Subtest: match view: human windup holds the shot clip and releases it on the kick
+ok 188 - match view: human windup holds the shot clip and releases it on the kick
+  ---
+  duration_ms: 671.519944
+  type: 'test'
+  ...
+# Subtest: match view: teleports reset the animator; sent-off players drawn on the walk-off, then skipped
+ok 189 - match view: teleports reset the animator; sent-off players drawn on the walk-off, then skipped
+  ---
+  duration_ms: 2.238508
+  type: 'test'
+  ...
+# Subtest: match view: per-frame update cost (22 animators, Node) < 1 ms mean
+ok 190 - match view: per-frame update cost (22 animators, Node) < 1 ms mean
+  ---
+  duration_ms: 117.87127
+  type: 'test'
+  ...
+# Subtest: motion-metrics runs
+ok 191 - motion-metrics runs
+  ---
+  duration_ms: 0.597582
+  type: 'test'
+  ...
+# Subtest: guard: jog plant IK holds the ground point (world ≤ 0.5 px) and E/W drawn ≤ 0.5 px
+ok 192 - guard: jog plant IK holds the ground point (world ≤ 0.5 px) and E/W drawn ≤ 0.5 px
+  ---
+  duration_ms: 0.132462
+  type: 'test'
+  ...
+# Subtest: guard: kick boot meets the ball in 3-D (≤ 1 px) in all 8 facings
+ok 193 - guard: kick boot meets the ball in 3-D (≤ 1 px) in all 8 facings
+  ---
+  duration_ms: 0.075505
+  type: 'test'
+  ...
+# Subtest: guard: lean moves the head ≤ 0.4 px in any facing (no N/S silhouette break)
+ok 194 - guard: lean moves the head ≤ 0.4 px in any facing (no N/S silhouette break)
+  ---
+  duration_ms: 0.119371
+  type: 'test'
+  ...
+# Subtest: fixed (B3/sprite-refit, rig.figureDepthPivot_m): jog drawn foot slide ≤ 0.5 px in all facings (was 1.0 px N/S)
+ok 195 - fixed (B3/sprite-refit, rig.figureDepthPivot_m): jog drawn foot slide ≤ 0.5 px in all facings (was 1.0 px N/S)
+  ---
+  duration_ms: 0.119756
+  type: 'test'
+  ...
+# Subtest: fixed (B2-fix-anim, D-FA2): run ≤ 2 px and sprint ≤ 2.5 px drawn skate per stance (was 4.3–7.2 px)
+ok 196 - fixed (B2-fix-anim, D-FA2): run ≤ 2 px and sprint ≤ 2.5 px drawn skate per stance (was 4.3–7.2 px)
+  ---
+  duration_ms: 0.101949
+  type: 'test'
+  ...
+# Subtest: fixed (B2-fix-anim, D-FA1): throw-in hands clear the head top by ≥ 1 rp (was −1.8 rp)
+ok 197 - fixed (B2-fix-anim, D-FA1): throw-in hands clear the head top by ≥ 1 rp (was −1.8 rp)
+  ---
+  duration_ms: 0.119814
+  type: 'test'
+  ...
+# Subtest: fixed (B2-fix-anim): dive leaves the ground (pelvis ≥ 0.3 m above rest; was +0.08 m)
+ok 198 - fixed (B2-fix-anim): dive leaves the ground (pelvis ≥ 0.3 m above rest; was +0.08 m)
+  ---
+  duration_ms: 0.111605
+  type: 'test'
+  ...
+# Subtest: fixed (B2-fix-anim): dive end → locomotion moves no tracked point > 4 px per anim frame (was 7.9 px)
+ok 199 - fixed (B2-fix-anim): dive end → locomotion moves no tracked point > 4 px per anim frame (was 7.9 px)
+  ---
+  duration_ms: 0.219526
+  type: 'test'
+  ...
+# Subtest: fixed (B2-fix-anim): throw-in entry ≤ 4 px and shot end ≤ 2 px per anim frame (were 6.1 / 3.6 px)
+ok 200 - fixed (B2-fix-anim): throw-in entry ≤ 4 px and shot end ≤ 2 px per anim frame (were 6.1 / 3.6 px)
+  ---
+  duration_ms: 0.267956
+  type: 'test'
+  ...
+# Subtest: live PeerJS cloud: OPEN, OFFER→EXPIRE for a missing room, full join
+ok 201 - live PeerJS cloud: OPEN, OFFER→EXPIRE for a missing room, full join
+  ---
+  duration_ms: 5359.717467
+  type: 'test'
+  ...
+# OFFER→EXPIRE (incl. broker connect) 762 ms
+# createRoom (OPEN) 570 ms, code S44EF
+# joinRoom via cloud 646 ms
+# {"status":"playing","snaps":179,"hashes":{"checks":7,"mismatches":0}}
+# Subtest: codec sizes: SNAPSHOT 215 B, INPUT 25 B, PING 9 B, PONG 17 B
+ok 202 - codec sizes: SNAPSHOT 215 B, INPUT 25 B, PING 9 B, PONG 17 B
+  ---
+  duration_ms: 1.109038
+  type: 'test'
+  ...
+# Subtest: snapshot round trip is exact on the quantized grid (and idempotent)
+ok 203 - snapshot round trip is exact on the quantized grid (and idempotent)
+  ---
+  duration_ms: 7.530264
+  type: 'test'
+  ...
+# Subtest: snapshot carries half and attack direction (STATUS carry-over) and every phase
+ok 204 - snapshot carries half and attack direction (STATUS carry-over) and every phase
+  ---
+  duration_ms: 2.269745
+  type: 'test'
+  ...
+# Subtest: INPUT packet: 8× redundancy, round trip of the 2-byte frames
+ok 205 - INPUT packet: 8× redundancy, round trip of the 2-byte frames
+  ---
+  duration_ms: 0.323646
+  type: 'test'
+  ...
+# Subtest: PING/PONG round trip
+ok 206 - PING/PONG round trip
+  ---
+  duration_ms: 0.191853
+  type: 'test'
+  ...
+# Subtest: FULL keyframe is exact (form/ctl/aux included, D-S6-2) and < 16 KB
+ok 207 - FULL keyframe is exact (form/ctl/aux included, D-S6-2) and < 16 KB
+  ---
+  duration_ms: 2.939961
+  type: 'test'
+  ...
+# Subtest: loopback: deterministic, latency within ±jitter, loss rate, reliable ordered
+ok 208 - loopback: deterministic, latency within ±jitter, loss rate, reliable ordered
+  ---
+  duration_ms: 30.490707
+  type: 'test'
+  ...
+# Subtest: host: a missing input repeats held buttons; a late press is applied next tick, never twice
+ok 209 - host: a missing input repeats held buttons; a late press is applied next tick, never twice
+  ---
+  duration_ms: 8.313379
+  type: 'test'
+  ...
+# Subtest: host: fire held through missReleaseTicks missing inputs is released once; the old hold is no new press (B2-fix-net)
+ok 210 - host: fire held through missReleaseTicks missing inputs is released once; the old hold is no new press (B2-fix-net)
+  ---
+  duration_ms: 3.696074
+  type: 'test'
+  ...
+# Subtest: guest: lead+ / lead- move leadExtra within [0, leadExtraMax] (B2-fix-net)
+ok 211 - guest: lead+ / lead- move leadExtra within [0, leadExtraMax] (B2-fix-net)
+  ---
+  duration_ms: 8.764862
+  type: 'test'
+  ...
+# Subtest: host sends a 215 B snapshot every tick, keyframes and events on the reliable channel
+ok 212 - host sends a 215 B snapshot every tick, keyframes and events on the reliable channel
+  ---
+  duration_ms: 23.066678
+  type: 'test'
+  ...
+# Subtest: loopback 150 ms RTT ±15 ms, 5 % loss: p95 prediction error < 0.3 m, 0 lost presses, dribble ≤ 1.5 m
+ok 213 - loopback 150 ms RTT ±15 ms, 5 % loss: p95 prediction error < 0.3 m, 0 lost presses, dribble ≤ 1.5 m
+  ---
+  duration_ms: 1105.137076
+  type: 'test'
+  ...
+# pred err p50 0.002 p95 0.022 p99 0.386 m (n 2815); presses 43/43 forced 0 misses 21; dribble frames 317 max 1.06 m; rtt 162 ms lead 8.0 t; guest 0.13 ms/frame
+# Subtest: loopback 300 ms RTT ±15 ms, 5 % loss (one-way 150 ms): same acceptance
+ok 214 - loopback 300 ms RTT ±15 ms, 5 % loss (one-way 150 ms): same acceptance
+  ---
+  duration_ms: 989.346078
+  type: 'test'
+  ...
+# pred err p50 0.002 p95 0.117 p99 1.408 m (n 1477); presses 23/23 forced 0 misses 21; dribble frames 163 max 1.06 m; rtt 312 ms lead 12.9 t; guest 0.24 ms/frame
+# Subtest: a loopback match is a deterministic function of the seeds
+ok 215 - a loopback match is a deterministic function of the seeds
+  ---
+  duration_ms: 208.723548
+  type: 'test'
+  ...
+# Subtest: B2 perf critic: 22 animated figures + ball + goals + shadows
+    # Subtest: characters pass: 1 instanced draw for 22 figures; frame ≤ 20 draws
+    ok 1 - characters pass: 1 instanced draw for 22 figures; frame ≤ 20 draws
+      ---
+      duration_ms: 3.323176
+      type: 'test'
+      ...
+    # Subtest: context loss ×2: no resource growth, identical image after restore
+    ok 2 - context loss ×2: no resource growth, identical image after restore
+      ---
+      duration_ms: 1230.552559
+      type: 'test'
+      ...
+    # Subtest: steady-state renderer.frame allocation ≤ 8 B/frame (D-ORC-5)
+    not ok 3 - steady-state renderer.frame allocation ≤ 8 B/frame (D-ORC-5) # TODO B2: 25.4 kB/frame — shadow characterCaster + characters packOne (see CHANGELOG B2/perf-critic)
+      ---
+      duration_ms: 685.631525
+      type: 'test'
+      location: '/home/user/soccer-united/tests/perf-critic-b2.test.mjs:77:13'
+      failureType: 'testCodeFailure'
+      error: 'renderer.frame allocates 531.1333333333333 B/frame with 22 figures'
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: true
+      actual: false
+      operator: '=='
+      stack: |-
+        TestContext.<anonymous> (file:///home/user/soccer-united/tests/perf-critic-b2.test.mjs:95:14)
+        async Test.run (node:internal/test_runner/test:1054:7)
+        async TestContext.<anonymous> (file:///home/user/soccer-united/tests/perf-critic-b2.test.mjs:77:5)
+        async Test.run (node:internal/test_runner/test:1054:7)
+        async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+      ...
+    1..3
+ok 216 - B2 perf critic: 22 animated figures + ball + goals + shadows
+  ---
+  duration_ms: 4668.417433
+  type: 'test'
+  ...
+# Subtest: ground roll table within ±5% (distance and stop time)
+ok 217 - ground roll table within ±5% (distance and stop time)
+  ---
+  duration_ms: 3.993918
+  type: 'test'
+  ...
+# 6:8.13m/3.40s 10:16.53m/4.47s 14:25.69m/5.24s 18:35.26m/5.84s 22:45.10m/6.33s 26:55.13m/6.75s 32:70.42m/7.28s
+# Subtest: flight table within ±5% (carry, flight time, apex)
+ok 218 - flight table within ±5% (carry, flight time, apex)
+  ---
+  duration_ms: 1.498136
+  type: 'test'
+  ...
+# (30,2.5):12.50m/0.444s/apex 0.27 (30,5):23.17m/0.870s/apex 1.04 (24,8):28.44m/1.375s/apex 2.61 (22,10):31.66m/1.704s/apex 4.01 (16,12):28.03m/2.051s/apex 5.80 (12,13):23.27m/2.233s/apex 6.87 (18,6):17.36m/1.056s/apex 1.53
+# Subtest: aftertouch: a full shot with full side input bends 5 ± 1 m over 25 m
+ok 219 - aftertouch: a full shot with full side input bends 5 ± 1 m over 25 m
+  ---
+  duration_ms: 1.255697
+  type: 'test'
+  ...
+# full side bend 5.17 m, mirrored -5.17 m, none 0.000 m, window ticks 18
+# Subtest: aftertouch: earlier input is stronger; option multipliers scale the bend
+ok 220 - aftertouch: earlier input is stronger; option multipliers scale the bend
+  ---
+  duration_ms: 3.010913
+  type: 'test'
+  ...
+# bend low 2.98 / normal 5.17 / high 6.61 / penalty 2.48 m; spin early 0.700 late 0.250
+# Subtest: aftertouch: pull back lifts (higher, slower), push forward dips (lower, faster)
+ok 221 - aftertouch: pull back lifts (higher, slower), push forward dips (lower, faster)
+  ---
+  duration_ms: 1.197137
+  type: 'test'
+  ...
+# apex base 1.04 lift 4.47 dip 0.35 m
+# Subtest: no tunnelling through posts or crossbar at 32 m/s (sweep of 1 800 shots)
+ok 222 - no tunnelling through posts or crossbar at 32 m/s (sweep of 1 800 shots)
+  ---
+  duration_ms: 73.767049
+  type: 'test'
+  ...
+# 1808 shots, 1045 frame contacts, min centre–axis clearance 0.17000 m (R = 0.170)
+# Subtest: a dead-centre post hit rebounds (e 0.6 ± 5°) and a bar hit deflects
+ok 223 - a dead-centre post hit rebounds (e 0.6 ± 5°) and a bar hit deflects
+  ---
+  duration_ms: 0.383422
+  type: 'test'
+  ...
+# Subtest: side, back and roof netting stop balls from outside (no entry at 32 m/s)
+ok 224 - side, back and roof netting stop balls from outside (no entry at 32 m/s)
+  ---
+  duration_ms: 1.830725
+  type: 'test'
+  ...
+# 23 outside shots, 25 net contacts, 0 ticks inside the goal volume
+# Subtest: shots into the goal stay in the net (500 random shots incl. 32 m/s, lobs, curl)
+ok 225 - shots into the goal stay in the net (500 random shots incl. 32 m/s, lobs, curl)
+  ---
+  duration_ms: 59.755007
+  type: 'test'
+  ...
+# 419/500 went in; 0 escaped the net; 0 illegal entries
+# Subtest: fuzz: 3 000 random fast shots around the goal never penetrate the frame or enter through the netting
+ok 226 - fuzz: 3 000 random fast shots around the goal never penetrate the frame or enter through the netting
+  ---
+  duration_ms: 88.533655
+  type: 'test'
+  ...
+# 7530 contacts, min frame clearance 0.17000 (R 0.170), 0 illegal entries
+# Subtest: IN_NET/HELD flag bits match state.BALL_FLAGS; held balls are frozen; IN_NET clears when the ball is moved out
+ok 227 - IN_NET/HELD flag bits match state.BALL_FLAGS; held balls are frozen; IN_NET clears when the ball is moved out
+  ---
+  duration_ms: 0.262772
+  type: 'test'
+  ...
+# Subtest: ball deflects off a player body (e 0.3), passes ignored players
+ok 228 - ball deflects off a player body (e 0.3), passes ignored players
+  ---
+  duration_ms: 1.676565
+  type: 'test'
+  ...
+# after deflection ball v = (0.37, -3.67), at y 47.66
+# Subtest: mover: 0 → top speed in 0.30 s, stop in 0.20 s, turn rate, reverse penalty
+ok 229 - mover: 0 → top speed in 0.30 s, stop in 0.20 s, turn rate, reverse penalty
+  ---
+  duration_ms: 0.478205
+  type: 'test'
+  ...
+# accel 0.317 s, stop 0.217 s, 90° turn 6 ticks, reverse speed 5.57 m/s
+# Subtest: separation: overlapping movers spread, never closer than one radius
+ok 230 - separation: overlapping movers spread, never closer than one radius
+  ---
+  duration_ms: 15.821103
+  type: 'test'
+  ...
+# Subtest: determinism: scenario tape is repeatable and matches the golden hash
+ok 231 - determinism: scenario tape is repeatable and matches the golden hash
+  ---
+  duration_ms: 28.271135
+  type: 'test'
+  ...
+# final 3983770350, 20 tape hashes, 16 contacts
+# Subtest: determinism: physics tape is bit-identical in Chromium and Node
+ok 232 - determinism: physics tape is bit-identical in Chromium and Node
+  ---
+  duration_ms: 309.131734
+  type: 'test'
+  ...
+# 20 tape hashes identical (final 3983770350)
+# Subtest: budget: ball tick + 22 movers + separation ≤ 0.3 ms per tick
+ok 233 - budget: ball tick + 22 movers + separation ≤ 0.3 ms per tick
+  ---
+  duration_ms: 201.33391
+  type: 'test'
+  ...
+# 13.2 µs per tick
+# Subtest: presets: ids, order, default = large 4/3, clamp and lookup
+ok 234 - presets: ids, order, default = large 4/3, clamp and lookup
+  ---
+  duration_ms: 1.052179
+  type: 'test'
+  ...
+# Subtest: setPitchScale keeps the render scale, recomputes the pitch, fires listeners only on change
+ok 235 - setPitchScale keeps the render scale, recomputes the pitch, fires listeners only on change
+  ---
+  duration_ms: 0.273331
+  type: 'test'
+  ...
+# Subtest: createMatch({ pitchScale }) applies the pitch and records it; omitted → the active pitch
+ok 236 - createMatch({ pitchScale }) applies the pitch and records it; omitted → the active pitch
+  ---
+  duration_ms: 4.22508
+  type: 'test'
+  ...
+# Subtest: switching presets between matches in one page: no stale sim geometry / AI view
+ok 237 - switching presets between matches in one page: no stale sim geometry / AI view
+  ---
+  duration_ms: 429.865969
+  type: 'test'
+  ...
+# Subtest: scaledAi: listed keys × k^e, unlisted keys and levels untouched, identity on the reference pitch
+ok 238 - scaledAi: listed keys × k^e, unlisted keys and levels untouched, identity on the reference pitch
+  ---
+  duration_ms: 1.822781
+  type: 'test'
+  ...
+# Subtest: codec: the largest preset round-trips exactly at the far corners (same 215 / 25 B)
+ok 239 - codec: the largest preset round-trips exactly at the far corners (same 215 / 25 B)
+  ---
+  duration_ms: 1.203394
+  type: 'test'
+  ...
+# Subtest: FULL keyframe carries the pitch; the guest state follows it on its next step
+ok 240 - FULL keyframe carries the pitch; the guest state follows it on its next step
+  ---
+  duration_ms: 2.509759
+  type: 'test'
+  ...
+# Subtest: loopback host/guest on the HUGE pitch: 0 keyframe hash mismatches, presses delivered
+ok 241 - loopback host/guest on the HUGE pitch: 0 keyframe hash mismatches, presses delivered
+  ---
+  duration_ms: 535.307983
+  type: 'test'
+  ...
+# Subtest: projection constants (§2.2)
+ok 242 - projection constants (§2.2)
+  ---
+  duration_ms: 1.668377
+  type: 'test'
+  ...
+# Subtest: metric constants round onto the locked world-px table
+ok 243 - metric constants round onto the locked world-px table
+  ---
+  duration_ms: 0.221034
+  type: 'test'
+  ...
+# Subtest: ends and attack direction switch at half-time
+ok 244 - ends and attack direction switch at half-time
+  ---
+  duration_ms: 0.107402
+  type: 'test'
+  ...
+# Subtest: area tests
+ok 245 - area tests
+  ---
+  duration_ms: 0.201986
+  type: 'test'
+  ...
+# Subtest: default profile: ×1.5 render scale, ×4/3 pitch → ×2 pitch in px; tuning mirrors it
+ok 246 - default profile: ×1.5 render scale, ×4/3 pitch → ×2 pitch in px; tuning mirrors it
+  ---
+  duration_ms: 2.277298
+  type: 'test'
+  ...
+# Subtest: legacy profile restores the locked table exactly; switching back is idempotent
+ok 247 - legacy profile restores the locked table exactly; switching back is idempotent
+  ---
+  duration_ms: 0.198153
+  type: 'test'
+  ...
+# Subtest: codec covers the bigger pitch at the same 215 B snapshot (1/256 m grid, exact round trip)
+ok 248 - codec covers the bigger pitch at the same 215 B snapshot (1/256 m grid, exact round trip)
+  ---
+  duration_ms: 1.849249
+  type: 'test'
+  ...
+# Subtest: formation slots (legacy 68 × 110 frame) scale into the pitch; kick-off stays in the own halves
+ok 249 - formation slots (legacy 68 × 110 frame) scale into the pitch; kick-off stays in the own halves
+  ---
+  duration_ms: 0.333166
+  type: 'test'
+  ...
+# Subtest: png: encode/decode round-trip and the palette ref decodes to the 11 colours
+ok 250 - png: encode/decode round-trip and the palette ref decodes to the 11 colours
+  ---
+  duration_ms: 14.75649
+  type: 'test'
+  ...
+# Subtest: refscene.json: 11 figures + ball, consistent screen/world positions and base-palette kits
+ok 251 - refscene.json: 11 figures + ball, consistent screen/world positions and base-palette kits
+  ---
+  duration_ms: 0.4125
+  type: 'test'
+  ...
+# Subtest: score.py: ref vs itself = 100% everywhere, and the output is byte-stable
+ok 252 - score.py: ref vs itself = 100% everywhere, and the output is byte-stable
+  ---
+  duration_ms: 755.411398
+  type: 'test'
+  ...
+# Subtest: score.py: a perturbed copy moves exactly the affected metrics
+ok 253 - score.py: a perturbed copy moves exactly the affected metrics
+  ---
+  duration_ms: 321.789998
+  type: 'test'
+  ...
+# Subtest: projection matrix maps world metres onto target pixels (oblique, integer camera)
+ok 254 - projection matrix maps world metres onto target pixels (oblique, integer camera)
+  ---
+  duration_ms: 1.134869
+  type: 'test'
+  ...
+# Subtest: shadowGround follows the locked sun (+0.55·z, +0.21·z)
+ok 255 - shadowGround follows the locked sun (+0.55·z, +0.21·z)
+  ---
+  duration_ms: 0.120941
+  type: 'test'
+  ...
+# Subtest: palette: base 11 + standard ramps; q12 grid and cap enforced
+ok 256 - palette: base 11 + standard ramps; q12 grid and cap enforced
+  ---
+  duration_ms: 0.635005
+  type: 'test'
+  ...
+# Subtest: TILE64 is the exact ref grass tile (analysis.json)
+ok 257 - TILE64 is the exact ref grass tile (analysis.json)
+  ---
+  duration_ms: 0.258677
+  type: 'test'
+  ...
+# Subtest: stepped ellipse (rx 63.5, ry 50) reproduces the ref D-arc runs exactly
+ok 258 - stepped ellipse (rx 63.5, ry 50) reproduces the ref D-arc runs exactly
+  ---
+  duration_ms: 1.678704
+  type: 'test'
+  ...
+# Subtest: replay buffer: buffered states == live states; re-sim from the buffer reproduces them (to a real goal)
+ok 259 - replay buffer: buffered states == live states; re-sim from the buffer reproduces them (to a real goal)
+  ---
+  duration_ms: 334.540338
+  type: 'test'
+  ...
+# Subtest: view track: recorded figures / ball / camera play back exactly; in-betweens lerp roots
+ok 260 - view track: recorded figures / ball / camera play back exactly; in-betweens lerp roots
+  ---
+  duration_ms: 99.121871
+  type: 'test'
+  ...
+# Subtest: director: goal → banner on the scorer → rewind → replay (8 s, last 2 s at 0.5×) → return → kick-off pan
+ok 261 - director: goal → banner on the scorer → rewind → replay (8 s, last 2 s at 0.5×) → return → kick-off pan
+  ---
+  duration_ms: 116.717637
+  type: 'test'
+  ...
+# Subtest: director: fire skips the replay; online never holds the sim (no replay)
+ok 262 - director: fire skips the replay; online never holds the sim (no replay)
+  ---
+  duration_ms: 178.515965
+  type: 'test'
+  ...
+# Subtest: S8a packet sizes are unchanged (215 / 25 B)
+ok 263 - S8a packet sizes are unchanged (215 / 25 B)
+  ---
+  duration_ms: 0.601466
+  type: 'test'
+  ...
+# Subtest: room codes: alphabet, normalisation, links, broker ids
+ok 264 - room codes: alphabet, normalisation, links, broker ids
+  ---
+  duration_ms: 10.716934
+  type: 'test'
+  ...
+# Subtest: broker URLs and query overrides
+ok 265 - broker URLs and query overrides
+  ---
+  duration_ms: 0.692538
+  type: 'test'
+  ...
+# Subtest: WebSocket framing: encode / masked parse / split chunks / limits
+ok 266 - WebSocket framing: encode / masked parse / split chunks / limits
+  ---
+  duration_ms: 1.11635
+  type: 'test'
+  ...
+# Subtest: broker: OPEN, relay with src, EXPIRE, ID-TAKEN, reconnect with the same token
+ok 267 - broker: OPEN, relay with src, EXPIRE, ID-TAKEN, reconnect with the same token
+  ---
+  duration_ms: 45.795576
+  type: 'test'
+  ...
+# Subtest: broker: invalid messages close the sender (like the cloud), idle sockets are reaped
+ok 268 - broker: invalid messages close the sender (like the cloud), idle sockets are reaped
+  ---
+  duration_ms: 1411.724951
+  type: 'test'
+  ...
+# Subtest: broker: oversize frame closes with 1009; client reconnects with the same id after a drop
+ok 269 - broker: oversize frame closes with 1009; client reconnects with the same id after a drop
+  ---
+  duration_ms: 1019.580034
+  type: 'test'
+  ...
+# Subtest: connectBroker falls through an unreachable broker to the next one
+ok 270 - connectBroker falls through an unreachable broker to the next one
+  ---
+  duration_ms: 4.354566
+  type: 'test'
+  ...
+# Subtest: sun: §2.5 offsets, normalisation, night-mode hook
+ok 271 - sun: §2.5 offsets, normalisation, night-mode hook
+  ---
+  duration_ms: 1.312989
+  type: 'test'
+  ...
+# Subtest: goal frame toon levels from N·L (−x faces lit, +x shaded, bar top lit, underside shaded)
+ok 272 - goal frame toon levels from N·L (−x faces lit, +x shaded, bar top lit, underside shaded)
+  ---
+  duration_ms: 0.12182
+  type: 'test'
+  ...
+# Subtest: goal CPU twin reproduces ref goal rows 218–255 (block ≥ 95%, frame+net rows 218–248 100%)
+ok 273 - goal CPU twin reproduces ref goal rows 218–255 (block ≥ 95%, frame+net rows 218–248 100%)
+  ---
+  duration_ms: 4.30851
+  type: 'test'
+  ...
+# Subtest: net shadow carries the 2×2 mesh pattern (ref rows 249–253, mid goal)
+ok 274 - net shadow carries the 2×2 mesh pattern (ref rows 249–253, mid goal)
+  ---
+  duration_ms: 0.301963
+  type: 'test'
+  ...
+# Subtest: top goal: frame in front of the net, net above the crossbar (references.md §I2)
+ok 275 - top goal: frame in front of the net, net above the crossbar (references.md §I2)
+  ---
+  duration_ms: 0.534932
+  type: 'test'
+  ...
+# Subtest: corner flag: 11-px pole (lit/shaded columns) + 4×3 pennant
+ok 276 - corner flag: 11-px pole (lit/shaded columns) + 4×3 pennant
+  ---
+  duration_ms: 0.203453
+  type: 'test'
+  ...
+# Subtest: ball: identity rotation gives the ref 4×4 pattern exactly; rotation rolls it
+ok 277 - ball: identity rotation gives the ref 4×4 pattern exactly; rotation rolls it
+  ---
+  duration_ms: 0.516218
+  type: 'test'
+  ...
+# Subtest: ball shadow: airborne offset 0.55·z·SX px right, 0.21·z·SY px down; hidden at z = 0
+ok 278 - ball shadow: airborne offset 0.55·z·SX px right, 0.21·z·SY px down; hidden at z = 0
+  ---
+  duration_ms: 0.108313
+  type: 'test'
+  ...
+# Subtest: view/ball.js: rolling integrates the rotation (angle = distance / rollRadius)
+ok 279 - view/ball.js: rolling integrates the rotation (angle = distance / rollRadius)
+  ---
+  duration_ms: 0.492772
+  type: 'test'
+  ...
+# Subtest: GPU: ref scene goal block ≥ 90% exact, GPU == CPU twin on goal pixels, ball 4×4 exact
+ok 280 - GPU: ref scene goal block ≥ 90% exact, GPU == CPU twin on goal pixels, ball 4×4 exact
+  ---
+  duration_ms: 1850.365376
+  type: 'test'
+  ...
+# Subtest: GPU: airborne ball shadow separates by round(0.55·z·SX) px; top goal + flags draw
+ok 281 - GPU: airborne ball shadow separates by round(0.55·z·SX) px; top goal + flags draw
+  ---
+  duration_ms: 3049.805654
+  type: 'test'
+  ...
+# Subtest: cold first match after warmUpSim: ≤ 1 KB/tick median, ≤ 25 MB per match
+not ok 282 - cold first match after warmUpSim: ≤ 1 KB/tick median, ≤ 25 MB per match
+  ---
+  duration_ms: 5469.959831
+  type: 'test'
+  location: '/home/user/soccer-united/tests/sim-cold-alloc.test.mjs:25:1'
+  failureType: 'testCodeFailure'
+  error: '25.3 MB per match'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: true
+  actual: false
+  operator: '=='
+  stack: |-
+    TestContext.<anonymous> (file:///home/user/soccer-united/tests/sim-cold-alloc.test.mjs:30:10)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    Test.start (node:internal/test_runner/test:944:17)
+    startSubtestAfterBootstrap (node:internal/test_runner/harness:296:17)
+  ...
+# warm-up 1995 ms; first match median 385 B/tick, p90 931, max 30427, 25.3 MB/match (32 windows)
+# Subtest: golden hash: 600 ticks of the scripted tape (two humans)
+ok 283 - golden hash: 600 ticks of the scripted tape (two humans)
+  ---
+  duration_ms: 77.5209
+  type: 'test'
+  ...
+# Subtest: reproducible: same tape → same hash; clone mid-way and continue → same hash
+ok 284 - reproducible: same tape → same hash; clone mid-way and continue → same hash
+  ---
+  duration_ms: 80.525163
+  type: 'test'
+  ...
+# Subtest: step(state, inputs, T) matches a createSim context
+ok 285 - step(state, inputs, T) matches a createSim context
+  ---
+  duration_ms: 38.971291
+  type: 'test'
+  ...
+# Subtest: tap fire = ground pass to a team-mate in the cone; control follows the receiver
+ok 286 - tap fire = ground pass to a team-mate in the cone; control follows the receiver
+  ---
+  duration_ms: 4.639294
+  type: 'test'
+  ...
+# Subtest: hold fire = shot; power grows with hold time; holdMax auto-releases at power 1
+ok 287 - hold fire = shot; power grows with hold time; holdMax auto-releases at power 1
+  ---
+  duration_ms: 12.977349
+  type: 'test'
+  ...
+# Subtest: aftertouch: the stick after a shot bends it (left vs right)
+ok 288 - aftertouch: the stick after a shot bends it (left vs right)
+  ---
+  duration_ms: 10.846255
+  type: 'test'
+  ...
+# Subtest: dribbling keeps the ball at the feet while running
+ok 289 - dribbling keeps the ball at the feet while running
+  ---
+  duration_ms: 6.009827
+  type: 'test'
+  ...
+# Subtest: slide into an opponent from behind: foul → free kick, in the own box → penalty
+ok 290 - slide into an opponent from behind: foul → free kick, in the own box → penalty
+  ---
+  duration_ms: 9.701257
+  type: 'test'
+  ...
+# Subtest: out of play → throw-in / goal kick / corner for the right team
+ok 291 - out of play → throw-in / goal kick / corner for the right team
+  ---
+  duration_ms: 14.689319
+  type: 'test'
+  ...
+# Subtest: goal → score, freeze, kick-off by the conceding team
+ok 292 - goal → score, freeze, kick-off by the conceding team
+  ---
+  duration_ms: 10.279324
+  type: 'test'
+  ...
+# Subtest: halftime swaps ends; the other team kicks off the second half
+ok 293 - halftime swaps ends; the other team kicks off the second half
+  ---
+  duration_ms: 45.241164
+  type: 'test'
+  ...
+# Subtest: full AI matches end; every set piece resolves in time; nobody stalls
+ok 294 - full AI matches end; every set piece resolves in time; nobody stalls
+  ---
+  duration_ms: 1244.006095
+  type: 'test'
+  ...
+# Subtest: a human who never touches the controls still gets through a match (auto-take)
+ok 295 - a human who never touches the controls still gets through a match (auto-take)
+  ---
+  duration_ms: 110.379494
+  type: 'test'
+  ...
+# Subtest: human-vs-CPU smoke: the scripted human side shoots and concedes over twelve full matches (normal)
+ok 296 - human-vs-CPU smoke: the scripted human side shoots and concedes over twelve full matches (normal)
+  ---
+  duration_ms: 4634.693192
+  type: 'test'
+  ...
+# Subtest: no NaN and bounded entities after the smoke tape
+ok 297 - no NaN and bounded entities after the smoke tape
+  ---
+  duration_ms: 22.160716
+  type: 'test'
+  ...
+# Subtest: figurePivotPx: off at zRange 0, mean of planted feet, lower foot dominates
+ok 298 - figurePivotPx: off at zRange 0, mean of planted feet, lower foot dominates
+  ---
+  duration_ms: 0.498774
+  type: 'test'
+  ...
+# Subtest: tuning: depth pivot and row-budget shape knobs are set
+ok 299 - tuning: depth pivot and row-budget shape knobs are set
+  ---
+  duration_ms: 0.069108
+  type: 'test'
+  ...
+# Subtest: row budget in the browser (chars scene facings, head shape, boots)
+    # Subtest: idle + run keys: 12–13 rows in all 8 facings (class 1), ≤ 2 of 72 at 14 (B2: 12 of 72)
+    ok 1 - idle + run keys: 12–13 rows in all 8 facings (class 1), ≤ 2 of 72 at 14 (B2: 12 of 72)
+      ---
+      duration_ms: 0.474344
+      type: 'test'
+      ...
+    # Subtest: upright heads rasterise as 4 rows, widest row 5 px (headSnap)
+    ok 2 - upright heads rasterise as 4 rows, widest row 5 px (headSnap)
+      ---
+      duration_ms: 0.278804
+      type: 'test'
+      ...
+    1..2
+ok 300 - row budget in the browser (chars scene facings, head shape, boots)
+  ---
+  duration_ms: 1855.456534
+  type: 'test'
+  ...
+# Subtest: createMatch returns exactly the §4.3 shape
+ok 301 - createMatch returns exactly the §4.3 shape
+  ---
+  duration_ms: 2.742097
+  type: 'test'
+  ...
+# Subtest: kick-off layout: own halves, 9.15 m rule, taker at the ball
+ok 302 - kick-off layout: own halves, 9.15 m rule, taker at the ball
+  ---
+  duration_ms: 0.29862
+  type: 'test'
+  ...
+# Subtest: createMatch takes numbers, roles and attributes from teams.json
+ok 303 - createMatch takes numbers, roles and attributes from teams.json
+  ---
+  duration_ms: 0.25345
+  type: 'test'
+  ...
+# Subtest: clone is deep and independent; copyInto reuses objects
+ok 304 - clone is deep and independent; copyInto reuses objects
+  ---
+  duration_ms: 1.33161
+  type: 'test'
+  ...
+# Subtest: quantize is idempotent and lands on the codec grid
+ok 305 - quantize is idempotent and lands on the codec grid
+  ---
+  duration_ms: 1.451597
+  type: 'test'
+  ...
+# Subtest: hashState: pure, order-sensitive, detects small changes
+ok 306 - hashState: pure, order-sensitive, detects small changes
+  ---
+  duration_ms: 1.097793
+  type: 'test'
+  ...
+# Subtest: InputFrame codec: 2 bytes, round-trip, vector helpers
+ok 307 - InputFrame codec: 2 bytes, round-trip, vector helpers
+  ---
+  duration_ms: 3.376735
+  type: 'test'
+  ...
+# Subtest: makeEvent shape
+ok 308 - makeEvent shape
+  ---
+  duration_ms: 0.149595
+  type: 'test'
+  ...
+# Subtest: copyInto (B2-fix-game): a played match copies exactly, restart null ↔ object reuses one object
+ok 309 - copyInto (B2-fix-game): a played match copies exactly, restart null ↔ object reuses one object
+  ---
+  duration_ms: 164.780039
+  type: 'test'
+  ...
+# Subtest: every formation: 11 slots, slot 0 GK, inside the pitch; listed in ai.json
+ok 310 - every formation: 11 slots, slot 0 GK, inside the pitch; listed in ai.json
+  ---
+  duration_ms: 0.955599
+  type: 'test'
+  ...
+# Subtest: kick-off slots stay in the own half and outside the centre circle
+ok 311 - kick-off slots stay in the own half and outside the centre circle
+  ---
+  duration_ms: 0.386102
+  type: 'test'
+  ...
+# Subtest: slot frame mirrors between the ends
+ok 312 - slot frame mirrors between the ends
+  ---
+  duration_ms: 0.77919
+  type: 'test'
+  ...
+# Subtest: kits: a clash gives the away team its away kit
+ok 313 - kits: a clash gives the away team its away kit
+  ---
+  duration_ms: 0.843849
+  type: 'test'
+  ...
+# Subtest: createMatch with a 5-3-2 vs 4-3-3 setup plays its kick-off
+ok 314 - createMatch with a 5-3-2 vs 4-3-3 setup plays its kick-off
+  ---
+  duration_ms: 17.00189
+  type: 'test'
+  ...
+# Subtest: camera stays inside its limits, snaps to integers, follows the ball
+ok 315 - camera stays inside its limits, snaps to integers, follows the ball
+  ---
+  duration_ms: 150.731767
+  type: 'test'
+  ...
+# Subtest: all tuning files load and every number is finite
+ok 316 - all tuning files load and every number is finite
+  ---
+  duration_ms: 7.123522
+  type: 'test'
+  ...
+# Subtest: spot-check SYNTHESIS §2–§3 values
+ok 317 - spot-check SYNTHESIS §2–§3 values
+  ---
+  duration_ms: 2.442026
+  type: 'test'
+  ...
+# Subtest: options resolve difficulty, pitch type and aftertouch
+ok 318 - options resolve difficulty, pitch type and aftertouch
+  ---
+  duration_ms: 3.068598
+  type: 'test'
+  ...
+# Subtest: deepMerge / get / set
+ok 319 - deepMerge / get / set
+  ---
+  duration_ms: 0.76253
+  type: 'test'
+  ...
+# Subtest: ball view: updateAt rolls at v/R per second, not at rest, held or on the same time
+ok 320 - ball view: updateAt rolls at v/R per second, not at rest, held or on the same time
+  ---
+  duration_ms: 0.926099
+  type: 'test'
+  ...
+# Subtest: ball view: airborne ball keeps turning the way it travels; |ω| capped
+ok 321 - ball view: airborne ball keeps turning the way it travels; |ω| capped
+  ---
+  duration_ms: 0.26542
+  type: 'test'
+  ...
+# Subtest: match view feeds the ball view the elapsed sim time (U3 item 1 root cause)
+ok 322 - match view feeds the ball view the elapsed sim time (U3 item 1 root cause)
+  ---
+  duration_ms: 0.178114
+  type: 'test'
+  ...
+# Subtest: render.json: rolling ball casts a ground shadow (game profile), legacy ref unchanged
+ok 323 - render.json: rolling ball casts a ground shadow (game profile), legacy ref unchanged
+  ---
+  duration_ms: 0.073904
+  type: 'test'
+  ...
+# Subtest: referee kit: ≥ kitClashDE from both outfield shirts for every ordered team pair
+ok 324 - referee kit: ≥ kitClashDE from both outfield shirts for every ordered team pair
+  ---
+  duration_ms: 14.368869
+  type: 'test'
+  ...
+# Subtest: HUD: card banner after the whistle hold, with the player; card in the referee hand
+ok 325 - HUD: card banner after the whistle hold, with the player; card in the referee hand
+  ---
+  duration_ms: 4.102298
+  type: 'test'
+  ...
+# Subtest: audio: a card blows a second long whistle after the foul blast
+ok 326 - audio: a card blows a second long whistle after the foul blast
+  ---
+  duration_ms: 0.237547
+  type: 'test'
+  ...
+# Subtest: scenes/game.js: the attract demo swaps renderers only after the next demo exists ('fbo' crash)
+ok 327 - scenes/game.js: the attract demo swaps renderers only after the next demo exists ('fbo' crash)
+  ---
+  duration_ms: 0.158586
+  type: 'test'
+  ...
+# Subtest: switching: no automatic switch while defending (the opponents keep the ball for 3 s)
+ok 328 - switching: no automatic switch while defending (the opponents keep the ball for 3 s)
+  ---
+  duration_ms: 46.897949
+  type: 'test'
+  ...
+# Subtest: switching: FIRE out of tackle reach switches to the team-mate nearest the ball; FIRE again in reach slides
+ok 329 - switching: FIRE out of tackle reach switches to the team-mate nearest the ball; FIRE again in reach slides
+  ---
+  duration_ms: 14.21953
+  type: 'test'
+  ...
+# Subtest: switching: a team-mate who gains the ball gets control at once (the only automatic switch)
+ok 330 - switching: a team-mate who gains the ball gets control at once (the only automatic switch)
+  ---
+  duration_ms: 0.764199
+  type: 'test'
+  ...
+# Subtest: switching: no flip-flop — a full match with a passive human slot switches only to our carriers
+ok 331 - switching: no flip-flop — a full match with a passive human slot switches only to our carriers
+  ---
+  duration_ms: 218.401158
+  type: 'test'
+  ...
+# Subtest: slide tackle travels ~1.6–2× further than U2 (owner item 5)
+ok 332 - slide tackle travels ~1.6–2× further than U2 (owner item 5)
+  ---
+  duration_ms: 12.829917
+  type: 'test'
+  ...
+# Subtest: keeper holding the ball: every attacker is out of the box within 3 s and stays out until the release
+ok 333 - keeper holding the ball: every attacker is out of the box within 3 s and stays out until the release
+  ---
+  duration_ms: 4.721162
+  type: 'test'
+  ...
+# Subtest: keeper probe: no weird dives (wide, slow, reachable, wrong way, passed, early, repeat, own)
+ok 334 - keeper probe: no weird dives (wide, slow, reachable, wrong way, passed, early, repeat, own)
+  ---
+  duration_ms: 537.285133
+  type: 'test'
+  ...
+# Subtest: fouls and cards happen in normal AI play (4 matches)
+ok 335 - fouls and cards happen in normal AI play (4 matches)
+  ---
+  duration_ms: 1604.703697
+  type: 'test'
+  ...
+# Subtest: red card: the fouler is sent off and walks off, his team plays 10 with a full back line, the referee shows red
+ok 336 - red card: the fouler is sent off and walks off, his team plays 10 with a full back line, the referee shows red
+  ---
+  duration_ms: 62.567511
+  type: 'test'
+  ...
+# Subtest: second yellow is a red (why "second")
+ok 337 - second yellow is a red (why "second")
+  ---
+  duration_ms: 3.921834
+  type: 'test'
+  ...
+# Subtest: referee state is deterministic, hashed, and survives clone / copyInto
+ok 338 - referee state is deterministic, hashed, and survives clone / copyInto
+  ---
+  duration_ms: 63.553044
+  type: 'test'
+  ...
+# Subtest: codec: snapshot stays 215 B and carries the referee exactly; FULL v3 carries referee + card stats
+ok 339 - codec: snapshot stays 215 B and carries the referee exactly; FULL v3 carries referee + card stats
+  ---
+  duration_ms: 5.187405
+  type: 'test'
+  ...
+# Subtest: loopback host + guest with a red card: guest gets the card event, the sent-off flag and the referee; keyframes match
+ok 340 - loopback host + guest with a red card: guest gets the card event, the sent-off flag and the referee; keyframes match
+  ---
+  duration_ms: 779.040833
+  type: 'test'
+  ...
+# Subtest: fillLayout covers the canvas with integer s×s pixels and splits the overflow
+ok 341 - fillLayout covers the canvas with integer s×s pixels and splits the overflow
+  ---
+  duration_ms: 0.760035
+  type: 'test'
+  ...
+# Subtest: zoom levels: cover band, pixel cap, default nearest the 320×256 cover, menu level holds 320×256
+ok 342 - zoom levels: cover band, pixel cap, default nearest the 320×256 cover, menu level holds 320×256
+  ---
+  duration_ms: 0.969119
+  type: 'test'
+  ...
+# Subtest: HUD boxes anchor to the frame edges (= the 320×256 constants at 320×256)
+ok 343 - HUD boxes anchor to the frame edges (= the 320×256 constants at 320×256)
+  ---
+  duration_ms: 0.167175
+  type: 'test'
+  ...
+# Subtest: layer resize and drawing origin
+ok 344 - layer resize and drawing origin
+  ---
+  duration_ms: 0.30404
+  type: 'test'
+  ...
+# Subtest: touch layout in fill mode: overlay in every orientation, never turn
+ok 345 - touch layout in fill mode: overlay in every orientation, never turn
+  ---
+  duration_ms: 0.346413
+  type: 'test'
+  ...
+1..345
+# tests 357
+# suites 0
+# pass 354
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 2
+# duration_ms 350112.943557
+EXIT 1

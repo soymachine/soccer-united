@@ -1,0 +1,280 @@
+{
+ "cards": 10,
+ "refereeOnScreenWhileCardShown": 6,
+ "rows": [
+  {
+   "seed": 7,
+   "cardTick": 7009,
+   "tick": 7063,
+   "act": "yellow",
+   "ref": [
+    24.3,
+    65
+   ],
+   "target": 12,
+   "tgtPos": [
+    4.8,
+    58
+   ],
+   "dRefTgt": 20.7,
+   "refPx": 64,
+   "tgtPx": 145,
+   "sentOff": false,
+   "ball": [
+    5.3,
+    49.6
+   ]
+  },
+  {
+   "seed": 7,
+   "cardTick": 9793,
+   "tick": 9847,
+   "act": "yellow",
+   "ref": [
+    49.6,
+    81.9
+   ],
+   "target": 13,
+   "tgtPos": [
+    45.3,
+    104.6
+   ],
+   "dRefTgt": 23.1,
+   "refPx": 0,
+   "tgtPx": 161,
+   "sentOff": false,
+   "ball": [
+    40.2,
+    97.6
+   ]
+  },
+  {
+   "seed": 7,
+   "cardTick": 17947,
+   "tick": 18001,
+   "act": "yellow",
+   "ref": [
+    41.9,
+    64.3
+   ],
+   "target": 2,
+   "tgtPos": [
+    38,
+    28.9
+   ],
+   "dRefTgt": 35.6,
+   "refPx": 0,
+   "tgtPx": 163,
+   "sentOff": false,
+   "ball": [
+    41.1,
+    38
+   ]
+  },
+  {
+   "seed": 14,
+   "cardTick": 457,
+   "tick": 511,
+   "act": "yellow",
+   "ref": [
+    46.7,
+    93.7
+   ],
+   "target": 3,
+   "tgtPos": [
+    24.2,
+    101.4
+   ],
+   "dRefTgt": 23.8,
+   "refPx": 105,
+   "tgtPx": 157,
+   "sentOff": false,
+   "ball": [
+    32.2,
+    105.6
+   ]
+  },
+  {
+   "seed": 14,
+   "cardTick": 11545,
+   "tick": 11599,
+   "act": "yellow",
+   "ref": [
+    52.3,
+    74.9
+   ],
+   "target": 4,
+   "tgtPos": [
+    67,
+    61.9
+   ],
+   "dRefTgt": 19.6,
+   "refPx": 156,
+   "tgtPx": 106,
+   "sentOff": false,
+   "ball": [
+    68.7,
+    70.9
+   ]
+  },
+  {
+   "seed": 14,
+   "cardTick": 15643,
+   "tick": 15697,
+   "act": "yellow",
+   "ref": [
+    48.1,
+    117.3
+   ],
+   "target": 18,
+   "tgtPos": [
+    38.6,
+    133.1
+   ],
+   "dRefTgt": 18.5,
+   "refPx": 165,
+   "tgtPx": 134,
+   "sentOff": false,
+   "ball": [
+    33.4,
+    125.6
+   ]
+  },
+  {
+   "seed": 16,
+   "cardTick": 12511,
+   "tick": 12565,
+   "act": "yellow",
+   "ref": [
+    35.3,
+    50.7
+   ],
+   "target": 3,
+   "tgtPos": [
+    36.6,
+    26.2
+   ],
+   "dRefTgt": 24.5,
+   "refPx": 6,
+   "tgtPx": 156,
+   "sentOff": false,
+   "ball": [
+    31.5,
+    34
+   ]
+  },
+  {
+   "seed": 16,
+   "cardTick": 16759,
+   "tick": 16813,
+   "act": "yellow",
+   "ref": [
+    46.2,
+    80.6
+   ],
+   "target": 2,
+   "tgtPos": [
+    39.9,
+    67.8
+   ],
+   "dRefTgt": 14.3,
+   "refPx": 161,
+   "tgtPx": 107,
+   "sentOff": false,
+   "ball": [
+    32,
+    70
+   ]
+  },
+  {
+   "seed": 17,
+   "cardTick": 17215,
+   "tick": 17269,
+   "act": "yellow",
+   "ref": [
+    56.6,
+    89.8
+   ],
+   "target": 13,
+   "tgtPos": [
+    57.4,
+    114
+   ],
+   "dRefTgt": 24.2,
+   "refPx": 0,
+   "tgtPx": 163,
+   "sentOff": false,
+   "ball": [
+    64.8,
+    108.5
+   ]
+  },
+  {
+   "seed": 18,
+   "cardTick": 17419,
+   "tick": 17473,
+   "act": "red",
+   "ref": [
+    30.9,
+    34.7
+   ],
+   "target": 2,
+   "tgtPos": [
+    38.9,
+    10.5
+   ],
+   "dRefTgt": 25.6,
+   "refPx": 0,
+   "tgtPx": 160,
+   "sentOff": true,
+   "ball": [
+    37.1,
+    17.8
+   ],
+   "walk": [
+    {
+     "s": 1,
+     "x": 37.8,
+     "y": 12.1,
+     "act": "run",
+     "px": 148
+    },
+    {
+     "s": 2,
+     "x": 36.7,
+     "y": 13.8,
+     "act": "run",
+     "px": 141
+    },
+    {
+     "s": 3,
+     "x": 35.5,
+     "y": 15.4,
+     "act": "run",
+     "px": 140
+    },
+    {
+     "s": 4,
+     "x": 34.4,
+     "y": 17.1,
+     "act": "run",
+     "px": 142
+    },
+    {
+     "s": 5,
+     "x": 33.2,
+     "y": 18.7,
+     "act": "run",
+     "px": 152
+    },
+    {
+     "s": 6,
+     "x": 32.1,
+     "y": 20.3,
+     "act": "run",
+     "px": 149
+    }
+   ]
+  }
+ ]
+}

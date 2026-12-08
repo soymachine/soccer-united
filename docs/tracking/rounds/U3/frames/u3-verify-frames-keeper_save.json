@@ -1,0 +1,61 @@
+{
+ "date": "2026-12-08T01:49:30.798Z",
+ "captures": {
+  "keeper_save": {
+   "frame": [
+    480,
+    270
+   ],
+   "zoom": {
+    "scale": 4,
+    "offset": 0
+   },
+   "file": "docs/tracking/rounds/U3/frames/keeper_save_x2.png",
+   "info": {
+    "seed": 7,
+    "tick": 11899,
+    "keeper": 11
+   }
+  }
+ },
+ "slide": null,
+ "keeperHold": null,
+ "cards": [
+  {
+   "seed": 7,
+   "tick": 7009,
+   "red": false,
+   "act": "whistle",
+   "next": 4,
+   "target": 12,
+   "player": {
+    "id": 12,
+    "team": 1,
+    "card": 1,
+    "sentOff": false
+   },
+   "phase": "freekick"
+  },
+  {
+   "seed": 7,
+   "tick": 9793,
+   "red": false,
+   "act": "whistle",
+   "next": 4,
+   "target": 13,
+   "player": {
+    "id": 13,
+    "team": 1,
+    "card": 1,
+    "sentOff": false
+   },
+   "phase": "freekick"
+  }
+ ],
+ "video": null,
+ "errors": [],
+ "seedsUsed": [
+  7
+ ],
+ "missing": []
+}

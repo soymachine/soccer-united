@@ -1,0 +1,80 @@
+{
+ "date": "2026-12-08T01:48:43.443Z",
+ "captures": {
+  "red_card": {
+   "frame": [
+    480,
+    270
+   ],
+   "zoom": {
+    "scale": 4,
+    "offset": 0
+   },
+   "file": "docs/tracking/rounds/U3/frames/red_card_x2.png",
+   "info": {
+    "seed": 18,
+    "tick": 17419,
+    "ref": {
+     "act": "red",
+     "actT": 0.32,
+     "target": 2
+    },
+    "recipient": {
+     "id": 2,
+     "team": 0,
+     "card": 2,
+     "sentOff": true
+    }
+   }
+  },
+  "red_walkoff": {
+   "frame": [
+    480,
+    270
+   ],
+   "zoom": {
+    "scale": 4,
+    "offset": 0
+   },
+   "file": "docs/tracking/rounds/U3/frames/red_walkoff_x2.png",
+   "info": {
+    "seed": 18,
+    "player": 2,
+    "x": 35.52,
+    "y": 15.41,
+    "act": "run",
+    "drawn": true,
+    "scr": [
+     215,
+     164
+    ],
+    "phase": "goalkick"
+   }
+  }
+ },
+ "slide": null,
+ "keeperHold": null,
+ "cards": [
+  {
+   "seed": 18,
+   "tick": 17419,
+   "red": true,
+   "act": "whistle",
+   "next": 5,
+   "target": 2,
+   "player": {
+    "id": 2,
+    "team": 0,
+    "card": 2,
+    "sentOff": true
+   },
+   "phase": "freekick"
+  }
+ ],
+ "video": null,
+ "errors": [],
+ "seedsUsed": [
+  18
+ ],
+ "missing": []
+}

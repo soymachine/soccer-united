@@ -57,11 +57,32 @@ On touch screens, pinch with two fingers (not on a control) to zoom.
 - **B**: a lob along the stick.
 
 ### Without the ball
-- **Fire**: near a loose ground ball, this is a slide tackle. Near a ball in
-  the air, it is a header or volley. Otherwise it switches player.
-- **B**: switches player.
+- **Fire**, checked in this order:
+  1. A ball in the air (0.4 to 2.4 m high) within 2.5 m: header or volley.
+  2. The ball is on the ground, not your team's, and within **5 m**: slide
+     tackle.
+  3. A team-mate is nearer the ball: control **switches to the team-mate
+     nearest the ball**. While you are within 7 m of the ball, he must be at
+     least 1.5 m nearer than you. Beyond 7 m, any nearer team-mate takes over.
+     A second press within 0.3 s of a switch does not switch again.
+  4. You are already the nearest and within 7 m of a loose or opposing ball:
+     you lunge (slide) at it. Otherwise nothing happens.
+- **B**: switches to the team-mate nearest the ball.
 - **Keeper with the ball** (P1 controls him while he holds it): tap to throw,
-  hold to punt.
+  hold to punt. He throws by himself after 3 s.
+
+### When control switches by itself
+Control never changes on its own while the other team has the ball. It moves
+automatically only in these cases:
+- A team-mate gains the ball: he receives a pass, wins a tackle, or the keeper
+  catches it.
+- Your team takes a set piece: you get the taker.
+- Your keeper releases the ball: you get the team-mate nearest the ball.
+- Your player is sent off: you get the team-mate nearest the ball.
+
+Rules and thresholds: `data/tuning/ai.json switching` and
+`gameplay.json controls.slideTriggerDist_m`. The decisions are D-U3-game-1 and
+D-U3-fix-game-5.
 
 ## Pitch size and zoom
 

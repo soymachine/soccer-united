@@ -1,0 +1,504 @@
+{
+ "date": "2026-12-08T01:44:19.380Z",
+ "captures": {
+  "referee_follow_a": {
+   "frame": [
+    480,
+    270
+   ],
+   "zoom": {
+    "scale": 4,
+    "offset": 0
+   },
+   "file": "docs/tracking/rounds/U3/frames/referee_follow_a_x2.png",
+   "info": {
+    "seed": 7,
+    "tick": 1501,
+    "refPx": 156,
+    "ref": [
+     33.3,
+     63.8
+    ],
+    "act": "run",
+    "ball": [
+     16.4,
+     62.6
+    ],
+    "dBall": 16.9
+   }
+  },
+  "slide_start": {
+   "frame": [
+    480,
+    270
+   ],
+   "zoom": {
+    "scale": 4,
+    "offset": 0
+   },
+   "file": "docs/tracking/rounds/U3/frames/slide_start_x2.png"
+  },
+  "slide_end": {
+   "frame": [
+    480,
+    270
+   ],
+   "zoom": {
+    "scale": 4,
+    "offset": 0
+   },
+   "file": "docs/tracking/rounds/U3/frames/slide_end_x2.png"
+  },
+  "referee_follow_b": {
+   "frame": [
+    480,
+    270
+   ],
+   "zoom": {
+    "scale": 4,
+    "offset": 0
+   },
+   "file": "docs/tracking/rounds/U3/frames/referee_follow_b_x2.png",
+   "info": {
+    "seed": 7,
+    "tick": 6001,
+    "refPx": 136,
+    "ref": [
+     28.7,
+     25.3
+    ],
+    "act": "run",
+    "ball": [
+     44.5,
+     16.5
+    ],
+    "dBall": 18.1
+   }
+  },
+  "yellow_card": {
+   "frame": [
+    480,
+    270
+   ],
+   "zoom": {
+    "scale": 4,
+    "offset": 0
+   },
+   "file": "docs/tracking/rounds/U3/frames/yellow_card_x2.png",
+   "info": {
+    "seed": 14,
+    "tick": 11545,
+    "ref": {
+     "act": "yellow",
+     "actT": 0.32,
+     "target": 4
+    },
+    "recipient": {
+     "id": 4,
+     "team": 0,
+     "card": 1,
+     "sentOff": false
+    }
+   }
+  },
+  "keeper_save": {
+   "frame": [
+    480,
+    270
+   ],
+   "zoom": {
+    "scale": 4,
+    "offset": 0
+   },
+   "file": "docs/tracking/rounds/U3/frames/keeper_save_x2.png",
+   "info": {
+    "seed": 7,
+    "tick": 11899,
+    "keeper": 11
+   }
+  },
+  "red_card": {
+   "frame": [
+    480,
+    270
+   ],
+   "zoom": {
+    "scale": 4,
+    "offset": 0
+   },
+   "file": "docs/tracking/rounds/U3/frames/red_card_x2.png",
+   "info": {
+    "seed": 18,
+    "tick": 17419,
+    "ref": {
+     "act": "red",
+     "actT": 0.32,
+     "target": 2
+    },
+    "recipient": {
+     "id": 2,
+     "team": 0,
+     "card": 2,
+     "sentOff": true
+    }
+   }
+  },
+  "red_walkoff": {
+   "frame": [
+    480,
+    270
+   ],
+   "zoom": {
+    "scale": 4,
+    "offset": 0
+   },
+   "file": "docs/tracking/rounds/U3/frames/red_walkoff_x2.png",
+   "info": {
+    "seed": 18,
+    "player": 2,
+    "x": 35.52,
+    "y": 15.41,
+    "act": "run",
+    "drawn": true,
+    "scr": [
+     215,
+     164
+    ],
+    "phase": "goalkick"
+   }
+  },
+  "ball_shadow_rest": {
+   "frame": [
+    480,
+    270
+   ],
+   "zoom": {
+    "scale": 4,
+    "offset": 0
+   },
+   "file": "docs/tracking/rounds/U3/frames/ball_shadow_rest_x2.png"
+  },
+  "ball_roll_1": {
+   "frame": [
+    480,
+    270
+   ],
+   "zoom": {
+    "scale": 4,
+    "offset": 0
+   },
+   "file": "docs/tracking/rounds/U3/frames/ball_roll_1_x2.png"
+  },
+  "ball_roll_2": {
+   "frame": [
+    480,
+    270
+   ],
+   "zoom": {
+    "scale": 4,
+    "offset": 0
+   },
+   "file": "docs/tracking/rounds/U3/frames/ball_roll_2_x2.png"
+  },
+  "ball_roll_3": {
+   "frame": [
+    480,
+    270
+   ],
+   "zoom": {
+    "scale": 4,
+    "offset": 0
+   },
+   "file": "docs/tracking/rounds/U3/frames/ball_roll_3_x2.png"
+  },
+  "ball_shadow_roll": {
+   "frame": [
+    480,
+    270
+   ],
+   "zoom": {
+    "scale": 4,
+    "offset": 0
+   },
+   "file": "docs/tracking/rounds/U3/frames/ball_shadow_roll_x2.png"
+  },
+  "keeper_hold": {
+   "frame": [
+    480,
+    270
+   ],
+   "zoom": {
+    "scale": 4,
+    "offset": 0
+   },
+   "file": "docs/tracking/rounds/U3/frames/keeper_hold_x2.png"
+  }
+ },
+ "slide": {
+  "seed": 7,
+  "tick": 980,
+  "player": 14,
+  "ticks": 58,
+  "dist_m": 6.41,
+  "dist_px": 51.5,
+  "from_px": [
+   227,
+   139
+  ],
+  "to_px": [
+   279,
+   131
+  ]
+ },
+ "keeperHold": {
+  "seed": 7,
+  "tick": 4735,
+  "keeper": 11,
+  "attackersInBoxAtStart": 2,
+  "inBoxEvery0_25s": [
+   2,
+   2,
+   1,
+   1
+  ],
+  "more": 53,
+  "inBoxAtRelease": 0,
+  "holdT": 1.88
+ },
+ "cards": [
+  {
+   "seed": 7,
+   "tick": 7009,
+   "red": false,
+   "act": "whistle",
+   "next": 4,
+   "target": 12,
+   "player": {
+    "id": 12,
+    "team": 1,
+    "card": 1,
+    "sentOff": false
+   },
+   "phase": "freekick"
+  },
+  {
+   "seed": 7,
+   "tick": 9793,
+   "red": false,
+   "act": "whistle",
+   "next": 4,
+   "target": 13,
+   "player": {
+    "id": 13,
+    "team": 1,
+    "card": 1,
+    "sentOff": false
+   },
+   "phase": "freekick"
+  },
+  {
+   "seed": 7,
+   "tick": 17947,
+   "red": false,
+   "act": "whistle",
+   "next": 4,
+   "target": 2,
+   "player": {
+    "id": 2,
+    "team": 0,
+    "card": 1,
+    "sentOff": false
+   },
+   "phase": "freekick"
+  },
+  {
+   "seed": 14,
+   "tick": 457,
+   "red": false,
+   "act": "whistle",
+   "next": 4,
+   "target": 3,
+   "player": {
+    "id": 3,
+    "team": 0,
+    "card": 1,
+    "sentOff": false
+   },
+   "phase": "freekick"
+  },
+  {
+   "seed": 14,
+   "tick": 11545,
+   "red": false,
+   "act": "whistle",
+   "next": 4,
+   "target": 4,
+   "player": {
+    "id": 4,
+    "team": 0,
+    "card": 1,
+    "sentOff": false
+   },
+   "phase": "freekick"
+  },
+  {
+   "seed": 14,
+   "tick": 15643,
+   "red": false,
+   "act": "whistle",
+   "next": 4,
+   "target": 18,
+   "player": {
+    "id": 18,
+    "team": 1,
+    "card": 1,
+    "sentOff": false
+   },
+   "phase": "freekick"
+  },
+  {
+   "seed": 16,
+   "tick": 12511,
+   "red": false,
+   "act": "whistle",
+   "next": 4,
+   "target": 3,
+   "player": {
+    "id": 3,
+    "team": 0,
+    "card": 1,
+    "sentOff": false
+   },
+   "phase": "freekick"
+  },
+  {
+   "seed": 16,
+   "tick": 16759,
+   "red": false,
+   "act": "whistle",
+   "next": 4,
+   "target": 2,
+   "player": {
+    "id": 2,
+    "team": 0,
+    "card": 1,
+    "sentOff": false
+   },
+   "phase": "freekick"
+  },
+  {
+   "seed": 17,
+   "tick": 17215,
+   "red": false,
+   "act": "whistle",
+   "next": 4,
+   "target": 13,
+   "player": {
+    "id": 13,
+    "team": 1,
+    "card": 1,
+    "sentOff": false
+   },
+   "phase": "freekick"
+  },
+  {
+   "seed": 18,
+   "tick": 17419,
+   "red": true,
+   "act": "whistle",
+   "next": 5,
+   "target": 2,
+   "player": {
+    "id": 2,
+    "team": 0,
+    "card": 2,
+    "sentOff": true
+   },
+   "phase": "freekick"
+  }
+ ],
+ "video": {
+  "file": "docs/tracking/rounds/U3/play.mp4",
+  "seed": 7,
+  "startTick": 6289,
+  "cardTick": 7009,
+  "endTick": 7512,
+  "simSeconds": 20.4,
+  "wall_ms": 21014,
+  "tick": 7512,
+  "fouls": 1,
+  "yel": 1,
+  "red": 0,
+  "fps": null
+ },
+ "errors": [],
+ "seedsUsed": [
+  7,
+  8,
+  9,
+  10,
+  11,
+  12,
+  13,
+  14,
+  15,
+  16,
+  17,
+  18
+ ],
+ "missing": [],
+ "ballRoll": {
+  "frames": [
+   {
+    "x": 27.149,
+    "z": 0,
+    "v": 8.93,
+    "rot": [
+     0.9676,
+     0,
+     0.2527,
+     0
+    ],
+    "centre": [
+     213,
+     157
+    ]
+   },
+   {
+    "x": 27.297,
+    "z": 0,
+    "v": 8.86,
+    "rot": [
+     0.8732,
+     0,
+     0.4873,
+     0
+    ],
+    "centre": [
+     215,
+     157
+    ]
+   },
+   {
+    "x": 27.444,
+    "z": 0,
+    "v": 8.79,
+    "rot": [
+     0.7244,
+     0,
+     0.6894,
+     0
+    ],
+    "centre": [
+     216,
+     157
+    ]
+   }
+  ],
+  "changedPxBetweenFrames": [
+   33,
+   30
+  ]
+ },
+ "note": "captures slide/keeper_hold/keeper_save/yellow_card/red_card/red_walkoff re-taken with --only (camera-fresh crops, on-screen slider, HELD = flag 2); see u3-verify-frames-<name>.json"
+}

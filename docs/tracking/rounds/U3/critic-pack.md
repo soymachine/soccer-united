@@ -1,6 +1,6 @@
 # Critic pack — round U3
 
-Generated 2026-12-07T23:53:34.955Z in 78.7 s by `node tools/qa/critic-pack.mjs --round U3`. Previous round for deltas: `U2`.
+Generated 2026-12-08T01:51:47.748Z in 39.7 s by `node tools/qa/critic-pack.mjs --round U3`. Previous round for deltas: `U2`.
 
 ## 1. Refcompare (style critic)
 
@@ -43,24 +43,23 @@ Crops (ref | render | diff): [ball](refcompare/crops/ball_x8.png), [dArc](refcom
 
 ## 3. Performance (perf critic)
 
-`perf: match frame 320x256 s2 1019 frames 50.6 fps | frame p95 30.455 ms | sim p95 0.73 ms [ok] | prep p50/p95 0.305/4.51 ms [OVER] | gpu p95 n/a [unmeasured] | draws max 7 [ok] | alloc ~2113 B/frame (floor 16), 24 GCs [OVER] | long tasks 8 | heap Δ 2.7 MB | host load 11.67→13.44/4 cores (BUSY)`
+`perf: match frame 320x256 s2 1201 frames 59.9 fps | frame p95 16.84 ms | sim p95 0.3 ms [ok] | prep p50/p95 0.205/0.31 ms [ok] | gpu p95 n/a [unmeasured] | draws max 7 [ok] | alloc ~1113.9 B/frame (floor 16), 28 GCs [OVER] | long tasks 0 | heap Δ 1.17 MB | host load 1.63→1.66/4 cores`
 
 | budget (§4.1) | limit | value | status |
 |---|---|---|---|
 | drawCalls | 20 | 7 | PASS |
-| simMs (p95 per frame) | 1.5 | 0.73 | PASS |
-| renderPrepMs (p95) | 1 | 4.51 | FAIL |
+| simMs (p95 per frame) | 1.5 | 0.3 | PASS |
+| renderPrepMs (p95) | 1 | 0.31 | PASS |
 | gpuMs (p95 sum of passes) | 2 | n/a | UNMEASURED — no EXT_disjoint_timer_query (headless/software) |
-| allocs | 0 (+8 B slack; noise floor 16 B) | 2097 bytes/frame (sync probe: median of 7 GC-free windows of gc() + 60 × step+render) | FAIL |
+| allocs | 0 (+8 B slack; noise floor 16 B) | 1097.9 bytes/frame (sync probe: median of 7 GC-free windows of gc() + 60 × step+render) | FAIL |
 
 Budget verdict: **fail** (unmeasured: gpuMs)
 
-Δ vs previous round: fps -9.1, frameMsP95 +12.2, simMsP95 +0.46, renderPrepMsP95 +4.17, gpuMsP95 n/a, drawCallsMax 0, allocBytesPerFrame +886.8
+Δ vs previous round: fps +0.2, frameMsP95 -1.415, simMsP95 +0.03, renderPrepMsP95 -0.03, gpuMsP95 n/a, drawCallsMax 0, allocBytesPerFrame -112.3
 - warning: software renderer (SwiftShader): frame rate and GPU time are not representative of real hardware
-- warning: busy host (load 11.67→13.44 on 4 cores): prep/frame p95 are load-sensitive; compare p50 or re-run idle
 
 Raw numbers: [perf.json](perf.json).
 
 ## Step timings
 
-refscene 2.9 s · score 0.4 s · shots 43.3 s · perf 32.0 s
+refscene 1.4 s · score 0.3 s · shots 13.7 s · perf 24.3 s

@@ -1,19 +1,18 @@
 {
  "tool": "perf.mjs",
- "time": "2026-12-07T23:54:21.616Z",
+ "time": "2026-12-08T01:52:03.150Z",
  "seed": 1,
  "seconds": 20,
  "scene": "match",
  "fallback": null,
  "warnings": [
-  "software renderer (SwiftShader): frame rate and GPU time are not representative of real hardware",
-  "busy host (load 11.67→13.44 on 4 cores): prep/frame p95 are load-sensitive; compare p50 or re-run idle"
+  "software renderer (SwiftShader): frame rate and GPU time are not representative of real hardware"
  ],
  "host": {
   "cpus": 4,
-  "loadavg1Start": 11.67,
-  "loadavg1End": 13.44,
-  "busy": true
+  "loadavg1Start": 1.63,
+  "loadavg1End": 1.66,
+  "busy": false
  },
  "probe": {
   "hasMem": true,
@@ -64,58 +63,58 @@
  },
  "frameSize": "320x256",
  "console": [],
- "frames": 1019,
- "wallSeconds": 20.13,
- "fps": 50.6,
+ "frames": 1201,
+ "wallSeconds": 20.06,
+ "fps": 59.9,
  "stats": {
   "frameMs": {
-   "mean": 19.6458,
-   "p50": 18.085,
-   "p95": 30.455,
-   "p99": 42.445,
-   "max": 91.85,
-   "n": 1018
+   "mean": 16.6654,
+   "p50": 16.665,
+   "p95": 16.84,
+   "p99": 17.22,
+   "max": 19.405,
+   "n": 1200
   },
   "simMsPerFrame": {
-   "mean": 0.276,
-   "p50": 0.105,
-   "p95": 0.73,
-   "p99": 5,
-   "max": 10.435,
-   "n": 1019
+   "mean": 0.1899,
+   "p50": 0.17,
+   "p95": 0.3,
+   "p99": 0.68,
+   "max": 2.63,
+   "n": 1201
   },
-  "simMsPerStep": 0.2344,
+  "simMsPerStep": 0.1899,
   "stepsPerFrame": {
-   "mean": 1.1776,
+   "mean": 1,
    "p50": 1,
-   "p95": 2,
-   "p99": 3,
-   "max": 5,
-   "n": 1019
+   "p95": 1,
+   "p99": 1,
+   "max": 1,
+   "n": 1201
   },
   "renderPrepMs": {
-   "mean": 1.061,
-   "p50": 0.305,
-   "p95": 4.51,
-   "p99": 6.51,
-   "max": 11.965,
-   "n": 1019
+   "mean": 0.2153,
+   "p50": 0.205,
+   "p95": 0.31,
+   "p99": 0.395,
+   "max": 1.06,
+   "n": 1201
   },
   "viewMs": {
-   "mean": 0.1806,
-   "p50": 0.11,
-   "p95": 0.22,
-   "p99": 2.465,
-   "max": 8.65,
-   "n": 1019
+   "mean": 0.1746,
+   "p50": 0.155,
+   "p95": 0.28,
+   "p99": 0.37,
+   "max": 1.025,
+   "n": 1201
   },
   "prepPlusViewMs": {
-   "mean": 1.2415,
-   "p50": 0.425,
-   "p95": 4.7,
-   "p99": 6.715,
-   "max": 20.615,
-   "n": 1019
+   "mean": 0.3899,
+   "p50": 0.37,
+   "p95": 0.555,
+   "p99": 0.75,
+   "max": 1.575,
+   "n": 1201
   },
   "gpuMs": null,
   "gpuMsPerPass": null,
@@ -125,28 +124,28 @@
    "p95": 7,
    "p99": 7,
    "max": 7,
-   "n": 1019
+   "n": 1201
   },
-  "longTasks": 8,
-  "longTaskMs": 522,
-  "jsHeapStartMB": 7.18,
-  "jsHeapEndMB": 9.88,
-  "jsHeapDeltaMB": 2.7,
-  "allocBytesPerFrame": 2113,
+  "longTasks": 0,
+  "longTaskMs": 0,
+  "jsHeapStartMB": 8.43,
+  "jsHeapEndMB": 9.6,
+  "jsHeapDeltaMB": 1.17,
+  "allocBytesPerFrame": 1113.9,
   "allocSync": {
    "frames": 60,
    "windowsN": 7,
-   "bytesPerFrame": 2113,
+   "bytesPerFrame": 1113.9,
    "windows": [
-    3584.7,
-    2885.3,
-    4993.7,
-    2098.8,
-    1103.5,
-    2113,
-    1515.9
+    1193.6,
+    3284.4,
+    2132.1,
+    1113.9,
+    919.8,
+    563.6,
+    804.7
    ],
-   "rejectedWindows": 0,
+   "rejectedWindows": 1,
    "noiseFloor": 16,
    "noiseWindows": [
     16,
@@ -160,9 +159,9 @@
    "timingOff": true,
    "acc": 911490
   },
-  "allocBytesPerFrameRealtime": 32400,
-  "gcCount": 24,
-  "droppedFrames": 124
+  "allocBytesPerFrameRealtime": 26863,
+  "gcCount": 28,
+  "droppedFrames": 0
  },
  "budgets": {
   "drawCalls": {
@@ -172,18 +171,18 @@
   },
   "simMs": {
    "limit": 1.5,
-   "value": 0.73,
+   "value": 0.3,
    "stat": "p95 per frame",
    "pass": true
   },
   "renderPrepMs": {
    "limit": 1,
-   "value": 4.51,
+   "value": 0.31,
    "stat": "p95",
-   "p50": 0.305,
+   "p50": 0.205,
    "p50Pass": true,
-   "hostBusy": true,
-   "pass": false
+   "hostBusy": false,
+   "pass": true
   },
   "gpuMs": {
    "limit": 2,
@@ -195,8 +194,8 @@
   },
   "allocs": {
    "limit": 0,
-   "raw": 2113,
-   "value": 2097,
+   "raw": 1113.9,
+   "value": 1097.9,
    "unit": "bytes/frame (sync probe: median of 7 GC-free windows of gc() + 60 × step+render)",
    "noiseFloor": 16,
    "slack": 8,
@@ -214,12 +213,12 @@
   "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
  },
  "delta": {
-  "fps": -9.1,
-  "frameMsP95": 12.2,
-  "simMsP95": 0.46,
-  "renderPrepMsP95": 4.17,
+  "fps": 0.2,
+  "frameMsP95": -1.415,
+  "simMsP95": 0.03,
+  "renderPrepMsP95": -0.03,
   "gpuMsP95": null,
   "drawCallsMax": 0,
-  "allocBytesPerFrame": 886.8
+  "allocBytesPerFrame": -112.3
  }
 }

@@ -15,7 +15,8 @@
 //      stepped in hold mode to card − lead s, then released to rAF and recorded).
 //
 //   node tools/qa/u3-verify-frames.mjs [--out docs/tracking/rounds/U3/frames] [--seed 7] [--matches 12]
-//                                      [--video docs/tracking/rounds/U3/play.mp4] [--lead 12]
+//                                      [--video docs/tracking/rounds/U3/play.mp4] [--lead 12] [--only keeper_hold,red_card] [--skipcards N]
+// (HELD is BALL_FLAGS bit 2.)
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -25,6 +26,7 @@ import { encodePNG, upscale } from './lib/png.mjs';
 
 const args = parseArgs();
 const out = ensureDir(path.resolve(ROOT, args.out || 'docs/tracking/rounds/U3/frames'));
+let SKIPC = Number(args.skipcards || 0);
 const SEED0 = Number(args.seed || 7), MATCHES = Number(args.matches || 12), LEAD = Number(args.lead || 12);
 const report = { date: new Date().toISOString(), captures: {}, slide: null, keeperHold: null, cards: [], video: null, errors: [], seedsUsed: [] };
 const HOLD = () => { const QA = (window.__QA = { hold: true, held: [] }); const raf = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = (cb) => { if (QA.hold) { QA.held.push(cb); return -1; } return raf(cb); }; };
@@ -76,14 +78,15 @@ const PAGE_HELPERS = `
   window.__V = {
     m: () => __SU.game.match(),
     st: () => __SU.game.match().state,
-    scr: (i) => { const m = __SU.game.match(), d = m.mv.characters?.find?.((c) => c.id === i) || m.view.characters.find((c) => c.id === i); const cam = m.view.camPx; return d ? [d.rootPx[0] - cam[0], d.rootPx[1] - cam[1]] : null; },
+    wpx: (i) => { const m = __SU.game.match(), d = m.view.characters.find((c) => c.id === i); return d ? [d.rootPx[0], d.rootPx[1]] : null; },
+    scr: (i) => { __SU.scene.render(1, 0); const m = __SU.game.match(), d = m.mv.characters?.find?.((c) => c.id === i) || m.view.characters.find((c) => c.id === i); const cam = m.view.camPx; return d ? [d.rootPx[0] - cam[0], d.rootPx[1] - cam[1]] : null; },
     refPx: () => { __SU.scene.render(1, 0); const g = __SU.renderer.readGBuffer(); let n = 0; for (let i = 0; i < g.id.length; i++) if (g.id[i] === 62) n++; return n; },
     inBox: (team) => { const st = __SU.game.match().state, P = window.__P; const end = P.defendedEnd(team, st.half); let n = 0; for (const p of st.players) if (p.team !== team && !p.sentOff && P.objInPenaltyBox(p, end)) n++; return n; },
   };`;
 
 try {
   // ---------------- A. natural match ----------------
-  const need = new Set(['referee_follow_a', 'referee_follow_b', 'slide', 'keeper_hold', 'keeper_save', 'yellow_card', 'red_card']);
+  const need = new Set(args.only ? String(args.only).split(',') : ['referee_follow_a', 'referee_follow_b', 'slide', 'keeper_hold', 'keeper_save', 'yellow_card', 'red_card']);
   let videoPlan = null;
   for (let mi = 0; mi < MATCHES && need.size; mi++) {
     const seed = SEED0 + mi;
@@ -110,7 +113,7 @@ try {
             for (const p of st.players) if (p.act === 'slide' && p.actT < 0.02 && !p.sentOff) return { kind: 'slide', tick: st.tick, i: p.id, x: p.x, y: p.y };
           }
           const gk = b.owner >= 0 && (b.owner === 0 || b.owner === 11);
-          if (need.includes('keeper_hold') && gk && (b.flags & 1) && a.holdT > 0 && a.holdT < 0.02) {
+          if (need.includes('keeper_hold') && gk && (b.flags & 2) && a.holdT > 0 && a.holdT < 0.02) {
             return { kind: 'hold', tick: st.tick, gk: b.owner, team: st.players[b.owner].team };
           }
           if (need.includes('keeper_save')) for (const k of [0, 11]) { const p = st.players[k]; if (p.act === 'dive' && p.actT > 0.15 && p.actT < 0.17) return { kind: 'dive', tick: st.tick, gk: k }; }
@@ -133,7 +136,9 @@ try {
       }
       if (ev.kind === 'slide') {
         const s0 = await page.evaluate((i) => __V.scr(i), ev.i);
-        if (!s0) continue;
+        // the slider must be on screen (≥ 24 px inside the low-res frame) at the start
+        if (!s0 || s0[0] < 24 || s0[1] < 24 || s0[0] > 456 || s0[1] > 246) continue;
+        const w0 = await page.evaluate((i) => __V.wpx(i), ev.i);
         await grab(page, 'slide_start', { crop: s0, cw: 96, ch: 64, up: 4 });
         // follow the slide to its end (slide 0.5 s, then down until he is still)
         const end = await page.evaluate((i) => {
@@ -142,9 +147,10 @@ try {
           return { n, x: p.x, y: p.y, act: p.act, ws: __SU.T?.render?.worldScale ?? null };
         }, ev.i);
         const s1 = await page.evaluate((i) => __V.scr(i), ev.i);
+        const w1 = await page.evaluate((i) => __V.wpx(i), ev.i);
         const g = await grab(page, 'slide_end', { crop: s0 && s1 ? [(s0[0] + s1[0]) / 2, (s0[1] + s1[1]) / 2] : s1, cw: 96, ch: 64, up: 4 });
         void g;
-        const dm = Math.hypot(end.x - ev.x, end.y - ev.y), dpx = s0 && s1 ? Math.hypot(s1[0] - s0[0], s1[1] - s0[1]) : null;
+        const dm = Math.hypot(end.x - ev.x, end.y - ev.y), dpx = w0 && w1 ? Math.hypot(w1[0] - w0[0], w1[1] - w0[1]) : null;   // world (camera-independent) frame px
         report.slide = { seed, tick: ev.tick, player: ev.i, ticks: end.n, dist_m: +dm.toFixed(2), dist_px: dpx && +dpx.toFixed(1), from_px: s0, to_px: s1 };
         console.log('slide', JSON.stringify(report.slide));
         need.delete('slide');
@@ -153,12 +159,12 @@ try {
       if (ev.kind === 'hold') {
         const atStart = await page.evaluate((t) => __V.inBox(t), ev.team);
         // 1.0 s into the hold
-        const r = await page.evaluate((t) => { const st = __V.st(), b = st.ball, k = b.owner; const xs = []; for (let n = 0; n < 60; n++) { __SU.loop.stepN(1); if (n % 15 === 14) xs.push(__V.inBox(t)); if (!(b.flags & 1)) return { released: n, xs }; } return { released: -1, xs, gk: k }; }, ev.team);
+        const r = await page.evaluate((t) => { const st = __V.st(), b = st.ball, k = b.owner; const xs = []; for (let n = 0; n < 60; n++) { __SU.loop.stepN(1); if (n % 15 === 14) xs.push(__V.inBox(t)); if (!(b.flags & 2)) return { released: n, xs }; } return { released: -1, xs, gk: k }; }, ev.team);
         const s = await page.evaluate((k) => __V.scr(k), ev.gk);
         if (r.released >= 0 && atStart === 0) continue;   // nothing to show: look for another hold
         await grab(page, 'keeper_hold', { crop: s, cw: 160, ch: 100, up: 3 });
         // follow it to the release
-        const rel2 = await page.evaluate((t) => { const st = __V.st(), b = st.ball; let n = 0; while (n < 240 && (b.flags & 1)) { __SU.loop.stepN(1); n++; } return { more: n, inBoxAtRelease: __V.inBox(t), holdT: +st.aux.holdT.toFixed(2) }; }, ev.team);
+        const rel2 = await page.evaluate((t) => { const st = __V.st(), b = st.ball; let n = 0; while (n < 240 && (b.flags & 2)) { __SU.loop.stepN(1); n++; } return { more: n, inBoxAtRelease: __V.inBox(t), holdT: +st.aux.holdT.toFixed(2) }; }, ev.team);
         report.keeperHold = { seed, tick: ev.tick, keeper: ev.gk, attackersInBoxAtStart: atStart, inBoxEvery0_25s: r.xs, ...rel2 };
         console.log('hold', JSON.stringify(report.keeperHold));
         need.delete('keeper_hold');
@@ -179,6 +185,7 @@ try {
       }
       if (ev.kind === 'card') {
         lastYR = ev.yr;
+        if (SKIPC > 0) { SKIPC--; continue; }   // --skipcards N: ignore the first N cards (pick a later one)
         const isRed = ev.red > (report.cards.filter((c) => c.red).length);
         const card = await page.evaluate(() => { const st = __V.st(), r = st.referee; const p = st.players[r.target] ?? null; return { act: r.act, next: r.next, target: r.target, player: p ? { id: p.id, team: p.team, card: p.card, sentOff: p.sentOff } : null, phase: st.phase }; });
         report.cards.push({ seed, tick: ev.tick, red: isRed, ...card });
@@ -188,7 +195,7 @@ try {
         // whistle hold 0.6 s → card raised (cardShow 1.6 s); the banner slides in with the card
         await page.evaluate(() => __SU.loop.stepN(54));
         const ref = await page.evaluate(() => { const st = __V.st(), r = st.referee; return { act: r.act, actT: +r.actT.toFixed(2), target: r.target }; });
-        const rs = await page.evaluate(() => { const m = __V.m(), cam = m.view.camPx, d = m.mv.referee?.draw; return d ? [d.rootPx[0] - cam[0], d.rootPx[1] - cam[1] - 10] : null; });
+        const rs = await page.evaluate(() => { const r = __V.scr(22); return r ? [r[0], r[1] - 10] : null; });   // referee draw id 22
         await grab(page, want, { crop: rs, cw: 64, ch: 56, up: 6 });
         report.captures[want].info = { seed, tick: ev.tick, ref, recipient: card.player };
         need.delete(want);
@@ -208,7 +215,7 @@ try {
   report.missing = [...need];
 
   // ---------------- B. ball roll + shadow ----------------
-  {
+  if (!args.only) {
     const { ctxB, page } = await newPage();
     await openMatch(page, SEED0);
     await page.evaluate(() => __SU.loop.stepN(900));
@@ -277,5 +284,5 @@ try {
     console.log('video', JSON.stringify(report.video));
   }
 } finally { await browser.close(); await srv.close(); }
-fs.writeFileSync(path.join(out, 'u3-verify-frames.json'), JSON.stringify(report, null, 1));
+fs.writeFileSync(path.join(out, args.only ? `u3-verify-frames-${String(args.only).replace(/,/g, '+')}.json` : 'u3-verify-frames.json'), JSON.stringify(report, null, 1));
 console.log('missing', report.missing, 'errors', report.errors.length);

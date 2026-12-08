@@ -520,3 +520,13 @@
 - control.fireNoBall: the switch margin fireMargin_m 1.5 applies only while the controlled player is within lunge range. Beyond it, FIRE switches to any mate nearer to the ball. If the controlled player is himself the nearest and is beyond slide range, FIRE still does nothing (intended: no free mate to give).
 ### D-U3-fix-game-6: alloc probe warm-up
 - tools/qa/critic-b2-alloc.mjs warms the net sim for 30000 ticks. On seed 3, the first red card deopts the sim, and a shorter warm-up puts that deopt inside the measured window (5.8 kB/frame under load). Measured after the warm-up: net 1.27 kB/frame (U2 2.2); sim 2.3–2.8 kB/tick (U2 3.5). The challengeFoul path (758 B/tick) is gone: stealWin is split out and referee.clearPath passes values through _t scratch, not boxed doubles.
+
+### D-U3-verify-1: item 8 passes with a presentation gap (referee shows cards from afar)
+- Fouls, cards and the send-off are correct and inside the owner's targets: fun 100 normal gives 4.43 fouls, 1.10 yellows and 0.09 reds per match. The HUD banner always names the player.
+- The referee does not approach the offender. During the whistle hold and card show he stands still (`ai/referee.js stepReferee`, `still` = true). He showed the card from 14–36 m away, and in 4 of 10 natural cards he was off camera (`tools/qa/u3-verify-cards.mjs`).
+- Verdict: PASS. The rule logic is what the owner asked for. The "points/runs to the spot" presentation is carried as remaining issue #1 for the next round; the fix belongs in the GAME and FRONT areas. Verify does not edit src.
+
+### D-U3-verify-2: the owner's movement document lives in `docs/ai/MOVIMIENTO.md`
+- The document is written in Spanish from the current code. Every section gives `file:function`, the exact `ai.json` / `gameplay.json` keys with their current values, how to measure a change, and the known weaknesses.
+- `docs/design/ai-movement.md` (U3-game) covers similar ground. MOVIMIENTO.md is the owner-facing reference; when the two disagree, MOVIMIENTO.md wins until the next AI change re-checks it.
+- Slide distances are reported in sim metres. Pixels are derived from the U2 projection: 10.6 px/m across the pitch, 7.9 px/m along it. Screen deltas are not used because the camera moves during a slide.

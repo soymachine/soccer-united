@@ -1,0 +1,56 @@
+{
+ "date": "2026-12-08T01:49:12.471Z",
+ "captures": {
+  "yellow_card": {
+   "frame": [
+    480,
+    270
+   ],
+   "zoom": {
+    "scale": 4,
+    "offset": 0
+   },
+   "file": "docs/tracking/rounds/U3/frames/yellow_card_x2.png",
+   "info": {
+    "seed": 14,
+    "tick": 11545,
+    "ref": {
+     "act": "yellow",
+     "actT": 0.32,
+     "target": 4
+    },
+    "recipient": {
+     "id": 4,
+     "team": 0,
+     "card": 1,
+     "sentOff": false
+    }
+   }
+  }
+ },
+ "slide": null,
+ "keeperHold": null,
+ "cards": [
+  {
+   "seed": 14,
+   "tick": 11545,
+   "red": false,
+   "act": "whistle",
+   "next": 4,
+   "target": 4,
+   "player": {
+    "id": 4,
+    "team": 0,
+    "card": 1,
+    "sentOff": false
+   },
+   "phase": "freekick"
+  }
+ ],
+ "video": null,
+ "errors": [],
+ "seedsUsed": [
+  14
+ ],
+ "missing": []
+}

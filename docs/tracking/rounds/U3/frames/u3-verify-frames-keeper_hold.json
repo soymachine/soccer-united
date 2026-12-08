@@ -1,0 +1,39 @@
+{
+ "date": "2026-12-08T01:46:59.468Z",
+ "captures": {
+  "keeper_hold": {
+   "frame": [
+    480,
+    270
+   ],
+   "zoom": {
+    "scale": 4,
+    "offset": 0
+   },
+   "file": "docs/tracking/rounds/U3/frames/keeper_hold_x2.png"
+  }
+ },
+ "slide": null,
+ "keeperHold": {
+  "seed": 7,
+  "tick": 4735,
+  "keeper": 11,
+  "attackersInBoxAtStart": 2,
+  "inBoxEvery0_25s": [
+   2,
+   2,
+   1,
+   1
+  ],
+  "more": 53,
+  "inBoxAtRelease": 0,
+  "holdT": 1.88
+ },
+ "cards": [],
+ "video": null,
+ "errors": [],
+ "seedsUsed": [
+  7
+ ],
+ "missing": []
+}
