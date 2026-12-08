@@ -22,6 +22,7 @@
 //    lane-safe value within throwMax_m, else punt toward the forwards.
 //  - Penalty: the guess made at the kick (aux.penDive) is dived at once.
 
+import { FX, dutyRow } from '../tactics.js';
 import { rand } from '../../engine/math/prng.js';
 import { atan2To } from '../../engine/math/dmath.js';
 import { BALL_FLAGS } from '../state.js';
@@ -47,7 +48,7 @@ function penaltyGuess(ctx, state, i) {
 }
 
 export function keeperThink(ctx, state, i) {
-  const K = ctx.T.gameplay.keeper, KA = ctx.AI.keeper, p = state.players[i], b = state.ball, aux = state.aux, dt = ctx.dt;
+  const K = ctx.T.gameplay.keeper, KA = ctx.AIt[state.players[i].team].keeper, p = state.players[i], b = state.ball, aux = state.aux, dt = ctx.dt;
   const team = p.team, end = defendedEnd(team, state.half), gy = goalLineY(end), into = intoPitch(end);
   ctx.ivx[i] = 0; ctx.ivy[i] = 0;
   if (p.act === 'dive' || p.act === 'down' || p.act === 'getup' || p.act === 'kick' || p.act === 'catch') return;
@@ -86,7 +87,7 @@ export function keeperThink(ctx, state, i) {
 
 /** Shot heading for the mouth: react, dive (true = dived) or step across (target → _s[4..6]). */
 function keeperThreat(ctx, state, i) {
-  const K = ctx.T.gameplay.keeper, KA = ctx.AI.keeper, p = state.players[i], b = state.ball, aux = state.aux, dt = ctx.dt;
+  const K = ctx.T.gameplay.keeper, KA = ctx.AIt[state.players[i].team].keeper, p = state.players[i], b = state.ball, aux = state.aux, dt = ctx.dt;
   const team = p.team, end = defendedEnd(team, state.half), gy = goalLineY(end), into = intoPitch(end);
   // reaction timer per team (named fields, not aux[key]: keyed double stores box in V8)
   // per-shot reaction jitter (B2-fix-game): the timer starts at ±reactJitter·reaction, drawn
@@ -107,7 +108,7 @@ function keeperThreat(ctx, state, i) {
 
 /** After the reaction time: dive at the closest approach of the ball's path if it is due now (true = dived). */
 function tryDive(ctx, state, i) {
-  const K = ctx.T.gameplay.keeper, KA = ctx.AI.keeper, p = state.players[i], b = state.ball;
+  const K = ctx.T.gameplay.keeper, KA = ctx.AIt[state.players[i].team].keeper, p = state.players[i], b = state.ball;
   const team = p.team, gy = goalLineY(defendedEnd(team, state.half));
   const lv = levelOf(ctx, state, team);
   const vxy2 = b.vx * b.vx + b.vy * b.vy;
@@ -165,7 +166,7 @@ function tryDive(ctx, state, i) {
 
 /** No shot coming: read a wind-up, rush, narrow or hold the arc (target → _s[4..6]). */
 function keeperPosition(ctx, state, i) {
-  const K = ctx.T.gameplay.keeper, KA = ctx.AI.keeper, p = state.players[i], b = state.ball, aux = state.aux, dt = ctx.dt;
+  const K = ctx.T.gameplay.keeper, KA = ctx.AIt[state.players[i].team].keeper, p = state.players[i], b = state.ball, aux = state.aux, dt = ctx.dt;
   const team = p.team, end = defendedEnd(team, state.half), gy = goalLineY(end), into = intoPitch(end);
   const vxy2 = b.vx * b.vx + b.vy * b.vy;
   let tx, ty, speed = K.moveSpeed_mps;
@@ -186,7 +187,9 @@ function keeperPosition(ctx, state, i) {
   const theirs = b.owner >= 0 ? state.players[b.owner].team !== team : b.lastTeam !== team || vxy2 < 4 || loose;
   // ---- rush a loose / opposing ball close to goal ----
   let rush = false;
-  if (theirs && (dBall < K.rushDist_m || loose) && b.z < 1 && (b.owner < 0 || clearRun(state, team))) {
+  // U5 sweeper keeper: block level (keeper.sweepRush_m) + SK duty
+  const sweepRush = KA.sweepRush_m + ctx.dutyFx[dutyRow(state, i) + FX.gkSweepRush_m];
+  if (theirs && (dBall < K.rushDist_m + sweepRush || loose) && b.z < 1 && (b.owner < 0 || clearRun(state, team))) {
     const mx = p.x - b.x, my = p.y - b.y, dMe = sqrt(mx * mx + my * my);
     // a dribbled ball is only rushed when the keeper is close to it; from further out he
     // narrows the angle instead (rushing from 10 m left the near post open, B2-fix-game)
@@ -210,7 +213,7 @@ function keeperPosition(ctx, state, i) {
     const wide = clamp((abs(b.x - CX) - GOAL.halfWidth) / KA.nearPostWide_m, 0, 1);
     ax += ((b.x < CX ? CX - GOAL.halfWidth + 0.5 : CX + GOAL.halfWidth - 0.5) - ax) * KA.nearPostBias * wide;
     const dx = b.x - ax, dy = b.y - gy, d = sqrt(dx * dx + dy * dy);
-    let r = Math.min(K.posMax_m, K.posPerDist * d);
+    let r = Math.min(K.posMax_m + KA.sweepPos_m + ctx.dutyFx[dutyRow(state, i) + FX.gkSweepPos_m], K.posPerDist * d);   // U5 sweeper
     // 1-v-1: an opposing carrier through on goal → come out and narrow the angle
     if (b.owner >= 0 && theirs && d < KA.narrowDist_m && clearRun(state, team)) {
       r = Math.min(KA.narrowMax_m, d * KA.narrowFrac);
@@ -234,7 +237,7 @@ function keeperPosition(ctx, state, i) {
 
 /** Steer toward the target in _s[4..6] (tx, ty, speed). */
 function moveTo(ctx, state, i) {
-  const KA = ctx.AI.keeper, p = state.players[i], b = state.ball, top = ctx.T.gameplay.player.topSpeed_mps;
+  const KA = ctx.AIt[state.players[i].team].keeper, p = state.players[i], b = state.ball, top = ctx.T.gameplay.player.topSpeed_mps;
   const dx = _s[4] - p.x, dy = _s[5] - p.y, d = sqrt(dx * dx + dy * dy);
   let speed = _s[6];
   if (d < 0.15) { atan2To(b.y - p.y, b.x - p.x, _s, 1); p.face = _s[1]; return; }
@@ -293,7 +296,7 @@ function oppInBox(state, team, end) {
 
 /** Throw to the best lane-safe team-mate within reach, else punt upfield toward the forwards. */
 function distribute(ctx, state, i) {
-  const KA = ctx.AI.keeper, Kk = ctx.T.gameplay.kicks, p = state.players[i], b = state.ball, team = p.team;
+  const KA = ctx.AIt[state.players[i].team].keeper, Kk = ctx.T.gameplay.kicks, p = state.players[i], b = state.ball, team = p.team;
   const att = attackAngle(team, state.half);
   let best = -1, bu = KA.throwMinU;
   const vAvg = Kk.gkThrow.v_mps * ctx.AI.lanes.ballSpeedFrac;

@@ -1,0 +1,24 @@
+{
+ "parts": {
+  "video": {
+   "file": "docs/tracking/rounds/U5/tactics.mp4",
+   "seconds": 25,
+   "start": {
+    "presion-alta": {
+     "tick": 1648,
+     "half": 1,
+     "carrier": 17,
+     "depth": 37.656420937790436
+    },
+    "bloque-bajo": {
+     "tick": 14028,
+     "half": 2,
+     "carrier": 16,
+     "depth": 48.36474405820074
+    }
+   }
+  }
+ },
+ "errors": [],
+ "fails": 0
+}

@@ -78,6 +78,8 @@ export function contactsToEvents(contacts, tick, out, minBounce = 1.5) {
 const SHAPES = [];
 emit(SHAPES, 0, 'kick', 'by', 0, 'team', 0, 'type', 'pass', 'power', 0.5);
 emit(SHAPES, 0, 'card', 'player', 0, 'color', 'yellow', 'team', 0, 'why', 'reckless');
+emit(SHAPES, 0, 'offside', 'by', 0, 'team', 0, 'x', 0.5, 'y', 0.5);     // U5
+emit(SHAPES, 0, 'tactic', 'team', 0, 'band', 0, 'why', 'band');
 emit(SHAPES, 0, 'foul', 'by', 0, 'victim', 0, 'penalty', 0, 'x', 0.5, 'y', 0.5);
 emit(SHAPES, 0, 'goal', 'team', 0, 'scorer', 0, 'own', 0);
 emit(SHAPES, 0, 'out', 'type', 'throw', 'team', 0);

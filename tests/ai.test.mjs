@@ -237,7 +237,7 @@ test('difficulty: CPU teams use the selected level; the AI mates of a human use 
 // ---------------------------------------------------------------------------
 // Determinism, cost, allocation
 // ---------------------------------------------------------------------------
-const GOLDEN_AI_3600 = 1962172436;  // AI vs AI, ENG–FRA seed 11, 3600 ticks (re-record on intended AI/sim changes; U4-fix-game foul sequence: victim falls away / slide stops at the man / dead ball capped, was 3131932505; U4-game staged foul sequence (foul/sendoff/reset phases, getup act, no catch on a foul tick) + ctl.nbT hashed (D-U4-game-0), was 2047734436; U3-fix-game fouls/steals/tugs/slide rate/keeper collect/aim, was 2020428478; U3-game referee/fouls/cards/keeper/slides, was 716917663; U1-fix-game: CPU pass table, shot/keeper tuning, keeper split, was 1748146607; U1-ai-space: lane model, shape possession, switches, ai.json U1 + U1-controls ball/keeper, was 3139896936; U1-scale: 90.7 × 146.6 m pitch + ai.json U1, was 1648316555; B3-fix-game keeper/curl/urgency, was 2057142521)
+const GOLDEN_AI_3600 = 2854133193;  // AI vs AI, ENG–FRA seed 11, 3600 ticks (re-record on intended AI/sim changes; U5-fix-game through ball, compact block, stall breaker, heading duel/reach/aim, tired tackles, shootRange 40 (D-U5-fix-game-*), was 1135741028; U5-game tactics/duties/offside/10 attributes/fatigue + tac/duty hashed, normal aimSigma 1.5 (D-U5-game-*), was 1962172436; U4-fix-game foul sequence: victim falls away / slide stops at the man / dead ball capped, was 3131932505; U4-game staged foul sequence (foul/sendoff/reset phases, getup act, no catch on a foul tick) + ctl.nbT hashed (D-U4-game-0), was 2047734436; U3-fix-game fouls/steals/tugs/slide rate/keeper collect/aim, was 2020428478; U3-game referee/fouls/cards/keeper/slides, was 716917663; U1-fix-game: CPU pass table, shot/keeper tuning, keeper split, was 1748146607; U1-ai-space: lane model, shape possession, switches, ai.json U1 + U1-controls ball/keeper, was 3139896936; U1-scale: 90.7 × 146.6 m pitch + ai.json U1, was 1648316555; B3-fix-game keeper/curl/urgency, was 2057142521)
 
 test('AI vs AI is deterministic: golden hash, and clone mid-way → same result', () => {
   const run = (st, sim, n) => { for (let t = 0; t < n; t++) sim.step(st, [null, null]); return st; };
@@ -296,7 +296,9 @@ test('fun acceptance: 20 AI-vs-AI 5-minute matches meet SYNTHESIS §3.6', { time
   const list = [];
   for (let k = 0; k < 20; k++) {
     const [home, away] = pairFor(D.teams, k);
-    list.push(runFunMatch(D.T, D.teams, { seed: 1 + k, home, away, halfLength_s: 150 }));
+    // U5: the engine regression uses EQUILIBRADO (identity tactics, offside + fatigue on); the automatic-tactics
+    // world is measured with tools/qa/fun.mjs --matches 100 (D-U5-game-11)
+    list.push(runFunMatch(D.T, D.teams, { seed: 1 + k, home, away, halfLength_s: 150, tactics: [null, null] }));
   }
   const s = summarize(list);
   const bad = Object.entries(s.acceptance).filter(([, a]) => !a.pass).map(([k, a]) => `${k}=${a.value} (${a.target})`);

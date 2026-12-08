@@ -27,6 +27,7 @@ import { resetTarget, foulSpotOf } from './ai/foulseq.js';
 import { emit } from './events.js';
 import { defaultAim } from './control.js';
 import { REQ, clamp, dist, setControl, isGK, isFloored, atan2, cos, sin, sqrt } from './common.js';
+import { gameStateBand, adjBand, adjMods } from './tactics.js';
 
 export const RESTART_PHASES = Object.freeze(['kickoff', 'throw', 'corner', 'goalkick', 'freekick', 'penalty']);
 const FORCE_TAKE_S = 7;          // any set piece is taken by then (stuck guard)
@@ -67,6 +68,7 @@ export function beginKickoff(ctx, state, team) {
   const aux = state.aux;
   aux.takeT = ctx.T.gameplay.match.kickoffAiTake_s ?? 0.8;
   aux.kickId = -1; aux.passTo = -1; aux.shot = 0; aux.noDirect = 0; aux.holdT = 0; aux.penDive = 9;
+  aux.offMask = 0;
   humanTaker(state, team);
   if (state.phase !== 'kickoff') setPhase(ctx, state, 'kickoff');
 }
@@ -101,6 +103,7 @@ export function award(ctx, state, kind, team, x, y, walked = false) {
   b.x = x; b.y = y; b.z = 0; b.vx = 0; b.vy = 0; b.vz = 0; b.spin = 0;
   b.owner = -1; b.flags = 0; b.at.t = AT_NEVER; b.at.kicker = -1;
   aux.kickId = -1; aux.passTo = -1; aux.shot = 0; aux.noDirect = 0; aux.holdT = 0; aux.penDive = 9;
+  aux.offMask = 0;                                   // U5: a restart ends any offside position
   aux.takeT = (kind === 'penalty' ? 1.2 : 0.9) + 0.6 * rand(state);
   // U4 (D-U4-game-1): after a staged foul ('reset' walk-in) the taker and every position are already set
   const taker = walked && state.restart && state.restart.takerId >= 0 ? state.restart.takerId : chooseTaker(state, kind, team, x, y);
@@ -268,6 +271,9 @@ export function rules(ctx, state) {
   if (ph === 'halftime') {
     if (state.phaseT >= HALFTIME_S) {
       state.half = 2; state.clock = 0;
+      // U5 fatigue: the break restores some stamina
+      const S = ctx.T.gameplay.player.stamina;
+      if (S?.enabled) for (const p of state.players) { const v = p.stamina + S.halftime; p.stamina = v > 1 ? 1 : v; }
       beginKickoff(ctx, state, 1 - aux.firstKick);
     }
     return;
@@ -280,7 +286,13 @@ export function rules(ctx, state) {
   aux.stillT = sp < 0.0025 && b.owner < 0 ? aux.stillT + dt : 0;
 
   // foul from a slide (actions.slideContacts)
-  if (ctx.foulBy >= 0) { applyFoul(ctx, state); return; }
+  if (ctx.foulBy >= 0) { aux.offMask = 0; applyFoul(ctx, state); return; }
+
+  // U5 offside (D-U5-design-4): the first touch by a team-mate frozen offside at the last kick,
+  // checked before the goal test (a goal from it is not given)
+  if ((aux.offMask !== 0 || ctx.offHit >= 0) && offsideCheck(ctx, state)) return;
+  // U5 in-match tactic bands (D-U5-design-9), once per adjust.eval_s of play
+  if (ctx.T.tactics && state.tick % ctx.adjEvery === 0) adjustTick(ctx, state);
 
   // goal?
   const r = ctx.BP.r;
@@ -310,6 +322,7 @@ export function rules(ctx, state) {
 
 function goalScored(ctx, state, team) {
   const b = state.ball, aux = state.aux;
+  aux.offMask = 0;
   state.score[team]++;
   const scorer = b.lastTouch, own = scorer >= 0 && state.players[scorer].team !== team ? 1 : 0;
   if (aux.shot === team + 1) { if (team === 0) aux.onTgt0++; else aux.onTgt1++; }
@@ -322,6 +335,75 @@ function goalScored(ctx, state, team) {
   else state.restart = makeRestartRec('kickoff', 1 - team, CX, LENGTH / 2, -1);
   if (scorer >= 0 && !own) { const p = state.players[scorer]; p.act = 'celebrate'; p.actT = 0; }
   setPhase(ctx, state, 'goal');
+}
+
+/**
+ * U5 offside check (docs/design/tactics.md §4.1): by the last toucher —
+ * the kicker: nothing; a masked team-mate: OFFSIDE (free kick to the defenders at his
+ * spot, referee points); another team-mate: mask cleared; an opponent: cleared unless this
+ * tick has his save / deflection (then he becomes neutral: aux.offBy). True = whistled.
+ */
+export function offsideCheck(ctx, state) {
+  const b = state.ball, aux = state.aux, lt = ctx.offHit >= 0 ? ctx.offHit : b.lastTouch;   // offHit: a masked mate's own kick (header)
+  if (lt < 0 || lt === aux.offBy) return false;
+  const q = state.players[lt], t = aux.offTeam;
+  if (q.team === t) {
+    if (!((aux.offMask >> (lt - t * 11)) & 1)) { aux.offMask = 0; return false; }
+    aux.offMask = 0;
+    if (t === 0) aux.offs0++; else aux.offs1++;
+    const x = clamp(q.x, 1, WIDTH - 1), y = clamp(q.y, 1, LENGTH - 1);
+    emit(ctx.events, state.tick, 'offside', 'by', lt, 'team', t, 'x', x, 'y', y);
+    emit(ctx.events, state.tick, 'whistle', 'why', 'offside');
+    b.owner = -1; b.flags &= ~BALL_FLAGS.HELD;
+    award(ctx, state, 'freekick', 1 - t, x, y);
+    refereePoint(state);
+    return true;
+  }
+  const ev = ctx.events;
+  for (let k = 0; k < ev.length; k++) {
+    const e = ev[k];
+    if (e.t === state.tick && ((e.kind === 'save' && e.gk === lt) || (e.kind === 'deflect' && e.player === lt))) { aux.offBy = lt; return false; }
+  }
+  aux.offMask = 0;
+  return false;
+}
+
+/**
+ * U5 in-match adjustment (§6.4, D-U5-design-9) for teams with tac.auto: the band from
+ * score / minute / red cards with hysteresis — minute bands only enter (and wait
+ * holdGameMin game minutes after the last change); a band whose condition no longer holds
+ * (the score or the reds changed) is left at once. Writes aux.adj{t} (band | mods << 3),
+ * aux.adjT{t}; emits 'tactic'. The sim rebuilds the team's AI view from tacSig.
+ */
+export function adjustTick(ctx, state) {
+  const T = ctx.T, A = T.tactics.adjust, aux = state.aux, minute = gameMinute(state, T);
+  const easy = (T.options?.difficulty ?? 'normal') === 'easy';
+  for (let t = 0; t < 2; t++) {
+    if (!state.tac[t].auto) continue;
+    const cur = t === 0 ? aux.adj0 : aux.adj1;
+    const g = gameStateBand(T, state, t, minute);
+    let nb = g.band;
+    if (easy && (nb === 1 || nb === 2)) nb = 0;                 // easy CPU only chases a game
+    const nm = g.mods, cb = adjBand(cur), cm = adjMods(cur);
+    if (nb === cb && nm === cm) continue;
+    const last = t === 0 ? aux.adjT0 : aux.adjT1;
+    const sinceMin = (state.tick - last) * ctx.dt * T.gameplay.match.gameMinutesPerHalf / halfLength(state, T);
+    const holds = bandHolds(T, state, t, cb, minute);
+    if (nm === cm && holds && sinceMin < A.holdGameMin) continue;
+    const v = nb | (nm << 3);
+    if (t === 0) { aux.adj0 = v; aux.adjT0 = state.tick; } else { aux.adj1 = v; aux.adjT1 = state.tick; }
+    emit(ctx.events, state.tick, 'tactic', 'team', t, 'band', nb, 'why', 'band');
+  }
+}
+
+/** Does band b's own condition still hold for team t (score + minute)? */
+function bandHolds(T, state, t, b, minute) {
+  if (b === 0) return true;
+  const A = T.tactics.adjust, diff = state.score[t] - state.score[1 - t];
+  if (b === 1) return diff === 1 && minute >= A.protectMin;
+  if (b === 2) return (diff >= 2 && minute >= A.closeMin) || diff >= 3;
+  if (b === 3) return (diff === -1 || diff === -2) && minute >= A.chaseMin;
+  return diff < 0 && minute >= A.allInMin;
 }
 
 /** Ball wholly over a line: throw-in, corner or goal kick (§3.5). */

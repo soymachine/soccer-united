@@ -91,6 +91,10 @@ test('default page boots to the title; a full friendly match is playable by keyb
     await key('Space', 60);                        // lock P1; CPU picks (0.6 s)
     await key('Space', 2);                         // confirm the CPU team → kick-off
     await page.waitForFunction(() => __SU.game.flow() !== 'menu:teams', null, { timeout: 15000, polling: 50 });
+    // U5: the SQUAD / TACTIC screen comes first; P (START) = PLAY
+    assert.equal(await step(1), 'menu:squad');
+    await key('KeyP', 2);
+    await page.waitForFunction(() => __SU.game.flow() !== 'menu:squad', null, { timeout: 15000, polling: 50 });
     assert.equal(await step(1), 'match:play');
     await page.evaluate(() => { __SU.game.match().state.aux.halfLen = 4; });
     // play: hold right + fire a little (the human controls the team)

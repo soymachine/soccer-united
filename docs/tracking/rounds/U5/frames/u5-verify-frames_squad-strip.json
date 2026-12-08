@@ -1,0 +1,169 @@
+{
+ "parts": {
+  "squad": {
+   "files": [
+    "docs/tracking/rounds/U5/frames/u5v_squad_stats_1920x1080.png",
+    "docs/tracking/rounds/U5/frames/u5v_squad_player_1920x1080.png",
+    "docs/tracking/rounds/U5/frames/u5v_tactic_tab_1920x1080.png",
+    "docs/tracking/rounds/U5/frames/u5v_tactic_preset_1920x1080.png"
+   ],
+   "info": {
+    "flow": "menu:squad",
+    "tab": "tactic",
+    "preset": "LOW BLOCK"
+   }
+  },
+  "strip": {
+   "presion-alta": {
+    "tac0": {
+     "preset": 1,
+     "auto": 0,
+     "block": 3,
+     "line": 4,
+     "lineMode": 2,
+     "compact": 2,
+     "widthOut": 1,
+     "press": 3,
+     "pressZone": 3,
+     "afterLoss": 2,
+     "marking": 1,
+     "shadow": 1,
+     "cover": 1,
+     "triggers": 7,
+     "buildUp": 0,
+     "directness": 2,
+     "tempo": 3,
+     "widthIn": 1,
+     "rest": 2,
+     "switches": 1,
+     "crossing": 1,
+     "counter": 1,
+     "fwHold": 0,
+     "corners": 1
+    },
+    "form": [
+     "4-3-3",
+     "4-4-2"
+    ],
+    "at": {
+     "tick": 1648,
+     "half": 1,
+     "carrier": 17,
+     "depth": 37.656420937790436
+    },
+    "shapes": [
+     {
+      "line": 55.7,
+      "deepest": 53.4,
+      "highest": 84.4,
+      "length": 31,
+      "ball": 78,
+      "minute": 7
+     },
+     {
+      "line": 56.6,
+      "deepest": 54.8,
+      "highest": 83.5,
+      "length": 28.7,
+      "ball": 76.1,
+      "minute": 8
+     },
+     {
+      "line": 56.5,
+      "deepest": 53.8,
+      "highest": 81.8,
+      "length": 28,
+      "ball": 73.5,
+      "minute": 8
+     },
+     {
+      "line": 56.3,
+      "deepest": 52.4,
+      "highest": 81,
+      "length": 28.5,
+      "ball": 71.2,
+      "minute": 8
+     }
+    ],
+    "board": "docs/tracking/rounds/U5/frames/u5v_strip_presion-alta_board_1920x1080.png"
+   },
+   "fw": 960,
+   "fh": 540,
+   "bloque-bajo": {
+    "tac0": {
+     "preset": 4,
+     "auto": 0,
+     "block": 0,
+     "line": 2,
+     "lineMode": 1,
+     "compact": 2,
+     "widthOut": 0,
+     "press": 1,
+     "pressZone": 0,
+     "afterLoss": 0,
+     "marking": 1,
+     "shadow": 1,
+     "cover": 1,
+     "triggers": 2,
+     "buildUp": 2,
+     "directness": 3,
+     "tempo": 4,
+     "widthIn": 1,
+     "rest": 3,
+     "switches": 1,
+     "crossing": 1,
+     "counter": 2,
+     "fwHold": 1,
+     "corners": 0
+    },
+    "form": [
+     "4-4-2",
+     "4-4-2"
+    ],
+    "at": {
+     "tick": 14028,
+     "half": 2,
+     "carrier": 16,
+     "depth": 48.36474405820074
+    },
+    "shapes": [
+     {
+      "line": 36.6,
+      "deepest": 35.3,
+      "highest": 68.4,
+      "length": 33,
+      "ball": 70.4,
+      "minute": 61
+     },
+     {
+      "line": 34.7,
+      "deepest": 33.4,
+      "highest": 66.3,
+      "length": 32.9,
+      "ball": 68.1,
+      "minute": 61
+     },
+     {
+      "line": 32.5,
+      "deepest": 31.2,
+      "highest": 64.2,
+      "length": 33,
+      "ball": 66,
+      "minute": 61
+     },
+     {
+      "line": 30.2,
+      "deepest": 28.9,
+      "highest": 61.8,
+      "length": 32.9,
+      "ball": 61.5,
+      "minute": 61
+     }
+    ],
+    "board": "docs/tracking/rounds/U5/frames/u5v_strip_bloque-bajo_board_1920x1080.png"
+   }
+  }
+ },
+ "errors": [],
+ "fails": 0
+}

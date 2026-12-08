@@ -17,6 +17,8 @@
 //            (× (1 − longPressRelief·press)), pL from how free he is — the way
 //            out of a high press (B2-fix-game)
 //   CLEAR    a flat clearValue (a long hoof upfield), only offered in the own third
+//   THROUGH  U5-fix-game: a ball into the space behind the opponents' offside line for a
+//            FW/MF on it, when that space is big (a high line): race receiver vs defenders
 //
 // "pass if pressed within passIfPressed_m" falls out of the scoring (pressure
 // lowers the dribble keep chance); utilities get ±level.decisionNoise so
@@ -30,13 +32,14 @@ import { REQ, atan2, abs, clamp, sqrt, DEG, attackSign, attackAngle, attackGoalY
   openGoalR, isScripted, atan2R, sincosAt } from '../common.js';
 import { request, aimNoise, gauss, levelOf, posValueR, shotXGR, nearestOppR, gaussR, curlAimR } from './util.js';
 import { laneMarginR, leadTargetR } from './lanes.js';
+import { FX, dutyRow } from '../tactics.js';
 
 const _o = new Float64Array(4);
 
 /** Carrier intents for AI player i (owns the ball, not HELD). */
 export function carrier(ctx, state, i) {
   const p = state.players[i];
-  const interval = Math.max(1, Math.round(levelOf(ctx, state, p.team).decisionInterval_s / ctx.dt));
+  const interval = Math.max(1, Math.round(levelOf(ctx, state, p.team).decisionInterval_s * ctx.AIt[p.team].carrier.tempoMul / ctx.dt));   // U5 tempo
   if (p.act !== 'dribble' || p.actT < ctx.dt * 1.5 || (state.tick + i * 7) % interval === 0) decide(ctx, state, i);
   if (ctx.req[i] !== REQ.NONE) return;
   // run along the committed dribble direction (p.actDir), steering off the lines
@@ -60,11 +63,16 @@ export function carrier(ctx, state, i) {
 const R = new Float64Array(24);
 
 function decide(ctx, state, i) {
-  const A = ctx.AI, Cr = A.carrier, U = A.utility, L = A.lanes;
   const p = state.players[i], b = state.ball, team = p.team, half = state.half, lvl = levelOf(ctx, state, team);
+  const A = ctx.AIt[team], Cr = A.carrier, U = A.utility, L = ctx.AI.lanes, O = A.offside, fx = ctx.dutyFx;
   const sgn = attackSign(team, half), gy = attackGoalY(team, half), og = ownGoalY(team, half);
   const att = attackAngle(team, half);
-  const noise = lvl.decisionNoise;
+  const noise = lvl.decisionNoise * (1.4 - 0.08 * p.attr.vision);              // U5 vision
+  // U5 offside (§3.4.5): receivers deeper than offLine + (10 − vision)·visionTol are skipped
+  const offLim = state.aux.offRule ? ctx.aiw.offLine[team] + (10 - p.attr.vision) * O.visionTol_m : 1e9;
+  // U5 directness / counter window (after the opponent's loss)
+  const lt = team === 0 ? state.aux.lossT1 : state.aux.lossT0;
+  const fwdB = U.fwdBonus + (state.tick - lt < Cr.counter_s / ctx.dt ? U.counterBonus : 0);
   const bx = b.x, by = b.y;
   R[0] = bx; R[1] = by; posValueR(ctx, 1 - team, half, R, 0);
   const vOppHere = R[2];
@@ -99,6 +107,7 @@ function decide(ctx, state, i) {
     if (q.sentOff || isScripted(q.act)) continue;
     const qdx = q.x - bx, qdy = q.y - by, d0 = sqrt(qdx * qdx + qdy * qdy);
     if (d0 < Cr.passMin_m || d0 > Cr.passMax_m) continue;
+    if ((q.y - og) * sgn > offLim) continue;
     R[0] = bx; R[1] = by; leadTargetR(ctx, state, j, R, 0);
     const tx = R[2], ty = R[3], v0 = R[4];
     if (tx < 0.5 || tx > WIDTH - 0.5 || ty < 0.5 || ty > LENGTH - 0.5) continue;
@@ -110,10 +119,66 @@ function decide(ctx, state, i) {
     R[0] = tx; R[1] = ty; nearestOppR(state, team, R, 0);
     const ff = (R[2] - 1) / U.freeRange_m, free = ff < 0 ? 0 : ff > 1 ? 1 : ff;
     R[0] = tx; R[1] = ty; posValueR(ctx, team, half, R, 0);
-    const gain = R[2] + U.openBonus * free;
+    let gain = R[2] + U.openBonus * free;
+    // U5: directness (forward progress), the playmaker in our half
+    if (fwd > 0) gain += fwdB * fwd * 0.1;
+    if (depth < LENGTH / 2) gain += fx[dutyRow(state, j) + FX.regBonus];
     gaussR(state, R, 10);
     const u = p0 * gain - (1 - p0) * vOppHere * U.lossMul - U.passCost * (1 - U.pressPassRelief * press) + R[10] * noise;
     if (u > bestU) { bestU = u; bestK = 2; bestArg = j; }
+  }
+
+  // ---- through ball (U5-fix-game, D-U5-fix-game-2): into the space behind a high line ----
+  const offL = ctx.aiw.offLine[team], space = LENGTH - offL;
+  if (space >= U.throughMinSpace_m && depth > LENGTH * 0.25) {
+    const plT = ctx.T.gameplay.player, lf = U.throughLeadFrac * space;
+    let lead = lf > U.throughLead_m ? lf : U.throughLead_m;
+    if (lead > space - U.throughKeeper_m) lead = space - U.throughKeeper_m;
+    for (let j = team * 11 + 1; j < team * 11 + 11; j++) {
+      const q = state.players[j];
+      if (j === i || q.sentOff || q.role === 'DF' || isScripted(q.act)) continue;
+      const dq = (q.y - og) * sgn;
+      if (dq > offL - 0.3 || dq > offLim || dq < offL - U.throughNear_m) continue;   // onside, near the line
+      for (let c = 0; c < 6; c++) {                       // 6 targets: lead × {1, 0.6}, x ± throughSide_m (the emptiest wins)
+        const td = offL + (c < 3 ? lead : 0.6 * lead);
+        const cx0 = q.x + (CX - q.x) * 0.2 + ((c % 3) - 1) * U.throughSide_m;
+        const tx = cx0 < 3 ? 3 : cx0 > WIDTH - 3 ? WIDTH - 3 : cx0, ty = og + sgn * td;
+        const ddx = tx - bx, ddy = ty - by, d = sqrt(ddx * ddx + ddy * ddy);
+        if (d < Cr.passMin_m || d > Cr.passMax_m * 1.3) continue;
+        // over the top (throughLoft 1; flight time clamp(d / throughFlight_mps, throughT_s)) or along the
+        // ground at the CPU pass speed (throughLoft 0: the lane must be open too) — actions.throughBall
+        const K = ctx.T.gameplay.kicks.pass, gv = K.v0PerM * d + K.v0Base_mps, v0 = gv < K.v0Min_mps ? K.v0Min_mps : gv > K.v0Max_mps ? K.v0Max_mps : gv;
+        const tf = d / U.throughFlight_mps;
+        const tb = U.throughLoft > 0 ? (tf < U.throughT_s[0] ? U.throughT_s[0] : tf > U.throughT_s[1] ? U.throughT_s[1] : tf) : d / (0.75 * v0);
+        const rdx = tx - q.x, rdy = ty - q.y, topQ = plT.topSpeed_mps * (plT.speedAttrBase + plT.speedAttrPerPoint * q.attr.speed);
+        const qf = (q.vy * sgn) / topQ;                       // a runner already going forward has a start
+        let tA = sqrt(rdx * rdx + rdy * rdy) / topQ + 0.2 - U.throughRunStart_s * (qf < 0 ? 0 : qf > 1 ? 1 : qf);
+        if (tb > tA) tA = tb;
+        let tD = 1e9;
+        for (let k = (1 - team) * 11; k < (1 - team) * 11 + 11; k++) {
+          const o2 = state.players[k];
+          if (o2.sentOff) continue;
+          const ex = tx - o2.x, ey = ty - o2.y, back = -(o2.vy * sgn) > 3;   // already running back toward his goal: no turn
+          const tt = sqrt(ex * ex + ey * ey) / (plT.topSpeed_mps * (plT.speedAttrBase + plT.speedAttrPerPoint * o2.attr.speed)) + (k === (1 - team) * 11 || back ? 0 : U.throughTurn_s);
+          if (tt < tD) tD = tt;
+        }
+        const pr = 0.5 + (tD - tA) * U.throughPerS;
+        const pc = U.throughPClamp;
+        let p0 = pr < pc[0] ? pc[0] : pr > pc[1] ? pc[1] : pr;
+        if (U.throughLoft <= 0) {
+          R[5] = bx; R[6] = by; R[7] = tx; R[8] = ty; R[9] = v0 * L.ballSpeedFrac;
+          const pp = L.pBase + laneMarginR(ctx, state, team, R, 5) * 0.001 * L.pPerS;
+          if (pp < p0) p0 = pp < pc[0] ? pc[0] : pp;
+        }
+        // the runner carries it on unopposed: value where he gets to (throughCarry_m on, ≤ throughKeeper_m from goal)
+        const vd = td + U.throughCarry_m > LENGTH - U.throughKeeper_m ? LENGTH - U.throughKeeper_m : td + U.throughCarry_m;
+        R[0] = tx + (CX - tx) * 0.3; R[1] = og + sgn * vd; posValueR(ctx, team, half, R, 0);
+        const gain = R[2] * (1 + U.throughSpaceMul * (space - U.throughMinSpace_m) / U.throughMinSpace_m) + U.throughBonus + fwdB * (ty - by) * sgn * 0.1;
+        gaussR(state, R, 10);
+        const u = p0 * gain - (1 - p0) * vOppHere * U.lossMul - U.passCost * (1 - U.pressPassRelief * press) + R[10] * noise;
+        if (u > bestU) { bestU = u; bestK = 7; bestArg = j; R[22] = tx; R[23] = ty; }
+      }
+    }
   }
 
   // ---- dribble ----
@@ -130,7 +195,7 @@ function decide(ctx, state, i) {
     if (ax < 1.5 || ax > WIDTH - 1.5 || ay < 1.5 || ay > LENGTH - 1.5) continue;
     R[5] = p.x; R[6] = p.y; R[7] = ax; R[8] = ay; R[9] = sp;
     const m = laneMarginR(ctx, state, team, R, 5);
-    const kf = U.keepBase + m * 0.001 * U.keepPerS;
+    const kf = U.keepBase + m * 0.001 * U.keepPerS + (p.attr.dribbling - 5) * U.keepPerDribble;   // U5 dribbling
     const keep = (kf < U.keepClamp[0] ? U.keepClamp[0] : kf > U.keepClamp[1] ? U.keepClamp[1] : kf) * (1 - U.pressKeepLoss * press);
     R[0] = ax; R[1] = ay; posValueR(ctx, 1 - team, half, R, 0);
     const vOppA = R[2];                                                    // losing it there gives them this
@@ -159,17 +224,22 @@ function decide(ctx, state, i) {
       // switch of play (U1-ai-space, D-U1-ai-5): a lofted ball at least switchMinDx_m across the
       // pitch to a mate level or ahead (≥ −switchBack_m) also qualifies — the wide pitch has room
       // on the far side that the forward-only long ball never used
-      const sw = (qdx < 0 ? -qdx : qdx) >= (Cr.switchMinDx_m ?? 1e9) && fwd >= -(Cr.switchBack_m ?? 0);
+      // U5: a switch needs vision ≥ offside.switchVision; offside receivers are skipped
+      const sw = (qdx < 0 ? -qdx : qdx) >= (Cr.switchMinDx_m ?? 1e9) && fwd >= -(Cr.switchBack_m ?? 0) && p.attr.vision >= O.switchVision;
       if ((fwd < Cr.longMinFwd_m && !sw) || d0 > Cr.longMax_m || d0 < Cr.passMin_m) continue;
+      if ((q.y - og) * sgn > offLim) continue;
       R[0] = q.x; R[1] = q.y; nearestOppR(state, team, R, 0);
-      const lf = (R[2] - U.longFreeMin_m) / U.longFreeRange_m;
+      const lf = (R[2] - U.longFreeMin_m) / U.longFreeRange_m + (q.attr.heading - 5) * U.pLPerHeading;   // U5 heading
       const pL = lf < U.longPClamp[0] ? U.longPClamp[0] : lf > U.longPClamp[1] ? U.longPClamp[1] : lf;
       R[0] = q.x; R[1] = q.y; posValueR(ctx, team, half, R, 0);
       const vMine = R[2];
       R[0] = q.x; R[1] = q.y; posValueR(ctx, 1 - team, half, R, 0);
       gaussR(state, R, 10);
-      const u = pL * vMine - (1 - pL) * R[2] * U.lossMul
+      let u = pL * vMine - (1 - pL) * R[2] * U.lossMul
         - U.longCost * (1 - U.longPressRelief * press) + R[10] * noise;
+      if (fwd > 0) u += fwdB * fwd * 0.1;
+      if (sw) u += U.switchBonus;
+      u += fx[dutyRow(state, j) + FX.targetBonus];
       if (u > longU) { longU = u; longJ = j; }
     }
     if (longJ >= 0 && longU > bestU) { bestU = longU; bestK = 6; bestArg = longJ; }
@@ -178,13 +248,17 @@ function decide(ctx, state, i) {
   // ---- cross ----
   const edge = p.x < WIDTH - p.x ? p.x : WIDTH - p.x;
   if (abs(gy - p.y) < Cr.crossZone_m && edge < Cr.crossTouchline_m) {
-    let inBox = 0;
+    let inBox = 0, head = 0, tb = 0;
     for (let j = team * 11 + 1; j < team * 11 + 11; j++) {
       const q = state.players[j];
-      if (j !== i && !q.sentOff && abs(gy - q.y) < 16.5 && abs(q.x - CX) < 20) inBox++;
+      if (j !== i && !q.sentOff && abs(gy - q.y) < 16.5 && abs(q.x - CX) < 20) {
+        inBox++; head += q.attr.heading;
+        const v = fx[dutyRow(state, j) + FX.targetBonus]; if (v > tb) tb = v;
+      }
     }
     gaussR(state, R, 10);
-    const u = U.crossBase + U.crossPerMate * (inBox < 4 ? inBox : 4) + R[10] * noise;
+    // U5: the value of a cross grows with the heading of the men in the box (× mean/5) and a target man
+    const u = U.crossBase + U.crossPerMate * (inBox < 4 ? inBox : 4) * (inBox > 0 ? head / inBox / 5 : 1) + tb + R[10] * noise;
     if (u > bestU) { bestU = u; bestK = 4; }
   }
 
@@ -205,12 +279,20 @@ function decide(ctx, state, i) {
     }
     case 2:
       request(ctx, i, REQ.PASS, att, -1, bestArg);
-      ctx.reqErr[i] = gauss(state, lvl.passSigma_deg * DEG);
+      ctx.reqErr[i] = gauss(state, lvl.passSigma_deg * (1.5 - 0.1 * p.attr.passing) * DEG);   // U5 passing
       return;
     case 4: request(ctx, i, REQ.CROSS, 0, 1, -1); return;
+    case 7: {
+      // through ball: a PASS request to bestArg with the distance to the point in space as the power
+      // (> 0 marks it; actions.throughBall), aimed at (R[22], R[23])
+      const ddx = R[22] - b.x, ddy = R[23] - b.y;
+      request(ctx, i, REQ.PASS, atan2(ddy, ddx), sqrt(ddx * ddx + ddy * ddy), bestArg);   // pw = d > 0: over the top
+      ctx.reqErr[i] = gauss(state, lvl.passSigma_deg * (1.5 - 0.1 * p.attr.passing) * DEG);
+      return;
+    }
     case 6:
       request(ctx, i, REQ.LONG, att, 1, bestArg);
-      ctx.reqErr[i] = gauss(state, lvl.passSigma_deg * DEG);
+      ctx.reqErr[i] = gauss(state, lvl.passSigma_deg * (1.5 - 0.1 * p.attr.passing) * DEG);
       return;
     case 5: {
       // hoof upfield, angled toward the near touchline (away from the middle of the own box)

@@ -24,7 +24,7 @@ import {
   mirrorX, mirrorY, rotCCW, trim, INK, SHADOW,
 } from '../engine/render/font.js';
 import { hexToRgb, deltaE } from '../engine/math/oklab.js';
-import { SX, SY, PX, WORLD_SCALE } from './pitch.js';
+import { SX, SY, PX, WORLD_SCALE, LENGTH, WIDTH, defendedEnd } from './pitch.js';
 import { gameMinute } from './rules.js';
 import { tapTarget } from './actions.js';
 
@@ -49,6 +49,13 @@ export const T_SWITCH_BLINK = 24;        // 4 on / 4 off after a control switch
 export const T_BANNER = 120;             // GOAL! banner holds 2.0 s
 export const T_BANNER_LINE2 = 30;        // line 2/3 from 0.5 s
 export const T_CAPTION = 48;             // set-piece captions 0.8 s
+/** U5: OFFSIDE caption 1.5 s (also with quick restarts: it explains the whistle). */
+export const T_OFFSIDE = 90;
+/** U5: tactic notice (a CPU team's game-state band, a mid-match change) 1.5 s under the clock row. */
+export const T_NOTICE = 90;
+export const NOTICE_Y = 19;
+/** U5 game-state bands (tactics.md §6.4) as the notice names them. */
+export const BAND_NAMES = ['NORMAL', 'PROTECT', 'CLOSE', 'CHASE', 'ALL IN'];
 export const T_STOPPAGE_STRIP = 60;      // dead time ≥ 1 s shows the score strip
 export const BANNER_ROWS = [96, 151];
 /** U3 card banner: starts with the referee's card raise (gameplay referee.whistleHold_s), holds T_CARD ticks. */
@@ -148,8 +155,22 @@ export function createHud({ T, setup, palette = null }) {
     banner: null,                       // { t0, line2, line3 }
     card: null,                         // U3: { t0, color, title, line }
     caption: null,                      // { t0, text }
+    notice: null,                       // U5: { t0, text } tactic notice
+    offsideT: -1e9,                     // U5: tick of the last offside call (its free kick shows no FREE KICK caption)
     halfShown: 1,
   };
+  const offs = [0, 0];                  // U5: offsides per team (events; full-time row)
+  // U5: names follow the shirt numbers in the state (a SQUAD lineup reorders the players)
+  const numAt = new Int16Array(22).fill(-1);
+  function syncNames(state) {
+    for (let i = 0; i < 22; i++) {
+      const p = state.players[i];
+      if (!p || p.num === numAt[i]) continue;
+      numAt[i] = p.num;
+      const src = (teams[p.team]?.players || []).find((q) => q.num === p.num);
+      if (src) { names[i] = hudName(src); heights[i] = src.look?.height ?? 1; }
+    }
+  }
   const quickDefault = { throw: true, corner: true, goalkick: true, freekick: true };
   // shot bookkeeping: shotOpen[t] = team t's last kick was already counted as a shot
   const shotOpen = [false, false];
@@ -172,6 +193,7 @@ export function createHud({ T, setup, palette = null }) {
   /** Once per sim tick, after sim.step: events = the array step() returned. */
   function update(state, events) {
     s.tick = state.tick;
+    syncNames(state);
     const b = state.ball;
     if (b.owner >= 0) { s.lastOwner = b.owner; s.lostTick = 1e9; stats.possTicks[state.players[b.owner].team]++; }
     else if (s.lostTick === 1e9) s.lostTick = state.tick;
@@ -226,7 +248,28 @@ export function createHud({ T, setup, palette = null }) {
         }
         case 'phase': {
           const txt = CAPTIONS[e.phase];
+          // U5: the free kick of an offside call keeps the OFFSIDE caption
+          if (e.phase === 'freekick' && state.tick - s.offsideT < T_OFFSIDE) break;
           if (txt && !(quickRestarts && quickDefault[e.phase])) s.caption = { t0: state.tick, text: txt };
+          break;
+        }
+        case 'offside': {
+          // U5 (tactics.md §7.3): OFFSIDE in place of FREE KICK, shown even with quick restarts
+          s.offsideT = state.tick;
+          s.caption = { t0: state.tick, text: 'OFFSIDE', long: true };
+          if (e.team === 0 || e.team === 1) offs[e.team]++;
+          break;
+        }
+        case 'tactic': {
+          // U5: "ESP: PROTECT" (a game-state band) / "ESP: NEW TACTIC" (a change from the menu)
+          const t = e.team === 1 ? 1 : 0;
+          let what = 'NEW TACTIC';
+          if (e.why === 'band' || (e.why == null && e.band != null)) {
+            // band name; a red-card modifier alone (band NORMAL) as MAN DOWN / MAN UP (aux.adj = band | mods << 3)
+            const mods = ((t ? state.aux?.adj1 : state.aux?.adj0) >> 3) & 3;
+            what = e.band > 0 ? (BAND_NAMES[e.band] || 'NORMAL') : mods & 1 ? 'MAN DOWN' : mods & 2 ? 'MAN UP' : 'NORMAL';
+          }
+          notice(`${codes[t]}: ${what}`, state.tick);
           break;
         }
         default: break;
@@ -419,7 +462,7 @@ export function createHud({ T, setup, palette = null }) {
 
   function drawCaption(L, tick) {
     const C = s.caption, t = tick - C.t0;
-    if (t < 0 || t >= T_CAPTION) { s.caption = null; return; }
+    if (t < 0 || t >= (C.long ? T_OFFSIDE : T_CAPTION)) { s.caption = null; return; }
     const dy = (FH >> 1) - 128;
     fillRect(L, 0, CAPTION_ROWS[0] + dy, FW - 1, CAPTION_ROWS[1] + dy, IDX.PANEL);
     fillRect(L, 0, CAPTION_ROWS[0] - 1 + dy, FW - 1, CAPTION_ROWS[0] - 1 + dy, SHADOW);
@@ -463,6 +506,37 @@ export function createHud({ T, setup, palette = null }) {
     fillRect(L, x - 1, y - 2, x + 1, y + 1, CARD_INK[rc.color] ?? IDX.RED);
   }
 
+  /** U5: a short notice under the clock row (tactic changes). tick = the state tick to start at. */
+  function notice(text, tick = s.tick) { s.notice = { t0: tick, text }; }
+  function drawNotice(L, tick) {
+    const N = s.notice, t = tick - N.t0;
+    if (t < 0 || t >= T_NOTICE) { s.notice = null; return; }
+    const w = textWidth(N.text), x = (FW >> 1) - (w >> 1);
+    fillRect(L, x - 3, NOTICE_Y - 2, x + w + 2, NOTICE_Y + 8, IDX.PANEL);
+    fillRect(L, x - 3, NOTICE_Y + 9, x + w + 2, NOTICE_Y + 9, SHADOW);
+    drawText(L, N.text, x, NOTICE_Y, IDX.WHITE);
+  }
+
+  /**
+   * U5 (tactics.md §7.3): offside line of team t (the line it attacks) in world y: the
+   * second-last opponent (keeper included, not sent off), never in t's own half; the ball
+   * when it is beyond it. Allocation-free.
+   */
+  function offsideLineY(state, t) {
+    const o = 1 - t, e = defendedEnd(o, state.half || 1);     // the goal team o defends: 1 = y LENGTH, 0 = y 0
+    let a = 1e9, b = 1e9;                                     // two smallest depths from o's goal line
+    for (let j = o * 11; j < o * 11 + 11; j++) {
+      const q = state.players[j];
+      if (q.sentOff) continue;
+      const d = e === 1 ? LENGTH - q.y : q.y;
+      if (d < a) { b = a; a = d; } else if (d < b) b = d;
+    }
+    let d = Math.min(b, LENGTH / 2);
+    const bd = e === 1 ? LENGTH - state.ball.y : state.ball.y;
+    if (bd < d) d = bd;
+    return e === 1 ? LENGTH - d : d;
+  }
+
   /** Radar (hud.md §1, D-DL3): same scale on both axes, pitch 40×48 letterboxed in 40×52. */
   function drawRadar(L, state, cam) {
     const R = RB;
@@ -475,6 +549,13 @@ export function createHud({ T, setup, palette = null }) {
     const vx0 = rx(cam[0]), vy0 = ry(cam[1]), vx1 = rx(cam[0] + FW - 1), vy1 = ry(cam[1] + FH - 1);
     const cx0 = Math.max(R.x0, vx0), cx1 = Math.min(R.x1, vx1), cy0 = Math.max(R.y0, vy0), cy1 = Math.min(R.y1, vy1);
     if (cx0 <= cx1 && cy0 <= cy1) strokeRect(L, cx0, cy0, cx1, cy1, IDX.WHITE);
+    // U5: offside lines (under the dots) (rule on, in play): 1 px in each attacking team's shirt colour
+    if (state.aux?.offRule && state.phase === 'play') {
+      for (let t = 0; t < 2; t++) {
+        const y = clampRY(ry(offsideLineY(state, t) * SY));
+        fillRect(L, R.x0 + k, y, R.x1 - k, y + k - 1, shirt[t]);
+      }
+    }
     for (let i = 0; i < state.players.length; i++) {
       const p = state.players[i];
       if (p.sentOff) continue;
@@ -485,6 +566,73 @@ export function createHud({ T, setup, palette = null }) {
     const b = state.ball;
     const bx = clampRX(rx(b.x * SX)), by = clampRY(ry(b.y * SY));
     fillRect(L, bx, by, bx + k - 1, by + k - 1, IDX.WHITE);
+  }
+
+  /**
+   * U5-fix-front (D-U5-fix-front-3): pause → TACTICAL VIEW. The whole pitch (left, 230 px long,
+   * same orientation as play) with both teams' dots, each team's outfield shape box (dotted) and
+   * back line (dashed: the offside line the opponent plays against), and per team on the right
+   * its tactic lines (info.lines[t], from the menus) + the measured shape: line height, length
+   * and width (metres scaled to a 105 m pitch). Presentation only; called by menus.js.
+   */
+  function drawBoard(L, state, info = {}) {
+    panel(L, 0, 0, 319, 255);
+    const y0 = 14, H = 236, k = H / LENGTH, Wd = Math.round(WIDTH * k), x0 = 6, x1 = x0 + Wd, y1 = y0 + H;
+    const bx = (x) => x0 + Math.round(x * k), by = (y) => y0 + Math.round(y * k);
+    drawText(L, 'TACTICAL VIEW', 6, 3, IDX.WHITE);
+    drawTextR(L, info.hint || '', 314, 3, IDX.GREY);
+    for (let s8 = 0; s8 < 12; s8++) fillRect(L, x0, y0 + Math.round(s8 * H / 12), x1, Math.min(y1, y0 + Math.round((s8 + 1) * H / 12) - 1), s8 & 1 ? 1 : 0);
+    strokeRect(L, x0, y0, x1, y1, IDX.WHITE);
+    const hy = by(LENGTH / 2);
+    fillRect(L, x0, hy, x1, hy, IDX.WHITE);
+    const pbw = 40.3 * k * (LENGTH / 110), pbd = Math.round(16.5 * k * (LENGTH / 110)), cx = (x0 + x1) >> 1;
+    strokeRect(L, Math.round(cx - pbw / 2), y0, Math.round(cx + pbw / 2), y0 + pbd, IDX.WHITE);
+    strokeRect(L, Math.round(cx - pbw / 2), y1 - pbd, Math.round(cx + pbw / 2), y1, IDX.WHITE);
+    const toM = 105 / LENGTH, half = state.half || 1, ps = state.players;
+    const meas = [null, null];
+    for (let t = 0; t < 2; t++) {
+      // outfield shape box (dotted) in the team colour
+      let ax = 1e9, bx2 = -1e9, ay = 1e9, by2 = -1e9;
+      for (let j = t * 11 + 1; j < t * 11 + 11; j++) {
+        const q = ps[j]; if (!q || q.sentOff) continue;
+        if (q.x < ax) ax = q.x; if (q.x > bx2) bx2 = q.x; if (q.y < ay) ay = q.y; if (q.y > by2) by2 = q.y;
+      }
+      if (ax > bx2) continue;
+      const rx0 = bx(ax) - 2, rx1 = bx(bx2) + 2, ry0 = by(ay) - 2, ry1 = by(by2) + 2;
+      for (let x = rx0; x <= rx1; x += 3) { fillRect(L, x, ry0, x, ry0, shirt[t]); fillRect(L, x, ry1, x, ry1, shirt[t]); }
+      for (let y = ry0; y <= ry1; y += 3) { fillRect(L, rx0, y, rx0, y, shirt[t]); fillRect(L, rx1, y, rx1, y, shirt[t]); }
+      // back line = the offside line the other team (1 - t) plays against
+      const ly = offsideLineY(state, 1 - t), py = by(ly);
+      for (let x = x0 + 1 + 3 * t; x < x1; x += 6) fillRect(L, x, py, Math.min(x1 - 1, x + 2), py, shirt[t]);
+      const own = defendedEnd(t, half);
+      const lineH = (own === 1 ? LENGTH - ly : ly) * toM;
+      meas[t] = { line: lineH, len: (by2 - ay) * toM, wid: (bx2 - ax) * toM };
+    }
+    for (let i = 0; i < ps.length; i++) {
+      const q = ps[i]; if (q.sentOff) continue;
+      const x = bx(q.x), y = by(q.y), col = i % 11 === 0 ? gkShirt[q.team] : shirt[q.team];
+      fillRect(L, x - 2, y - 2, x + 2, y + 2, IDX.BLACK);
+      fillRect(L, x - 1, y - 1, x + 1, y + 1, col);
+    }
+    const b = state.ball, bxp = bx(b.x), byp = by(b.y);
+    fillRect(L, bxp - 1, byp - 1, bxp + 1, byp + 1, IDX.BLACK); fillRect(L, bxp, byp, bxp, byp, IDX.WHITE);
+    // right column: per team
+    const tx = x1 + 8;
+    for (let t = 0; t < 2; t++) {
+      // the team that defends the top goal is listed first (reads like the pitch)
+      const slot = defendedEnd(t, half) === 0 ? 0 : 1, ty = 18 + slot * 112;
+      fillRect(L, tx, ty + 2, tx + 4, ty + 6, IDX.BLACK); fillRect(L, tx + 1, ty + 3, tx + 3, ty + 5, shirt[t]);
+      drawText(L, `${codes[t]}  ${defendedEnd(t, half) === 0 ? 'DEFENDS TOP' : 'DEFENDS BOTTOM'}`, tx + 8, ty, IDX.WHITE);
+      const lines = info.lines?.[t] || [];
+      lines.slice(0, 6).forEach((s, i) => drawText(L, String(s).slice(0, 25), tx, ty + 11 + 9 * i, i === 0 ? shirt[t] : IDX.WHITE));
+      const m = meas[t];
+      if (m) {
+        const yy = ty + 11 + 9 * Math.min(6, lines.length) + 3;
+        drawText(L, `BACK LINE ${Math.round(m.line)} M FROM GOAL`, tx, yy, IDX.GREY);
+        drawText(L, `SHAPE ${Math.round(m.len)} M LONG ${Math.round(m.wid)} WIDE`, tx, yy + 9, IDX.GREY);
+      }
+    }
+    drawText(L, '- - BACK LINE  .:. SHAPE', tx, 236, IDX.GREY);
   }
 
   /** Online link bars (hud.md §1). net = { rtt (ms), stalledMs }. */
@@ -536,6 +684,7 @@ export function createHud({ T, setup, palette = null }) {
     if (s.banner && !o.replay && !o.paused) drawBanner(L, state, tick);
     if (!o.replay) drawRefCard(L, o.refCard, cam);
     if (s.card && !o.replay && !o.paused) drawCardBanner(L, tick);
+    if (s.notice && !o.replay && !o.paused) drawNotice(L, tick);
     if (o.net) drawNet(L, o.net, tick);
   }
 
@@ -549,12 +698,15 @@ export function createHud({ T, setup, palette = null }) {
     drawText(L, codes[0], scx, 100, IDX.GREY);
     drawTextR(L, codes[1], scx + textWidth(sc, 3) - 1, 100, IDX.GREY);
     const poss = stats.poss();
+    // U5: OFFSIDES row when there was any (the sim's aux.offs0/1, else the HUD's own count)
+    const ox = [state.aux?.offs0 ?? offs[0], state.aux?.offs1 ?? offs[1]];
     const rows = kind === 'half'
       ? [['SHOTS', stats.shots], ['ON TARGET', stats.onTarget], ['POSSESSION %', poss], ['CORNERS', stats.corners], ['FOULS', stats.fouls]]
       : [['SHOTS', stats.shots], ['POSSESSION %', poss], ['FOULS', stats.fouls]];
-    const y0 = kind === 'half' ? 120 : 164;
+    if (ox[0] + ox[1] > 0 && kind === 'full') rows.push(['OFFSIDES', ox]);
+    const y0 = kind === 'half' ? 120 : 164, dyR = kind === 'full' && rows.length > 3 ? 9 : 12;
     rows.forEach(([lab, v], i) => {
-      const y = y0 + 12 * i;
+      const y = y0 + dyR * i;
       drawTextR(L, String(v[0]), 120, y, IDX.WHITE);
       drawTextC(L, lab, y, IDX.GREY);
       drawText(L, String(v[1]), 200, y, IDX.WHITE);
@@ -575,7 +727,7 @@ export function createHud({ T, setup, palette = null }) {
   }
 
   return {
-    update, draw, drawCard, stats, codes, names, U, shirt,
+    update, draw, drawCard, drawBoard, stats, codes, names, U, shirt, notice, offsideLineY, offs,
     /** Marker for slot k at head column hx / snapped ground row gy (QA, mock check). */
     markerAt(L, k, hx, gy) { drawShape(L, k ? MARK_HOLLOW : MARK_SOLID, hx - 3, gy - 18, U[k] >= 0 ? U[k] : IDX.WHITE); },
     /** Edge arrow for slot k whose figure root is at screen (x, y) off-screen (QA). */

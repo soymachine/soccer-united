@@ -47,6 +47,13 @@ export function kick(ctx, state, i, vx, vy, vz, type, power, atMult = 1) {
   b.lastTouch = i; b.lastTeam = p.team;
   aux.kickId = i; aux.kickT = 0; aux.passTo = -1; aux.shot = 0;
   aux.noDirect = type === 'throwin' ? i + 1 : 0;
+  ctx.kickBy = i;
+  // U5 (D-U5-design-4): positions frozen at the kick; a kick (header, volley, first-time pass) by a
+  // team-mate frozen offside is itself the offence (ctx.offHit, rules.offsideCheck), not a new snapshot
+  if (aux.offRule) {
+    if (aux.offMask && p.team === aux.offTeam && ((aux.offMask >> (i - p.team * 11)) & 1)) ctx.offHit = i;
+    else offsideSnapshot(state, i, ctx.T.gameplay.offside?.tolerance_m ?? 0.3);
+  }
   // shot statistics: a shot-type kick heading at the mouth (±2 m) within 40 m
   if (type === 'shot' || type === 'volley' || type === 'header' || type === 'penalty') {
     const gy = attackGoalY(p.team, state.half), dy = gy - b.y;
@@ -65,6 +72,43 @@ export function kick(ctx, state, i, vx, vy, vz, type, power, atMult = 1) {
   if (p.ctrl >= 0) { state.ctl[p.ctrl].atKicker = i; if (ctx.stickK) aux.atRef = ctx.stickK[p.ctrl]; }
   if (state.phase !== 'play') ctx.taken = 1;
   emit(ctx.events, state.tick, 'kick', 'by', i, 'team', p.team, 'type', type, 'power', power);
+}
+
+/**
+ * Offside positions frozen at a kick by player i (U5, D-U5-design-4; docs/design/tactics.md §4.1):
+ * team-mates (not sent off, not the kicker) in the opponents' half, beyond the ball and beyond
+ * the second-last opponent (keeper counts) by more than tol go to aux.offMask (bit = index −
+ * 11·team). Throw-ins, goal kicks and corners are exempt (mask cleared). Deterministic, no allocation.
+ */
+export function offsideSnapshot(state, i, tol) {
+  const aux = state.aux, p = state.players[i], t = p.team, ph = state.phase;
+  aux.offMask = 0; aux.offTeam = -1; aux.offBy = -1;
+  if (ph === 'throw' || ph === 'goalkick' || ph === 'corner') return 0;
+  const half = state.half, sgn = attackedEnd(t, half) === 1 ? 1 : -1, og = sgn > 0 ? 0 : LENGTH;
+  // deepest and second deepest opponents (depth from t's own goal line)
+  let d1 = -1e9, d2 = -1e9;
+  for (let j = (1 - t) * 11; j < (1 - t) * 11 + 11; j++) {
+    const q = state.players[j];
+    if (q.sentOff) continue;
+    const d = (q.y - og) * sgn;
+    if (d > d1) { d2 = d1; d1 = d; } else if (d > d2) d2 = d;
+  }
+  const bd = (state.ball.y - og) * sgn, half2 = LENGTH / 2;
+  let mask = 0;
+  for (let j = t * 11; j < t * 11 + 11; j++) {
+    if (j === i) continue;
+    const q = state.players[j];
+    if (q.sentOff) continue;
+    const d = (q.y - og) * sgn;
+    if (d > half2 && d > bd + tol && d > d2 + tol) mask |= 1 << (j - t * 11);
+  }
+  if (mask) { aux.offMask = mask; aux.offTeam = t; aux.offBy = i; }
+  return mask;
+}
+
+/** U5 (D-U5-design-10): team `from` lost the ball now (counter-press / counter windows). */
+function noteLoss(state, from) {
+  if (from === 0) state.aux.lossT0 = state.tick; else if (from === 1) state.aux.lossT1 = state.tick;
 }
 
 /** Kick along an angle with horizontal speed v and vertical speed vz. */
@@ -125,6 +169,25 @@ export function passToPlayer(ctx, state, i, j, type = 'pass', vMin = 0, vMax = 0
   kickAlong(ctx, state, i, atan2(ty - b.y, tx - b.x) + err, v0, vz, type, -1);
   state.aux.passTo = j;
   // a human passer's control moves to j once the aftertouch gesture window closes (control.js autoSwitch)
+}
+
+/**
+ * U5-fix-game (D-U5-fix-game-2): CPU ball over the top — lofted along `ang` to land d metres
+ * away (in the space behind the opponents' line) for team-mate j: flight time
+ * t = clamp(d / ai.utility.throughFlight_mps, throughT_s), vz = g·t/2, vxy = throughLand·d/t (it lands
+ * short and runs on into the space);
+ * j is the intended receiver (aux.passTo → RECEIVE).
+ */
+function throughBall(ctx, state, i, j, ang, d) {
+  const U = ctx.AI.utility, tf = d / U.throughFlight_mps, err = ctx.reqErr ? ctx.reqErr[i] : 0;
+  if (U.throughLoft > 0) {
+    const t = tf < U.throughT_s[0] ? U.throughT_s[0] : tf > U.throughT_s[1] ? U.throughT_s[1] : tf;
+    kickAlong(ctx, state, i, ang + err, (d * U.throughLand) / t, 0.5 * ctx.BP.g * t, 'lob', -1);
+  } else {
+    const K = passTable(ctx, state.players[i]);
+    kickAlong(ctx, state, i, ang + err, clamp(K.v0PerM * d + K.v0Base_mps, K.v0Min_mps, K.v0Max_mps), 0, 'pass', -1);
+  }
+  state.aux.passTo = j;
 }
 
 /**
@@ -304,6 +367,7 @@ export function executeRequests(ctx, state) {
         if (!owns) break;
         const human = p.ctrl >= 0 && ctx.reqTo[i] < 0;
         if (human && pw >= 0) { strongPass(ctx, state, i, ang, pw); break; }      // U1: held fire, no auto-target
+        if (p.ctrl < 0 && ctx.reqTo[i] >= 0 && pw > 0) { throughBall(ctx, state, i, ctx.reqTo[i], ang, pw); break; }   // U5-fix-game
         const j = ctx.reqTo[i] >= 0 ? ctx.reqTo[i]
           : human ? tapTarget(ctx, state, i, ang) : choosePass(ctx, state, i, ang, C.passCone_deg, C.passMax_m);
         if (j >= 0) passToPlayer(ctx, state, i, j);
@@ -538,6 +602,7 @@ function slideContacts(ctx, state, i) {
       if (b.owner === j) b.owner = -1;
     } else if (b.owner === j) {
       // fair body challenge: the ball spills loose
+      noteLoss(state, 1 - p.team);
       b.owner = -1; b.vx = q.vx * 0.5 + cos(p.actDir) * 3; b.vy = q.vy * 0.5 + sin(p.actDir) * 3;
       b.lastTouch = i; b.lastTeam = p.team;
       aux.noOwnId = j; aux.noOwnT = 0.3;
@@ -569,12 +634,17 @@ function slideWinBall(ctx, state, i) {
   const lim = K.steer_deg * DEG, da = wrapAngle(steer - p.actDir);
   const a = p.actDir + (da > lim ? lim : da < -lim ? -lim : da);
   const v = lerp2(K.v_mps, rand(state)), vz = lerp2(K.vz_mps, rand(state));
+  if (b.lastTeam >= 0 && b.lastTeam !== p.team) noteLoss(state, b.lastTeam);
+  // U5-game (D-U5-game-14): a loose ball slid away the very tick an opponent kicked it is not his
+  // to collect again in the same tick (was: pass event, then the passer dribbling on with it)
+  const justKicked = victim < 0 && ctx.kickBy >= 0 && ctx.kickBy !== i ? ctx.kickBy : -1;   // tick-local (no hidden aux: guest prediction agrees)
   b.owner = -1;
   kickBall(b, cos(a) * v, sin(a) * v, vz, 0, i);
   b.at.t = AT_NEVER;
   b.lastTouch = i; b.lastTeam = p.team;
   aux.kickId = i; aux.kickT = 0; aux.passTo = -1; aux.shot = 0; aux.noDirect = 0;
   if (victim >= 0 && victim !== i) { aux.noOwnId = victim; aux.noOwnT = 0.3; }
+  else if (justKicked >= 0) { aux.noOwnId = justKicked; aux.noOwnT = 0.3; }
   emit(ctx.events, state.tick, 'tackle', 'by', i, 'victim', victim, 'won', 1, 'slide', 1);
   return true;
 }
@@ -584,8 +654,22 @@ function headerContact(ctx, state, i, diving) {
   const G = ctx.T.gameplay, p = state.players[i], b = state.ball, aux = state.aux, bit = 1 << i;
   if (state.phase !== 'play') return;              // U4: dead ball during the foul stoppage
   if ((aux.actHit & bit) || ctx.actBall >= 0 || b.owner >= 0 || (b.flags & HELD)) return;
-  const reach = diving ? 1.1 : 0.9;
-  if (dist(p.x, p.y, b.x, b.y) > reach || b.z > G.header.headZ_m[1] + G.header.jumpBoost_m - ctx.BP.r) return;
+  const H = G.header, hd = p.attr.heading;
+  const reach = (diving ? 1.1 : 0.9) + (H.reachPerPoint_m ?? 0) * (hd - 5);
+  if (dist(p.x, p.y, b.x, b.y) > reach || b.z > H.headZ_m[1] + H.jumpBoost_m * (0.7 + 0.06 * hd) - ctx.BP.r) return;   // U5 heading reach
+  // U5-fix-game (D-U5-fix-game-5): an aerial duel — an opponent in a header act within duel_m:
+  // this contact happens with p = clamp(0.5 + duelPerPoint·(heading − his heading)); else the duel is lost
+  if (H.duelPerPoint > 0 && !diving) {
+    for (let j = (1 - p.team) * 11; j < (1 - p.team) * 11 + 11; j++) {
+      const q = state.players[j];
+      if (q.sentOff || q.act !== 'header' || (aux.actHit & (1 << j))) continue;
+      const dx = q.x - p.x, dy = q.y - p.y;
+      if (dx * dx + dy * dy > H.duel_m * H.duel_m) continue;
+      const pw = clamp(0.5 + H.duelPerPoint * (hd - q.attr.heading), 0.1, 0.9);
+      if (rand(state) >= pw) { aux.actHit |= bit; return; }
+      break;
+    }
+  }
   aux.actHit |= bit; ctx.actBall = i;
   const aim = assistedAim(ctx, state, i, p.actDir);
   if (b.z < G.controls.volleyMaxZ_m - ctx.BP.r && !diving) {
@@ -595,9 +679,11 @@ function headerContact(ctx, state, i, diving) {
     kickAlong(ctx, state, i, aim + sp, v, 1 + rand(state), 'volley', 0.7);
   } else {
     const Hk = G.kicks.header;
+    // header accuracy (headers only; a volley keeps its own shooting spread): ± headErr_deg·(10 − heading)/5, heading 10 = exact
+    const herr = H.headErr_deg > 0 ? (rand(state) - 0.5) * 2 * H.headErr_deg * DEG * (10 - hd) / 5 : 0;
     const toGoal = dist(b.x, b.y, CX, attackGoalY(p.team, state.half));
     const vz = toGoal < 22 ? lerp(Hk.vz_mps[0], 1, rand(state)) : lerp(1, Hk.vz_mps[1], rand(state));
-    kickAlong(ctx, state, i, aim, lerp2(Hk.v_mps, rand(state)), vz, 'header', 0.6);
+    kickAlong(ctx, state, i, aim + herr, lerp2(Hk.v_mps, rand(state)) * (1 + (H.powerPerPoint ?? 0) * (hd - 5)), vz, 'header', 0.6);
   }
   p.act = 'header';                                // keep the header act running (kick() set 'kick')
   aerialFoul(ctx, state, i);
@@ -754,6 +840,7 @@ export function deflectBehind(state, end, D, speed) {
 /** Keeper i takes the ball in his hands (HELD). A human on his team takes control of him. */
 export function catchBall(ctx, state, i) {
   const b = state.ball, p = state.players[i], aux = state.aux;
+  if (b.lastTeam >= 0 && b.lastTeam !== p.team) noteLoss(state, b.lastTeam);
   b.owner = i; b.flags |= HELD; b.vx = 0; b.vy = 0; b.vz = 0; b.spin = 0; b.at.t = AT_NEVER;
   b.lastTouch = i; b.lastTeam = p.team;
   p.act = 'catch'; p.actT = 0; p.vx = 0; p.vy = 0;
@@ -853,7 +940,7 @@ export function possession(ctx, state) {
         if (shot) emit(ctx.events, state.tick, 'save', 'gk', best, 'team', q.team, 'catch', 1);
       } else {
         const rvx = b.vx - q.vx, rvy = b.vy - q.vy;
-        const thr = lerp2(D.trapRelSpeedByAttr_mps, clamp((q.attr.passing - 1) / 9, 0, 1));
+        const thr = lerp2(D.trapRelSpeedByAttr_mps, clamp((q.attr.dribbling - 1) / 9, 0, 1));
         if (rvx * rvx + rvy * rvy <= thr * thr) {
           if (ctx.T.gameplay.tackle.contestRange_m > 0 && contestFoul(ctx, state, best)) return;
           gain(state, best);
@@ -883,6 +970,7 @@ function autoSteal(ctx, state) {
   _sc[0] = o.face; sincosAt(_sc, 0);
   const fx = _sc[1], fy = _sc[0];
   let near = 0;                       // opponents within challengeRange_m (challengeFoul only runs then)
+  const ST = ctx.T.gameplay.player.stamina, SM = ST && ST.enabled ? ST.tackleTiredMul ?? 0 : 0;
   for (let j = 0; j < state.players.length; j++) {
     const q = state.players[j];
     if (q.team === o.team || q.sentOff || isBusy(q)) continue;
@@ -894,8 +982,9 @@ function autoSteal(ctx, state) {
       if (c2 > BR2 || c2 < 1e-9) continue;
       if ((cx * fx + cy * fy) / sqrt(c2) < -0.5) mul = Tk.bodyStealBehindMul ?? 1;
     }
-    let pr = clamp(Tk.autoStealBase + Tk.autoStealPerPoint * (q.attr.tackling - o.attr.passing), Tk.autoStealClamp[0], Tk.autoStealClamp[1]) * mul;
+    let pr = clamp(Tk.autoStealBase + Tk.autoStealPerPoint * (q.attr.tackling - o.attr.dribbling), Tk.autoStealClamp[0], Tk.autoStealClamp[1]) * mul;
     if (q.ctrl < 0) pr *= levelOf(ctx, state, q.team).stealMul;
+    if (SM > 0) pr *= (1 - SM * (1 - q.stamina)) * (1 + SM * (1 - o.stamina));   // U5-fix-game: tired legs (D-U5-fix-game-4)
     if (rand(state) < pr) { stealWin(ctx, state, j); return; }
   }
   if (near > 0 && CR2 > 0) challengeFoul(ctx, state, o);
@@ -1009,6 +1098,7 @@ function challengeFoul(ctx, state, o) {
 /** Player j gains possession (dribble). */
 function gain(state, j) {
   const b = state.ball, q = state.players[j], aux = state.aux;
+  if (b.lastTeam >= 0 && b.lastTeam !== q.team) noteLoss(state, b.lastTeam);
   b.owner = j; b.lastTouch = j; b.lastTeam = q.team;
   b.vx = q.vx; b.vy = q.vy; b.vz = 0; if (b.z < 0.2) b.z = 0; b.spin = 0; b.at.t = AT_NEVER;
   q.act = 'dribble'; q.actT = 0;

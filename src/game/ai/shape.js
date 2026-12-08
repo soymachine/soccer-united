@@ -16,56 +16,135 @@
 // Forward runs: every supportRunEvery_s one forward/midfielder (rotating by
 // tick, so it is a pure function of the state) runs runDepth_m beyond his
 // spot. Allocation-free.
+//
+// U5 tactics (docs/design/tactics.md §3.4.1, §3.4.4): every read goes through
+// the team's view ctx.AIt[t] (block, line offset, compactness, widths) and the
+// per-slot duty effects ctx.dutyFx (tactics.js DUTY_FX). Line modes: DROP
+// (dropOff_m vs an uncovered carrier), TRAP (stepUp_m vs a covered carrier or
+// a back pass, offside on; defenders lag by positioning). Rest defence:
+// rest-defenders hold the line / line + minGap, the others push up; in
+// possession duties move players (inside, wide, deeper, higher). Offside
+// (aux.offRule): forwards and the runner hold offLine − holdMargin.
 
 import { CX, CY, WIDTH, LENGTH, PITCH_SCALE } from '../pitch.js';
 import { homeOf, formationOf } from '../teams.js';
-import { clamp, attackSign, ownGoalY, attackGoalY } from '../common.js';
+import { clamp, attackSign, ownGoalY, attackGoalY, sincosAt } from '../common.js';
 import { laneMarginR } from './lanes.js';
+import { FX, dutyRow } from '../tactics.js';
 
 const _h = new Float64Array(2);
+const _sc = new Float64Array(2);     // sincosAt register
 const _r = new Float64Array(5);      // laneMarginR argument register (no boxed doubles)
+const _hm = new Float64Array(1);     // holdMargin result register
 
 /** Shared defensive-line depth (m from own goal) for both teams this tick. */
 export function prepareShape(ctx, state, poss) {
-  const F = ctx.AI.formations, b = state.ball, w = ctx.aiw;
+  const b = state.ball, w = ctx.aiw, aux = state.aux;
   for (let t = 0; t < 2; t++) {
+    const F = ctx.AIt[t].formations;
     const sgn = attackSign(t, state.half), og = ownGoalY(t, state.half);
     const slots = formationOf(ctx.T, state.form?.[t]).slots;
     let sum = 0, n = 0;
     for (let k = 1; k < 11; k++) if (slots[k].role === 'DF') { sum += slots[k].d; n++; }
     const homeLine = (n ? sum / n : 18) * PITCH_SCALE;   // slot frame → world m (U1)
     const ballD = (b.y - og) * sgn;                       // ball depth from this team's goal line
-    let line = homeLine + (ballD - CY) * F.follow[1];
+    let line = homeLine + (ballD - CY) * F.follow[1] + F.lineOffset_m;
+    let ls = 0;
     if (poss === t) line += F.attackShift_m * F.lineAttackMul;
-    else if (poss === 1 - t) line -= F.defendShift_m;
+    else if (poss === 1 - t) {
+      line -= F.defendShift_m;
+      // U5 line modes (§3.4.1): DROP vs an uncovered carrier, TRAP (step up) vs a covered one
+      if ((F.dropOff_m > 0 || F.stepUp_m > 0) && b.owner >= 0 && state.players[b.owner].team === 1 - t) {
+        const o = state.players[b.owner];
+        let near = 1e9;
+        for (let j = t * 11 + 1; j < t * 11 + 11; j++) {
+          const q = state.players[j];
+          if (q.sentOff) continue;
+          const dx = q.x - o.x, dy = q.y - o.y, d2 = dx * dx + dy * dy;
+          if (d2 < near) near = d2;
+        }
+        _sc[0] = o.face; sincosAt(_sc, 0);
+        const fwd = -_sc[0] * sgn;                         // cos(face − the carrier's attack angle)
+        const covered = near < F.stepUpCover_m * F.stepUpCover_m || fwd < -0.2;
+        if (F.dropOff_m > 0 && !covered && fwd > 0.3 && ballD < F.dropZone * LENGTH) { line -= F.dropOff_m; ls = -1; }
+        if (F.stepUp_m > 0 && aux.offRule && covered) { line += F.stepUp_m; ls = 1; }
+      }
+    } else if (F.stepUp_m > 0 && aux.offRule && b.owner < 0 && aux.passTo >= 0 && state.players[aux.passTo].team === 1 - t &&
+               b.vy * sgn > F.backPassVy_mps) {
+      line += F.stepUp_m; ls = 1;                          // the opponent passed back: step up
+    }
+    w.lineState[t] = ls;
     if (poss !== t && line > ballD - F.lineBehindBall_m) line = ballD - F.lineBehindBall_m;   // goal-side of the ball
     if (line > F.lineMax_m) line = F.lineMax_m;
     if (line < F.minLineDepth_m) line = F.minLineDepth_m;
     w.line[t] = line;
     w.ballD[t] = ballD;
     w.dfAvg[t] = homeLine;
+    // U5: the offside line team t attacks (depth from t's own goal): the opponents' second-last
+    // player (keeper counts, sent-off players do not), at least halfway, at least the ball
+    let d1 = -1e9, d2 = -1e9;
+    for (let j = (1 - t) * 11; j < (1 - t) * 11 + 11; j++) {
+      const q = state.players[j];
+      if (q.sentOff) continue;
+      const d = (q.y - og) * sgn;
+      if (d > d1) { d2 = d1; d1 = d; } else if (d > d2) d2 = d;
+    }
+    let ol = d2 > CY ? d2 : CY;
+    if (ballD > ol) ol = ballD;
+    w.offLine[t] = ol;
   }
+}
+
+/**
+ * U5: offside hold margin of player i (m): holdMargin + duty − (5 − positioning)·posErr − timing wobble.
+ * The wobble is a deterministic triangle wave per player (period wobble_s, phase from i), amplitude
+ * wobble_m·(1.2 − 0.08·positioning): forwards drift past the line now and then (mistimed runs; D-U5-game-7).
+ */
+function holdMargin(ctx, state, i, row) {
+  const O = ctx.AIt[state.players[i].team].offside, pos = state.players[i].attr.positioning;
+  const per = O.wobblePeriod_ticks, ph = ((state.tick + i * 53) % per) / per, tri = ph < 0.5 ? 2 * ph : 2 - 2 * ph;
+  _hm[0] = O.holdMargin_m + ctx.dutyFx[row + FX.holdMargin_m] - (5 - pos) * O.posErr_m - O.wobble_m * (1.2 - 0.08 * pos) * tri;   // register: no boxed return
+}
+
+/** U5: is player i's run in window `slot` mistimed (goes past the line)? Deterministic hash (D-U5-game-7). */
+function earlyRun(O, p, i, slot) {
+  return ((Math.imul(slot + 1, 0x9E3779B1) ^ Math.imul(i + 1, 0x85EBCA77)) >>> 0) % 1000 < O.earlyRun_pm * (1.2 - 0.08 * p.attr.positioning);
 }
 
 /** Formation target (world m) of player i into out[0..1]; poss = team in possession or −1. */
 export function formationTarget(ctx, state, i, poss, out) {
-  const F = ctx.AI.formations, p = state.players[i], b = state.ball, t = p.team, w = ctx.aiw;
-  const sgn = attackSign(t, state.half), og = ownGoalY(t, state.half);
+  const p = state.players[i], b = state.ball, t = p.team, w = ctx.aiw, F = ctx.AIt[t].formations, fx = ctx.dutyFx;
+  const sgn = attackSign(t, state.half), og = ownGoalY(t, state.half), row = dutyRow(state, i);
+  w.early[i] = 0;
   homeOf(ctx.T, state, i, _h, 0);
   const homeD = (_h[1] - og) * sgn;
   let tx = _h[0] + (b.x - CX) * F.follow[0];
   if (poss === t) tx = CX + (tx - CX) * F.attackWidthMul;
   else tx = CX + (tx - CX) * F.defendWidthMul;
   const line = w.line[t];
+  // U5 rest defence (§3.4.4): in possession a rest-defender holds back, the others push up
+  const rest = fx[row + FX.isRest] > 0, mine = poss === t;
   let d;
-  if (p.role === 'DF') {
+  if (p.role === 'DF' && (rest || !mine)) {
     d = line + (homeD - w.dfAvg[t]) * 0.5;               // full-backs a little higher than the centre-backs
+    if (!mine) {
+      d -= fx[row + FX.swDrop_m];                        // libero behind the line
+      if (w.lineState[t] > 0) d -= (1 - p.attr.positioning / 10) * F.trapLag_m;   // trap: a slow reader lags
+    }
+  } else if (mine && rest) {
+    d = line + F.minGap_m;                               // MF / FW kept back as rest defence
   } else {
-    d = homeD + (w.ballD[t] - CY) * F.follow[1];
-    if (poss === t) d += F.attackShift_m + (p.role === 'FW' ? F.forwardExtra_m : 0);
+    d = homeD + (w.ballD[t] - CY) * F.follow[1] * (mine ? 1 : F.followMulOut);   // U5: block depth only out of possession
+    if (mine) d += p.role === 'DF' ? F.attackShift_m * 0.8 : F.attackShift_m + (p.role === 'FW' ? F.forwardExtra_m : 0);
     else if (poss === 1 - t) d -= F.defendShift_m;
-    if (d < line + F.minGap_m) d = line + F.minGap_m;
-    if (d > line + F.maxSpan_m) d = line + F.maxSpan_m;
+    if (!mine) d += fx[row + FX.outD_m];
+    // U5 compactness (axis compact) acts out of possession only (spanMulOut / gapMulOut; D-U5-game-9)
+    const gap = mine ? F.minGap_m : F.minGap_m * F.gapMulOut, span = mine ? F.maxSpan_m : F.maxSpan_m * F.spanMulOut;
+    if (d < line + gap) d = line + gap;
+    if (d > line + span) d = line + span;
+    // U5-fix-game (D-U5-fix-game-1): a compact block drops its midfield with the line (two banks)
+    if (!mine && F.mfGapOut_m > 0 && p.role === 'MF' && d > line + F.mfGapOut_m) d = line + F.mfGapOut_m;
+    if (!mine && F.fwHold > 0 && p.role === 'FW' && d < F.fwHoldFrac * LENGTH - 5) d = F.fwHoldFrac * LENGTH - 5;
     // forwards in possession play off the opponents' last line (U1-ai-space, D-U1-ai-4): at
     // least up to fwOnLine_m short of it, however far back the own block is. With the
     // maxSpan clamp alone they stopped ~30 m from goal while the defending line sat at 6 m,
@@ -73,6 +152,26 @@ export function formationTarget(ctx, state, i, poss, out) {
     if (poss === t && p.role === 'FW' && F.fwOnLine_m != null) {
       const oppLine = LENGTH - w.line[1 - t] - F.fwOnLine_m;
       if (d < oppLine) d = oppLine;
+    }
+  }
+  if (mine) {
+    // U5 duties with the ball: inside / to the touchline / inner lane, deeper or higher
+    const ie = fx[row + FX.inEdge_m], ix = fx[row + FX.inX];
+    if (ie > 0) tx = tx < CX ? ie : WIDTH - ie;
+    else if (fx[row + FX.inHalf] > 0) tx = tx < CX ? CX - 0.22 * WIDTH : CX + 0.22 * WIDTH;
+    if (ix !== 0) tx += (CX - tx) * ix;
+    d += fx[row + FX.inD_m];
+    // offside (§3.4.4): forwards hold the line (the receiver of a pass in flight is free)
+    if (state.aux.offRule && p.role === 'FW' && state.aux.passTo !== i) {
+      const O = ctx.AIt[t].offside, win = Math.max(1, Math.round(ctx.AIt[t].roles.supportRunEvery_s / ctx.dt));
+      if (earlyRun(O, p, i, Math.floor(state.tick / win)) && d > w.offLine[t] - 8) {
+        w.early[i] = 1;                                  // a mistimed run off the shoulder (sprinted, team.js)
+        if (d < w.offLine[t] + O.earlyDepth_m) d = w.offLine[t] + O.earlyDepth_m;
+      } else {
+        holdMargin(ctx, state, i, row);
+        const lim = w.offLine[t] - _hm[0];
+        if (d > lim) d = lim;
+      }
     }
   }
   if (d < F.minLineDepth_m) d = F.minLineDepth_m;
@@ -88,16 +187,24 @@ export function formationTarget(ctx, state, i, poss, out) {
  * the most open lane from the ball. Writes out[0..1].
  */
 export function supportTarget(ctx, state, i, out) {
-  const A = ctx.AI.roles, p = state.players[i], b = state.ball, t = p.team;
+  const p = state.players[i], b = state.ball, t = p.team, A = ctx.AIt[t].roles;
   formationTarget(ctx, state, i, t, out);
-  const sgn = attackSign(t, state.half), gy = attackGoalY(t, state.half);
-  // timed forward run: one FW/MF per window, rotating over the slots
+  const sgn = attackSign(t, state.half), gy = attackGoalY(t, state.half), og = ownGoalY(t, state.half);
+  // timed forward run: one FW/MF per window, rotating over the slots (U5: weighted by duty runW)
   const win = Math.max(1, Math.round(A.supportRunEvery_s / ctx.dt));
   const slot = Math.floor(state.tick / win);
   const inWin = state.tick - slot * win;
-  if (p.role !== 'DF' && inWin < A.runTime_s / ctx.dt && runnerOf(state, t, slot) === i) {
-    out[1] += sgn * A.runDepth_m;
+  if (p.role !== 'DF' && inWin < A.runTime_s / ctx.dt && runnerOf(ctx, state, t, slot) === i) {
+    const row = dutyRow(state, i);
+    out[1] += sgn * (A.runDepth_m + ctx.dutyFx[row + FX.runDepthAdd_m]);
     out[0] = CX + (out[0] - CX) * 0.7;
+    // offside: the run starts ON the line (the pass is led beyond it; the receiver is then free);
+    // a forward's mistimed run (formationTarget, aiw.early) is not held back.
+    if (state.aux.offRule && state.aux.passTo !== i && !ctx.aiw.early[i]) {
+      holdMargin(ctx, state, i, row);
+      const lim = ctx.aiw.offLine[t] - _hm[0];
+      if ((out[1] - og) * sgn > lim) out[1] = og + sgn * lim;
+    }
   }
   if ((gy - out[1]) * sgn < 6) out[1] = gy - sgn * 6;
   // lateral options: keep the one with the best lane from the ball
@@ -113,16 +220,29 @@ export function supportTarget(ctx, state, i, out) {
   return out;
 }
 
-/** The forward runner for a run window: rotates over the team's FW/MF players (not sent off). */
-function runnerOf(state, t, slot) {
-  let n = 0;
-  for (let k = t * 11 + 1; k < t * 11 + 11; k++) { const q = state.players[k]; if (!q.sentOff && q.role !== 'DF') n++; }
+/**
+ * The forward runner for a run window: rotates over the team's FW/MF players (not sent off).
+ * U5: weighted by the duty runW (tickets = round(2·runW); 0 = never runs); with every
+ * weight 1 it is exactly the U4 rotation.
+ */
+function runnerOf(ctx, state, t, slot) {
+  let n = 0, tk = 0, plain = true;
+  for (let k = t * 11 + 1; k < t * 11 + 11; k++) {
+    const q = state.players[k];
+    if (q.sentOff || q.role === 'DF') continue;
+    n++;
+    const rw = ctx.dutyFx[dutyRow(state, k) + FX.runW];
+    if (rw !== 1) plain = false;
+    tk += Math.round(2 * rw);
+  }
   if (n === 0) return -1;
+  if (!plain) { if (tk === 0) return -1; n = tk; }
   let want = ((slot * 3) % n + n) % n;
   for (let k = t * 11 + 10; k > t * 11; k--) {      // forwards first (highest slots)
     const q = state.players[k];
     if (q.sentOff || q.role === 'DF') continue;
-    if (want-- === 0) return k;
+    want -= plain ? 1 : Math.round(2 * ctx.dutyFx[dutyRow(state, k) + FX.runW]);
+    if (want < 0) return k;
   }
   return -1;
 }

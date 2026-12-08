@@ -55,7 +55,11 @@
     "separationPush_mps2": 20,
     "separationMinDistFrac": 0.8,
     "fallAfterFoul_s": 0.9,
-    "stamina": { "_doc": "optional, off by default (critic-r1 gap 6)", "enabled": false, "sprintDrain_perMin": 0.02, "minSpeedMul": 0.9 }
+    "stamina": {
+      "_doc": "U5 (D-U5-design-6, src/game/sim.js fatigue): per GAME minute (dt·gameMinutesPerHalf/halfLen) in open play: speed > sprintFrac·top → −drainSprint_perMin·f, > runFrac·top → −drainRun_perMin·f, else +recover_perMin; dead phases +recover_perMin; half-time +halftime. f = endBase − endPerPoint·endurance. Top speed × (1 − (1 − minSpeedMul)·(1 − stamina)), rebuilt per 1/bucket of stamina. Players below tired are picked later to press (ai.roles.tiredPress_s).",
+      "enabled": true, "drainSprint_perMin": 0.021, "drainRun_perMin": 0.005, "recover_perMin": 0.006, "halftime": 0.2,
+      "tired": 0.35, "bucket": 32, "endBase": 1.5, "endPerPoint": 0.1, "sprintFrac": 0.85, "runFrac": 0.6, "minSpeedMul": 0.9, "tackleTiredMul": 0.5, "_U5fix_doc": "U5-fix-game (D-U5-fix-game-4): minSpeedMul stays 0.9 (0.85 raised the 250 ms loopback prediction p95 0.09 → 0.45 m); autoSteal × (1 − tackleTiredMul·(1 − stamina of the tackler)) × (1 + tackleTiredMul·(1 − stamina of the carrier))"
+    }
   },
   "dribble": {
     "_doc": "§3.2 Dribble (D17): spring v = v_p + (target − p)·stiffness.",
@@ -308,7 +312,7 @@
     "jumpBoost_m": 0.5,
     "divingSpeed_mps": 7,
     "divingTime_s": 0.3,
-    "divingDown_s": 0.6
+    "divingDown_s": 0.6, "_U5fix_doc": "U5-fix-game (D-U5-fix-game-5): heading decides aerial duels (actions.headerContact): reach + reachPerPoint_m·(heading − 5); an opponent in a header act within duel_m → this contact with p = clamp(0.5 + duelPerPoint·Δheading, 0.1, 0.9); aim ± headErr_deg·(10 − heading)/5; speed × (1 + powerPerPoint·(heading − 5)).", "reachPerPoint_m": 0.04, "duel_m": 1.6, "duelPerPoint": 0.06, "headErr_deg": 4, "powerPerPoint": 0.04
   },
   "match": {
     "_doc": "§3.5 (D18). Real seconds per half; the clock shows 45 game-min per half (+0..2 min stoppage).",
@@ -380,5 +384,9 @@
     "_doc_missRelease": "B2-fix-net: a guest fire button repeated as held through missReleaseTicks consecutive missing inputs is released (no phantom full-power auto-shot); leadDown_s without a miss gives back one tick of leadExtra.",
     "missReleaseTicks": 10,
     "leadDown_s": 10
+  },
+  "offside": {
+    "_doc": "U5 offside law (D-U5-design-4, rules.js offsideSnapshot/offsideCheck): at each kick in open play, team-mates beyond halfway, beyond the ball and beyond the second-last opponent (keeper counts) by more than tolerance_m are frozen in aux.offMask; the first touch by one of them is offside (indirect free kick at his spot). Throw-ins, goal kicks and corners are exempt.",
+    "tolerance_m": 0.3
   }
 }

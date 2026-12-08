@@ -40,7 +40,8 @@ import { initControl, readSticks, controlAftertouch, controlHumans } from './con
 import { aiThink, initAI } from './ai/team.js';
 import { executeRequests, stepActs, keeperSaves, dribble, possession, loseOnReverse, deflectBehind } from './actions.js';
 import { rand } from '../engine/math/prng.js';
-import { rules, initMatch } from './rules.js';
+import { rules, initMatch, halfLength } from './rules.js';
+import { buildAiView, compileDuties, tacSig, adjBand, adjMods, NF } from './tactics.js';
 import { REQ, isScripted, isGK, clamp, humanSlotOf, attackGoalY, sqrt, atan2 } from './common.js';
 
 const HELD = BALL_FLAGS.HELD;
@@ -68,11 +69,20 @@ export function createSim(T) {
     taken: 0, foulBy: -1, foulOn: -1, foulX: 0, foulY: 0, foulSev: 0,
     foulKind: 0, foulPoss: 0,                       // U3: 0 slide, 1 standing challenge, 2 aerial, 3 box steal; victim had / was getting the ball
     actBall: -1,                                    // player whose act (slide/header) played the ball this tick
+    // U5 (D-U5-design-2): per-team AI views (tactic + band applied, pitch-scaled) and the
+    // per-slot duty effects (tactics.js DUTY_FX rows, team·11 + slot); rebuilt by syncTactics
+    // only when tacSig / the pitch / T.ai change
+    AIt: [null, null], dutyFx: new Float64Array(NUM_PLAYERS * NF), tacSigs: [-1, -1], tacDirty: 1, tacSrc: null,
+    offHit: -1,                                     // U5: a masked offside player kicked the ball this tick (actions.kick)
+    kickBy: -1,                                     // U5: who kicked the ball this tick (actions.kick; slideWinBall)
+    adjEvery: Math.max(1, Math.round((T.tactics?.adjust?.eval_s ?? 1) * (T.gameplay.sim?.rate_hz ?? 60))),
   };
+  ctx.AIt[0] = ctx.AI; ctx.AIt[1] = ctx.AI;
   ctx.SP.dt = ctx.dt;
   for (let i = 0; i < NUM_PLAYERS; i++) { const P = makeMoverParams(T, 5); P.dt = ctx.dt; ctx.MP.push(P); }
   ctx.mpKey = new Int32Array(NUM_PLAYERS).fill(-1);  // inputs the mover params were last built for
   ctx.mpSpd = new Float64Array(NUM_PLAYERS).fill(-1); // exact attr.speed they were built for
+  ctx.stamBucket = T.gameplay.player?.stamina?.enabled ? (T.gameplay.player.stamina.bucket ?? 32) : 0;   // U5 fatigue (0 = off)
   initIntercept(ctx);
   initControl(ctx);
   initAI(ctx);
@@ -272,9 +282,37 @@ function syncPitch(ctx, state) {
     }
     ctx.aiSrc = null;
   }
-  if (ctx.aiSrc !== T.ai || ctx.aiLevel !== T.ai.level) {
-    ctx.aiSrc = T.ai; ctx.aiLevel = T.ai.level; ctx.AI = scaledAi(T.ai, PITCH_SCALE);
+  if (ctx.aiSrc !== T.ai || ctx.aiLevel !== T.ai.level || ctx.tacSrc !== T.tacRt) {
+    ctx.aiSrc = T.ai; ctx.aiLevel = T.ai.level; ctx.AI = scaledAi(T.ai, PITCH_SCALE); ctx.tacSrc = T.tacRt;
+    ctx.adjEvery = Math.max(1, Math.round((T.tactics?.adjust?.eval_s ?? 1) / ctx.dt));
+    ctx.tacDirty = 1;
   }
+  syncTactics(ctx, state);
+}
+
+/**
+ * U5 (D-U5-design-2): rebuild a team's AI view when its tactic, duties, formation or band
+ * (tacSig) or the pitch / T.ai changed. Without T.tactics (attachTactics not called) the
+ * view is ctx.AI (EQUILIBRADO) and the duties are neutral.
+ */
+function syncTactics(ctx, state) {
+  const T = ctx.T;
+  for (let t = 0; t < 2; t++) {
+    const sig = state.tac ? tacSig(state, t) : 0;
+    if (!ctx.tacDirty && sig === ctx.tacSigs[t]) continue;
+    ctx.tacSigs[t] = sig;
+    const form = state.form ? state.form[t] : '4-4-2', duty = state.duty ? state.duty[t] : null;
+    let fx;
+    if (T.tacRt && state.tac) {
+      const adj = t === 0 ? state.aux.adj0 : state.aux.adj1;
+      const v = buildAiView(T, state.tac[t], duty, adjBand(adj), PITCH_SCALE, form, adjMods(adj));
+      ctx.AIt[t] = v.ai; fx = v.dutyFx;
+    } else {
+      ctx.AIt[t] = ctx.AI; fx = compileDuties(T, ctx.AI, duty, form);
+    }
+    ctx.dutyFx.set(fx, t * 11 * NF);
+  }
+  ctx.tacDirty = 0;
 }
 
 function stepCtx(ctx, state, inputs) {
@@ -284,7 +322,7 @@ function stepCtx(ctx, state, inputs) {
   syncPitch(ctx, state);
   if (!state.aux.started) initMatch(ctx, state);
   if (state.phase === 'end') { state.tick++; state.phaseT += dt; return ev; }
-  ctx.taken = 0; ctx.foulBy = -1; ctx.actBall = -1;
+  ctx.taken = 0; ctx.foulBy = -1; ctx.actBall = -1; ctx.offHit = -1; ctx.kickBy = -1;
   for (let i = 0; i < NUM_PLAYERS; i++) { ctx.req[i] = REQ.NONE; ctx.ivx[i] = 0; ctx.ivy[i] = 0; ctx.reqTo[i] = -1; ctx.reqErr[i] = 0; }
 
   // 0. prediction
@@ -417,6 +455,38 @@ export function exitOf(x, y, out) {
   return out;
 }
 
+/**
+ * Mover params of player i (rare: when a key input changes). Fatigue (U5, D-U5-design-6):
+ * × (1 − (1 − minSpeedMul)·(1 − bucket/stamBucket)); with the ball × (0.96 + 0.008·dribbling).
+ */
+function moverParams(ctx, p, withBall, mul, bucket, i) {
+  const S = ctx.T.gameplay.player.stamina;
+  let m = mul;
+  if (ctx.stamBucket > 0) m *= 1 - (1 - S.minSpeedMul) * (1 - bucket / ctx.stamBucket);
+  if (withBall) m *= 0.96 + 0.008 * (p.attr.dribbling ?? 5);
+  makeMoverParams(ctx.T, p.attr.speed, withBall, m, ctx.MP[i]);
+}
+
+/**
+ * Stamina (U5, D-U5-design-6), per GAME minute so 90' tire the same at any match length:
+ * open play: sprint (> sprintFrac·top) −drainSprint·f, run (> runFrac·top) −drainRun·f,
+ * else +recover; dead phases +recover. f = endBase − endPerPoint·endurance.
+ */
+function fatigue(ctx, state, p) {
+  const S = ctx.T.gameplay.player.stamina, pl = ctx.T.gameplay.player;
+  const gm = ctx.dt * ctx.T.gameplay.match.gameMinutesPerHalf / halfLength(state, ctx.T);
+  let s = p.stamina;
+  if (state.phase === 'play') {
+    const top = pl.topSpeed_mps * (pl.speedAttrBase + pl.speedAttrPerPoint * p.attr.speed), v2 = p.vx * p.vx + p.vy * p.vy;
+    const f = S.endBase - S.endPerPoint * p.attr.endurance;
+    const sf = S.sprintFrac * top, rf = S.runFrac * top;
+    if (v2 > sf * sf) s -= S.drainSprint_perMin * f * gm;
+    else if (v2 > rf * rf) s -= S.drainRun_perMin * f * gm;
+    else s += S.recover_perMin * gm;
+  } else s += S.recover_perMin * gm;
+  p.stamina = s < 0 ? 0 : s > 1 ? 1 : s;
+}
+
 /** §4.8 step 3: stepMover for every free player, then separation and bounds. */
 function movePlayers(ctx, state) {
   const T = ctx.T, b = state.ball, lvl = ctx.AI.level;
@@ -431,11 +501,14 @@ function movePlayers(ctx, state) {
     // rebuild the mover params only when their inputs change (no double args per tick)
     // (exact speed kept beside the key, so a context reused for another match
     // never keeps stale params for a player in the same speed bucket)
-    const key = (withBall ? 2 : 0) + (cpu ? 1 : 0), spd = p.attr.speed;
-    if (ctx.mpKey[i] !== key || ctx.mpSpd[i] !== spd) { ctx.mpKey[i] = key; ctx.mpSpd[i] = spd; makeMoverParams(T, p.attr.speed, withBall, cpu ? lvl.cpuSpeedMul : 1, ctx.MP[i]); }
+    // U5 (D-U5-design-6): + the stamina bucket (fatigue) and, with the ball, dribbling
+    const SB = ctx.stamBucket, bucket = SB > 0 ? Math.floor(p.stamina * SB) : SB;
+    const key = (withBall ? 2 : 0) + (cpu ? 1 : 0) + bucket * 4 + (withBall ? (p.attr.dribbling | 0) * 256 : 0), spd = p.attr.speed;   // dribbling: a context stepping two matches must not reuse params
+    if (ctx.mpKey[i] !== key || ctx.mpSpd[i] !== spd) { ctx.mpKey[i] = key; ctx.mpSpd[i] = spd; moverParams(ctx, p, withBall, cpu ? lvl.cpuSpeedMul : 1, bucket, i); }
     if (p.act === 'kick' || p.act === 'catch' || p.act === 'throwin') { ctx.ivx[i] = 0; ctx.ivy[i] = 0; }
     if (withBall && state.phase === 'play') loseOnReverse(ctx, state, i);
     stepMoverV(p, ctx.ivx, ctx.ivy, i, ctx.MP[i]);
+    if (ctx.stamBucket > 0 && !isGK(i)) fatigue(ctx, state, p);
     // locomotion act from motion / possession
     if (p.act === 'idle' || p.act === 'run' || p.act === 'dribble') {
       const a = withBall ? 'dribble' : p.vx * p.vx + p.vy * p.vy > 0.25 ? 'run' : 'idle';

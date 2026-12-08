@@ -1,0 +1,187 @@
+{
+ "fails": 0,
+ "report": [
+  {
+   "api": {
+    "real": true,
+    "presets": 10
+   }
+  },
+  {
+   "name": "teams",
+   "flow": "menu:teams",
+   "tab": null,
+   "preset": null,
+   "file": "docs/tracking/rounds/U5/front/u5_teams_1920x1080.png"
+  },
+  {
+   "name": "squad",
+   "flow": "menu:squad",
+   "tab": "squad",
+   "preset": "EQUILIBRADO",
+   "file": "docs/tracking/rounds/U5/front/u5_squad_1920x1080.png"
+  },
+  {
+   "name": "stats",
+   "flow": "menu:squad",
+   "tab": "squad",
+   "preset": "EQUILIBRADO",
+   "file": "docs/tracking/rounds/U5/front/u5_stats_1920x1080.png"
+  },
+  {
+   "name": "preset",
+   "flow": "menu:squad",
+   "tab": "tactic",
+   "preset": "CONTRAGOLPE",
+   "file": "docs/tracking/rounds/U5/front/u5_preset_1920x1080.png"
+  },
+  {
+   "name": "tactic_personal",
+   "flow": "menu:squad",
+   "tab": "tactic",
+   "preset": "PERSONAL",
+   "file": "docs/tracking/rounds/U5/front/u5_tactic_personal_1920x1080.png"
+  },
+  {
+   "match": {
+    "tac0": {
+     "preset": 255,
+     "auto": 0,
+     "block": 2,
+     "line": 1,
+     "lineMode": 1,
+     "compact": 2,
+     "widthOut": 0,
+     "press": 2,
+     "pressZone": 1,
+     "afterLoss": 0,
+     "marking": 0,
+     "shadow": 1,
+     "cover": 1,
+     "triggers": 6,
+     "buildUp": 2,
+     "directness": 3,
+     "tempo": 3,
+     "widthIn": 1,
+     "rest": 3,
+     "switches": 1,
+     "crossing": 1,
+     "counter": 2,
+     "fwHold": 1,
+     "corners": 1
+    },
+    "tac1": {
+     "preset": 4,
+     "auto": 1,
+     "block": 0,
+     "line": 2,
+     "lineMode": 1,
+     "compact": 2,
+     "widthOut": 0,
+     "press": 1,
+     "pressZone": 0,
+     "afterLoss": 0,
+     "marking": 1,
+     "shadow": 1,
+     "cover": 1,
+     "triggers": 2,
+     "buildUp": 2,
+     "directness": 3,
+     "tempo": 4,
+     "widthIn": 1,
+     "rest": 3,
+     "switches": 1,
+     "crossing": 1,
+     "counter": 2,
+     "fwHold": 1,
+     "corners": 0
+    },
+    "duty1": [
+     0,
+     4,
+     2,
+     2,
+     4,
+     12,
+     7,
+     7,
+     12,
+     16,
+     15
+    ],
+    "offRule": 1,
+    "form": [
+     "4-4-2",
+     "4-4-2"
+    ]
+   }
+  },
+  {
+   "name": "pause",
+   "flow": "match:pause",
+   "tab": "tactic",
+   "preset": "PERSONAL",
+   "file": "docs/tracking/rounds/U5/front/u5_pause_1920x1080.png"
+  },
+  {
+   "name": "pause_tactic",
+   "flow": "match:pause",
+   "tab": "tactic",
+   "preset": "PERSONAL",
+   "file": "docs/tracking/rounds/U5/front/u5_pause_tactic_1920x1080.png"
+  },
+  {
+   "name": "pause_squad_energy",
+   "flow": "match:pause",
+   "tab": "squad",
+   "preset": "PERSONAL",
+   "file": "docs/tracking/rounds/U5/front/u5_pause_squad_energy_1920x1080.png"
+  },
+  {
+   "name": "pause_applied_notice",
+   "flow": "match:play",
+   "tab": "tactic",
+   "preset": "PERSONAL",
+   "file": "docs/tracking/rounds/U5/front/u5_pause_applied_notice_1920x1080.png"
+  },
+  {
+   "name": "offside_call",
+   "flow": "match:play",
+   "tab": "tactic",
+   "preset": "PERSONAL",
+   "file": "docs/tracking/rounds/U5/front/u5_offside_call_1920x1080.png"
+  },
+  {
+   "offside": {
+    "tick": 322,
+    "team": 0,
+    "by": 9,
+    "staged": true
+   },
+   "caption": "OFFSIDE"
+  },
+  {
+   "name": "offside_radar",
+   "flow": "match:play",
+   "tab": "tactic",
+   "preset": "PERSONAL",
+   "file": "docs/tracking/rounds/U5/front/u5_offside_radar_1920x1080.png"
+  },
+  {
+   "band": {
+    "seen": {
+     "band": 4,
+     "why": "band"
+    },
+    "notice": "NED: ALL IN"
+   }
+  },
+  {
+   "name": "cpu_band_notice",
+   "flow": "match:play",
+   "tab": "tactic",
+   "preset": "PERSONAL",
+   "file": "docs/tracking/rounds/U5/front/u5_cpu_band_notice_1920x1080.png"
+  }
+ ]
+}

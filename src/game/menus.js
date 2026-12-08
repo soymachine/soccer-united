@@ -22,9 +22,10 @@
 import {
   drawText, drawTextC, drawTextR, textWidth, fillRect, strokeRect, panel, INK,
 } from '../engine/render/font.js';
-import { IDX } from './hud.js';
+import { IDX, BAND_NAMES } from './hud.js';
 import { resolveKits } from './view/match.js';
 import { PITCH_PRESETS, DEFAULT_PITCH_PRESET, pitchPreset } from './pitch.js';
+import { createSquad, loadSavedTactic, saveTactic } from './view/squad.js';
 
 // ---------------------------------------------------------------------------
 // Options
@@ -52,7 +53,7 @@ export function zoomName(z) { return z === 0 ? 'NORMAL' : z < 0 ? `FAR ${-z}` : 
 /** Options that can still change during an online match (hud.md §3.4). Zoom is local to each player. */
 export const ONLINE_OPTIONS = new Set(['sound', 'touchLayout', 'zoom']);
 export const DEFAULT_OPTIONS = Object.freeze({
-  halfLength: 150, difficulty: 'normal', aftertouch: 'normal', pitchType: 'normal', offside: false, radar: true,
+  halfLength: 150, difficulty: 'normal', aftertouch: 'normal', pitchType: 'normal', offside: true, radar: true,
   quickRestarts: true, sound: 7, touchLayout: 'right', zoom: 0, pitchSize: DEFAULT_PITCH_PRESET,
 });
 
@@ -63,14 +64,18 @@ export const DEFAULT_OPTIONS = Object.freeze({
  * written by every save), so their radar value is dropped once and the new default applies; a
  * choice saved from v2 on is kept.
  */
-export const OPTIONS_VERSION = 2;
+// 3 (U5, D-U5-design-4 / D-U5-front-2): OFFSIDE defaults to ON (the rule now exists and the
+// tactics lean on it). An OFF saved before v3 was only the old default (the option did nothing),
+// so it is dropped once like RADAR in v2; a choice saved from v3 on is kept.
+export const OPTIONS_VERSION = 3;
 export function loadOptions(storage = globalThis.localStorage) {
   const o = { ...DEFAULT_OPTIONS };
   try {
     const s = JSON.parse(storage?.getItem('su.options') || '{}');
-    const old = !(s.ov >= 2);
+    const old = !(s.ov >= 2), pre3 = !(s.ov >= 3);
     for (const d of OPTION_DEFS) {
       if (old && d.key === 'radar') continue;
+      if (pre3 && d.key === 'offside') continue;
       if (d.values && d.values.includes(s[d.key])) o[d.key] = s[d.key];
     }
   } catch { /* corrupt or unavailable storage: defaults */ }
@@ -114,6 +119,8 @@ export function roomErrorText(err) {
 const W = IDX.WHITE, G = IDX.GREY, R = IDX.RED, P = IDX.PANEL;
 const ITEM_HIT = { x0: 40, x1: 279 };
 /** Footer hint words per input device: [ok, back]. */
+/** U5-fix-front: pause → TACTICAL VIEW hint row (inside the pause panel) and the keys that leave it. */
+const VIEW_Y = 178, BOARD_EXIT = new Set(['fire', 'back', 'pause', 'tap', 'tabPrev', 'tabNext']);
 const KEY_WORDS = ['ENTER', 'ESC'], PAD_WORDS = ['FIRE', 'B'], TOUCH_WORDS = ['TAP', 'BACK'];
 
 export function createMenus({ teams, options, env }) {
@@ -139,6 +146,74 @@ export function createMenus({ teams, options, env }) {
   let lastTapItem = -1;
   let confirmQuit = false;
   let fullSel = 0;
+
+  // ---- U5: SQUAD / TACTIC (view/squad.js; docs/design/tactics.md §7) ----
+  const api = () => env.tactics?.() || null;
+  let squad = null, boardSel = 0;
+  const sqEnv = { ui: () => U(), lastDevice: () => env.lastDevice?.() };
+  function squadScreen() { if (!squad && api()) squad = createSquad({ T: env.T?.() || {}, api: api(), env: sqEnv }); return squad; }
+  /** Pre-match: queue of human sides still to pick; picks[side] = { form, lineup, duty, rec }. */
+  const pre = { sel: null, queue: [], picks: [null, null], cpu: null };
+  function teamOf(side) { return list[ts.idx[side]]; }
+  /** CPU side's tactic (tactics.md §6): autoTactic vs the human's current choice (hard reads it). */
+  function cpuTactic(humanRes) {
+    const a = api(); if (!a || ts.mode !== 'cpu') return null;
+    const cpu = teamOf(1), hum = teamOf(0);
+    const r = a.autoTactic(cpu, hum, { difficulty: options.difficulty, seed: pre.seed >>> 0, oppTac: humanRes?.rec, teamsJson: teams });
+    return { ...r, code: cpu?.code || 'CPU', name: a.presetName(r.rec?.preset ?? 0) };
+  }
+  function openSquad(side) {
+    const a = api(), sq = squadScreen(), team = teamOf(side);
+    if (!a || !sq || !team) return false;
+    const saved = loadSavedTactic(a, team);
+    const rec = saved?.rec || a.makeTacRec(0);
+    sq.open({
+      team, side, mode: 'pre', label: ts.mode === 'local2' ? (side ? 'P2' : 'P1') : 'YOU',
+      form: saved?.form || team.formation, lineup: saved?.lineup, duty: saved?.duty, rec,
+      offside: !!options.offside,
+      cpu: ts.mode === 'cpu' ? { refresh: (res) => cpuTactic(res) } : null,
+      onDone: (res) => { saveTactic(a, team, res); pre.picks[side] = res; nextSquad(); },
+      onBack: () => { ts.locked = [false, false]; ts.focus = 0; ts.cpuAnim = 0; m.screen = 'teams'; m.sel = 0; },
+    });
+    go('squad', { replace: true });
+    return true;
+  }
+  function nextSquad() {
+    const side = pre.queue.shift();
+    if (side != null && openSquad(side)) return;
+    launch();
+  }
+  function launch() {
+    const sel = pre.sel, picks = pre.picks;
+    if (!sel) return;
+    if (ts.mode === 'cpu' && api()) {
+      const c = cpuTactic(picks[0]);
+      if (c) picks[1] = { form: c.formation, rec: c.rec, duty: c.duty, lineup: c.lineup || null };
+    }
+    env.actions('start', {
+      ...sel,
+      tactics: picks.map((p) => p?.rec || null), duties: picks.map((p) => p?.duty || null),
+      lineups: picks.map((p) => p?.lineup || null), formations: picks.map((p, s) => p?.form || teamOf(s)?.formation || '4-4-2'),
+      offside: !!options.offside,
+    });
+  }
+  /** Pause → TACTICS for one local human team h = { team (0/1), label, side }. */
+  function openPauseTactics(h) {
+    const a = api(), sq = squadScreen(), st = env.state?.();
+    if (!a || !sq || !st) return;
+    const teamObj = env.matchTeams?.()?.[h.team];
+    const lineup = st.players.slice(h.team * 11, h.team * 11 + 11).map((p) => p.num);
+    const rec = st.tac?.[h.team] ? { ...st.tac[h.team] } : a.makeTacRec(0);
+    sq.open({
+      team: teamObj, side: h.side ?? 0, mode: 'pause', label: h.label, tab: 'tactic',
+      form: st.form?.[h.team], lineup, duty: st.duty?.[h.team] ? a.resolveDuty(st, h.team) : null, rec,
+      offside: !!(st.aux?.offRule ?? options.offside),
+      energy: (k) => { const p = env.state?.()?.players[h.team * 11 + k]; return p ? p.stamina ?? 1 : 1; },
+      onDone: (res) => { env.actions('setTactic', { team: h.team, form: res.form, rec: res.rec, duty: res.duty }); env.actions('resume'); },
+      onBack: () => { m.screen = 'pause'; m.sel = 0; },
+    });
+    go('squad', { replace: true });
+  }
 
   // ---- generic item lists ----
   /** Items of the current screen: { label, x, y, disabled?, hint?, fire?(), left?(), right?(), value?() }. */
@@ -175,17 +250,22 @@ export function createMenus({ teams, options, env }) {
         return out;
       }
       case 'controls':
-        return [{ label: 'BACK', x: 40, y: 214, fire: () => back() }];   // U3: below the 14 help rows
+        return [{ label: 'BACK', x: 40, y: 216, fire: () => back() }];   // U3: below the help rows (U5: 12 rows of 9 px)
       case 'create':
         return [{ label: 'COPY LINK', x: 88, y: 160, fire: () => copyLink() }];
       case 'join':
         return [{ label: 'JOIN', x: 88, y: 160, disabled: room.entry.length < CODE_LEN || room.joining, fire: () => joinRoom() }];
-      case 'pause':
-        return confirmQuit ? [] : [
-          { label: 'RESUME', x: 104, y: 120, fire: () => env.actions('resume') },
-          { label: 'OPTIONS', x: 104, y: 134, fire: () => go('options') },
-          { label: 'QUIT MATCH', x: 104, y: 148, fire: () => { confirmQuit = true; } },
-        ];
+      case 'pause': {
+        if (confirmQuit) return [];
+        // U5: TACTICS (one row per local human team; local 2P: P1 and P2)
+        const hum = env.humanTeams?.() || [];
+        const out = [{ label: 'RESUME', x: 104, y: 112, fire: () => env.actions('resume') }];
+        hum.forEach((h) => out.push({ label: hum.length > 1 ? `TACTICS ${h.label}` : 'TACTICS', x: 104, fire: () => openPauseTactics(h) }));
+        out.push({ label: 'OPTIONS', x: 104, fire: () => go('options') });
+        out.push({ label: 'QUIT MATCH', x: 104, fire: () => { confirmQuit = true; } });
+        out.forEach((it, i) => { it.y = 112 + 12 * i; });
+        return out;
+      }
       case 'left':
         return [{ label: 'MAIN MENU', x: 116, y: 160, fire: () => env.actions('mainMenu') }];
       case 'full':
@@ -275,8 +355,9 @@ export function createMenus({ teams, options, env }) {
       if (ts.locked[side] || !list[ts.idx[side]]?.kits?.away) return;
       ts.kit[side] = ts.kit[side] === 'home' ? 'away' : 'home';
       clashFix(); updateFigures();
-    } else if (t === 'fire') {
-      if (ts.locked[side]) return;
+    } else if (t === 'fire' || t === 'pause') {
+      if (t === 'pause') ts.quick = true;              // U5: START = QUICK START (skip SQUAD/TACTIC)
+      if (ts.locked[side]) { if (t === 'pause' && ts.locked[0] && ts.locked[1]) startFromTeams(); return; }
       ts.locked[side] = true;
       if ((ts.mode === 'cpu' || ts.online) && side === 0) {
         // CPU picks a random non-clashing team (cursor animates over 10 teams in 0.6 s); P1 can override.
@@ -292,10 +373,24 @@ export function createMenus({ teams, options, env }) {
     }
   }
   function startFromTeams() {
-    env.actions('start', {
-      mode: ts.mode, home: list[ts.idx[0]]?.code, away: list[ts.idx[1]]?.code, kits: ts.kit.slice(), online: ts.online,
-    });
+    // U5: the SQUAD / TACTIC screen of each local human side first (vs CPU: P1; local 2P: P1
+    // then P2; online host: his side), unless QUICK START (START on the team select).
+    pre.sel = { mode: ts.mode, home: list[ts.idx[0]]?.code, away: list[ts.idx[1]]?.code, kits: ts.kit.slice(), online: ts.online };
+    pre.picks = [null, null];
+    pre.seed = (Math.imul(m.t + 13, 2654435761) >>> 0);
+    const quick = ts.quick; ts.quick = false;
+    if (quick || !api()) {
+      // quick start: the last saved tactic of each human side (or the defaults)
+      const a = api();
+      if (a) for (const s of humanSides()) { const sv = loadSavedTactic(a, teamOf(s)); if (sv) pre.picks[s] = sv; }
+      launch(); return;
+    }
+    pre.queue = humanSides();
+    nextSquad();
   }
+  // online: no SQUAD screen until net/room.js carries the picks (room.start keeps only its own
+  // config fields, so a host-only pick would not reach the guest; D-U5-front-5)
+  function humanSides() { return ts.online ? [] : ts.mode === 'local2' ? [0, 1] : [0]; }
 
   // ---- rooms ----
   async function createRoom() {
@@ -382,10 +477,20 @@ export function createMenus({ teams, options, env }) {
       }
       teamsInput(ev); return;
     }
+    if (s === 'squad') { squad?.handle(ev); return; }
     if (s === 'half') { if (ev.type === 'fire' || ev.type === 'tap') env.actions('continue'); return; }
     if (s === 'pause' && confirmQuit) {
       if (ev.type === 'fire') env.actions('quit');
       else if (ev.type === 'back' || ev.type === 'pause') confirmQuit = false;
+      return;
+    }
+    // U5-fix-front (D-U5-fix-front-3): pause ⇄ TACTICAL VIEW (Q/E, LB/RB, or tap the hint row)
+    if (s === 'board') {
+      if (BOARD_EXIT.has(ev.type)) { m.screen = 'pause'; m.sel = boardSel; }
+      return;
+    }
+    if (s === 'pause' && (ev.type === 'tabPrev' || ev.type === 'tabNext' || (ev.type === 'tap' && ev.y >= VIEW_Y - 3 && ev.y < VIEW_Y + 10 && ev.x >= 80 && ev.x <= 239))) {
+      if (env.state?.() && env.hud?.()?.drawBoard) { boardSel = m.sel; m.screen = 'board'; }
       return;
     }
     if (s === 'pause' && ev.type === 'pause') { env.actions('resume'); return; }
@@ -587,18 +692,44 @@ export function createMenus({ teams, options, env }) {
       ['', 'B: SWITCH TO MATE NEAREST BALL'],
       ['AUTO', 'ONLY WHEN A MATE GETS THE BALL'],
       ['PAD', 'A=FIRE  B=B  START=PAUSE'],
-      ['ZOOM', '+ / -  WHEEL  PINCH']];   // U2
-    how.forEach((r, i) => { const y = 104 + 10 * i; if (r[0]) drawText(L, r[0], 16, y, G); drawText(L, r[1], 76, y, W); });
+      ['ZOOM', '+ / -  WHEEL  PINCH'],   // U2
+      // U5: SQUAD / TACTIC before the match and from the pause menu; the offside law (OPTIONS)
+      ['TACTICS', 'PAUSE>TACTICS  Q/E TAB  Y AUTO  P PLAY'],
+      ['OFFSIDE', 'ON: PASS BEFORE THE LAST DEFENDER']];
+    how.forEach((r, i) => { const y = 102 + 9 * i; if (r[0]) drawText(L, r[0], 16, y, G); drawText(L, r[1], 76, y, W); });
     drawItems(L, items());
   }
 
   function drawPause(L) {
-    panel(L, 80, 64, 239, 191);
+    panel(L, 80, 64, 239, 64 + Math.max(127, 52 + 12 * items().length));
     const st = env.state?.();
     drawTextC(L, env.pausedBy?.() || 'PAUSED', 72, W, { scale: 2 });
     if (st && env.hud?.()) drawTextC(L, `${env.hud().scoreText(st)}  ${env.hud().minuteOf(st)}'`, 96, W);
     if (confirmQuit) drawTextC(L, 'SURE? FIRE=YES B=NO', 134, W);
-    else drawItems(L, items());
+    else {
+      drawItems(L, items());
+      if (st && env.hud?.()?.drawBoard) {
+        const d = env.lastDevice?.();
+        drawTextC(L, `${d === 'key' ? 'Q/E' : d === 'touch' ? 'TAP' : 'LB/RB'}: TACTICAL VIEW`, VIEW_Y, G);
+      }
+    }
+  }
+  /** TACTICAL VIEW (pause): both teams' tactic in words + the whole pitch (hud.drawBoard). */
+  function drawBoardScreen(L) {
+    const st = env.state?.(), h = env.hud?.(), a = api();
+    if (!st || !h?.drawBoard) return;
+    const lines = [0, 1].map((t) => {
+      const r = st.tac?.[t];
+      if (!r || !a) return [`FORMATION ${st.form?.[t] || ''}`];
+      const lv = (k) => a.levelName(k, r[k]);
+      const out = [a.presetName(r.preset), `${st.form?.[t] || ''}  BLOCK ${lv('block')}`, `PRESS ${lv('press')} AT ${lv('pressZone')}`,
+        `LINE ${lv('lineMode')}${st.aux?.offRule ? '' : ' (NO OFFSIDE)'}`, `BUILD-UP ${['SHORT', 'MIXED', 'DIRECT'][a.buildOf(r)] || ''}`];
+      const band = (t ? st.aux?.adj1 : st.aux?.adj0) & 7;
+      if (band > 0) out.push(`MODE ${BAND_NAMES[band] || ''}`);
+      return out;
+    });
+    const k = keysOf();
+    h.drawBoard(L, st, { lines, hint: `${k[1]}: BACK` });
   }
 
   /** Online: the other side quit or timed out (B3-fix-ui; before, the normal FULL TIME card showed). */
@@ -626,6 +757,8 @@ export function createMenus({ teams, options, env }) {
       case 'join': L.dim = true; drawJoin(L); break;
       case 'teams': L.dim = true; drawTeams(L); break;
       case 'pause': L.dim = true; drawPause(L); break;
+      case 'squad': squad?.draw(L); break;
+      case 'board': L.dim = true; drawBoardScreen(L); break;
       case 'left': L.dim = true; drawLeft(L); break;
       case 'half': {
         L.dim = true;
@@ -651,8 +784,10 @@ export function createMenus({ teams, options, env }) {
     joinFromLink(code) { go('play'); go('join'); room.entry = codeSymbols(code).slice(0, CODE_LEN); if (room.entry.length === CODE_LEN) joinRoom(); },
     openTeams,
     closeRoom,
+    openSquad, openPauseTactics,
     room, ts,
     resetFull() { fullSel = 0; m.sel = 0; },
   });
+  Object.defineProperty(m, 'squad', { get: () => squad });   // U5: the SQUAD / TACTIC screen (QA, tests)
   return m;
 }

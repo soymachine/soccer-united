@@ -14,6 +14,7 @@
 import { deltaE, hexToRgb } from '../engine/math/oklab.js';
 import { CX, CY, LENGTH, WIDTH, PITCH_SCALE, CENTRE_CIRCLE_R, defendedEnd } from './pitch.js';
 import { TEAM_SIZE, ROLES, slotOf } from './state.js';
+import { autoTactic } from './tactics.js';
 
 /** Built-in fallback (same numbers as data/formations.json "4-4-2"). */
 export const DEFAULT_FORMATIONS = Object.freeze({
@@ -151,21 +152,42 @@ export function pickKits(teamA, teamB) {
 /**
  * Setup object for state.createMatch from teams.json codes.
  * @param {object} teamsJson parsed data/teams.json
- * @param {object} o { home, away, seed, halfLength_s, humans, kickoffTeam, formations }
+ * @param {object} o { home, away, seed, halfLength_s, humans, kickoffTeam, formations,
+ *   U5: tactics [TacRec|null ×2], duties [number[11]|null ×2], lineups [number[11]|null ×2],
+ *   offside (default true), auto [bool, bool] (CPU teams: tactics.autoTactic when no tactic
+ *   is given; needs o.T with attachTactics), difficulty (autoTactic; default T.options) }
+ * setup.autoWhy[t] reports the automatic choice (null for given tactics).
  */
 export function matchSetup(teamsJson, o = {}) {
   const a = findTeam(teamsJson, o.home ?? 0) ?? findTeam(teamsJson, 0);
   let b = findTeam(teamsJson, o.away ?? 1) ?? findTeam(teamsJson, 1);
   if (a && b && a === b) b = findTeam(teamsJson, (teamsJson.teams.indexOf(a) + 1) % teamsJson.teams.length);
   const k = pickKits(a, b);
+  const formations = [o.formations?.[0] ?? a?.formation ?? '4-4-2', o.formations?.[1] ?? b?.formation ?? '4-4-2'];   // U5: a null entry = the team's own
+  const tactics = [o.tactics?.[0] ?? null, o.tactics?.[1] ?? null];
+  const duties = [o.duties?.[0] ?? null, o.duties?.[1] ?? null];
+  const lineups = [o.lineups?.[0] ?? null, o.lineups?.[1] ?? null];
+  const autoWhy = [null, null];
+  // U5 (docs/design/tactics.md §6.1): CPU sides get their automatic tactic (pure: both peers agree)
+  if (o.auto && o.T?.tacRt) {
+    const teams = [a, b];
+    for (let t = 0; t < 2; t++) {
+      if (!o.auto[t] || tactics[t]) continue;
+      const r = autoTactic(o.T, teams[t], teams[1 - t], {
+        difficulty: o.difficulty, seed: (o.seed ?? 1) + t, teamsJson, oppTac: tactics[1 - t], oppFormation: formations[1 - t] });
+      tactics[t] = r.rec; duties[t] = r.duty; formations[t] = r.formation; lineups[t] = r.lineup; autoWhy[t] = r.why;
+    }
+  }
   return {
     seed: o.seed ?? 1,
     teams: [a, b],
     kits: k.kits,
-    formations: o.formations ?? [a?.formation ?? '4-4-2', b?.formation ?? '4-4-2'],
+    formations,
     halfLength_s: o.halfLength_s,
     humans: o.humans ?? [{ team: 0 }, null],
     kickoffTeam: o.kickoffTeam ?? 0,
     pitchScale: o.pitchScale,          // U2: undefined → the active pitch (createMatch)
+    tactics, duties, lineups, autoWhy,
+    offside: o.offside ?? true,
   };
 }

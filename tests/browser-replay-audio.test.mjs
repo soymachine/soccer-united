@@ -111,7 +111,8 @@ test('audio: starts only after a user gesture (autoplay policy), events → soun
     assert.ok(after.blip >= 1, 'menu blip');
     // a match: sim events → sounds
     const match = await page.evaluate(async () => {
-      await __SU.game.startMatch({ mode: 'cpu' });
+      // U5: no automatic CPU tactic here — a low-block CPU leaves the idle human's carrier alone (no kicks)
+      await __SU.game.startMatch({ mode: 'cpu', auto: [false, false] });
       const m = __SU.game.match(), A = __SU.audio;
       for (let i = 0; i < 2400; i++) m.step();
       const p = { ...A.stats.played };

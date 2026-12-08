@@ -30,6 +30,7 @@ import { foulSeqIntents } from './foulseq.js';
 import { ROLE, assignRoles, initAI } from './roles.js';
 import { prepareShape, formationTarget, supportTarget } from './shape.js';
 import { request, moveToT, levelOf, nearestOppR } from './util.js';
+import { FX, dutyRow } from '../tactics.js';
 
 export { initAI, formationTarget, ROLE };
 
@@ -71,7 +72,7 @@ export function aiThink(ctx, state) {
 }
 
 function offBall(ctx, state, i, poss, sposs) {
-  const A = ctx.AI, b = state.ball, p = state.players[i], w = ctx.aiw;
+  const b = state.ball, p = state.players[i], w = ctx.aiw, A = ctx.AIt[p.team];
   switch (w.role[i]) {
     case ROLE.CHASE: case ROLE.RECEIVE: {
       if (poss === 1 - p.team && jockey(ctx, state, i)) { maybeSlide(ctx, state, i, poss); return; }
@@ -92,8 +93,31 @@ function offBall(ctx, state, i, poss, sposs) {
       const o = state.players[b.owner];
       const ogy = ownGoalY(p.team, state.half), dx = CX - o.x, dy = ogy - o.y, l = sqrt(dx * dx + dy * dy) || 1;
       _t[0] = o.x + (dx / l) * A.roles.pressGoalSide_m; _t[1] = o.y + (dy / l) * A.roles.pressGoalSide_m;
+      // U5 cover shadow (§3.4.3): toward the pass line to the most dangerous receiver
+      const r = w.shadowRcv[p.team], sh = A.roles.pressShadow;
+      if (r >= 0 && sh > 0) {
+        const q = state.players[r], ex = q.x - o.x, ey = q.y - o.y, el = sqrt(ex * ex + ey * ey) || 1;
+        _t[0] += (o.x + (ex / el) * 1.5 - _t[0]) * sh; _t[1] += (o.y + (ey / el) * 1.5 - _t[1]) * sh;
+      }
       moveToT(ctx, state, i, _t, true, 0);
       maybeSlide(ctx, state, i, poss);
+      return;
+    }
+    case ROLE.SCREEN: {
+      // U5 (§3.4.2): the carrier is beyond our engage depth: block the way to goal at that depth
+      const o = state.players[b.owner];
+      const sgn = attackSign(p.team, state.half), ogy = ownGoalY(p.team, state.half);
+      const cd = (o.y - ogy) * sgn, e = w.engage[p.team] - 1.5, f = cd > 1 ? (e > 0 ? e : 0) / cd : 0;
+      _t[0] = CX + (o.x - CX) * f; _t[1] = ogy + (o.y - ogy) * f;
+      moveToT(ctx, state, i, _t, false, A.roles.returnSprintBeyond_m);
+      return;
+    }
+    case ROLE.COVER: {
+      // U5: behind the defender who stepped out, toward our goal
+      const c = state.players[w.markOf[i]];
+      const ogy = ownGoalY(p.team, state.half), dx = CX - c.x, dy = ogy - c.y, l = sqrt(dx * dx + dy * dy) || 1;
+      _t[0] = c.x + (dx / l) * A.roles.coverDrop_m; _t[1] = c.y + (dy / l) * A.roles.coverDrop_m;
+      moveToT(ctx, state, i, _t, true, 0);
       return;
     }
     case ROLE.MARK: {
@@ -103,6 +127,12 @@ function offBall(ctx, state, i, poss, sposs) {
       const g = A.roles.markGoalSide_m, c = A.roles.markBallSide;
       const mx = o.x + (dx / l) * g, my = o.y + (dy / l) * g;
       _t[0] = mx + (b.x - mx) * c; _t[1] = my + (b.y - my) * c;
+      // U5-fix-game (D-U5-fix-game-1): in a compact block a midfielder marks in his zone, not up the pitch
+      const F = A.formations;
+      if (F.mfGapOut_m > 0 && p.role === 'MF') {
+        const sg = attackSign(p.team, state.half), lim = w.line[p.team] + F.mfGapOut_m + F.markSlack_m;
+        if ((_t[1] - ogy) * sg > lim) _t[1] = ogy + sg * lim;
+      }
       moveToT(ctx, state, i, _t, true, 0);
       return;
     }
@@ -114,9 +144,15 @@ function offBall(ctx, state, i, poss, sposs) {
         // up the pitch is sprinted to, so the forwards actually join the attack on the long
         // pitch (they jogged and stayed ~5 m ahead of the ball while their spot was ~30 m ahead)
         const ahead = (_t[1] - p.y) * attackSign(p.team, state.half);
-        if (ahead > (A.roles.attackSprint_m ?? 1e9)) full = true;
+        if (ahead > (A.roles.attackSprint_m ?? 1e9) || w.early[i]) full = true;
+        // U5 counter (§3.2): everyone sprints forward in the window after the opponent lost it
+        if (A.roles.counterSprint > 0 && ahead > 0) {
+          const lt = p.team === 0 ? state.aux.lossT1 : state.aux.lossT0;
+          if (state.tick - lt < A.carrier.counter_s / ctx.dt) full = true;
+        }
       } else formationTarget(ctx, state, i, sposs, _t);
-      moveToT(ctx, state, i, _t, full, A.roles.returnSprintBeyond_m);
+      const rs = ctx.dutyFx[dutyRow(state, i) + FX.recSprint_m];
+      moveToT(ctx, state, i, _t, full, rs > 0 ? rs : A.roles.returnSprintBeyond_m);
     }
   }
 }
@@ -130,14 +166,15 @@ function offBall(ctx, state, i, poss, sposs) {
  * more often and stand off closer. Returns true while jockeying.
  */
 function jockey(ctx, state, i) {
-  const A = ctx.AI, b = state.ball, p = state.players[i], o = state.players[b.owner];
+  const b = state.ball, p = state.players[i], o = state.players[b.owner], A = ctx.AIt[p.team];
   const qx = p.x - o.x, qy = p.y - o.y;
   if (qx * qx + qy * qy > A.roles.jockeyRange_m * A.roles.jockeyRange_m) return false;
   const lv = levelOf(ctx, state, p.team);
   const W = Math.max(1, Math.round(A.roles.challengeWindow_s / ctx.dt));
-  if (windowHash(((state.tick + i * 11) / W) | 0, i, state.aux.firstKick + state.aux.ref * 2) < lv.challengeCommit) return false;
+  if (windowHash(((state.tick + i * 11) / W) | 0, i, state.aux.firstKick + state.aux.ref * 2) < lv.challengeCommit * A.roles.commitMul) return false;
   const ogy = ownGoalY(p.team, state.half), dx = CX - o.x, dy = ogy - o.y, l = sqrt(dx * dx + dy * dy) || 1;
-  _t[0] = o.x + (dx / l) * lv.jockey_m; _t[1] = o.y + (dy / l) * lv.jockey_m;
+  const jm = lv.jockey_m * A.roles.jockeyMul;
+  _t[0] = o.x + (dx / l) * jm; _t[1] = o.y + (dy / l) * jm;
   moveToT(ctx, state, i, _t, true, 0);
   return true;
 }
@@ -156,7 +193,7 @@ function windowHash(w, i, salt) {
  * duel) or when he is within headerShoot_m of the attacked goal (a header at goal).
  */
 function controlsHigh(ctx, state, i) {
-  const p = state.players[i], A = ctx.AI.roles, gy = attackGoalY(p.team, state.half);
+  const p = state.players[i], A = ctx.AIt[p.team].roles, gy = attackGoalY(p.team, state.half);
   if (abs(gy - p.y) < (A.headerShoot_m ?? 0)) return false;
   _n[0] = p.x; _n[1] = p.y; nearestOppR(state, p.team, _n, 0);
   return _n[2] > (A.receiveContest_m ?? 1e9);
@@ -166,28 +203,28 @@ const _n = new Float64Array(3);
 /** Header/volley aim: at goal when within 30 m of it, else upfield. */
 function headerAim(ctx, state, i) {
   const p = state.players[i], agy = attackGoalY(p.team, state.half);
-  return abs(agy - p.y) < (ctx.AI.roles.headerAtGoal_m ?? 30) ? atan2(agy - p.y, CX - p.x) : attackAngle(p.team, state.half);
+  return abs(agy - p.y) < (ctx.AIt[p.team].roles.headerAtGoal_m ?? 30) ? atan2(agy - p.y, CX - p.x) : attackAngle(p.team, state.half);
 }
 
 /** CPU slide tackle near an opposing carrier (rate level.slideRate_perS, from in front/side). */
 function maybeSlide(ctx, state, i, poss) {
-  const b = state.ball, p = state.players[i];
+  const b = state.ball, p = state.players[i], RA = ctx.AIt[p.team].roles;
   if (poss !== 1 - p.team || b.z > 0.3 || isBusy(p)) return;
   const dx = b.x - p.x, dy = b.y - p.y, d = sqrt(dx * dx + dy * dy);
-  if (d > (ctx.AI.roles.slideReach_m ?? 2.4) || d < 0.5) return;
+  if (d > (RA.slideReach_m ?? 2.4) || d < 0.5) return;
   // facing test cos(atan2(ball − p) − face) ≥ 0.7, through the register (no boxed doubles)
   _t[0] = b.y - p.y; _t[1] = b.x - p.x; atan2R(_t, 0);
   _t[0] -= p.face; sincosAt(_t, 0);
-  if (_t[1] < (ctx.AI.roles.slideFacing ?? 0.7)) return;
+  if (_t[1] < (RA.slideFacing ?? 0.7)) return;
   // last-ditch: a carrier inside our box draws more (and riskier) slides (penalties, B3/sim-alloc-balance)
   const o = state.players[b.owner];
-  const box = objInPenaltyBox(o, defendedEnd(p.team, state.half)) ? ctx.AI.roles.boxSlideMul ?? 1 : 1;
+  const box = objInPenaltyBox(o, defendedEnd(p.team, state.half)) ? RA.boxSlideMul ?? 1 : 1;
   // U4-fix-game (D-U4-fix-game-5): a HUMAN carrier standing / shielding the ball (speed < slideStill_mps)
   // is challenged on foot (autoSteal), rarely slid into: the ball is at his feet, so a slide is a foul.
   // Human carriers only, so CPU v CPU balance (fun.mjs fouls / cards / set-piece goals) is unchanged
-  const sv = ctx.AI.roles.slideStill_mps ?? 0;
-  const still = o.ctrl >= 0 && o.vx * o.vx + o.vy * o.vy < sv * sv ? ctx.AI.roles.slideStillMul ?? 1 : 1;
-  if (rand(state) >= levelOf(ctx, state, p.team).slideRate_perS * box * still * ctx.dt) return;
+  const sv = RA.slideStill_mps ?? 0;
+  const still = o.ctrl >= 0 && o.vx * o.vx + o.vy * o.vy < sv * sv ? RA.slideStillMul ?? 1 : 1;
+  if (rand(state) >= levelOf(ctx, state, p.team).slideRate_perS * RA.slideMul * box * still * ctx.dt) return;
   _t[0] = b.y + b.vy * 0.12 - p.y; _t[1] = b.x + b.vx * 0.12 - p.x; atan2R(_t, 0);
   request(ctx, i, REQ.SLIDE, _t[0], 1, -1);
 }

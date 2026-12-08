@@ -5,79 +5,189 @@
 //            receiver (RECEIVE) always goes for his pass. On a team with a
 //            human, the quickest AI team-mate chases only if he is quicker
 //            than the human's player (D-S6-5).
-//   PRESS    second quickest, within pressRange of the opposing carrier
+//   PRESS    the next quickest (tactic `pressers`, + triggers, + counter-press),
+//            within pressRange of the opposing carrier
 //            (human team: the quickest AI mate within 1.5×pressRange).
+//   SCREEN   U5: the quickest when the carrier is beyond the team's engage
+//            depth (pressZone): he blocks the way to goal at that depth instead
+//            (U5-fix-game: a slow human carrier after stallEngage_s of possession is engaged anyway)
+//   COVER    U5: a defender behind a defender who stepped out to press
 //   MARK     defending (or the ball loose and last played by the opponent):
 //            outfield players whose formation spot is within markRange of
 //            the ball take the free opponent nearest that spot (< markPick_m).
 //   SUPPORT / RETURN  everyone else (ai/shape.js targets).
 // Ties resolve by player index, but each team only ever looks at its own
 // players, so neither team gets an index-order advantage here.
+// U5 (docs/design/tactics.md §3.4.2): every number comes from the team's view
+// ctx.AIt[t].roles; the duty effects (ctx.dutyFx) shift the pressing pick
+// (BWM / PF bonus, noPress, pressRangeMul) and the marking (noMark).
 
-import { dist, isGK, humanSlotOf } from '../common.js';
+import { dist, isGK, humanSlotOf, attackSign, ownGoalY, sincosAt } from '../common.js';
+import { WIDTH, LENGTH } from '../pitch.js';
 import { formationTarget } from './shape.js';
+import { FX, dutyRow } from '../tactics.js';
+import { slotOf } from '../state.js';
+import { formationOf } from '../teams.js';
 
-export const ROLE = Object.freeze({ NONE: 0, CHASE: 1, PRESS: 2, MARK: 3, RECEIVE: 4 });
+export const ROLE = Object.freeze({ NONE: 0, CHASE: 1, PRESS: 2, MARK: 3, RECEIVE: 4, SCREEN: 5, COVER: 6 });
 const _t = new Float64Array(2);
+const _sc = new Float64Array(2);
+const KMAX = 5;
+const _ki = new Int16Array(KMAX);
+const _kt = new Float64Array(KMAX);
 
 /** Allocate the AI workspace on a sim context. */
 export function initAI(ctx) {
   ctx.aiw = {
     role: new Int8Array(22),
-    markOf: new Int16Array(22),
+    markOf: new Int16Array(22),     // MARK: the opponent; COVER: the team-mate covered
     line: new Float64Array(2),      // defensive line depth per team (m from own goal), shape.prepareShape
     ballD: new Float64Array(2),     // ball depth per team (m from own goal)
     dfAvg: new Float64Array(2),     // mean home depth of the team's defenders (formation)
+    lineState: new Int8Array(2),    // U5: −1 drop, 0 hold, +1 step up (trap)
+    offLine: new Float64Array(2),   // U5: offside line team t attacks (depth from t's own goal)
+    shadowRcv: new Int16Array(2),   // U5: opponent whose pass line the presser shadows (−1 none)
+    engage: new Float64Array(2),    // U5: engage depth this tick (m from own goal)
+    early: new Int8Array(22),       // U5: 1 = this support run is mistimed (shape.supportTarget; sprinted)
     tmp: new Float64Array(8),
   };
 }
 
+/** U5 pressing triggers (stateless, this tick's data; bit mask of roles.triggers). */
+function triggers(ctx, state, t, mask, poss) {
+  const b = state.ball, F = ctx.AIt[t].formations, sgn = attackSign(t, state.half);
+  let hit = 0;
+  if ((mask & 1) && b.owner < 0 && state.aux.passTo >= 0 && state.players[state.aux.passTo].team === 1 - t && b.vy * sgn > F.backPassVy_mps) hit |= 1;
+  if ((mask & 16) && b.owner < 0 && state.aux.passTo === (1 - t) * 11) hit |= 16;
+  if (poss === 1 - t) {
+    const o = state.players[b.owner];
+    if ((mask & 2) && (o.x < 6 || o.x > WIDTH - 6)) hit |= 2;
+    if (mask & 4) { _sc[0] = o.face; sincosAt(_sc, 0); if (-_sc[0] * sgn < -0.2) hit |= 4; }
+    if (mask & 8) { const dx = b.x - o.x, dy = b.y - o.y; if (dx * dx + dy * dy > 1.44) hit |= 8; }
+  }
+  return hit;
+}
+
 export function assignRoles(ctx, state, poss) {
-  const A = ctx.AI.roles, b = state.ball, w = ctx.aiw, role = w.role, markOf = w.markOf;
+  const b = state.ball, w = ctx.aiw, role = w.role, markOf = w.markOf, aux = state.aux, fx = ctx.dutyFx;
   role.fill(0); markOf.fill(-1);
-  const rcv = state.aux.passTo;
+  const rcv = aux.passTo;
   for (let t = 0; t < 2; t++) {
+    const A = ctx.AIt[t].roles;
+    w.shadowRcv[t] = -1;
     const hs = humanSlotOf(state, t);
     const hp = hs >= 0 ? state.players[state.ctrlOf[hs]] : null;
     const humanChasing = hp && !hp.sentOff && hp.act !== 'down' && hp.act !== 'getup' && hp.act !== 'slide' && !isGK(hp.id);
     const rcvMine = rcv >= 0 && state.players[rcv].team === t;
     if (rcvMine && state.players[rcv].ctrl < 0 && b.owner < 0) role[rcv] = ROLE.RECEIVE;
     if (poss === t) continue;
-    // chaser + presser: the two quickest AI outfield players
-    let c1 = -1, c2 = -1, t1 = 1e9, t2 = 1e9;
+    const sgn = attackSign(t, state.half), og = ownGoalY(t, state.half);
+    const o = poss === 1 - t ? state.players[b.owner] : null;
+    const cd = o ? (o.y - og) * sgn : 0;                    // carrier depth from our goal
+    // engage depth and extra pressers (pressZone, triggers, counter-press)
+    let engage = A.engageDepth, extra = A.pressers;
+    if (A.triggers !== 0 && triggers(ctx, state, t, A.triggers, poss) !== 0) { engage += A.triggerBoost; extra += 1; }
+    const lossT = t === 0 ? aux.lossT0 : aux.lossT1;
+    if (A.counterPress_s > 0 && state.tick - lossT < A.counterPress_s / ctx.dt) { engage = 1; extra += A.counterPressers; }
+    // U5-fix-game stall breaker (D-U5-fix-game-3): a slow HUMAN carrier after stallEngage_s of their possession is engaged
+    if (o && o.ctrl >= 0 && engage < 1 && state.tick - lossT >= A.stallEngage_s / ctx.dt && o.vx * o.vx + o.vy * o.vy < A.stallSpeed_mps * A.stallSpeed_mps) engage = 1;
+    if (extra > KMAX - 1) extra = KMAX - 1;
+    w.engage[t] = engage * LENGTH;
+    // k quickest AI outfield players (ttb − duty press bonus + tired penalty)
+    let nk = 0;
     for (let j = t * 11 + 1; j < t * 11 + 11; j++) {
       const q = state.players[j];
       if (q.ctrl >= 0 || q.sentOff || q.act === 'down' || q.act === 'getup') continue;
-      const tt = ctx.ttb[j];
-      if (tt < t1) { c2 = c1; t2 = t1; c1 = j; t1 = tt; } else if (tt < t2) { c2 = j; t2 = tt; }
+      const row = dutyRow(state, j);
+      let tt = ctx.ttb[j] - fx[row + FX.pressBonus_s];
+      if (o && cd > LENGTH / 2) tt -= fx[row + FX.pressFwd_s];
+      if (q.stamina < A.tiredStamina) tt += A.tiredPress_s;
+      // insertion into the sorted top-KMAX (ties: lower index first, as before)
+      let k = nk < KMAX ? nk : KMAX;
+      if (k === KMAX && tt >= _kt[KMAX - 1]) continue;
+      if (k === KMAX) k = KMAX - 1;
+      while (k > 0 && _kt[k - 1] > tt) { _kt[k] = _kt[k - 1]; _ki[k] = _ki[k - 1]; k--; }
+      _kt[k] = tt; _ki[k] = j;
+      if (nk < KMAX) nk++;
     }
+    const c1 = nk > 0 ? _ki[0] : -1, t1 = nk > 0 ? _kt[0] : 1e9;
     const hT = humanChasing ? ctx.ttb[hp.id] : 1e9;
-    if (c1 >= 0 && (!humanChasing || t1 < hT) && !rcvMine) role[c1] = ROLE.CHASE;
-    if (poss === 1 - t && c2 >= 0 && !hp) {
-      const o = state.players[b.owner];
-      if (dist(state.players[c2].x, state.players[c2].y, o.x, o.y) < A.pressRange_m) role[c2] = ROLE.PRESS;
+    const engaged = !o || cd <= engage * LENGTH;
+    if (c1 >= 0 && (!humanChasing || t1 < hT) && !rcvMine) role[c1] = engaged || hp ? ROLE.CHASE : ROLE.SCREEN;
+    if (o && !hp && engaged) {
+      // the next `extra` quickest (as U4 with extra = 1: the second quickest, if within range)
+      for (let k = 1; k < nk && k <= extra; k++) {
+        const j = _ki[k], q = state.players[j], row = dutyRow(state, j);
+        if (fx[row + FX.noPress] > 0) continue;
+        if (dist(q.x, q.y, o.x, o.y) < A.pressRange_m * fx[row + FX.pressRangeMul]) role[j] = ROLE.PRESS;
+      }
     }
-    if (hp && poss === 1 - t && c1 >= 0 && role[c1] === 0) {
-      const o = state.players[b.owner];
+    if (hp && o && c1 >= 0 && role[c1] === 0) {
       if (dist(state.players[c1].x, state.players[c1].y, o.x, o.y) < A.pressRange_m * 1.5) role[c1] = ROLE.PRESS;
     }
+    // cover shadow target: the opponent (≠ carrier) within 25 m of the carrier nearest our goal line
+    if (o && A.pressShadow > 0) {
+      let best = -1, bd = 1e9;
+      for (let k = (1 - t) * 11 + 1; k < (1 - t) * 11 + 11; k++) {
+        const q = state.players[k];
+        if (q.sentOff || k === b.owner) continue;
+        if (dist(q.x, q.y, o.x, o.y) > 25) continue;
+        const d = (q.y - og) * sgn;
+        if (d < bd) { bd = d; best = k; }
+      }
+      w.shadowRcv[t] = best;
+    }
+    // cover: a defender who stepped out (CHASE / PRESS) gets a team-mate behind him
+    if (o && A.coverDrop_m > 0) cover(state, t, role, markOf);
     // markers
     if (poss === 1 - t || (poss < 0 && b.lastTeam === 1 - t)) {
-      let used = 0;
+      let used = 0, spare = -1;
+      if (A.spareMan > 0) spare = spareOf(ctx, state, t);
       for (let j = t * 11 + 1; j < t * 11 + 11; j++) {
         const q = state.players[j];
-        if (role[j] !== 0 || q.ctrl >= 0 || q.sentOff || q.role === 'FW') continue;
+        if (role[j] !== 0 || q.ctrl >= 0 || q.sentOff || q.role === 'FW' || j === spare) continue;
+        if (fx[dutyRow(state, j) + FX.noMark] > 0) continue;
         formationTarget(ctx, state, j, poss, _t);
         if (dist(_t[0], _t[1], b.x, b.y) > A.markRange_m) continue;
-        let best = -1, bd = A.markPick_m;
+        let best = -1, bd = A.markPick_m * (0.8 + 0.04 * q.attr.positioning);
         for (let k = (1 - t) * 11 + 1; k < (1 - t) * 11 + 11; k++) {
-          const o = state.players[k];
-          if (o.sentOff || k === b.owner || (used & (1 << (k - (1 - t) * 11)))) continue;
-          const d = dist(o.x, o.y, _t[0], _t[1]);
+          const o2 = state.players[k];
+          if (o2.sentOff || k === b.owner || (used & (1 << (k - (1 - t) * 11)))) continue;
+          const d = dist(o2.x, o2.y, _t[0], _t[1]);
           if (d < bd) { bd = d; best = k; }
         }
         if (best >= 0) { role[j] = ROLE.MARK; markOf[j] = best; used |= 1 << (best - (1 - t) * 11); }
       }
     }
   }
+}
+
+/** COVER (§3.4.2): the nearest free AI defender to a defender who is CHASE / PRESS. */
+function cover(state, t, role, markOf) {
+  for (let j = t * 11 + 1; j < t * 11 + 11; j++) {
+    const q = state.players[j];
+    if ((role[j] !== ROLE.CHASE && role[j] !== ROLE.PRESS) || q.role !== 'DF') continue;
+    let best = -1, bd = 1e9;
+    for (let k = t * 11 + 1; k < t * 11 + 11; k++) {
+      const c = state.players[k];
+      if (k === j || role[k] !== 0 || c.role !== 'DF' || c.ctrl >= 0 || c.sentOff) continue;
+      const d = dist(c.x, c.y, q.x, q.y);
+      if (d < bd) { bd = d; best = k; }
+    }
+    if (best >= 0) { role[best] = ROLE.COVER; markOf[best] = j; }
+    return;
+  }
+}
+
+/** MAN marking's free defender: the DF with the smallest home depth (ties: lower slot). */
+function spareOf(ctx, state, t) {
+  const slots = formationOf(ctx.T, state.form[t]).slots;
+  let best = -1, bd = 1e9;
+  for (let j = t * 11 + 1; j < t * 11 + 11; j++) {
+    const q = state.players[j];
+    if (q.sentOff || q.role !== 'DF') continue;
+    const d = slots[slotOf(state, j)].d;
+    if (d < bd) { bd = d; best = j; }
+  }
+  return best;
 }

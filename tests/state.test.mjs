@@ -10,7 +10,7 @@ const PLAYER_KEYS = ['id', 'team', 'num', 'role', 'x', 'y', 'vx', 'vy', 'face', 
 test('createMatch returns exactly the §4.3 shape', () => {
   const s = S.createMatch({ seed: 7 });
   // §4.3 keys + the S6 bookkeeping (form, ctl, aux; B2/S6a-sim)
-  assert.deepEqual(Object.keys(s).sort(), ['aux', 'ball', 'clock', 'ctl', 'ctrlOf', 'form', 'half', 'phase', 'phaseT', 'players', 'referee', 'restart', 'rngState', 'score', 'tick'].sort());
+  assert.deepEqual(Object.keys(s).sort(), ['aux', 'ball', 'clock', 'ctl', 'ctrlOf', 'form', 'half', 'phase', 'phaseT', 'players', 'referee', 'restart', 'rngState', 'score', 'tick', 'tac', 'duty'].sort());   // U5: + tac, duty
   assert.deepEqual(Object.keys(s.aux), [...S.AUX_KEYS, 'pitch']);   // U2: aux.pitch rides along, not hashed / not in AUX_KEYS (D-U2-game-1) assert.deepEqual(Object.keys(s.ctl[0]), [...S.CTL_KEYS]);
   assert.equal(s.tick, 0); assert.equal(s.phase, 'kickoff'); assert.equal(s.half, 1);
   assert.deepEqual(s.score, [0, 0]); assert.equal(s.rngState, 7);
@@ -22,7 +22,7 @@ test('createMatch returns exactly the §4.3 shape', () => {
     assert.deepEqual(Object.keys(p).sort(), PLAYER_KEYS.slice().sort());
     assert.equal(p.id, i); assert.equal(p.team, i < 11 ? 0 : 1);
     assert.ok(S.ROLES.includes(p.role)); assert.ok(S.ACTS.includes(p.act));
-    assert.deepEqual(Object.keys(p.attr).sort(), ['keeping', 'passing', 'shooting', 'speed', 'tackling']);
+    assert.deepEqual(Object.keys(p.attr).sort(), S.ATTRS.slice().sort());   // U5: 10 attributes
   });
   assert.equal(s.players[0].role, 'GK'); assert.equal(s.players[11].role, 'GK');
   assert.equal(s.ctrlOf.length, 2);
@@ -106,7 +106,7 @@ test('InputFrame codec: 2 bytes, round-trip, vector helpers', () => {
 test('makeEvent shape', () => {
   const e = S.makeEvent(120, 'kick', { player: 9, power: 0.5 });
   assert.deepEqual(e, { t: 120, kind: 'kick', player: 9, power: 0.5 });
-  assert.ok(S.EVENT_KINDS.includes('goal') && S.EVENT_KINDS.length === 13);   // + net, deflect (B2/S6a)
+  assert.ok(S.EVENT_KINDS.includes('goal') && S.EVENT_KINDS.length === 15);   // + net, deflect (B2/S6a), offside, tactic (U5)
 });
 
 test('copyInto (B2-fix-game): a played match copies exactly, restart null ↔ object reuses one object', async () => {

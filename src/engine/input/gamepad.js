@@ -7,7 +7,8 @@
 //   gp.count                       // connected pads
 //
 // Mapping (W3C standard): left stick / d-pad = direction, A (0) = FIRE,
-// B (1) = B / fire2, Start (9) = pause. Nav types: up down left right fire back pause.
+// B (1) = B / fire2, Start (9) = pause. Nav types: up down left right fire back pause
+// (U5: LB (4) / RB (5) = tabPrev / tabNext, Y (3) = auto — SQUAD / TACTIC screen).
 
 const DEAD = 0.25;
 const REPEAT_FIRST = 18, REPEAT_EVERY = 6;   // ticks
@@ -36,7 +37,8 @@ export function createGamepads(nav = typeof navigator !== 'undefined' ? navigato
         if (Math.hypot(dx, dy) < DEAD) { dx = 0; dy = 0; }
         if (btn(14)) dx = -1; if (btn(15)) dx = 1; if (btn(12)) dy = -1; if (btn(13)) dy = 1;
         p.dx = dx; p.dy = dy; p.fire = btn(0); p.fire2 = btn(1); p.start = btn(9);
-        const cur = { u: dy < -0.5, d: dy > 0.5, l: dx < -0.5, r: dx > 0.5, a: p.fire, b: p.fire2, s: p.start };
+        const cur = { u: dy < -0.5, d: dy > 0.5, l: dx < -0.5, r: dx > 0.5, a: p.fire, b: p.fire2, s: p.start,
+          lb: btn(4), rb: btn(5), y: btn(3) };   // U5: LB/RB tabs, Y = AUTO (SQUAD / TACTIC)
         const any = dx !== 0 || dy !== 0 || p.fire || p.fire2 || p.start;
         if (any) { p.lastUse = performance.now(); gp.lastUse = p.lastUse; }
         if (onNav) {
@@ -47,6 +49,9 @@ export function createGamepads(nav = typeof navigator !== 'undefined' ? navigato
           if (cur.a && !p.prev.a) onNav('fire', i);
           if (cur.b && !p.prev.b) onNav('back', i);
           if (cur.s && !p.prev.s) onNav('pause', i);
+          if (cur.lb && !p.prev.lb) onNav('tabPrev', i);
+          if (cur.rb && !p.prev.rb) onNav('tabNext', i);
+          if (cur.y && !p.prev.y) onNav('auto', i);
         }
         Object.assign(p.prev, cur);
       }

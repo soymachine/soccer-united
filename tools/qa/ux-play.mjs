@@ -79,9 +79,17 @@ const PROBE = () => {
 
 async function installProbe(page) { await page.evaluate(PROBE); }
 const flowOf = (page) => page.evaluate(() => window.__SU?.game?.flow?.());
+// U5: the SQUAD / TACTIC screen sits between CHOOSE TEAMS and the kick-off; a wait for the
+// match passes it with START (nav 'pause' = PLAY), as a player keeping the saved tactic would
+let squadPasses = 0;
 async function waitFlow(page, re, timeout = 15000) {
   const t0 = Date.now();
-  while (Date.now() - t0 < timeout) { const f = await flowOf(page); if (re.test(f || '')) return { ok: true, ms: Date.now() - t0, flow: f }; await sleep(25); }
+  while (Date.now() - t0 < timeout) {
+    const f = await flowOf(page);
+    if (re.test(f || '')) return { ok: true, ms: Date.now() - t0, flow: f };
+    if (f === 'menu:squad' && re.test('match:play')) { squadPasses++; await page.evaluate(() => window.__SU.game.nav({ type: 'pause' })); }
+    await sleep(25);
+  }
   return { ok: false, ms: timeout, flow: await flowOf(page) };
 }
 async function press(page, key, hold = 60) { await page.keyboard.down(key); await sleep(hold); await page.keyboard.up(key); }
@@ -708,7 +716,12 @@ try {
         R.guestPause = { guestFlow: await flowOf(G.page), hostFlow: await flowOf(H.page) };
         await press(G.page, 'Escape'); await sleep(300);
         // host quits: what does the guest see?
-        await press(H.page, 'Escape'); await sleep(200); await press(H.page, 'ArrowDown'); await press(H.page, 'ArrowDown'); await press(H.page, 'Enter'); await sleep(100); await press(H.page, 'Enter');
+        // U5/regression-critic: the pause menu gained TACTICS (RESUME, TACTICS, OPTIONS, QUIT MATCH):
+        // QUIT is the LAST row, so press Down once per row after RESUME (was a fixed 2 → OPTIONS)
+        await press(H.page, 'Escape'); await sleep(200);
+        const quitDowns = await H.page.evaluate(() => (window.__SU.game.match()?.online ? 3 : 2)).catch(() => 3);
+        for (let k = 0; k < quitDowns; k++) await press(H.page, 'ArrowDown');
+        await press(H.page, 'Enter'); await sleep(100); await press(H.page, 'Enter');
         await sleep(4000);
         R.afterHostQuit = { host: await flowOf(H.page), guest: await flowOf(G.page) };
         await shot(G.page, 'online_08_guest_after_host_quit');
@@ -722,6 +735,7 @@ try {
   report.fatal = String(e && e.stack || e);
   console.error(e);
 } finally {
+  report.squadPasses = squadPasses;
   save();
   await browser.close();
   srv.close();

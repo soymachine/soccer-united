@@ -40,6 +40,7 @@ import { createMatch, hashState, clone } from '../game/state.js';
 import { PITCH_SCALE, clampPitchScale } from '../game/pitch.js';
 import { matchSetup } from '../game/teams.js';
 import { applyOptions } from '../game/tuning.js';
+import { validateTac, decodeTac, encodeTac, applyTacticChange } from '../game/tactics.js';
 import { monoNow, epochNow, fillRandom } from './platform.js';
 
 export const PROTO = 1;
@@ -59,6 +60,7 @@ export const TIMING = Object.freeze({
   hello: 5000,          // host: open channel without hello → drop it
   countdown: 1000,      // per 3-2-1 step after a rejoin
   maxTicksPerUpdate: 8, // host catch-up cap per update()
+  tacEvery: 2000,       // U5: at most one mid-match tactic change per team per 2 s (host-checked)
 });
 
 // ---------------------------------------------------------------------------
@@ -116,7 +118,7 @@ export { RoomError };
 
 /** Short hash of the tuning both sides simulate with (mismatch → poorer prediction, not a desync). */
 function tuningHash(T) {
-  const s = JSON.stringify([T?.gameplay ?? null, T?.ai?.level ?? null, T?.formations ?? null]);
+  const s = JSON.stringify([T?.gameplay ?? null, T?.ai?.level ?? null, T?.formations ?? null, T?.tactics ?? null]);   // U5: + tactics.json
   let h = 0x811c9dc5;
   for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
   return h >>> 0;
@@ -200,8 +202,32 @@ function buildMatch(opts, config) {
     halfLength_s: config.halfLength_s, formations: config.formations,
     humans: [{ team: 0 }, { team: 1 }],
     pitchScale: config.pitchScale,     // U2: the host's pitch (both sides; absent in old configs → active pitch)
+    // U5 (D-U5-game-contract): each human's tactic (number[24] TAC_KEYS), duties, lineup; offside on by default
+    T, tactics: config.tactics ? config.tactics.map((a) => (a ? decodeTac(a) : null)) : null,
+    duties: config.duties ?? null, lineups: config.lineups ?? null, offside: config.offside ?? true,
   });
   return { setup, state: createMatch(setup) };
+}
+
+/**
+ * U5: validate a peer's tactic message part { tac:number[24], duty?:number[11], form?, lineup?:number[11] }
+ * against T (ranges, duty groups, formation known, lineup 11 distinct shirt numbers 1..99 (state.js lineupOf)).
+ * Returns the normalised { rec, tac, duty, form, lineup } or null.
+ */
+export function checkPick(T, m, formFallback) {
+  if (!m || !Array.isArray(m.tac) || m.tac.length !== 24) return null;
+  const rec = decodeTac(m.tac);
+  const form = typeof m.form === 'string' && T.formations?.[m.form] ? m.form : formFallback;
+  const duty = Array.isArray(m.duty) ? m.duty.map((v) => v | 0) : null;
+  if (!validateTac(T, rec, duty, form)) return null;
+  let lineup = null;
+  if (Array.isArray(m.lineup)) {
+    if (m.lineup.length !== 11) return null;
+    const seen = new Set();
+    for (const v of m.lineup) { if (!Number.isInteger(v) || v < 1 || v > 99 || seen.has(v)) return null; seen.add(v); }
+    lineup = m.lineup.slice();
+  }
+  return { rec, tac: encodeTac(rec), duty, form, lineup };
 }
 
 /**
@@ -233,6 +259,16 @@ function makeHostSession(core, config, setup, state) {
       return n;
     },
     drainEvents(out = []) { for (const e of events) out.push(e); events.length = 0; return out; },
+    /** U5: apply a tactic change to team t now (host-authoritative) and send a FULL keyframe at once. */
+    applyTactic(t, pick) {
+      const T = core.opts.T;
+      const changed = applyTacticChange(T, state, t, { rec: pick.rec, duty: pick.duty ?? undefined, form: pick.form !== state.form[t] ? pick.form : undefined });
+      if (!changed) return false;
+      eventId++;
+      events.push({ t: 'ev', kind: 'tactic', team: t, band: -1, why: 'change', id: eventId, tick: state.tick });
+      sess.host.sendKeyframe();
+      return true;
+    },
   };
   // the sync host sends through the room's current peer; FULL keyframes are followed by their state hash
   sess.host = createHost({
@@ -313,6 +349,8 @@ export async function createRoom(opts = {}) {
   let offerAt = 0;            // core.now() when the current OFFER was accepted
   let lostAt = 0, lostTimer = null;
   let session = null;
+  let guestPick = null;               // U5: the guest's validated pre-match tactic
+  const lastTac = [-1e9, -1e9];       // U5: last accepted mid-match change per team (core.now ms)
 
   core.broker.on('error', (e) => core.emit('error', e));
   core.broker.on('close', (e) => { if (!core.closed && e.reason === 'id-taken') core.shutdown('broker-lost'); });
@@ -376,6 +414,8 @@ export async function createRoom(opts = {}) {
         if (msg.t === 'hello') { core.clear(helloTimer); onHello(msg); return; }
         if (!guestOk) return;
         if (msg.t === 'bye') { onBye(); return; }
+        if (msg.t === 'pick') { onPick(msg); return; }
+        if (msg.t === 'tac') { onTac(msg); return; }
         session?.host.receive(ch, data);
         return;
       }
@@ -404,6 +444,25 @@ export async function createRoom(opts = {}) {
     session.host.sendKeyframe();
     core.emit('peer', { state: 'back', name: room.peer.name, rejoin: true });
     countdown();
+  }
+
+  // U5: the guest's tactic before the match ('pick') and mid-match changes ('tac', ≤ 1 per tacEvery ms)
+  function onPick(msg) {
+    if (session) return;
+    const p = checkPick(opts.T, msg, msg.form);
+    if (!p) { core.emit('error', { code: 'bad-pick', message: 'guest tactic rejected (out of range)' }); return; }
+    guestPick = p;
+    core.emit('pick', { team: 1, tac: p.tac, duty: p.duty, form: p.form });
+  }
+  function onTac(msg) {
+    if (!session || !session.state) return;
+    const t = core.now();
+    if (t - lastTac[1] < timing.tacEvery) { core.sendJson({ t: 'tacNo', reason: 'rate' }); return; }
+    const p = checkPick(opts.T, msg, session.state.form[1]);
+    if (!p) { core.sendJson({ t: 'tacNo', reason: 'invalid' }); return; }
+    lastTac[1] = t;
+    session.applyTactic(1, p);
+    core.emit('tactic', { team: 1, tac: p.tac });
   }
 
   function countdown() {
@@ -469,6 +528,16 @@ export async function createRoom(opts = {}) {
       const config = { home: cfg.home, away: cfg.away, seed: (cfg.seed ?? randU32()) >>> 0,
         halfLength_s: cfg.halfLength_s, formations: cfg.formations, difficulty: cfg.difficulty,
         pitchScale: clampPitchScale(cfg.pitchScale ?? PITCH_SCALE) };   // U2 (D-U2-game-3): the host decides the pitch
+      // U5: tactics (number[24] per team, TAC_KEYS order), duties, lineups — host's from cfg, guest's from its 'pick'
+      const tac = [cfg.tactics?.[0] ?? null, cfg.tactics?.[1] ?? guestPick?.tac ?? null];
+      const toArr = (x) => (Array.isArray(x) ? x : x && typeof x === 'object' ? encodeTac(x) : null);
+      if (tac[0] || tac[1]) config.tactics = tac.map(toArr);
+      const duties = [cfg.duties?.[0] ?? null, cfg.duties?.[1] ?? guestPick?.duty ?? null];
+      if (duties[0] || duties[1]) config.duties = duties;
+      const lineups = [cfg.lineups?.[0] ?? null, cfg.lineups?.[1] ?? guestPick?.lineup ?? null];
+      if (lineups[0] || lineups[1]) config.lineups = lineups;
+      if (guestPick?.form && !cfg.formations?.[1]) config.formations = [cfg.formations?.[0] ?? undefined, guestPick.form];
+      config.offside = cfg.offside ?? true;
       const { setup, state } = buildMatch(opts, config);
       room.config = config;
       core.sendJson({ t: 'setup', config, token: sessionToken, tune: tuningHash(opts.T), rejoin: false });
@@ -477,6 +546,14 @@ export async function createRoom(opts = {}) {
       core.setStatus('playing');
       core.emit('start', { session, config, rejoin: false });
       return session;
+    },
+    /** U5: host's own mid-match tactic change { tac:number[24] | rec, duty?, form? } (team 0). */
+    setTactic(change) {
+      if (!session) return false;
+      const p = checkPick(opts.T, { ...change, tac: Array.isArray(change.tac) ? change.tac : encodeTac(change.tac ?? change.rec) }, session.state.form[0]);
+      if (!p) return false;
+      lastTac[0] = core.now();
+      return session.applyTactic(0, p);
     },
     /** Host: hold or release the match (menu pause). */
     pause(on) {
@@ -595,6 +672,7 @@ export async function joinRoom(codeIn, opts = {}) {
           case 'reject': a.fail(msg.reason === 'version' || msg.reason === 'room-full' ? msg.reason : 'rejected'); return;
           case 'setup': onSetup(msg); return;
           case 'hash': session?.checkHash(msg.tick, msg.h); return;
+          case 'tacNo': core.emit('error', { code: 'tactic-rejected', message: `host rejected the tactic change (${msg.reason})` }); return;
           case 'hold':
             if (session) { session.held = !!msg.on; session.countdown = msg.countdown ?? 0; }
             core.setStatus(msg.countdown ? 'countdown' : msg.on ? 'paused' : 'playing', msg.countdown ? { countdown: msg.countdown } : undefined);
@@ -653,6 +731,12 @@ export async function joinRoom(codeIn, opts = {}) {
 
   Object.assign(room, {
     start() { throw new RoomError('not-host', 'room: only the host starts the match'); },
+    /** U5: send the guest's pre-match tactic { tac:number[24] | rec, duty?, form?, lineup? } (before the host starts). */
+    pick(p) { return core.sendJson({ t: 'pick', tac: Array.isArray(p.tac) ? p.tac : encodeTac(p.tac ?? p.rec), duty: p.duty ?? null, form: p.form ?? null, lineup: p.lineup ?? null }); },
+    /** U5: ask the host for a mid-match change (applied by the host, ≤ 1 per 2 s; arrives in the next FULL). */
+    /** D-U5-game-contract name for pick(). */
+    sendPick(p) { return room.pick(p); },
+    setTactic(c) { return core.sendJson({ t: 'tac', tac: Array.isArray(c.tac) ? c.tac : encodeTac(c.tac ?? c.rec), duty: c.duty ?? null, form: c.form ?? null }); },
     pause() { /* the host decides; a guest pause request could be added as a message */ },
     close() { core.sendJson({ t: 'bye' }); clearToken(code); core.shutdown('closed'); },
   });

@@ -114,7 +114,7 @@ function safeMate(ctx, state, i, maxD, minP) {
 
 /** CPU set-piece decision (§3.5). */
 function takeRestart(ctx, state, i) {
-  const r = state.restart, S = ctx.AI.setPieces, p = state.players[i], b = state.ball, team = p.team;
+  const r = state.restart, p = state.players[i], S = ctx.AIt[p.team].setPieces, b = state.ball, team = p.team;
   const att = attackAngle(team, state.half), gy = attackGoalY(team, state.half);
   switch (r.kind) {
     case 'kickoff': {

@@ -58,7 +58,7 @@
 // grid above; encode → decode then reproduces those fields exactly (tests).
 
 import {
-  PHASES, ACTS, ROLES, RESTART_KINDS, AT_NEVER, NUM_PLAYERS, AUX_KEYS, BALL_FLAGS, REF_ACTS,
+  PHASES, ACTS, ROLES, RESTART_KINDS, AT_NEVER, NUM_PLAYERS, AUX_KEYS, BALL_FLAGS, REF_ACTS, ATTRS, TAC_KEYS, DEFAULT_TAC,
   quantize, quantizeAngle, makeCtl, makeAux, makeReferee,
 } from '../game/state.js';
 import { TAU } from '../engine/math/dmath.js';
@@ -348,7 +348,7 @@ export function decodePingPong(bytes, out = { type: 0, t0: 0, tRemote: 0 }) {
 // FULL keyframe — every MatchState field, exact (f64 for continuous values).
 // Carries form/ctl/aux (D-S6-2). Sent on the reliable channel.
 // ---------------------------------------------------------------------------
-const FULL_VERSION = 4;   // 4 (U4): + ctl.nbT, AUX_KEYS + fs*; 2 (U2): + f64 aux.pitch after the AUX_KEYS block; 3 (U3): + the referee after it
+const FULL_VERSION = 5;   // 5 (U5, D-U5-game-contract): attrs u8 × ATTRS (10), U5 AUX_KEYS, then tac u8 × TAC_KEYS + duty u8 × 11 per team after the referee; 4 (U4): + ctl.nbT, AUX_KEYS + fs*; 2 (U2): + f64 aux.pitch after the AUX_KEYS block; 3 (U3): + the referee after it
 
 function writer(cap) {
   const w = { buf: new Uint8Array(cap), v: null, o: 0 };
@@ -404,7 +404,7 @@ function writeFull(w, s) {
     W.f64(w, p.x); W.f64(w, p.y); W.f64(w, p.vx); W.f64(w, p.vy); W.f64(w, p.face);
     W.u8(w, enumW(ACTS, p.act)); W.f64(w, p.actT); W.f64(w, p.actDir); W.f64(w, p.stamina);
     W.u8(w, p.card); W.u8(w, p.sentOff ? 1 : 0); W.i8(w, p.ctrl);
-    const a = p.attr; W.f64(w, a.speed); W.f64(w, a.shooting); W.f64(w, a.passing); W.f64(w, a.tackling); W.f64(w, a.keeping);
+    const a = p.attr; for (let k = 0; k < ATTRS.length; k++) W.u8(w, a[ATTRS[k]] | 0);   // integers 0..10 (createMatch)
   }
   W.i16(w, s.ctrlOf[0]); W.i16(w, s.ctrlOf[1]);
   const form = s.form ?? ['4-4-2', '4-4-2'];
@@ -422,6 +422,12 @@ function writeFull(w, s) {
   const rf = s.referee ?? makeReferee();   // U3 (D-U3-game-0)
   W.f64(w, rf.x); W.f64(w, rf.y); W.f64(w, rf.vx); W.f64(w, rf.vy); W.f64(w, rf.face);
   W.u8(w, enumW(REF_ACTS, rf.act)); W.f64(w, rf.actT); W.i8(w, rf.target); W.u8(w, rf.next | 0);
+  // U5: each team's tactic (TAC_KEYS levels) and duties (11 slots, 255 = slot default)
+  for (let t = 0; t < 2; t++) {
+    const tc = s.tac?.[t] ?? DEFAULT_TAC, du = s.duty?.[t];
+    for (let k = 0; k < TAC_KEYS.length; k++) W.u8(w, tc[TAC_KEYS[k]] & 255);
+    for (let k = 0; k < 11; k++) W.u8(w, du ? du[k] & 255 : 255);
+  }
 }
 
 /**
@@ -459,7 +465,7 @@ export function decodeFull(bytes, state) {
     p.act = ACTS[R.u8(r)] ?? 'idle'; p.actT = R.f64(r); p.actDir = R.f64(r); p.stamina = R.f64(r);
     p.card = R.u8(r); p.sentOff = R.u8(r) === 1; p.ctrl = R.i8(r);
     if (!p.attr) p.attr = {};
-    const a = p.attr; a.speed = R.f64(r); a.shooting = R.f64(r); a.passing = R.f64(r); a.tackling = R.f64(r); a.keeping = R.f64(r);
+    const a = p.attr; for (let k = 0; k < ATTRS.length; k++) a[ATTRS[k]] = R.u8(r);
   }
   state.players.length = n;
   if (!state.ctrlOf) state.ctrlOf = [-1, -1];
@@ -480,6 +486,13 @@ export function decodeFull(bytes, state) {
   const rf = state.referee;
   rf.x = R.f64(r); rf.y = R.f64(r); rf.vx = R.f64(r); rf.vy = R.f64(r); rf.face = R.f64(r);
   rf.act = REF_ACTS[R.u8(r)] ?? 'idle'; rf.actT = R.f64(r); rf.target = R.i8(r); rf.next = R.u8(r);
+  if (!state.tac) state.tac = [{}, {}];
+  if (!state.duty) state.duty = [new Array(11).fill(255), new Array(11).fill(255)];
+  for (let t = 0; t < 2; t++) {
+    const tc = state.tac[t] ?? (state.tac[t] = {}), du = state.duty[t] ?? (state.duty[t] = new Array(11).fill(255));
+    for (let k = 0; k < TAC_KEYS.length; k++) tc[TAC_KEYS[k]] = R.u8(r);
+    for (let k = 0; k < 11; k++) du[k] = R.u8(r);
+  }
   return state;
 }
 

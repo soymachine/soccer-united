@@ -5,6 +5,7 @@
 //   inp.poll()                          // once per sim tick: gamepads, touch auto-release
 //   inp.drainNav(fn)                    // fn({ type, ch?, x?, y?, text?, pad? }) since the last drain
 //        types: up down left right fire back pause char paste tap zoomIn zoomOut (U2: +/− keys, wheel, pinch)
+//               tabPrev tabNext auto (U5: Q/E/Tab, Y; pad LB/RB, Y)
 //   inp.player(slot, out)               // out = { dx, dy, fire, fire2 } for human slot 0 / 1
 //   inp.setMode('menu' | 'play')        // touch overlay only in play
 //   inp.textEntry(on)                   // hidden <input> to raise the OS keyboard (room code, touch)
@@ -32,6 +33,9 @@ const NAV_KEYS = {
   Escape: 'back', Backspace: 'back', KeyZ: 'back', KeyG: 'back',
   // U2 zoom (play only; the scene ignores them in menus): + / − on the main row and the keypad
   Equal: 'zoomIn', NumpadAdd: 'zoomIn', Minus: 'zoomOut', NumpadSubtract: 'zoomOut',
+  // U5 SQUAD / TACTIC screen (tactics.md §7.2): Q/E/Tab change tab, Y = AUTO line-up
+  // (A is WASD-left in the menus, D-U5-front-3); other screens ignore these
+  KeyQ: 'tabPrev', KeyE: 'tabNext', Tab: 'tabNext', KeyY: 'auto',
 };
 const NAV_WASD = { KeyW: 'up', KeyS: 'down', KeyA: 'left', KeyD: 'right' };
 

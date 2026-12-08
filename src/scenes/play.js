@@ -21,7 +21,9 @@
 //
 // cfg = { home, away, kits: ['home'|'away', …], humans: [{team}|null, {team}|null],
 //         halfLength_s, seed, formations?, sfx? (false: crowd only, e.g. the attract demo),
-//         pitchScale? (U2: pitch size, game/pitch.js PITCH_PRESETS; default = the active scale) }
+//         pitchScale? (U2: pitch size, game/pitch.js PITCH_PRESETS; default = the active scale),
+//         U5: tactics? [TacRec|null ×2], duties? [number[11]|null ×2], lineups? [nums[11]|null ×2],
+//         offside? (bool), auto? [bool ×2] (tactics.md §9.4) }
 // layout (optional, U2): main.js layout; the camera / HUD follow layout.fw × layout.fh
 // (the variable fill frame) at every render; without it the view is 320×256.
 // Inputs: human slot s reads input.player(s) (keyboard binding, pad s, touch for P1).
@@ -38,11 +40,16 @@ import { PX } from '../game/pitch.js';
 
 export async function createPlay({ T, teams, renderer, input = null, lib = null, cfg = {}, session = null, audio = null, layout = null }) {
   const online = !!session;
+  // U5 (tactics.md §9.4): tactics, duties, lineups and the offside option go into the setup
+  // (teams.matchSetup takes them; copied on if an older matchSetup drops them)
+  const u5 = { tactics: cfg.tactics, duties: cfg.duties, lineups: cfg.lineups, offside: cfg.offside, auto: cfg.auto };
   const setup = online ? session.setup : matchSetup(teams, {
     home: cfg.home, away: cfg.away, seed: cfg.seed >>> 0, humans: cfg.humans || [{ team: 0 }, null],
     halfLength_s: cfg.halfLength_s, formations: cfg.formations,
     ...(cfg.pitchScale ? { pitchScale: cfg.pitchScale } : {}),
+    ...u5, T, difficulty: cfg.difficulty,   // U5: T lets matchSetup run autoTactic for CPU sides without a given tactic
   });
+  if (!online) for (const k of Object.keys(u5)) if (setup[k] === undefined && u5[k] !== undefined) setup[k] = u5[k];
   if (!online && Array.isArray(cfg.kits)) setup.kits = cfg.kits.slice();
   const state = online ? session.view : createMatch(setup);
   const prev = createMatch(setup);

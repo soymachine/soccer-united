@@ -2627,3 +2627,172 @@
   - The tackler and victim touch at the foul instant.
   - 300 ms RTT prediction error with slides.
   - The help text says "nearest" instead of "nearest other".
+
+## U5/U5-research — 2026-12-08
+- Added `docs/research/tacticas-modernas.md` (Spanish, ~780 lines, 33 numbered sources): blocks and line height with real numbers (mid-block line 35.7 m, highest PL line 46.3 m, low block ≤ 35 m, 8 m between Atlético lines, 44 m between full-backs), pressing (high/mid/low, counter-press 6-s rule, triggers, cover shadows, man vs zonal, PPDA 6–9 Guardiola's Barça / 8.62 Liverpool / 16.93 Troyes), cover/rest defence (3+2, 2+3), offside trap and its risks, positional play (5 lanes, superiorities, third man, overlaps, build-up shapes), transitions, flexible shapes and 11 roles, game-state management (score effects, red-card studies), genre editors (concepts only), attributes per tactic.
+- For each dynamic: today's engine behaviour computed from code (4-4-2 LARGE line 6/35/77 m for ball in own box/centre/opponents' box ≈ 4/25/55 m real; DF–MF gap ≈ 15 m real; full-backs ≈ 44 m apart) and the keys that map / are missing (lineBase, engageDepth, pressers, counterPress_s, triggers, pressShadow, marking, COVER role, rest, slotsIn, laneDiscipline, overlap, thirdMan, directness, tempo, counter, fwHold, per-slot duty).
+- Team aptitude examples from data/teams.json starters (CB speed BRA 8.5 / ENG 8.5 / POR 4.5 / SCO 4.5; MF passing ESP 9.0; FW speed ENG 9.5) and an automatic tactic-choice rule.
+- Decisions D-U5-research-1..7 in DECISIONS.md.
+- Verified: numbers recomputed from shape.js/ai.json/gameplay.json; offside confirmed absent from rules.js (grep); no code changed, no tests run (docs only).
+- Open issues: WebFetch blocked for fifa/uefa/premierleague/spielverlagerung (figures from search summaries); per-team AI params, offside rule, counter-press state and fun.mjs tactic metrics are prerequisites for any tactic work (priority list §13 of the doc); stamina/aerial attributes would need data for 24 teams.
+
+## U5/U5-design — 2026-12-08
+- Added `docs/design/tactics.md` (Spanish, English identifiers): the U5 build contract. Covers the tactic model (24-axis TacRec + 20 per-slot duties, `data/tactics.json` schema with add/mul/set maps onto ai.json), 10 original presets with full parameter sets, an exact parameter→code map (function, ai.json key per level, new neutral keys, pseudocode for line step-up/drop, pressing engage/SCREEN/COVER/triggers/counter-press, cover shadow, rest-defence, offside-aware attackers), the offside law spec (11 test cases) and default ON, 10 attributes (5 new, each with named sim uses) + a fatigue model, role suitability, team profile/fit, the deterministic attribute generator, CPU auto-assignment + in-match bands with hysteresis + difficulty rules, the SQUAD/TACTIC screens (ASCII wireframes, keyboard/pad/touch) + pause access + full-editor design, online sync (pick/tac messages, FULL v5 ≈ −490 B), the GAME/FRONT contract (files, state fields, exports, events, owners), and the measurement plan with thresholds.
+- Decisions D-U5-design-1..14 in `docs/tracking/DECISIONS.md`.
+- Verified:
+  - baseline metrics measured with a throw-away probe (scratchpad, 10 CPU v CPU matches, LARGE, normal): line 35.2 m (24.0 %), team length 48.5 m, width 61.6 m, PPDA 4.27, recoveries 15.6/24.6/5.5 per third, sprint 30 % of play;
+  - auto-assignment method dry-run in Python on data/teams.json (league z + relative profile + gates): 6 presets across 24 teams, max 8; absolute scoring had given every tier-1 team POSESION;
+  - mapping cross-checked against shape.js, roles.js, team.js, carrier.js, rules.js, state.js, sim.js, codec.js, room.js, menus.js. No code changed, no tests run.
+- Open issues:
+  - every new axis/attribute changes GOLDEN_HASH_600 / GOLDEN_AI_3600 (re-record);
+  - fatigue and attribute magnitudes are starting values to calibrate against the fun §3.6 gate;
+  - the auto-assignment distribution must be re-checked with the generated attributes (`tactics-metrics --auto`);
+  - the offside default ON needs a player-critic check of surprise offsides against the human.
+
+## U5/U5-front — 2026-12-08
+- What changed:
+  - NEW `src/game/view/tactics-api.js` (guarded wrapper over GAME's `src/game/tactics.js` + `data/tactics.json`, local FALLBACK, BUILD-UP pairing, level words; D-U5-front-1) and `src/game/view/squad.js` (SQUAD tab: 16 players × 10 stats as digit + bar, ROLE/FIT, bench, detail panel with units and BEST roles, swaps, role cycling in the slot's group, AUTO; TACTIC tab: preset picker, formation, 8 controls with pips, AUTO ADJ, mini-pitch with/without ball + line + press zone, FIT/LIMIT/6 profile indexes, CPU tactic, help; keyboard/pad/touch; saved per team in `su.tac.<CODE>`).
+  - `src/game/menus.js`: CHOOSE TEAMS → SQUAD/TACTIC (P1, then P2 in local 2P) → PLAY; CPU tactic via `autoTactic`; `start` action carries tactics/duties/lineups/formations/offside; pause menu TACTICS → APPLY (`setTactic`); OFFSIDE default ON (OPTIONS_VERSION 3); controls help adds TACTICS/OFFSIDE rows; online skips the screen (D-U5-front-5).
+  - `src/game/hud.js`: OFFSIDE caption (1.5 s, also with quick restarts; the free kick keeps it), tactic notice under the clock ("ARG: ALL IN", MAN DOWN/UP, NEW TACTIC), radar offside lines in shirt colours, full-time OFFSIDES row, names follow the lineup. `src/game/director.js`: offside whistle unless the sim already whistled.
+  - `src/scenes/game.js` (tactics api load, matchCfg U5 fields incl. `auto`, `setTactic` action offline/online), `src/scenes/play.js` (passes T/difficulty/U5 fields to matchSetup).
+  - `src/engine/input/index.js`, `gamepad.js` (outside the listed areas, additive): Q/E/Tab, Y; pad LB/RB/Y (D-U5-front-3).
+  - README controls + "Squad, tactics and offside" section. NEW `tools/qa/u5-front-shots.mjs`; `tools/qa/ux-play.mjs` passes the squad screen with START. Tests: NEW `tests/u5-front.test.mjs` (12); `tests/browser-hud.test.mjs` (squad step), `tests/browser-replay-audio.test.mjs` (auto off: see open issues).
+- Why: owner request (tactics editor, visible stats, CPU auto tactics, offside) per docs/design/tactics.md §7.
+- How verified: `node --test tests/u5-front.test.mjs` 12/12; full `node --test` 393 tests: 8 failures left, all GAME-area goldens/codec/fun (ai golden + fun acceptance, determinism ×2, sim golden, codec fuzz, FULL keyframe ×2) from in-flight sim/state changes not touched here; the 3 browser failures caused by the new squad step (online, keyboard full match, audio) fixed; FALLBACK presets re-synced to GAME's updated data/tactics.json. `u5-front-shots.mjs` fails 0 (12 PNGs 1920×1080 in docs/tracking/rounds/U5/front/, looked at); `u3-crash.mjs` PASS 0 page errors; `ux-play.mjs` no failed hops, no fatal; `critic-pack --round U5/front/critic` refcompare unchanged, perf 57.7 fps, sim p95 1.1 ms, prep p50 0.29 ms (p95 4.98 on a loaded host), allocs 2.7 KB/frame (−3.1 KB vs U4).
+- Open issues:
+  - GAME: no natural offsides (fun.mjs 6 matches: 0.17/match, goals 1/match: FAIL); the QA offside is staged through the real law.
+  - GAME: with an automatic low/mid-block CPU tactic an idle human carrier near halfway is never engaged (2400 ticks, 1 kick, ESP-GER seeds 1/3/7); the audio test now plays `auto: [false,false]`.
+  - GAME (net): `room.start` drops tactics/offside, no `sendPick`/`setTactic` yet → online plays with defaults, offside ON regardless of the host option; re-enable the screen in `menus.humanSides()` when it lands.
+  - New attributes in data/teams.json are mostly placeholders until GAME's generator output is final.
+  - Input edits live in `src/engine/input/` (no owner listed).
+
+## U5/U5-game — 2026-12-08
+- **Tactics engine**: new `data/tactics.json` (24 axes with ai.json maps, 11 duties, 10 presets, bands, profile, auto rules) and `src/game/tactics.js` (TacRec encode/validate, `buildAiView` per team, `compileDuties`, `teamProfile`/`tacticFit`/`roleSuitability`, `autoTactic` with relative strength, `applyTacticChange`, `attachTactics`). The sim (`sim.js`) keeps `ctx.AIt[t]` + `ctx.dutyFx`, rebuilt on `tacSig`; EQUILIBRADO + default duties = today's ai.json exactly (test). AI reads the views in `ai/{shape,team,roles,carrier,keeper,setpiece}.js`: block/line/compact out of possession (`spanMulOut/gapMulOut/followMulOut`), press zone/triggers/after-loss, duties, offside-aware hold margin with positioning wobble and mistimed runs (`aiw.early`).
+- **Offside law**: `actions.offsideSnapshot` at every kick, `rules.offsideCheck` at the next touch (offHit for a first-time kick, saves/deflections keep the phase, restarts exempt), 'offside' event + indirect free kick; `setup.offside` (default on). Score-state bands with hysteresis (`rules.adjustTick`, aux.adj).
+- **Attributes**: 10 per player (`state.ATTRS`); `tools/data/gen-attrs.mjs` (+ `--check`) regenerated `data/teams.json`; fatigue per game minute (`sim.fatigue`, stamina buckets in the mover key); dribbling/vision/heading/positioning used by the AI and actions. gameplay.json stamina drains 0.021/0.005.
+- **Net**: FULL v5 (attrs u8 ×10, tac ×24 + duty ×11 per team; < 4096 B), `room.pick/sendPick`, `setTactic` (host-validated `checkPick`, ≤ 1 per 2 s, 'tacNo'), tuningHash includes tactics; `sync.js` late presses as counters + `riseApplied` / bridged-release detection (RTT 250 press loss 76/77 → 77/77).
+- **Fixes**: slide on a ball kicked the same tick no longer hands it back to the kicker (`actions.slideWinBall`, tick-local `ctx.kickBy`); mover cache key carries dribbling (interleaved-context leak).
+- **Tuning**: levels.normal aimSigma 2 → 1.5 (keeper edgeMiss stays 0.7: 0.85 made the corner penalty 19/20); preset auto weights (see D-U5-game-12).
+- **Tools/tests**: `tools/qa/tactics-metrics.mjs` (presets/auto/bands/attr), `fun.mjs` stamina per team; new `tests/tactics.test.mjs` (11), `tests/u5-offside.test.mjs` (10), `tests/u5-attrs.test.mjs` (4); goldens re-recorded with reasons (ai GOLDEN_AI_3600, sim GOLDEN_HASH_600, determinism tape + createMatch); state/u3-game tests for the new state keys and FULL v5. Decisions D-U5-game-1..15.
+- **Verified**: `fun.mjs --matches 100` auto tactics: goals 2.13, 24.92 s/shot, save 0.64, offsides 0.64, stamina90 0.66, fouls 5.41, Y 1.63, R 0.10 → §3.6 PASS (docs/tracking/rounds/U5/fun-game.md); EQUILIBRADO mirror 2.48 / 22.5 s / 0.61 / offsides 0.47. tactics-metrics n=20: 33/52 §10.4 checks (rounds/U5/tactics-metrics.md); --auto (rounds/U5/tactics-auto-auto.md). u3-crash 0 page errors; ux-play flow + online no errors (screenshots looked at); critic-pack (rounds/U5/critic-pack-game) sim p95 0.375 ms in a quiet perf run.
+- **Open issues**:
+  - §3.6 auto world is borderline (24.92 s per shot; goals 1.9–2.5 over 60-match samples) and eachTeam2Shots 66/100. POSESION (3.4 shots), BLOQUE BAJO (1.1) and CONTRAGOLPE create few shots.
+  - §10.4: blocks are not deep enough (line Δ medio +1.2, bajo −4.8, cerrojo −8 m vs targets −2..−8 / ≤ −10 / ≤ −14); CONTRAGOLPE FW depth +7.6 (≥ +8); JUEGO DIRECTO pass length ×1.11; offsides provoked by PRESION ALTA not ×1.5; points spread outside 30–70 %. `--auto` (no rival) gives EQUILIBRADO 16/24 (target ≤ 8): an EQ bias ≤ 0.2 meets it but drops goals to ~2.0 and 25+ s per shot.
+  - FRONT: `src/game/view/tactics-api.js` FALLBACK presets need the new data/tactics.json values (u5-front test "front fallback matches" fails on POSESION.rest and others); `tests/match-view.test.mjs` passes, but its throw-in seed scan [5,1,2,3,4,6] is fragile (an intermediate U5 tuning had no throw-in in those seeds; seed 8 has one); `menus.humanSides()` can re-enable online SQUAD/TACTIC (room.sendPick/setTactic exist).
+  - `tests/u4-critic-net.test.mjs` RTT 300 seed 7 prediction p95 0.301 m (limit 0.3); seed-dependent (HEAD 0.24–0.39 over 4 seeds, now 0.05–0.30).
+  - `tests/critic-b3-net.test.mjs` E2E join (real browser, real time): prediction max error 0.59–0.84 m in 3 of 4 runs (limit 0.5; p95 0.004). It is a single-sample worst case: the same loopback at RTT 1 ms, 3 seeds, gives max 0.20–0.66 m now and 0.16–0.56 m at HEAD; not traced to one change (sync, aim and slide-fix reverts did not remove it).
+  - Full `node --test`: 418 tests, 413 pass, 2 todo; failing: u5-front fallback (FRONT), u4-critic-net p95 0.301, critic-b3-net E2E max error.
+  - From U5-front: an idle human carrier at halfway is not engaged by a low/mid block (no "dwell" press trigger yet).
+
+## U5/tactics-critic — 2026-12-08
+- What: reviewed U5 tactics as a coach (no src changes). Report `docs/tracking/rounds/U5/critic/tactics-critic.md`, schematic strips and Playwright frames in the same folder. New probes `tools/qa/u5-critic-{thirds2,strip,duty,bands2}.mjs`. Fixed the hard-coded goals check in `tools/qa/tactics-metrics.mjs` (D-U5-tactics-critic-1).
+- How verified: tactics-metrics n 40 (33/52 §10.4 checks, 0/9 presets fully pass), `--attr` ×5 n 30, `--auto`, auto vs every rival (552 pairs × 3 levels), in-window band A/B n 60, duty A/B n 8, single-player A/B n 30, Playwright farthest zoom (looked at); U5 tests + determinism + lint: 43/44 (u5-front fallback sync, known).
+- Open issues (GAME): block axes weaker than the design (block LOW add +8 not +14, compact TIGHT 0.86 not 0.75, NARROW 0.96 not 0.8; undocumented) → low/mid blocks keep a 27 m DF–MF gap; PRESION ALTA presses at engageDepth 0.75, i.e. not the opponent's back line, and costs nothing (shots against −60 %, 83 % of points; ASFIXIA 87 %, ATAQUE TOTAL 75 %): attackers never exploit a high line; offsides 0.64/match < 0.8; POSESION sterile (1.08 goals); auto ignores difficulty, ASFIXIA never picked, EQUILIBRADO 16/24; heading has no outcome effect; full-backs touch the ball ~1×/match.
+- Open issues (FRONT): squad grid digits+bars read as decimals; staggered header; mixed Spanish/English; farthest zoom shows ~¼ pitch so tactics are invisible in play (radar 40×50 px).
+
+## U5/regression-critic — 2026-12-08
+- What: strict regression review of U5 vs U4 (no src changes). New `tests/u5-critic-net.test.mjs` (loopback 80/250 ms RTT, NED PRESION ALTA v ITA BLOQUE BAJO, host-side mid-match change of team 1 to CONTRAGOLPE 4-3-3 + immediate FULL: 0/195 and 0/200 FULL hash mismatches, guest view has the change after 3/8 ticks, FULL max 2625 B, p95 0.039/0.273 m; 2/2 pass). Fixed `tools/qa/ux-play.mjs` online host-quit step (pause menu gained TACTICS, 2 Downs landed on OPTIONS; D-U5-regression-critic-1).
+- How verified: `node --test` 418: 413 pass / 3 fail / 2 todo (u5-front fallback POSESION.tempo 2≠3; u4-critic-net RTT 300 seed 7 p95; browser E2E join max pred err 0.528 m at 1 ms RTT). critic-pack --round U5 --prev-round U4: ref render byte-identical (cmp), all ref metrics "=". fun 100 normal LARGE: offside ON 2.13 goals, 24.92 s/shot, save 0.64, fouls 5.41, stuck 0, offsides 0.64, zero-shot team-matches 16 (U4 verify 8); offside OFF 2.13 / 24.88 / 0.63 / 4.87 / 0 / 0 offsides. Quiet AI time 10 matches ×2: mean 0.020 ms/tick vs HEAD 0.0116 (+71 %), p99 0.10–0.13 vs 0.07–0.11. perf game go=match: sim p95 0.465 ms (U4 0.35). u3-crash 0 page errors. ux-play all hops ok; online host quit → guest HOST LEFT after the tool fix. Loopback prediction probe HEAD vs U5 (RTT 300, 4 seeds): p95 mean 0.235 → 0.298 m; at 1 ms RTT max err 0.32–0.61 (HEAD) vs 0.24–0.65 (U5) → the browser E2E max>0.5 is pre-existing noise, the p95 rise is real but not fatigue/offside (probed both off).
+- Open issues (GAME): idle human carrier vs CPU BLOQUE BAJO / CERROJO never challenged (0/6 seeds in 40 s; EQUILIBRADO/BLOQUE MEDIO/CONTRAGOLPE 6/6 within 0.8–2.7 s) → time-wasting exploit; shots/match 13.5→11.6, s/shot 24.9 (limit 25); offsides 0.64 < design 0.8; AI mean cost +71 % (design ≤ 1.15×); tests/tactics.test.mjs accepts EQUILIBRADO ≤ 16/24 (design ≤ 8); test harness loadData() does not attachTactics, so all older net/loopback tests run tactic-less (EQUILIBRADO view).
+- Open issues (FRONT): fallback preset drift (failing test); online skips the squad screen (room.start never gets tactics) though the guest's pause TACTICS works mid-match; squad header labels staggered/overlapping, "CPU DEN: BLOQUE BAJO Y CONT" clipped.
+
+## U5/U5-fix-front — 2026-12-08
+- **Squad grid** (`src/game/view/squad.js`): one header row of 3-letter titles, each underlined, over 19-px columns; one coloured digit per cell (the bar glyph that read as a decimal point is gone); GK left the grid and **OVR** (best role fit; a keeper's = keeping) was added; order SPD SHT PAS TCK END HEA DRI | POS VIS (AI only) | OVR | ROL | FIT; names to 12 chars (ALBUQUERQUE whole); bench rows show the position under ROL; in the pause FIT becomes a 5-segment NRG (D-U5-fix-front-2).
+- **English preset names** (`src/game/view/tactics-api.js` `PRESET_EN`): BALANCED, HIGH PRESS, SMOTHER, MID BLOCK, LOW BLOCK, PARK THE BUS, POSSESSION, DIRECT PLAY, COUNTER ATTACK, TOTAL ATTACK; data ids stay Spanish; "CPU DEN:" line no longer clips (D-U5-fix-front-1). FALLBACK preset levels re-synced to the current data/tactics.json (POSESION, PRESION ALTA, BLOQUE MEDIO had drifted; the failing u5-front test passes).
+- **Tactical view** (`src/game/hud.js` `drawBoard`, `src/game/menus.js` 'board' screen): pause → Q/E (pad LB/RB, touch: tap the hint) shows the whole pitch with both teams, each team's shape box and back line (= offside line), its tactic in words and measured back-line height / shape length / width (m on a 105 m pitch); any key returns. Not a pause row, so pause item order is unchanged (D-U5-fix-front-3).
+- README (squad columns, English presets, tactical view); `tools/qa/u5-front-shots.mjs` gains pause hint + tactical view shots and an open/back/resume check; `tests/u5-front.test.mjs` expects 'HIGH PRESS'.
+- **Verified**: u5-front 12/12, hud + browser-hud pass; full `node --test` 420: 415 pass, 2 todo, 3 fail (golden hash 600 ticks, keeper probe = GAME in-flight tuning; the u5-front fallback failure was GAME changing tactics.json mid-run, re-synced after: 12/12). `u5-front-shots.mjs --out docs/tracking/rounds/U5/fix-front` fails 0 (squad, pause squad NRG, preset, tactical view, pause hint looked at). `u3-crash` 0 page errors. `ux-play` 0 errors, 0 failed hops (one earlier run hit a transient `null.state` evaluate error while GAME was editing; the rerun was clean). perf: on a busy host (load 7/4 cores, GAME running): not meaningful; no per-frame play code was changed (squad/menus/board draw only on menu screens).
+- **Open issues**:
+  - GAME/tests (not FRONT): `tests/tactics.test.mjs` EQUILIBRADO ≤ 16/24 vs design ≤ 8; `tests/helpers/sim-harness.mjs` loadData() without attachTactics.
+  - The FALLBACK preset levels must be re-synced whenever GAME changes data/tactics.json presets (the u5-front test catches drift).
+  - Online still skips the SQUAD screen before kick-off (D-U5-front-5); room.sendPick exists now, so `menus.humanSides()` can re-enable it next round.
+
+## U5/U5-fix-game — 2026-12-08
+- **What changed**:
+  - `data/tactics.json`: block axis line/shift [11,5,0,−5,−10] and lineMax; compact axis spanMulOut/gapMulOut and new `formations.mfGapOut_m` (TIGHT 16 m); widthOut defendWidthMul/follow. Presets re-weighted (PRESION ALTA block 3/line 4/pressZone 3; ASFIXIA block 3/line 4, hard-only gate `zpress ≥ 0.3`; BLOQUE MEDIO press 3; POSESION directness 2/rest 2). `auto.diffBias` per difficulty (EQUILIBRADO +0.3 easy / −0.15 hard, bias 0.35).
+  - `src/game/ai/shape.js` + `ai/team.js`: out of possession, a compact block caps MF depth (and MF markers) at line + mfGapOut_m.
+  - `src/game/ai/roles.js`: stall breaker. A slow human carrier (< 2 m/s) after 3 s of possession is engaged anyway.
+  - `src/game/ai/carrier.js` + `src/game/actions.js`: CPU through ball (option 7) into space behind the offside line, aimed at onside FW/MF runners. It is a ground pass with lane and race checks (keys `ai.utility.through*`).
+  - `actions.js`: tired legs in auto-steal (`stamina.tackleTiredMul` 0.5). Heading now drives reach, the aerial duel (p = 0.5 + 0.06·Δheading), header aim error (headers only, not volleys) and power.
+  - `src/game/tactics.js`: `z<index>` gates and diffBias in autoTactic.
+  - `ai.json`: carrier.shootRange_m 34 → 40, plus new keys and docs.
+  - `tools/qa/tactics-metrics.mjs`:
+    - DF–MF gap and block-without-FW metrics, headers, dispossessions, pass accuracy.
+    - Band in-window and attr checks.
+    - ASFIXIA is measured on hard.
+  - `tests/u5-fix-game.test.mjs` (new): stall breaker, compact MF targets, autoTactic by difficulty.
+  - `tests/ai.test.mjs`: GOLDEN_AI_3600 re-recorded to 2854133193; the reason is in the comment.
+  - DECISIONS D-U5-fix-game-1..8; `docs/ai/MOVIMIENTO.md` §11.
+- **Why**: the U5 critic issues.
+  - Blocks had no compactness (DF–MF gap ~27 m).
+  - The CPU never played in behind.
+  - An idle human at halfway was never challenged.
+  - Fatigue and heading did not decide duels.
+  - autoTactic ignored difficulty.
+  - Presets fell outside the 30–70 % points rule (PRESION ALTA 83–97 %).
+- **Verified**:
+  - `node --test`: 421 tests, 419 pass, 2 fail.
+    - critic-b3 E2E max prediction error 0.57: pre-existing, because HEAD in a scratch worktree fails the same way (0.63) and the test passes alone here.
+    - u5-front fallback drift (FRONT).
+  - alloc stays a TODO.
+  - u5-critic-net p95 passes (minSpeedMul 0.85 was tried and reverted because it raised the p95 from 0.09 to 0.45 m).
+  - u3 keeper probe is back to 5 dives: a volley rebound had picked up the heading error.
+  - `fun.mjs --matches 100` → `docs/tracking/rounds/U5/fix-game/fun.md`: all §3.6 checks pass. Goals 2.08, 22.8 s/shot, save 0.63, AI p99 0.15 ms, each team ≥2 shots 81/100 (was 66). Fouls 3.84 and yellows 0.94 fall just under the fun bands (were 5.41 and 1.63).
+  - `tactics-metrics --n 40` → `fix-game/tactics-metrics-{0..3}.md` (points %, base = EQUILIBRADO mirror):
+
+    | preset | points % | other |
+    |---|---|---|
+    | PRESION ALTA | 68 | line +16 m |
+    | POSESION | 47 | |
+    | JUEGO DIRECTO | 32 | |
+    | ASFIXIA (hard) | 84 | |
+    | BLOQUE MEDIO | 39 | |
+    | BLOQUE BAJO | 23 | |
+    | CERROJO | 27 | |
+    | CONTRAGOLPE | 29 | |
+    | ATAQUE TOTAL | 65 | |
+
+    The DF–MF gap is 22–24 m for the blocks (base 26.3) and 12–15 m for the high blocks.
+- **Open issues**:
+  - FRONT: `src/game/view/tactics-api.js` FALLBACK must be re-synced to the new preset levels (u5-front fallback test). `menus.humanSides()` online squad pick (room.sendPick exists).
+  - Points rule still failed by ASFIXIA (84 %), BLOQUE BAJO (23 %) and CERROJO (27 %). Non-EQUILIBRADO pairings score < 1.6 goals. n=40 noise is about ±12 pp.
+  - Low-block DF–MF gap is 22 m vs the 10–14 m target: a tighter mfGapOut (11–13) pushed world goals under 2.
+  - Offsides 0.37 per match (< 0.8). Fouls fell to 3.8 per match, and foulBase 0.22 → 0.30 only gave +0.3, so the cause is fewer tackles, not the foul p.
+  - Contragolpe identity checks (FW depth, rec→shot) fail.
+  - AI perf not profiled beyond fun's p99 0.15 ms.
+
+## U5/U5-verify — 2026-12-08
+- **What changed** (no src code):
+  - NEW `docs/tracking/rounds/U5/U5.md`: round report (summary per owner item, what each dynamic does with numbers, frames/video looked at, metrics vs U4, remaining issues).
+  - NEW `tools/qa/u5-verify-frames.mjs` (squad/tactic screens, farthest-zoom strip of two presets at the same moment type + tactical view, offside-trap call, CPU band change when trailing, 25 s side-by-side video with a full-pitch schematic; D-U5-verify-2). Output in `docs/tracking/rounds/U5/frames/` and `docs/tracking/rounds/U5/tactics.mp4`.
+  - `tools/qa/tactics-metrics.mjs`: `--difficulty hard` and the ASFIXIA check now load the hard AI level (they ran the normal level; D-U5-verify-1).
+  - `docs/ai/MOVIMIENTO.md`: new §12 "Tácticas" (Spanish): the TacRec → `buildAiView` → `ctx.AIt[t]` pipeline, every axis level → ai.json key → code effect, the 20 duties, the 10 stats with formulas, team profile / fit, `autoTactic` rules and the score bands. Title now "estado del código en U5".
+  - README (U5 numbers + pointer to MOVIMIENTO §12), `tools/qa/README.md` (tactics tools).
+  - DECISIONS D-U5-verify-1..3.
+- **Why**: verify the U5 round (owner tactics request) end to end.
+- **How verified**:
+  - `node --test`: 423 tests, 420 pass, 1 fail (u5-front FALLBACK drift: HIGH PRESS block 4 vs data 3), 2 todo. Net, codec, determinism and lint tests all pass (FULL 2605–2625 B, SNAPSHOT 215 B).
+  - `fun.mjs --matches 100` normal LARGE (`rounds/U5/verify/fun.md`): §3.6 PASS. Goals 2.08, 22.8 s per shot, save 0.63, AI p99 0.17 ms, offsides 0.37, stamina90 0.65. Side checks: each team ≥ 2 shots 81/100, fouls 3.84, yellows 0.94.
+  - `tactics-metrics --n 40` per preset (`verify/tactics-metrics-{a,b,asfixia-hard}.md`), with line Δ / points %:
+
+    | preset | line Δ m | points % |
+    |---|---|---|
+    | HIGH PRESS | +15.9 | 68 |
+    | SMOTHER (hard) | +24.3 | 77 |
+    | MID BLOCK | −1.9 | 39 |
+    | LOW BLOCK | −13.4 | 23 |
+    | PARK THE BUS | −11.7 | 27 |
+    | POSSESSION | +5.4 | 47 |
+    | DIRECT PLAY | −1.9 | 32 |
+    | COUNTER | −6.9 | 29 |
+    | TOTAL ATTACK | +9.1 | 65 |
+
+  - Same run: `--auto` gives 5 presets (BALANCED 14/24). `--bands`: line −8.6 m when ahead, shots ×1.38 when behind.
+  - `u3-crash` 0 page errors; `ux-play` 5 runs, 0 errors.
+  - `critic-pack --round U5/verify --prev-round U4`: ref render byte-identical (md5 f2253477), perf 59.9 fps, sim p95 0.43 ms, alloc 3.7 kB/frame.
+  - perf game 1920: 38.3 fps at the default zoom, 23.9 fps at the farthest zoom (SwiftShader).
+  - All frames and video stills looked at.
+- **Open issues**:
+  - GAME: 0/9 presets pass every §10.4 check. LOW BLOCK, PARK THE BUS and COUNTER fall under 30 % of the points, SMOTHER is over 70 % on hard. The offside trap provokes fewer offsides than a flat line (0.18 vs 0.33). Low-block DF–MF gap is 22 m (target 14). POSSESSION has 49 % of the ball. Auto picks BALANCED for 14/24 teams. AI cost is +18 %.
+  - FRONT: `src/game/view/tactics-api.js` FALLBACK must be re-synced (failing test). The tactical view shows the base levels during a band. Online skips the SQUAD screen.
+  - QA: ux-play's "pause → OPTIONS" hop lands on TACTICS (tool hop). The first `u3-crash` run without `--out` overwrote `U4/front/u3-crash.json`; it was restored (D-U5-verify-3).

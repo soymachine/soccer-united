@@ -41,6 +41,7 @@ import { rotFromFrame } from '../engine/anim/skeleton.js';
 import { loadClips } from './ref.js';
 import { pitchPreset, setPitchScale, PITCH_SCALE } from '../game/pitch.js';
 import { REF_W, REF_H } from '../engine/render/viewport.js';
+import { loadTacticsApi } from '../game/view/tactics-api.js';
 
 const FIG_SRC = [[20, 170], [180, 170]];   // screen px of the team-select figure source patches (under the panels)
 const HALF_AUTO = 8 * 60;                   // half-time card auto-continues after 8 s
@@ -52,6 +53,13 @@ export async function create(ctx) {
     const r = await fetch('data/formations.json', { cache: 'no-store' });
     if (r.ok) attachFormations(T, await r.json());
   }
+  // U5 (D-U5-front-1): tactics api (GAME's game/tactics.js + data/tactics.json when present;
+  // the front's fallback otherwise) for the SQUAD / TACTIC screen, the pause and the HUD
+  const tacApi = await loadTacticsApi(T, {
+    fetchJson: async (p) => { const r = await fetch(p, { cache: 'no-store' }); return r.ok ? r.json() : null; },
+    importer: () => import('../game/tactics.js'),
+  });
+  if (window.__SU) window.__SU.tactics = tacApi;
   let lib = null;
   try { lib = await (await import('../engine/anim/clip.js')).loadClipLibrary(); } catch (e) { console.warn('clips', e); }
   const idleClips = await loadClips(['idle']);
@@ -120,7 +128,8 @@ export async function create(ctx) {
       const r = mkR();
       let d;
       try {
-        d = await createPlay({ T, teams, renderer: r, lib, layout, cfg: { home: list[a].code, away: list[b].code, humans: [null, null], halfLength_s: 60, seed: nextSeed(), sfx: false, pitchScale: ps }, audio });
+        d = await createPlay({ T, teams, renderer: r, lib, layout, cfg: { home: list[a].code, away: list[b].code, humans: [null, null], halfLength_s: 60, seed: nextSeed(), sfx: false, pitchScale: ps,
+          auto: [true, true], offside: !!options.offside, difficulty: options.difficulty }, audio });
       } catch (e) { r.dispose(); throw e; }
       // a match started (or the demo was stopped) while this one was being built: drop it
       if (flow === 'match' || demoStop !== stopN) { r.dispose(); return; }
@@ -214,6 +223,12 @@ export async function create(ctx) {
       humans: sel.mode === 'local2' ? [{ team: 0 }, { team: 1 }] : [{ team: 0 }, null],
       halfLength_s: options.halfLength, seed: nextSeed(), pitchType,
       pitchScale: pitchPreset(options.pitchSize).pitchScale,   // U2
+      // U5: SQUAD / TACTIC picks (menus) and the offside option; CPU sides adjust by the score
+      ...(sel.tactics ? { tactics: sel.tactics, duties: sel.duties, lineups: sel.lineups } : {}),
+      ...(sel.formations ? { formations: sel.formations } : {}),
+      offside: sel.offside ?? !!options.offside,
+      difficulty: options.difficulty,
+      auto: sel.auto ?? (sel.mode === 'local2' ? [false, false] : [false, true]),   // QA may override
     };
   }
   async function startMatch(cfg, session = null) {
@@ -258,7 +273,10 @@ export async function create(ctx) {
           if (data.online) {
             if (data.online.role === 'host') {
               data.online.start({ home: data.home, away: data.away, halfLength_s: options.halfLength, difficulty: options.difficulty, seed: nextSeed(),
-                pitchScale: pitchPreset(options.pitchSize).pitchScale });   // U2: the host's pitch size applies to both
+                pitchScale: pitchPreset(options.pitchSize).pitchScale,   // U2: the host's pitch size applies to both
+                // U5 (tactics.md §8): the host's offside option and his side's SQUAD / TACTIC pick
+                offside: !!options.offside,
+                ...(data.tactics ? { tactics: data.tactics, duties: data.duties, lineups: data.lineups, formations: data.formations } : {}) });
             }
             return;   // both sides start on the room's 'start' event
           }
@@ -284,6 +302,7 @@ export async function create(ctx) {
           if (match?.online && room?.role === 'host') room.pause?.(false);
           break;
         case 'continue': overlay = null; input.setMode('play'); break;
+        case 'setTactic': setTactic(data); break;
         case 'quit': closeRoom(); toMenus('title'); break;
         case 'rematch': if (lastCfg && !lastCfg.online) startMatch({ ...lastCfg, seed: nextSeed() }); else { closeRoom(); toMenus('play'); } break;
         case 'newTeams': {
@@ -316,7 +335,38 @@ export async function create(ctx) {
     /** U2: online, the match's (the host's) pitch preset id. */
     matchPitch: () => (match?.online ? pitchPreset(match.state?.aux?.pitch ?? PITCH_SCALE).id : null),
     pausedBy: () => null,
+    // U5: SQUAD / TACTIC
+    tactics: () => tacApi,
+    T: () => T,
+    /** Local human teams of the match in play: [{ team, label, side }] (pause → TACTICS). */
+    humanTeams: () => {
+      if (!match) return [];
+      if (match.online) { const sl = match.session?.slot ?? 0; return [{ team: sl, label: 'YOU', side: sl }]; }
+      const hs = match.setup?.humans || [];
+      const out = [];
+      hs.forEach((h, k) => { if (h && !out.some((o) => o.team === h.team)) out.push({ team: h.team, label: k ? 'P2' : 'P1', side: k }); });
+      return out;
+    },
+    matchTeams: () => match?.setup?.teams || [null, null],
   };
+
+  /**
+   * U5 (tactics.md §8, §9.4): a tactic change from the pause menu. Offline it is applied
+   * between two sim steps (GAME's applyTacticChange); online it goes to the host (room api,
+   * GAME's net) and shows once the host's FULL keyframe carries it.
+   */
+  function setTactic(ch) {
+    if (!match || !ch) return;
+    const code = match.setup?.teams?.[ch.team]?.code || '';
+    if (match.online) {
+      const send = room?.sendTactic || room?.setTactic || room?.tactic;
+      if (typeof send === 'function') { send.call(room, ch); match.hud?.notice?.(`${code}: PENDING`); }
+      else match.hud?.notice?.('ONLINE: TACTICS LOCKED');
+      return;
+    }
+    tacApi.applyChange(match.state, ch.team, ch);
+    match.hud?.notice?.(`${code}: NEW TACTIC`);
+  }
   const menus = createMenus({ teams, options, env });
 
   // ---- clipboard (COPY LINK): async clipboard, textarea fallback ----

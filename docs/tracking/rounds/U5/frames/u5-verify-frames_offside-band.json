@@ -1,0 +1,163 @@
+{
+ "parts": {
+  "offside": {
+   "tries": "[object Object]1",
+   "call": {
+    "tick": 2752,
+    "by": 21
+   },
+   "from": 2682,
+   "frames": [
+    {
+     "tick": 2682,
+     "line": {
+      "line": 9.8,
+      "deepest": 8,
+      "highest": 37.8,
+      "length": 29.9,
+      "ball": 24.4,
+      "minute": 9
+     },
+     "caption": null
+    },
+    {
+     "tick": 2706,
+     "line": {
+      "line": 8.5,
+      "deepest": 6.6,
+      "highest": 35.2,
+      "length": 28.6,
+      "ball": 20.6,
+      "minute": 9
+     },
+     "caption": null
+    },
+    {
+     "tick": 2772,
+     "line": {
+      "line": 8.4,
+      "deepest": 5.6,
+      "highest": 32.4,
+      "length": 26.7,
+      "ball": 13.9,
+      "minute": 10
+     },
+     "caption": "OFFSIDE"
+    }
+   ],
+   "files": [
+    "docs/tracking/rounds/U5/frames/u5v_offside_trap_0_1920x1080.png",
+    "docs/tracking/rounds/U5/frames/u5v_offside_trap_1_1920x1080.png",
+    "docs/tracking/rounds/U5/frames/u5v_offside_trap_2_1920x1080.png"
+   ]
+  },
+  "band": {
+   "teams": [
+    "BRA",
+    "ARG"
+   ],
+   "trail": 1,
+   "tac": [
+    {
+     "preset": 1,
+     "auto": 1,
+     "block": 3,
+     "line": 4,
+     "lineMode": 2,
+     "compact": 2,
+     "widthOut": 1,
+     "press": 3,
+     "pressZone": 3,
+     "afterLoss": 2,
+     "marking": 1,
+     "shadow": 1,
+     "cover": 1,
+     "triggers": 7,
+     "buildUp": 0,
+     "directness": 2,
+     "tempo": 3,
+     "widthIn": 1,
+     "rest": 2,
+     "switches": 1,
+     "crossing": 1,
+     "counter": 1,
+     "fwHold": 0,
+     "corners": 1
+    },
+    {
+     "preset": 0,
+     "auto": 1,
+     "block": 1,
+     "line": 2,
+     "lineMode": 0,
+     "compact": 2,
+     "widthOut": 1,
+     "press": 2,
+     "pressZone": 3,
+     "afterLoss": 0,
+     "marking": 0,
+     "shadow": 0,
+     "cover": 0,
+     "triggers": 0,
+     "buildUp": 1,
+     "directness": 2,
+     "tempo": 2,
+     "widthIn": 1,
+     "rest": 0,
+     "switches": 1,
+     "crossing": 1,
+     "counter": 0,
+     "fwHold": 0,
+     "corners": 1
+    }
+   ],
+   "at": {
+    "score": [
+     1,
+     0
+    ],
+    "minute": 58.50499999999962,
+    "tick": 12118
+   },
+   "event": {
+    "seen": {
+     "tick": 12421,
+     "band": 3,
+     "why": "band"
+    },
+    "notice": "ARG: CHASE",
+    "adj": [
+     0,
+     3
+    ],
+    "score": [
+     1,
+     0
+    ]
+   },
+   "shapeBefore": {
+    "line": 50.9,
+    "deepest": 49.7,
+    "highest": 91.2,
+    "length": 41.5,
+    "ball": 99.1,
+    "minute": 58
+   },
+   "shapeAfter": {
+    "line": 50.4,
+    "deepest": 49.2,
+    "highest": 82.6,
+    "length": 33.4,
+    "ball": 81.5,
+    "minute": 66
+   },
+   "files": [
+    "docs/tracking/rounds/U5/frames/u5v_band_before_board_1920x1080.png",
+    "docs/tracking/rounds/U5/frames/u5v_band_notice_1920x1080.png",
+    "docs/tracking/rounds/U5/frames/u5v_band_after_board_1920x1080.png"
+   ]
+  }
+ },
+ "errors": [],
+ "fails": 0
+}

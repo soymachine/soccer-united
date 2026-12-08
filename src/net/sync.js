@@ -117,11 +117,18 @@ export function createHost(o) {
   const realAt = new Uint8Array(RING);        // tick was simulated with a received input
   const simTick = new Int32Array(RING).fill(-1);
   const missRing = new Uint8Array(RING);
+  // U5: host rises applied at each tick (bit 0 fire, bit 1 fire2) — a late press is pending unless
+  // the host already applied a rise for it while the guest still held the button (riseApplied)
+  const riseRing = new Uint8Array(RING);
+  const fireRing = new Uint8Array(RING);       // buttons the host applied at the tick (bit 0 fire, bit 1 fire2)
+  const countRing = new Uint8Array(RING);      // a press starting at the tick was already counted as pending
+  const scanInp = createInput();
   const pkt = createInputPacket();
   const guestInp = createInput(), tmpInp = createInput(), prevInp = createInput();
   const inputs = [null, null];
   let haveGuest = false, guestSince = 0, newestRecv = -1, echoMs = 0, ackInput = 0;
-  let lastFire = false, lastFire2 = false, pendFire = false, pendFire2 = false, lastRiseTick = -1, lastRise2Tick = -1;
+  // U5: pending late presses are counted (two quick taps can both arrive late)
+  let lastFire = false, lastFire2 = false, pendFire = 0, pendFire2 = 0, lastRiseTick = -1, lastRise2Tick = -1;
   let lastRecvMs = -1, now = 0, eventId = 0, lastPhase = state.phase, lastKeyTick = -1e9, leadUpAt = -1e9;
   let snapEvery = 1;
   // outage handling: consecutive misses, synthetic fire release
@@ -176,17 +183,54 @@ export function createHost(o) {
       else if (inTick[ps] === t - 1) { decodeInput(inBytes, ps * 2, prevInp); pf = prevInp.fire; pf2 = prevInp.fire2; }
       // after a synthetic release, fire held with no known frame before it is the old hold, not a press
       else if (synthRelease) pf = true;
-      if (tmpInp.fire && !pf && lastRiseTick < t) pendFire = true;
-      if (tmpInp.fire2 && !pf2 && lastRise2Tick < t) pendFire2 = true;
+      if (tmpInp.fire && !pf && !(countRing[s] & 1) && (lastRiseTick < t || !riseApplied(t, 1)) && pendFire < 4) { pendFire++; countRing[s] |= 1; }
+      if (tmpInp.fire2 && !pf2 && !(countRing[s] & 2) && (lastRise2Tick < t || !riseApplied(t, 2)) && pendFire2 < 4) { pendFire2++; countRing[s] |= 2; }
+      // a late RELEASE that the host bridged with a repeated press: the guest's next press (t+1,
+      // already simulated without a rise) was merged into the old hold → pending
+      const ns = (t + 1) & RMASK;
+      if (t + 1 < state.tick && inTick[ns] === t + 1) {
+        decodeInput(inBytes, ns * 2, scanInp);
+        if (!tmpInp.fire && (fireRing[s] & 1) && scanInp.fire && !(countRing[ns] & 1) && !riseApplied(t + 1, 1) && pendFire < 4) { pendFire++; countRing[ns] |= 1; }
+        if (!tmpInp.fire2 && (fireRing[s] & 2) && scanInp.fire2 && !(countRing[ns] & 2) && !riseApplied(t + 1, 2) && pendFire2 < 4) { pendFire2++; countRing[ns] |= 2; }
+      }
     }
+  }
+
+  /**
+   * Was the guest press that started at tick t (known late) already applied by the host? Scans the
+   * simulated ticks t … now−1: a host rise there before the guest's next known release is this press
+   * (repeat-held / in-time frame of the same hold); a known release first means it was missed.
+   */
+  function riseApplied(t, bit) {
+    for (let u = t; u < state.tick; u++) {
+      const s = u & RMASK;
+      if (simTick[s] !== u) return true;                  // left the ring: assume applied (old)
+      if (riseRing[s] & bit) return true;
+      if (u > t && inTick[s] === u) {
+        decodeInput(inBytes, s * 2, scanInp);
+        if (!(bit === 1 ? scanInp.fire : scanInp.fire2)) return false;
+      }
+    }
+    return false;
   }
 
   /** The guest's InputFrame for host tick T (repeat-held on a miss; late presses forced). */
   function guestInputFor(t) {
     const s = t & RMASK;
     let real = false;
+    countRing[s] = 0;
     if (inTick[s] === t) {
       decodeInput(inBytes, s * 2, guestInp); real = true; missRun = 0;
+      // the guest released at t−1 (known, arrived late) but the host repeated the hold there: this
+      // in-time press would merge into the old hold → pending (one released tick, then pressed)
+      const ps = (t - 1) & RMASK;
+      if ((guestInp.fire && lastFire) || (guestInp.fire2 && lastFire2)) {
+        if (inTick[ps] === t - 1 && simTick[ps] === t - 1 && !realAt[ps]) {
+          decodeInput(inBytes, ps * 2, scanInp);
+          if (guestInp.fire && lastFire && !scanInp.fire && !synthRelease && pendFire < 4) { pendFire++; countRing[s] |= 1; }
+          if (guestInp.fire2 && lastFire2 && !scanInp.fire2 && pendFire2 < 4) { pendFire2++; countRing[s] |= 2; }
+        }
+      }
       // after a synthetic release: a still-held button is the same old hold
       if (synthRelease) { if (guestInp.fire) guestInp.fire = false; else synthRelease = false; }
     } else if (haveGuest) {
@@ -197,12 +241,14 @@ export function createHost(o) {
     }
     else { guestInp.ang = 0; guestInp.mag = 0; guestInp.fire = false; guestInp.fire2 = false; }
     // a press that arrived too late: one released tick if needed, then pressed
-    if (pendFire && !guestInp.fire) { if (!lastFire) { guestInp.fire = true; stats.forcedPresses++; } }
-    else if (pendFire && guestInp.fire && lastFire) guestInp.fire = false;
-    if (pendFire2 && !guestInp.fire2) { if (!lastFire2) { guestInp.fire2 = true; stats.forcedPresses++; } }
-    else if (pendFire2 && guestInp.fire2 && lastFire2) guestInp.fire2 = false;
-    if (guestInp.fire && !lastFire) { stats.guestRises++; lastRiseTick = t; pendFire = false; }
-    if (guestInp.fire2 && !lastFire2) { stats.guestRises2++; lastRise2Tick = t; pendFire2 = false; }
+    if (pendFire > 0 && !guestInp.fire) { if (!lastFire) { guestInp.fire = true; stats.forcedPresses++; } }
+    else if (pendFire > 0 && guestInp.fire && lastFire) guestInp.fire = false;
+    if (pendFire2 > 0 && !guestInp.fire2) { if (!lastFire2) { guestInp.fire2 = true; stats.forcedPresses++; } }
+    else if (pendFire2 > 0 && guestInp.fire2 && lastFire2) guestInp.fire2 = false;
+    if (guestInp.fire && !lastFire) { stats.guestRises++; lastRiseTick = t; if (pendFire > 0) pendFire--; }
+    if (guestInp.fire2 && !lastFire2) { stats.guestRises2++; lastRise2Tick = t; if (pendFire2 > 0) pendFire2--; }
+    riseRing[s] = (guestInp.fire && !lastFire ? 1 : 0) | (guestInp.fire2 && !lastFire2 ? 2 : 0);
+    fireRing[s] = (guestInp.fire ? 1 : 0) | (guestInp.fire2 ? 2 : 0);
     lastFire = guestInp.fire; lastFire2 = guestInp.fire2;
     realAt[s] = real ? 1 : 0; simTick[s] = t;
     missRing[s] = haveGuest && !real ? 1 : 0;

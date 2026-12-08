@@ -91,6 +91,9 @@ export function createDirector({ T, cam, replay = null, audio = null, online = f
     return clamp01((v - 6) / 26);
   }
 
+  /** U5: true when this tick's events already carry a whistle. */
+  function hasWhistle(events) { for (let i = 0; i < events.length; i++) if (events[i].kind === 'whistle') return true; return false; }
+
   /** Sim events → sounds (live and replayed); state = the state after that tick. */
   function sounds(events, replaying, state) {
     for (let i = 0; i < events.length; i++) {
@@ -118,6 +121,8 @@ export function createDirector({ T, cam, replay = null, audio = null, online = f
         // U3: a card: a second, long blast as it is shown; the crowd reacts to a red
         case 'card': if (!replaying) { sound('whistle', 0, 'card'); if (e.color === 'red' && audio) audio.ooh(); } break;
         case 'goal': if (audio) audio.roar(); break;
+        // U5: an offside call blows the foul whistle (unless the sim sent its own whistle this tick)
+        case 'offside': if (!replaying && !hasWhistle(events)) sound('whistle', 0, 'foul'); break;
         // the sim has no kick-off whistle event: blow it as the kick-off is taken
         case 'phase': if (!replaying && e.phase === 'play' && e.prev === 'kickoff') sound('whistle', 0, 'kickoff'); break;
         default: break;

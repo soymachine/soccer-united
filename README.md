@@ -32,6 +32,7 @@ Tests: `node --test`. QA tools: `tools/qa/README.md`.
 | Pause | Esc / P | Esc / P |
 | Zoom in / out (in play) | `+` / `-` (also numpad), mouse wheel, trackpad pinch | same |
 | Gamepad | stick / d-pad, A = fire, B = B, Start = pause | |
+| Squad / tactic screen | ↑↓ row, ←→ change, Enter/Space = fire, Q / E / Tab = tab, Y = auto line-up, P = play, Esc = back | pad: LB/RB tab, Y auto, Start play |
 
 On touch screens, pinch with two fingers (not on a control) to zoom.
 
@@ -106,6 +107,66 @@ After a foul the referee whistles and play stops for a few seconds:
   1–1.5 s.
 - Typical dead time from the whistle to the kick on the LARGE pitch: about 5 s
   with no card, 8–9 s with a yellow, 11–13 s with a red.
+
+### Squad, tactics and offside (U5)
+After CHOOSE TEAMS each human side gets a **SQUAD / TACTIC** screen (vs CPU:
+you; local 2P: P1, then P2; online: the host's side). Press **Start / P** on
+CHOOSE TEAMS for a quick start with your last saved tactic.
+- **SQUAD** lists all 16 players with their **internal stats** (0–10, one
+  coloured digit per column; yellow ≥ 8, grey ≤ 4): SPD speed, SHT shooting,
+  PAS passing, TCK tackling, END endurance, HEA heading, DRI dribbling, POS
+  positioning, VIS vision, then **OVR** (his best role fit, so a keeper's OVR
+  is his keeping; GK keeping itself is in the panel below). The panel below shows the selected
+  player's stats as bars with what they mean in the game (e.g. `9.5 M/S`,
+  `REACH 2.6 M`); POS and VIS only steer the players the computer moves
+  (`AI ONLY`). ROLE is the job of his slot (e.g. CB, IFB inverted full back,
+  REG playmaker, POA poacher), FIT his suitability for it (%), BEST his two
+  best roles. Fire on two players swaps them (starter ↔ starter or bench);
+  ←/→ changes a starter's role; Y (pad Y, touch AUTO) picks the best eleven
+  for the roles.
+- **TACTIC**: a **preset** (BALANCED, HIGH PRESS, SMOTHER, MID BLOCK, LOW
+  BLOCK, PARK THE BUS, POSSESSION, DIRECT PLAY, COUNTER ATTACK, TOTAL ATTACK;
+  the data ids stay Spanish: equilibrado … ataque-total), the formation and 8 controls: BLOCK (low … high block), LINE (HOLD /
+  DROP / TRAP — the offside trap), PRESS, PRESS AT (where pressing starts),
+  AFTER LOSS (regroup or counter-press 3 / 5 s), BUILD-UP (short / mixed /
+  direct), TEMPO, WIDTH, plus AUTO ADJ (the tactic changes with score and
+  time). Touching a control turns the preset into PERSONAL. The mini pitch
+  shows the shape without the ball (dots), with the ball (rings), the
+  defensive line and the press zone; FIT says how well your eleven suit the
+  tactic and which player limits it; LINE / PRESS / POSS / LOW / CNT / AIR are
+  the team's six profile indexes. Vs CPU the screen shows the tactic the CPU
+  picked for its own squad.
+- **In a match**: PAUSE → TACTICS opens the same screen (formation, preset,
+  controls; no player changes). SQUAD shows each player's energy (NRG).
+  APPLY AND RESUME (or P / Start) applies the change; the HUD shows
+  `BRA: NEW TACTIC`. When a CPU team changes its plan by the score (PROTECT,
+  CLOSE, CHASE, ALL IN, MAN DOWN / MAN UP) a short notice shows under the
+  clock row.
+- **Tactical view**: in the pause menu Q/E (pad LB/RB, touch: tap the hint)
+  shows the whole pitch: both teams' players, each team's shape (dotted box)
+  and back line (dashed, the line the rival is offside against), each
+  team's tactic in words and the measured back-line height, shape length and
+  width (metres on a 105 m pitch). Any key goes back to the pause menu.
+- **Offside** is ON by default (OPTIONS → OFFSIDE; online the host's choice).
+  A pass to a team-mate who is in the rival half, beyond the ball and beyond
+  the second-last defender when the ball is played is whistled: `OFFSIDE` and
+  a free kick to the defenders. Throw-ins, goal kicks and corners are exempt.
+  The radar draws each team's offside line (in its shirt colour) while the
+  ball is in play. The LINE: TRAP setting needs the rule on.
+- **What each setting does, in numbers** (measured vs BALANCED, 40 CPU
+  matches each, LARGE pitch; `docs/tracking/rounds/U5/U5.md`): HIGH PRESS
+  holds the back line about 16 m higher and wins the ball high twice as often
+  (6.5 vs 3.3 per match), and it lets in half the shots; LOW BLOCK sits 13 m
+  deeper, keeps 39 % of the ball and wins 57 % of its recoveries in its own
+  third; DIRECT PLAY makes 14 % fewer passes and 1.4× more long balls.
+  The CPU picks its tactic from its players' stats (pace at the back → high
+  line, passers → possession, fast forwards → counter, tall forwards →
+  direct) and the rival's, and changes it by score and time.
+- **How it works in the code** (Spanish, for tuning): every tactic setting,
+  player role and player stat, and the CPU's choice rules, are described in
+  `docs/ai/MOVIMIENTO.md` §12 "Tácticas"; the research is
+  `docs/research/tacticas-modernas.md` and the design
+  `docs/design/tactics.md`.
 
 ## Pitch size and zoom
 

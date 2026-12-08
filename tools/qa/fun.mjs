@@ -4,6 +4,10 @@
 //   node tools/qa/fun.mjs [--matches 20] [--seed0 1] [--half 150] [--difficulty normal]
 //                         [--pairs ENG-FRA,...|all] [--round B2] [--out FILE.md] [--json FILE]
 //                         [--quiet] [--set ai.carrier.passMax_m=60 ...] [--pitch classic|medium|large|huge|<scale>]
+//                         [--tactics auto|equilibrado] [--offside on|off]
+//
+// U5: by default both CPU sides get their automatic tactic (tactics.autoTactic) and the offside
+// law is on; --tactics equilibrado plays EQUILIBRADO v EQUILIBRADO. Reports offsides and stamina at 90'.
 //
 // --pitch (U2) plays every match on that pitch size (pitch.js PITCH_PRESETS; default: the
 // active profile = large 4/3). The ai.json pitchScaling keys follow it (ai/scale.js).
@@ -51,6 +55,7 @@ const imp = (p) => import(pathToFileURL(path.join(ROOT, p)).href);
 const { makeTuning } = await imp('src/game/tuning.js');
 const { attachFormations, matchSetup } = await imp('src/game/teams.js');
 const { createMatch } = await imp('src/game/state.js');
+const { attachTactics } = await imp('src/game/tactics.js');
 const { createSim } = await imp('src/game/sim.js');
 const PITCH = await imp('src/game/pitch.js');   // namespace: live bindings (U2 pitch presets)
 const { pitchPreset } = PITCH;
@@ -71,6 +76,7 @@ export function loadAll(options = {}) {
   for (const n of ['render', 'gameplay', 'ai', 'camera', 'anim']) raw[n] = readJson(`data/tuning/${n}.json`);
   const T = makeTuning(raw, options);
   attachFormations(T, readJson('data/formations.json'));
+  attachTactics(T, readJson('data/tactics.json'));            // U5
   return { T, teams: readJson('data/teams.json') };
 }
 
@@ -94,7 +100,13 @@ export function pairFor(teams, k) {
  * @param {object} o { seed, home, away, halfLength_s, profile }
  */
 export function runFunMatch(T, teams, o) {
-  const st = createMatch(matchSetup(teams, { seed: o.seed, home: o.home, away: o.away, halfLength_s: o.halfLength_s, humans: [null, null], pitchScale: o.pitchScale }));
+  // U5: CPU sides get their automatic tactic (o.tactics 'auto', default) or the given ones; o.offside (default on)
+  const auto = (o.tactics ?? 'auto') === 'auto';
+  const setup = matchSetup(teams, { seed: o.seed, home: o.home, away: o.away, halfLength_s: o.halfLength_s, humans: [null, null], pitchScale: o.pitchScale,
+    T, auto: auto ? [true, true] : null, tactics: Array.isArray(o.tactics) ? o.tactics : null, duties: o.duties ?? null,
+    formations: o.formations ?? undefined, lineups: o.lineups ?? null, offside: o.offside ?? true, difficulty: o.difficulty });
+  const st = createMatch(setup);
+  if (o.onSetup) o.onSetup(st, setup);
   const sim = createSim(T), dt = sim.dt, inputs = [null, null];
   let aiMs = 0;
   const aiHist = new Uint32Array(64);          // AI ms per tick histogram, 0.01 ms buckets (p99)
@@ -136,6 +148,7 @@ export function runFunMatch(T, teams, o) {
   while (st.phase !== 'end' && guard++ < 400000) {
     const prevPhase = st.phase;
     const evs = sim.step(st, inputs);
+    if (o.onTick) o.onTick(st, evs, sim);
     for (const e of evs) {
       if (e.kind === 'foul') { foulT0 = st.tick; foulCard = 0; }
       if (e.kind === 'card' && foulT0 >= 0) foulCard = e.color === 'red' ? 2 : 1;
@@ -208,6 +221,10 @@ export function runFunMatch(T, teams, o) {
   m.yellows = (st.aux.yel0 ?? 0) + (st.aux.yel1 ?? 0);
   m.reds = (st.aux.red0 ?? 0) + (st.aux.red1 ?? 0);
   m.sendOffs = st.players.filter((p) => p.sentOff).length;
+  m.offsides = (st.aux.offs0 ?? 0) + (st.aux.offs1 ?? 0);                 // U5
+  m.tactics = [st.tac?.[0]?.preset ?? 0, st.tac?.[1]?.preset ?? 0];
+  m.stamina90Team = [0, 1].map((t) => { const l = st.players.filter((p, i) => i % 11 !== 0 && !p.sentOff && p.team === t); return l.reduce((a, p) => a + p.stamina, 0) / Math.max(1, l.length); });
+  m.stamina90 = r2(st.players.filter((p, i) => i % 11 !== 0 && !p.sentOff).reduce((a, p, _, l) => a + p.stamina / l.length, 0));
   return m;
 }
 
@@ -258,6 +275,8 @@ export function summarize(ms) {
     yellowsPerMatch: r2(sum((m) => m.yellows ?? 0) / n),
     redsPerMatch: r2(sum((m) => m.reds ?? 0) / n),
     sendOffsPerMatch: r2(sum((m) => m.sendOffs ?? 0) / n),
+    offsidesPerMatch: r2(sum((m) => m.offsides ?? 0) / n),                // U5
+    stamina90: r2(sum((m) => m.stamina90 ?? 1) / n),
     // U4: foul stoppage (whistle → open play) by card class, and per match
     foulStoppage_s: Object.fromEntries(['none', 'yellow', 'red'].map((name, c) => {
       const v = ms.flatMap((m) => (m.foulStop ?? []).filter((f) => f[0] === c).map((f) => f[1]));
@@ -322,6 +341,8 @@ function parseArgs(argv) {
     else if (k === '--json') { a.json = v; i++; } else if (k === '--quiet') a.quiet = true;
     else if (k === '--set') { (a.set ??= []).push(v); i++; }
     else if (k === '--pitch') { a.pitch = v; i++; }
+    else if (k === '--tactics') { a.tactics = v; i++; }          // U5: auto (default) | equilibrado (no auto tactic)
+    else if (k === '--offside') { a.offside = v !== 'off'; i++; }
     else if (k === '--help' || k === '-h') { a.help = true; }
   }
   return a;
@@ -341,9 +362,10 @@ async function main() {
   const list = [];
   for (let k = 0; k < args.matches; k++) {
     const [home, away] = pairFor(teams, k);
-    const m = runFunMatch(T, teams, { seed: args.seed0 + k, home, away, halfLength_s: args.half, profile: true, pitchScale });
+    const m = runFunMatch(T, teams, { seed: args.seed0 + k, home, away, halfLength_s: args.half, profile: true, pitchScale,
+      tactics: args.tactics === 'equilibrado' ? [null, null] : 'auto', offside: args.offside ?? true, difficulty: args.difficulty });
     list.push(m);
-    if (!args.quiet) console.error(`#${k} seed ${m.seed} ${home}-${away} ${m.score.join('-')} shots ${m.shots.join('+')} saves ${m.saves.join('+')} swings ${m.swings} passes ${m.passesOk}/${m.passes} fouls ${m.fouls} cards ${m.yellows}Y/${m.reds}R stuck ${m.stuck} ai ${m.aiMsPerTick?.toFixed(4)} ms`);
+    if (!args.quiet) console.error(`#${k} seed ${m.seed} ${home}-${away} ${m.score.join('-')} shots ${m.shots.join('+')} saves ${m.saves.join('+')} swings ${m.swings} passes ${m.passesOk}/${m.passes} fouls ${m.fouls} off ${m.offsides} cards ${m.yellows}Y/${m.reds}R stuck ${m.stuck} ai ${m.aiMsPerTick?.toFixed(4)} ms`);
   }
   const s = summarize(list);
   s.pitchScale = PITCH.PITCH_SCALE; s.pitch_m = [+PITCH.WIDTH.toFixed(2), +PITCH.LENGTH.toFixed(2)];

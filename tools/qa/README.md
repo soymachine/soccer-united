@@ -103,3 +103,16 @@ drawn as animated characters (it installs a view hook until B3's view/match.js
 exists) and adds per-pass allocation, draws per pass (characters must be 1) and
 a 3× context-loss leak/restore check. In headless SwiftShader fps/GPU numbers are not
 representative of real hardware.
+
+## Tactics (U5)
+
+- `tactics-metrics.mjs --n 40 --preset all` — each tactic preset v BALANCED with
+  the same seeds (line height, team length, PPDA, recoveries by third, possession,
+  passes, shots, offsides, stamina, points) and the §10.4 checks; `--auto` (the
+  CPU's pick for the 24 teams), `--bands` (score-state changes), `--attr <name>`.
+  `--difficulty hard` now loads the hard AI level (U5-verify).
+- `u5-verify-frames.mjs --part squad,strip,offside,band,video` — real-game
+  captures at the farthest zoom (×2, 1920×1080): squad/tactic screens, a frame
+  strip of two presets at the same moment type + the pause tactical view, an
+  offside-trap call, a CPU side changing plan when trailing, and a 25 s
+  side-by-side video with a full-pitch schematic (`docs/tracking/rounds/U5/`).
