@@ -1,6 +1,6 @@
 # STATUS — Soccer United (owned by orchestrator)
 
-_Last updated: 2026-12-07 — U2 (pitch size presets + fullscreen zoom) done; awaiting owner playtest_
+_Last updated: 2026-12-08 — U3 (owner fixes + referee/cards) done; awaiting owner playtest_
 
 ## Goal
 Browser 90s-style top-down pixel soccer, own WebGL engine (no libraries),
@@ -56,3 +56,9 @@ online multiplayer by room code on a free backend.
 - Fullscreen variable framebuffer (integer pixel scale, no bars); live zoom with +/-, wheel, pinch, OPTIONS → ZOOM; persisted. Ref scene byte-identical.
 - node --test 336: 333 pass / 1 fail (side-slide, pre-existing) / 2 todo. Fun normal+hard pass on all presets; easy ~2.0 goals (borderline).
 - Open: real-GPU fps at 960×540; HUD text small at farthest zoom; easy balance.
+
+## U3 result (2026-12-08)
+- All 8 owner items PASS (docs/tracking/rounds/U3/U3.md): ball spin + ground shadow, fbo crash (attract-demo renderer swap), manual-only switching, slide 3.7→6.6 m, attackers leave box on GK hold, 0 weird keeper dives (244-case probe), referee + fouls 4.4 / yellows 1.1 / reds 0.09 per match.
+- fun LARGE normal 100: 2.09 goals, 22 s/shot, save 0.66. node --test 357: 354 pass / 1 flaky alloc / 2 todo. Ref scene identical.
+- Owner AI doc: docs/ai/MOVIMIENTO.md + Claude Doc "Soccer United — Cómo se mueven los jugadores (IA)".
+- Open: referee shows cards from far (off-camera 4/10); small-pitch goals ~1.8; help text wording; sim-cold-alloc near limit.
