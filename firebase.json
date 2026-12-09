@@ -1,5 +1,6 @@
 {
   "hosting": {
+    "site": "soccer-united-game",
     "public": ".",
     "ignore": [
       "firebase.json",
