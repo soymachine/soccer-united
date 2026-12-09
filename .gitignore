@@ -6,3 +6,6 @@ dist/
 
 # U6: user-local imported (real) teams and the Wikipedia cache — never committed (CLAUDE.md: shipped names are invented)
 data/teams-custom/
+
+# Firebase CLI deploy cache
+.firebase/
