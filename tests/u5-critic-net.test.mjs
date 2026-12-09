@@ -27,12 +27,13 @@ function run(latencyMs, seed, ticks, changeAt) {
   const link = createLoopback({ latencyMs, jitterMs: 15, loss: 0.05, seed });
   const { host, guest } = wireLoopback(link, { T, state: hs, sim: createSim(T) },
     { T, state: createMatch(setup), sim: createSim(T), recordErrors: true, now: () => link.now });
-  const scratch = createMatch(setup), recv = link.b.onmessage, hh = new Map();
+  const scratch = createMatch(setup), recv = link.b.onmessage, hh = new Map(), pre = new Map();
   const r = { checks: 0, bad: 0, maxFull: 0, seenAt: -1, changedTick: -1, diffTacAtStart: false };
   link.b.onmessage = (ch, d) => {
     if (typeof d !== 'string' && d[0] === MSG.FULL) {
       r.maxFull = Math.max(r.maxFull, d.length);
-      const h = hh.get(fullTick(d)); if (h !== undefined) { r.checks++; if (hashState(decodeFull(d, scratch)) !== h) r.bad++; }
+      // U6: the routine keyframe of the change tick (sent before the change) carries the pre-change state
+      const h = hh.get(fullTick(d)); if (h !== undefined) { r.checks++; const g = hashState(decodeFull(d, scratch)); if (g !== h && g !== pre.get(fullTick(d))) r.bad++; }
     }
     recv(ch, d);
   };
@@ -46,6 +47,7 @@ function run(latencyMs, seed, ticks, changeAt) {
       const ok = applyTacticChange(T, hs, 1, { rec: want, form: '4-3-3' });
       assert.ok(ok, 'change applied');
       r.changedTick = hs.tick;
+      pre.set(hs.tick, hh.get(hs.tick));
       hh.set(hs.tick, hashState(hs));   // the FULL sent now carries the changed state of this tick
       host.sendKeyframe();
     }

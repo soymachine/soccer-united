@@ -6,7 +6,7 @@
 //   node tools/qa/tactics-metrics.mjs --bands --n 60      # score-state adjustments ON vs OFF
 //   node tools/qa/tactics-metrics.mjs --attr vision --n 30   # attribute probe: whole team at 9 vs 1
 //   [--jobs 4] (U5c: worker threads, presets mode; identical numbers) [--seed0 1]
-//   [--half 150] [--out docs/tracking/rounds/U5/tactics-metrics] [--no-write] [--quiet]
+//   [--half 150] [--out docs/tracking/rounds/scratch/tactics-metrics (U6-fix: was U5's folder)] [--no-write] [--quiet]
 //
 // CPU vs CPU matches on pairFor() teams (LARGE pitch, the default). The preset under test plays home in
 // even matches and away in odd ones, with the same seeds as the base (vs vs vs, i.e. EQUILIBRADO mirror),
@@ -460,7 +460,7 @@ async function attrMode(D, args) {
 }
 
 function parseArgs(argv) {
-  const a = { n: 40, preset: 'all', vs: 'equilibrado', offside: true, difficulty: 'normal', half: 150, out: 'docs/tracking/rounds/U5/tactics-metrics', write: true, quiet: false, mode: 'presets', attr: null };
+  const a = { n: 40, preset: 'all', vs: 'equilibrado', offside: true, difficulty: 'normal', half: 150, out: 'docs/tracking/rounds/scratch/tactics-metrics', write: true, quiet: false, mode: 'presets', attr: null };
   for (let i = 0; i < argv.length; i++) {
     const k = argv[i], v = argv[i + 1];
     if (k === '--n') { a.n = +v; i++; } else if (k === '--jobs') { a.jobs = +v; i++; } else if (k === '--seed0') { a.seed0 = +v; i++; } else if (k === '--preset') { a.preset = v; i++; } else if (k === '--vs') { a.vs = v; i++; }

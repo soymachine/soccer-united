@@ -1,0 +1,642 @@
+{
+ "part": "strips",
+ "date": "2026-12-09T09:19:38.805Z",
+ "errors": [],
+ "vars": {
+  "base@5": {
+   "instState": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "form": "4-2-3-1",
+   "slots": {
+    "1": {
+     "depthIn": 28.6,
+     "aheadPct": 0,
+     "vsBall": -29.8,
+     "vsCB": 2.2
+    },
+    "4": {
+     "depthIn": 28.9,
+     "aheadPct": 0,
+     "vsBall": -29.5,
+     "vsCB": 2.6
+    },
+    "8": {
+     "depthIn": 62.6,
+     "aheadPct": 38.9,
+     "vsBall": 4.2,
+     "vsCB": 36.2
+    }
+   },
+   "possTicks": 4260,
+   "frames": [
+    "docs/tracking/rounds/U6/player-critic/strip_base_0.png",
+    "docs/tracking/rounds/U6/player-critic/strip_base_1.png",
+    "docs/tracking/rounds/U6/player-critic/strip_base_2.png"
+   ]
+  },
+  "base@6": {
+   "instState": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "form": "4-2-3-1",
+   "slots": {
+    "1": {
+     "depthIn": 52.2,
+     "aheadPct": 0,
+     "vsBall": -35.6,
+     "vsCB": 3.4
+    },
+    "4": {
+     "depthIn": 52.2,
+     "aheadPct": 0,
+     "vsBall": -35.6,
+     "vsCB": 3.4
+    },
+    "8": {
+     "depthIn": 92.1,
+     "aheadPct": 49.9,
+     "vsBall": 4.3,
+     "vsCB": 43.3
+    }
+   },
+   "possTicks": 4637,
+   "frames": []
+  },
+  "base@7": {
+   "instState": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "form": "4-2-3-1",
+   "slots": {
+    "1": {
+     "depthIn": 37,
+     "aheadPct": 0,
+     "vsBall": -32.8,
+     "vsCB": 2.4
+    },
+    "4": {
+     "depthIn": 37.5,
+     "aheadPct": 0.1,
+     "vsBall": -32.3,
+     "vsCB": 2.9
+    },
+    "8": {
+     "depthIn": 72.6,
+     "aheadPct": 27.1,
+     "vsBall": 2.8,
+     "vsCB": 37.9
+    }
+   },
+   "possTicks": 4140,
+   "frames": []
+  },
+  "base@8": {
+   "instState": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "form": "4-2-3-1",
+   "slots": {
+    "1": {
+     "depthIn": 44.5,
+     "aheadPct": 0,
+     "vsBall": -34.2,
+     "vsCB": 3.7
+    },
+    "4": {
+     "depthIn": 45.2,
+     "aheadPct": 0,
+     "vsBall": -33.5,
+     "vsCB": 4.4
+    },
+    "8": {
+     "depthIn": 83,
+     "aheadPct": 38.7,
+     "vsBall": 4.3,
+     "vsCB": 42.1
+    }
+   },
+   "possTicks": 4112,
+   "frames": []
+  },
+  "FB.overlap@5": {
+   "instState": [
+    0,
+    1,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "form": "4-2-3-1",
+   "slots": {
+    "1": {
+     "depthIn": 57.7,
+     "aheadPct": 0,
+     "vsBall": -10.8,
+     "vsCB": 22.3
+    },
+    "4": {
+     "depthIn": 59.1,
+     "aheadPct": 0.4,
+     "vsBall": -9.4,
+     "vsCB": 23.7
+    }
+   },
+   "possTicks": 3416,
+   "frames": [
+    "docs/tracking/rounds/U6/player-critic/strip_FB_overlap_0.png",
+    "docs/tracking/rounds/U6/player-critic/strip_FB_overlap_1.png"
+   ]
+  },
+  "FB.overlap@6": {
+   "instState": [
+    0,
+    1,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "form": "4-2-3-1",
+   "slots": {
+    "1": {
+     "depthIn": 39.8,
+     "aheadPct": 4.3,
+     "vsBall": -8.1,
+     "vsCB": 21.5
+    },
+    "4": {
+     "depthIn": 38.7,
+     "aheadPct": 4.4,
+     "vsBall": -9.3,
+     "vsCB": 20.4
+    }
+   },
+   "possTicks": 2829,
+   "frames": []
+  },
+  "FB.overlap@7": {
+   "instState": [
+    0,
+    1,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "form": "4-2-3-1",
+   "slots": {
+    "1": {
+     "depthIn": 52.4,
+     "aheadPct": 0,
+     "vsBall": -19.7,
+     "vsCB": 19.6
+    },
+    "4": {
+     "depthIn": 51.9,
+     "aheadPct": 0,
+     "vsBall": -20.1,
+     "vsCB": 19.2
+    }
+   },
+   "possTicks": 2605,
+   "frames": []
+  },
+  "FB.overlap@8": {
+   "instState": [
+    0,
+    1,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "form": "4-2-3-1",
+   "slots": {
+    "1": {
+     "depthIn": 65.1,
+     "aheadPct": 0,
+     "vsBall": -10.2,
+     "vsCB": 24.9
+    },
+    "4": {
+     "depthIn": 64.6,
+     "aheadPct": 0,
+     "vsBall": -10.7,
+     "vsCB": 24.4
+    }
+   },
+   "possTicks": 4594,
+   "frames": []
+  },
+  "FB.stayback@5": {
+   "instState": [
+    0,
+    2,
+    0,
+    0,
+    2,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "form": "4-2-3-1",
+   "slots": {
+    "1": {
+     "depthIn": 41.2,
+     "aheadPct": 0,
+     "vsBall": -38.8,
+     "vsCB": 0.1
+    },
+    "4": {
+     "depthIn": 40.9,
+     "aheadPct": 0,
+     "vsBall": -39.1,
+     "vsCB": -0.2
+    }
+   },
+   "possTicks": 2082,
+   "frames": [
+    "docs/tracking/rounds/U6/player-critic/strip_FB_stayback_0.png",
+    "docs/tracking/rounds/U6/player-critic/strip_FB_stayback_1.png",
+    "docs/tracking/rounds/U6/player-critic/strip_FB_stayback_2.png",
+    "docs/tracking/rounds/U6/player-critic/strip_FB_stayback_3.png"
+   ]
+  },
+  "FB.stayback@6": {
+   "instState": [
+    0,
+    2,
+    0,
+    0,
+    2,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "form": "4-2-3-1",
+   "slots": {
+    "1": {
+     "depthIn": 48.7,
+     "aheadPct": 0,
+     "vsBall": -38.7,
+     "vsCB": 0.1
+    },
+    "4": {
+     "depthIn": 48.8,
+     "aheadPct": 0,
+     "vsBall": -38.6,
+     "vsCB": 0.2
+    }
+   },
+   "possTicks": 4669,
+   "frames": []
+  },
+  "FB.stayback@7": {
+   "instState": [
+    0,
+    2,
+    0,
+    0,
+    2,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "form": "4-2-3-1",
+   "slots": {
+    "1": {
+     "depthIn": 56.4,
+     "aheadPct": 0,
+     "vsBall": -44.7,
+     "vsCB": 0.4
+    },
+    "4": {
+     "depthIn": 56.2,
+     "aheadPct": 0,
+     "vsBall": -45,
+     "vsCB": 0.2
+    }
+   },
+   "possTicks": 2826,
+   "frames": []
+  },
+  "FB.stayback@8": {
+   "instState": [
+    0,
+    2,
+    0,
+    0,
+    2,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "form": "4-2-3-1",
+   "slots": {
+    "1": {
+     "depthIn": 49.4,
+     "aheadPct": 0,
+     "vsBall": -39.9,
+     "vsCB": 0.9
+    },
+    "4": {
+     "depthIn": 49.5,
+     "aheadPct": 0,
+     "vsBall": -39.8,
+     "vsCB": 1
+    }
+   },
+   "possTicks": 3923,
+   "frames": []
+  },
+  "AM.behind@5": {
+   "instState": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0
+   ],
+   "form": "4-2-3-1",
+   "slots": {
+    "8": {
+     "depthIn": 83.8,
+     "aheadPct": 37.4,
+     "vsBall": 2.3,
+     "vsCB": 42.9
+    }
+   },
+   "possTicks": 2832,
+   "frames": [
+    "docs/tracking/rounds/U6/player-critic/strip_AM_behind_0.png",
+    "docs/tracking/rounds/U6/player-critic/strip_AM_behind_1.png",
+    "docs/tracking/rounds/U6/player-critic/strip_AM_behind_2.png",
+    "docs/tracking/rounds/U6/player-critic/strip_AM_behind_3.png"
+   ]
+  },
+  "AM.behind@6": {
+   "instState": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0
+   ],
+   "form": "4-2-3-1",
+   "slots": {
+    "8": {
+     "depthIn": 84.7,
+     "aheadPct": 48,
+     "vsBall": 5.3,
+     "vsCB": 42.6
+    }
+   },
+   "possTicks": 3468,
+   "frames": []
+  },
+  "AM.behind@7": {
+   "instState": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0
+   ],
+   "form": "4-2-3-1",
+   "slots": {
+    "8": {
+     "depthIn": 79.1,
+     "aheadPct": 22,
+     "vsBall": -0.5,
+     "vsCB": 39.9
+    }
+   },
+   "possTicks": 3031,
+   "frames": []
+  },
+  "AM.behind@8": {
+   "instState": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0
+   ],
+   "form": "4-2-3-1",
+   "slots": {
+    "8": {
+     "depthIn": 59.9,
+     "aheadPct": 62.1,
+     "vsBall": 11.2,
+     "vsCB": 36.1
+    }
+   },
+   "possTicks": 4475,
+   "frames": []
+  },
+  "AM.between@5": {
+   "instState": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    2,
+    0,
+    0
+   ],
+   "form": "4-2-3-1",
+   "slots": {
+    "8": {
+     "depthIn": 62.4,
+     "aheadPct": 16.9,
+     "vsBall": 1.4,
+     "vsCB": 33
+    }
+   },
+   "possTicks": 2996,
+   "frames": [
+    "docs/tracking/rounds/U6/player-critic/strip_AM_between_0.png"
+   ]
+  },
+  "AM.between@6": {
+   "instState": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    2,
+    0,
+    0
+   ],
+   "form": "4-2-3-1",
+   "slots": {
+    "8": {
+     "depthIn": 86.4,
+     "aheadPct": 14.6,
+     "vsBall": -4.4,
+     "vsCB": 39.5
+    }
+   },
+   "possTicks": 2801,
+   "frames": []
+  },
+  "AM.between@7": {
+   "instState": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    2,
+    0,
+    0
+   ],
+   "form": "4-2-3-1",
+   "slots": {
+    "8": {
+     "depthIn": 63.8,
+     "aheadPct": 21,
+     "vsBall": -0.2,
+     "vsCB": 31
+    }
+   },
+   "possTicks": 3752,
+   "frames": []
+  },
+  "AM.between@8": {
+   "instState": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    2,
+    0,
+    0
+   ],
+   "form": "4-2-3-1",
+   "slots": {
+    "8": {
+     "depthIn": 102.7,
+     "aheadPct": 5.5,
+     "vsBall": -8,
+     "vsCB": 43.2
+    }
+   },
+   "possTicks": 2743,
+   "frames": []
+  }
+ }
+}

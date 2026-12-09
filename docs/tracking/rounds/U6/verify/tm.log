@@ -1,0 +1,45 @@
+presion-alta   FAIL  PPDA ≤ 0.8× · goals/match 1.6–3.6
+asfixia        FAIL  PPDA ≤ 0.65× · offsides provoked ≥ 1.5×
+bloque-medio   FAIL  PPDA ≥ 1.2× · block (no FW) ≤ −4 m · DF–MF bank gap ≤ 21 m & ≤ base − 4 m
+bloque-bajo    PASS  
+cerrojo        FAIL  line ≤ −14 m · block (no FW) ≤ −8 m · shots against from > 18 m ≥ +10 pp
+posesion       FAIL  possession ≥ 54 % · pass length ≤ 0.9× · long % ≤ 0.6× · passes ≥ 1.2×
+juego-directo  FAIL  pass length ≥ 1.15×
+contragolpe    PASS  
+ataque-total   FAIL  shots against ≥ 1.1×
+wrote docs/tracking/rounds/U6/verify/tactics-metrics.md/.json
+# U5 tactics metrics
+
+`node tools/qa/tactics-metrics.mjs --n 80 --preset all --vs equilibrado --offside on --difficulty normal` · halves 150 s · LARGE pitch · 132 s
+
+Numbers are per match for the tested side; in brackets the difference from the same side in the base (equilibrado mirror, same seeds and teams).
+
+| preset | line m | length m | PPDA | high rec | own-third rec % | poss % | passes | pass len m | long % | FW depth m | behind ball | shots | shots vs | offs provoked | fouls | stamina 90' | pts % | goals/match | DF–MF gap m (mid third) | DF–MF bank gap m | block no FW m |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| base (equilibrado) | 41 (+0) | 49.6 (+0) | 5.18 (+0) | 3.1 (+0) | 38.8 (+0) | 50.7 (+0) | 96.1 (+0) | 13 (+0) | 6.3 (+0) | 87.3 (+0) | 6.58 (+0) | 6.8 (+0) | 8.5 (+0) | 0.73 (+0) | 2.38 (+0) | 0.63 (+0) | 51.3 | 3.08 | 26.5 (+0) | 26.2 (+0) | 34.7 (+0) |
+| base hard (equilibrado) | 43.7 (+0) | 49.8 (+0) | 7.23 (+0) | 3 (+0) | 39.8 (+0) | 49.5 (+0) | 98.2 (+0) | 12.4 (+0) | 5.7 (+0) | 90.2 (+0) | 6.64 (+0) | 8.39 (+0) | 8.24 (+0) | 0.95 (+0) | 1.55 (+0) | 0.626 (+0) | 46.7 | 3.36 | 26.2 (+0) | 26 (+0) | 35.1 (+0) |
+| presion-alta | 53.9 (+12.9) | 45.1 (-4.5) | 5.04 (-0.14) | 4.5 (+1.4) | 34.6 (-4.2) | 52.1 (+1.4) | 104 (+7.9) | 13 (+0) | 6.3 (+0) | 95.4 (+8.1) | 5.94 (-0.64) | 6.46 (-0.34) | 5.81 (-2.69) | 1.53 (+0.8) | 1.56 (-0.82) | 0.55 (-0.08) | 58.3 | 1.23 | 14.6 (-11.9) | 13.4 (-12.8) | 24.3 (-10.4) |
+| asfixia (hard) | 57.6 (+13.9) | 46.8 (-3) | 5.54 (-1.69) | 5 (+2) | 31.1 (-8.7) | 47.8 (-1.7) | 89.9 (-8.3) | 13.4 (+1) | 8.7 (+3) | 96.4 (+6.2) | 6.22 (-0.42) | 9.13 (+0.74) | 6.23 (-2.01) | 1.3 (+0.35) | 1.94 (+0.39) | 0.372 (-0.254) | 64.6 | 1.7 | 12.5 (-13.7) | 11.5 (-14.5) | 28.1 (-7) |
+| bloque-medio | 37.6 (-3.4) | 52.6 (+3) | 5.47 (+0.29) | 2.9 (-0.2) | 37.1 (-1.7) | 45.4 (-5.3) | 82.8 (-13.3) | 12.5 (-0.5) | 5.5 (-0.8) | 87.7 (+0.4) | 7.2 (+0.62) | 6.14 (-0.66) | 7 (-1.5) | 0.04 (-0.69) | 3.04 (+0.66) | 0.623 (-0.007) | 40.4 | 2.2 | 25 (-1.5) | 22.3 (-3.9) | 36.5 (+1.8) |
+| bloque-bajo | 29.3 (-11.7) | 75.1 (+25.5) | 14.49 (+9.31) | 1.7 (-1.4) | 60.1 (+21.3) | 39.4 (-11.3) | 72.2 (-23.9) | 15.6 (+2.6) | 13.5 (+7.2) | 102.4 (+15.1) | 7.04 (+0.46) | 5.29 (-1.51) | 7.49 (-1.01) | 0.09 (-0.64) | 0.99 (-1.39) | 0.684 (+0.054) | 38.8 | 2.5 | 23.2 (-3.3) | 20.5 (-5.7) | 33.6 (-1.1) |
+| cerrojo | 29.8 (-11.2) | 80 (+30.4) | 14.77 (+9.59) | 1.7 (-1.4) | 62.9 (+24.1) | 40.5 (-10.2) | 66.7 (-29.4) | 17.6 (+4.6) | 17.8 (+11.5) | 101.5 (+14.2) | 7.31 (+0.73) | 5.04 (-1.76) | 9.01 (+0.51) | 0 (-0.73) | 0.93 (-1.45) | 0.646 (+0.016) | 35.4 | 2.13 | 18.7 (-7.8) | 15.1 (-11.1) | 35.7 (+1) |
+| posesion | 47.1 (+6.1) | 47.7 (-1.9) | 5.28 (+0.1) | 3.8 (+0.7) | 40.7 (+1.9) | 53.7 (+3) | 95.9 (-0.2) | 14.6 (+1.6) | 8 (+1.7) | 90.9 (+3.6) | 5.42 (-1.16) | 5.79 (-1.01) | 11.04 (+2.54) | 2.03 (+1.3) | 1.94 (-0.44) | 0.587 (-0.043) | 32.1 | 2 | 16.2 (-10.3) | 15.2 (-11) | 26 (-8.7) |
+| juego-directo | 43 (+2) | 49.2 (-0.4) | 5.5 (+0.32) | 3.9 (+0.8) | 38.5 (-0.3) | 46.5 (-4.2) | 78.2 (-17.9) | 14.1 (+1.1) | 10.5 (+4.2) | 88.9 (+1.6) | 7.07 (+0.49) | 7.46 (+0.66) | 8.3 (-0.2) | 0.75 (+0.02) | 2.04 (-0.34) | 0.596 (-0.034) | 45.8 | 2.53 | 26.3 (-0.2) | 26 (-0.2) | 35.1 (+0.4) |
+| contragolpe | 34 (-7) | 74.9 (+25.3) | 9.73 (+4.55) | 3.1 (+0) | 45 (+6.2) | 37.4 (-13.3) | 57.2 (-38.9) | 18.1 (+5.1) | 23 (+16.7) | 106.3 (+19) | 7.31 (+0.73) | 7.4 (+0.6) | 8.03 (-0.47) | 0.3 (-0.43) | 1.23 (-1.15) | 0.669 (+0.039) | 50.4 | 2.78 | 32.1 (+5.6) | 30.7 (+4.5) | 39.9 (+5.2) |
+| ataque-total | 50.9 (+9.9) | 46.4 (-3.2) | 4.84 (-0.34) | 4.6 (+1.5) | 37.4 (-1.4) | 49.5 (-1.2) | 80.5 (-15.6) | 15.7 (+2.7) | 15.1 (+8.8) | 94.3 (+7) | 6.47 (-0.11) | 8.23 (+1.43) | 7.38 (-1.12) | 2.16 (+1.43) | 2.2 (-0.18) | 0.427 (-0.203) | 55 | 1.92 | 20.5 (-6) | 20.5 (-5.7) | 28.8 (-5.9) |
+
+## Checks (§10.4)
+
+- **presion-alta** FAIL: ✓ line ≥ +6 m · ✗ PPDA ≤ 0.8× · ✓ high rec ≥ 1.3× · ✓ stamina ≤ −0.05 · ✓ offsides provoked ≥ 1.5× · ✗ goals/match 1.6–3.6 · ✓ points 30–70 %
+- **asfixia** FAIL: ✗ PPDA ≤ 0.65× · ✓ high rec ≥ 1.6× · ✓ fouls ≤ 1.6× & ≤ 3.25/side · ✓ stamina ≤ −0.10 · ✗ offsides provoked ≥ 1.5× · ✓ goals/match 1.6–3.6 · ✓ points 30–70 %
+- **bloque-medio** FAIL: ✗ PPDA ≥ 1.2× · ✓ line −2..−8 m · ✗ block (no FW) ≤ −4 m · ✗ DF–MF bank gap ≤ 21 m & ≤ base − 4 m · ✓ goals/match 1.6–3.6 · ✓ points 30–70 %
+- **bloque-bajo** PASS: ✓ line ≤ −10 m · ✓ PPDA ≥ 1.5× · ✓ own-third rec ≥ +10 pp · ✓ possession ≤ 47 % · ✓ DF–MF bank gap ≤ 21 m & ≤ base − 4 m · ✓ goals/match 1.6–3.6 · ✓ points 30–70 %
+- **cerrojo** FAIL: ✗ line ≤ −14 m · ✗ block (no FW) ≤ −8 m · ✗ shots against from > 18 m ≥ +10 pp · ✓ goals/match 1.6–3.6 · ✓ points 30–70 %
+- **posesion** FAIL: ✗ possession ≥ 54 % · ✗ pass length ≤ 0.9× · ✗ long % ≤ 0.6× · ✗ passes ≥ 1.2× · ✓ goals/match 1.6–3.6 · ✓ points 30–70 %
+- **juego-directo** FAIL: ✗ pass length ≥ 1.15× · ✓ long % ≥ 1.5× · ✓ possession ≤ 48 % · ✓ goals/match 1.6–3.6 · ✓ points 30–70 %
+- **contragolpe** PASS: ✓ FW depth ≥ +8 m · ✓ line ≤ −5 m · ✓ rec→shot ≤ 0.8× · ✓ possession ≤ 48 % · ✓ goals/match 1.6–3.6 · ✓ points 30–70 %
+- **ataque-total** FAIL: ✓ shots ≥ 1.2× · ✗ shots against ≥ 1.1× · ✓ line ≥ +8 m · ✓ goals/match 1.6–3.6 · ✓ points 30–70 %
+
+Presets below 50 % of the points vs equilibrado: 5 (need ≥ 2).
+
+tactics-metrics: FAIL

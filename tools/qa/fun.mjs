@@ -2,7 +2,7 @@
 // fun.mjs — headless AI-vs-AI "fun" acceptance (SYNTHESIS §3.6).
 //
 //   node tools/qa/fun.mjs [--matches 20] [--seed0 1] [--half 150] [--difficulty normal]
-//                         [--pairs ENG-FRA,...|all] [--round B2] [--out FILE.md] [--json FILE]
+//                         [--pairs ENG-FRA,...|all] [--round scratch] (U6-fix: default was B2) [--out FILE.md] [--json FILE]
 //                         [--quiet] [--set ai.carrier.passMax_m=60 ...] [--pitch classic|medium|large|huge|<scale>]
 //                         [--tactics auto|equilibrado] [--offside on|off]
 //
@@ -71,12 +71,22 @@ const SWITCH_M = 25;           // … and one that moves the ball ≥ 25 m acros
 const STUCK_S = 8;
 
 /** Tuning + teams from disk (fresh objects). */
+function deepMerge(a, b) {
+  for (const k of Object.keys(b)) {
+    if (b[k] && typeof b[k] === 'object' && !Array.isArray(b[k]) && a[k] && typeof a[k] === 'object') deepMerge(a[k], b[k]);
+    else a[k] = b[k];
+  }
+  return a;
+}
 export function loadAll(options = {}) {
   const raw = {};
   for (const n of ['render', 'gameplay', 'ai', 'camera', 'anim']) raw[n] = readJson(`data/tuning/${n}.json`);
+  // U6-fix-game: SU_TUNE_PATCH='{"gameplay":{"ball":{"gravity_mps2":11}}}' deep-merges into the tuning
+  // (bisecting / A-B runs without editing the shared data files; worker threads inherit the env)
+  if (process.env.SU_TUNE_PATCH) deepMerge(raw, JSON.parse(process.env.SU_TUNE_PATCH));
   const T = makeTuning(raw, options);
   attachFormations(T, readJson('data/formations.json'));
-  attachTactics(T, readJson('data/tactics.json'));            // U5
+  attachTactics(T, process.env.SU_TACTICS_FILE ? JSON.parse(fs.readFileSync(process.env.SU_TACTICS_FILE, 'utf8')) : readJson('data/tactics.json'));   // U6-fix: A-B a tactics file            // U5
   return { T, teams: readJson('data/teams.json') };
 }
 
@@ -104,7 +114,8 @@ export function runFunMatch(T, teams, o) {
   const auto = (o.tactics ?? 'auto') === 'auto';
   const setup = matchSetup(teams, { seed: o.seed, home: o.home, away: o.away, halfLength_s: o.halfLength_s, humans: [null, null], pitchScale: o.pitchScale,
     T, auto: auto ? [true, true] : null, tactics: Array.isArray(o.tactics) ? o.tactics : null, duties: o.duties ?? null,
-    formations: o.formations ?? undefined, lineups: o.lineups ?? null, offside: o.offside ?? true, difficulty: o.difficulty });
+    formations: o.formations ?? undefined, lineups: o.lineups ?? null, offside: o.offside ?? true, difficulty: o.difficulty,
+    insts: o.insts ?? null, ball: o.ball ?? null });   // U6: per-slot instructions, ball options
   const st = createMatch(setup);
   if (o.onSetup) o.onSetup(st, setup);
   const sim = createSim(T), dt = sim.dt, inputs = [null, null];
@@ -332,7 +343,7 @@ export function toMarkdown(s, ms, args) {
 }
 
 function parseArgs(argv) {
-  const a = { matches: 20, seed0: 1, half: 150, difficulty: 'normal', round: 'B2', quiet: false, out: null, json: null };
+  const a = { matches: 20, seed0: 1, half: 150, difficulty: 'normal', round: 'scratch', quiet: false, out: null, json: null };
   for (let i = 0; i < argv.length; i++) {
     const k = argv[i], v = argv[i + 1];
     if (k === '--matches') { a.matches = +v; i++; } else if (k === '--seed0') { a.seed0 = +v; i++; }
@@ -343,6 +354,8 @@ function parseArgs(argv) {
     else if (k === '--pitch') { a.pitch = v; i++; }
     else if (k === '--tactics') { a.tactics = v; i++; }          // U5: auto (default) | equilibrado (no auto tactic)
     else if (k === '--offside') { a.offside = v !== 'off'; i++; }
+    else if (k === '--jobs') { a.jobs = +v; i++; }                // U6: run the matches in N child processes (same results as serial)
+    else if (k === '--part') { a.part = v.split(',').map(Number); i++; }   // internal: k range [a, b) → raw match list on stdout
     else if (k === '--help' || k === '-h') { a.help = true; }
   }
   return a;
@@ -359,14 +372,30 @@ async function main() {
     o[keys.at(-1)] = v;
   }
   const pitchScale = args.pitch == null ? undefined : (isNaN(+args.pitch) ? pitchPreset(args.pitch).pitchScale : +args.pitch);
-  const list = [];
-  for (let k = 0; k < args.matches; k++) {
+  let list = [];
+  // U6: --jobs N splits the match indices over N child processes (each runs --part a,b); the match
+  // list is identical to a serial run (every match is a pure function of its seed and pair)
+  if (args.jobs > 1 && !args.part) {
+    const { spawn } = await import('node:child_process');
+    const n = args.matches, per = Math.ceil(n / args.jobs), rest = process.argv.slice(2).filter((x, i, a) => x !== '--jobs' && a[i - 1] !== '--jobs');
+    const parts = [];
+    for (let a = 0; a < n; a += per) parts.push([a, Math.min(n, a + per)]);
+    const outs = await Promise.all(parts.map(([a, b]) => new Promise((res, rej) => {
+      const ch = spawn(process.execPath, [fileURLToPath(import.meta.url), ...rest, '--part', `${a},${b}`, '--quiet'], { stdio: ['ignore', 'pipe', 'inherit'] });
+      let buf = ''; ch.stdout.on('data', (d) => { buf += d; });
+      ch.on('close', (code) => (code === 0 ? res(JSON.parse(buf)) : rej(new Error(`part ${a},${b} exit ${code}`))));
+    })));
+    list = outs.flat();
+  }
+  for (let k = args.part ? args.part[0] : list.length ? args.matches : 0; k < (args.part ? args.part[1] : args.matches); k++) {
     const [home, away] = pairFor(teams, k);
     const m = runFunMatch(T, teams, { seed: args.seed0 + k, home, away, halfLength_s: args.half, profile: true, pitchScale,
       tactics: args.tactics === 'equilibrado' ? [null, null] : 'auto', offside: args.offside ?? true, difficulty: args.difficulty });
     list.push(m);
+    if (args.part) continue;
     if (!args.quiet) console.error(`#${k} seed ${m.seed} ${home}-${away} ${m.score.join('-')} shots ${m.shots.join('+')} saves ${m.saves.join('+')} swings ${m.swings} passes ${m.passesOk}/${m.passes} fouls ${m.fouls} off ${m.offsides} cards ${m.yellows}Y/${m.reds}R stuck ${m.stuck} ai ${m.aiMsPerTick?.toFixed(4)} ms`);
   }
+  if (args.part) { process.stdout.write(JSON.stringify(list)); return; }
   const s = summarize(list);
   s.pitchScale = PITCH.PITCH_SCALE; s.pitch_m = [+PITCH.WIDTH.toFixed(2), +PITCH.LENGTH.toFixed(2)];
   const outDir = path.join(ROOT, 'docs/tracking/rounds', args.round);

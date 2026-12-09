@@ -30,6 +30,8 @@
 //
 // Switching (U3, D-U3-game-1, owner: "the controlled player should not change so
 // quickly; space switches to the player nearest the ball, never automatically"):
+//   at a pass  U6 (D-U6-game-1): a human pass with an intended receiver hands control to
+//              him in the kick tick (actions.handOver; aftertouch off for that pass).
 //   automatic  ONLY when a team-mate gains possession (receives a pass, wins the
 //              ball, the keeper catches it, a restart taker): control goes to the
 //              carrier. Also when the controlled keeper has released the ball (the
@@ -243,6 +245,9 @@ export function controlHumans(ctx, state, inputs) {
     //   hold    reaching the tap threshold (tapMax_ticks) → slide tackle at once
     //   tap     released within the threshold → switch to the team-mate nearest the ball
     const d = dist(p.x, p.y, b.x, b.y);
+    // U6 (D-U6-game-1): the receiver of our pass in flight does not switch away or slide on a
+    // tap / hold (a press with the ball in the air within reach still heads / volleys it)
+    const rcv = b.owner < 0 && state.aux.passTo === i && b.lastTeam === p.team;
     if (press) {
       const zc = b.z + ctx.BP.r;
       if (b.owner < 0 && zc >= C.airBallZ_m[0] && zc <= C.airBallZ_m[1] && d <= C.airBallDist_m) {
@@ -252,10 +257,11 @@ export function controlHumans(ctx, state, inputs) {
       } else c.nbT = 0;
     } else if (fire && c.nbT >= 0) {
       c.nbT += dt;
-      if (!isTapN(C.tapNoBall_ticks ?? C.tapMax_ticks, c.nbT, dt)) { holdTackle(ctx, state, s, i, d, mag); c.nbT = -2; }
+      if (!isTapN(C.tapNoBall_ticks ?? C.tapMax_ticks, c.nbT, dt)) { if (!rcv) holdTackle(ctx, state, s, i, d, mag); c.nbT = -2; }
     } else if (release && c.nbT >= 0) {
       c.nbT = -1;
-      if (ctx.AI.switching.auto) manualSwitch(ctx, state, s);
+      if (rcv) { /* waiting for our pass: a tap does not switch away from the receiver */ }
+      else if (ctx.AI.switching.auto) manualSwitch(ctx, state, s);
       else tapSwitch(ctx, state, s, i, d);
     } else if (!fire) c.nbT = -1;
     if (press2) { if (ctx.AI.switching.auto) manualSwitch(ctx, state, s); else switchNearest(ctx, state, s, true); }

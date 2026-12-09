@@ -33,6 +33,9 @@ Tests: `node --test`. QA tools: `tools/qa/README.md`.
 | Zoom in / out (in play) | `+` / `-` (also numpad), mouse wheel, trackpad pinch | same |
 | Gamepad | stick / d-pad, A = fire, B = B, Start = pause | |
 | Squad / tactic screen | ↑↓ row, ←→ change, Enter/Space = fire, Q / E / Tab = tab, Y = auto line-up, P = play, Esc = back | pad: LB/RB tab, Y auto, Start play |
+| Squad board (U6) | mouse / finger: drag a player onto another (swap, or bench → starter = sub); keys / pad: FIRE pick, ↑↓ target, FIRE drop, Esc cancel | |
+| Player orders (U6) | TACTIC → PLAYER ORDERS ▶ (or tap a shirt), arrows move between shirts, FIRE opens his panel, ←→ change an order | |
+| Ball physics (U6) | OPTIONS → BALL PHYSICS: ↑↓ slider, ←→ value (or drag the bar), Y reset | |
 
 On touch screens, pinch with two fingers (not on a control) to zoom.
 
@@ -47,15 +50,24 @@ On touch screens, pinch with two fingers (not on a control) to zoom.
   no auto-target. Power grows with hold time up to 0.6 s, where the kick fires
   by itself. Aimed at the goal from within about 34 m, it is a **shot**.
   Anywhere else it is a **strong pass** along the ground (28 to 35 m/s).
-- **Lob after the kick**: right after a shot or strong pass, push the stick
-  to the **opposite** direction within **0.45 s**. The ball lifts as a lob or
+- **Lob after the kick**: right after a shot or a strong pass **that has no
+  receiver**, push the stick to the **opposite** direction within **0.45 s**. The ball lifts as a lob or
   chip, and the earlier you push, the higher it goes (about 8 m at once, about
   1.8 m near the end of the window). Tap passes do not lob.
-- **Curl after the kick**: right after any pass or shot, push the stick
-  **90° to one side** within **0.45 s**, for example kick north and then press
+- **Curl after the kick**: right after a shot, a clearance or a pass with no
+  receiver, push the stick **90° to one side** within **0.45 s**, for example kick north and then press
   east or west. The ball curls toward that side (about 3.8 m off line). The
   keyboard diagonal also works.
 - **B**: a lob along the stick.
+- **Control follows your pass (U6)**: any pass that has a receiver (tap,
+  strong pass, B lob, chip, throw-in, short restart, keeper throw) makes the
+  **receiver your player on the kick itself**; the stick now runs him onto the
+  ball and the AI never plays it back first time for him. A strong pass picks
+  the team-mate nearest its line within ±22.5°; a lob picks the mate nearest
+  the landing point (within 12 m, else the nearest ahead within 30 m). While
+  the ball travels to him, a tap of fire does not switch away and a hold does
+  not slide. The lob / curl gestures above therefore only work on shots and on
+  passes with no receiver.
 
 ### Without the ball
 Fire does two things, told apart by how long you press it (U4):
@@ -80,6 +92,7 @@ Fire does two things, told apart by how long you press it (U4):
 ### When control switches by itself
 Control never changes on its own while the other team has the ball. It moves
 automatically only in these cases:
+- You pass to a team-mate: he is yours from the kick (U6, above).
 - A team-mate gains the ball: he receives a pass, wins a tackle, or the keeper
   catches it.
 - Your team takes a set piece: you get the taker.
@@ -137,7 +150,7 @@ CHOOSE TEAMS for a quick start with your last saved tactic.
   the team's six profile indexes. Vs CPU the screen shows the tactic the CPU
   picked for its own squad.
 - **In a match**: PAUSE → TACTICS opens the same screen (formation, preset,
-  controls; no player changes). SQUAD shows each player's energy (NRG).
+  controls, swaps and substitutions; see U6 below). SQUAD shows each player's energy (NRG).
   APPLY AND RESUME (or P / Start) applies the change; the HUD shows
   `BRA: NEW TACTIC`. When a CPU team changes its plan by the score (PROTECT,
   CLOSE, CHASE, ALL IN, MAN DOWN / MAN UP) a short notice shows under the
@@ -167,6 +180,79 @@ CHOOSE TEAMS for a quick start with your last saved tactic.
   `docs/ai/MOVIMIENTO.md` §12 "Tácticas"; the research is
   `docs/research/tacticas-modernas.md` and the design
   `docs/design/tactics.md`.
+
+### Squad board, player orders, team editor, ball physics (U6)
+- **SQUAD board**: the list is on the left, a tactics board on the right
+  with each starter's shirt number, short name and role. **Drag** a player
+  (mouse or finger; list row or shirt) onto another: starter ↔ starter swaps
+  their positions, bench → starter brings him on. While dragging, the target
+  ring and the FIT header turn **green** (the change fits better) or **red**
+  (worse). Keyboard / pad: FIRE picks, ▲▼ moves the target (with the same
+  preview), FIRE drops, BACK cancels.
+- **In a match** (PAUSE → TACTICS → SQUAD) the same moves are swaps and
+  **substitutions**: 5 subs per team (`SUBS LEFT n`), a substituted or
+  sent-off player cannot come back, and only a keeper can go in goal. The
+  HUD shows `BRA: 15 BEZERRA ON` / `BRA: 7 <> 9 SWAP` when the change is
+  made (at the next stoppage if the ball is live). Online each side changes
+  only its own team; the host checks every change.
+- **Player orders** (TACTIC → PLAYER ORDERS ▶, or tap a shirt): pick a
+  player on the board, then set his ROLE and his orders: MOVEMENT (e.g. a
+  centre back's STEP OUT, a keeper's SWEEPER / STAY ON LINE), PRESSING and
+  MARKING (keepers have movement only); each option has a one-line meaning
+  in the panel. Players with orders show a small arrow. The team tactic
+  (preset and controls) still applies to everyone.
+- **Passing**: the receiver becomes your player as soon as you pass.
+- **TEAM EDITOR** (PLAY → TEAM EDITOR): paste a Wikipedia link (or type a
+  page title; pick the language and an optional year) and the game reads the
+  page through the Wikipedia API from your browser (`origin=*`, one request,
+  no server). Pages with several squads (World Cup squads) let you pick one.
+  Stats are estimated from position, age, caps, goals and club; edit names,
+  numbers, positions, the starting eleven, the ten stats, the formation and
+  the kit, then SAVE. Saved teams stay in this browser (localStorage) and
+  appear at the end of CHOOSE TEAMS, for friendlies vs CPU and online (the
+  host sends them in the room setup). EXPORT JSON / CSV copies and downloads
+  a team; PASTE A CSV OR TEAM JSON imports one. **Transfermarkt is not
+  read by the game** (its terms forbid scraping): copy a squad table from it
+  by hand and paste it, or type a CSV. Imported real names are your own
+  local data; the shipped teams keep invented names.
+- **Wikipedia import from the command line** (Node 22, no dependencies):
+
+  ```
+  node tools/teams/import-wiki.mjs "https://en.wikipedia.org/wiki/1986_FIFA_World_Cup_squads" --list
+  node tools/teams/import-wiki.mjs "en:1986 FIFA World Cup squads" --squad Argentina --year 1986
+  node tools/teams/import-wiki.mjs "es:Selección de fútbol de España" --squad 0 --csv
+  ```
+
+  It reads the page wikitext through the MediaWiki API (en and es squad
+  templates such as `nat fs g player` / `Football squad player`, and squad
+  tables), estimates the ten stats from position, caps, goals, age and club,
+  guesses a formation and a kit (the shipped kit of the same country when
+  there is one), and writes `data/teams-custom/<CODE>.json` (git-ignored; load
+  it in TEAM EDITOR → PASTE). Behind a proxy set `NODE_USE_ENV_PROXY=1`. Be
+  kind to Wikipedia: pass `--contact <your URL or e-mail>` (or
+  `SU_WIKI_CONTACT`) for the User-Agent; replies are cached in
+  `data/teams-custom/.cache/`, and a 429 / 503 makes it wait and retry. Use
+  `--fixture <file>` to parse a saved API reply offline (tests use
+  `tests/fixtures/wiki/`, whose player names are scrambled into invented
+  ones).
+- **Transfermarkt**: neither the game nor the CLI fetches it. Its terms of
+  use forbid automated scraping (and the host is blocked from the build
+  machine). Open the squad page yourself, copy the table and paste it into
+  TEAM EDITOR → PASTE (`teamFromPaste` understands en/es position words and
+  market values), or write a CSV (`num,name,short,pos,...`; EXPORT CSV shows
+  the columns).
+- **BALL PHYSICS** (OPTIONS → BALL PHYSICS): BALL SPEED, GRAVITY, AIR DRAG,
+  GRASS FRICTION, BOUNCE and SPIN / CURL as multipliers of the tuned ball,
+  with RESET (Y). The side view underneath flies a 20 m pass, a lob and a
+  shot with the real ball model (your values over the grey defaults). Saved
+  in this browser; changed in a pause it applies at once offline; online the
+  host's values apply to both players.
+- **Default ball (U6 retune)**: gravity 11 → 13 m/s² (lobs come down
+  sooner; free lofted kicks keep their path and fly 1.087× faster), air drag
+  0.010 → 0.008, rolling friction 0.36/0.9 → 0.33/0.85, human tap pass
+  +2.5 m/s. A 20 m tap pass takes 0.93 s (was 1.07 s), a B lob hangs 1.38 s
+  (was 1.49 s), a shot averages 33.8 m/s over 20 m (was 32.9). BALL SPEED
+  also speeds up CPU kicks, so values far from 1 change the AI's balance.
 
 ## Pitch size and zoom
 

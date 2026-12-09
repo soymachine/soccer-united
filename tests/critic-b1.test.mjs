@@ -25,6 +25,9 @@ import { run as longRun } from './helpers/critic-longrun.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const RAW = {};
 for (const n of ['render', 'gameplay', 'ai', 'camera', 'anim']) RAW[n] = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/tuning', `${n}.json`), 'utf8'));
+// U6 (D-U6-game-5): these tables check the integrator against the B1 reference ball; U6 retuned the shipped
+// ball (g 13, drag 0.008, roll 0.33/0.85; table: tools/qa/tactics-ball.mjs), so the reference constants are pinned here.
+Object.assign(RAW.gameplay.ball, { gravity_mps2: 11, gravityRef_mps2: 11, airDrag: 0.010, rollLinear_hz: 0.36, rollConst_mps2: 0.9 });
 const T = makeTuning(RAW);
 const P = makeBallParams(T);
 const P1 = { ...P, substeps: 1 };          // one substep per stepBallTick call → per-substep inspection

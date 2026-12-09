@@ -17,6 +17,33 @@
 export const TUNING_FILES = Object.freeze(['render', 'gameplay', 'ai', 'camera', 'anim']);
 export const DEFAULT_OPTIONS = Object.freeze({ difficulty: 'normal', pitchType: 'normal', aftertouch: 'normal' });
 
+/**
+ * U6 (D-U6-game-5): OPTIONS → BALL PHYSICS sliders. Multipliers on the tuned ball (1 = as tuned):
+ * speed (every kick's speed), gravity (lofted kicks keep their path and come down sooner),
+ * drag (air), friction (rolling), bounce (vertical restitution), curl (spin / aftertouch bend).
+ * The match keeps them in state.aux bp* (createMatch setup.ball); online the host's apply.
+ */
+export const BALL_OPTS = Object.freeze([
+  { key: 'speed', label: 'BALL SPEED', min: 0.7, max: 1.5, step: 0.05, def: 1 },
+  { key: 'gravity', label: 'GRAVITY', min: 0.6, max: 1.8, step: 0.1, def: 1 },
+  { key: 'drag', label: 'AIR DRAG', min: 0, max: 2, step: 0.1, def: 1 },
+  { key: 'friction', label: 'GRASS FRICTION', min: 0.4, max: 2, step: 0.1, def: 1 },
+  { key: 'bounce', label: 'BOUNCE', min: 0.4, max: 1.5, step: 0.1, def: 1 },
+  { key: 'curl', label: 'SPIN / CURL', min: 0, max: 2, step: 0.1, def: 1 },
+].map((o) => Object.freeze(o)));
+
+/** Clamp a ball options object to BALL_OPTS ranges (2 decimals); missing / bad keys → 1. */
+export function normalizeBallOpts(o) {
+  const out = {};
+  for (const d of BALL_OPTS) {
+    const v = Number(o?.[d.key]);
+    out[d.key] = Number.isFinite(v) ? Math.round(Math.min(d.max, Math.max(d.min, v)) * 100) / 100 : d.def;
+  }
+  return out;
+}
+/** True when every ball option is at its default (a match without custom ball physics). */
+export function isDefaultBall(o) { return BALL_OPTS.every((d) => (o?.[d.key] ?? d.def) === d.def); }
+
 /** Default JSON reader (browser / any env with fetch). Paths are relative to the page. */
 async function fetchJson(path) {
   const r = await fetch(path, { cache: 'no-store' });

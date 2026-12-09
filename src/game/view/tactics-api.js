@@ -319,6 +319,60 @@ export function wrapApi(T, mod = null) {
       return r;
     },
 
+    // ---- U6 (D-U6-front-4): per-player instructions (owner item 2; contract D-U6-game-0).
+    // GAME owns the data (data/tactics.json `instructions`) and the sim effects. One byte per
+    // slot: move | press << 3 | mark << 5 (0 = all defaults); the move options depend on the
+    // slot's group (GK CB FB CM AM W ST), press / mark are the same for every outfielder.
+    /** Orders of a slot as rows: [{ key: 'move'|'press'|'mark', label, opts: [{ i, id, label, desc }] }]. */
+    instGroups(form, k) {
+      let grp = null, op = null;
+      if (has('instGroupOf') && has('instOptions')) {
+        try { grp = mod.instGroupOf(T, form, k); op = mod.instOptions(T, grp); } catch { op = null; }
+      }
+      if (!op) op = localInstOptions(D(), slotsOf(T, form)[k]);
+      if (!op) return [];
+      const norm = (l) => (l || []).map((x, i) => ({ i: x.i ?? i, id: x.id, label: String(x.label || x.id || '').toUpperCase(), desc: String(x.desc || '').toUpperCase() }));
+      const out = [];
+      if (op.move?.length > 1) out.push({ key: 'move', label: String(op.label || 'MOVEMENT').toUpperCase(), opts: norm(op.move) });
+      if (op.press?.length > 1 && op.group !== 'GK') out.push({ key: 'press', label: 'PRESSING', opts: norm(op.press) });
+      if (op.mark?.length > 1 && op.group !== 'GK') out.push({ key: 'mark', label: 'MARKING', opts: norm(op.mark) });
+      return out;
+    },
+    decodeInst(b) { if (has('decodeInst')) return mod.decodeInst(b | 0); b |= 0; return { move: b & 7, press: (b >> 3) & 3, mark: (b >> 5) & 3 }; },
+    encodeInst(o) { if (has('encodeInst')) return mod.encodeInst(o); return ((o.move & 7) | ((o.press & 3) << 3) | ((o.mark & 3) << 5)) >>> 0; },
+    /** Neutral orders (all defaults) for 11 slots. */
+    instDefault() { return has('defaultInsts') ? mod.defaultInsts().slice() : new Array(11).fill(0); },
+    /** Value of an order row in a slot byte (0 = DEFAULT). */
+    instGet(byte, key) { return api.decodeInst(byte | 0)[key] | 0; },
+    instSet(byte, key, v) { const d = api.decodeInst(byte | 0); d[key] = v | 0; return api.encodeInst(d); },
+    validateInst(form, inst) {
+      if (has('validateInst')) { try { return !!mod.validateInst(T, form, inst); } catch { return false; } }
+      return Array.isArray(inst) && inst.length === 11 && inst.every((b) => Number.isInteger(b) && b >= 0 && b < 128);
+    },
+    /** Orders of team t in a live state (pause screen). */
+    instOf(state, t) { const a = state?.inst?.[t]; return a ? Array.from(a, (b) => b | 0) : api.instDefault(); },
+
+    /**
+     * U6 (D-U6-front-1): substitution state of team t: { max, left, lock(num) → 'OFF' | 'RED' | null }.
+     * GAME's subInfo when present; else the gameplay limit and the sent-off flags.
+     */
+    subInfo(state, t) {
+      const max = T?.gameplay?.match?.maxSubs ?? 5;
+      let left = max, off = [];
+      if (has('subsLeft')) { try { left = mod.subsLeft(T, state, t) | 0; } catch { left = max; } }
+      else if (state?.aux) left = Math.max(0, max - ((t ? state.aux.subs1 : state.aux.subs0) | 0));
+      if (has('subbedOff')) { try { off = mod.subbedOff(state, t) || []; } catch { off = []; } }
+      else {
+        // U6-fix: GAME keeps subbedOff in teams.js (not in the tactics module): read the contract
+        // field directly (aux subOff0/subOff1, shirt numbers packed base 100, D-U6-game-0)
+        let v = (t ? state?.aux?.subOff1 : state?.aux?.subOff0) || 0;
+        while (v > 0) { off.push(v % 100); v = Math.floor(v / 100); }
+      }
+      const red = new Set((state?.players || []).filter((p) => p.team === t && p.sentOff).map((p) => p.num));
+      const offS = new Set(off);
+      return { max, left, lock: (n) => (red.has(n) ? 'RED' : offS.has(n) ? 'OFF' : null) };
+    },
+
     /** Offline mid-match change, applied between two sim steps (GAME's applyTacticChange). */
     applyChange(state, team, change) {
       if (has('applyTacticChange')) { mod.applyTacticChange(T, state, team, change); return true; }
@@ -332,6 +386,17 @@ export function wrapApi(T, mod = null) {
   return api;
 }
 
+/** data/tactics.json `instructions` without GAME's module: the slot's group by its tag. */
+function localInstOptions(D, slot) {
+  const I = D.instructions;
+  if (!I?.groups || !slot) return null;
+  let grp = slot.role === 'GK' ? 'GK' : null;
+  if (!grp) for (const [g, v] of Object.entries(I.groups)) if ((v.tags || []).includes(slot.tag)) { grp = g; break; }
+  if (!grp) grp = slot.role === 'DF' ? 'CB' : slot.role === 'MF' ? 'CM' : 'ST';
+  const G = I.groups[grp] || {};
+  const withDef = (l) => [{ i: 0, id: 'default', label: 'DEFAULT', desc: '' }].concat((l || []).map((x, j) => ({ ...x, i: j + 1 })));
+  return { group: grp, label: G.label, move: withDef(G.move), press: withDef(I.press), mark: withDef(I.mark) };
+}
 /** Players (team.players objects) of a lineup of shirt numbers; null → starters. */
 export function playersOf(team, lineup) {
   if (!lineup) return startersOf(team);

@@ -25,7 +25,9 @@ export const TAC_SECTIONS = Object.freeze(['formations', 'roles', 'carrier', 'ut
 /** Per-slot duty effect fields (ctx.dutyFx rows, NF numbers per slot; neutral values in DUTY_NEUTRAL). */
 export const DUTY_FX = Object.freeze(['inX', 'inEdge_m', 'inHalf', 'inD_m', 'outD_m', 'rest', 'runW', 'pressBonus_s', 'pressRangeMul',
   'noPress', 'noMark', 'swDrop_m', 'regBonus', 'targetBonus', 'recSprint_m', 'holdMargin_m', 'gkSweepPos_m', 'gkSweepRush_m', 'f9',
-  'pressFwd_s', 'runDepthAdd_m', 'isRest']);
+  'pressFwd_s', 'runDepthAdd_m', 'isRest',
+  'markTight', 'pressMe', 'runFree',
+  'chaseDelay_s']);   // U6-fix (D-U6-fix-game-1): NO PRESS — handicap (s) in the chaser race, so a team-mate goes first   // U6 (D-U6-game-3): per-player instructions — tight marking; may press while a human plays for the team; own run windows
 export const NF = DUTY_FX.length;
 export const FX = Object.freeze(Object.fromEntries(DUTY_FX.map((k, i) => [k, i])));
 const DUTY_NEUTRAL = { runW: 1, pressRangeMul: 1 };
@@ -108,7 +110,8 @@ export function attachTactics(T, json) {
     return row;
   });
   T.tactics = json;
-  T.tacRt = { axes, dutyOrder, dutyIndex, dutyRows, presetIndex: Object.fromEntries(json.presets.map((p, i) => [p.id, i])), normsCache: new WeakMap() };
+  T.tacRt = { axes, dutyOrder, dutyIndex, dutyRows, presetIndex: Object.fromEntries(json.presets.map((p, i) => [p.id, i])), normsCache: new WeakMap(),
+    inst: compileInst(json.instructions) };   // U6 (D-U6-game-3)
   // identity: the default level of every axis leaves T.ai unchanged (D-U5-design-1)
   if (T.ai) {
     const view = applyLevels(T, T.ai, makeTacRec(T, 0));
@@ -312,15 +315,15 @@ function applyLevels(T, ai, rec) {
  * Returns { ai, dutyFx: Float64Array(11·NF), rec: the effective levels }.
  * Rare (kick-off, tactic or band change): allocates.
  */
-export function buildAiView(T, rec, duty, band, pitchScale, formation, mods = 0) {
+export function buildAiView(T, rec, duty, band, pitchScale, formation, mods = 0, inst = null) {
   const eff = applyBand(T, rec, band, mods);
   const raw = applyLevels(T, T.ai, eff);
   const ai = scaledAi(raw, pitchScale);
-  return { ai, dutyFx: compileDuties(T, ai, duty, formation), rec: eff };
+  return { ai, dutyFx: compileDuties(T, ai, duty, formation, inst), rec: eff };
 }
 
 /** Duty effect rows for a team's 11 slots (+ rest-defence flags, F9 run boost). */
-export function compileDuties(T, ai, duty, formation) {
+export function compileDuties(T, ai, duty, formation, inst = null) {
   const R = T.tacRt, slots = formationOf(T, formation).slots;
   const fx = new Float64Array(TEAM_SIZE * NF);
   const ids = new Array(TEAM_SIZE);
@@ -330,6 +333,8 @@ export function compileDuties(T, ai, duty, formation) {
     ids[k] = R ? R.dutyOrder[d] : null;
     if (R) fx.set(R.dutyRows[d], k * NF);
     else for (let f = 0; f < NF; f++) fx[k * NF + f] = DUTY_NEUTRAL[DUTY_FX[f]] ?? 0;
+    // U6 (D-U6-game-3): the slot's per-player instructions refine its duty (set, then add)
+    if (inst && inst[k] && R?.inst) applyInstFx(R.inst, fx, k * NF, slots[k].tag, inst[k]);
   }
   // F9: wingers / inside mids of his team run 6 m deeper
   const f9 = ids.some((id, k) => fx[k * NF + FX.f9] > 0);
@@ -362,6 +367,8 @@ export function tacSig(state, t) {
   const rec = state.tac[t], d = state.duty[t];
   for (let i = 0; i < TAC_KEYS.length; i++) { h ^= rec[TAC_KEYS[i]] & 0xff; h = Math.imul(h, 0x01000193); }
   for (let k = 0; k < TEAM_SIZE; k++) { h ^= d[k] & 0xff; h = Math.imul(h, 0x01000193); }
+  const ins = state.inst?.[t];      // U6
+  if (ins) for (let k = 0; k < TEAM_SIZE; k++) { h ^= ins[k] & 0xff; h = Math.imul(h, 0x01000193); }
   h ^= (t === 0 ? state.aux.adj0 : state.aux.adj1) & 0xff; h = Math.imul(h, 0x01000193);
   h ^= state.form[t].length; h = Math.imul(h, 0x01000193);
   const f = state.form[t];
@@ -683,11 +690,101 @@ export function autoTactic(T, team, opp, o = {}) {
 }
 
 // ---------------------------------------------------------------------------
+// U6 per-player instructions (D-U6-game-0 / D-U6-game-3)
+// ---------------------------------------------------------------------------
+
+/** Instruction groups (data/tactics.json instructions.groups), in UI order. */
+export const INST_GROUPS = Object.freeze(['GK', 'CB', 'FB', 'CM', 'AM', 'W', 'ST']);
+const INST_TAG_FALLBACK = { GK: 'GK', DF: 'CB', MF: 'CM', FW: 'ST' };
+
+/** Byte ↔ { move 0..7, press 0..3, mark 0..3 } (0 = DEFAULT). */
+export function encodeInst(o) { return ((o?.move | 0) & 7) | (((o?.press | 0) & 3) << 3) | (((o?.mark | 0) & 3) << 5); }
+export function decodeInst(v) { v |= 0; return { move: v & 7, press: (v >> 3) & 3, mark: (v >> 5) & 3 }; }
+/** Eleven DEFAULT instruction bytes. */
+export function defaultInsts() { return new Array(TEAM_SIZE).fill(0); }
+
+/** Compile tactics.json `instructions` into numeric effect ops (attachTactics). */
+function compileInst(J) {
+  if (!J) return null;
+  const ops = (fx) => {
+    const set = [], add = [];
+    for (const [k, v] of Object.entries(fx?.set ?? {})) { if (!(k in FX)) throw new Error(`tactics: instruction effect ${k} unknown`); set.push(FX[k], v); }
+    for (const [k, v] of Object.entries(fx?.add ?? {})) { if (!(k in FX)) throw new Error(`tactics: instruction effect ${k} unknown`); add.push(FX[k], v); }
+    return { set, add };
+  };
+  const groups = {}, tagGroup = {};
+  for (const g of INST_GROUPS) {
+    const G = J.groups?.[g];
+    if (!G) throw new Error(`tactics: instruction group ${g} missing`);
+    if (G.move.length > 7) throw new Error(`tactics: group ${g} has more than 7 move options`);
+    groups[g] = G.move.map((o) => ops(o.fx));
+    for (const t of G.tags) tagGroup[t] = g;
+  }
+  if (J.press.length > 3 || J.mark.length > 3) throw new Error('tactics: at most 3 press / mark options');
+  return { groups, tagGroup, press: J.press.map((o) => ops(o.fx)), mark: J.mark.map((o) => ops(o.fx)) };
+}
+
+function groupOfTag(RI, tag, role) { return RI?.tagGroup[tag] ?? INST_TAG_FALLBACK[role] ?? 'CM'; }
+
+function applyOps(fx, o, O) {
+  for (let i = 0; i < O.set.length; i += 2) fx[o + O.set[i]] = O.set[i + 1];
+  for (let i = 0; i < O.add.length; i += 2) fx[o + O.add[i]] += O.add[i + 1];
+}
+function applyInstFx(RI, fx, o, tag, byte) {
+  const g = RI.groups[RI.tagGroup[tag] ?? 'CM'], m = byte & 7, pr = (byte >> 3) & 3, mk = (byte >> 5) & 3;
+  if (m > 0 && g && g[m - 1]) applyOps(fx, o, g[m - 1]);
+  if (pr > 0 && RI.press[pr - 1]) applyOps(fx, o, RI.press[pr - 1]);
+  if (mk > 0 && RI.mark[mk - 1]) applyOps(fx, o, RI.mark[mk - 1]);
+}
+
+/** Instruction group of formation slot k ('GK' | 'CB' | 'FB' | 'CM' | 'AM' | 'W' | 'ST'). */
+export function instGroupOf(T, formation, k) {
+  const s = formationOf(T, formation).slots[k];
+  return groupOfTag(T.tacRt?.inst, s.tag, s.role);
+}
+
+/** Menu options of a group: { group, label, move, press, mark } with index 0 = DEFAULT in each list. */
+export function instOptions(T, group) {
+  const J = T.tactics?.instructions;
+  if (!J) return { group, label: group, move: [], press: [], mark: [] };
+  const G = J.groups[group] ?? J.groups.CM;
+  const list = (arr) => [{ i: 0, id: 'default', label: 'DEFAULT', desc: 'AS HIS ROLE SAYS' }, ...arr.map((o, n) => ({ i: n + 1, id: o.id, label: o.label, desc: o.desc ?? '' }))];
+  return { group, label: G.label ?? group, move: list(G.move), press: list(J.press), mark: list(J.mark) };
+}
+
+/** Text of slot k's instructions ('' when all DEFAULT), e.g. 'OVERLAP · PRESS'. */
+export function instLabel(T, formation, k, byte) {
+  if (!byte || !T.tactics?.instructions) return '';
+  const o = instOptions(T, instGroupOf(T, formation, k)), d = decodeInst(byte), out = [];
+  if (d.move && o.move[d.move]) out.push(o.move[d.move].label);
+  if (d.press && o.press[d.press]) out.push(o.press[d.press].label);
+  if (d.mark && o.mark[d.mark]) out.push(o.mark[d.mark].label);
+  return out.join(' · ');
+}
+/** instLabel for the 11 slots. */
+export function instSummary(T, formation, inst) { return Array.from({ length: TEAM_SIZE }, (_, k) => instLabel(T, formation, k, inst?.[k] | 0)); }
+
+/** Ranges: 11 bytes, each option index within its group's lists (slot 0 = the keeper's group). */
+export function validateInst(T, formation, inst) {
+  if (inst == null) return true;
+  if (!Array.isArray(inst) || inst.length !== TEAM_SIZE) return false;
+  const RI = T.tacRt?.inst;
+  for (let k = 0; k < TEAM_SIZE; k++) {
+    const v = inst[k];
+    if (!Number.isInteger(v) || v < 0 || v > 127) return false;
+    if (!RI || !v) continue;
+    const d = decodeInst(v), g = RI.groups[instGroupOf(T, formation, k)];
+    if (d.move > g.length || d.press > RI.press.length || d.mark > RI.mark.length) return false;
+  }
+  return true;
+}
+
+// ---------------------------------------------------------------------------
 // Mid-match change (scene action; offline directly, online on the host)
 // ---------------------------------------------------------------------------
 
 /**
- * Apply { rec?, duty?, form? } to team t of a live state. A formation change also
+ * Apply { rec?, duty?, form?, inst? } to team t of a live state (U6: inst = 11 instruction bytes). A formation change also
  * re-assigns the slot roles (as rules.initMatch). Returns true when something changed.
  * Emits nothing (the scene / room emit the 'tactic' event through state events if needed).
  */
@@ -701,6 +798,7 @@ export function applyTacticChange(T, state, t, change) {
       if (!q.sentOff) q.role = slots[slotOf(state, j)].role;
     }
     if (!change.duty) for (let k = 0; k < TEAM_SIZE; k++) state.duty[t][k] = 255;
+    if (!change.inst && state.inst) for (let k = 0; k < TEAM_SIZE; k++) state.inst[t][k] = 0;   // U6: groups follow the slots
     changed = true;
   }
   if (change.rec) {
@@ -711,6 +809,12 @@ export function applyTacticChange(T, state, t, change) {
     for (let k = 0; k < TEAM_SIZE; k++) {
       const v = change.duty[k] | 0;
       if (state.duty[t][k] !== v) { state.duty[t][k] = v; changed = true; }
+    }
+  }
+  if (change.inst && state.inst) {     // U6 (D-U6-game-0)
+    for (let k = 0; k < TEAM_SIZE; k++) {
+      const v = change.inst[k] | 0;
+      if (state.inst[t][k] !== v) { state.inst[t][k] = v; changed = true; }
     }
   }
   return changed;

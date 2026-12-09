@@ -1,0 +1,25 @@
+{
+  "shots": [
+    "docs/tracking/rounds/U6/front/u6_options_1920x1080.png",
+    "docs/tracking/rounds/U6/front/u6_ball_physics_1920x1080.png"
+  ],
+  "checks": {
+    "ballOpts": {
+      "menu": {
+        "speed": 1.2,
+        "gravity": 1.3,
+        "drag": 1,
+        "friction": 0.8,
+        "bounce": 1,
+        "curl": 1
+      },
+      "saved": "{\"speed\":1.2,\"gravity\":1.3,\"drag\":1,\"friction\":0.8,\"bounce\":1,\"curl\":1}"
+    },
+    "ballAux": {
+      "bpSpeed": 1.2,
+      "bpGrav": 1.3,
+      "bpRoll": 0.8
+    }
+  },
+  "errors": []
+}

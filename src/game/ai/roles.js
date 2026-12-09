@@ -100,7 +100,7 @@ export function assignRoles(ctx, state, poss) {
       const q = state.players[j];
       if (q.ctrl >= 0 || q.sentOff || q.act === 'down' || q.act === 'getup') continue;
       const row = dutyRow(state, j);
-      let tt = ctx.ttb[j] - fx[row + FX.pressBonus_s];
+      let tt = ctx.ttb[j] - fx[row + FX.pressBonus_s] + fx[row + FX.chaseDelay_s];   // U6-fix: NO PRESS waits
       if (o && cd > LENGTH / 2) tt -= fx[row + FX.pressFwd_s];
       if (q.stamina < A.tiredStamina) tt += A.tiredPress_s;
       // insertion into the sorted top-KMAX (ties: lower index first, as before)
@@ -120,6 +120,15 @@ export function assignRoles(ctx, state, poss) {
       for (let k = 1; k < nk && k <= extra; k++) {
         const j = _ki[k], q = state.players[j], row = dutyRow(state, j);
         if (fx[row + FX.noPress] > 0) continue;
+        if (dist(q.x, q.y, o.x, o.y) < A.pressRange_m * fx[row + FX.pressRangeMul]) role[j] = ROLE.PRESS;
+      }
+    }
+    // U6 (D-U6-game-3): a PRESS instruction (pressMe) closes the carrier down within his press range
+    // even when the team already has its pressers (and when a human plays for the team)
+    if (o && engaged) {
+      for (let k = 0; k < nk; k++) {
+        const j = _ki[k], q = state.players[j], row = dutyRow(state, j);
+        if (role[j] !== 0 || fx[row + FX.pressMe] <= 0) continue;
         if (dist(q.x, q.y, o.x, o.y) < A.pressRange_m * fx[row + FX.pressRangeMul]) role[j] = ROLE.PRESS;
       }
     }
@@ -149,7 +158,8 @@ export function assignRoles(ctx, state, poss) {
         if (role[j] !== 0 || q.ctrl >= 0 || q.sentOff || q.role === 'FW' || j === spare) continue;
         if (fx[dutyRow(state, j) + FX.noMark] > 0) continue;
         formationTarget(ctx, state, j, poss, _t);
-        if (dist(_t[0], _t[1], b.x, b.y) > A.markRange_m) continue;
+        const tight = fx[dutyRow(state, j) + FX.markTight];   // U6: TIGHT marks further from the ball
+        if (dist(_t[0], _t[1], b.x, b.y) > A.markRange_m * (1 + 0.5 * tight)) continue;
         let best = -1, bd = A.markPick_m * (0.8 + 0.04 * q.attr.positioning);
         for (let k = (1 - t) * 11 + 1; k < (1 - t) * 11 + 11; k++) {
           const o2 = state.players[k];

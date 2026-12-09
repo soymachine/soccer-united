@@ -1,0 +1,66 @@
+{
+ "parts": {
+  "videoSwap": {
+   "before": [
+    4,
+    9
+   ],
+   "after": [
+    9,
+    4
+   ]
+  },
+  "videoSub": {
+   "slot": 1,
+   "out": 2,
+   "in": 14
+  },
+  "video": {
+   "passesTried": 3,
+   "kicksWithReceiver": 3,
+   "controlOnReceiver": 3,
+   "kicks": [
+    {
+     "tick": 292,
+     "by": 10,
+     "type": "pass",
+     "to": 9,
+     "humanKick": true,
+     "ctrl": 9
+    },
+    {
+     "tick": 1347,
+     "by": 2,
+     "type": "pass",
+     "to": 3,
+     "humanKick": true,
+     "ctrl": 3
+    },
+    {
+     "tick": 1402,
+     "by": 3,
+     "type": "pass",
+     "to": 2,
+     "humanKick": true,
+     "ctrl": 2
+    }
+   ],
+   "marks": [
+    {
+     "t": 3.155,
+     "label": "SQUAD BOARD: DRAG A STARTER ONTO ANOTHER = SWAP"
+    },
+    {
+     "t": 8.472,
+     "label": "BENCH PLAYER ONTO A STARTER = SUBSTITUTION"
+    },
+    {
+     "t": 13.958,
+     "label": "MATCH: EACH PASS HANDS CONTROL TO THE RECEIVER"
+    }
+   ]
+  },
+  "videoDuration_s": 36.6
+ },
+ "errors": []
+}

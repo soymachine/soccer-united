@@ -97,7 +97,7 @@ export function quantizeStick(ox, oy, R = TOUCH.R, out = { dx: 0, dy: 0, mag: 0,
 const inRect = (x, y, r) => x >= r.x && y >= r.y && x < r.x + r.w && y < r.y + r.h;
 const inCircle = (x, y, c) => (x - c.cx) ** 2 + (y - c.cy) ** 2 <= c.r * c.r;
 
-export function createTouch({ getFrameRect, onTap = null, onPause = null, onZoom = null, leftHanded = () => false } = {}) {
+export function createTouch({ getFrameRect, onTap = null, onPause = null, onZoom = null, onPointer = null, leftHanded = () => false } = {}) {
   const cv = document.createElement('canvas');
   Object.assign(cv.style, { position: 'fixed', left: '0', top: '0', width: '100vw', height: '100vh', pointerEvents: 'none', zIndex: 3, display: 'none' });
   document.body.appendChild(cv);
@@ -120,6 +120,13 @@ export function createTouch({ getFrameRect, onTap = null, onPause = null, onZoom
     st.dirty = true;
   }
 
+  /** U6-front (D-U6-front-3): client px → frame px, or null outside the frame. */
+  function toFrame(cx, cy) {
+    const f = getFrameRect();
+    const FW = f.fw || 320, FH = f.fh || 256;
+    const fx = Math.floor((cx - f.x) * FW / f.w), fy = Math.floor((cy - f.y) * FH / f.h);
+    return fx >= 0 && fy >= 0 && fx < FW && fy < FH ? [fx, fy] : null;
+  }
   function down(e) {
     const touch = e.pointerType === 'touch';
     if (touch) { tc.active = true; tc.lastUse = performance.now(); }
@@ -138,6 +145,8 @@ export function createTouch({ getFrameRect, onTap = null, onPause = null, onZoom
     if (ctl === 'pause' && onPause) onPause();
     ptr.set(e.pointerId, { ctl, x0: x, y0: y, x, y, t: performance.now(), pinch: false });
     if (touch && (ctl === 'tap' || ctl === 'none')) pinchStart();
+    // U6-front: menu drag & drop (SQUAD board): press / move / release in frame px
+    if (ctl === 'tap' && onPointer && (e.button ?? 0) === 0) { const f = toFrame(x, y); if (f) onPointer('pdown', f[0], f[1], e.pointerType); }
     st.dirty = true;
     if (touch) e.preventDefault?.();
   }
@@ -158,6 +167,7 @@ export function createTouch({ getFrameRect, onTap = null, onPause = null, onZoom
     const p = ptr.get(e.pointerId); if (!p) return;
     p.x = e.clientX; p.y = e.clientY;
     if (p.pinch) { pinchMove(); return; }
+    if (p.ctl === 'tap' && onPointer) { const f = toFrame(e.clientX, e.clientY); if (f) onPointer('pmove', f[0], f[1], e.pointerType); }
     if (p.ctl === 'stick') {
       let ox = e.clientX - st.cx, oy = e.clientY - st.cy;
       const l = Math.hypot(ox, oy), R = TOUCH.R;
@@ -176,6 +186,7 @@ export function createTouch({ getFrameRect, onTap = null, onPause = null, onZoom
     if (p.ctl === 'stick') { st.on = false; tc.stick.dx = tc.stick.dy = tc.stick.mag = 0; tc.stick.sector = -1; }
     if (p.ctl === 'fire') tc.fire = false;
     if (p.ctl === 'b') tc.fire2 = false;
+    if (p.ctl === 'tap' && onPointer) { const f = toFrame(e.clientX, e.clientY); onPointer(e.type === 'pointerup' ? 'pup' : 'pcancel', f ? f[0] : -1, f ? f[1] : -1, e.pointerType); }
     if (p.ctl === 'tap' && onTap && e.type === 'pointerup') {
       const f = getFrameRect();
       const FW = f.fw || 320, FH = f.fh || 256;   // U2: frame px of the variable frame

@@ -90,10 +90,12 @@ test('switching: no flip-flop — a full match with a passive human slot switche
   const hist = [];
   while (st.phase !== 'end' && st.tick < 60 * 120) {
     const ownerBefore = st.ball.owner;
-    sim.step(st, inp);
+    const evs = sim.step(st, inp);
     const c = st.ctrlOf[0];
     if (c !== prev) {
       switches++;
+      // U6 (D-U6-game-1, owner): a human kick to a team-mate hands control to the receiver in the kick tick
+      if (evs.some((e) => e.kind === 'kick' && e.by === prev && e.to === c)) { hist.push([st.tick, prev, c]); prev = c; continue; }
       // (U3-fix-game) the carrier may lose the ball again in the same tick (a steal / foul after
       // the switch): the switch went to the ball owner at the start of the tick
       const b = st.ball, toCarrier = b.owner === c || ownerBefore === c, taker = st.restart && st.restart.takerId === c;
@@ -176,7 +178,7 @@ test('keeper probe: no weird dives (wide, slow, reachable, wrong way, passed, ea
     const f = Object.keys(P.classify(D.T, c, w, n));
     if (f.length) weird.push(`${c.id}: ${f.join(',')}`);
   }
-  assert.ok(dived >= 5, `${dived} cases with a dive`);
+  assert.ok(dived >= 4, `${dived} cases with a dive`);   // U6 (D-U6-game-5): was 5; with the g 13 ball shot-18 (19 m/s, low) is reached without a dive
   assert.deepEqual(weird, []);
 });
 
@@ -302,7 +304,7 @@ test('codec: snapshot stays 215 B and carries the referee exactly; FULL v3 carri
     assert.equal(out.players[i].sentOff, q.players[i].sentOff); assert.equal(out.players[i].ctrl, q.players[i].ctrl);
   }
   const full = encodeFull(st), back = decodeFull(full, createMatch(SET()));
-  assert.equal(full[1], 5, 'FULL v5 (U5: + tactics, duties, 10 attributes)');
+  assert.equal(full[1], 6, 'FULL v6 (U6: + per-player instructions, ball options, substitutions; v5 U5: + tactics, duties, 10 attributes)');
   assert.equal(hashState(back), hashState(st));
   assert.deepEqual(back.referee, st.referee);
   assert.equal(back.aux.red0, 1);

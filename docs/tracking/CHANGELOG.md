@@ -3045,3 +3045,212 @@
     - "5 of 9 fail": it is 7 of 9;
     - "about 5 curled shots per match": it is 2.9;
     - "1 failing test": it passed in this run.
+
+## U6/U6-front — 2026-12-09
+- **What changed (files)**:
+  - **SQUAD screen** (`src/game/view/squad.js`, rewritten; new `src/game/view/board.js`):
+    - list on the left, tactics board on the right (shirt number, short name, role);
+    - drag & drop with mouse / touch, and keyboard / pad pick-move-drop;
+    - starter↔starter swaps and bench→starter subs;
+    - green / red fit preview while moving;
+    - in the pause the same moves are swaps and subs (5 subs, RED / OFF locks, keeper slot takes a keeper only), with `changes` sent with `setTactic`.
+  - **TACTIC tab**: `PLAYER ORDERS ▶` puts the focus on the board; a panel shows ROLE + MOVEMENT / PRESSING / MARKING (GAME's `instGroupOf` / `instOptions`), and arrows on shirts with orders. Orders are saved with the tactic and passed in `insts`.
+  - **TEAM EDITOR** (`src/game/view/team-editor.js`, PLAY → TEAM EDITOR):
+    - Wikipedia link / title + language + year → API fetch (`origin=*`) → pick a squad → edit team / kit / players / stats → SAVE (localStorage), EXPORT JSON / CSV;
+    - PASTE JSON / CSV / a table copied by hand;
+    - Transfermarkt is never scraped (on screen + README).
+    - `src/scenes/game.js` merges custom teams (CHOOSE TEAMS, matches vs CPU) and sends them in the online room start.
+  - **BALL PHYSICS** (`src/game/view/ball-physics.js`, OPTIONS → BALL PHYSICS):
+    - 6 sliders + RESET, saved in `su.ballOpts`;
+    - a real-physics preview (pass / lob / shot numbers vs defaults, side view);
+    - offline pause applies at once (aux `bp*`); online the host's values apply and a guest's screen is locked.
+  - **Engine**:
+    - `src/engine/render/font3x5.js` (3×5 font + accent folding);
+    - `src/engine/input/touch.js` + `index.js`: menu pointer events `pdown/pmove/pup/pcancel`, and `textEntry(on,{full})` for names / URLs.
+  - **Menus / HUD**:
+    - `src/game/menus.js`: BALL PHYSICS option, TEAM EDITOR item, pause squad with subs / inst / kit, help line "PASS: YOU TAKE THE RECEIVER AT ONCE";
+    - `src/game/hud.js`: sub / swap notices;
+    - `src/game/view/tactics-api.js`: instGroups / instGet / instSet / subInfo / instOf;
+    - `src/scenes/play.js` passes `insts` and `ball`.
+  - **Tests / tools**:
+    - new `tests/u6-front.test.mjs` (10 tests); `tests/u5-front.test.mjs` updated for U6 pause swaps;
+    - `tools/qa/u6-front-shots.mjs`;
+    - invented fixture `tools/qa/fixtures/wiki/en_2026_testland_cup_squads.wikitext`.
+  - README (U6 section); DECISIONS D-U6-front-1..6.
+- **Why**: owner round-6 items 1 (squad board + drag & drop + subs), 2 (per-player orders UI), 3 (help text only), 4 (team editor) and 5 (ball physics screen).
+- **How verified**:
+  - `node --test tests/u6-front.test.mjs` 10/10; `tests/u5-front.test.mjs` 14/14; lint 2/2; browser-hud + replay-audio 4/4.
+  - Full `node --test`: 440 tests, 418 pass, 19 fail, 3 todo.
+    - All 19 failures are in GAME-only test files (physics tables, golden hashes, formations, keeper, codec); none imports a FRONT module. GAME's work is still in progress.
+    - An earlier 404 from the boot-time teamimport import (which broke the browser and online tests) is gone: the import now loads only when custom teams are saved.
+  - `tools/qa/u6-front-shots.mjs` OK, 22 files in `docs/tracking/rounds/U6/front/`:
+    - SQUAD: board, drag swap / sub, after swap / sub, keyboard pick;
+    - TACTIC: team view, orders panel;
+    - pause: squad, drag sub, after sub, sub notice;
+    - OPTIONS and BALL PHYSICS;
+    - editor: list / pick / imported / edit player / saved; custom team in CHOOSE TEAMS; custom match.
+    - I looked at them and fixed what I saw: the fit number overlapped the OVR column in the pause, the editor list header was cramped, and the ball preview arc was flat.
+  - Checks inside the shots run:
+    - pause sub applied in the sim (slot 7: 8 → 15, subs0 = 1);
+    - ball options reach the match aux (bpSpeed 1.2, bpGrav 1.3, bpRoll 0.8);
+    - the editor imports 2 squads from the fixture, saves E26 (23 players), shows it in CHOOSE TEAMS and plays a match (phase play);
+    - 0 page / console errors.
+  - u3-crash: 0 page errors. ux-play: 0 errors. u5-front-shots: 0 fails.
+  - perf: 59.7 fps, sim p95 0.45 ms, alloc 3.4 kB/frame (OVER as in U5, ~3.7 kB; busy host, SwiftShader).
+  - packTeam for a 23-player team: 1840 B, against 8910 B of JSON.
+- **Open issues**:
+  - Online custom teams are not tested end to end here: the room start passes team objects, which `room.js` packs, and the guest's merge is GAME's (D-U6-game-6). There is no 2-browser run with a custom team yet.
+  - The online guest's CHOOSE TEAMS lists the shipped teams plus the guest's own saved customs; the host's custom team shows only after the room setup arrives.
+  - Pause swaps / subs are not checked in a live online match (the 1 change per 32 ticks pacing is untested over a real link).
+  - The importer was checked only against the invented fixture. GAME's real-page fixtures (`tests/fixtures/wiki/`) were not present when this ran.
+  - The 19 GAME-area test failures above are for GAME to close.
+
+## U6/U6-game — 2026-12-09
+- **Receiver control** (`src/game/actions.js`, `src/net/room.js`): control now passes to the receiver of every human pass type (tap, strong, lob, chip) on the kick tick. `kick.to` is set for CPU kicks too. Why: passes were coming straight back to the passer. In a bot run, back-deflections fell from 46/148 to 0, and all 93 human kicks with a receiver were handed over.
+- **Per-player instructions** (`src/game/tactics.js` DUTY_FX + `runFree`, `src/game/ai/shape.js`, `data/tactics.json`, `data/tuning/ai.json` adds 4-2-3-1): the instruction byte per slot is in hash/FULL/pick/tac, validated with `validateInst`. The new probe `tools/qa/tactics-inst.mjs` (n16, half 120) moves 19/22 instructions in the expected direction. Examples: FB.overlap +16.1 m, CM.hold −22.9 m, FB.inverted −9.5 m, W.hug +9.3 m, ST.deep −7.2 m, AM.behind ahead +5.1 pp, CM.b2b fwdRun +5.4 pp.
+- **Squad changes** (`src/game/teams.js` `startingLineup`, `applySquadChange`/`squadCheck`, room `squad`/`squadNo`): swaps and subs at a dead ball or pause, deterministic, carried in FULL. The online loopback with sub + swap + ball option + instruction had 0 bad hashes. FULL max is 2727 B.
+- **Ball** (`src/engine/physics/ball.js`, `data/tuning/gameplay.json`): gravity 13, with the aimed-loft mode set to "timing" (`aimVzK`/`aimVK`). Keeper `bodyReach_m` 1.0. Ball options are sent through `room.start` config.ball. Before → after: pass20 1.07 → 1.00 s; shot20 0.608 → 0.592 s; lob hang 1.49 → 1.38 s; punt 1.86 → 1.73 s.
+- **Team import** (`src/game/teamimport/{wiki,estimate,index}.js`, `tools/teams/import-wiki.mjs`, `.gitignore` adds `data/teams-custom/`, `tests/fixtures/wiki/`):
+  - Parses MediaWiki squads (en and es headers) and estimates attributes deterministically.
+  - Supports CSV, paste and localStorage (`su.customTeams`), plus `packTeam`/`unpackTeam` so a custom team travels online.
+  - The CLI sends a descriptive UA, caches pages, and backs off on 429/503.
+  - Transfermarkt is not scraped (ToS), so it uses manual paste/CSV instead. The shipped `data/teams.json` is unchanged.
+- **Tests**:
+  - New: `tests/u6-game.test.mjs` with 29 tests.
+  - Re-pinned goldens for the new physics in sim/ai/determinism/physics/critic-b1/tuning/u3/u5c/controls-u1/tactics.
+  - Full suite: 460 pass, 0 fail, 3 todo. This closes the 19 GAME-area failures reported in U6-front.
+- **fun100** (normal, §3.6 passes on all four seed sets). U5c reference: 2.06–2.34 goals, 20.4–21.6 s/shot.
+
+  | seed0 | goals | s/shot | save | eachTeam2Shots |
+  |---|---|---|---|---|
+  | 1 | 2.26 | 20.6 | 0.53 | 64 |
+  | 101 | 2.27 | 19.5 | 0.56 | 74 |
+  | 201 | 2.70 | 19.2 | 0.49 | 61 |
+  | 1001 | 2.53 | 20.5 | 0.49 | 66 |
+
+- Decisions: D-U6-game-0..7 in DECISIONS.md.
+- Open issues:
+  - ST.behind has no effect (+0.24 pp), because the lone ST already plays on the last line.
+  - CM.nopress (−0.67 m) and CB.zonal (−0.49 m) are at noise level, so the press/mark effects are under 1 m.
+  - eachTeam2Shots is lower than U5c (61–74 vs 73–81), and goals are slightly higher. Fouls are 3.0–3.6, below the 4–10 side check.
+  - The es.wikipedia fixtures are synthetic because the host is blocked.
+  - Custom teams have not been tested in a real two-browser match.
+  - Extreme ball-speed options change the AI balance; they were not tuned.
+  - Tap passes to a receiver are never curled.
+
+## U6/player-critic — 2026-12-09
+- Added `tools/qa/u6-player-critic.mjs` (parts `pass`, `strips`, `editor [--online 1]`, `squad [--commitP 1]`, `ball`). Output is in `docs/tracking/rounds/U6/player-critic/`. No src changes.
+- Item 1 (SQUAD): real touch drags (CDP) swap starters (7↔10) and substitute (5→13). Keyboard subs in the pause reach the sim when committed with P (3 subs, then "KEEPER FOR KEEPER" refusal). Bugs found:
+  - (a) Esc/back from the pause SQUAD screen drops the subs without a warning, after the screen has already flashed "SUB: X ON".
+  - (b) A player who was subbed off can be brought back on: the UI flashes success and shows him on the board, but the sim refuses (lineup slot 8 = 6 in the UI, 11 in the sim; `sq_07_pause_6th.png`).
+- Item 2 (orders), CPU v CPU, home 4-2-3-1, seeds 5–8. Numbers are depth vs the CBs in possession.
+  - FB: base +3.2 m, overlap +22.0 m, stay back +0.3 m. "Stay back" is close to the default.
+  - AM time ≥ 8 m ahead of the ball: base 38.7 %, run in behind 42.4 %, hold between lines 14.5 %.
+  - tactics-inst, n=16, seed0 101: 5 of 7 in the expected direction. CM.nopress (−0.40) and CB.zonal (−1.02) went the wrong way.
+  - Farthest-zoom frames don't show the FB difference: the camera never shows the full width.
+- Item 3 (pass → control), real keyboard, 4 matches, 75 attempts:
+  - Every human kick with a receiver (67 of 67) handed control over on the kick tick. Intended receivers never kicked the ball back toward the passer (0).
+  - Strong passes: 6 of 16 had no receiver (12° cone, 8-way keys), so control stayed on the passer.
+  - In 2 cases with no receiver (a lob and a throw-in), an AI team-mate headed the ball back toward the passer.
+  - README "Lob/Curl after the kick" still promises the lob/curl gesture on strong passes, but these passes lose aftertouch once a receiver is set.
+- Item 4 (editor), real keyboard: typed the URL, got 24 squads from the 1986 fixture, picked Argentina (22 players, 4-4-2), saved with P, the team showed up in CHOOSE TEAMS, and an online two-browser match ran with A86 on both screens (ticks 1060/1072).
+  - Bug: the browser import doesn't pass teamsJson, so Argentina 1986 gets a hashed dark-green/orange kit. The CLI does pass it.
+  - Bug (1 of 2 runs): pressing P on the host just after the match starts raised RoomError "match already started", and both peers stayed at tick 0 for 12 s.
+- Item 5 (ball): from OPTIONS → BALL PHYSICS with the keyboard, speed was set to 1.3 and gravity to 1.5. The values are saved, survive a reload and reach the match (aux bp*).
+  - CPU v CPU, 6 matches per setting: pass speed 19.2 → 25.2 m/s, mean air spell 1.27 → 0.94 s, goals 9 → 11. At 0.8/0.7: 15.4 m/s, 1.51 s.
+  - Default preview: 20 m pass 1.00 s, lob 1.38 s, shot 34 m/s.
+- `node --test`: 463 tests, 459 pass, 1 fail, 3 todo. The failure is the sim step-time test; it ran while my browser runs loaded the machine and passed alone (critic-b2-net 16/16).
+
+## U6/U6-fix-front — 2026-12-09
+- **Pause: Esc dropped subs (major).** `src/game/view/squad.js` (`leave()`, dirty check) and `src/game/menus.js` (`openPauseTactics.onBack(res)`): BACK now applies pending changes and the pause menu shows "N CHANGES APPLIED". Keyboard critic run (6 pause visits, committed with **Esc only**): UI lineup equals sim lineup in 6/6 visits (before: changes lost unless P).
+- **Re-entry (major).** Root cause: `tactics-api.subInfo` looked for `subbedOff` in the tactics module, but it lives in teams.js, so the OFF lock was never set. Fix: read `aux.subOff*` directly. Also lock players subbed off earlier in the same visit (`o.offLocal`) and players in subs still queued (`env.pendingSquad`, `src/scenes/game.js`). Critic n=5 (NOGUEIRA back on): now refused with "NOGUEIRA ALREADY SUBBED OFF", and the row shows grey with a red OFF.
+- **Kit borrow (major).** `src/game/view/team-editor.js` impOpts passes `teamsJson` (shipped teams via `env.shippedTeams`). Result: ARG 1986 imports with a sky/white shirt, black shorts and white socks (was darkgreen/orange). Brazil 1986/1998 and Spain also get their shipped kits (checked in Node with the fixtures and in the browser editor run).
+- **Drag ghost/target (minor).** Ghost drawn last, above the pointer, name on its own plate; target gets a 2-px green/red box (board and list). Checked in u6_pause_drag_sub.
+- **Duplicate short names (minor, display).** `distinctNames()` gives J.ZANETTI/C.ZANETTI, or GORRIN2/GORRIN3 when the initials match too.
+- **Subs at dead ball.** GAME's new rule (no subs while the ball is in play) made `u6-front-shots` fail, because the sub never landed within 40 ticks. Scene: wait without a limit, notice "SUB AT NEXT STOPPAGE", clear the queue on a new match. Shot script: steps until `aux.subs0 > 0` (300 ticks in the run).
+- Tests: `tests/u6-front.test.mjs` +3 (no re-entry plus BACK applies, aux/queued locks, distinctNames): 13/13 pass. Full `node --test`: 465 tests, 461 pass, 1 fail, 3 todo. The fail was u4-critic-net "loopback 150 ms RTT with forced red cards", which passed 2/2 when run alone.
+- QA: u6-front-shots OK (0 errors); u6-player-critic squad (touch swap/sub ok, 0 errors) and editor (A86 saved, 0 errors); ux-play: 5 parts, 0 errors; u3-crash: 0 page errors, 5382 frames.
+- Open issues (GAME area, not edited):
+  - Timing-sensitive tests. With 4 CPU burners on 4 cores, `critic-b2-net` "sim + AI step time p99 ≤ 0.3 ms" (0.321) and `ai.test` "AI cost mean < 0.05 ms" (0.058) fail. `u4-critic-net` forced-red loopback is flaky in a full parallel run. Suggested fix: measure with `process.cpuUsage`, or retry and take the best of 3 when `os.loadavg()[0] > nproc·0.7`.
+  - Online: a guest's sub queued on the host until a stoppage is not in the guest's state until the FULL arrives. If the guest reopens SQUAD before then, it can make a duplicate request, which the host refuses ('reentry'/'onpitch').
+  - Portrait 390×844: the SQUAD screen still uses the 320×256 layout, so rows are about 9 CSS px tall. A dedicated portrait layout is still to do.
+  - The in-match HUD name label and the TEAM EDITOR list still show duplicate short names as they are; a fix belongs in normalizeTeam (GAME).
+
+## U6/U6-fix-game — 2026-12-09
+- **Online freeze on a second PLAY (major).** `src/net/room.js`: `room.start()` is idempotent (returns the running session; null while building), so a rejected second start can no longer throw out of the frame loop and stop both peers.
+- **`pick` / `tactic` events threw in onmessage (major).** `room.js` handlers map gets `pick` and `tactic` Sets (U5 bug; every guest pick and mid-match tactic/order raised `handlers[k] is not iterable`).
+  - New `tests/u6-fix-game.test.mjs`, a two-browser test: PLAY ×3 → `[true,true,true]`; guest pick + mid-match orders + sub; 0 page errors; 54 keyframe checks, 0 mismatches.
+- **Real names in fixtures (major).** `tests/fixtures/wiki/` went from 397 KB to 52 KB. It keeps 4 squads per World Cup page plus Spain's squad sections. Prose and refs are gone, and every player and coach name is replaced by a deterministic invented one (new `tools/teams/scramble-fixture.mjs`). Parsed numbers, positions, caps, clubs and birth years are identical, checked per squad. Tests and README now use the invented names.
+- **Points-band regression (major).** Cause, bisected with the new `SU_TUNE_PATCH`: gravity 13 with CPU aimed lofts on 'timing'.
+  - Tuning fix in `data/tuning/gameplay.json`:
+    - aimedLoft `path`;
+    - new `aimedLoftCross` 0.8 (blend; `src/engine/physics/ball.js`, `actions.loftTo`).
+  - `data/tactics.json`: POSESION block 3→4, rest 4→3.
+  - Result:
+    - tactics-metrics n80: seed 1 has 9/9 presets in 32.1–64.6 %, and seed 101 has 9/9 in 32.5–67.5 % (critic had 5/9). 2/9 presets pass all checks (= U5c).
+    - fun 100: s1 22.6 s/shot, s101 23.7 s/shot, both PASS. Offsides 1.28/1.26 (critic 0.85/0.62), 2+ shots 74/75.
+- **Orders that act (minor).** New DUTY_FX `chaseDelay_s`:
+  - NO PRESS 0.8 s;
+  - ZONAL outD −2.5, chase 0.3;
+  - FB STAY BACK inD −7;
+  - ST BEHIND gets run windows.
+  - `tools/qa/tactics-inst.mjs` adds `closeOut` / `tightOut` / `relIn`. Distance means follow territory: NO PRESS sits 10 m deeper.
+  - n16 at seeds 1 and 101: NO PRESS closeOut −0.64/−0.71 pp (base 0.9), ZONAL tightOut −0.17/−2.08, TIGHT +2.5/+2.2, PRESS +1.1. FB stay back sits 2.8/3.1 m nearer our back line than default (base is only 4 m above it). FB overlap +22/+19 m. ST behind +1.6/+4.7 pp, AM behind +4.4/+6.2 pp. 21–22/22 in the expected direction.
+- **Keyboard passes (minor).** `actions.js`:
+  - strong-pass cone 12°→22.5°, nearest to the line;
+  - human lob/chip/free throw with nobody near the landing point takes the nearest mate within 30 m (`controls.lobReceiverFar_m`).
+  - Human pass v0Base 16→17.5: a 20 m pass takes 1.00→0.93 s (U5 1.07), roll 54→58 m. Default speed ×1.1 for all is not adopted, because it also speeds up CPU kicks (D-U6-fix-game-6).
+- **Subs (minor).** `teams.squadCheck`: subs at a dead ball only; new `'keeper'` (host-side GK-slot rule).
+  - `room.js` host queue `queueSquad`: rate-limited or live-ball changes wait (≤120 s) instead of being lost. Duplicates are ignored. `squadNo` carries the change.
+- **Codes (minor).** `room.start` re-codes a guest custom team whose code is taken (test: guest 'BRA' → `G86`, host keeps Brazil).
+- **Other.**
+  - `teamimport.distinctShorts` in `normalizeTeam` (J.ZANETTI / C.ZANETTI, FRONT's request).
+  - A CPU curled free kick is now counted as a shot.
+  - Import CLI UA contact via `--contact` / `SU_WIKI_CONTACT`.
+  - `fun.mjs` default round B2→scratch; `tactics-metrics` default out U5→scratch.
+  - `SU_TUNE_PATCH` / `SU_TACTICS_FILE` A/B hooks.
+- Tests:
+  - u6-game updated (dead-ball subs, keeper rule, invented names, 8-squad sanity).
+  - Goldens re-recorded: ai 2331585069, sim 613586058.
+  - controls-u1 save-rate lower bound 0.55→0.45 (= fun gate; the U6 ball gives 0.51).
+  - The u5c curled-shot test now passes (real bug fixed).
+- Evidence: `docs/tracking/rounds/U6/fix-game/` (tactics-metrics s1/s101, fun100 s1/s101, tactics-inst n16).
+- Open issues:
+  - `sim-cold-alloc` "≤ 25 MB per match" reads 25.6–25.9 MB. It is match-content noise: the same probe gives 46 MB with timing lofts. The ≤1 KB/tick median passes (~950 B).
+  - FRONT: the README Lob/Curl section must say the gesture works on shots and on passes without a receiver.
+  - Fouls 3.3/match are under the 4–10 fun target (as U5c).
+  - POSESION still fails its identity checks (possession ≥54 %: 53 %).
+  - The orchestrator must restore old-round evidence files that tools overwrote before this fix.
+
+## U6/U6-verify — 2026-12-09
+- **What changed (files)**: no src change.
+  - New `tools/qa/u6-verify-frames.mjs` (FB stay-back vs overlap strip; ~25–37 s video with captions).
+  - New report `docs/tracking/rounds/U6/U6.md`.
+  - Evidence in `docs/tracking/rounds/U6/verify/`: node-test, fun100 s1/s201, tactics-metrics n80, tactics-inst n16, pass critic, u3-crash, ux-play, u5-front, critic-pack, perf-game.
+  - Frames in `docs/tracking/rounds/U6/frames/`; video `docs/tracking/rounds/U6/u6.mp4`.
+  - README: control on pass, the lob/curl gesture only without a receiver, squad board / orders / ball physics keys, Wikipedia CLI usage, Transfermarkt note, ball retune numbers.
+  - `docs/ai/MOVIMIENTO.md`: §7 control on pass (cause, rules, numbers); §12.9 per-player orders table and measurements; §12.10 subs; title "estado U6".
+  - DECISIONS D-U6-verify-1..2.
+- **Why**: verify owner round 6 item by item and document it.
+- **How verified**:
+  - `node --test`: 469 tests, 465 pass, 1 fail (sim-cold-alloc 1061 B/tick, 25.6 MB/match; 1034 B/tick alone), 3 todo.
+  - fun 100 normal LARGE: PASS, both seeds.
+    - s1: 2.49 goals, 22.6 s/shot, save 0.51.
+    - s201: 2.47 goals, 22.05 s/shot, save 0.54.
+  - tactics-metrics n80: 9/9 presets in 32.1–64.6 %; 2/9 pass every check (= U5c).
+  - tactics-inst n16: 21/22 in the expected direction. Examples: FB overlap +22.2 m; FB stay back 4.2 → 1.5 m above the back line; AM behind +4.0 pp.
+  - Keyboard passes: 30/30 kicks with a receiver handed control on the kick tick; 0 AI returns.
+  - Wiki fixtures plus 1 live request (one 429, back-off OK).
+  - Ref md5 f2253477 unchanged.
+  - Perf 59.8 fps, alloc 7.0 kB/frame (over, as in U5c).
+  - u3-crash 0 errors; ux-play 0 errors in 5 runs; u5-front-shots 0 fails; u6-front-shots OK.
+  - Frames and video looked at.
+- **Open issues**:
+  - sim-cold-alloc gate failure (GAME).
+  - Match alloc +0.6 kB/frame.
+  - ST RUN IN BEHIND wrong way on 'ahead'.
+  - Live 1990 page parses a stray 1-player "Argentina" squad.
+  - Imported teams without a shipped kit get a guessed kit.
+  - Board names truncated to 5–7 characters.
+  - The video is 36.6 s, against the ~25 s asked.
+  - Carry-over from U5c: fouls 3.0–3.3, 2/9 presets pass every check, HIGH PRESS 1.23 goals per pairing.

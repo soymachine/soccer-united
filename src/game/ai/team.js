@@ -82,7 +82,7 @@ function offBall(ctx, state, i, poss, sposs) {
       const ex = p.x - b.x, ey = p.y - b.y, d = sqrt(ex * ex + ey * ey), zc = b.z + ctx.BP.r, C = ctx.T.gameplay.controls;
       // no header straight back at a ball that was just played (stops "header tennis")
       if (b.owner < 0 && zc >= C.airBallZ_m[0] && zc <= C.airBallZ_m[1] && d < 1.6 && !isBusy(p) &&
-          state.aux.kickT >= A.roles.headerGap_s && b.vx * b.vx + b.vy * b.vy < AI_HEADER_MAX_V * AI_HEADER_MAX_V &&
+          state.aux.kickT >= A.roles.headerGap_s && b.vx * b.vx + b.vy * b.vy < AI_HEADER_MAX_V * AI_HEADER_MAX_V * ctx.BP.loftK * ctx.BP.loftK &&   // U6: lofts fly loftK faster
           !(w.role[i] === ROLE.RECEIVE && controlsHigh(ctx, state, i))) {
         request(ctx, i, REQ.HEADER, headerAim(ctx, state, i), 1, -1);
       } else maybeSlide(ctx, state, i, poss);
@@ -124,7 +124,9 @@ function offBall(ctx, state, i, poss, sposs) {
       // goal-side of the man, pulled toward the ball to cut the pass lane
       const o = state.players[w.markOf[i]];
       const ogy = ownGoalY(p.team, state.half), dx = CX - o.x, dy = ogy - o.y, l = sqrt(dx * dx + dy * dy) || 1;
-      const g = A.roles.markGoalSide_m, c = A.roles.markBallSide;
+      // U6 (D-U6-game-3): TIGHT marking stands closer to the man and is pulled less toward the ball
+      const tight = ctx.dutyFx[dutyRow(state, i) + FX.markTight];
+      const g = A.roles.markGoalSide_m * (1 - 0.6 * tight), c = A.roles.markBallSide * (1 - 0.7 * tight);
       const mx = o.x + (dx / l) * g, my = o.y + (dy / l) * g;
       _t[0] = mx + (b.x - mx) * c; _t[1] = my + (b.y - my) * c;
       // U5-fix-game (D-U5-fix-game-1): in a compact block a midfielder marks in his zone, not up the pitch

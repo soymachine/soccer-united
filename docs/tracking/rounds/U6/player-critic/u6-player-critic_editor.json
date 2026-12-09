@@ -1,0 +1,350 @@
+{
+ "part": "editor",
+ "date": "2026-12-09T09:25:32.778Z",
+ "errors": [],
+ "playMenu": [
+  "VS CPU",
+  "LOCAL 2 PLAYERS",
+  "ONLINE: CREATE ROOM",
+  "ONLINE: JOIN ROOM",
+  "OPTIONS",
+  "TEAM EDITOR",
+  "BACK"
+ ],
+ "editorFlow": "menu:editor",
+ "afterFetch": {
+  "mode": "pick",
+  "status": "24 SQUADS ON THE PAGE: PICK ONE",
+  "squads": [
+   "Argentina",
+   "Bulgaria",
+   "Italy",
+   "South Korea",
+   "Belgium",
+   "Iraq",
+   "Mexico",
+   "Paraguay",
+   "Canada",
+   "France",
+   "Hungary",
+   "Soviet Union",
+   "Algeria",
+   "Brazil",
+   "Northern Ireland",
+   "Spain",
+   "Denmark",
+   "Scotland",
+   "Uruguay",
+   "West Germany",
+   "England",
+   "Morocco",
+   "Poland",
+   "Portugal"
+  ],
+  "n": 24
+ },
+ "edit": {
+  "mode": "edit",
+  "name": "Argentina 1986",
+  "code": "A86",
+  "form": "4-4-2",
+  "n": 22,
+  "players": [
+   [
+    18,
+    "Nery Pumpido",
+    "PUMPIDO",
+    "GK",
+    ""
+   ],
+   [
+    6,
+    "Daniel Passarella",
+    "PASSARELLA",
+    "DF",
+    ""
+   ],
+   [
+    19,
+    "Oscar Ruggeri",
+    "RUGGERI",
+    "DF",
+    ""
+   ],
+   [
+    13,
+    "Oscar Garré",
+    "GARRÉ",
+    "DF",
+    ""
+   ],
+   [
+    8,
+    "Néstor Clausen",
+    "CLAUSEN",
+    "DF",
+    ""
+   ],
+   [
+    10,
+    "Diego Maradona",
+    "MARADONA",
+    "MF",
+    ""
+   ],
+   [
+    14,
+    "Ricardo Giusti",
+    "GIUSTI",
+    "MF",
+    ""
+   ],
+   [
+    3,
+    "Ricardo Bochini",
+    "BOCHINI",
+    "MF",
+    ""
+   ],
+   [
+    7,
+    "Jorge Burruchaga",
+    "BURRUCHAGA",
+    "MF",
+    ""
+   ],
+   [
+    11,
+    "Jorge Valdano",
+    "VALDANO",
+    "FW",
+    ""
+   ],
+   [
+    17,
+    "Pedro Pasculli",
+    "PASCULLI",
+    "FW",
+    ""
+   ],
+   [
+    16,
+    "Julio Olarticoechea",
+    "OLARTICOECHE",
+    "DF",
+    ""
+   ],
+   [
+    21,
+    "Marcelo Trobbiani",
+    "TROBBIANI",
+    "MF",
+    ""
+   ],
+   [
+    12,
+    "Héctor Enrique",
+    "ENRIQUE",
+    "MF",
+    ""
+   ],
+   [
+    5,
+    "José Luis Brown",
+    "BROWN",
+    "DF",
+    ""
+   ],
+   [
+    20,
+    "Carlos Tapia",
+    "TAPIA",
+    "MF",
+    ""
+   ],
+   [
+    1,
+    "Sergio Almirón",
+    "ALMIRÓN",
+    "FW",
+    ""
+   ],
+   [
+    9,
+    "José Luis Cuciuffo",
+    "CUCIUFFO",
+    "DF",
+    ""
+   ],
+   [
+    15,
+    "Luis Islas",
+    "ISLAS",
+    "GK",
+    ""
+   ],
+   [
+    22,
+    "Héctor Zelada",
+    "ZELADA",
+    "GK",
+    ""
+   ],
+   [
+    2,
+    "Sergio Batista",
+    "BATISTA",
+    "MF",
+    ""
+   ],
+   [
+    4,
+    "Claudio Borghi",
+    "BORGHI",
+    "MF",
+    ""
+   ]
+  ]
+ },
+ "saved": [
+  {
+   "code": "A86",
+   "name": "Argentina 1986",
+   "n": 22
+  }
+ ],
+ "afterEscFlow": "menu:editor",
+ "afterEscStatus": "SAVED: ARGENTINA 1986 IS IN CHOOSE TEAMS",
+ "apiCalls": [
+  "https://en.wikipedia.org/w/api.php?action=parse&page=1986_FIFA_World_Cup_squads&prop=wikitext&format=json&formatversion=2&redirects=1&origin=*"
+ ],
+ "roomCode": "B86UZ",
+ "teamsFlow": [
+  "menu:teams",
+  "menu:teams"
+ ],
+ "hostPick": [
+  {
+   "code": "A86",
+   "custom": true
+  },
+  {
+   "code": "ARG",
+   "custom": false
+  }
+ ],
+ "flowAfterEnter": [
+  "menu:teams",
+  "menu:teams"
+ ],
+ "matchFlow": [
+  "match:play",
+  "match:play"
+ ],
+ "online": {
+  "host": {
+   "t0": "A86",
+   "name0": "Argentina 1986",
+   "names": [
+    18,
+    6,
+    19,
+    13,
+    8,
+    10,
+    14,
+    3,
+    7,
+    11,
+    17
+   ],
+   "tick": 247,
+   "score": [
+    0,
+    0
+   ],
+   "desync": null
+  },
+  "guest": {
+   "t0": "A86",
+   "name0": "Argentina 1986",
+   "names": [
+    18,
+    6,
+    19,
+    13,
+    8,
+    10,
+    14,
+    3,
+    7,
+    11,
+    17
+   ],
+   "tick": 250,
+   "score": [
+    0,
+    0
+   ],
+   "desync": null
+  }
+ },
+ "online2": {
+  "host": {
+   "t0": "A86",
+   "name0": "Argentina 1986",
+   "names": [
+    18,
+    6,
+    19,
+    13,
+    8,
+    10,
+    14,
+    3,
+    7,
+    11,
+    17
+   ],
+   "tick": 771,
+   "score": [
+    0,
+    0
+   ],
+   "desync": null
+  },
+  "guest": {
+   "t0": "A86",
+   "name0": "Argentina 1986",
+   "names": [
+    18,
+    6,
+    19,
+    13,
+    8,
+    10,
+    14,
+    3,
+    7,
+    11,
+    17
+   ],
+   "tick": 776,
+   "score": [
+    0,
+    0
+   ],
+   "desync": null
+  }
+ },
+ "hash": [
+  {
+   "tick": 775,
+   "hash": 3052574057
+  },
+  {
+   "tick": 780,
+   "hash": 3573855683
+  }
+ ]
+}

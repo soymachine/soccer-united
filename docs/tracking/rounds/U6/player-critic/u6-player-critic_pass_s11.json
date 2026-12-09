@@ -1,0 +1,460 @@
+{
+ "part": "pass",
+ "date": "2026-12-09T09:17:29.041Z",
+ "errors": [],
+ "tries": [
+  {
+   "type": "tap",
+   "aimed": 7,
+   "dist": 11.9,
+   "tk0": 524
+  },
+  {
+   "type": "strong",
+   "aimed": 6,
+   "dist": 19.6,
+   "tk0": 678
+  },
+  {
+   "type": "tap",
+   "aimed": 8,
+   "dist": 8,
+   "tk0": 868
+  },
+  {
+   "type": "b",
+   "aimed": 3,
+   "dist": 13.9,
+   "tk0": 2103
+  },
+  {
+   "type": "lobg",
+   "aimed": 5,
+   "dist": 33.9,
+   "tk0": 2697
+  },
+  {
+   "type": "tap",
+   "aimed": 7,
+   "dist": 22.1,
+   "tk0": 3410
+  },
+  {
+   "type": "strong",
+   "aimed": 7,
+   "dist": 22.1,
+   "tk0": 5402
+  },
+  {
+   "type": "tap",
+   "aimed": 2,
+   "dist": 9.2,
+   "tk0": 5637
+  },
+  {
+   "type": "b",
+   "aimed": 6,
+   "dist": 12.3,
+   "tk0": 5800
+  },
+  {
+   "type": "lobg",
+   "aimed": 7,
+   "dist": 21.6,
+   "tk0": 6429
+  },
+  {
+   "type": "tap",
+   "aimed": 3,
+   "dist": 10.2,
+   "tk0": 6669
+  },
+  {
+   "type": "strong",
+   "aimed": 1,
+   "dist": 25.7,
+   "tk0": 6796
+  },
+  {
+   "type": "tap",
+   "aimed": 9,
+   "dist": 7.7,
+   "tk0": 8597
+  },
+  {
+   "type": "b",
+   "aimed": 10,
+   "dist": 13.2,
+   "tk0": 9498
+  },
+  {
+   "type": "lobg",
+   "aimed": 3,
+   "dist": 27.9,
+   "tk0": 9608
+  }
+ ],
+ "rows": [
+  {
+   "tick": 530,
+   "type": "pass",
+   "power": -1,
+   "to": 7,
+   "ctrlAfter": 7,
+   "switched": true,
+   "gain": {
+    "who": 7,
+    "team": 0,
+    "ctrl": 0,
+    "dt": 27
+   },
+   "aiKick": null
+  },
+  {
+   "tick": 1543,
+   "type": "pass",
+   "power": -1,
+   "to": 8,
+   "ctrlAfter": 8,
+   "switched": true,
+   "gain": {
+    "who": 16,
+    "team": 1,
+    "ctrl": -1,
+    "dt": 41
+   },
+   "aiKick": null
+  },
+  {
+   "tick": 2106,
+   "type": "lob",
+   "power": 0.5,
+   "to": 3,
+   "ctrlAfter": 3,
+   "switched": true,
+   "gain": {
+    "who": 16,
+    "team": 1,
+    "ctrl": -1,
+    "dt": 199
+   },
+   "aiKick": null
+  },
+  {
+   "tick": 2716,
+   "type": "punt",
+   "power": -1,
+   "to": -1,
+   "ctrlAfter": 0,
+   "switched": false,
+   "gain": {
+    "who": 21,
+    "team": 1,
+    "ctrl": -1,
+    "dt": 190
+   },
+   "aiKick": {
+    "by": 5,
+    "type": "header",
+    "dt": 80,
+    "towardPasser": false
+   }
+  },
+  {
+   "tick": 3371,
+   "type": "pass",
+   "power": -1,
+   "to": 10,
+   "ctrlAfter": 10,
+   "switched": true,
+   "gain": {
+    "who": 10,
+    "team": 0,
+    "ctrl": 0,
+    "dt": 26
+   },
+   "aiKick": null
+  },
+  {
+   "tick": 3416,
+   "type": "pass",
+   "power": -1,
+   "to": 7,
+   "ctrlAfter": 7,
+   "switched": true,
+   "gain": {
+    "who": 7,
+    "team": 0,
+    "ctrl": 0,
+    "dt": 45
+   },
+   "aiKick": null
+  },
+  {
+   "tick": 4028,
+   "type": "pass",
+   "power": -1,
+   "to": -1,
+   "ctrlAfter": 7,
+   "switched": false,
+   "gain": {
+    "who": 20,
+    "team": 1,
+    "ctrl": -1,
+    "dt": 39
+   },
+   "aiKick": null
+  },
+  {
+   "tick": 5363,
+   "type": "pass",
+   "power": -1,
+   "to": 10,
+   "ctrlAfter": 10,
+   "switched": true,
+   "gain": {
+    "who": 10,
+    "team": 0,
+    "ctrl": 0,
+    "dt": 25
+   },
+   "aiKick": null
+  },
+  {
+   "tick": 5426,
+   "type": "pass",
+   "power": 0.39285714285714285,
+   "to": 3,
+   "ctrlAfter": 3,
+   "switched": true,
+   "gain": {
+    "who": 0,
+    "team": 0,
+    "ctrl": 0,
+    "dt": 197
+   },
+   "aiKick": null
+  },
+  {
+   "tick": 5645,
+   "type": "gkthrow",
+   "power": -1,
+   "to": 2,
+   "ctrlAfter": 2,
+   "switched": true,
+   "gain": {
+    "who": 2,
+    "team": 0,
+    "ctrl": 0,
+    "dt": 142
+   },
+   "aiKick": null
+  },
+  {
+   "tick": 5802,
+   "type": "lob",
+   "power": 0.5,
+   "to": -1,
+   "ctrlAfter": 2,
+   "switched": false,
+   "gain": {
+    "who": 7,
+    "team": 0,
+    "ctrl": -1,
+    "dt": 131
+   },
+   "aiKick": {
+    "by": 3,
+    "type": "header",
+    "dt": 81,
+    "towardPasser": true
+   }
+  },
+  {
+   "tick": 6387,
+   "type": "pass",
+   "power": -1,
+   "to": 10,
+   "ctrlAfter": 10,
+   "switched": true,
+   "gain": {
+    "who": 10,
+    "team": 0,
+    "ctrl": 0,
+    "dt": 26
+   },
+   "aiKick": null
+  },
+  {
+   "tick": 6447,
+   "type": "pass",
+   "power": 0.24999999999999994,
+   "to": 3,
+   "ctrlAfter": 3,
+   "switched": true,
+   "gain": {
+    "who": 0,
+    "team": 0,
+    "ctrl": 0,
+    "dt": 211
+   },
+   "aiKick": null
+  },
+  {
+   "tick": 6675,
+   "type": "gkthrow",
+   "power": -1,
+   "to": 3,
+   "ctrlAfter": 3,
+   "switched": true,
+   "gain": {
+    "who": 3,
+    "team": 0,
+    "ctrl": 0,
+    "dt": 116
+   },
+   "aiKick": null
+  },
+  {
+   "tick": 6813,
+   "type": "pass",
+   "power": 0.24999999999999994,
+   "to": 1,
+   "ctrlAfter": 1,
+   "switched": true,
+   "gain": {
+    "who": 21,
+    "team": 1,
+    "ctrl": -1,
+    "dt": 85
+   },
+   "aiKick": null
+  },
+  {
+   "tick": 7248,
+   "type": "pass",
+   "power": -1,
+   "to": 6,
+   "ctrlAfter": 6,
+   "switched": true,
+   "gain": {
+    "who": 21,
+    "team": 1,
+    "ctrl": -1,
+    "dt": 64
+   },
+   "aiKick": null
+  },
+  {
+   "tick": 8560,
+   "type": "pass",
+   "power": -1,
+   "to": 10,
+   "ctrlAfter": 10,
+   "switched": true,
+   "gain": {
+    "who": 10,
+    "team": 0,
+    "ctrl": 0,
+    "dt": 26
+   },
+   "aiKick": null
+  },
+  {
+   "tick": 8605,
+   "type": "pass",
+   "power": -1,
+   "to": 9,
+   "ctrlAfter": 9,
+   "switched": true,
+   "gain": {
+    "who": 18,
+    "team": 1,
+    "ctrl": -1,
+    "dt": 91
+   },
+   "aiKick": null
+  },
+  {
+   "tick": 9499,
+   "type": "lob",
+   "power": 0.5,
+   "to": 10,
+   "ctrlAfter": 10,
+   "switched": true,
+   "gain": {
+    "who": 10,
+    "team": 0,
+    "ctrl": 0,
+    "dt": 90
+   },
+   "aiKick": null
+  },
+  {
+   "tick": 10089,
+   "type": "pass",
+   "power": -1,
+   "to": -1,
+   "ctrlAfter": 10,
+   "switched": false,
+   "gain": {
+    "who": 17,
+    "team": 1,
+    "ctrl": -1,
+    "dt": 28
+   },
+   "aiKick": null
+  }
+ ],
+ "sum": {
+  "attempts": 15,
+  "attemptsByType": {
+   "tap": 6,
+   "strong": 3,
+   "b": 3,
+   "lobg": 3
+  },
+  "humanKicks": 20,
+  "withReceiver": 16,
+  "switchedAtKick": 16,
+  "ownTeamGains": 10,
+  "ownGainByUncontrolled": 1,
+  "ownGainByIntended": 9,
+  "aiKickWithin1_5s": 2,
+  "aiReturnTowardPasser": 1,
+  "byType": {
+   "pass": {
+    "n": 14,
+    "withTo": 12,
+    "switched": 12,
+    "aiKickAfter": 0,
+    "aiReturn": 0,
+    "ownGainUnctrl": 0
+   },
+   "lob": {
+    "n": 3,
+    "withTo": 2,
+    "switched": 2,
+    "aiKickAfter": 1,
+    "aiReturn": 1,
+    "ownGainUnctrl": 1
+   },
+   "punt": {
+    "n": 1,
+    "withTo": 0,
+    "switched": 0,
+    "aiKickAfter": 1,
+    "aiReturn": 0,
+    "ownGainUnctrl": 0
+   },
+   "gkthrow": {
+    "n": 2,
+    "withTo": 2,
+    "switched": 2,
+    "aiKickAfter": 0,
+    "aiReturn": 0,
+    "ownGainUnctrl": 0
+   }
+  }
+ }
+}

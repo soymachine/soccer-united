@@ -75,6 +75,9 @@ export function createSim(T) {
     AIt: [null, null], dutyFx: new Float64Array(NUM_PLAYERS * NF), tacSigs: [-1, -1], tacDirty: 1, tacSrc: null,
     offHit: -1,                                     // U5: a masked offside player kicked the ball this tick (actions.kick)
     kickBy: -1,                                     // U5: who kicked the ball this tick (actions.kick; slideWinBall)
+    kickEv: null,                                   // U6: the last 'kick' event record (actions.handOver sets its `to`)
+    bpKey: new Float64Array(6).fill(1),             // U6 (D-U6-game-5): aux bp* the ball params were built with
+    bpOpts: { speed: 1, gravity: 1, drag: 1, friction: 1, bounce: 1, curl: 1 },
     adjEvery: Math.max(1, Math.round((T.tactics?.adjust?.eval_s ?? 1) * (T.gameplay.sim?.rate_hz ?? 60))),
   };
   ctx.AIt[0] = ctx.AI; ctx.AIt[1] = ctx.AI;
@@ -288,6 +291,16 @@ function syncPitch(ctx, state) {
     ctx.tacDirty = 1;
   }
   syncTactics(ctx, state);
+  // U6 (D-U6-game-5): the match's ball physics options (aux bp*; 6 compares per tick, rebuild on change)
+  const a = state.aux, k = ctx.bpKey;
+  if (a.bpSpeed !== undefined && (a.bpSpeed !== k[0] || a.bpGrav !== k[1] || a.bpDrag !== k[2] || a.bpRoll !== k[3] || a.bpBounce !== k[4] || a.bpCurl !== k[5])) syncBall(ctx, a);
+}
+
+function syncBall(ctx, a) {
+  const k = ctx.bpKey, o = ctx.bpOpts;
+  k[0] = a.bpSpeed; k[1] = a.bpGrav; k[2] = a.bpDrag; k[3] = a.bpRoll; k[4] = a.bpBounce; k[5] = a.bpCurl;
+  o.speed = a.bpSpeed ?? 1; o.gravity = a.bpGrav ?? 1; o.drag = a.bpDrag ?? 1; o.friction = a.bpRoll ?? 1; o.bounce = a.bpBounce ?? 1; o.curl = a.bpCurl ?? 1;
+  makeBallParams(ctx.T, ctx.BP, o);
 }
 
 /**
@@ -305,10 +318,10 @@ function syncTactics(ctx, state) {
     let fx;
     if (T.tacRt && state.tac) {
       const adj = t === 0 ? state.aux.adj0 : state.aux.adj1;
-      const v = buildAiView(T, state.tac[t], duty, adjBand(adj), PITCH_SCALE, form, adjMods(adj));
+      const v = buildAiView(T, state.tac[t], duty, adjBand(adj), PITCH_SCALE, form, adjMods(adj), state.inst ? state.inst[t] : null);
       ctx.AIt[t] = v.ai; fx = v.dutyFx;
     } else {
-      ctx.AIt[t] = ctx.AI; fx = compileDuties(T, ctx.AI, duty, form);
+      ctx.AIt[t] = ctx.AI; fx = compileDuties(T, ctx.AI, duty, form, state.inst ? state.inst[t] : null);
     }
     ctx.dutyFx.set(fx, t * 11 * NF);
   }

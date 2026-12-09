@@ -1,6 +1,6 @@
 # STATUS — Soccer United (owned by orchestrator)
 
-_Last updated: 2026-12-08 — U5 (tactics, offside, player stats) U5/U5b/U5c done; awaiting owner playtest_
+_Last updated: 2026-12-09 — U6 (squad board + drag&drop, player orders, pass control, team import/editor, ball physics) done; awaiting owner playtest_
 
 ## Goal
 Browser 90s-style top-down pixel soccer, own WebGL engine (no libraries),
@@ -80,3 +80,11 @@ online multiplayer by room code on a free backend.
 - fun100 auto PASS on 3 seed sets (2.06–2.34 goals, 20.4–21.6 s/shot) but partly via a curled-shot stat fix: real shot volume 10.5/match vs U4 14.2.
 - All presets 30–70 % pts vs BALANCED on seeds 1–80 (LOW BLOCK 26 % on seeds 1001+). 7/9 presets still fail ≥1 fine identity check (MID BLOCK compactness, POSSESSION share, DIRECT pass length, PA/ASF PPDA).
 - node --test 430: 427 pass / 0 fail / 3 todo. Ref scene byte-identical. Report docs/tracking/rounds/U5/U5.md.
+
+## U6 result (owner round 6) — 2026-12-09
+- SQUAD screen: list + pitch board, drag&drop (mouse/touch/keyboard) swaps and subs; 5 subs mid-match at stoppages, synced online.
+- TACTIC: PLAYER ORDERS per slot (role + movement/pressing/marking orders); 21/22 orders move play the intended way (ST "run in behind" doesn't).
+- Pass receiver takes control on the kick tick for all human passes; AI return passes 46/148 → 0.
+- TEAM EDITOR + Wikipedia import (en/es parser, stat estimator, CSV/paste, localStorage; CLI tools/teams/import-wiki.mjs → git-ignored data/teams-custom/). Transfermarkt not scraped (terms). Fixtures use invented names.
+- Ball: gravity 13, faster passes (20 m pass 1.07→0.93 s, lob hang 1.49→1.38 s); OPTIONS → BALL PHYSICS 6 sliders, host's values online.
+- fun100 PASS (2.47–2.49 goals, 22 s/shot, save 0.51–0.54). node --test 469: 465 pass / 1 fail (sim-cold-alloc 1034 B/tick vs 1000) / 3 todo. Ref byte-identical. Report docs/tracking/rounds/U6/U6.md.

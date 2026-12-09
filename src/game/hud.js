@@ -272,6 +272,13 @@ export function createHud({ T, setup, palette = null }) {
           notice(`${codes[t]}: ${what}`, state.tick);
           break;
         }
+        case 'sub': {
+          // U6 (D-U6-game-0 'sub' event, shirt numbers): "BRA: 14 PIMENTEL ON" / "BRA: 2 <> 5 SWAP"
+          const t = e.team === 1 ? 1 : 0;
+          const nm = (n) => { const q = (teams[t]?.players || []).find((x) => x.num === n); return q ? hudName(q) : ''; };
+          notice(e.kind === 'swap' ? `${codes[t]}: ${e.out} <> ${e.in} SWAP` : `${codes[t]}: ${e.in} ${nm(e.in)} ON`.slice(0, 26), state.tick);
+          break;
+        }
         default: break;
       }
     }

@@ -1,0 +1,130 @@
+{
+ "matches": 100,
+ "goalsPerMatch": 2.49,
+ "homeGoals": 126,
+ "awayGoals": 123,
+ "shotsPerMatch": 12.84,
+ "secondsPerShot": 22.6,
+ "shotAccuracy": 0.39,
+ "savesPerMatch": 2.58,
+ "saveRate": 0.51,
+ "possessionSwingsPerMatch": 38.23,
+ "passesPerMatch": 149.57,
+ "passCompletion": 0.9,
+ "deliveriesPerMatch": 179.56,
+ "deliveryCompletion": 0.81,
+ "avgPassLength_m": 14.53,
+ "longPassesPerMatch": 13.63,
+ "longPassAttemptsPerMatch": 26.53,
+ "switchesPerMatch": 11.47,
+ "crossesPerMatch": 1.64,
+ "crossCompletion": 0.34,
+ "thirdsShare": [
+  0.23,
+  0.55,
+  0.22
+ ],
+ "homePossession": 0.5,
+ "setPiecesPerMatch": {
+  "kickoff": 3.49,
+  "throw": 1.67,
+  "corner": 1.17,
+  "goalkick": 0.87,
+  "freekick": 4.39,
+  "penalty": 0.17
+ },
+ "restartDeadMedian_s": 1.03,
+ "restartDeadMax_s": 1.75,
+ "stuckStates": 0,
+ "stillMax_s": 2.8,
+ "longestNoShot_s": 147.7,
+ "foulsPerMatch": 3.28,
+ "yellowsPerMatch": 0.93,
+ "redsPerMatch": 0.04,
+ "sendOffsPerMatch": 0.04,
+ "offsidesPerMatch": 1.28,
+ "stamina90": 0.64,
+ "foulStoppage_s": {
+  "none": {
+   "n": 234,
+   "median": 5.18,
+   "max": 11.83
+  },
+  "yellow": {
+   "n": 90,
+   "median": 8.6,
+   "max": 13.77
+  },
+  "red": {
+   "n": 4,
+   "median": 12,
+   "max": 13.63
+  }
+ },
+ "foulStoppagePerMatch_s": 20.87,
+ "stepMsPerTick": 0.0261,
+ "aiMsPerTick": 0.0154,
+ "aiP99MsPerTick": 0.1,
+ "acceptance": {
+  "goals": {
+   "value": 2.49,
+   "target": "2–8",
+   "pass": true
+  },
+  "stuck": {
+   "value": 0,
+   "target": "0",
+   "pass": true
+  },
+  "restartDead": {
+   "value": 1.03,
+   "target": "≤ 3 s median",
+   "pass": true
+  },
+  "shotRate": {
+   "value": 22.6,
+   "target": "≤ 25 s per shot",
+   "pass": true
+  },
+  "saveRate": {
+   "value": 0.51,
+   "target": "0.45–0.75",
+   "pass": true
+  },
+  "aiBudget": {
+   "value": 0.1,
+   "target": "≤ 0.3 ms p99 (22 players)",
+   "pass": true
+  }
+ },
+ "pass": true,
+ "funChecks": {
+  "eachTeam2Shots": {
+   "value": "74/100",
+   "target": "each team ≥ 2 shots in every match",
+   "pass": false,
+   "lowShotMatches": 26,
+   "zeroShotMatches": 13
+  },
+  "fouls": {
+   "value": 3.28,
+   "target": "4–10 per match",
+   "pass": false
+  },
+  "yellows": {
+   "value": 0.93,
+   "target": "1–3 per match",
+   "pass": false
+  },
+  "reds": {
+   "value": 0.04,
+   "target": "0.05–0.2 per match",
+   "pass": false
+  }
+ },
+ "pitchScale": 1.3333333333333333,
+ "pitch_m": [
+  90.67,
+  146.57
+ ]
+}

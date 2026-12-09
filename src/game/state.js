@@ -30,7 +30,8 @@ export const ACTS = Object.freeze(['idle', 'run', 'dribble', 'windup', 'kick', '
 export const ROLES = Object.freeze(['GK', 'DF', 'MF', 'FW']);
 export const EVENT_KINDS = Object.freeze(['kick', 'bounce', 'post', 'goal', 'out', 'foul', 'card', 'whistle', 'save', 'tackle', 'phase',
   'net', 'deflect',      // B2/S6a: + net (ball hits a net panel), deflect (ball off a player body)
-  'offside', 'tactic']);  // U5 (D-U5-design-4/9): offside {by, team, x, y}; tactic {team, band, why}
+  'offside', 'tactic',   // U5 (D-U5-design-4/9): offside {by, team, x, y}; tactic {team, band, why}
+  'sub']);               // U6 (D-U6-game-0): sub {team, type: 'sub'|'swap', out, in} (shirt numbers)
 /** Restart kinds (MatchState.restart.kind) — the set-piece phases. */
 export const RESTART_KINDS = Object.freeze(['kickoff', 'throw', 'corner', 'goalkick', 'freekick', 'penalty']);
 /** ball.flags bits. */
@@ -155,6 +156,10 @@ export function makeCtl() { return stabilizeShape({ fireT: -1, prevFire: false, 
  *  offRule    U5: 1 = offside law on (setup.offside, default on)
  *  offMask    U5: offside team-mates frozen at the last kick (bit = index − 11·offTeam); offTeam, offBy (kicker)
  *  offs0/1    U5: offsides committed per team (statistics)
+ *  bpSpeed bpGrav bpDrag bpRoll bpBounce bpCurl  U6 (D-U6-game-5): ball physics multipliers of the match
+ *             (setup.ball, OPTIONS → BALL PHYSICS; the host's online); the sim rebuilds its ball params from them
+ *  subs0/1    U6 (D-U6-game-4): substitutions made per team; subOff0/1 shirt numbers subbed off, packed
+ *             base 100 (Σ num·100^k, k = sub index; no re-entry)
  *
  * aux.pitch (U2, D-U2-game-1) is NOT in AUX_KEYS: the pitch scale of this match (pitch.js
  * PITCH_SCALE when it was created). sim.step applies it (setPitchScale) when it differs from
@@ -167,7 +172,15 @@ export const AUX_KEYS = Object.freeze(['started', 'ref', 'halfLen', 'firstKick',
   'shots0', 'shots1', 'onTgt0', 'onTgt1', 'saves0', 'saves1', 'fouls0', 'fouls1', 'stillT', 'dry0', 'dry1',
   'atRef', 'atG', 'yel0', 'yel1', 'red0', 'red1', 'gkDive0', 'gkDive1',
   'fsBy', 'fsOn', 'fsCard', 'fsWhy', 'fsShown', 'fsMask',
-  'lossT0', 'lossT1', 'adj0', 'adj1', 'adjT0', 'adjT1', 'offRule', 'offMask', 'offTeam', 'offBy', 'offs0', 'offs1']);
+  'lossT0', 'lossT1', 'adj0', 'adj1', 'adjT0', 'adjT1', 'offRule', 'offMask', 'offTeam', 'offBy', 'offs0', 'offs1',
+  'bpSpeed', 'bpGrav', 'bpDrag', 'bpRoll', 'bpBounce', 'bpCurl', 'subs0', 'subs1', 'subOff0', 'subOff1']);   // U6
+/** U6 (D-U6-game-5): setup.ball keys → aux keys (multipliers, 1 = the tuning as is). */
+export const BALL_OPT_KEYS = Object.freeze(['speed', 'gravity', 'drag', 'friction', 'bounce', 'curl']);
+export const BALL_AUX_KEYS = Object.freeze(['bpSpeed', 'bpGrav', 'bpDrag', 'bpRoll', 'bpBounce', 'bpCurl']);
+function ballOpt(setup, k) {
+  const v = setup.ball?.[BALL_OPT_KEYS[k]];
+  return typeof v === 'number' && v > 0 && v < 10 ? Math.round(v * 100) / 100 : 1;
+}
 export function makeAux(setup = {}, rngState = 0) {
   // One object literal in AUX_KEYS order (B3/sim-alloc-balance): 28 properties added by
   // keyed stores (a[k] = 0) sent the object to dictionary mode, where every double
@@ -181,6 +194,8 @@ export function makeAux(setup = {}, rngState = 0) {
     fsBy: -1, fsOn: -1, fsCard: 0, fsWhy: -1, fsShown: 0, fsMask: 0,
     lossT0: -1e6, lossT1: -1e6, adj0: 0, adj1: 0, adjT0: -1e6, adjT1: -1e6,
     offRule: setup.offside === false || setup.offside === 0 ? 0 : 1, offMask: 0, offTeam: -1, offBy: -1, offs0: 0, offs1: 0,
+    bpSpeed: ballOpt(setup, 0), bpGrav: ballOpt(setup, 1), bpDrag: ballOpt(setup, 2), bpRoll: ballOpt(setup, 3),
+    bpBounce: ballOpt(setup, 4), bpCurl: ballOpt(setup, 5), subs0: 0, subs1: 0, subOff0: 0, subOff1: 0,
     pitch: PITCH_SCALE,
   });
 }
@@ -201,12 +216,18 @@ export const DEFAULT_TAC = Object.freeze({ preset: 0, auto: 0, block: 2, line: 2
   afterLoss: 0, marking: 0, shadow: 0, cover: 0, triggers: 0, buildUp: 1, directness: 2, tempo: 2, widthIn: 1, rest: 0, switches: 1,
   crossing: 1, counter: 0, fwHold: 0, corners: 1 });
 /** Default duty index per formation tag (= tactics.json defaultDuty through dutyOrder; tests check). */
-export const DUTY_DEFAULT = Object.freeze({ GK: 0, CB: 2, RCB: 2, LCB: 2, RB: 4, LB: 4, RWB: 4, LWB: 4, CM: 7, RCM: 7, LCM: 7, RM: 12, LM: 12,
+export const DUTY_DEFAULT = Object.freeze({ GK: 0, CB: 2, RCB: 2, LCB: 2, RB: 4, LB: 4, RWB: 4, LWB: 4, CM: 7, RCM: 7, LCM: 7, DM: 7, AM: 7, RM: 12, LM: 12,
   RW: 15, LW: 15, ST: 15, CF: 15 });
 function makeTac(src) {
   const r = {};
   for (let i = 0; i < TAC_KEYS.length; i++) { const k = TAC_KEYS[i]; const v = src?.[k]; r[k] = typeof v === 'number' ? v | 0 : DEFAULT_TAC[k]; }
   return r;
+}
+/** U6 (D-U6-game-0): per-slot instruction bytes (move | press << 3 | mark << 5; 0 = defaults). */
+function makeInst(src) {
+  const d = [];
+  for (let k = 0; k < TEAM_SIZE; k++) { const v = src?.[k]; d.push(typeof v === 'number' && v >= 0 && v <= 127 ? v | 0 : 0); }
+  return d;
 }
 function makeDuty(src) {
   const d = [];
@@ -311,6 +332,8 @@ function lineupOf(team, lineup) {
  * @param {number[][]} [setup.duties]       U5: [number[11]|null ×2] duty indices by slot (null → 255 = slot default)
  * @param {number[][]} [setup.lineups]      U5: [number[11]|null ×2] shirt numbers by slot (null → starters)
  * @param {boolean} [setup.offside=true]    U5: offside law (aux.offRule)
+ * @param {number[][]} [setup.insts]        U6: [number[11]|null ×2] per-slot instruction bytes (tactics.encodeInst)
+ * @param {object} [setup.ball]             U6: ball physics multipliers { speed, gravity, drag, friction, bounce, curl }
  * @param {number} [setup.pitchScale]       U2: pitch size (pitch.PITCH_PRESETS; clamped). Applied
  *                                          with pitch.setPitchScale first; omitted → the active one.
  * @returns MatchState
@@ -333,6 +356,7 @@ export function createMatch(setup = {}) {
     referee: makeReferee(),
     tac: [makeTac(setup.tactics?.[0]), makeTac(setup.tactics?.[1])],      // U5 (D-U5-design-2)
     duty: [makeDuty(setup.duties?.[0]), makeDuty(setup.duties?.[1])],
+    inst: [makeInst(setup.insts?.[0]), makeInst(setup.insts?.[1])],      // U6 (D-U6-game-0)
   };
   state.aux = makeAux(setup, state.rngState);
   stabilizeShape(state);
@@ -406,12 +430,12 @@ export function placeForKickoff(state, kickoffTeam, layouts = null) {
 // Adding a MatchState field: add it to makeX/copyMatch below (state.test
 // compares copyInto/clone against a JSON round trip of a played match).
 // ---------------------------------------------------------------------------
-const MATCH_KEYS = 17;            // tick phase phaseT clock half score rngState restart ball players ctrlOf form ctl aux referee tac duty
+const MATCH_KEYS = 18;            // tick phase phaseT clock half score rngState restart ball players ctrlOf form ctl aux referee tac duty inst
 const _spareRestart = new WeakMap();   // dst → restart object kept while dst.restart is null (no realloc)
 
 /** True if v has exactly the MatchState shape copyMatch knows. */
 function isMatchState(v) {
-  if (!v || typeof v !== 'object' || !Array.isArray(v.players) || !v.ball || !v.aux || !v.ctl || !v.form || !v.referee || !v.tac || !v.duty) return false;
+  if (!v || typeof v !== 'object' || !Array.isArray(v.players) || !v.ball || !v.aux || !v.ctl || !v.form || !v.referee || !v.tac || !v.duty || !v.inst) return false;
   let n = 0;
   for (const k in v) if (k) n++;   // fast-mode objects: enum cache, no allocation
   return n === MATCH_KEYS;
@@ -437,7 +461,7 @@ function emptyMatch(src) {
     tick: 0, phase: 'kickoff', phaseT: 0, clock: 0, half: 1, score: [0, 0], rngState: 0,
     restart: null, ball: makeBall(), players: [], ctrlOf: [-1, -1], form: ['', ''],
     ctl: [makeCtl(), makeCtl()], aux: makeAux({}, 0), referee: makeReferee(),
-    tac: [makeTac(null), makeTac(null)], duty: [makeDuty(null), makeDuty(null)],
+    tac: [makeTac(null), makeTac(null)], duty: [makeDuty(null), makeDuty(null)], inst: [makeInst(null), makeInst(null)],
   };
   stabilizeShape(st);
   for (let i = 0; i < src.players.length; i++) st.players.push(makePlayer(i));
@@ -497,11 +521,15 @@ function copyMatch(d, s) {
   y.fsBy = x.fsBy; y.fsOn = x.fsOn; y.fsCard = x.fsCard; y.fsWhy = x.fsWhy; y.fsShown = x.fsShown; y.fsMask = x.fsMask;
   y.lossT0 = x.lossT0; y.lossT1 = x.lossT1; y.adj0 = x.adj0; y.adj1 = x.adj1; y.adjT0 = x.adjT0; y.adjT1 = x.adjT1;
   y.offRule = x.offRule; y.offMask = x.offMask; y.offTeam = x.offTeam; y.offBy = x.offBy; y.offs0 = x.offs0; y.offs1 = x.offs1;
+  y.bpSpeed = x.bpSpeed; y.bpGrav = x.bpGrav; y.bpDrag = x.bpDrag; y.bpRoll = x.bpRoll; y.bpBounce = x.bpBounce; y.bpCurl = x.bpCurl;
+  y.subs0 = x.subs0; y.subs1 = x.subs1; y.subOff0 = x.subOff0; y.subOff1 = x.subOff1;
   for (let t = 0; t < 2; t++) {
     const st = s.tac[t], dt = d.tac[t];
     for (let i = 0; i < TAC_KEYS.length; i++) dt[TAC_KEYS[i]] = st[TAC_KEYS[i]];
     const sd = s.duty[t], dd = d.duty[t];
     for (let k = 0; k < TEAM_SIZE; k++) dd[k] = sd[k];
+    const si = s.inst[t], di = d.inst[t];
+    for (let k = 0; k < TEAM_SIZE; k++) di[k] = si[k];
   }
   const sr2 = s.referee, dr = d.referee;
   dr.x = sr2.x; dr.y = sr2.y; dr.vx = sr2.vx; dr.vy = sr2.vy; dr.face = sr2.face; dr.act = sr2.act; dr.actT = sr2.actT; dr.target = sr2.target; dr.next = sr2.next;
@@ -599,6 +627,11 @@ export function hashState(state) {
       for (let k = 0; k < TEAM_SIZE; k++) h.u32(state.duty[t][k] & 0xff);
     }
   } else h.u32(0);
+  if (state.inst) {                   // U6 per-slot instructions: hashed only when any is set (pre-U6 goldens unchanged)
+    let any = 0;
+    for (let t = 0; t < 2; t++) for (let k = 0; k < TEAM_SIZE; k++) any |= state.inst[t][k];
+    if (any) { h.u32(2); for (let t = 0; t < 2; t++) for (let k = 0; k < TEAM_SIZE; k++) h.u32(state.inst[t][k] & 0xff); }
+  }
   if (state.ctl) {
     for (let s = 0; s < 2; s++) {
       const c = state.ctl[s];

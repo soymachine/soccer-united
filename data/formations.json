@@ -63,6 +63,22 @@
         { "tag": "ST", "role": "FW", "x": 28, "d": 50 }
       ]
     },
+    "4-2-3-1": {
+      "_doc": "U6 (D-U6-game-3): two holding midfielders (DM), an attacking midfielder (AM) between the lines and two wide men; the AM slot has its own instruction group (run in behind / between lines / drift wide).",
+      "slots": [
+        { "tag": "GK", "role": "GK", "x": 34, "d": 2 },
+        { "tag": "RB", "role": "DF", "x": 56, "d": 20 },
+        { "tag": "CB", "role": "DF", "x": 41, "d": 15 },
+        { "tag": "CB", "role": "DF", "x": 27, "d": 15 },
+        { "tag": "LB", "role": "DF", "x": 12, "d": 20 },
+        { "tag": "DM", "role": "MF", "x": 41, "d": 29 },
+        { "tag": "DM", "role": "MF", "x": 27, "d": 29 },
+        { "tag": "RM", "role": "MF", "x": 57, "d": 41 },
+        { "tag": "AM", "role": "MF", "x": 34, "d": 42 },
+        { "tag": "LM", "role": "MF", "x": 11, "d": 41 },
+        { "tag": "ST", "role": "FW", "x": 34, "d": 52 }
+      ]
+    },
     "4-5-1": {
       "slots": [
         { "tag": "GK", "role": "GK", "x": 34, "d": 2 },

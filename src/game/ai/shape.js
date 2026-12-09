@@ -275,8 +275,10 @@ export function supportTarget(ctx, state, i, out) {
   const win = Math.max(1, Math.round(A.supportRunEvery_s / ctx.dt));
   const slot = Math.floor(state.tick / win);
   const inWin = state.tick - slot * win;
-  if (p.role !== 'DF' && inWin < A.runTime_s / ctx.dt && runnerOf(ctx, state, t, slot) === i) {
-    const row = dutyRow(state, i);
+  const row = dutyRow(state, i), runT = A.runTime_s / ctx.dt;
+  // U6 (D-U6-game-3): "run in behind" / "late runs" also run in a window of their own (every 2nd window, phase by player)
+  const own = ctx.dutyFx[row + FX.runFree] > 0 && ((state.tick + i * 53) % (2 * win)) < runT;
+  if (p.role !== 'DF' && ((inWin < runT && runnerOf(ctx, state, t, slot) === i) || own)) {
     out[1] += sgn * (A.runDepth_m + ctx.dutyFx[row + FX.runDepthAdd_m]);
     out[0] = CX + (out[0] - CX) * 0.7;
     // offside: the run starts ON the line (the pass is led beyond it; the receiver is then free);

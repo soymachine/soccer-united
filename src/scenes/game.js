@@ -35,6 +35,7 @@ import { createMenus, loadOptions, saveOptions } from '../game/menus.js';
 import { UI_COLOURS } from '../game/hud.js';
 import { createPlay } from './play.js';
 import { attachFormations } from '../game/teams.js';
+import * as TEAMS from '../game/teams.js';
 import { applyOptions } from '../game/tuning.js';
 import { createCharacterView } from '../game/view/characters.js';
 import { rotFromFrame } from '../engine/anim/skeleton.js';
@@ -45,9 +46,33 @@ import { loadTacticsApi } from '../game/view/tactics-api.js';
 
 const FIG_SRC = [[20, 170], [180, 170]];   // screen px of the team-select figure source patches (under the panels)
 const HALF_AUTO = 8 * 60;                   // half-time card auto-continues after 8 s
+/** Nav events with frame-px coordinates (taps; U6 pointer drag), shifted to the menu origin. */
+const PTR_EV = new Set(['tap', 'pdown', 'pmove', 'pup', 'pcancel']);
+
+/** U6: localStorage key of the custom teams (GAME's teamimport CUSTOM_KEY; same literal). */
+const CUSTOM_KEY_FALLBACK = 'su.customTeams';
 
 export async function create(ctx) {
-  const { T, teams, params, layout, glc } = ctx;
+  const { T, teams: shipped, params, layout, glc } = ctx;
+  // U6 (D-U6-front-6): custom teams (TEAM EDITOR, localStorage) appended to teams.json by GAME's
+  // mergeTeams; `teams` is the merged list everywhere offline (menus, matches). The attract demo
+  // keeps the shipped teams; online the host sends its custom teams in the room setup.
+  // the importer module loads at boot only when custom teams are saved (else on TEAM EDITOR)
+  let TI = null;
+  let hasSaved = false;
+  try { hasSaved = (localStorage.getItem(CUSTOM_KEY_FALLBACK) || '[]').length > 2; } catch { hasSaved = false; }
+  if (hasSaved) { try { TI = await import('../game/teamimport/index.js'); } catch { TI = null; } }
+  const customKey = () => TI?.CUSTOM_KEY || CUSTOM_KEY_FALLBACK;
+  function loadCustoms() {
+    try { const a = JSON.parse(localStorage.getItem(customKey()) || '[]'); return Array.isArray(a) ? a.filter((t) => t && Array.isArray(t.players)) : []; } catch { return []; }
+  }
+  function merged(cs) {
+    if (!cs.length) return shipped;
+    try { if (TI?.mergeTeams) return TI.mergeTeams(shipped, cs); } catch (e) { console.warn('mergeTeams', e); }
+    return { ...shipped, teams: [...shipped.teams, ...cs] };
+  }
+  let customs = loadCustoms();
+  let teams = merged(customs);
   const q = params.raw;
   if (!T.formations) {
     const r = await fetch('data/formations.json', { cache: 'no-store' });
@@ -115,7 +140,7 @@ export async function create(ctx) {
     demoBusy = true;
     demoStop = stopN;
     try {
-      const list = teams.teams || [];
+      const list = shipped.teams || [];
       const a = nextSeed() % list.length; let b = nextSeed() % list.length; if (b === a) b = (a + 1) % list.length;
       // U2: the demo plays on the chosen pitch size; the profile is set before the renderer
       // exists (render passes read the pitch geometry at creation)
@@ -128,7 +153,7 @@ export async function create(ctx) {
       const r = mkR();
       let d;
       try {
-        d = await createPlay({ T, teams, renderer: r, lib, layout, cfg: { home: list[a].code, away: list[b].code, humans: [null, null], halfLength_s: 60, seed: nextSeed(), sfx: false, pitchScale: ps,
+        d = await createPlay({ T, teams: shipped, renderer: r, lib, layout, cfg: { home: list[a].code, away: list[b].code, humans: [null, null], halfLength_s: 60, seed: nextSeed(), sfx: false, pitchScale: ps,
           auto: [true, true], offside: !!options.offside, difficulty: options.difficulty }, audio });
       } catch (e) { r.dispose(); throw e; }
       // a match started (or the demo was stopped) while this one was being built: drop it
@@ -225,6 +250,8 @@ export async function create(ctx) {
       pitchScale: pitchPreset(options.pitchSize).pitchScale,   // U2
       // U5: SQUAD / TACTIC picks (menus) and the offside option; CPU sides adjust by the score
       ...(sel.tactics ? { tactics: sel.tactics, duties: sel.duties, lineups: sel.lineups } : {}),
+      ...(sel.insts ? { insts: sel.insts } : {}),   // U6: per-player orders (D-U6-game-0)
+      ball: { ...menus.ballOpts },                  // U6: OPTIONS → BALL PHYSICS (D-U6-front-5)
       ...(sel.formations ? { formations: sel.formations } : {}),
       offside: sel.offside ?? !!options.offside,
       difficulty: options.difficulty,
@@ -242,6 +269,7 @@ export async function create(ctx) {
     const ps = session ? (session.view?.aux?.pitch ?? session.config?.pitchScale ?? session.setup?.pitchScale) : cfg.pitchScale;
     if (ps) setPitchScale(ps);
     matchR = mkR();
+    squadQ.length = 0; squadSentT = -1e9;   // U6-fix: no queued sub carries into a new match
     match = await createPlay({ T, teams, renderer: matchR, input, lib, cfg, session, audio, layout });
     flow = 'match'; overlay = null; halfShown = 0; overlayT = 0;
     input.setMode('play');
@@ -272,11 +300,16 @@ export async function create(ctx) {
         case 'start':
           if (data.online) {
             if (data.online.role === 'host') {
+              // U6: custom teams travel in the room setup (room.js packs them with GAME's packTeam)
+              const cust = [data.home, data.away].map((c) => { const t = (teams.teams || []).find((x) => x.code === c); return t?.custom ? t : null; });
               data.online.start({ home: data.home, away: data.away, halfLength_s: options.halfLength, difficulty: options.difficulty, seed: nextSeed(),
+                ...(cust[0] || cust[1] ? { custom: cust } : {}),
                 pitchScale: pitchPreset(options.pitchSize).pitchScale,   // U2: the host's pitch size applies to both
                 // U5 (tactics.md §8): the host's offside option and his side's SQUAD / TACTIC pick
                 offside: !!options.offside,
-                ...(data.tactics ? { tactics: data.tactics, duties: data.duties, lineups: data.lineups, formations: data.formations } : {}) });
+                ...(data.tactics ? { tactics: data.tactics, duties: data.duties, lineups: data.lineups, formations: data.formations } : {}),
+                ...(data.insts ? { insts: data.insts } : {}),
+                ball: { ...menus.ballOpts } });   // U6: the host's ball physics apply to both
             }
             return;   // both sides start on the room's 'start' event
           }
@@ -303,6 +336,14 @@ export async function create(ctx) {
           break;
         case 'continue': overlay = null; input.setMode('play'); break;
         case 'setTactic': setTactic(data); break;
+        case 'ballOpts':
+          // U6: offline, a change in the pause applies to the match in play (the sim rebuilds its
+          // ball params when aux bp* change, D-U6-game-0); online the room's (host's) values stay
+          if (match && !match.online) {
+            const a = match.state.aux;
+            a.bpSpeed = data.speed; a.bpGrav = data.gravity; a.bpDrag = data.drag; a.bpRoll = data.friction; a.bpBounce = data.bounce; a.bpCurl = data.curl;
+          }
+          break;
         case 'quit': closeRoom(); toMenus('title'); break;
         case 'rematch': if (lastCfg && !lastCfg.online) startMatch({ ...lastCfg, seed: nextSeed() }); else { closeRoom(); toMenus('play'); } break;
         case 'newTeams': {
@@ -319,7 +360,7 @@ export async function create(ctx) {
     touchOnly: () => input.touchOnly,
     roomApi: () => import('../net/room.js'),
     // ?broker=ws://host:port/peerjs?key=peerjs selects a self-hosted broker (server/broker.mjs; tests)
-    roomOpts: () => ({ T, teams, name: 'PLAYER', ...(q.broker ? { brokers: [q.broker] } : {}) }),
+    roomOpts: () => ({ T, teams: shipped, name: 'PLAYER', ...(q.broker ? { brokers: [q.broker] } : {}) }),
     copy: (text) => copyText(text),
     hud: () => match?.hud || null,
     ui: () => (flow === 'match' ? matchR : menus.screen === 'teams' && teamR ? teamR : demoR)?.uiIdx || null,
@@ -327,7 +368,31 @@ export async function create(ctx) {
     soundHint: () => audio.state === 'locked' && input.pads.lastUse > 0 && !input.keyboard.lastUse && !input.touch.lastUse,
     state: () => match?.state || null,
     isOnline: () => !!match?.online,
-    textEntry: (on) => { input.textEntry(on); input.wasdNav = !on; },
+    textEntry: (on, o) => { input.textEntry(on, o); input.wasdNav = !on; },
+    // U6: TEAM EDITOR (owner item 4): GAME's pure importer, Wikipedia fetch, custom teams
+    importer: async () => { if (!TI) TI = await import('../game/teamimport/index.js'); return TI; },
+    wikiModule: () => import('../game/teamimport/wiki.js'),
+    shippedTeams: () => shipped,   // U6-fix: the editor's import borrows the shipped kit of the same country
+    fetchText: async (url) => {
+      const r = await fetch(url, { headers: { 'Api-User-Agent': 'SoccerUnited-TeamEditor/1.0 (browser game; one request per import)' } });
+      if (!r.ok) { const e = new Error(`HTTP ${r.status}`); e.status = r.status; throw e; }
+      return r.text();
+    },
+    download: (name, text) => {
+      try {
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([text], { type: name.endsWith('.json') ? 'application/json' : 'text/csv' }));
+        a.download = name; document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+      } catch { /* no download in this browser: the clipboard copy remains */ }
+    },
+    customTeams: () => customs,
+    saveCustomTeams: (arr) => {
+      customs = arr.slice();
+      try { localStorage.setItem(customKey(), JSON.stringify(customs)); } catch (e) { console.warn('custom teams not saved', e); }
+      teams = merged(customs);
+      menus.setTeams(teams);
+    },
     figureSrc: (side) => figSrc(side),
     /** U2: the zoom level in use, as an offset from the screen's default (options ZOOM row). */
     zoomOffset: () => (ctx.zoomInfo ? ctx.zoomInfo().offset : options.zoom),
@@ -338,6 +403,8 @@ export async function create(ctx) {
     // U5: SQUAD / TACTIC
     tactics: () => tacApi,
     T: () => T,
+    // U6-fix: changes queued for the next dead ball (the pause SQUAD shows them as made)
+    pendingSquad: (t) => squadQ.filter((q) => q.team === t).map((q) => q.change),
     /** Local human teams of the match in play: [{ team, label, side }] (pause → TACTICS). */
     humanTeams: () => {
       if (!match) return [];
@@ -348,6 +415,22 @@ export async function create(ctx) {
       return out;
     },
     matchTeams: () => match?.setup?.teams || [null, null],
+    matchKits: () => match?.setup?.kits || null,
+    /**
+     * U6 (D-U6-front-2): palette index of an RGB colour for menu art (board shirts, the fit
+     * green) in the renderer drawing the menus now; nearest existing colour when it is full.
+     */
+    ink: (rgb) => {
+      const r = (flow === 'match' ? matchR : menus.screen === 'teams' && teamR ? teamR : demoR);
+      if (!r) return -1;
+      const pal = r.palette, k = rgb.join(',');
+      let i = pal.indexOf(rgb);
+      if (i >= 0) return i;
+      try { return pal.add(`ui:${k}`, rgb); } catch { /* full: nearest */ }
+      let best = -1, bd = 1e9;
+      pal.colours.forEach((c, j) => { const d = (c[0] - rgb[0]) ** 2 + (c[1] - rgb[1]) ** 2 + (c[2] - rgb[2]) ** 2; if (d < bd) { bd = d; best = j; } });
+      return best;
+    },
   };
 
   /**
@@ -358,14 +441,45 @@ export async function create(ctx) {
   function setTactic(ch) {
     if (!match || !ch) return;
     const code = match.setup?.teams?.[ch.team]?.code || '';
+    const tac = { team: ch.team, form: ch.form, rec: ch.rec, duty: ch.duty, ...(ch.inst ? { inst: ch.inst } : {}) };
+    // U6 (D-U6-game-0): substitutions / swaps go one by one at tick boundaries (squadQ, step())
+    for (const c of ch.changes || []) squadQ.push({ team: ch.team, change: c, tries: 0 });
     if (match.online) {
       const send = room?.sendTactic || room?.setTactic || room?.tactic;
-      if (typeof send === 'function') { send.call(room, ch); match.hud?.notice?.(`${code}: PENDING`); }
+      if (typeof send === 'function') { send.call(room, tac); match.hud?.notice?.(`${code}: PENDING`); }
       else match.hud?.notice?.('ONLINE: TACTICS LOCKED');
       return;
     }
-    tacApi.applyChange(match.state, ch.team, ch);
-    match.hud?.notice?.(`${code}: NEW TACTIC`);
+    tacApi.applyChange(match.state, ch.team, tac);
+    if (!(ch.changes || []).length) match.hud?.notice?.(`${code}: NEW TACTIC`);
+  }
+  /**
+   * U6: pending squad changes { team, change: { kind:'swap', a, b } | { kind:'sub', out, in } }.
+   * Offline: GAME's applySquadChange between two sim steps (retried while the phase refuses,
+   * e.g. a goal celebration); online: room.squad(change), one per 0.5 s per team (host rule).
+   */
+  const squadQ = [];
+  let squadSentT = -1e9;
+  function pumpSquad() {
+    if (!match || !squadQ.length) { squadQ.length = 0; return; }
+    const q = squadQ[0], st = match.state, teamData = match.setup?.teams?.[q.team];
+    if (match.online) {
+      if (tickN - squadSentT < 32) return;
+      squadSentT = tickN; squadQ.shift();
+      try { room?.squad?.(q.change); } catch (e) { console.warn('squad', e); }
+      return;
+    }
+    if (typeof TEAMS.applySquadChange !== 'function') { squadQ.length = 0; return; }
+    const chk = TEAMS.squadCheck ? TEAMS.squadCheck(T, st, q.team, q.change, teamData) : { ok: true };
+    if (!chk.ok) {
+      // U6-fix: subs wait for the next dead ball (GAME D-U6-fix-game-3), however long the ball stays in play
+      if (chk.why === 'phase' && st.phase !== 'end') { if (++q.tries === 1 && q.change.kind === 'sub') match.hud?.notice?.('SUB AT NEXT STOPPAGE'); return; }
+      squadQ.shift(); match.hud?.notice?.(`SUB REFUSED: ${String(chk.why || '').toUpperCase()}`);
+      return;
+    }
+    squadQ.shift();
+    const ev = TEAMS.applySquadChange(T, st, q.team, q.change, teamData);
+    if (ev) { emit([ev], st, 'match'); match.hud?.update?.(st, [ev]); }
   }
   const menus = createMenus({ teams, options, env });
 
@@ -403,7 +517,7 @@ export async function create(ctx) {
     // U2: zoom keys / wheel / pinch act in play only (menus are drawn at a level that holds 320×256)
     if (ev.type === 'zoomIn' || ev.type === 'zoomOut') { if (flow === 'match' && !overlay) zoomStep(ev.type === 'zoomIn' ? 1 : -1); return; }
     // taps arrive in frame px: the 320×256 menu layouts sit at the menu origin
-    if (ev.type === 'tap' && (uiOx || uiOy)) ev = { ...ev, x: ev.x - uiOx, y: ev.y - uiOy };
+    if (PTR_EV.has(ev.type) && (uiOx || uiOy)) ev = { ...ev, x: ev.x - uiOx, y: ev.y - uiOy };
     if (!(flow === 'match' && !overlay) || ev.type === 'pause') { const b = BLIP[ev.type]; if (b) audio.play('blip', 0, b); }
     if (flow === 'match' && !overlay) {
       if (ev.type === 'pause') {
@@ -434,6 +548,7 @@ export async function create(ctx) {
     menus.tick();
     // portrait touch play: frame at the top, controls below (hud.md §4)
     ctx.setFrameTop?.(flow === 'match' && input.touch.active && window.innerHeight > window.innerWidth);
+    if (flow === 'match' && match && !overlay) pumpSquad();
     if (flow === 'match' && match) {
       const turn = input.touch.active && input.touch.layout?.mode === 'turn';
       const frozen = overlay !== null || turn;

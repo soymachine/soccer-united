@@ -6,6 +6,8 @@
 //   inp.drainNav(fn)                    // fn({ type, ch?, x?, y?, text?, pad? }) since the last drain
 //        types: up down left right fire back pause char paste tap zoomIn zoomOut (U2: +/− keys, wheel, pinch)
 //               tabPrev tabNext auto (U5: Q/E/Tab, Y; pad LB/RB, Y)
+//               pdown pmove pup pcancel { x, y, kind } (U6: menu pointer drag, frame px; a pup is followed by the tap)
+//   inp.textEntry(on, { full })        // U6: full = any printable char, case kept (team editor names / URLs)
 //   inp.player(slot, out)               // out = { dx, dy, fire, fire2 } for human slot 0 / 1
 //   inp.setMode('menu' | 'play')        // touch overlay only in play
 //   inp.textEntry(on)                   // hidden <input> to raise the OS keyboard (room code, touch)
@@ -49,6 +51,14 @@ export function createInput({ getFrameRect, bindings = DEFAULT_BINDINGS, leftHan
     onTap: (x, y, kind) => push({ type: 'tap', x, y, kind }),
     onPause: () => push({ type: 'pause' }),
     onZoom: (d) => push({ type: d > 0 ? 'zoomIn' : 'zoomOut', src: 'pinch' }),
+    // U6-front (D-U6-front-3): pointer press / move / release in frame px (menus: drag & drop).
+    // Moves are coalesced (the last queued move is updated) so a drag never floods the queue.
+    onPointer: (type, x, y, kind) => {
+      if (mode !== 'menu') return;
+      const last = queue[queue.length - 1];
+      if (type === 'pmove' && last && last.type === 'pmove') { last.x = x; last.y = y; return; }
+      push({ type, x, y, kind });
+    },
   });
   // U2: mouse wheel / trackpad pinch (ctrl+wheel) → zoom steps (one step per ~100 px of wheel)
   let wheelAcc = 0, wheelT = 0;
@@ -80,6 +90,7 @@ export function createInput({ getFrameRect, bindings = DEFAULT_BINDINGS, leftHan
       // not while typing a room code (P is a code symbol)
       if (e.code === 'KeyP' && !textMode) { if (!e.repeat) push({ type: 'pause', code: e.code }); return; }
     }
+    if (textMode === 'full' && e.key && e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) { push({ type: 'char', ch: e.key }); return; }
     if (textMode && e.key && e.key.length === 1 && /[a-z0-9]/i.test(e.key)) { push({ type: 'char', ch: e.key.toUpperCase() }); return; }
     let t = NAV_KEYS[e.code] || (wasdNav && !textMode ? NAV_WASD[e.code] : undefined);
     if (textMode && (e.code === 'Space' || e.code === 'KeyX' || e.code === 'KeyF' || e.code === 'KeyZ' || e.code === 'KeyG')) t = undefined;
@@ -102,8 +113,8 @@ export function createInput({ getFrameRect, bindings = DEFAULT_BINDINGS, leftHan
     setMode(m) { mode = m; touch.setMode(m); },
     /** WASD as menu arrows (off while typing a room code: those letters are code symbols). */
     set wasdNav(v) { wasdNav = !!v; },
-    textEntry(on) {
-      textMode = !!on;
+    textEntry(on, o = undefined) {
+      textMode = on ? (o?.full ? 'full' : true) : false;
       if (on && touch.active) {
         if (!hidden) {
           hidden = document.createElement('input');

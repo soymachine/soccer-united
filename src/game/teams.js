@@ -14,7 +14,7 @@
 import { deltaE, hexToRgb } from '../engine/math/oklab.js';
 import { CX, CY, LENGTH, WIDTH, PITCH_SCALE, CENTRE_CIRCLE_R, defendedEnd } from './pitch.js';
 import { TEAM_SIZE, ROLES, slotOf } from './state.js';
-import { autoTactic } from './tactics.js';
+import { autoTactic, defaultLineup } from './tactics.js';
 
 /** Built-in fallback (same numbers as data/formations.json "4-4-2"). */
 export const DEFAULT_FORMATIONS = Object.freeze({
@@ -155,7 +155,8 @@ export function pickKits(teamA, teamB) {
  * @param {object} o { home, away, seed, halfLength_s, humans, kickoffTeam, formations,
  *   U5: tactics [TacRec|null ×2], duties [number[11]|null ×2], lineups [number[11]|null ×2],
  *   offside (default true), auto [bool, bool] (CPU teams: tactics.autoTactic when no tactic
- *   is given; needs o.T with attachTactics), difficulty (autoTactic; default T.options) }
+ *   is given; needs o.T with attachTactics), difficulty (autoTactic; default T.options),
+ *   U6: insts [number[11]|null ×2] (per-slot instructions), ball { speed, gravity, drag, friction, bounce, curl } }
  * setup.autoWhy[t] reports the automatic choice (null for given tactics).
  */
 export function matchSetup(teamsJson, o = {}) {
@@ -189,5 +190,137 @@ export function matchSetup(teamsJson, o = {}) {
     pitchScale: o.pitchScale,          // U2: undefined → the active pitch (createMatch)
     tactics, duties, lineups, autoWhy,
     offside: o.offside ?? true,
+    insts: [o.insts?.[0] ?? null, o.insts?.[1] ?? null],     // U6 (D-U6-game-0): per-slot instruction bytes
+    ball: o.ball ?? null,                                    // U6 (D-U6-game-5): ball physics multipliers
   };
+}
+
+// ---------------------------------------------------------------------------
+// U6 (D-U6-game-0 / D-U6-game-4): line-up editing and mid-match swaps / substitutions
+// ---------------------------------------------------------------------------
+
+/** Pre-match: the line-up the menus start from (11 shirt numbers by slot; createMatch's order). */
+export function startingLineup(team, formation, T) { return defaultLineup(team, formation, T); }
+
+/** Pre-match: swap the players of formation slots a and b (new array). */
+export function lineupSwap(lineup, a, b) {
+  const l = lineup.slice(); const x = l[a]; l[a] = l[b]; l[b] = x; return l;
+}
+/** Pre-match: shirt number `num` into slot k (a starter elsewhere swaps with slot k; a bench player replaces it). New array. */
+export function lineupSub(lineup, k, num) {
+  const l = lineup.slice(), j = l.indexOf(num);
+  if (j >= 0) l[j] = l[k];
+  l[k] = num;
+  return l;
+}
+/** The squad minus the line-up: GK, DF, MF, FW, then by shirt number. */
+export function benchOf(team, lineup) {
+  const ord = { GK: 0, DF: 1, MF: 2, FW: 3 };
+  return (team?.players ?? []).filter((p) => !lineup.includes(p.num)).sort((a, b) => (ord[a.pos] ?? 4) - (ord[b.pos] ?? 4) || a.num - b.num);
+}
+
+/** Substitutions left for team t (gameplay.match.maxSubs, default 5). */
+export function subsLeft(T, state, t) {
+  const max = T.gameplay.match.maxSubs ?? 5, n = t === 0 ? state.aux.subs0 : state.aux.subs1;
+  return Math.max(0, max - (n | 0));
+}
+/** Shirt numbers team t has substituted off (no re-entry). */
+export function subbedOff(state, t) {
+  let v = (t === 0 ? state.aux.subOff0 : state.aux.subOff1) || 0;
+  const out = [];
+  while (v > 0) { out.push(v % 100); v = Math.floor(v / 100); }
+  return out;
+}
+function indexOfNum(state, t, num) {
+  for (let i = t * TEAM_SIZE; i < t * TEAM_SIZE + TEAM_SIZE; i++) if (state.players[i].num === num) return i;
+  return -1;
+}
+
+/**
+ * Can team t make `change` now? { kind: 'swap', a, b } (two on-pitch shirt numbers) or
+ * { kind: 'sub', out, in } (on-pitch `out`, bench `in` from teamData.players).
+ * → { ok, why } with why ∈ 'phase' (full time; a sub also while the ball is in play) | 'keeper' | 'unknown' | 'same' | 'sentoff' | 'limit' | 'reentry' | 'onpitch' | 'kind'.
+ */
+export function squadCheck(T, state, t, change, teamData) {
+  if (!change || (t !== 0 && t !== 1)) return { ok: false, why: 'kind' };
+  if (state.phase === 'end') return { ok: false, why: 'phase' };
+  const gk = t * TEAM_SIZE;                    // formation slot 0 = the keeper's index
+  const isKeeper = (num) => (teamData?.players?.find((p) => p.num === num)?.pos ?? null) === 'GK';
+  if (change.kind === 'swap') {
+    const a = indexOfNum(state, t, change.a), b = indexOfNum(state, t, change.b);
+    if (a < 0 || b < 0) return { ok: false, why: 'unknown' };
+    if (a === b) return { ok: false, why: 'same' };
+    if (state.players[a].sentOff || state.players[b].sentOff) return { ok: false, why: 'sentoff' };
+    // U6-fix (D-U6-fix-game-3): host-side keeper rule — only a keeper moves into the keeper slot
+    // (checked when the squad is known; FRONT has the same rule in its UI)
+    if (teamData && (a === gk || b === gk) && !isKeeper(a === gk ? change.b : change.a)) return { ok: false, why: 'keeper' };
+    return { ok: true, why: '' };
+  }
+  if (change.kind === 'sub') {
+    const o = indexOfNum(state, t, change.out);
+    if (o < 0) return { ok: false, why: 'unknown' };
+    if (state.players[o].sentOff) return { ok: false, why: 'sentoff' };
+    if (indexOfNum(state, t, change.in) >= 0) return { ok: false, why: 'onpitch' };
+    if (!teamData?.players?.some((p) => p.num === change.in)) return { ok: false, why: 'unknown' };
+    if (o === gk && !isKeeper(change.in)) return { ok: false, why: 'keeper' };
+    // U6-fix (D-U6-fix-game-3): substitutions at a dead ball only (not while the ball is in play);
+    // offline the scene retries, online the host queues the change until the next stoppage
+    if (state.phase === 'play') return { ok: false, why: 'phase' };
+    if (subbedOff(state, t).includes(change.in)) return { ok: false, why: 'reentry' };
+    if (subsLeft(T, state, t) <= 0) return { ok: false, why: 'limit' };
+    return { ok: true, why: '' };
+  }
+  return { ok: false, why: 'kind' };
+}
+
+// every MatchState field that names a player by index (a swap exchanges two indices)
+function remapIndex(state, a, b) {
+  const m = (v) => (v === a ? b : v === b ? a : v);
+  const bit = (mask, x, y) => {   // exchange bits x and y of mask
+    const bx = (mask >>> x) & 1, by = (mask >>> y) & 1;
+    if (bx === by) return mask;
+    return mask ^ ((1 << x) | (1 << y));
+  };
+  const B = state.ball, A = state.aux;
+  B.owner = m(B.owner); B.lastTouch = m(B.lastTouch); B.at.kicker = m(B.at.kicker);
+  for (let s = 0; s < 2; s++) { state.ctrlOf[s] = m(state.ctrlOf[s]); state.ctl[s].atKicker = m(state.ctl[s].atKicker); }
+  A.kickId = m(A.kickId); A.noOwnId = m(A.noOwnId); A.passTo = m(A.passTo); A.offBy = m(A.offBy); A.fsBy = m(A.fsBy); A.fsOn = m(A.fsOn);
+  if (A.noDirect > 0) A.noDirect = m(A.noDirect - 1) + 1;
+  A.slideBall = bit(A.slideBall, a, b); A.slideBody = bit(A.slideBody, a, b); A.actHit = bit(A.actHit, a, b); A.fsMask = bit(A.fsMask, a, b);
+  const base = a < TEAM_SIZE ? 0 : TEAM_SIZE;
+  if (A.offTeam === (base ? 1 : 0)) A.offMask = bit(A.offMask, a - base, b - base);
+  if (state.restart) state.restart.takerId = m(state.restart.takerId);
+  if (state.referee) state.referee.target = m(state.referee.target);
+}
+
+const IDENT = ['num', 'stamina', 'card', 'x', 'y', 'vx', 'vy', 'face', 'act', 'actT', 'actDir', 'ctrl'];
+
+/**
+ * Apply a swap / substitution to team t of a live state at a tick boundary (offline: between two
+ * sim steps; online: the host, then a FULL keyframe). Deterministic, no rng. Returns the 'sub'
+ * event record { t, kind: 'sub', team, type, out, in } or null when squadCheck refuses.
+ *  swap: the two players exchange player indices (formation slots, roles and duties stay with the
+ *        slot): each keeps his spot on the pitch, his act and his control, then runs to his new slot.
+ *  sub:  the bench player takes the replaced player's index, spot and act (stamina 1, no card).
+ */
+export function applySquadChange(T, state, t, change, teamData) {
+  const c = squadCheck(T, state, t, change, teamData);
+  if (!c.ok) return null;
+  if (change.kind === 'swap') {
+    const a = indexOfNum(state, t, change.a), b = indexOfNum(state, t, change.b);
+    const P = state.players[a], Q = state.players[b];
+    for (const k of IDENT) { const x = P[k]; P[k] = Q[k]; Q[k] = x; }
+    for (const k in P.attr) { const x = P.attr[k]; P.attr[k] = Q.attr[k]; Q.attr[k] = x; }
+    remapIndex(state, a, b);
+    return { t: state.tick, kind: 'sub', team: t, type: 'swap', out: change.a, in: change.b };
+  }
+  const o = indexOfNum(state, t, change.out), p = state.players[o];
+  const src = teamData.players.find((q) => q.num === change.in);
+  p.num = src.num; p.stamina = 1; p.card = 0;
+  for (const k in p.attr) { const v = src[k]; p.attr[k] = typeof v === 'number' ? (v < 0 ? 0 : v > 10 ? 10 : Math.round(v)) : 5; }
+  const A = state.aux, n = t === 0 ? A.subs0 : A.subs1;
+  let w = 1; for (let k = 0; k < n; k++) w *= 100;
+  const packed = (t === 0 ? A.subOff0 : A.subOff1) + change.out * w;
+  if (t === 0) { A.subs0 = n + 1; A.subOff0 = packed; } else { A.subs1 = n + 1; A.subOff1 = packed; }
+  return { t: state.tick, kind: 'sub', team: t, type: 'sub', out: change.out, in: change.in };
 }

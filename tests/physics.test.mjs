@@ -21,6 +21,9 @@ import { serve, launchChromium } from './helpers/browser.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const RAW = {};
 for (const n of ['render', 'gameplay', 'ai', 'camera', 'anim']) RAW[n] = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/tuning', `${n}.json`), 'utf8'));
+// U6 (D-U6-game-5): these tables check the integrator against the B1 reference ball; U6 retuned the shipped
+// ball (g 13, drag 0.008, roll 0.33/0.85; table: tools/qa/tactics-ball.mjs), so the reference constants are pinned here.
+Object.assign(RAW.gameplay.ball, { gravity_mps2: 11, gravityRef_mps2: 11, airDrag: 0.010, rollLinear_hz: 0.36, rollConst_mps2: 0.9 });
 const T = makeTuning(RAW);
 const P = makeBallParams(T);
 const GOALS = createGoals(GOAL, CX, LENGTH);
@@ -415,11 +418,12 @@ test('determinism: physics tape is bit-identical in Chromium and Node', async (t
   try {
     const page = await browser.newPage();
     await page.goto(`${srv.url}/__blank`);
-    const inBrowser = await page.evaluate(async () => {
+    const inBrowser = await page.evaluate(async (pin) => {
       const m = await import('/tests/helpers/physics-scenario.mjs');
       const raw = { gameplay: await (await fetch('/data/tuning/gameplay.json')).json() };
+      Object.assign(raw.gameplay.ball, pin);     // U6: the same pinned reference ball as RAW above
       return m.runPhysicsScenario(raw);
-    });
+    }, { gravity_mps2: 11, gravityRef_mps2: 11, airDrag: 0.010, rollLinear_hz: 0.36, rollConst_mps2: 0.9 });
     const inNode = runPhysicsScenario({ gameplay: RAW.gameplay });
     assert.deepEqual(inBrowser.tape, inNode.tape);
     t.diagnostic(`${inNode.tape.length} tape hashes identical (final ${inNode.final})`);

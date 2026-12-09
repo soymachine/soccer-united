@@ -19,9 +19,15 @@ export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '
 const readJson = (p) => JSON.parse(fs.readFileSync(path.join(ROOT, p), 'utf8'));
 
 /** Fresh tuning (with formations) and teams.json, from disk. */
+function patch(a, b) {
+  for (const k of Object.keys(b)) {
+    if (b[k] && typeof b[k] === 'object' && !Array.isArray(b[k]) && a[k] && typeof a[k] === 'object') patch(a[k], b[k]); else a[k] = b[k];
+  }
+}
 export function loadData(options = {}) {
   const raw = {};
   for (const n of ['render', 'gameplay', 'ai', 'camera', 'anim']) raw[n] = readJson(`data/tuning/${n}.json`);
+  if (process.env.SU_TUNE_PATCH) patch(raw, JSON.parse(process.env.SU_TUNE_PATCH));   // U6-fix: A/B runs (see tools/qa/fun.mjs)
   const T = makeTuning(raw, options);
   attachFormations(T, readJson('data/formations.json'));
   return { T, teams: readJson('data/teams.json'), raw, formations: readJson('data/formations.json') };

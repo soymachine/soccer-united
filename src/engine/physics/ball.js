@@ -28,7 +28,7 @@
 // stepBallTick (collide.js) restores the last finite state if anything ever
 // goes non-finite, so one bad value cannot poison the state hash for good.
 
-import { exp, sincosAt, DEG } from '../math/dmath.js';
+import { exp, pow, sincosAt, DEG } from '../math/dmath.js';
 
 const sqrt = Math.sqrt;
 const EPS_V = 1e-6;          // m/s: below this a rolling ball is at rest
@@ -49,18 +49,44 @@ export const CONTACT_NAMES = Object.freeze(['none', 'bounce', 'post', 'bar', 'ne
  * @param {object} T  tuning object (or { gameplay } with the same shape)
  * @param {object} [out]
  */
-export function makeBallParams(T, out = {}) {
+export function makeBallParams(T, out = {}, opts = null) {
   const G = T.gameplay, B = G.ball, A = G.aftertouch, S = G.surface ?? { rollMul: 1, bounceMul: 1 };
+  // U6 (D-U6-game-5): ball physics options (multipliers, OPTIONS → BALL PHYSICS; the match's
+  // values live in state.aux bp*, the sim passes them here). null = all 1.
+  const oS = opts?.speed ?? 1, oG = opts?.gravity ?? 1, oD = opts?.drag ?? 1, oF = opts?.friction ?? 1, oB = opts?.bounce ?? 1, oC = opts?.curl ?? 1;
   const rate = G.sim?.rate_hz ?? 60, sub = G.sim?.ballSubsteps ?? 2;
   out.tickDt = 1 / rate;
   out.substeps = sub;
   out.dt = 1 / (rate * sub);                       // 1/120 s
   out.r = B.radius_m;
-  out.g = B.gravity_mps2;
-  out.drag = B.airDrag;
-  out.rollLin = B.rollLinear_hz * S.rollMul;
-  out.rollConst = B.rollConst_mps2 * S.rollMul;
-  const e = B.bounceZ * S.bounceMul;
+  out.g = B.gravity_mps2 * oG;
+  out.drag = B.airDrag * oD;
+  out.rollLin = B.rollLinear_hz * S.rollMul * oF;
+  out.rollConst = B.rollConst_mps2 * S.rollMul * oF;
+  // kick scaling (actions.kick): ground/driven speed × speedMul; a free lofted kick (vz ≥ loftVz_mps)
+  // keeps its shape under a stronger gravity: v × loftK, loftK = √(g / gravityRef) (the kick tables'
+  // gravity), so it lands where it did, sooner
+  out.speedMul = oS;
+  const gRef = B.gravityRef_mps2 ?? B.gravity_mps2;
+  out.loftK = sqrt(out.g / gRef);
+  out.loftVz = B.loftVz_mps ?? 5;
+  // aimed lofts (CPU long balls, crosses, through balls; actions.loftTo / longBall / throughBall):
+  // aimedLoft 'timing' keeps the gravityRef flight TIME (vz × g/gRef, vxy unchanged: higher apex, the
+  // receivers' runs still fit); 'path' keeps the path (v × loftK, like the free lofts)
+  // U6-fix-game (D-U6-fix-game-6): or a number a ∈ [0, 1] between them ('path' = 0, 'timing' = 1):
+  // horizontal speed × s = loftK^(1−a), flight time ÷ s, vz × loftK² / s (lands on the same spot)
+  const AL = B.aimedLoft ?? 'path';
+  const a = AL === 'timing' ? 1 : AL === 'path' ? 0 : (+AL > 1 ? 1 : +AL > 0 ? +AL : 0);
+  const s = a === 1 ? 1 : a === 0 ? out.loftK : pow(out.loftK, 1 - a);
+  out.aimVK = s;
+  out.aimVzK = (out.loftK * out.loftK) / s;
+  // crosses may differ (aimedLoftCross; default = aimedLoft): crosses into the box keep their timing
+  const ALc = B.aimedLoftCross ?? AL;
+  const ac = ALc === 'timing' ? 1 : ALc === 'path' ? 0 : (+ALc > 1 ? 1 : +ALc > 0 ? +ALc : 0);
+  const sc = ac === 1 ? 1 : ac === 0 ? out.loftK : pow(out.loftK, 1 - ac);
+  out.aimVKc = sc;
+  out.aimVzKc = (out.loftK * out.loftK) / sc;
+  const e = B.bounceZ * S.bounceMul * oB;
   out.bounceZ = e > 0.95 ? 0.95 : e;
   out.bounceXY = B.bounceXY;
   out.bounceSpinMul = B.bounceSpinMul;
@@ -68,7 +94,7 @@ export function makeBallParams(T, out = {}) {
   out.spinTauAir = B.spinDecayAir_s;
   out.spinTauGround = B.spinDecayGround_s;
   out.groundSpinMul = B.groundSpinMul;
-  out.curlAccel = B.curlAccel_mps2;
+  out.curlAccel = B.curlAccel_mps2 * oC;
   out.curlRefSpeed = B.curlRefSpeed_mps;
   // collisions (collide.js)
   out.postE = B.postRestitution;

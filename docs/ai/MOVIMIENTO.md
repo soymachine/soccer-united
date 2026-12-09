@@ -1,4 +1,4 @@
-# Cómo se mueven y deciden los jugadores (estado del código en U5)
+# Cómo se mueven y deciden los jugadores (estado del código en U6)
 
 Documento para el propietario. Está escrito leyendo el código actual
 (`src/game/`, 2026-12-08, ronda U3), no de memoria. Cada apartado indica:
@@ -479,7 +479,50 @@ puerta; 66 % de paradas en partidos IA contra IA.
   potencia crece hasta 0.6 s. Mientras se arma, el jugador corre a 0.5.
 - **B:** globo.
 - Tras patear, mover el stick al revés eleva la bola, y a 90° le da rosca
-  (`gameplay.aftertouch`).
+  (`gameplay.aftertouch`). Desde U6 esto solo vale para **tiros, despejes y
+  pases sin receptor**: un pase que tiene receptor entrega el control (abajo)
+  y el stick pasa a mover al receptor (`c.atKicker = -1`).
+
+### Al pasar: el receptor es tuyo en el tick del golpeo (U6, `actions.handOver`)
+
+Petición del dueño (U6): "cuando pasamos a un jugador, el receptor ha de pasar
+a estar controlado por el usuario; a veces el receptor me devuelve la pelota".
+
+- **Causa medida** (D-U6-game-1): un pase humano rápido (14–22 m/s relativos)
+  superaba el umbral de control (`trapRelSpeedByAttr_mps` 10–17) y **rebotaba**
+  en un receptor de la IA que esperaba parado, de vuelta hacia el pasador (46 de
+  148 pases con el stick suelto). Además, hasta el cambio antiguo (al acabar la
+  ventana de gesto de 0.45 s) el receptor seguía movido por la IA y podía jugar
+  de primeras hacia atrás.
+- **Regla actual:** todo golpeo humano con receptor previsto
+  (`state.aux.passTo`, un compañero) — toque, pase fuerte, globo (B), vaselina,
+  saque de banda, saque de puerta/falta en corto, saque del portero — pone
+  `state.ctrlOf[slot]` en el receptor **en el mismo tick** que el evento
+  `kick` (que lleva `to` = receptor, o −1). La IA nunca mueve a un jugador con
+  `ctrl ≥ 0`, así que no hay devolución automática de primeras.
+  - Pase fuerte: receptor = el compañero más cercano a la **línea** del golpeo
+    dentro de ±`strongReceiverCone_deg` **22.5°** (medio sector de 8
+    direcciones; antes 12°, y 6 de 16 pases fuertes de teclado no tenían
+    receptor).
+  - Globo / vaselina / saque de banda largo: el compañero más cercano al
+    punto de caída, por delante del pasador, a ≤ `lobReceiver_m` **12 m**; si
+    no hay ninguno, el más cercano a ≤ `lobReceiverFar_m` **30 m**.
+  - El receptor humano controla pases más fuertes: umbral +
+    `dribble.trapRcvBonus_mps` **9 m/s** (solo receptores humanos; aplicado a
+    todos subía la posesión de la CPU).
+  - Mientras la bola viaja hacia él, un toque de FIRE no cambia de jugador y
+    mantener FIRE no hace entrada (`rcv` en `controlHumans`); con el stick
+    suelto corre a su punto de intercepción (asistencia de recepción U1).
+  - Si el pase lo intercepta el rival, sigue valiendo lo de abajo: nada cambia
+    solo mientras defiendes; un toque te lleva al más cercano a la bola.
+  - En co-op, si el receptor ya lo lleva el otro humano, se queda con él.
+  - `controls.passSwitchAtKick: false` vuelve al cambio antiguo;
+    `ai.switching.auto = true` (regla U1) también lo desactiva.
+- **Medido** (U6-verify, teclado real, `node tools/qa/u6-player-critic.mjs
+  --part pass`, 2 partidos): 30 de 30 golpeos humanos con receptor entregan el
+  control en el tick del golpeo; 0 balones de la IA devueltos hacia el pasador
+  tras un pase con receptor (el único visto fue un cabezazo tras un despeje
+  del portero, sin receptor). Detalle en `docs/tracking/rounds/U6/U6.md`.
 
 ### Sin la bola: toque = cambio, mantener = entrada (U4, `controlHumans`)
 
@@ -514,6 +557,8 @@ tuyo). No funciona si el último cambio fue hace menos de 0.15 s.
 
 ### Cambios automáticos (`autoSwitch`), y solo estos
 
+- Tú pasas con receptor previsto: el control pasa al receptor en el tick del
+  golpeo (U6, apartado anterior).
 - Un compañero gana la bola (recibe un pase, roba, o el portero la bloca):
   el control pasa a él.
 - Tu equipo saca una jugada a balón parado: el control pasa al lanzador.
@@ -996,3 +1041,78 @@ a un equipo humano.
   `--attr vision` (todo el equipo a 9 contra todo a 1).
 - En el juego: pausa → Q/E = VISTA TÁCTICA (todo el campo, línea defensiva
   y forma de cada equipo, en metros de un campo de 105 m).
+
+### 12.9 Órdenes por jugador (U6, `tactics.js:compileDuties` / `applyInstFx`)
+
+Petición del dueño (U6): "elegir ciertas tácticas por jugador: un mediapunta
+que se desmarque al espacio o que mantenga la posición, un lateral que suba
+o que se quede atrás cuando atacamos".
+
+1. **Qué se guarda.** `state.inst[t][k]`, un byte por puesto de la formación
+   (como `state.duty`): `move | press << 3 | mark << 5` (0 = POR DEFECTO en
+   los tres). Entra en el hash, en el FULL v6, en `pick`/`tac` online y en
+   `su.tac.<CÓDIGO>` del navegador. Un cambio de formación las pone a 0.
+2. **Grupo del puesto** (`instGroupOf`, por la etiqueta del hueco de la
+   formación): GK, CB, FB, CM, AM, W, ST. La nueva formación `4-2-3-1` tiene
+   un hueco AM.
+3. **Cómo actúan.** Al construir la vista táctica del equipo
+   (`buildAiView`), cada orden escribe en la fila `DUTY_FX` del puesto
+   **después** del rol (§12.4): primero `set`, luego `add`. Refinan el rol y
+   no cuestan nada por tick. Las opciones (`data/tactics.json →
+   instructions`):
+
+| Grupo | Orden | Efecto en `DUTY_FX` |
+|---|---|---|
+| GK | SWEEPER / STAY ON LINE | `gkSweepPos_m` +2 / −2.5, `gkSweepRush_m` +5 / −3 |
+| CB | STEP OUT | `pressMe 1`, `pressBonus_s` +0.35, radio de presión ×1.5 |
+| CB | COVER | `noPress 1`, `swDrop_m` +2.5 (se queda detrás) |
+| FB | OVERLAP | sale del repliegue (`rest −1`), con balón +16 m (`inD_m`) |
+| FB | STAY BACK | de repliegue (`rest 1`), con balón −7 m |
+| FB | INVERTED | de repliegue, con balón +50 % hacia el centro (`inX`) y +8 m |
+| CM | BOX TO BOX | +1 peso de desmarque, vuelve esprintando a > 8 m, +4 m |
+| CM | HOLD | sin desmarques (`runW 0`), de repliegue, −6 m |
+| CM | LATE RUNS | `runFree` (ventana de desmarque propia), +1 peso, desmarque 10 m más profundo |
+| AM | RUN IN BEHIND | `runFree`, +1.5 peso, desmarque +8 m, se para 0.2 m más cerca de la línea |
+| AM | BETWEEN LINES | sin desmarques, −5 m |
+| AM | DRIFT WIDE | carril interior (`inHalf`), +0.5 peso |
+| W | HUG LINE | a 1.5 m de la banda, sin `inX`/`inHalf` |
+| W | CUT INSIDE | +35 % hacia el centro, +1 peso, desmarque +4 m |
+| ST | RUN IN BEHIND | `runFree`, +1 peso, desmarque +6 m, 0.8 m más cerca de la línea |
+| ST | DROP DEEP | sin desmarques, −12 m |
+| ST | TARGET MAN | balones largos/centros hacia él +0.02 (`targetBonus`), −3 m |
+| todos menos GK | PRESS | `pressMe 1` (presiona aunque un humano juegue en su equipo), +0.3 s en la carrera de presión, radio ×1.35 |
+| todos menos GK | NO PRESS | `noPress 1`, `chaseDelay_s` 0.8 s (un compañero llega antes) |
+| todos menos GK | TIGHT | `markTight 1`: marca a ×0.4/×0.3 de las distancias de lado de gol/balón y con radio ×1.5 |
+| todos menos GK | ZONAL | `noMark 1`, sin balón −2.5 m, `chaseDelay_s` 0.3 s |
+
+   `runFree` (nuevo en U6): además de la rotación compartida de
+   desmarques (`runnerOf`), el jugador tiene su propia ventana cada dos
+   ventanas, con fase por jugador (`shape.js`). `rest` decide si el jugador
+   es de los que se quedan detrás cuando el equipo ataca (repliegue).
+4. **Cuánto cambian** (`node tools/qa/tactics-inst.mjs --n 16`, 4-2-3-1, el
+   mismo partido con y sin la orden en todos los puestos del grupo; cifras de
+   U6-verify, metros del campo LARGE; 21 de 22 órdenes en la dirección
+   esperada): FB OVERLAP +22.2 m más arriba con balón; FB STAY BACK pasa de
+   4.2 a 1.5 m por encima de su línea defensiva; CM HOLD −20.0 m; AM RUN IN
+   BEHIND +4.0 pp de tiempo ≥ 8 m por delante del balón (29.6 → 33.6 %), AM
+   BETWEEN LINES −15.3 pp; W HUG LINE +9.8 m más abierto; PRESS: tiempo a
+   ≤ 5 m del portador 0.86 → 1.93 %, NO PRESS 0.19 %; TIGHT +2.5 pp de
+   marcaje cercano. ST RUN IN BEHIND es la excepción (−0.9 pp por delante
+   del balón, +0.9 pp detrás de la línea): el delantero solo ya vive en la
+   línea.
+5. **En la pantalla.** TACTIC → `PLAYER ORDERS ▶` (o tocar una camiseta):
+   panel con ROL, MOVIMIENTO, PRESIÓN y MARCAJE del jugador; las camisetas
+   con órdenes llevan una flecha. En la pausa se envían con `setTactic`.
+
+### 12.10 Cambios y sustituciones durante el partido (U6, `teams.js`)
+
+- `squadCheck` / `applySquadChange`: **intercambio** (dos jugadores en el
+  campo cambian de hueco de formación; cada uno corre a su nuevo sitio) en
+  cualquier fase menos `end`; **sustitución** (un suplente entra en el mismo
+  índice y hueco, stamina 1, sin tarjeta) **solo con el balón parado**
+  (`phase !== 'play'`). Máximo `gameplay.match.maxSubs` **5** por equipo, sin
+  reentrada (`aux.subOff0/1`), un expulsado no se cambia, en el hueco del
+  portero solo entra un portero.
+- Offline la escena guarda el cambio hasta la siguiente parada ("SUB AT NEXT
+  STOPPAGE"); online lo valida y aplica el anfitrión (cola de hasta 120 s,
+  ≤ 1 cada 0.5 s por equipo) y manda un FULL en ese tick (máx. 2727 B).

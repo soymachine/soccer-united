@@ -1,0 +1,116 @@
+{
+ "part": "squad",
+ "date": "2026-12-09T09:28:22.134Z",
+ "errors": [],
+ "f1": "menu:teams",
+ "f2": "menu:squad",
+ "touchSwap": {
+  "before": [
+   7,
+   10
+  ],
+  "after": [
+   10,
+   7
+  ],
+  "ok": true
+ },
+ "touchSub": {
+  "before": 5,
+  "after": 13,
+  "ok": true
+ },
+ "kbSwap": {
+  "before": [
+   6,
+   8
+  ],
+  "after": [
+   6,
+   8
+  ],
+  "ok": false
+ },
+ "matchNums0": [
+  12,
+  2,
+  13,
+  6,
+  3,
+  10,
+  4,
+  8,
+  11,
+  9,
+  7
+ ],
+ "lineupPicked": [
+  12,
+  2,
+  13,
+  6,
+  3,
+  10,
+  4,
+  8,
+  11,
+  9,
+  7
+ ],
+ "subs": [
+  {
+   "n": 0,
+   "leftBefore": 5,
+   "leftAfter": 5,
+   "status": "SUB: DAMASCENO ON, NOGUEIRA OFF",
+   "picked": "12,2,13,14,3,10,4,8,11,9,7",
+   "sim": "12,2,13,14,3,10,4,8,11,9,7",
+   "flow": "match:play"
+  },
+  {
+   "n": 1,
+   "leftBefore": 4,
+   "leftAfter": 4,
+   "status": "SUB: BEZERRA ON, GALVAO OFF",
+   "picked": "12,2,13,14,15,10,4,8,11,9,7",
+   "sim": "12,2,13,14,15,10,4,8,11,9,7",
+   "flow": "match:play"
+  },
+  {
+   "n": 2,
+   "leftBefore": 3,
+   "leftAfter": 3,
+   "status": "SUB: HOLANDA ON, CAVALCANTI OFF",
+   "picked": "12,2,13,14,15,16,4,8,11,9,7",
+   "sim": "12,2,13,14,15,16,4,8,11,9,7",
+   "flow": "match:play"
+  },
+  {
+   "n": 3,
+   "leftBefore": 2,
+   "leftAfter": 2,
+   "status": "KEEPER FOR KEEPER IN A MATCH",
+   "picked": "12,2,13,14,15,16,4,8,11,9,7",
+   "sim": "12,2,13,14,15,16,4,8,11,9,7",
+   "flow": "match:play"
+  },
+  {
+   "n": 4,
+   "leftBefore": 2,
+   "leftAfter": 2,
+   "status": "",
+   "picked": "12,8,13,14,15,16,4,2,11,9,7",
+   "sim": "12,8,13,14,15,16,4,2,11,9,7",
+   "flow": "match:play"
+  },
+  {
+   "n": 5,
+   "leftBefore": 2,
+   "leftAfter": 2,
+   "status": "SUB: NOGUEIRA ON, ALBUQUERQUE OFF",
+   "picked": "12,8,13,14,15,16,4,2,6,9,7",
+   "sim": "12,8,13,14,15,16,4,2,11,9,7",
+   "flow": "match:play"
+  }
+ ]
+}

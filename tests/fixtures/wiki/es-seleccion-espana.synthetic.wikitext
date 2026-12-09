@@ -1,0 +1,84 @@
+<!-- TEST FIXTURE (U6-fix-game): structure from a Wikipedia page (CC BY-SA 4.0, Wikipedia contributors); every person name replaced by an invented one with tools/teams/scramble-fixture.mjs. -->
+<!-- SYNTHETIC FIXTURE (U6): es.wikipedia.org was not reachable from the build host (proxy 403).
+     Layout modelled on the es.wikipedia "Selección de fútbol de España" squad section
+     ("Última convocatoria", wikitable with sortable position names, PJ/Goles); data converted from
+     tests/fixtures/wiki/en-spain-national-football-team.json. -->
+{{Ficha de selección de fútbol
+| nombre = España
+| apodo = La Roja
+}}
+La '''selección de fútbol de España''' es el equipo representativo del país.
+
+== Cuerpo técnico ==
+{| class="wikitable"
+! Cargo !! Nombre
+|-
+| Seleccionador || [[Quino Quídalfa]]
+|}
+
+== Jugadores ==
+=== Última convocatoria ===
+Seleccionador: [[Quino Quídalfa]]
+{| class="wikitable sortable" style="text-align:center"
+|-
+! style="width:3em" | Dorsal !! Posición !! Nombre !! Fecha de nacimiento !! PJ !! Goles !! Club
+|-
+| 1 || data-sort-value="1" | Portero || {{bandera|ESP}} [[Lauri Cezasi]] || {{fecha de nacimiento|15|9|1995}} || 14 || 0 || [[Arsenal]]
+|-
+| 13 || data-sort-value="1" | Portero || {{bandera|ESP}} [[Valen Bertesno]] || {{fecha de nacimiento|4|5|2001}} || 2 || 0 || [[Barcelona]]
+|-
+| 23 || data-sort-value="1" | Portero || {{bandera|ESP}} [[Belo Siñez]] || {{fecha de nacimiento|11|6|1997}} || 71 || 0 || [[Athletic Bilbao]]
+|-
+|  || data-sort-value="1" | Portero || {{bandera|ESP}} [[Adrin Vurin]] || {{fecha de nacimiento|25|7|1997}} || 0 || 0 || [[Real Betis]]
+|-
+| 2 || data-sort-value="2" | Defensa || {{bandera|ESP}} [[Palmo Berberra]] || {{fecha de nacimiento|20|6|2003}} || 8 || 2 || [[Atlético Madrid]]
+|-
+| 4 || data-sort-value="2" | Defensa || {{bandera|ESP}} [[Gaspo Fatovor]] || {{fecha de nacimiento|14|4|2005}} || 10 || 0 || [[Real Madrid]]
+|-
+| 5 || data-sort-value="2" | Defensa || {{bandera|ESP}} [[Josué Zavuvu]] || {{fecha de nacimiento|22|1|2007}} || 25 || 0 || [[Barcelona]]
+|-
+| 12 || data-sort-value="2" | Defensa || {{bandera|ESP}} [[Osvin Cequímon]] || {{fecha de nacimiento|14|9|1999}} || 26 || 2 || [[Tottenham Hotspur]]
+|-
+| 14 || data-sort-value="2" | Defensa || {{bandera|ESP}} [[Belo Guza]] || {{fecha de nacimiento|27|5|1994}} || 58 || 2 || [[Athletic Bilbao]]
+|-
+| 22 || data-sort-value="2" | Defensa || {{bandera|ESP}} [[Tavin Sirin]] || {{fecha de nacimiento|22|7|1998}} || 37 || 1 || [[Real Madrid]]
+|-
+|  || data-sort-value="2" | Defensa || {{bandera|ESP}} [[Yago Guvu]] || {{fecha de nacimiento|20|9|1995}} || 14 || 0 || [[Atlético Madrid]]
+|-
+|  || data-sort-value="2" | Defensa || {{bandera|ESP}} [[Rasmo Raguce]] || {{fecha de nacimiento|6|1|2005}} || 0 || 0 || [[Como]]
+|-
+| 3 || data-sort-value="3" | Centrocampista || {{bandera|ESP}} [[Gaspo Labergu]] || {{fecha de nacimiento|26|11|1996}} || 0 || 0 || [[Real Betis]]
+|-
+| 6 || data-sort-value="3" | Centrocampista || {{bandera|ESP}} [[Adrin Dodal]] || {{fecha de nacimiento|22|6|1996}} || 57 || 15 || [[Arsenal]]
+|-
+| 8 || data-sort-value="3" | Centrocampista || {{bandera|ESP}} [[Josué Sido]] || {{fecha de nacimiento|3|4|1996}} || 54 || 7 || [[Paris Saint-Germain]]
+|-
+| 9 || data-sort-value="3" | Centrocampista || {{bandera|ESP}} [[Dario Zatesza]] || {{fecha de nacimiento|11|5|2003}} || 12 || 0 || [[Barcelona]]
+|-
+| 11 || data-sort-value="3" | Centrocampista || {{bandera|ESP}} [[Halvor Guce]] || {{fecha de nacimiento|20|10|2002}} || 28 || 4 || [[Crystal Palace]]
+|-
+| 15 || data-sort-value="3" | Centrocampista || {{bandera|ESP}} [[Joaro Todovu]] || {{fecha de nacimiento|20|7|2001}} || 30 || 5 || [[Atlético Madrid]]
+|-
+| 16 || data-sort-value="3" | Centrocampista || {{bandera|ESP}} [[Wendo Domon]] || {{fecha de nacimiento|15|6|2003}} || 4 || 0 || [[Atlético Madrid]]
+|-
+| 18 || data-sort-value="3" | Centrocampista || {{bandera|ESP}} [[Osvin Dalquíquí]] || {{fecha de nacimiento|2|2|1999}} || 32 || 3 || [[Arsenal]]
+|-
+| 19 || data-sort-value="3" | Centrocampista || {{bandera|ESP}} [[Joaro Dalbato]] || {{fecha de nacimiento|13|7|2003}} || 5 || 1 || [[Liverpool]]
+|-
+| 20 || data-sort-value="3" | Centrocampista || {{bandera|ESP}} [[Ñezler]] || {{fecha de nacimiento|25|11|2002}} || 55 || 6 || [[Barcelona]]
+|-
+|  || data-sort-value="3" | Centrocampista || {{bandera|ESP}} [[Belo Lerdal]] || {{fecha de nacimiento|20|2|1997}} || 2 || 0 || [[Rayo Vallecano]]
+|-
+| 7 || data-sort-value="4" | Delantero || {{bandera|ESP}} [[Fabin Rintes]] || {{fecha de nacimiento|29|2|2000}} || 67 || 25 || [[Paris Saint-Germain]]
+|-
+| 10 || data-sort-value="4" | Delantero || {{bandera|ESP}} [[Gaspo Guler]] || {{fecha de nacimiento|13|7|2007}} || 38 || 11 || [[Barcelona]]
+|-
+| 17 || data-sort-value="4" | Delantero || {{bandera|ESP}} [[Tomé Vuvor]] || {{fecha de nacimiento|12|7|2002}} || 39 || 8 || [[Athletic Bilbao]]
+|-
+| 21 || data-sort-value="4" | Delantero || {{bandera|ESP}} [[Belo Lerba]] || {{fecha de nacimiento|21|4|1997}} || 65 || 32 || [[Real Sociedad]]
+|-
+|  || data-sort-value="4" | Delantero || {{bandera|ESP}} [[Iñaki Dosko]] || {{fecha de nacimiento|3|7|2002}} || 2 || 0 || [[Espanyol]]
+|}
+
+== Palmarés ==
+* [[Copa Mundial de Fútbol]] (1): [[Copa Mundial de Fútbol de 2010|2010]]

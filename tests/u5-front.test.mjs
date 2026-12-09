@@ -197,7 +197,7 @@ test('local 2P: P1 then P2 pick; QUICK START (START on CHOOSE TEAMS) skips the s
   assert.ok(q.acts.some((a) => a[0] === 'start'), 'started without the squad screen');
 });
 
-test('pause → TACTICS → APPLY sends setTactic for the human team (no player changes)', () => {
+test('pause → TACTICS → APPLY sends setTactic for the human team (U6: with the swap made)', () => {
   const setup = matchSetup(teams, { home: 'ESP', away: 'GER', humans: [{ team: 0 }, null] });
   const state = createMatch(setup);
   for (const p of state.players) p.stamina = 0.6;
@@ -213,7 +213,9 @@ test('pause → TACTICS → APPLY sends setTactic for the human team (no player 
   m.handle({ type: 'tabNext' }); m.draw(L);                  // SQUAD with energy
   const lu = m.squad.cfg.lineup.slice();
   m.handle({ type: 'fire' }); m.handle({ type: 'down' }); m.handle({ type: 'fire' });
-  assert.deepEqual(m.squad.cfg.lineup, lu, 'no swaps in a match');
+  assert.deepEqual(m.squad.cfg.lineup, lu, 'U6: the keeper slot takes a keeper only in a match');
+  m.handle({ type: 'fire' }); m.handle({ type: 'down' }); m.handle({ type: 'fire' });
+  assert.deepEqual(m.squad.cfg.lineup.slice(1, 3), [lu[2], lu[1]], 'U6: position swap in a match');
   m.handle({ type: 'tabNext' });
   m.handle({ type: 'right' });                               // preset → next
   m.handle({ type: 'pause' });                               // APPLY
@@ -222,6 +224,7 @@ test('pause → TACTICS → APPLY sends setTactic for the human team (no player 
   assert.equal(ch[1].team, 0);
   assert.equal(ch[1].rec.preset, 1);
   assert.equal(ch[1].duty.length, 11);
+  assert.deepEqual(ch[1].changes, [{ kind: 'swap', a: lu[1], b: lu[2] }], 'U6: the swap goes with the tactic');
   assert.ok(acts.some((a) => a[0] === 'resume'));
   // back from the pause tactic screen returns to the pause menu
   m.go('pause', { replace: true }); m.handle({ type: 'down' }); m.handle({ type: 'fire' });

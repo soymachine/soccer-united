@@ -1,0 +1,68 @@
+<!-- TEST FIXTURE (U6-fix-game): structure from a Wikipedia page (CC BY-SA 4.0, Wikipedia contributors); every person name replaced by an invented one with tools/teams/scramble-fixture.mjs. -->
+<!-- SYNTHETIC FIXTURE (U6): es.wikipedia.org was not reachable from the build host (proxy 403).
+     Layout modelled on es.wikipedia "Anexo:Equipos participantes en la Copa Mundial de Fútbol de 1986"
+     squad tables; the data was converted from tests/fixtures/wiki/en-1986-fifa-world-cup-squads.json. -->
+{{Ficha de selección de fútbol en Copa Mundial|país=España}}
+== Grupo D ==
+=== España ===
+'''Entrenador:''' {{bandera|ESP}} [[Nilo Lamonsko]]
+{| class="wikitable sortable" style="font-size:90%; text-align:center"
+|+ Plantilla de [[Selección de fútbol de España|España]]
+|-
+! N.º !! Pos. !! Jugador !! Fecha de nacimiento (edad) !! PJ !! Club
+|-
+| 1 || POR || [[Ilan Zanope]] || {{fecha de inicio y edad|23|10|1961|31|5|1986}} || 9 || {{bandera|ESP}} [[Athletic Bilbao]]
+|-
+| 2 || DEF || [[Ñezmi]] || {{fecha de inicio y edad|9|8|1960|31|5|1986}} || 5 || {{bandera|ESP}} [[Atlético Madrid]]
+|-
+| 3 || DEF || [[Lauri Vormirin]] ([[Capitán (fútbol)|c]]) || {{fecha de inicio y edad|8|6|1955|31|5|1986}} || 64 || {{bandera|ESP}} [[Real Madrid]]
+|-
+| 4 || DEF || [[Andrés Lerrin]] || {{fecha de inicio y edad|16|5|1957|31|5|1986}} || 35 || {{bandera|ESP}} [[Real Madrid]]
+|-
+| 5 || MED || [[Ceceñez]] || {{fecha de inicio y edad|15|3|1957|31|5|1986}} || 36 || {{bandera|ESP}} [[Barcelona]]
+|-
+| 6 || DEF || [[Nilo Monmimon]] || {{fecha de inicio y edad|24|2|1957|31|5|1986}} || 62 || {{bandera|ESP}} [[Real Madrid]]
+|-
+| 7 || MED || [[Mírko Ñezdal]] || {{fecha de inicio y edad|26|8|1958|31|5|1986}} || 29 || {{bandera|ESP}} [[Real Zaragoza]]
+|-
+| 8 || DEF || [[Palmo Cevuno]] || {{fecha de inicio y edad|23|8|1956|31|5|1986}} || 29 || {{bandera|ESP}} [[Athletic Bilbao]]
+|-
+| 9 || DEL || [[Elmo Berlara]] || {{fecha de inicio y edad|22|7|1963|31|5|1986}} || 11 || {{bandera|ESP}} [[Real Madrid]]
+|-
+| 10 || MED || [[Halvor Daldober]] || {{fecha de inicio y edad|6|3|1959|31|5|1986}} || 30 || {{bandera|ESP}} [[Barcelona]]
+|-
+| 11 || DEF || [[Adrin Cevutes]] || {{fecha de inicio y edad|7|10|1958|31|5|1986}} || 22 || {{bandera|ESP}} [[Barcelona]]
+|-
+| 12 || MED || [[Osvin Vorlerla]] || {{fecha de inicio y edad|27|9|1958|31|5|1986}} || 3 || {{bandera|ESP}} [[Atlético Madrid]]
+|-
+| 13 || POR || [[Monmonba]] || {{fecha de inicio y edad|17|2|1952|31|5|1986}} || 5 || {{bandera|ESP}} [[Barcelona]]
+|-
+| 14 || MED || [[Josué Zañezmi]] || {{fecha de inicio y edad|8|2|1959|31|5|1986}} || 26 || {{bandera|ESP}} [[Real Madrid]]
+|-
+| 15 || DEF || [[Berravor]] || {{fecha de inicio y edad|12|10|1961|31|5|1986}} || 1 || {{bandera|ESP}} [[Real Madrid]]
+|-
+| 16 || DEL || [[Halvor Bami]] || {{fecha de inicio y edad|28|4|1957|31|5|1986}} || 20 || {{bandera|ESP}} [[Real Betis]]
+|-
+| 17 || MED || [[Dosko]] || {{fecha de inicio y edad|1|11|1962|31|5|1986}} || 14 || {{bandera|ESP}} [[Sevilla]]
+|-
+| 18 || MED || [[Lauri Lerno]] || {{fecha de inicio y edad|16|1|1959|31|5|1986}} || 6 || {{bandera|ESP}} [[Barcelona]]
+|-
+| 19 || DEL || [[Corvan Bace]] || {{fecha de inicio y edad|11|9|1962|31|5|1986}} || 3 || {{bandera|ESP}} [[Athletic Bilbao]]
+|-
+| 20 || DEL || [[Topece]] || {{fecha de inicio y edad|10|7|1964|31|5|1986}} || 3 || {{bandera|ESP}} [[Sporting Gijón]]
+|-
+| 21 || MED || [[Skola]] || {{fecha de inicio y edad|23|3|1963|31|5|1986}} || 5 || {{bandera|ESP}} [[Real Madrid]]
+|-
+| 22 || POR || [[Zorin Nonosi]] || {{fecha de inicio y edad|2|9|1963|31|5|1986}} || 0 || {{bandera|ESP}} [[Sporting Gijón]]
+|}
+
+== Grupo E ==
+=== Alemania Federal ===
+'''Entrenador:''' [[Osvin Sigu]]
+{| class="wikitable"
+! N.º !! Pos. !! Jugador !! PJ !! Club
+|-
+| 1 || POR || [[Nilo Vornoce]] || 66 || [[1. FC Köln]]
+|-
+| 2 || DEF || [[Valen Quífasi]] || 61 || [[Hellas Verona]]
+|}

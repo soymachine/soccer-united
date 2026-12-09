@@ -1,0 +1,226 @@
+{
+  "shots": [
+    "docs/tracking/rounds/U6/frames/u6_squad_board_1920x1080.png",
+    "docs/tracking/rounds/U6/frames/u6_squad_drag_swap_1920x1080.png",
+    "docs/tracking/rounds/U6/frames/u6_squad_after_swap_1920x1080.png",
+    "docs/tracking/rounds/U6/frames/u6_squad_drag_sub_1920x1080.png",
+    "docs/tracking/rounds/U6/frames/u6_squad_after_sub_1920x1080.png",
+    "docs/tracking/rounds/U6/frames/u6_squad_keyboard_pick_1920x1080.png",
+    "docs/tracking/rounds/U6/frames/u6_tactic_team_1920x1080.png",
+    "docs/tracking/rounds/U6/frames/u6_tactic_orders_1920x1080.png",
+    "docs/tracking/rounds/U6/frames/u6_pause_squad_1920x1080.png",
+    "docs/tracking/rounds/U6/frames/u6_pause_drag_sub_1920x1080.png",
+    "docs/tracking/rounds/U6/frames/u6_pause_after_sub_1920x1080.png",
+    "docs/tracking/rounds/U6/frames/u6_pause_sub_waiting_1920x1080.png",
+    "docs/tracking/rounds/U6/frames/u6_pause_sub_notice_1920x1080.png",
+    "docs/tracking/rounds/U6/frames/u6_options_1920x1080.png",
+    "docs/tracking/rounds/U6/frames/u6_ball_physics_1920x1080.png",
+    "docs/tracking/rounds/U6/frames/u6_editor_list_1920x1080.png",
+    "docs/tracking/rounds/U6/frames/u6_editor_pick_1920x1080.png",
+    "docs/tracking/rounds/U6/frames/u6_editor_imported_1920x1080.png",
+    "docs/tracking/rounds/U6/frames/u6_editor_edit_player_1920x1080.png",
+    "docs/tracking/rounds/U6/frames/u6_editor_saved_1920x1080.png",
+    "docs/tracking/rounds/U6/frames/u6_teams_custom_1920x1080.png",
+    "docs/tracking/rounds/U6/frames/u6_custom_match_1920x1080.png"
+  ],
+  "checks": {
+    "swap": {
+      "before": [
+        4,
+        9
+      ],
+      "after": [
+        9,
+        4
+      ]
+    },
+    "sub": {
+      "slot": 1,
+      "out": 2,
+      "in": 14
+    },
+    "inst": [
+      0,
+      10,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "matchInst": {
+      "picked": [
+        0,
+        10,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "state": [
+        0,
+        10,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "pauseSubWaitTicks": 870,
+    "pauseSub": {
+      "changes": [
+        {
+          "kind": "sub",
+          "out": 8,
+          "in": 15
+        }
+      ],
+      "before": [
+        1,
+        14,
+        5,
+        6,
+        3,
+        7,
+        9,
+        8,
+        11,
+        10,
+        4
+      ],
+      "after": [
+        1,
+        14,
+        5,
+        6,
+        3,
+        7,
+        9,
+        15,
+        11,
+        10,
+        4
+      ],
+      "subs0": 1
+    },
+    "ballOpts": {
+      "menu": {
+        "speed": 1.2,
+        "gravity": 1.3,
+        "drag": 1,
+        "friction": 0.8,
+        "bounce": 1,
+        "curl": 1
+      },
+      "saved": "{\"speed\":1.2,\"gravity\":1.3,\"drag\":1,\"friction\":0.8,\"bounce\":1,\"curl\":1}"
+    },
+    "ballAux": {
+      "bpSpeed": 1.2,
+      "bpGrav": 1.3,
+      "bpRoll": 0.8
+    },
+    "fixture": "en_2026_testland_cup_squads.wikitext",
+    "import": {
+      "mode": "pick",
+      "status": "2 SQUADS ON THE PAGE: PICK ONE",
+      "n": 2
+    },
+    "saved": {
+      "n": 1,
+      "name": "Exampleland 2026",
+      "players": 23,
+      "p1": {
+        "num": 9,
+        "name": "Ruvo KoldeX",
+        "short": "KOLDE",
+        "shortAscii": "KOLDE",
+        "pos": "DF",
+        "role": "RB",
+        "starter": true,
+        "speed": 8,
+        "shooting": 8,
+        "passing": 7,
+        "tackling": 8,
+        "keeping": 1,
+        "endurance": 7,
+        "positioning": 9,
+        "vision": 7,
+        "heading": 8,
+        "dribbling": 6,
+        "look": {
+          "skin": 2,
+          "hairColor": "darkbrown",
+          "hairStyle": "afro",
+          "height": 1,
+          "facialHair": false
+        },
+        "caps": 71,
+        "club": "FC Ventis"
+      },
+      "codes": null,
+      "edited": {
+        "num": 9,
+        "name": "Ruvo KoldeX",
+        "short": "KOLDE",
+        "shortAscii": "KOLDE",
+        "pos": "DF",
+        "role": "RB",
+        "starter": true,
+        "speed": 8,
+        "shooting": 8,
+        "passing": 7,
+        "tackling": 8,
+        "keeping": 1,
+        "endurance": 7,
+        "positioning": 9,
+        "vision": 7,
+        "heading": 8,
+        "dribbling": 6,
+        "look": {
+          "skin": 2,
+          "hairColor": "darkbrown",
+          "hairStyle": "afro",
+          "height": 1,
+          "facialHair": false
+        },
+        "caps": 71,
+        "club": "FC Ventis"
+      }
+    },
+    "teamSelect": [
+      {
+        "code": "E26",
+        "custom": true,
+        "n": 23
+      },
+      {
+        "code": "DEN",
+        "custom": false,
+        "n": 16
+      }
+    ],
+    "customMatch": {
+      "home": "E26",
+      "phase": "play",
+      "score": [
+        0,
+        0
+      ]
+    }
+  },
+  "errors": []
+}

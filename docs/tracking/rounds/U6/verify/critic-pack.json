@@ -1,0 +1,502 @@
+{
+ "round": "U6/verify",
+ "time": "2026-12-09T11:40:11.966Z",
+ "steps": {
+  "refscene": {
+   "ok": true,
+   "scene": "ref",
+   "fallback": null,
+   "features": {
+    "pitch": true,
+    "characters": true,
+    "props": true,
+    "shadow": true,
+    "ball": true
+   },
+   "warnings": [],
+   "console": [],
+   "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+   "ms": 1212
+  },
+  "score": {
+   "ok": true,
+   "summary": {
+    "checks": {
+     "dArc": true,
+     "goal": true,
+     "grass": false,
+     "lines": true,
+     "linesF1": true,
+     "palette": true,
+     "shadowIoU": true,
+     "spot": true
+    },
+    "dArc": 1,
+    "goal": 0.988722,
+    "grass": 0.99992,
+    "histogramL1": 0.002832,
+    "lines": 1,
+    "linesF1": 1,
+    "linesPrecision": 1,
+    "overall": 0.996191,
+    "palette": 1,
+    "shadowIoU": 0.840994,
+    "spot": 1,
+    "spriteExactMean": 0.873017,
+    "spriteIoUMean": 0.887846,
+    "spriteShadowIoUMean": 0.792779,
+    "spritesPassing": 11,
+    "spritesTotal": 11,
+    "thresholds": {
+     "dArc": 1,
+     "goal": 0.9,
+     "grass": 1,
+     "lines": 1,
+     "linesF1": 1,
+     "palette": 1,
+     "shadowIoU": 0.75,
+     "spot": 1,
+     "spriteExact": 0.7,
+     "spriteIoU": 0.8
+    }
+   },
+   "prev": {
+    "dArc": 1,
+    "goal": 0.988722,
+    "grass": 0.99992,
+    "histogramL1": 0.002832,
+    "lines": 1,
+    "linesF1": 1,
+    "linesPrecision": 1,
+    "overall": 0.996191,
+    "palette": 1,
+    "shadowIoU": 0.840994,
+    "spot": 1,
+    "spriteExactMean": 0.873017,
+    "spriteIoUMean": 0.887846,
+    "spriteShadowIoUMean": 0.792779,
+    "spritesPassing": 11,
+    "spritesTotal": 11
+   },
+   "sprites": [
+    {
+     "bbox": [
+      173,
+      4,
+      184,
+      17
+     ],
+     "exact": 0.946429,
+     "n": 168,
+     "name": "obj00_white",
+     "refBodyPx": 63,
+     "refObj": 0,
+     "refShadowPx": 15,
+     "renderBodyPx": 64,
+     "renderShadowPx": 20,
+     "shadowIoU": 0.75,
+     "silhouetteIoU": 0.953846
+    },
+    {
+     "bbox": [
+      30,
+      26,
+      41,
+      39
+     ],
+     "exact": 0.904762,
+     "n": 168,
+     "name": "obj01_red",
+     "refBodyPx": 63,
+     "refObj": 1,
+     "refShadowPx": 15,
+     "renderBodyPx": 63,
+     "renderShadowPx": 16,
+     "shadowIoU": 0.9375,
+     "silhouetteIoU": 0.909091
+    },
+    {
+     "bbox": [
+      277,
+      40,
+      286,
+      54
+     ],
+     "exact": 0.84,
+     "n": 150,
+     "name": "obj02_red",
+     "refBodyPx": 55,
+     "refObj": 2,
+     "refShadowPx": 13,
+     "renderBodyPx": 63,
+     "renderShadowPx": 18,
+     "shadowIoU": 0.631579,
+     "silhouetteIoU": 0.815385
+    },
+    {
+     "bbox": [
+      206,
+      57,
+      217,
+      70
+     ],
+     "exact": 0.892857,
+     "n": 168,
+     "name": "obj03_white",
+     "refBodyPx": 61,
+     "refObj": 3,
+     "refShadowPx": 16,
+     "renderBodyPx": 63,
+     "renderShadowPx": 17,
+     "shadowIoU": 0.833333,
+     "silhouetteIoU": 0.850746
+    },
+    {
+     "bbox": [
+      175,
+      82,
+      183,
+      96
+     ],
+     "exact": 0.792593,
+     "n": 135,
+     "name": "obj04_red",
+     "refBodyPx": 54,
+     "refObj": 4,
+     "refShadowPx": 15,
+     "renderBodyPx": 54,
+     "renderShadowPx": 15,
+     "shadowIoU": 0.666667,
+     "silhouetteIoU": 0.894737
+    },
+    {
+     "bbox": [
+      140,
+      90,
+      152,
+      100
+     ],
+     "exact": 0.797203,
+     "n": 143,
+     "name": "obj05_red",
+     "refBodyPx": 53,
+     "refObj": 5,
+     "refShadowPx": 19,
+     "renderBodyPx": 50,
+     "renderShadowPx": 20,
+     "shadowIoU": 0.857143,
+     "silhouetteIoU": 0.839286
+    },
+    {
+     "bbox": [
+      66,
+      112,
+      73,
+      126
+     ],
+     "exact": 0.891667,
+     "n": 120,
+     "name": "obj06_red",
+     "refBodyPx": 55,
+     "refObj": 6,
+     "refShadowPx": 12,
+     "renderBodyPx": 55,
+     "renderShadowPx": 14,
+     "shadowIoU": 0.857143,
+     "silhouetteIoU": 0.964286
+    },
+    {
+     "bbox": [
+      4,
+      159,
+      15,
+      172
+     ],
+     "exact": 0.89881,
+     "n": 168,
+     "name": "obj08_white",
+     "refBodyPx": 61,
+     "refObj": 8,
+     "refShadowPx": 16,
+     "renderBodyPx": 61,
+     "renderShadowPx": 17,
+     "shadowIoU": 0.941176,
+     "silhouetteIoU": 0.90625
+    },
+    {
+     "bbox": [
+      170,
+      160,
+      180,
+      173
+     ],
+     "exact": 0.863636,
+     "n": 154,
+     "name": "obj09_white",
+     "refBodyPx": 61,
+     "refObj": 9,
+     "refShadowPx": 16,
+     "renderBodyPx": 61,
+     "renderShadowPx": 14,
+     "shadowIoU": 0.666667,
+     "silhouetteIoU": 0.90625
+    },
+    {
+     "bbox": [
+      116,
+      179,
+      126,
+      192
+     ],
+     "exact": 0.896104,
+     "n": 154,
+     "name": "obj10_white",
+     "refBodyPx": 61,
+     "refObj": 10,
+     "refShadowPx": 16,
+     "renderBodyPx": 64,
+     "renderShadowPx": 15,
+     "shadowIoU": 0.722222,
+     "silhouetteIoU": 0.865672
+    },
+    {
+     "bbox": [
+      165,
+      195,
+      177,
+      208
+     ],
+     "exact": 0.879121,
+     "n": 182,
+     "name": "obj13_keeper",
+     "refBodyPx": 73,
+     "refObj": 13,
+     "refShadowPx": 12,
+     "renderBodyPx": 74,
+     "renderShadowPx": 14,
+     "shadowIoU": 0.857143,
+     "silhouetteIoU": 0.860759
+    },
+    {
+     "bbox": [
+      164,
+      188,
+      167,
+      191
+     ],
+     "exact": 1,
+     "n": 16,
+     "name": "ball",
+     "refBodyPx": 12,
+     "refObj": 12,
+     "renderBodyPx": 12,
+     "shadowIoU": null,
+     "silhouetteIoU": 1
+    }
+   ],
+   "line": "score: palette 100.00% | overall 99.62% | grass 99.99% | lines 100.00% (prec 100.00%, F1 100.00%) | dArc 100.00% | spot 100.00% | goal 98.87% | shadowIoU 0.8410 | sprites exact 87.30% IoU 0.8878 (11/11 pass) | histL1 0.0028",
+   "ms": 300
+  },
+  "shots": {
+   "ok": true,
+   "list": [
+    {
+     "name": "pitch_refcam",
+     "scene": "pitch",
+     "ok": true,
+     "shots": [
+      {
+       "tick": 0,
+       "png": "docs/tracking/rounds/U6/verify/shots/pitch_refcam_t0.png",
+       "up": "docs/tracking/rounds/U6/verify/shots/pitch_refcam_t0_x3.png",
+       "sha1": "4583d0136320"
+      }
+     ],
+     "video": null,
+     "deterministic": null,
+     "warnings": []
+    },
+    {
+     "name": "pitch_pan",
+     "scene": "pitch",
+     "ok": true,
+     "shots": [
+      {
+       "tick": 0,
+       "png": "docs/tracking/rounds/U6/verify/shots/pitch_pan_t0.png",
+       "up": "docs/tracking/rounds/U6/verify/shots/pitch_pan_t0_x3.png",
+       "sha1": "4583d0136320"
+      },
+      {
+       "tick": 30,
+       "png": "docs/tracking/rounds/U6/verify/shots/pitch_pan_t30.png",
+       "up": "docs/tracking/rounds/U6/verify/shots/pitch_pan_t30_x3.png",
+       "sha1": "d733dd033f1e"
+      },
+      {
+       "tick": 60,
+       "png": "docs/tracking/rounds/U6/verify/shots/pitch_pan_t60.png",
+       "up": "docs/tracking/rounds/U6/verify/shots/pitch_pan_t60_x3.png",
+       "sha1": "13f01839440f"
+      },
+      {
+       "tick": 120,
+       "png": "docs/tracking/rounds/U6/verify/shots/pitch_pan_t120.png",
+       "up": "docs/tracking/rounds/U6/verify/shots/pitch_pan_t120_x3.png",
+       "sha1": "95e119ceb6f1"
+      }
+     ],
+     "video": {
+      "file": "docs/tracking/rounds/U6/verify/shots/pitch_pan.mp4",
+      "frames": 121,
+      "fps": 60,
+      "ticks": [
+       0,
+       120,
+       1
+      ]
+     },
+     "deterministic": true,
+     "warnings": []
+    },
+    {
+     "name": "pitch_centre",
+     "scene": "pitch",
+     "ok": true,
+     "shots": [
+      {
+       "tick": 0,
+       "png": "docs/tracking/rounds/U6/verify/shots/pitch_centre_t0.png",
+       "up": "docs/tracking/rounds/U6/verify/shots/pitch_centre_t0_x3.png",
+       "sha1": "69fb40522630"
+      }
+     ],
+     "video": null,
+     "deterministic": null,
+     "warnings": []
+    },
+    {
+     "name": "pitch_goal_u1",
+     "scene": "pitch",
+     "ok": true,
+     "shots": [
+      {
+       "tick": 0,
+       "png": "docs/tracking/rounds/U6/verify/shots/pitch_goal_u1_t0.png",
+       "up": "docs/tracking/rounds/U6/verify/shots/pitch_goal_u1_t0_x3.png",
+       "sha1": "1de3537f3bb9"
+      }
+     ],
+     "video": null,
+     "deterministic": null,
+     "warnings": []
+    },
+    {
+     "name": "match",
+     "scene": "match",
+     "ok": true,
+     "shots": [
+      {
+       "tick": 0,
+       "png": "docs/tracking/rounds/U6/verify/shots/match_t0.png",
+       "up": "docs/tracking/rounds/U6/verify/shots/match_t0_x3.png",
+       "sha1": "12cbc9750f28"
+      },
+      {
+       "tick": 300,
+       "png": "docs/tracking/rounds/U6/verify/shots/match_t300.png",
+       "up": "docs/tracking/rounds/U6/verify/shots/match_t300_x3.png",
+       "sha1": "512048bf445f"
+      },
+      {
+       "tick": 900,
+       "png": "docs/tracking/rounds/U6/verify/shots/match_t900.png",
+       "up": "docs/tracking/rounds/U6/verify/shots/match_t900_x3.png",
+       "sha1": "f59327d69e78"
+      }
+     ],
+     "video": {
+      "file": "docs/tracking/rounds/U6/verify/shots/match.mp4",
+      "frames": 301,
+      "fps": 30,
+      "ticks": [
+       0,
+       600,
+       2
+      ]
+     },
+     "deterministic": null,
+     "warnings": []
+    }
+   ],
+   "ms": 14617
+  },
+  "perf": {
+   "ok": true,
+   "line": "perf: match frame 320x256 s2 1199 frames 59.8 fps | frame p95 16.985 ms | sim p95 0.415 ms [ok] | prep p50/p95 0.215/0.33 ms [ok] | gpu p95 n/a [unmeasured] | draws max 7 [ok] | alloc ~7030 B/frame (floor 16), 27 GCs [OVER] | long tasks 0 | heap Δ 1.77 MB | host load 1.92→1.48/4 cores",
+   "budgets": {
+    "drawCalls": {
+     "limit": 20,
+     "value": 7,
+     "pass": true
+    },
+    "simMs": {
+     "limit": 1.5,
+     "value": 0.415,
+     "stat": "p95 per frame",
+     "pass": true
+    },
+    "renderPrepMs": {
+     "limit": 1,
+     "value": 0.33,
+     "stat": "p95",
+     "p50": 0.215,
+     "p50Pass": true,
+     "hostBusy": false,
+     "pass": true
+    },
+    "gpuMs": {
+     "limit": 2,
+     "value": null,
+     "stat": "p95 sum of passes",
+     "pass": null,
+     "note": "no EXT_disjoint_timer_query (headless/software)",
+     "status": "unmeasured"
+    },
+    "allocs": {
+     "limit": 0,
+     "raw": 7030,
+     "value": 7014,
+     "unit": "bytes/frame (sync probe: median of 7 GC-free windows of gc() + 60 × step+render)",
+     "noiseFloor": 16,
+     "slack": 8,
+     "pass": false
+    }
+   },
+   "pass": false,
+   "verdict": "fail",
+   "unmeasured": [
+    "gpuMs"
+   ],
+   "delta": {
+    "fps": -0.1,
+    "frameMsP95": -0.055,
+    "simMsP95": -0.09,
+    "renderPrepMsP95": -0.08,
+    "gpuMsP95": null,
+    "drawCallsMax": 0,
+    "allocBytesPerFrame": 616
+   },
+   "warnings": [
+    "software renderer (SwiftShader): frame rate and GPU time are not representative of real hardware"
+   ],
+   "fps": 59.8,
+   "scene": "match",
+   "fallback": null,
+   "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+   "ms": 26123
+  }
+ },
+ "prevRound": "U5c/verify",
+ "totalMs": 42253
+}

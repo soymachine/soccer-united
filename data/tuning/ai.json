@@ -38,7 +38,7 @@
   },
   "formations": {
     "_doc": "Formation tables live in data/formations.json. ai/shape.js: x = home.x + (ball.x − CX)·follow[0] (× attackWidthMul / defendWidthMul about the centre); depth = home.d + (ballDepth − 55)·follow[1] ± attackShift/defendShift. Defenders share one line (home DF depth moved the same way, × lineAttackMul of attackShift in possession, ≥ minLineDepth, ≤ lineMax, lineBehindBall_m goal-side of the ball when not in possession); MF/FW stay within line + minGap … line + maxSpan.",
-    "available": ["4-4-2", "4-3-3", "5-3-2", "3-5-2", "4-5-1"],
+    "available": ["4-4-2", "4-3-3", "5-3-2", "3-5-2", "4-5-1", "4-2-3-1"],
     "default": "4-4-2",
     "follow": [0.45, 0.9],
     "attackShift_m": 30,

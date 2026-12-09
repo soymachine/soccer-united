@@ -1,0 +1,223 @@
+{
+ "fails": 0,
+ "report": [
+  {
+   "api": {
+    "real": true,
+    "presets": 10
+   }
+  },
+  {
+   "name": "teams",
+   "flow": "menu:teams",
+   "tab": null,
+   "preset": null,
+   "file": "docs/tracking/rounds/U6/verify/u5-front/u5_teams_1920x1080.png"
+  },
+  {
+   "name": "squad",
+   "flow": "menu:squad",
+   "tab": "squad",
+   "preset": "BALANCED",
+   "file": "docs/tracking/rounds/U6/verify/u5-front/u5_squad_1920x1080.png"
+  },
+  {
+   "name": "stats",
+   "flow": "menu:squad",
+   "tab": "squad",
+   "preset": "BALANCED",
+   "file": "docs/tracking/rounds/U6/verify/u5-front/u5_stats_1920x1080.png"
+  },
+  {
+   "name": "preset",
+   "flow": "menu:squad",
+   "tab": "tactic",
+   "preset": "COUNTER ATTACK",
+   "file": "docs/tracking/rounds/U6/verify/u5-front/u5_preset_1920x1080.png"
+  },
+  {
+   "name": "tactic_personal",
+   "flow": "menu:squad",
+   "tab": "tactic",
+   "preset": "PERSONAL",
+   "file": "docs/tracking/rounds/U6/verify/u5-front/u5_tactic_personal_1920x1080.png"
+  },
+  {
+   "match": {
+    "tac0": {
+     "preset": 255,
+     "auto": 0,
+     "block": 2,
+     "line": 1,
+     "lineMode": 1,
+     "compact": 1,
+     "widthOut": 0,
+     "press": 2,
+     "pressZone": 1,
+     "afterLoss": 0,
+     "marking": 0,
+     "shadow": 1,
+     "cover": 1,
+     "triggers": 6,
+     "buildUp": 2,
+     "directness": 3,
+     "tempo": 3,
+     "widthIn": 1,
+     "rest": 2,
+     "switches": 1,
+     "crossing": 1,
+     "counter": 2,
+     "fwHold": 1,
+     "corners": 1
+    },
+    "tac1": {
+     "preset": 6,
+     "auto": 1,
+     "block": 4,
+     "line": 3,
+     "lineMode": 0,
+     "compact": 2,
+     "widthOut": 1,
+     "press": 2,
+     "pressZone": 2,
+     "afterLoss": 2,
+     "marking": 0,
+     "shadow": 1,
+     "cover": 1,
+     "triggers": 1,
+     "buildUp": 0,
+     "directness": 1,
+     "tempo": 2,
+     "widthIn": 1,
+     "rest": 3,
+     "switches": 2,
+     "crossing": 1,
+     "counter": 0,
+     "fwHold": 0,
+     "corners": 2
+    },
+    "duty1": [
+     0,
+     6,
+     2,
+     2,
+     4,
+     11,
+     8,
+     11,
+     13,
+     15,
+     13
+    ],
+    "offRule": 1,
+    "form": [
+     "4-4-2",
+     "4-3-3"
+    ]
+   }
+  },
+  {
+   "name": "pause",
+   "flow": "match:pause",
+   "tab": "tactic",
+   "preset": "PERSONAL",
+   "file": "docs/tracking/rounds/U6/verify/u5-front/u5_pause_1920x1080.png"
+  },
+  {
+   "name": "pause_tactic",
+   "flow": "match:pause",
+   "tab": "tactic",
+   "preset": "PERSONAL",
+   "file": "docs/tracking/rounds/U6/verify/u5-front/u5_pause_tactic_1920x1080.png"
+  },
+  {
+   "name": "pause_squad_energy",
+   "flow": "match:pause",
+   "tab": "squad",
+   "preset": "PERSONAL",
+   "file": "docs/tracking/rounds/U6/verify/u5-front/u5_pause_squad_energy_1920x1080.png"
+  },
+  {
+   "name": "pause_applied_notice",
+   "flow": "match:play",
+   "tab": "tactic",
+   "preset": "PERSONAL",
+   "file": "docs/tracking/rounds/U6/verify/u5-front/u5_pause_applied_notice_1920x1080.png"
+  },
+  {
+   "name": "pause_view_hint",
+   "flow": "match:pause",
+   "tab": "tactic",
+   "preset": "PERSONAL",
+   "file": "docs/tracking/rounds/U6/verify/u5-front/u5_pause_view_hint_1920x1080.png"
+  },
+  {
+   "name": "tactical_view",
+   "flow": "match:pause",
+   "tab": "tactic",
+   "preset": "PERSONAL",
+   "file": "docs/tracking/rounds/U6/verify/u5-front/u5_tactical_view_1920x1080.png"
+  },
+  {
+   "name": "offside_call",
+   "flow": "match:play",
+   "tab": "tactic",
+   "preset": "PERSONAL",
+   "file": "docs/tracking/rounds/U6/verify/u5-front/u5_offside_call_1920x1080.png"
+  },
+  {
+   "offside": {
+    "tick": 10868,
+    "team": 1,
+    "by": 20
+   },
+   "caption": "OFFSIDE"
+  },
+  {
+   "name": "offside_radar",
+   "flow": "match:play",
+   "tab": "tactic",
+   "preset": "PERSONAL",
+   "file": "docs/tracking/rounds/U6/verify/u5-front/u5_offside_radar_1920x1080.png"
+  },
+  {
+   "band": {
+    "seen": {
+     "band": 4,
+     "why": "band"
+    },
+    "notice": "DEN: ALL IN"
+   }
+  },
+  {
+   "name": "cpu_band_notice",
+   "flow": "match:play",
+   "tab": "tactic",
+   "preset": "PERSONAL",
+   "file": "docs/tracking/rounds/U6/verify/u5-front/u5_cpu_band_notice_1920x1080.png"
+  },
+  {
+   "name": "band_tactical_view",
+   "flow": "match:pause",
+   "tab": "tactic",
+   "preset": "PERSONAL",
+   "file": "docs/tracking/rounds/U6/verify/u5-front/u5_band_tactical_view_1920x1080.png"
+  },
+  {
+   "bandView": {
+    "screen": "board",
+    "lines": [
+     "POSSESSION",
+     "4-3-3  BLOCK HIGH",
+     "PRESS ALL* AT HIGH",
+     "LINE HOLD",
+     "BUILD-UP DIRECT*",
+     "TEMPO QUICK*",
+     "AFTER LOSS PRESS 5S",
+     "* = ALL IN"
+    ],
+    "adj1": 4
+   }
+  }
+ ]
+}

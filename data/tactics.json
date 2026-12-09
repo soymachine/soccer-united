@@ -69,7 +69,7 @@
   },
   "dutyOrder": ["GK", "SK", "CB", "SW", "FB", "WB", "IFB", "CM", "REG", "BWM", "B2B", "IN", "WM", "W", "WPM", "ST", "POA", "TM", "F9", "PF"],
   "defaultDuty": { "GK": "GK", "CB": "CB", "RCB": "CB", "LCB": "CB", "RB": "FB", "LB": "FB", "RWB": "FB", "LWB": "FB",
-                   "CM": "CM", "RCM": "CM", "LCM": "CM", "RM": "WM", "LM": "WM", "RW": "ST", "LW": "ST", "ST": "ST", "CF": "ST" },
+                   "CM": "CM", "RCM": "CM", "LCM": "CM", "DM": "CM", "AM": "CM", "RM": "WM", "LM": "WM", "RW": "ST", "LW": "ST", "ST": "ST", "CF": "ST" },
   "duties": {
     "GK":  { "label": "KEEPER", "short": "GK", "group": ["GK"], "attrW": { "keeping": 1 }, "effects": {} },
     "SK":  { "label": "SWEEPER KEEPER", "short": "SK", "group": ["GK"], "attrW": { "keeping": 0.6, "speed": 0.25, "positioning": 0.15 }, "effects": { "gkSweepPos_m": 2, "gkSweepRush_m": 5 } },
@@ -91,6 +91,44 @@
     "TM":  { "label": "TARGET MAN", "short": "TM", "group": ["FW"], "attrW": { "heading": 0.45, "shooting": 0.3, "tackling": 0.15, "passing": 0.1 }, "effects": { "targetBonus": 0.02, "inD_m": -4 } },
     "F9":  { "label": "FALSE NINE", "short": "F9", "group": ["FW"], "attrW": { "passing": 0.3, "vision": 0.3, "dribbling": 0.2, "shooting": 0.2 }, "effects": { "inD_m": -16, "inX": 0.1, "runW": 0, "f9": 1 } },
     "PF":  { "label": "PRESSING FW", "short": "PF", "group": ["FW"], "attrW": { "endurance": 0.3, "tackling": 0.25, "speed": 0.25, "shooting": 0.2 }, "effects": { "pressFwd_s": 0.3 } }
+  },
+  "instructions": {
+    "_doc": "U6 (D-U6-game-0/3): per-player instructions, by formation slot (state.inst[t][k] = move | press << 3 | mark << 5; 0 = DEFAULT). They refine the slot's duty: each option's fx sets, then adds, DUTY_FX fields of that slot (tactics.compileDuties). Groups by slot tag; option index = position in the list + 1. Measured by tools/qa/tactics-inst.mjs.",
+    "groups": {
+      "GK": { "label": "KEEPER", "tags": ["GK"], "move": [
+        { "id": "sweeper", "label": "SWEEPER", "desc": "OFF HIS LINE, CLEARS BALLS IN BEHIND", "fx": { "add": { "gkSweepPos_m": 2, "gkSweepRush_m": 5 } } },
+        { "id": "line", "label": "STAY ON LINE", "desc": "KEEPS TO HIS GOAL LINE", "fx": { "add": { "gkSweepPos_m": -2.5, "gkSweepRush_m": -3 } } } ] },
+      "CB": { "label": "CENTRE BACK", "tags": ["CB", "RCB", "LCB"], "move": [
+        { "id": "stepout", "label": "STEP OUT", "desc": "ATTACKS THE BALL IN FRONT OF THE LINE", "fx": { "set": { "pressMe": 1, "noPress": 0 }, "add": { "pressBonus_s": 0.35, "pressRangeMul": 0.5 } } },
+        { "id": "cover", "label": "COVER", "desc": "DROPS OFF THE LINE, SWEEPS BEHIND", "fx": { "set": { "noPress": 1 }, "add": { "swDrop_m": 2.5 } } } ] },
+      "FB": { "label": "FULL BACK", "tags": ["RB", "LB", "RWB", "LWB"], "move": [
+        { "id": "overlap", "label": "OVERLAP", "desc": "GETS FORWARD WHEN WE ATTACK", "fx": { "set": { "rest": -1 }, "add": { "inD_m": 16 } } },
+        { "id": "stayback", "label": "STAY BACK", "desc": "HOLDS THE LINE WHEN WE ATTACK", "fx": { "set": { "rest": 1 }, "add": { "inD_m": -7 } } },
+        { "id": "inverted", "label": "INVERTED", "desc": "STEPS INTO MIDFIELD WITH THE BALL", "fx": { "set": { "rest": 1 }, "add": { "inX": 0.5, "inD_m": 8 } } } ] },
+      "CM": { "label": "MIDFIELDER", "tags": ["CM", "RCM", "LCM", "DM"], "move": [
+        { "id": "b2b", "label": "BOX TO BOX", "desc": "JOINS EVERY ATTACK, SPRINTS BACK", "fx": { "add": { "runW": 1, "recSprint_m": 8, "inD_m": 4 } } },
+        { "id": "hold", "label": "HOLD", "desc": "SITS IN FRONT OF THE DEFENCE", "fx": { "set": { "runW": 0, "rest": 1 }, "add": { "inD_m": -6 } } },
+        { "id": "late", "label": "LATE RUNS", "desc": "ARRIVES LATE IN THE BOX", "fx": { "set": { "runFree": 1 }, "add": { "runW": 1, "runDepthAdd_m": 10 } } } ] },
+      "AM": { "label": "ATTACKING MID", "tags": ["AM", "CAM"], "move": [
+        { "id": "behind", "label": "RUN IN BEHIND", "desc": "RUNS INTO THE SPACE BEHIND THE LINE", "fx": { "set": { "runFree": 1 }, "add": { "runW": 1.5, "runDepthAdd_m": 8, "holdMargin_m": -0.2 } } },
+        { "id": "between", "label": "BETWEEN LINES", "desc": "HOLDS HIS SPOT BETWEEN THE LINES", "fx": { "set": { "runW": 0 }, "add": { "inD_m": -5 } } },
+        { "id": "wide", "label": "DRIFT WIDE", "desc": "DRIFTS TO THE INSIDE CHANNEL", "fx": { "set": { "inHalf": 1 }, "add": { "runW": 0.5 } } } ] },
+      "W": { "label": "WIDE PLAYER", "tags": ["RM", "LM", "RW", "LW"], "move": [
+        { "id": "hug", "label": "HUG LINE", "desc": "STAYS ON THE TOUCHLINE, STRETCHES THEM", "fx": { "set": { "inEdge_m": 1.5, "inX": 0, "inHalf": 0 } } },
+        { "id": "inside", "label": "CUT INSIDE", "desc": "COMES INSIDE TOWARD GOAL", "fx": { "set": { "inEdge_m": 0 }, "add": { "inX": 0.35, "runW": 1, "runDepthAdd_m": 4 } } } ] },
+      "ST": { "label": "STRIKER", "tags": ["ST", "CF"], "move": [
+        { "id": "behind", "label": "RUN IN BEHIND", "desc": "LIVES ON THE LAST DEFENDER'S SHOULDER", "fx": { "set": { "runFree": 1 }, "add": { "holdMargin_m": -0.8, "runW": 1, "runDepthAdd_m": 6 } } },
+        { "id": "deep", "label": "DROP DEEP", "desc": "COMES SHORT TO LINK PLAY", "fx": { "set": { "runW": 0 }, "add": { "inD_m": -12 } } },
+        { "id": "target", "label": "TARGET MAN", "desc": "HOLDS IT UP, WINS LONG BALLS", "fx": { "add": { "targetBonus": 0.02, "inD_m": -3 } } } ] }
+    },
+    "press": [
+      { "id": "press", "label": "PRESS", "desc": "CLOSES THE CARRIER DOWN EARLY", "fx": { "set": { "pressMe": 1, "noPress": 0 }, "add": { "pressBonus_s": 0.3, "pressRangeMul": 0.35 } } },
+      { "id": "hold", "label": "NO PRESS", "desc": "HOLDS HIS POSITION", "fx": { "set": { "noPress": 1, "pressMe": 0 }, "add": { "chaseDelay_s": 0.8 } } }
+    ],
+    "mark": [
+      { "id": "tight", "label": "TIGHT", "desc": "STICKS TO HIS MAN", "fx": { "set": { "markTight": 1, "noMark": 0 } } },
+      { "id": "zonal", "label": "ZONAL", "desc": "GUARDS HIS ZONE, MARKS NOBODY", "fx": { "set": { "noMark": 1, "markTight": 0 }, "add": { "outD_m": -2.5, "chaseDelay_s": 0.3 } } }
+    ]
   },
   "presets": [
     { "id": "equilibrado", "name": "EQUILIBRADO", "desc": "THE CLASSIC: CHASE THE BALL, KEEP SHAPE",
@@ -117,7 +155,7 @@
       "duties": { "CB.0": "SW", "RWB": "WB", "LWB": "WB" }, "formation": "5-3-2",
       "auto": { "never": 1, "bias": -0.5, "w": { "low": 0.5, "line": -0.4, "poss": -0.3 }, "vsStronger": 1, "gate": { "underdog": 0.5 } } },
     { "id": "posesion", "name": "POSESION", "desc": "SHORT PASSES, 3-2-5, PATIENCE",
-      "levels": { "block": 3, "line": 3, "compact": 2, "pressZone": 2, "afterLoss": 2, "shadow": 1, "cover": 1, "triggers": 1, "buildUp": 0, "directness": 1, "rest": 4, "switches": 2, "corners": 2 },
+      "levels": { "block": 4, "line": 3, "compact": 2, "pressZone": 2, "afterLoss": 2, "shadow": 1, "cover": 1, "triggers": 1, "buildUp": 0, "directness": 1, "rest": 3, "switches": 2, "corners": 2 },
       "duties": { "RB": "IFB", "CM": "REG", "RCM": "IN", "LCM": "IN", "RW": "W", "LW": "W" }, "formation": "4-3-3",
       "auto": { "bias": 0, "w": { "poss": 0.8, "counter": -0.2 }, "gate": { "poss": 7 } } },
     { "id": "juego-directo", "name": "JUEGO DIRECTO", "desc": "LONG BALL TO THE BIG MAN",

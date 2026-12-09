@@ -31,7 +31,8 @@ function cpuMatch(seed, home, away, ticks, onTick) {
 
 test('U5c: a curled CPU shot bending back into the mouth counts as a shot (D-U5c-game-1)', () => {
   let curled = 0, counted = 0;
-  for (const [seed, h, a] of [[1, 'BRA', 'GER'], [2, 'ENG', 'FRA'], [3, 'ITA', 'ESP'], [4, 'NED', 'ARG'], [5, 'POR', 'BEL']]) {
+  // U6: + 3 matches (the U6 ball gave 2 qualifying shots in the first 5)
+  for (const [seed, h, a] of [[1, 'BRA', 'GER'], [2, 'ENG', 'FRA'], [3, 'ITA', 'ESP'], [4, 'NED', 'ARG'], [5, 'POR', 'BEL'], [6, 'GER', 'ENG'], [7, 'ARG', 'ITA'], [8, 'ESP', 'BRA']]) {
     let pend = null;
     cpuMatch(seed, h, a, 9000, (st, evs) => {
       if (pend) {
@@ -39,7 +40,8 @@ test('U5c: a curled CPU shot bending back into the mouth counts as a shot (D-U5c
         const off = pend.x + (pend.vx * dy) / pend.vy - CX;
         // a curled shot whose straight line passes outside the post (the old test missed it) and bends back
         if (Math.abs(b.spin) > 0 && Math.abs(dy) < 30 && Math.abs(off) > GOAL.halfWidth + 2 &&
-            Math.abs(off) < GOAL.halfWidth + 2 + T.ai.carrier.curlMaxBend_m && Math.sign(b.spin) * Math.sign(dy) * Math.sign(off) < 0) {
+            Math.abs(off) < GOAL.halfWidth + 2 + T.ai.carrier.curlMaxBend_m &&   // U6-fix: seed 8 has a curled FREE KICK (actions.restartKick) that was not counted: fixed in actions.js
+            Math.sign(b.spin) * Math.sign(dy) * Math.sign(off) < 0) {
           curled++; if (st.aux.shot > 0) counted++;
         }
         pend = null;

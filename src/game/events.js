@@ -2,7 +2,7 @@
 // ONE place where physics contacts become events (B1 carry-over).
 //
 // Event kinds (state.EVENT_KINDS, append-only) and their data fields:
-//   kick     { by, team, type: 'pass'|'shot'|'chip'|'lob'|'cross'|'header'|'volley'|'throw'|'punt'|'gkthrow'|'throwin'|'clear', power }
+//   kick     { by, team, to (U6: intended receiver or −1), type: 'pass'|'shot'|'chip'|'lob'|'cross'|'header'|'volley'|'throw'|'punt'|'gkthrow'|'throwin'|'clear', power }
 //   bounce   { x, y, speed }                     ball bounced on the grass
 //   post     { x, y, speed, bar: 0|1, end }      ball hit a post (bar = 1: crossbar)
 //   net      { x, y, speed, end }                ball hit a net panel
@@ -76,7 +76,7 @@ export function contactsToEvents(contacts, tick, out, minBounce = 1.5) {
 // contactsToEvents), then runs un-optimized until V8 re-optimizes it. These
 // templates pin the hidden classes for the lifetime of the module.
 const SHAPES = [];
-emit(SHAPES, 0, 'kick', 'by', 0, 'team', 0, 'type', 'pass', 'power', 0.5);
+emit(SHAPES, 0, 'kick', 'by', 0, 'team', 0, 'type', 'pass', 'power', 0.5, 'to', -1);   // U6: + to (receiver)
 emit(SHAPES, 0, 'card', 'player', 0, 'color', 'yellow', 'team', 0, 'why', 'reckless');
 emit(SHAPES, 0, 'offside', 'by', 0, 'team', 0, 'x', 0.5, 'y', 0.5);     // U5
 emit(SHAPES, 0, 'tactic', 'team', 0, 'band', 0, 'why', 'band');

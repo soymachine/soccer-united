@@ -1,0 +1,66 @@
+The '''2026 Testland Cup''' is an invented tournament used as a QA fixture (all names are invented).
+
+== Group A ==
+=== Testland ===
+'''Head coach:''' {{flagicon|Testland}} Orlo Pemdale
+
+{{nat fs g start}}
+{{nat fs g player|no=1|pos=GK|name=[[Mardo Imbert]]|age={{birth date and age2|2026|6|11|2002|9|1|df=y}}|caps=48|goals=21|club=[[Porto Velha]]|clubnat=TST}}
+{{nat fs g player|no=2|pos=GK|name=[[Gaspo Lusser]]|age={{birth date and age2|2026|6|11|1998|12|1|df=y}}|caps=67|goals=7|club=[[Real Nordia]]|clubnat=EXL}}
+{{nat fs g player|no=3|pos=GK|name=[[Joso Nardi]]|age={{birth date and age2|2026|6|11|1999|9|8|df=y}}|caps=44|goals=7|club=[[FC Ventis]]|clubnat=EXL}}
+{{nat fs g player|no=4|pos=DF|name=[[Telo Cantor]]|age={{birth date and age2|2026|6|11|2004|8|10|df=y}}|caps=2|goals=13|club=[[Real Nordia]]|clubnat=EXL}}
+{{nat fs g player|no=5|pos=DF|name=[[Lino Rastel]]|age={{birth date and age2|2026|6|11|2002|2|6|df=y}}|caps=80|goals=23|club=[[Union Lago]]|clubnat=TST}}
+{{nat fs g player|no=6|pos=DF|name=[[Dario Ostra]]|age={{birth date and age2|2026|6|11|1993|12|11|df=y}}|caps=64|goals=29|club=[[Atletico Sur]]|clubnat=TST}}
+{{nat fs g player|no=7|pos=DF|name=[[Bruno Tamber]]|age={{birth date and age2|2026|6|11|2000|11|7|df=y}}|caps=38|goals=9|club=[[FC Ventis]]|clubnat=EXL}}
+{{nat fs g player|no=8|pos=DF|name=[[Ciro Quorra]]|age={{birth date and age2|2026|6|11|1999|9|13|df=y}}|caps=75|goals=27|club=[[Union Lago]]|clubnat=TST}}
+{{nat fs g player|no=9|pos=DF|name=[[Jano Sorvi]]|age={{birth date and age2|2026|6|11|1999|4|24|df=y}}|caps=51|goals=13|club=[[Porto Velha]]|clubnat=TST}}
+{{nat fs g player|no=10|pos=DF|name=[[Yaro Albor]]|age={{birth date and age2|2026|6|11|1997|9|23|df=y}}|caps=86|goals=23|club=[[Real Nordia]]|clubnat=EXL}}
+{{nat fs g player|no=11|pos=DF|name=[[Ruvo Halvez]]|age={{birth date and age2|2026|6|11|1993|8|22|df=y}}|caps=65|goals=3|club=[[Atletico Sur]]|clubnat=TST}}
+{{nat fs g player|no=12|pos=MF|name=[[Kael Tamber]]|age={{birth date and age2|2026|6|11|2000|7|12|df=y}}|caps=62|goals=23|club=[[Real Nordia]]|clubnat=EXL}}
+{{nat fs g player|no=13|pos=MF|name=[[Dario Gorrin]]|age={{birth date and age2|2026|6|11|1999|1|10|df=y}}|caps=90|goals=27|club=[[Porto Velha]]|clubnat=TST}}
+{{nat fs g player|no=14|pos=MF|name=[[Remi Erriga]]|age={{birth date and age2|2026|6|11|2001|10|13|df=y}}|caps=82|goals=5|club=[[Union Lago]]|clubnat=TST}}
+{{nat fs g player|no=15|pos=MF|name=[[Zeno Kolde]]|age={{birth date and age2|2026|6|11|2000|4|1|df=y}}|caps=25|goals=17|club=[[Real Nordia]]|clubnat=EXL}}
+{{nat fs g player|no=16|pos=MF|name=[[Bruno Cantor]]|age={{birth date and age2|2026|6|11|1995|7|17|df=y}}|caps=44|goals=30|club=[[Union Lago]]|clubnat=TST}}
+{{nat fs g player|no=17|pos=MF|name=[[Hugo Albor]]|age={{birth date and age2|2026|6|11|1997|8|9|df=y}}|caps=84|goals=17|club=[[Union Lago]]|clubnat=TST}}
+{{nat fs g player|no=18|pos=MF|name=[[Tavo Dosval]]|age={{birth date and age2|2026|6|11|2003|1|13|df=y}}|caps=65|goals=25|club=[[Union Lago]]|clubnat=TST}}
+{{nat fs g player|no=19|pos=MF|name=[[Bruno Pemble]]|age={{birth date and age2|2026|6|11|2000|9|7|df=y}}|caps=54|goals=30|club=[[Real Nordia]]|clubnat=EXL}}
+{{nat fs g player|no=20|pos=FW|name=[[Telo Nardi]]|age={{birth date and age2|2026|6|11|1999|6|19|df=y}}|caps=70|goals=6|club=[[Porto Velha]]|clubnat=TST}}
+{{nat fs g player|no=21|pos=FW|name=[[Sando Barrel]]|age={{birth date and age2|2026|6|11|1998|8|27|df=y}}|caps=45|goals=13|club=[[Union Lago]]|clubnat=TST}}
+{{nat fs g player|no=22|pos=FW|name=[[Hugo Imbert]]|age={{birth date and age2|2026|6|11|1992|9|18|df=y}}|caps=79|goals=25|club=[[Atletico Sur]]|clubnat=TST}}
+{{nat fs g player|no=23|pos=FW|name=[[Lino Barrel]]|age={{birth date and age2|2026|6|11|1997|8|20|df=y}}|caps=3|goals=25|club=[[Union Lago]]|clubnat=TST}}
+{{nat fs g player|no=24|pos=FW|name=[[Vasko Ostra]]|age={{birth date and age2|2026|6|11|2002|3|18|df=y}}|caps=74|goals=5|club=[[Real Nordia]]|clubnat=EXL}}
+{{nat fs g player|no=25|pos=FW|name=[[Remi Gorrin]]|age={{birth date and age2|2026|6|11|2004|9|26|df=y}}|caps=32|goals=1|club=[[Porto Velha]]|clubnat=TST}}
+{{nat fs g player|no=26|pos=FW|name=[[Tavo Yberra]]|age={{birth date and age2|2026|6|11|1993|1|15|df=y}}|caps=1|goals=24|club=[[Porto Velha]]|clubnat=TST}}
+{{nat fs end}}
+
+=== Exampleland ===
+'''Head coach:''' {{flagicon|Exampleland}} Orlo Pemdale
+
+{{nat fs g start}}
+{{nat fs g player|no=1|pos=GK|name=[[Joso Gorrin]]|age={{birth date and age2|2026|6|11|1998|9|6|df=y}}|caps=71|goals=5|club=[[FC Ventis]]|clubnat=EXL}}
+{{nat fs g player|no=2|pos=GK|name=[[Kael Quorra]]|age={{birth date and age2|2026|6|11|1995|1|6|df=y}}|caps=41|goals=5|club=[[Real Nordia]]|clubnat=EXL}}
+{{nat fs g player|no=3|pos=GK|name=[[Kael Jarama]]|age={{birth date and age2|2026|6|11|2000|9|12|df=y}}|caps=65|goals=21|club=[[Real Nordia]]|clubnat=EXL}}
+{{nat fs g player|no=4|pos=DF|name=[[Yaro Gorrin]]|age={{birth date and age2|2026|6|11|1994|8|26|df=y}}|caps=53|goals=23|club=[[Union Lago]]|clubnat=TST}}
+{{nat fs g player|no=5|pos=DF|name=[[Pelu Sorvi]]|age={{birth date and age2|2026|6|11|2004|6|26|df=y}}|caps=75|goals=11|club=[[Union Lago]]|clubnat=TST}}
+{{nat fs g player|no=6|pos=DF|name=[[Vasko Erriga]]|age={{birth date and age2|2026|6|11|2005|8|6|df=y}}|caps=51|goals=22|club=[[Atletico Sur]]|clubnat=TST}}
+{{nat fs g player|no=7|pos=DF|name=[[Sando Zanetto]]|age={{birth date and age2|2026|6|11|2002|9|8|df=y}}|caps=62|goals=8|club=[[FC Ventis]]|clubnat=EXL}}
+{{nat fs g player|no=8|pos=DF|name=[[Hugo Yberra]]|age={{birth date and age2|2026|6|11|2000|9|27|df=y}}|caps=45|goals=21|club=[[FC Ventis]]|clubnat=EXL}}
+{{nat fs g player|no=9|pos=DF|name=[[Ruvo Kolde]]|age={{birth date and age2|2026|6|11|1999|6|19|df=y}}|caps=71|goals=23|club=[[FC Ventis]]|clubnat=EXL}}
+{{nat fs g player|no=10|pos=DF|name=[[Hugo Zanetto]]|age={{birth date and age2|2026|6|11|1999|11|8|df=y}}|caps=41|goals=26|club=[[FC Ventis]]|clubnat=EXL}}
+{{nat fs g player|no=11|pos=DF|name=[[Remi Lusser]]|age={{birth date and age2|2026|6|11|2001|5|25|df=y}}|caps=61|goals=9|club=[[Real Nordia]]|clubnat=EXL}}
+{{nat fs g player|no=12|pos=MF|name=[[Gaspo Zanetto]]|age={{birth date and age2|2026|6|11|2004|12|27|df=y}}|caps=64|goals=17|club=[[Atletico Sur]]|clubnat=TST}}
+{{nat fs g player|no=13|pos=MF|name=[[Pelu Halvez]]|age={{birth date and age2|2026|6|11|2000|11|20|df=y}}|caps=75|goals=13|club=[[Union Lago]]|clubnat=TST}}
+{{nat fs g player|no=14|pos=MF|name=[[Abel Brisca]]|age={{birth date and age2|2026|6|11|2003|4|16|df=y}}|caps=65|goals=11|club=[[Atletico Sur]]|clubnat=TST}}
+{{nat fs g player|no=15|pos=MF|name=[[Jano Erriga]]|age={{birth date and age2|2026|6|11|1993|6|24|df=y}}|caps=1|goals=29|club=[[Union Lago]]|clubnat=TST}}
+{{nat fs g player|no=16|pos=MF|name=[[Zeno Nardi]]|age={{birth date and age2|2026|6|11|2003|2|2|df=y}}|caps=73|goals=20|club=[[Real Nordia]]|clubnat=EXL}}
+{{nat fs g player|no=17|pos=MF|name=[[Elio Cantor]]|age={{birth date and age2|2026|6|11|1996|10|8|df=y}}|caps=87|goals=28|club=[[Porto Velha]]|clubnat=TST}}
+{{nat fs g player|no=18|pos=MF|name=[[Yaro Rastel]]|age={{birth date and age2|2026|6|11|2004|9|5|df=y}}|caps=34|goals=7|club=[[Porto Velha]]|clubnat=TST}}
+{{nat fs g player|no=19|pos=MF|name=[[Fabo Morven]]|age={{birth date and age2|2026|6|11|1992|7|23|df=y}}|caps=4|goals=1|club=[[Real Nordia]]|clubnat=EXL}}
+{{nat fs g player|no=20|pos=FW|name=[[Bruno Ostra]]|age={{birth date and age2|2026|6|11|1997|3|8|df=y}}|caps=86|goals=0|club=[[Atletico Sur]]|clubnat=TST}}
+{{nat fs g player|no=21|pos=FW|name=[[Dario Varenne]]|age={{birth date and age2|2026|6|11|1993|2|1|df=y}}|caps=5|goals=23|club=[[Porto Velha]]|clubnat=TST}}
+{{nat fs g player|no=22|pos=FW|name=[[Telo Pemble]]|age={{birth date and age2|2026|6|11|1997|5|5|df=y}}|caps=20|goals=23|club=[[Porto Velha]]|clubnat=TST}}
+{{nat fs g player|no=23|pos=FW|name=[[Remi Dosval]]|age={{birth date and age2|2026|6|11|2000|12|1|df=y}}|caps=49|goals=18|club=[[Real Nordia]]|clubnat=EXL}}
+{{nat fs g player|no=24|pos=FW|name=[[Yaro Jarama]]|age={{birth date and age2|2026|6|11|2004|4|5|df=y}}|caps=4|goals=0|club=[[Porto Velha]]|clubnat=TST}}
+{{nat fs g player|no=25|pos=FW|name=[[Ciro Jarama]]|age={{birth date and age2|2026|6|11|2001|11|24|df=y}}|caps=14|goals=9|club=[[Atletico Sur]]|clubnat=TST}}
+{{nat fs g player|no=26|pos=FW|name=[[Vasko Pemble]]|age={{birth date and age2|2026|6|11|1999|1|10|df=y}}|caps=57|goals=17|club=[[Atletico Sur]]|clubnat=TST}}
+{{nat fs end}}

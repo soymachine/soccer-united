@@ -40,9 +40,17 @@ const _sc = new Float64Array(2);             // sincosAt register (per-tick path
  * shots for the statistics, ends a set piece (ctx.taken) and emits 'kick'.
  */
 export function kick(ctx, state, i, vx, vy, vz, type, power, atMult = 1) {
-  const b = state.ball, p = state.players[i], aux = state.aux;
+  const b = state.ball, p = state.players[i], aux = state.aux, BP = ctx.BP;
   b.flags &= ~HELD;
   b.owner = -1;
+  // U6 (D-U6-game-5): ball physics options / retune. A lofted kick aimed at a spot (CPU long ball,
+  // cross, through ball: power < 0) already solved its flight with the live gravity; every other
+  // kick is scaled: × speedMul, and a free lofted one (vz ≥ loftVz) × loftK (same path, sooner)
+  if (!(power < 0 && (type === 'lob' || type === 'cross' || type === 'chip'))) {
+    let m = BP.speedMul;
+    if (vz >= BP.loftVz) { vz *= BP.loftK; m *= BP.loftK; }
+    vx *= m; vy *= m;
+  }
   kickBall(b, vx, vy, vz, atMult, i);
   b.lastTouch = i; b.lastTeam = p.team;
   aux.kickId = i; aux.kickT = 0; aux.passTo = -1; aux.shot = 0;
@@ -71,7 +79,7 @@ export function kick(ctx, state, i, vx, vy, vz, type, power, atMult = 1) {
   aux.atG = 0; aux.atRef = -1;
   if (p.ctrl >= 0) { state.ctl[p.ctrl].atKicker = i; if (ctx.stickK) aux.atRef = ctx.stickK[p.ctrl]; }
   if (state.phase !== 'play') ctx.taken = 1;
-  emit(ctx.events, state.tick, 'kick', 'by', i, 'team', p.team, 'type', type, 'power', power);
+  ctx.kickEv = emit(ctx.events, state.tick, 'kick', 'by', i, 'team', p.team, 'type', type, 'power', power, 'to', -1);
 }
 
 /**
@@ -201,7 +209,8 @@ export function passToPlayer(ctx, state, i, j, type = 'pass', vMin = 0, vMax = 0
 function throughBall(ctx, state, i, j, ang, d) {
   const U = ctx.AI.utility, tf = d / U.throughFlight_mps, err = ctx.reqErr ? ctx.reqErr[i] : 0;
   if (U.throughLoft > 0) {
-    const t = tf < U.throughT_s[0] ? U.throughT_s[0] : tf > U.throughT_s[1] ? U.throughT_s[1] : tf;
+    // U6: under a stronger gravity: same flight time (aimedLoft 'timing') or same path, aimVK faster
+    const t = (tf < U.throughT_s[0] ? U.throughT_s[0] : tf > U.throughT_s[1] ? U.throughT_s[1] : tf) / ctx.BP.aimVK;
     kickAlong(ctx, state, i, ang + err, (d * U.throughLand) / t, 0.5 * ctx.BP.g * t, 'lob', -1);
   } else {
     const K = passTable(ctx, state.players[i]);
@@ -270,14 +279,18 @@ export function strongPass(ctx, state, i, ang, pw) {
   kickAlong(ctx, state, i, ang, lerp2(K.vxy_mps, pw), lerp2(K.vz_mps, pw), 'pass', pw);
   lobOk(state);
   const cone = C.strongReceiverCone_deg * DEG, b = state.ball;
+  // U6-fix (D-U6-fix-game-2): cone 12° → 22.5° (half an 8-way key sector); among the mates in the
+  // cone the one nearest the LINE wins (lateral offset + a quarter of the distance), not the nearest man
   let best = -1, bd = 1e9;
   for (let j = p.team * 11 + 1; j < p.team * 11 + 11; j++) {
     const q = state.players[j];
     if (j === i || q.sentOff || isScripted(q.act)) continue;
     const dx = q.x - b.x, dy = q.y - b.y, d = sqrt(dx * dx + dy * dy);
     if (d < C.passMin_m || d > C.passMax_m * 1.5) continue;
-    if (abs(wrapAngle(atan2(dy, dx) - ang)) > cone) continue;
-    if (d < bd) { bd = d; best = j; }
+    const da = abs(wrapAngle(atan2(dy, dx) - ang));
+    if (da > cone) continue;
+    const score = d * sin(da) + 0.25 * d;
+    if (score < bd) { bd = score; best = j; }
   }
   if (best >= 0) state.aux.passTo = best;   // control moves to him after the gesture window (control.js autoSwitch)
 }
@@ -337,7 +350,9 @@ export function shoot(ctx, state, i, ang, pw, type = 'shot', atMult = 1) {
 
 /** Lofted ball to a point with launch vz: flight time 2·vz/g, vxy = d/t (×1.08 for drag). */
 export function loftTo(ctx, state, i, tx, ty, vz, vMin, vMax, type) {
-  const b = state.ball, g = ctx.BP.g;
+  const cross = type === 'cross';   // U6-fix: crosses have their own blend (ball.aimedLoftCross)
+  const b = state.ball, g = ctx.BP.g, k = cross ? ctx.BP.aimVKc : ctx.BP.aimVK;   // U6: same time (vz × g/gRef) or same path (× loftK); 1 at gravityRef
+  vz *= cross ? ctx.BP.aimVzKc : ctx.BP.aimVzK; vMin *= k; vMax *= k;
   const d = dist(b.x, b.y, tx, ty), t = (2 * vz) / g;
   kickAlong(ctx, state, i, atan2(ty - b.y, tx - b.x), clamp((d / t) * 1.08, vMin, vMax), vz, type, -1);
 }
@@ -350,12 +365,12 @@ export function loftTo(ctx, state, i, tx, ty, vz, vMin, vMax, type) {
 export function longBall(ctx, state, i, j) {
   const L = ctx.T.gameplay.kicks.long, q = state.players[j], b = state.ball;
   if (j < 0 || q.sentOff) return;
-  const t = (2 * L.vz_mps) / ctx.BP.g;
+  const k = ctx.BP.aimVK, vz = L.vz_mps * ctx.BP.aimVzK, t = (2 * vz) / ctx.BP.g;   // U6: same time or same path (see loftTo)
   const tx = clamp(q.x + q.vx * t * L.lead, 2, WIDTH - 2),   // U1: was 66
     ty = q.y + q.vy * t * L.lead;
   const err = state.players[i].ctrl < 0 && ctx.reqErr ? ctx.reqErr[i] : 0;
   const d = dist(b.x, b.y, tx, ty);
-  kickAlong(ctx, state, i, atan2(ty - b.y, tx - b.x) + err, clamp((d / t) * 1.08, L.vxy_mps[0], L.vxy_mps[1]), L.vz_mps, 'lob', -1);
+  kickAlong(ctx, state, i, atan2(ty - b.y, tx - b.x) + err, clamp((d / t) * 1.08, L.vxy_mps[0] * k, L.vxy_mps[1] * k), vz, 'lob', -1);
   state.aux.passTo = j;
 }
 
@@ -401,8 +416,8 @@ export function executeRequests(ctx, state) {
           lobOk(state);
         }
         break;
-      case REQ.CHIP: if (owns) kickAlong(ctx, state, i, ang, lerp2(K.chip.vxy_mps, 0.5), lerp2(K.chip.vz_mps, 0.5), 'chip', pw); break;
-      case REQ.LOB: if (owns) kickAlong(ctx, state, i, ang, lerp2(K.lob.vxy_mps, pw), lerp2(K.lob.vz_mps, pw), 'lob', pw); break;
+      case REQ.CHIP: if (owns) { kickAlong(ctx, state, i, ang, lerp2(K.chip.vxy_mps, 0.5), lerp2(K.chip.vz_mps, 0.5), 'chip', pw); if (p.ctrl >= 0) lobReceiver(ctx, state, i); } break;
+      case REQ.LOB: if (owns) { kickAlong(ctx, state, i, ang, lerp2(K.lob.vxy_mps, pw), lerp2(K.lob.vz_mps, pw), 'lob', pw); if (p.ctrl >= 0) lobReceiver(ctx, state, i); } break;
       case REQ.CROSS: if (owns) crossIntoBox(ctx, state, i, K.cross.vz_mps); break;
       case REQ.LONG: if (owns) longBall(ctx, state, i, ctx.reqTo[i]); break;
       case REQ.CLEAR: if (owns) kickAlong(ctx, state, i, ang, lerp2(K.hoof.vxy_mps, rand(state)), K.hoof.vz_mps[0], 'clear', -1); break;
@@ -424,7 +439,56 @@ export function executeRequests(ctx, state) {
         break;
       default: break;
     }
+    if (state.aux.kickId === i && state.aux.kickT === 0 && ctx.kickBy === i) {
+      if (ctx.kickEv && ctx.kickEv.by === i) ctx.kickEv.to = state.aux.passTo;      // U6: every kick names its intended receiver (-1 none)
+      if (p.ctrl >= 0) handOver(ctx, state, i);
+    }
   }
+}
+
+/**
+ * U6 (D-U6-game-1, owner: "when we pass, the receiver must become user-controlled"): a human
+ * kick with an intended team-mate receiver (aux.passTo; any pass type, restarts and keeper
+ * throws included) hands the slot's control to the receiver in the kick tick, so the AI never
+ * moves him (no first-time return) and the stick runs him onto the ball. The pass loses its
+ * aftertouch (the stick now steers the receiver; U1-fix D-U1-fix-1 curled passes away when
+ * both shared it); a button still held from the kick never becomes a no-ball tap/hold.
+ * A receiver already controlled by the other human slot (co-op) keeps him.
+ */
+function handOver(ctx, state, i) {
+  const r = state.aux.passTo, p = state.players[i];
+  if (r < 0 || r === i || !(ctx.T.gameplay.controls.passSwitchAtKick ?? true) || ctx.AI.switching.auto) return;
+  const q = state.players[r], s = p.ctrl;
+  if (q.team !== p.team || q.sentOff || (q.ctrl >= 0 && q.ctrl !== s)) return;
+  setControl(state, s, r);
+  const c = state.ctl[s];
+  c.atKicker = -1; c.nbT = -2;
+  state.aux.atG = 0;
+}
+
+/**
+ * Human lob / chip / held throw-in (U6): the team-mate nearest the landing point (ahead of the kicker)
+ * is the receiver. U6-fix (D-U6-fix-game-2): within lobReceiverFar_m (30) when nobody is within
+ * lobReceiver_m (12), so an aerial human ball always has a user-run receiver (no AI header back).
+ */
+function lobReceiver(ctx, state, i) {
+  const C = ctx.T.gameplay.controls;
+  lobReceiverIn(ctx, state, i, C.lobReceiver_m ?? 12);
+  if (state.aux.passTo < 0 || state.aux.passTo === i) lobReceiverIn(ctx, state, i, C.lobReceiverFar_m ?? 30);
+}
+function lobReceiverIn(ctx, state, i, maxD) {
+  const b = state.ball, p = state.players[i];
+  const v = sqrt(b.vx * b.vx + b.vy * b.vy), t = (2 * (b.vz > 0 ? b.vz : 0) + (b.z > 0 ? 1 : 0)) / ctx.BP.g;
+  const lx = b.x + b.vx * t * 0.9, ly = b.y + b.vy * t * 0.9;
+  let best = -1, bd = maxD * maxD;
+  for (let j = p.team * 11 + 1; j < p.team * 11 + 11; j++) {
+    const q = state.players[j];
+    if (j === i || q.sentOff || isScripted(q.act)) continue;
+    if ((q.x - p.x) * b.vx + (q.y - p.y) * b.vy <= 0 || v < 1e-6) continue;
+    const dx = q.x - lx, dy = q.y - ly, d2 = dx * dx + dy * dy;
+    if (d2 < bd) { bd = d2; best = j; }
+  }
+  if (best >= 0) state.aux.passTo = best;
 }
 
 /** Restart pass receiver: the AI's chosen mate (ctx.reqTo ≥ 0), else the pass cone. */
@@ -449,7 +513,10 @@ export function restartKick(ctx, state, i, ang, pw) {
       b.z = 1.5;                                   // from the hands
       const j = tap ? pick(ctx, state, i, ang, K.throwIn.aimSpread_deg, 25) : -1;
       if (j >= 0) passToPlayer(ctx, state, i, j, 'throwin', K.throwIn.tap_mps, K.throwIn.v_mps[1], K.throwIn.vz_mps[0]);
-      else kickAlong(ctx, state, i, ang, tap ? K.throwIn.tap_mps : lerp2(K.throwIn.v_mps, pp), lerp2(K.throwIn.vz_mps, pp), 'throwin', pp);
+      else {
+        kickAlong(ctx, state, i, ang, tap ? K.throwIn.tap_mps : lerp2(K.throwIn.v_mps, pp), lerp2(K.throwIn.vz_mps, pp), 'throwin', pp);
+        if (!ai) lobReceiver(ctx, state, i);       // U6-fix: a free human throw gets a receiver too
+      }
       if (state.aux.noDirect === 0) state.aux.noDirect = i + 1;
       break;
     }
@@ -472,7 +539,7 @@ export function restartKick(ctx, state, i, ang, pw) {
       else if (tap) kickAlong(ctx, state, i, ang, 14, 0, 'pass', -1);
       else {
         shoot(ctx, state, i, ang, pp);
-        if (ai && ctx.reqErr[i] !== 0) b.spin = ctx.reqErr[i];          // CPU curled free kick (ai/setpiece.js)
+        if (ai && ctx.reqErr[i] !== 0) { b.spin = ctx.reqErr[i]; curledShotStat(ctx, state, i); }   // CPU curled free kick (ai/setpiece.js); U6-fix: counted like an open-play curl
         lobOk(state);
       }
       break;
@@ -960,7 +1027,12 @@ export function possession(ctx, state) {
         if (shot) emit(ctx.events, state.tick, 'save', 'gk', best, 'team', q.team, 'catch', 1);
       } else {
         const rvx = b.vx - q.vx, rvy = b.vy - q.vy;
-        const thr = lerp2(D.trapRelSpeedByAttr_mps, clamp((q.attr.dribbling - 1) / 9, 0, 1));
+        // U6 (D-U6-game-2): the intended (human) receiver of a team-mate's pass is set for it and cushions a
+        // faster ball (+trapRcvBonus_mps); without it 14–22 m/s human passes bounced off a waiting
+        // receiver back toward the passer (46 of 148 passes in 3 matches: "he passes it back to me")
+        let thr = lerp2(D.trapRelSpeedByAttr_mps, clamp((q.attr.dribbling - 1) / 9, 0, 1));
+        // (human-controlled receivers only: the CPU's slower pass table is tuned without it, fun gate)
+        if (best === aux.passTo && b.lastTeam === q.team && q.ctrl >= 0) thr += D.trapRcvBonus_mps ?? 0;
         if (rvx * rvx + rvy * rvy <= thr * thr) {
           if (ctx.T.gameplay.tackle.contestRange_m > 0 && contestFoul(ctx, state, best)) return;
           gain(state, best);
