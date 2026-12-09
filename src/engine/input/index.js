@@ -8,14 +8,14 @@
 //               tabPrev tabNext auto (U5: Q/E/Tab, Y; pad LB/RB, Y)
 //               pdown pmove pup pcancel { x, y, kind } (U6: menu pointer drag, frame px; a pup is followed by the tap)
 //   inp.textEntry(on, { full })        // U6: full = any printable char, case kept (team editor names / URLs)
-//   inp.player(slot, out)               // out = { dx, dy, fire, fire2 } for human slot 0 / 1
+//   inp.player(slot, out)               // out = { dx, dy, fire, fire2, shoot } for human slot 0 / 1
 //   inp.setMode('menu' | 'play')        // touch overlay only in play
 //   inp.textEntry(on)                   // hidden <input> to raise the OS keyboard (room code, touch)
 //   inp.secondDevice()                  // a 2nd pad is connected (local 2P hint)
 //   inp.touchOnly                       // touch was used and no key/pad yet (local 2P disabled)
 //
-// Default bindings (KeyboardEvent.code): P1 arrows + Space/X = FIRE, Z = B;
-// P2 WASD + F = FIRE, G = B. Menus: arrows/WASD move, Enter/Space/X/F = FIRE,
+// Default bindings (KeyboardEvent.code): P1 arrows + Space = FIRE, X = SHOOT, Z = B;
+// P2 WASD + F = FIRE, H = SHOOT, G = B (U7: SHOOT is a dedicated shot key; pad X/□ = SHOOT). Menus: arrows/WASD move, Enter/Space/X/F = FIRE,
 // Esc/Backspace/Z/G = back, Esc/P = pause in play, P = pause/resume in menus.
 //   inp.lastDevice()                    // 'key' | 'pad' | 'touch' | null: the device used last (menu hints)
 // Pad 0 → P1, pad 1 → P2.
@@ -25,8 +25,8 @@ import { createGamepads } from './gamepad.js';
 import { createTouch } from './touch.js';
 
 export const DEFAULT_BINDINGS = Object.freeze([
-  { up: ['ArrowUp'], down: ['ArrowDown'], left: ['ArrowLeft'], right: ['ArrowRight'], fire: ['Space', 'KeyX'], fire2: ['KeyZ'] },
-  { up: ['KeyW'], down: ['KeyS'], left: ['KeyA'], right: ['KeyD'], fire: ['KeyF'], fire2: ['KeyG'] },
+  { up: ['ArrowUp'], down: ['ArrowDown'], left: ['ArrowLeft'], right: ['ArrowRight'], fire: ['Space'], fire2: ['KeyZ'], shoot: ['KeyX'] },
+  { up: ['KeyW'], down: ['KeyS'], left: ['KeyA'], right: ['KeyD'], fire: ['KeyF'], fire2: ['KeyG'], shoot: ['KeyH'] },
 ]);
 
 const NAV_KEYS = {
@@ -93,7 +93,7 @@ export function createInput({ getFrameRect, bindings = DEFAULT_BINDINGS, leftHan
     if (textMode === 'full' && e.key && e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) { push({ type: 'char', ch: e.key }); return; }
     if (textMode && e.key && e.key.length === 1 && /[a-z0-9]/i.test(e.key)) { push({ type: 'char', ch: e.key.toUpperCase() }); return; }
     let t = NAV_KEYS[e.code] || (wasdNav && !textMode ? NAV_WASD[e.code] : undefined);
-    if (textMode && (e.code === 'Space' || e.code === 'KeyX' || e.code === 'KeyF' || e.code === 'KeyZ' || e.code === 'KeyG')) t = undefined;
+    if (textMode && (e.code === 'Space' || e.code === 'KeyX' || e.code === 'KeyF' || e.code === 'KeyZ' || e.code === 'KeyG' || e.code === 'KeyH')) t = undefined;
     if (!t) return;
     if (e.repeat && (t === 'fire' || t === 'back')) return;
     push({ type: t, code: e.code });
@@ -143,14 +143,14 @@ export function createInput({ getFrameRect, bindings = DEFAULT_BINDINGS, leftHan
     player(slot, out) {
       const B = bindings[slot];
       let dx = (anyDown(B.right) ? 1 : 0) - (anyDown(B.left) ? 1 : 0), dy = (anyDown(B.down) ? 1 : 0) - (anyDown(B.up) ? 1 : 0);
-      let fire = anyDown(B.fire), fire2 = anyDown(B.fire2);
+      let fire = anyDown(B.fire), fire2 = anyDown(B.fire2), shoot = B.shoot ? anyDown(B.shoot) : false;
       const p = pads.state(slot);
-      if (p.connected) { if (p.dx || p.dy) { dx = p.dx; dy = p.dy; } fire = fire || p.fire; fire2 = fire2 || p.fire2; }
+      if (p.connected) { if (p.dx || p.dy) { dx = p.dx; dy = p.dy; } fire = fire || p.fire; fire2 = fire2 || p.fire2; shoot = shoot || p.shoot; }
       if (slot === 0 && touch.active) {
         if (touch.stick.mag > 0) { dx = touch.stick.dx; dy = touch.stick.dy; }
         fire = fire || touch.fire; fire2 = fire2 || touch.fire2;
       }
-      out.dx = dx; out.dy = dy; out.fire = fire; out.fire2 = fire2;
+      out.dx = dx; out.dy = dy; out.fire = fire; out.fire2 = fire2; out.shoot = shoot;
       return out;
     },
     dispose() {

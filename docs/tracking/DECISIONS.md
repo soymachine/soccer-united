@@ -1074,3 +1074,38 @@ FRONT codes against this; GAME owns every file named here. Everything is pure an
 ### D-U6-verify-2: the cold-alloc gate is reported as a failure, not waived
 - `sim-cold-alloc` still fails when run alone: 1034 B/tick, 25.6 MB per match.
 - U6-fix-game called it match-content noise. Re-baselining a gate is GAME's decision and needs a profile, so U6-verify leaves the test red and lists it as an open issue.
+
+## U7 (owner round 7) — 2026-12-09
+
+- **D-U7-1 Guest view smoothing.** The guest's controlled player is predicted (ahead by the lead) and
+  everyone else is interpolated (behind by D). So each control switch made two players jump in one
+  frame: the old one 1–2.5 m back, the new one 2–6 m forward. Reconciliation snaps did the same.
+  Every switch caused this, and each pass hands control to the receiver, so it happened at every
+  pass. A last per-player layer (`sync.js smoothPlayers`) absorbs any displayed step faster than
+  `net.viewMaxSpeed_mps` (15) and shorter than `net.viewTeleport_m` (8). The absorbed offset decays
+  with `net.viewSmooth_s` (0.12 s); a dribbled ball follows its player's offset. We chose this over
+  changing the prediction model: it fixes every source, the sim and the prediction error are
+  unchanged, and the cost is 22 subtractions per frame. Loopback probe (RTT 150 ms, 2 % loss,
+  5400 ticks, seed 1), steps > 0.4 m per frame in play: switch old/new 51/28 → 0/0, controlled
+  player 2 → 0, others 47 → 2 (both > 8 m restart placements).
+- **D-U7-2 SHOOT button.** We added a third button, `BUTTONS.SHOOT` (bit 2 of the input byte; the
+  magnitude stays in bits 4–7). With the ball: charge, then a driven kick along the stick with power
+  `shootMinPower` (0.3) → 1. Without the ball: an instant slide. FIRE keeps tap = pass,
+  hold = kick/slide. Keys: X (P1), H (P2), pad X (2). `ctl.prevShoot` / `ctl.shootT` travel in
+  FULL v7 and are hashed only when used, so the older golden hashes do not change.
+- **D-U7-3 Receiver ignores the pass stick.** The stick held while passing used to steer the receiver
+  away from the ball. Bot probe, 59 short passes: 4 received with the stick still held. Now
+  `ctl.lockK` stores the stick direction at the hand-over. While it is unchanged the receiver runs
+  onto the ball line, as with the stick neutral; a new direction (or a release and press) gives
+  control back. The human pass table also aims at his feet (`kicks.pass.human.lead` 0, since his
+  CPU run stops at the hand-over) and short passes are slower (`v0Base` 17.5 → 13.5,
+  `v0PerM` 0.40 → 0.50; 11 + 0.55·d cut the scripted human's shots 19 → 3, the CPU intercepted more).
+  Probe after: 53/60 received; the rest were cut out by a pressing opponent.
+- **D-U7-4 Online pause.** Each side reports its pause menu (`room.pause(on)` host,
+  `{t:'menu'}` guest). The host holds the match while either menu is open, starting only from a dead
+  ball (phase ≠ play, or within 0.75 s of a restart, because the guest sees the stoppage late).
+  `hold.menu` tells both sides who is in a menu. The UI arms a pause pressed during play for the next
+  stoppage.
+- **D-U7-5 Online team select.** `{t:'tsel', code, kit, locked, custom?}` both ways. Each side moves
+  only its own panel; the host starts when both are locked. A custom team travels packed so the peer
+  can show it, and the host starts with it (re-coded if its code is taken, as in U6). PROTO 1 → 2.

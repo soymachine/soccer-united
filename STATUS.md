@@ -1,6 +1,6 @@
 # STATUS — Soccer United (owned by orchestrator)
 
-_Last updated: 2026-12-09 — U6 (squad board + drag&drop, player orders, pass control, team import/editor, ball physics) done; awaiting owner playtest_
+_Last updated: 2026-12-09 — U7 (online smoothing, SHOOT key, short pass, longer slide, online team pick + pause) done; deployed to Firebase Hosting (soccer-united-game.web.app)_
 
 ## Goal
 Browser 90s-style top-down pixel soccer, own WebGL engine (no libraries),
@@ -88,3 +88,12 @@ online multiplayer by room code on a free backend.
 - TEAM EDITOR + Wikipedia import (en/es parser, stat estimator, CSV/paste, localStorage; CLI tools/teams/import-wiki.mjs → git-ignored data/teams-custom/). Transfermarkt not scraped (terms). Fixtures use invented names.
 - Ball: gravity 13, faster passes (20 m pass 1.07→0.93 s, lob hang 1.49→1.38 s); OPTIONS → BALL PHYSICS 6 sliders, host's values online.
 - fun100 PASS (2.47–2.49 goals, 22 s/shot, save 0.51–0.54). node --test 469: 465 pass / 1 fail (sim-cold-alloc 1034 B/tick vs 1000) / 3 todo. Ref byte-identical. Report docs/tracking/rounds/U6/U6.md.
+
+## U7 result (owner round 7, first online playtest) — 2026-12-09
+- Deploy: Firebase Hosting project `soccer-united-game` (`firebase.json` serves index.html, src/, data/ only).
+- Online jumps: guest view smoothing layer (D-U7-1). Steps > 0.4 m per frame at a control switch 79 → 0 (RTT 150 ms probe).
+- SHOOT key: X / H / pad X; charge + release = driven kick, no ball = instant slide (D-U7-2).
+- Short pass: the receiver ignores the stick held for the pass; aimed at his feet; slower short passes. Received with the stick held 4/59 → 53/60 (D-U7-3). Scripted-human smoke shots 13 → 6 (at the minimum).
+- Slide +30 % (standstill ~6.0 m, run ~8.1 m).
+- Online: the guest uses the arrows; each side picks its own team; pause menu only at a dead ball, resumes when both have left (D-U7-4/5). PROTO 2.
+- Open: no SHOOT button on the touch layout; a guest SHOOT press missed for the whole input-redundancy window is lost (FIRE has late-press recovery); real two-machine playtest needed.

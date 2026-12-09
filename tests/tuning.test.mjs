@@ -23,7 +23,7 @@ test('spot-check SYNTHESIS §2–§3 values', async () => {
   const expect = {
     'gameplay.player.topSpeed_mps': 8.5, 'gameplay.ball.gravity_mps2': 13, 'gameplay.ball.airDrag': 0.008,   /* U6-game D-U6-game-5, owner 'ball faster / comes down faster' (was 11 / 0.01) */
     'gameplay.ball.bounceZ': 0.55, 'gameplay.aftertouch.window_s': 0.3, 'gameplay.kicks.shot.vxy_mps.1': 34, // U1 (D-U1-7): was 32
-    'gameplay.tackle.slideDecel_mps2': 7,   /* U3-game D-U3-game-5 (was 18) */ 'gameplay.keeper.diveSpeed_mps': 8,   /* U1-fix-game D-U1-fix-3 (was 7.5) */ 'gameplay.match.halfLength_s': 150,
+    'gameplay.tackle.slideDecel_mps2': 6,   /* U7 longer slide (U3: 7, was 18) */ 'gameplay.keeper.diveSpeed_mps': 8,   /* U1-fix-game D-U1-fix-3 (was 7.5) */ 'gameplay.match.halfLength_s': 150,
     'camera.follow_hz': 7, 'camera.leadMax_px': 64, 'camera.clampMargin_px.top': 42, 'camera.snapHysteresis_px': 0.6,
     'render.frame.width_px': 320, 'render.frame.height_px': 256, 'render.light.sunDir.0': -0.55, 'render.shadow.shadowIndex': 7,
     'anim.animFps_hz': 12, 'anim.locomotion.cycleRun_m': 2.4 /* D-FA2 (was 4.0) */, 'anim.rig.headRadius_rp': 2.4,

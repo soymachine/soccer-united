@@ -173,7 +173,7 @@ test('INPUT packet fuzz: exact 25 B, every frame round-trips, negative ticks neu
   const r = mulberry32(77), ring = new Uint8Array(256), mask = 127, inp = createInput(), out = createInput();
   for (let it = 0; it < 2000; it++) {
     for (let k = 0; k < 256; k += 2) {
-      inp.ang = Math.floor(r.float() * 256); inp.mag = Math.floor(r.float() * 16); inp.fire = r.float() < 0.5; inp.fire2 = r.float() < 0.5;
+      inp.ang = Math.floor(r.float() * 256); inp.mag = Math.floor(r.float() * 16); inp.fire = r.float() < 0.5; inp.fire2 = r.float() < 0.5; inp.shoot = r.float() < 0.5;
       encodeInput(inp, ring, k);
     }
     const newest = it % 5 === 0 ? (it % 10) : Math.floor(r.float() * 4e9);   // includes 0..9 (pre-start ticks)
@@ -185,7 +185,7 @@ test('INPUT packet fuzz: exact 25 B, every frame round-trips, negative ticks neu
     for (let k = 0; k < 8; k++) {
       const t = newest - 7 + k;
       decodeInput(d.data, k * 2, out);
-      if (t < 0) { assert.deepEqual(out, { ang: 0, mag: 0, fire: false, fire2: false }); continue; }
+      if (t < 0) { assert.deepEqual(out, { ang: 0, mag: 0, fire: false, fire2: false, shoot: false }); continue; }
       assert.deepEqual(out, decodeInput(ring, (t & mask) * 2, createInput()), `tick ${t}`);
     }
   }

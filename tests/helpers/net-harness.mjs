@@ -71,6 +71,7 @@ export function runNet(o = {}) {
     const gin = guest.started && hostTicks < stopAt ? guestBot(guest.view) : idle;
     guest.frame(t, gin);
     guestMs += performance.now() - g0;
+    if (o.onFrame) o.onFrame(guest, hostState, t);   // U7: per-frame probe (view smoothness)
     if (guest.dribbling) {
       dribbleRun++; dribbleFrames++;
       if (dribbleRun > 10) {

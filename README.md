@@ -27,17 +27,27 @@ Tests: `node --test`. QA tools: `tools/qa/README.md`.
 | | P1 | P2 |
 |---|---|---|
 | Move | Arrows | WASD |
-| Fire | Space / X | F |
+| Fire | Space | F |
+| Shoot (U7) | X | H |
 | B (lob / switch) | Z | G |
 | Pause | Esc / P | Esc / P |
 | Zoom in / out (in play) | `+` / `-` (also numpad), mouse wheel, trackpad pinch | same |
-| Gamepad | stick / d-pad, A = fire, B = B, Start = pause | |
+| Gamepad | stick / d-pad, A = fire, X = shoot, B = B, Start = pause | |
 | Squad / tactic screen | ↑↓ row, ←→ change, Enter/Space = fire, Q / E / Tab = tab, Y = auto line-up, P = play, Esc = back | pad: LB/RB tab, Y auto, Start play |
 | Squad board (U6) | mouse / finger: drag a player onto another (swap, or bench → starter = sub); keys / pad: FIRE pick, ↑↓ target, FIRE drop, Esc cancel | |
 | Player orders (U6) | TACTIC → PLAYER ORDERS ▶ (or tap a shirt), arrows move between shirts, FIRE opens his panel, ←→ change an order | |
 | Ball physics (U6) | OPTIONS → BALL PHYSICS: ↑↓ slider, ←→ value (or drag the bar), Y reset | |
 
 On touch screens, pinch with two fingers (not on a control) to zoom.
+
+**Online (U7):** both players use the P1 controls (arrows, Space, X, Z), and each side picks its
+own team on the team-select screen. The pause menu opens only at a dead ball (ball out, foul,
+goal, kick-off). A press during play arms it for the next stoppage. The match stays frozen until
+both players have left the pause menu.
+
+**SHOOT key (U7):** with the ball, hold to charge and release to kick along the stick. Near goal
+and aimed at it, this is a shot; otherwise it is a hard pass along the ground. It is never a tap
+pass. Without the ball, SHOOT slides at once (a header when the ball is in the air within reach).
 
 ### With the ball (one fire button)
 - **Tap fire** (released within 0.15 s): a ground pass to the **nearest

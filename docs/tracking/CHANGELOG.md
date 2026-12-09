@@ -3254,3 +3254,47 @@
   - Board names truncated to 5–7 characters.
   - The video is 36.6 s, against the ~25 s asked.
   - Carry-over from U5c: fouls 3.0–3.3, 2/9 presets pass every check, HIGH PRESS 1.23 goals per pairing.
+
+## U7/owner-round-7 — 2026-12-09
+- **What changed**:
+  - Online smoothing: `src/net/sync.js` gets `smoothPlayers`, a per-player view offset on the guest. `gameplay.net.viewSmooth_s` / `viewMaxSpeed_mps` / `viewTeleport_m` (D-U7-1).
+  - SHOOT button (D-U7-2):
+    - `BUTTONS.SHOOT` and `InputFrame.shoot` in `src/game/state.js`.
+    - `ctl.prevShoot` / `shootT` / `lockK`, copied and hashed only when used.
+    - FULL v7 in `src/net/codec.js`.
+    - Shot logic in `src/game/control.js`; `controls.shootMinPower` 0.3.
+    - Keys in `src/engine/input/index.js` and `gamepad.js`: X / H / pad X.
+  - Short pass (D-U7-3):
+    - The receiver ignores the stick held for the pass (`ctl.lockK`, set in `actions.handOver`).
+    - `passToPlayer` lead factor; `kicks.pass.human`: v0Base 13.5, v0PerM 0.5, lead 0, min 13, max 29, free 19.5.
+  - Slide: `tackle.slideBoost_mps` 5, `slideDecel_mps2` 6, `slideDuration_s` 0.65.
+  - Online: `src/scenes/play.js` reads the P1 controls for the local human (the guest moves with the arrows).
+  - Online pause (D-U7-4): `room.pause` on both sides, `{t:'menu'}`, `hold.menu`, `session.preUpdate`. `game.js` arms the pause for the next stoppage and shows banners.
+  - Online team select (D-U7-5): `room.teamSel`, `'teamsel'` event, `{t:'tsel'}`; in `menus.js` each side drives its own panel.
+  - PROTO 2.
+  - Controls help screen in `menus.js`, README, STATUS, DECISIONS D-U7-1..5.
+  - Deploy: `firebase.json`, `.firebaserc`, `.gitignore` `.firebase/`.
+- **Why**: owner's first online playtest:
+  - jumps online;
+  - fast short pass that went off target and could not be reached;
+  - short slide;
+  - the guest could not pick a team;
+  - the guest was on WASD;
+  - shooting shared the Space key;
+  - pause rules online.
+- **How verified**:
+  - Loopback probe (RTT 150 ms, seed 1, 5400 ticks), steps > 0.4 m per frame in play:
+    - control-switch old/new player 51/28 → 0/0;
+    - others 47 → 2 (restart placements > 8 m).
+  - Short-pass bot probe, stick held through the pass: received 4/59 → 53/60.
+  - Slide from standstill 6.0 m, from 8.5 m/s 8.1 m.
+  - New `tests/u7-game.test.mjs`: SHOOT shot / power / instant slide.
+  - New `tests/u7-net.test.mjs`: tsel both ways; pause held only from a dead ball; still held while the host is in its menu; released when both close.
+  - `tests/browser-front-online.test.mjs` updated: the guest picks the away team, no pause menu during play.
+  - Goldens re-recorded: AI 3600 117935035, sim tape 2212480166.
+  - Controls screen screenshot checked (fits).
+- **Open issues**:
+  - Scripted-human smoke: team-0 shots 13 → 6 over 12 matches, at the test's minimum. Slower short passes get intercepted more by the CPU.
+  - No SHOOT button on touch.
+  - A guest SHOOT press lost for the whole redundancy window is not recovered (FIRE is).
+  - Real two-machine playtest needed.

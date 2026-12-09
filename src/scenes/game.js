@@ -332,7 +332,7 @@ export async function create(ctx) {
         }
         case 'resume':
           overlay = null; menus.prev.length = 0; input.setMode('play');
-          if (match?.online && room?.role === 'host') room.pause?.(false);
+          if (match?.online) room?.pause?.(false);   // U7: both sides report; play resumes when neither is in the menu
           break;
         case 'continue': overlay = null; input.setMode('play'); break;
         case 'setTactic': setTactic(data); break;
@@ -521,12 +521,30 @@ export async function create(ctx) {
     if (!(flow === 'match' && !overlay) || ev.type === 'pause') { const b = BLIP[ev.type]; if (b) audio.play('blip', 0, b); }
     if (flow === 'match' && !overlay) {
       if (ev.type === 'pause') {
-        overlay = 'pause'; menus.go('pause', { replace: true }); input.setMode('menu');
-        if (match.online && room?.role === 'host') room.pause?.(true);
+        // U7 (owner): online the pause menu opens only at a dead ball; a press during play arms
+        // it for the next stoppage (a second press cancels)
+        if (match.online && match.state.phase === 'play') { pauseArmed = !pauseArmed; return; }
+        openPause();
       }
       return;
     }
     menus.handle(ev);
+  }
+
+  // U7: online pause menu (both sides report it; net/room.js holds the match while either is in it)
+  let pauseArmed = false;
+  function openPause() {
+    pauseArmed = false;
+    overlay = 'pause'; menus.go('pause', { replace: true }); input.setMode('menu');
+    if (match?.online) room?.pause?.(true);
+  }
+  /** U7: online banner while playing: armed pause, the other side in its pause menu, waiting for it. */
+  function onlineNote() {
+    if (!match?.online || !room) return null;
+    if (pauseArmed) return 'PAUSE AT NEXT STOPPAGE';
+    const other = room.role === 'host' ? room.menu?.guest : room.menu?.host;
+    if (other) return match.session?.paused ? 'OPPONENT IN PAUSE MENU' : 'OPPONENT WANTS A PAUSE';
+    return null;
   }
 
   function haptics(ev, state) {
@@ -549,6 +567,8 @@ export async function create(ctx) {
     // portrait touch play: frame at the top, controls below (hud.md §4)
     ctx.setFrameTop?.(flow === 'match' && input.touch.active && window.innerHeight > window.innerWidth);
     if (flow === 'match' && match && !overlay) pumpSquad();
+    if (pauseArmed && (flow !== 'match' || !match?.online)) pauseArmed = false;
+    if (pauseArmed && !overlay && match.state.phase !== 'play' && match.state.phase !== 'end') openPause();
     if (flow === 'match' && match) {
       const turn = input.touch.active && input.touch.layout?.mode === 'turn';
       const frozen = overlay !== null || turn;
@@ -578,6 +598,7 @@ export async function create(ctx) {
   function menuDraw(L) { L.origin(uiOx, uiOy); menus.draw(L); L.origin(0, 0); }
   function matchExtra(L) {
     if (!overlay) drawZoom(L);
+    if (!overlay) { const n = onlineNote(); if (n) { fillRect(L, (L.w >> 1) - 3 * n.length - 4, 38, (L.w >> 1) + 3 * n.length + 3, 48, 7); drawTextC(L, n, 40, 4, undefined, L.w >> 1); } }
     if (overlay) menuDraw(L);
     if (input.touch.active && input.touch.layout?.mode === 'turn') { L.dim = true; drawTextC(L, 'TURN YOUR DEVICE', (L.h >> 1) - 8, 4, BIG2, L.w >> 1); }
   }

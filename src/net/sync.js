@@ -84,7 +84,8 @@ export function netConfig(T) {
     interpMin: n.interpMin ?? 2, interpMax: n.interpMax ?? 8, interpSlew: n.interpSlew ?? 0.1,
     extrapolateTicks: n.extrapolateTicks ?? 6,
     reconcileIgnoreM: n.reconcileIgnore_m ?? 0.05, reconcileSnapM: n.reconcileSnap_m ?? 2,
-    offsetDecayS: n.offsetDecay_s ?? 0.1, ballBlendS: n.ballBlend_s ?? 0.15, dribbleBlendS: n.dribbleBlend_s ?? 0.05, ballBlendMaxM: n.ballBlendMax_m ?? 6,
+    offsetDecayS: n.offsetDecay_s ?? 0.1,
+    viewSmoothS: n.viewSmooth_s ?? 0.12, viewMaxSpeed: n.viewMaxSpeed_mps ?? 15, viewTeleportM: n.viewTeleport_m ?? 8, ballBlendS: n.ballBlend_s ?? 0.15, dribbleBlendS: n.dribbleBlend_s ?? 0.05, ballBlendMaxM: n.ballBlendMax_m ?? 6,
     slowRateRttMs: n.slowRateRtt_ms ?? [130, 170],
     warnSilenceMs: n.warnSilence_ms ?? 500, pauseSilenceMs: n.pauseSilence_ms ?? 2000,
     missReleaseTicks: n.missReleaseTicks ?? 10, leadDownTicks: Math.round((n.leadDown_s ?? 10) * 60),
@@ -239,7 +240,7 @@ export function createHost(o) {
       guestInp.fire = lastFire; guestInp.fire2 = lastFire2;           /* stick kept */
       if (lastFire && missRun >= cfg.missReleaseTicks) { guestInp.fire = false; synthRelease = true; synthAt = t; stats.synthReleases++; }
     }
-    else { guestInp.ang = 0; guestInp.mag = 0; guestInp.fire = false; guestInp.fire2 = false; }
+    else { guestInp.ang = 0; guestInp.mag = 0; guestInp.fire = false; guestInp.fire2 = false; guestInp.shoot = false; }
     // a press that arrived too late: one released tick if needed, then pressed
     if (pendFire > 0 && !guestInp.fire) { if (!lastFire) { guestInp.fire = true; stats.forcedPresses++; } }
     else if (pendFire > 0 && guestInp.fire && lastFire) guestInp.fire = false;
@@ -273,7 +274,7 @@ export function createHost(o) {
       const t = state.tick;
       inputs[hostSlot] = localInput;
       hostIn.ang = localInput?.ang ?? 0; hostIn.mag = localInput?.mag ?? 0;
-      hostIn.fire = !!localInput?.fire; hostIn.fire2 = !!localInput?.fire2;
+      hostIn.fire = !!localInput?.fire; hostIn.fire2 = !!localInput?.fire2; hostIn.shoot = !!localInput?.shoot;
       inputs[guestSlot] = guestInputFor(t);
       ev = sim.step(state, inputs);
       stats.ticks++;
@@ -490,14 +491,14 @@ export function createGuest(o) {
   function inputAt(t, out) {
     const s = t & RMASK;
     if (inTick[s] === t) return decodeInput(inRing, s * 2, out);
-    out.ang = 0; out.mag = 0; out.fire = false; out.fire2 = false; return out;
+    out.ang = 0; out.mag = 0; out.fire = false; out.fire2 = false; out.shoot = false; return out;
   }
 
   // The host's input: the newest one the snapshots carried, held (stick kept,
   // buttons released so no host kick is predicted).
   const hostIn = createInput();
   function holdHostInput() {
-    const h = meta.hostInput; hostIn.ang = h.ang; hostIn.mag = h.mag; hostIn.fire = false; hostIn.fire2 = false;
+    const h = meta.hostInput; hostIn.ang = h.ang; hostIn.mag = h.mag; hostIn.fire = false; hostIn.fire2 = false; hostIn.shoot = false;
   }
   // Predicted set pieces: a re-sim step that takes the ball out of play (foul,
   // throw-in, corner…) teleports players and hands control to the taker —
@@ -656,7 +657,7 @@ export function createGuest(o) {
     // the ball blends quickly onto the feet when a dribble starts (a trap), slower otherwise
     const kBall = dtMs > 0 ? exp(-dtMs / 1000 / (ballSrc ? cfg.dribbleBlendS : cfg.ballBlendS)) : 1;
     bOffX *= kBall; bOffY *= kBall; bOffZ *= kBall;
-    buildView(nowMs);
+    buildView(nowMs, dtMs);
     // ---- 30 Hz snapshot request when the RTT is high ----
     if (haveRtt) {
       const lo = cfg.slowRateRttMs[0], hi = cfg.slowRateRttMs[1];
@@ -702,7 +703,7 @@ export function createGuest(o) {
     return br;
   }
 
-  function buildView(nowMs) {
+  function buildView(nowMs, dtMs = 0) {
     // D from jitter (slew-limited)
     const Dt = Math.max(cfg.interpMin, Math.min(cfg.interpMax, Math.ceil(jit / TICK_MS) + 2)) * snapEvery;
     D += Math.max(-cfg.interpSlew, Math.min(cfg.interpSlew, Dt - D));
@@ -749,12 +750,13 @@ export function createGuest(o) {
         v.face = p0.face + d * a;
       } else { v.x = p0.x; v.y = p0.y; v.face = p0.face; v.vx = 0; v.vy = 0; }
     }
+    smoothPlayers(dtMs);
     // ---- ball ----
     const vb = view.ball, pb = pred.ball;
     const dribble = gi >= 0 && ia.ball.owner === gi && pb.owner === gi && !(pb.flags & HELD);
     let x, y, z, vx, vy, vz;
     if (dribble) {
-      x = pb.x + offX; y = pb.y + offY; z = pb.z; vx = pb.vx; vy = pb.vy; vz = pb.vz;
+      x = pb.x + offX + smX[gi]; y = pb.y + offY + smY[gi]; z = pb.z; vx = pb.vx; vy = pb.vy; vz = pb.vz;
       vb.owner = gi;
     } else {
       const b0 = ia.ball;
@@ -787,6 +789,40 @@ export function createGuest(o) {
     guest.dribbling = dribble;
   }
   const view0 = { x: 0, y: 0, z: 0 };
+
+  // U7 (owner: "online, players jump when I tackle / do certain actions"): a last smoothing layer on
+  // every drawn player. The guest view mixes two timelines — its controlled player is predicted
+  // (ahead of the host by the lead) and everybody else is interpolated (behind by D) — so every
+  // control switch (each pass hands control to the receiver; FIRE taps switch) moved the old player
+  // back 1–2.5 m and the new one forward 2–6 m in one frame, and reconciliation snaps did the same.
+  // Any displayed step faster than viewMaxSpeed_mps (but shorter than viewTeleport_m: restarts,
+  // kick-off placement) is absorbed into a per-player offset that decays with viewSmooth_s.
+  const NP = view.players.length;
+  const smX = new Float64Array(NP), smY = new Float64Array(NP), dispX = new Float64Array(NP), dispY = new Float64Array(NP);
+  let haveDisp = false;
+  function smoothPlayers(dtMs) {
+    const P = view.players;
+    if (!haveDisp || dtMs <= 0) {
+      for (let i = 0; i < NP; i++) { dispX[i] = P[i].x + smX[i]; dispY[i] = P[i].y + smY[i]; P[i].x = dispX[i]; P[i].y = dispY[i]; }
+      haveDisp = true;
+      return;
+    }
+    const k = exp(-dtMs / 1000 / cfg.viewSmoothS), maxStep = cfg.viewMaxSpeed * dtMs / 1000, tp2 = cfg.viewTeleportM * cfg.viewTeleportM;
+    for (let i = 0; i < NP; i++) {
+      const p = P[i];
+      let ox = smX[i] * k, oy = smY[i] * k;
+      const dx = p.x + ox - dispX[i], dy = p.y + oy - dispY[i], d2 = dx * dx + dy * dy;
+      if (d2 > tp2) { ox = 0; oy = 0; }                       // a real teleport: show it
+      else if (d2 > maxStep * maxStep) {                       // too fast to be running: keep most of the step for later
+        const d = Math.sqrt(d2), f = 1 - maxStep / d;
+        ox -= dx * f; oy -= dy * f;
+      }
+      if (ox * ox + oy * oy < 1e-6) { ox = 0; oy = 0; }
+      smX[i] = ox; smY[i] = oy;
+      p.x += ox; p.y += oy;
+      dispX[i] = p.x; dispY[i] = p.y;
+    }
+  }
 
   const guest = {
     sim, guestSlot, hostSlot, stats, events, view, pred, dribbling: false,

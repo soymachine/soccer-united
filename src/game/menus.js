@@ -145,7 +145,7 @@ export function createMenus({ teams, options, env }) {
   const room = { obj: null, code: '', status: '', statusInk: W, copiedT: -1e9, entry: '', joining: false, connected: false };
   const ts = {                     // team select
     idx: [0, 1], kit: ['home', 'home'], locked: [false, false], focus: 0, mode: 'cpu',
-    cpuAnim: 0, clashT: -1e9, online: null,
+    cpuAnim: 0, clashT: -1e9, online: null, remoteSel: null,   // U7: remoteSel = the peer's last team-select cursor { room, sel }
   };
   let lastTapItem = -1;
   let confirmQuit = false;
@@ -387,7 +387,54 @@ export function createMenus({ teams, options, env }) {
     if (ts.idx[0] === ts.idx[1]) ts.idx[1] = (ts.idx[0] + 1) % list.length;
     ts.kit = ['home', 'home'];
     go('teams');
+    if (online) {
+      // U7 (owner: "online, the opponent should choose his team"): each side drives its own panel
+      // (host left, guest right) and sends its cursor; the other side's arrives as 'teamsel'
+      ts.focus = mySide();
+      if (ts.remoteSel && ts.remoteSel.room === online) applyRemoteSel(ts.remoteSel.sel);
+      sendSel();
+    }
     updateFigures();
+  }
+  // ---- U7: online team select (net/room.js teamSel / 'teamsel') ----
+  function mySide() { return ts.online && ts.online.role !== 'host' ? 1 : 0; }
+  function sendSel() {
+    const me = mySide();
+    ts.online?.teamSel?.({ code: list[ts.idx[me]]?.code, kit: ts.kit[me], locked: ts.locked[me], team: list[ts.idx[me]] });
+  }
+  function onRemoteSel(r, sel) {
+    ts.remoteSel = { room: r, sel };
+    if (m.screen === 'teams' && ts.online === r) applyRemoteSel(sel);
+  }
+  function applyRemoteSel(sel) {
+    const other = 1 - mySide();
+    let i = list.findIndex((t) => t.code === sel.code);
+    if (i < 0 && sel.team) { list = list.concat([{ ...sel.team, remote: true }]); i = list.length - 1; }   // the peer's custom team (shown only)
+    if (i < 0) return;
+    ts.idx[other] = i; ts.kit[other] = sel.kit; ts.locked[other] = !!sel.locked;
+    updateFigures();
+    if (ts.online?.role === 'host' && ts.locked[0] && ts.locked[1]) startFromTeams();
+  }
+  function onlineTeamsInput(ev) {
+    const side = mySide(), t = ev.type;
+    if (t === 'left' || t === 'right') {
+      if (ts.locked[side]) return;
+      ts.idx[side] = (ts.idx[side] + (t === 'left' ? -1 : 1) + list.length) % list.length;
+      ts.kit[side] = 'home';
+      if (ts.idx[0] === ts.idx[1]) ts.idx[side] = (ts.idx[side] + (t === 'left' ? -1 : 1) + list.length) % list.length;
+      updateFigures(); sendSel();
+    } else if (t === 'up' || t === 'down') {
+      if (ts.locked[side] || !list[ts.idx[side]]?.kits?.away) return;
+      ts.kit[side] = ts.kit[side] === 'home' ? 'away' : 'home';
+      updateFigures(); sendSel();
+    } else if (t === 'fire' || t === 'pause') {
+      if (ts.locked[side]) return;
+      ts.locked[side] = true; sendSel();
+      if (ts.online.role === 'host' && ts.locked[0] && ts.locked[1]) startFromTeams();
+    } else if (t === 'back') {
+      if (ts.locked[side]) { ts.locked[side] = false; sendSel(); return; }
+      closeRoom(); go('play', { replace: true });
+    }
   }
   function clashFix() {
     // same resolver (and OKLab threshold) as the match view, so the kits shown
@@ -405,8 +452,7 @@ export function createMenus({ teams, options, env }) {
     const p2 = ts.mode === 'local2' && (ev.pad === 1 || /^Key[WASDFG]$/.test(ev.code || ''));
     const side = ts.mode === 'local2' ? (p2 ? 1 : 0) : ts.focus;
     const t = ev.type;
-    // online: the host picks both teams (room.start carries home/away); the guest waits
-    if (ts.online && ts.online.role !== 'host' && t !== 'back') return;
+    if (ts.online) { onlineTeamsInput(ev); return; }   // U7: each side picks its own team
     // VS CPU: the CPU is still picking (cursor animation) — only BACK is taken, so a
     // quick second FIRE cannot confirm a team the screen never showed (B3-fix-ui)
     if (ts.mode === 'cpu' && ts.cpuAnim > 0 && t !== 'back') return;
@@ -485,6 +531,7 @@ export function createMenus({ teams, options, env }) {
     env.actions('room', r);
     r.on?.('peer', () => { room.status = 'CONNECTED!'; room.statusInk = U()[0]; });
     r.on?.('ready', () => onReady(r));
+    r.on?.('teamsel', (sel) => onRemoteSel(r, sel));   // U7: the other side's team-select cursor
     r.on?.('error', (e) => { room.status = roomErrorText(e); room.statusInk = R; room.joining = false; });
     r.on?.('closed', () => { if (room.obj === r && !room.connected) { room.status = 'NETWORK BLOCKED - TRY AGAIN'; room.statusInk = R; } room.joining = false; });
     r.on?.('status', (s) => { if (typeof s === 'string' && !room.connected && /connect/i.test(s)) room.status = 'CONNECTING'; });
@@ -728,7 +775,8 @@ export function createMenus({ teams, options, env }) {
     // U2: the pitch size of the coming match (OPTIONS → PITCH SIZE; online the host's choice)
     const guest = ts.online && ts.online.role !== 'host';
     drawTextC(L, guest ? 'PITCH SIZE: SET BY HOST' : `PITCH SIZE: ${pitchPreset(options.pitchSize).label}`, 226, G);
-    hintLine(L, ts.online && ts.online.role !== 'host' ? 'HOST PICKS THE TEAMS' : ts.mode === 'local2' ? 'P1 ARROWS+SPACE  P2 WASD+F' : '◀▶ TEAM  ▲▼ KIT  FIRE:READY');
+    const meLocked = ts.online && ts.locked[mySide()];
+    hintLine(L, ts.online ? (meLocked ? (ts.locked[1 - mySide()] ? 'STARTING...' : 'WAITING FOR OPPONENT  B:CHANGE') : '◀▶ TEAM  ▲▼ KIT  FIRE:READY') : ts.mode === 'local2' ? 'P1 ARROWS SPACE X  P2 WASD F H' : '◀▶ TEAM  ▲▼ KIT  FIRE:READY');
   }
 
   function drawOptions(L) {
@@ -740,7 +788,8 @@ export function createMenus({ teams, options, env }) {
   function drawControls(L) {
     drawTextC(L, 'CONTROLS', 16, W, { scale: 2 });
     // keys per player (P1 / P2 columns)
-    const keys = [['', 'P1', 'P2'], ['MOVE', 'ARROWS', 'WASD'], ['FIRE', 'SPACE/X', 'F'], ['B', 'Z', 'G'], ['PAUSE', 'ESC/P', 'ESC/P']];
+    // U7: X / H = SHOOT (a dedicated shot key); online both players use the P1 keys
+    const keys = [['', 'P1', 'P2'], ['MOVE', 'ARROWS', 'WASD'], ['FIRE', 'SPACE', 'F'], ['SHOOT', 'X', 'H'], ['B', 'Z', 'G']];
     keys.forEach((r, i) => { drawText(L, r[0], 40, 46 + 11 * i, G); drawText(L, r[1], 136, 46 + 11 * i, W); drawText(L, r[2], 220, 46 + 11 * i, W); });
     // U3-fix-front (critic: rows under P1/P2 read as per-player): what the buttons do is the
     // same for both players, so it is written as full-width lines below the key table.
@@ -752,15 +801,15 @@ export function createMenus({ teams, options, env }) {
     const how = [
       ['WITH BALL', 'TAP FIRE: PASS TO NEAREST MATE'],
       ['', 'HOLD FIRE: HARD PASS, SHOT NEAR GOAL'],
+      ['', 'SHOOT: CHARGE+RELEASE  NO BALL: SLIDE'],
       ['', 'THEN STICK BACK: LOB  SIDE: CURL'],
       ['NO BALL', 'TAP FIRE: SWITCH TO MATE NEAREST BALL'],
       ['', 'HOLD FIRE: SLIDE TACKLE ALONG STICK'],
-      ['', 'BALL IN THE AIR NEAR YOU: HEADER'],
-      ['', 'B: SWITCH TO MATE NEAREST BALL'],
+      ['', 'AIR BALL NEAR: HEADER   B: SWITCH'],
       // U6 (owner item 3, D-U6-game-0): a pass hands control to its receiver at the kick
       ['AUTO', 'PASS: YOU TAKE THE RECEIVER AT ONCE'],
-      ['PAD', 'A=FIRE  B=B  START=PAUSE'],
-      ['ZOOM', '+ / -  WHEEL  PINCH'],   // U2
+      ['PAD', 'A=FIRE X=SHOOT B=B START=PAUSE'],
+      ['KEYS', 'ESC/P PAUSE  +/- WHEEL PINCH ZOOM'],   // U2 zoom
       // U5: SQUAD / TACTIC before the match and from the pause menu; the offside law (OPTIONS)
       ['TACTICS', 'PAUSE>TACTICS  Q/E TAB  Y AUTO  P PLAY'],
       ['OFFSIDE', 'ON: PASS BEFORE THE LAST DEFENDER']];
@@ -877,6 +926,7 @@ export function createMenus({ teams, options, env }) {
   });
   Object.defineProperty(m, 'squad', { get: () => squad });   // U5: the SQUAD / TACTIC screen (QA, tests)
   Object.defineProperty(m, 'editor', { get: () => editor });        // U6 (QA, tests)
+  Object.defineProperty(m, 'list', { get: () => list });           // U7: the team list (QA, tests; a peer's custom team is appended)
   Object.defineProperty(m, 'ballScreen', { get: () => ballScr });
   m.boardLines = (st, t) => boardLines(api(), st, t);
   return m;

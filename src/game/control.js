@@ -12,6 +12,9 @@
 //                                                 along the ground; the run slows to
 //                                                 windupSpeedMul while winding up
 //                   fire2 (B)                     lob along the stick
+//                   SHOOT (U7)                    hold to charge, release = driven kick along the
+//                                                 stick (shot when aimed at goal); never a pass;
+//                                                 without the ball: slide tackle at once
 //   keeper holding  tap → throw, hold → punt; auto-release after keeper.holdAutoRelease_s
 //   no ball (U4, D-U4-game-0; owner: "short click of space = switch, held click = tackle")
 //                   press, ball in the air 0.4–2.4 m within reach → header / volley at once
@@ -160,6 +163,9 @@ export function controlHumans(ctx, state, inputs) {
     const fire = !!inp?.fire, fire2 = !!inp?.fire2;
     const press = fire && !c.prevFire, release = !fire && c.prevFire, press2 = fire2 && !c.prevFire2;
     c.prevFire = fire; c.prevFire2 = fire2;
+    // U7 (owner: "a key other than Space to shoot"): SHOOT = a dedicated shot button
+    const shoot = !!inp?.shoot, pressS = shoot && !c.prevShoot, releaseS = !shoot && c.prevShoot;
+    c.prevShoot = shoot;
     c.switchT += dt;
 
     autoSwitch(ctx, state, s);
@@ -169,17 +175,22 @@ export function controlHumans(ctx, state, inputs) {
     ctx.ivx[i] = sx * top; ctx.ivy[i] = sy * top;
 
     const ph = state.phase;
-    if (ph === 'goal' || ph === 'halftime' || ph === 'end') { ctx.ivx[i] = 0; ctx.ivy[i] = 0; c.fireT = -1; c.nbT = -1; continue; }
+    if (ph === 'goal' || ph === 'halftime' || ph === 'end') { ctx.ivx[i] = 0; ctx.ivy[i] = 0; c.fireT = -1; c.nbT = -1; c.shootT = -1; continue; }
     // U4 (D-U4-game-1): staged foul — the human's player stands / walks back with everybody (ai/foulseq.js)
-    if (ph === 'foul' || ph === 'sendoff' || ph === 'reset') { ctx.ivx[i] = 0; ctx.ivy[i] = 0; c.fireT = -1; c.nbT = -1; continue; }
+    if (ph === 'foul' || ph === 'sendoff' || ph === 'reset') { ctx.ivx[i] = 0; ctx.ivy[i] = 0; c.fireT = -1; c.nbT = -1; c.shootT = -1; continue; }
 
     // ---- set-piece taker ----
     if (ph !== 'play') {
       c.nbT = -1;
-      if (!state.restart || state.restart.takerId !== i) { c.fireT = -1; continue; }
+      if (!state.restart || state.restart.takerId !== i) { c.fireT = -1; c.shootT = -1; continue; }
       ctx.ivx[i] = 0; ctx.ivy[i] = 0;
       if (mag > 0) c.aim = clampAim(state, ctx.stickAng[s]);
       p.face = c.aim;
+      // U7: SHOOT on a set piece = a driven kick with the power of the SHOOT hold
+      if (pressS) c.shootT = 0; else if (shoot && c.shootT >= 0) c.shootT += dt;
+      if (c.shootT >= 0 && (releaseS || c.shootT >= C.holdMax_s)) {
+        request(ctx, i, REQ.RESTART, c.aim, shootPower(C, c.shootT)); c.shootT = -1; c.fireT = -1; continue;
+      }
       if (press) c.fireT = 0;
       else if (fire && c.fireT >= 0) c.fireT += dt;
       const auto = state.phaseT >= C.autoTakeAfter_s;
@@ -191,10 +202,10 @@ export function controlHumans(ctx, state, inputs) {
       continue;
     }
 
-    if (isScripted(p.act)) { c.fireT = -1; c.nbT = fire ? -2 : -1; continue; }
+    if (isScripted(p.act)) { c.fireT = -1; c.nbT = fire ? -2 : -1; c.shootT = -1; continue; }
     // U4-fix-game (D-U4-fix-game-2): a press made during his own 'kick' is armed (nbT 0) but only
     // starts counting once the kick ends, so a hold right after a pass can still slide
-    if (p.act === 'kick') { c.fireT = -1; if (press) c.nbT = 0; else if (!fire) c.nbT = -1; continue; }
+    if (p.act === 'kick') { c.fireT = -1; c.shootT = -1; if (press) c.nbT = 0; else if (!fire) c.nbT = -1; continue; }
     const owns = b.owner === i;
     if (owns) c.nbT = fire ? -2 : -1;     // a press made with the ball never becomes a no-ball tap/hold
 
@@ -203,6 +214,7 @@ export function controlHumans(ctx, state, inputs) {
       if (press) c.fireT = 0;
       else if (fire && c.fireT >= 0) c.fireT += dt;
       const aim = mag > 0 ? ctx.stickAng[s] : attackAngle(p.team, state.half);
+      if (pressS) { request(ctx, i, REQ.PUNT, aim, 1); c.fireT = -1; continue; }   // U7: SHOOT = punt
       if (release && c.fireT >= 0) { request(ctx, i, isTap(C, c.fireT, dt) ? REQ.GKTHROW : REQ.PUNT, aim, 1); c.fireT = -1; }
       else if (c.fireT >= C.holdMax_s) { request(ctx, i, REQ.PUNT, aim, 1); c.fireT = -1; }
       else if (state.aux.holdT >= ctx.T.gameplay.keeper.holdAutoRelease_s) { request(ctx, i, REQ.GKTHROW, aim, 1); c.fireT = -1; }
@@ -212,6 +224,16 @@ export function controlHumans(ctx, state, inputs) {
     // ---- outfield with the ball ----
     if (owns) {
       const aim = mag > 0 ? ctx.stickAng[s] : p.face;
+      // U7: SHOOT — hold to charge (power from the hold time, never below shootMinPower), release
+      // (or holdMax) = a driven kick along the stick (a shot when aimed at the goal); never a pass
+      if (pressS) { c.shootT = 0; c.fireT = -1; }
+      else if (shoot && c.shootT >= 0) c.shootT += dt;
+      if (c.shootT >= 0) {
+        if (releaseS || c.shootT >= C.holdMax_s) { driven(ctx, state, i, aim, shootPower(C, c.shootT)); c.shootT = -1; continue; }
+        if (p.act === 'dribble' || p.act === 'run' || p.act === 'idle') p.act = 'windup';
+        ctx.ivx[i] *= C.windupSpeedMul; ctx.ivy[i] *= C.windupSpeedMul;
+        continue;
+      }
       if (press) c.fireT = 0;
       else if (fire && c.fireT >= 0) c.fireT += dt;
       if (press2) { request(ctx, i, REQ.LOB, aim, 0.5); c.fireT = -1; continue; }
@@ -232,11 +254,16 @@ export function controlHumans(ctx, state, inputs) {
     }
 
     // ---- no ball ----
-    c.fireT = -1;
+    c.fireT = -1; c.shootT = -1;
+    // U7: the stick held for the pass that handed control here (lockK) is not obeyed by the
+    // receiver until it changes; meanwhile he runs onto the ball as with the stick neutral
+    const waiting = b.owner < 0 && state.aux.passTo === i;
+    if (c.lockK !== -2 && (!waiting || ctx.stickK[s] !== c.lockK)) c.lockK = -2;
     // receive assist (U1-fix-game): the intended receiver of our pass with the stick
     // neutral walks to his interception point on the predicted ball path, as the CPU
     // receiver does (he used to stop when control arrived and let the pass roll 1–2 m past)
-    if (mag === 0 && b.owner < 0 && state.aux.passTo === i) {
+    if ((mag === 0 || c.lockK !== -2) && waiting) {
+      if (mag > 0) { ctx.ivx[i] = 0; ctx.ivy[i] = 0; }
       const k = ctx.ttk[i] * 3, ex = ctx.path[k] - p.x, ey = ctx.path[k + 1] - p.y, ed = sqrt(ex * ex + ey * ey);
       if (ed > 0.2) { const v = (ed * 4 < top ? ed * 4 : top) / ed; ctx.ivx[i] = ex * v; ctx.ivy[i] = ey * v; }
     }
@@ -248,6 +275,17 @@ export function controlHumans(ctx, state, inputs) {
     // U6 (D-U6-game-1): the receiver of our pass in flight does not switch away or slide on a
     // tap / hold (a press with the ball in the air within reach still heads / volleys it)
     const rcv = b.owner < 0 && state.aux.passTo === i && b.lastTeam === p.team;
+    // U7: SHOOT without the ball = header / volley when the ball is in the air within reach,
+    // else a slide tackle at once (no tap threshold to wait for)
+    if (pressS) {
+      const zc = b.z + ctx.BP.r;
+      if (b.owner < 0 && zc >= C.airBallZ_m[0] && zc <= C.airBallZ_m[1] && d <= C.airBallDist_m) {
+        const aim = mag > 0 ? ctx.stickAng[s] : atan2(attackGoalY(p.team, state.half) - p.y, CX - p.x);
+        request(ctx, i, REQ.HEADER, aim, 1);
+      } else if (!rcv) holdTackle(ctx, state, s, i, d, mag);
+      c.nbT = fire ? -2 : -1;
+      continue;
+    }
     if (press) {
       const zc = b.z + ctx.BP.r;
       if (b.owner < 0 && zc >= C.airBallZ_m[0] && zc <= C.airBallZ_m[1] && d <= C.airBallDist_m) {
@@ -275,6 +313,12 @@ export function controlHumans(ctx, state, inputs) {
 function isTap(C, fireT, dt) { return fireT < (C.tapMax_ticks - 0.5) * dt; }
 /** Same with an explicit threshold (U4-fix-game: controls.tapNoBall_ticks for tap-switch / hold-slide). */
 function isTapN(ticks, t, dt) { return t < (ticks - 0.5) * dt; }
+
+/** U7: SHOOT key power: shootMinPower at a tap → 1 at holdMax. */
+function shootPower(C, t) {
+  const m = C.shootMinPower ?? 0.3;
+  return m + (1 - m) * clamp(t / C.holdMax_s, 0, 1);
+}
 
 /** Shot / pass / restart power from the hold time: 0 at the tap threshold → 1 at holdMax. */
 function holdPower(C, t, dt) {
