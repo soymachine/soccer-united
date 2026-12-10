@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Soccer United · Copa Internacional</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="app">
+    <!-- Title -->
+    <section id="screen-title" class="screen active">
+      <div class="title-wrap">
+        <div class="logo">
+          <div class="logo-ball"></div>
+          <h1>SOCCER<span>UNITED</span></h1>
+        </div>
+        <p class="tagline">Copa Internacional</p>
+        <div class="menu">
+          <button class="btn primary" data-go="select">Nueva Copa Internacional</button>
+          <button class="btn" id="btn-continue" hidden>Continuar copa</button>
+          <button class="btn" data-go="controls">Controles</button>
+        </div>
+        <p class="foot">32 selecciones · 8 grupos · eliminatorias a partido único</p>
+      </div>
+    </section>
+
+    <!-- Controls -->
+    <section id="screen-controls" class="screen">
+      <div class="panel narrow">
+        <h2>Controles</h2>
+        <table class="controls-table">
+          <tr><th></th><th>Con balón</th><th>Sin balón</th></tr>
+          <tr><td><kbd>←↑↓→</kbd> / <kbd>WASD</kbd></td><td colspan="2">Mover jugador</td></tr>
+          <tr><td><kbd>X</kbd></td><td>Pase corto</td><td>Presionar (mantener) / entrada</td></tr>
+          <tr><td><kbd>Z</kbd></td><td>Disparo (mantén para potencia)</td><td>Entrada deslizante</td></tr>
+          <tr><td><kbd>C</kbd></td><td>Pase largo / centro</td><td>Cambiar jugador</td></tr>
+          <tr><td><kbd>Espacio</kbd> / <kbd>Q</kbd></td><td></td><td>Cambiar jugador</td></tr>
+          <tr><td><kbd>Mayús</kbd></td><td colspan="2">Correr (sprint)</td></tr>
+          <tr><td><kbd>Esc</kbd> / <kbd>P</kbd></td><td colspan="2">Pausa</td></tr>
+        </table>
+        <ul class="tips">
+          <li>Dirige el disparo con las flechas mientras sueltas <kbd>Z</kbd>: izquierda o derecha apunta a cada palo.</li>
+          <li>Pulsa <kbd>Z</kbd> o <kbd>X</kbd> justo antes de recibir un centro para rematar de primeras o de cabeza.</li>
+          <li>Penaltis: elige dirección y suelta <kbd>Z</kbd>. Como portero, mantén <kbd>←</kbd> o <kbd>→</kbd> para lanzarte.</li>
+          <li>Mando compatible: A pase · X disparo · B pase largo · Y/LB cambiar · RB/RT sprint.</li>
+        </ul>
+        <button class="btn" data-back>Volver</button>
+      </div>
+    </section>
+
+    <!-- Team select -->
+    <section id="screen-select" class="screen">
+      <header class="bar">
+        <button class="btn small ghost" data-go="title">‹ Menú</button>
+        <h2>Elige tu selección</h2>
+        <div class="spacer"></div>
+      </header>
+      <div class="select-layout">
+        <div class="select-left">
+          <nav class="tabs" id="region-tabs"></nav>
+          <div class="team-grid" id="team-grid"></div>
+        </div>
+        <aside class="select-right panel" id="team-detail"></aside>
+      </div>
+    </section>
+
+    <!-- Draw -->
+    <section id="screen-draw" class="screen">
+      <header class="bar">
+        <h2>Sorteo de la fase de grupos</h2>
+        <div class="spacer"></div>
+        <button class="btn primary" id="btn-draw-continue">Continuar ›</button>
+      </header>
+      <div class="groups-grid" id="draw-groups"></div>
+    </section>
+
+    <!-- Hub -->
+    <section id="screen-hub" class="screen">
+      <header class="bar">
+        <div class="hub-team" id="hub-team"></div>
+        <div class="spacer"></div>
+        <button class="btn small ghost" id="btn-quit-cup">Menú</button>
+      </header>
+      <div class="hub-layout">
+        <div class="hub-main">
+          <div class="panel next-match" id="next-match"></div>
+          <nav class="tabs" id="hub-tabs">
+            <button data-tab="groups" class="active">Grupos</button>
+            <button data-tab="results">Resultados</button>
+            <button data-tab="bracket">Cuadro final</button>
+            <button data-tab="scorers">Goleadores</button>
+            <button data-tab="path">Mi campaña</button>
+          </nav>
+          <div class="tab-body" id="hub-body"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Lineup -->
+    <section id="screen-lineup" class="screen">
+      <header class="bar">
+        <button class="btn small ghost" id="btn-lineup-back">‹ Volver</button>
+        <h2>Alineación y táctica</h2>
+        <div class="spacer"></div>
+        <label class="formation-select">Formación
+          <select id="formation-select"></select>
+        </label>
+        <button class="btn small" id="btn-lineup-reset">Restablecer</button>
+      </header>
+      <p class="hint">Haz clic en un jugador y después en otro para intercambiarlos (titulares ↔ suplentes o posiciones).</p>
+      <div class="lineup-layout">
+        <div class="mini-pitch" id="lineup-pitch"></div>
+        <div class="panel lineup-list"><table id="lineup-table"></table></div>
+      </div>
+    </section>
+
+    <!-- Match -->
+    <section id="screen-match" class="screen">
+      <canvas id="game"></canvas>
+      <div class="touch" id="touch">
+        <div class="touch-stick"><div class="touch-knob"></div></div>
+        <div class="touch-buttons">
+          <button data-act="long">C</button>
+          <button data-act="pass">X</button>
+          <button data-act="shoot">Z</button>
+          <button data-act="sprint" class="small">⚡</button>
+          <button data-act="switch" class="small">⇄</button>
+        </div>
+        <button class="touch-pause" data-act="pause">II</button>
+      </div>
+      <div class="overlay" id="pause-overlay" hidden>
+        <div class="panel narrow">
+          <h2>Pausa</h2>
+          <div class="menu">
+            <button class="btn primary" id="btn-resume">Reanudar</button>
+            <button class="btn" id="btn-sound">Sonido: sí</button>
+            <button class="btn" id="btn-sim-rest">Simular el resto del partido</button>
+          </div>
+          <p class="pause-keys">X pase · Z disparo · C pase largo / cambiar · Mayús sprint</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Result -->
+    <section id="screen-result" class="screen">
+      <div class="panel result-panel" id="result-panel"></div>
+    </section>
+  </div>
+
+  <script src="js/core.js"></script>
+  <script src="js/data/teams-europe-a.js"></script>
+  <script src="js/data/teams-europe-b.js"></script>
+  <script src="js/data/teams-americas.js"></script>
+  <script src="js/data/teams-africa-asia.js"></script>
+  <script src="js/flags.js"></script>
+  <script src="js/tournament.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/match/engine.js"></script>
+  <script src="js/match/render.js"></script>
+  <script src="js/match/input.js"></script>
+  <script src="js/ui.js"></script>
+</body>
+</html>
