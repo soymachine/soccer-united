@@ -121,6 +121,8 @@ export function createDirector({ T, cam, replay = null, audio = null, online = f
         // U3: a card: a second, long blast as it is shown; the crowd reacts to a red
         case 'card': if (!replaying) { sound('whistle', 0, 'card'); if (e.color === 'red' && audio) audio.ooh(); } break;
         case 'goal': if (audio) audio.roar(); break;
+        // knockout shootout kick: the crowd roars a goal, groans a save / miss
+        case 'shootout': if (audio) { if (e.result === 'goal') audio.roar(); else audio.ooh(); } break;
         // U5: an offside call blows the foul whistle (unless the sim sent its own whistle this tick)
         case 'offside': if (!replaying && !hasWhistle(events)) sound('whistle', 0, 'foul'); break;
         // the sim has no kick-off whistle event: blow it as the kick-off is taken

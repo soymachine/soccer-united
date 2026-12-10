@@ -106,6 +106,9 @@ test('fixed: a side slide that reaches the ball is mostly fair (foul rate ≤ 40
     const { st, sim } = live(seed); st.aux.ref = 1;
     for (let k = 1; k < 11; k++) put(st.players[11 + k], 2 + k * 0.8, 5);
     const i = st.ctrlOf[0], v = 20;
+    // Cup round: the controlled player at kick-off is a forward; with the PES-5-era squads forwards have
+    // real-level tackling (2–3), which made this mechanic check depend on the roster. Pin a mid value.
+    st.players[i].attr.tackling = 5;
     put(st.players[v], CX, 50, Math.PI / 2); give(st, v);
     put(st.players[i], CX + 2.2, 50, Math.PI);
     // U4 (D-U4-game-0) / U4-fix-game: without the ball a TAP switches, a HOLD past tapNoBall_ticks slides

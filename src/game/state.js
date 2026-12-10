@@ -24,14 +24,16 @@ import { CX, CY, LENGTH, WIDTH, PITCH_SCALE, defendedEnd, setPitchScale } from '
 // Enumerations (order is part of the hash/codec contract: append only)
 // ---------------------------------------------------------------------------
 export const PHASES = Object.freeze(['kickoff', 'play', 'goal', 'throw', 'corner', 'goalkick', 'freekick', 'penalty', 'halftime', 'end',
-  'foul', 'sendoff', 'reset']);   // U4 (D-U4-game-0): staged foul stoppage, send-off run, walk back to the restart spots
+  'foul', 'sendoff', 'reset',      // U4 (D-U4-game-0): staged foul stoppage, send-off run, walk back to the restart spots
+  'shootout']);                    // knockout: penalty shootout pause (before / between kicks; rules.js)
 export const ACTS = Object.freeze(['idle', 'run', 'dribble', 'windup', 'kick', 'slide', 'down', 'header', 'dive', 'catch', 'hold', 'throwin', 'celebrate',
   'getup']);   // U4 (D-U4-game-0): every 'down' ends with 'getup' (foulSeq.getup_s) before 'idle'
 export const ROLES = Object.freeze(['GK', 'DF', 'MF', 'FW']);
 export const EVENT_KINDS = Object.freeze(['kick', 'bounce', 'post', 'goal', 'out', 'foul', 'card', 'whistle', 'save', 'tackle', 'phase',
   'net', 'deflect',      // B2/S6a: + net (ball hits a net panel), deflect (ball off a player body)
   'offside', 'tactic',   // U5 (D-U5-design-4/9): offside {by, team, x, y}; tactic {team, band, why}
-  'sub']);               // U6 (D-U6-game-0): sub {team, type: 'sub'|'swap', out, in} (shirt numbers)
+  'sub',                 // U6 (D-U6-game-0): sub {team, type: 'sub'|'swap', out, in} (shirt numbers)
+  'shootout']);          // knockout: shootout {team, taker, result: 'goal'|'saved'|'missed', g0, g1}
 /** Restart kinds (MatchState.restart.kind) — the set-piece phases. */
 export const RESTART_KINDS = Object.freeze(['kickoff', 'throw', 'corner', 'goalkick', 'freekick', 'penalty']);
 /** ball.flags bits. */
@@ -161,6 +163,17 @@ export function makeCtl() { return stabilizeShape({ fireT: -1, prevFire: false, 
  *  subs0/1    U6 (D-U6-game-4): substitutions made per team; subOff0/1 shirt numbers subbed off, packed
  *             base 100 (Σ num·100^k, k = sub index; no re-entry)
  *
+ * Knockout (KO_AUX_KEYS, after aux.pitch; NOT in AUX_KEYS so normal matches hash / encode as before):
+ *  ko         1 = knockout match (setup.knockout): level after 90' → extra time (halves 3, 4 of
+ *             halfLength/3) → penalty shootout (state.half 5/6 = team half−5 kicking; rules.js)
+ *  soFirst    team that kicks first in the shootout (coin toss from the PRNG)
+ *  soN0/1     shootout kicks taken per team; soG0/1 shootout goals (never in state.score)
+ *  soBits0/1  kick log, newest kick in bit 0 (1 = scored), the last 30 kicks of the team
+ *  soRes      0 none yet / kick in flight, −1 kick in flight touched by the keeper,
+ *             1 goal, 2 saved, 3 missed (last resolved kick, shown during the 'shootout' pause)
+ * They are hashed (after AUX_KEYS) and carried by copyMatch and the FULL keyframe only
+ * when ko = 1.
+ *
  * aux.pitch (U2, D-U2-game-1) is NOT in AUX_KEYS: the pitch scale of this match (pitch.js
  * PITCH_SCALE when it was created). sim.step applies it (setPitchScale) when it differs from
  * the active one; copyMatch and the FULL keyframe carry it. It is not hashed separately (the
@@ -175,6 +188,8 @@ export const AUX_KEYS = Object.freeze(['started', 'ref', 'halfLen', 'firstKick',
   'lossT0', 'lossT1', 'adj0', 'adj1', 'adjT0', 'adjT1', 'offRule', 'offMask', 'offTeam', 'offBy', 'offs0', 'offs1',
   'bpSpeed', 'bpGrav', 'bpDrag', 'bpRoll', 'bpBounce', 'bpCurl', 'subs0', 'subs1', 'subOff0', 'subOff1']);   // U6
 /** U6 (D-U6-game-5): setup.ball keys → aux keys (multipliers, 1 = the tuning as is). */
+/** Knockout bookkeeping (extra time / penalty shootout); see above. Append only. */
+export const KO_AUX_KEYS = Object.freeze(['ko', 'soFirst', 'soN0', 'soN1', 'soG0', 'soG1', 'soBits0', 'soBits1', 'soRes']);
 export const BALL_OPT_KEYS = Object.freeze(['speed', 'gravity', 'drag', 'friction', 'bounce', 'curl']);
 export const BALL_AUX_KEYS = Object.freeze(['bpSpeed', 'bpGrav', 'bpDrag', 'bpRoll', 'bpBounce', 'bpCurl']);
 function ballOpt(setup, k) {
@@ -197,6 +212,7 @@ export function makeAux(setup = {}, rngState = 0) {
     bpSpeed: ballOpt(setup, 0), bpGrav: ballOpt(setup, 1), bpDrag: ballOpt(setup, 2), bpRoll: ballOpt(setup, 3),
     bpBounce: ballOpt(setup, 4), bpCurl: ballOpt(setup, 5), subs0: 0, subs1: 0, subOff0: 0, subOff1: 0,
     pitch: PITCH_SCALE,
+    ko: setup.knockout ? 1 : 0, soFirst: 0, soN0: 0, soN1: 0, soG0: 0, soG1: 0, soBits0: 0, soBits1: 0, soRes: 0,
   });
 }
 const DEFAULT_ATTR = Object.freeze({ speed: 5, shooting: 5, passing: 5, tackling: 5, keeping: 5,
@@ -334,6 +350,7 @@ function lineupOf(team, lineup) {
  * @param {boolean} [setup.offside=true]    U5: offside law (aux.offRule)
  * @param {number[][]} [setup.insts]        U6: [number[11]|null ×2] per-slot instruction bytes (tactics.encodeInst)
  * @param {object} [setup.ball]             U6: ball physics multipliers { speed, gravity, drag, friction, bounce, curl }
+ * @param {boolean} [setup.knockout=false] knockout match: extra time + penalty shootout when level (aux.ko)
  * @param {number} [setup.pitchScale]       U2: pitch size (pitch.PITCH_PRESETS; clamped). Applied
  *                                          with pitch.setPitchScale first; omitted → the active one.
  * @returns MatchState
@@ -523,6 +540,8 @@ function copyMatch(d, s) {
   y.offRule = x.offRule; y.offMask = x.offMask; y.offTeam = x.offTeam; y.offBy = x.offBy; y.offs0 = x.offs0; y.offs1 = x.offs1;
   y.bpSpeed = x.bpSpeed; y.bpGrav = x.bpGrav; y.bpDrag = x.bpDrag; y.bpRoll = x.bpRoll; y.bpBounce = x.bpBounce; y.bpCurl = x.bpCurl;
   y.subs0 = x.subs0; y.subs1 = x.subs1; y.subOff0 = x.subOff0; y.subOff1 = x.subOff1;
+  y.ko = x.ko; y.soFirst = x.soFirst; y.soN0 = x.soN0; y.soN1 = x.soN1; y.soG0 = x.soG0; y.soG1 = x.soG1;
+  y.soBits0 = x.soBits0; y.soBits1 = x.soBits1; y.soRes = x.soRes;
   for (let t = 0; t < 2; t++) {
     const st = s.tac[t], dt = d.tac[t];
     for (let i = 0; i < TAC_KEYS.length; i++) dt[TAC_KEYS[i]] = st[TAC_KEYS[i]];
@@ -639,6 +658,8 @@ export function hashState(state) {
     }
   } else h.u32(0);
   if (state.aux) { const a = state.aux; for (let i = 0; i < AUX_KEYS.length; i++) h.q(a[AUX_KEYS[i]], Q.TIME); } else h.u32(0);
+  // knockout bookkeeping: hashed only in knockout matches (normal-match goldens unchanged)
+  if (state.aux && state.aux.ko) { const a = state.aux; h.u32(7); for (let i = 0; i < KO_AUX_KEYS.length; i++) h.q(a[KO_AUX_KEYS[i]] ?? 0, Q.TIME); }
   const rf = state.referee;   // U3: the referee is sim state (absent in pre-U3 states: 0 marker)
   if (rf) h.u32(1).q(rf.x, Q.POS).q(rf.y, Q.POS).q(rf.vx, Q.VEL).q(rf.vy, Q.VEL).q(rf.face, Q.TIME).u32(indexOf(REF_ACTS, rf.act)).q(rf.actT, Q.TIME).i32(rf.target).u32(rf.next | 0);
   else h.u32(0);

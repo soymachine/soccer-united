@@ -1,6 +1,6 @@
 # STATUS — Soccer United (owned by orchestrator)
 
-_Last updated: 2026-12-09 — U6 (squad board + drag&drop, player orders, pass control, team import/editor, ball physics) done; awaiting owner playtest_
+_Last updated: 2026-12-10 — CUP round (International Cup mode, PES-5-era squads, extra time + penalty shootouts) done; awaiting owner playtest_
 
 ## Goal
 Browser 90s-style top-down pixel soccer, own WebGL engine (no libraries),
@@ -80,6 +80,12 @@ online multiplayer by room code on a free backend.
 - fun100 auto PASS on 3 seed sets (2.06–2.34 goals, 20.4–21.6 s/shot) but partly via a curled-shot stat fix: real shot volume 10.5/match vs U4 14.2.
 - All presets 30–70 % pts vs BALANCED on seeds 1–80 (LOW BLOCK 26 % on seeds 1001+). 7/9 presets still fail ≥1 fine identity check (MID BLOCK compactness, POSSESSION share, DIRECT pass length, PA/ASF PPDA).
 - node --test 430: 427 pass / 0 fail / 3 todo. Ref scene byte-identical. Report docs/tracking/rounds/U5/U5.md.
+
+## CUP result (International Cup round) — 2026-12-10
+- INTERNATIONAL CUP mode: pick 1 of 53 nations or RANDOM → draw of 32 into 8 groups → 3 group matches → R16 / QF / SF / final, single match. Hub with play / simulate / groups / bracket / results / top scorers; localStorage save (`su.cup.v1`). Logic `src/game/cup.js` (pure, deterministic), screens `src/game/view/cup-screens.js`.
+- data/teams.json: 53 national teams, mid-2000s squads, altered real names (owner decision D-CUP-1, CLAUDE.md updated), real-level ratings, `region` field. Generator `tools/data/import-pes5.mjs`.
+- Engine: knockout matches (`knockout: true` → aux.ko): extra time (halves 3/4, 1/3 length) and a penalty shootout (phase 'shootout', human taker/keeper, HUD panel), `matchResult(state)`. Normal matches unchanged (goldens identical with the flag off).
+- Goldens re-recorded for the new squads only (ai 3600, sim 600). node --test: see CHANGELOG CUP entry.
 
 ## U6 result (owner round 6) — 2026-12-09
 - SQUAD screen: list + pitch board, drag&drop (mouse/touch/keyboard) swaps and subs; 5 subs mid-match at stoppages, synced online.

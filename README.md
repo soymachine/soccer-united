@@ -254,6 +254,22 @@ CHOOSE TEAMS for a quick start with your last saved tactic.
   (was 1.49 s), a shot averages 33.8 m/s over 20 m (was 32.9). BALL SPEED
   also speeds up CPU kicks, so values far from 1 change the AI's balance.
 
+### International Cup (cup round)
+PLAY → INTERNATIONAL CUP. Pick one of 53 national teams (or RANDOM); 32 nations
+are drawn into 8 groups of 4 (max 2 European teams per group, 1 from each other
+region). You play your 3 group matches; the top 2 of each group reach the
+single-match knockouts: Round of 16, quarter-finals, semi-finals, final. Other
+matches are simulated. Knockout matches that end level go to extra time
+(2 × 15 game minutes) and then a penalty shootout (5 kicks each, then sudden
+death): you control the taker when you kick and your keeper when you defend
+(the stick direction at the kick is the dive). From the cup hub you can PLAY or
+SIMULATE your match and look at the groups, bracket, results and top scorers.
+The cup is saved in the browser (localStorage) after every match; quitting a
+match from the pause menu does not record it.
+
+Squads are mid-2000s national teams with altered player names and ratings that
+follow the real players' level (`tools/data/import-pes5.mjs`).
+
 ## Pitch size and zoom
 
 The game always fills the whole screen (any aspect ratio, portrait phones

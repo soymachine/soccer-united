@@ -110,7 +110,7 @@ test('net: checkPick validates a peer\'s tactic, FULL v5 carries tactics, duties
   assert.ok(bytes.length < 4096, `FULL ${bytes.length} B`);
 });
 
-test('autoTactic: deterministic, varied over the 24 teams, never ATAQUE TOTAL / CERROJO, ASFIXIA only on hard', () => {
+test('autoTactic: deterministic, varied over the shipped teams, never ATAQUE TOTAL / CERROJO, ASFIXIA only on hard', () => {
   const norms = TAC.leagueNorms(T, D.teams), count = {};
   for (const team of D.teams.teams) {
     const a = TAC.autoTactic(T, team, null, { difficulty: 'normal', seed: 0, norms });
@@ -122,7 +122,7 @@ test('autoTactic: deterministic, varied over the 24 teams, never ATAQUE TOTAL / 
     count[a.preset] = (count[a.preset] ?? 0) + 1;
   }
   assert.ok(Object.keys(count).length >= 4, JSON.stringify(count));
-  assert.ok(Math.max(...Object.values(count)) <= 16, JSON.stringify(count));   // no rival: EQUILIBRADO leads (bias), the rest by profile
+  assert.ok(Math.max(...Object.values(count)) <= Math.ceil(D.teams.teams.length * 2 / 3), JSON.stringify(count));   // cup round: 53 teams (was ≤ 16 of 24)   // no rival: EQUILIBRADO leads (bias), the rest by profile
   assert.equal(count['ataque-total'] ?? 0, 0);
   assert.equal(count.cerrojo ?? 0, 0);
   assert.equal(count.asfixia ?? 0, 0);
@@ -204,11 +204,12 @@ test('mid-match change: applyTacticChange changes the team\'s AI view (tacSig) a
 // the noise after the U5b tuning (EQ base line 48.8 m at n 6 vs 42–44 m at n ≥ 12)
 // U6 (D-U6-game-5): n 12 → 16. With the U6 ball the 12-seed sample sat on the edge (high-press line +4.4 m, high
 // recoveries 4.0 vs 4.6); n 16 / 24 / 30 all pass every check (line +7.6 / +8.2 / +9.0 m)
-test('preset metric directions (short probe, 16 matches each vs EQUILIBRADO)', { timeout: 600000 }, async () => {
+// Cup round (PES-5-era squads): n 16 tied on high recoveries (3.1 vs 3.1); n 24 passes (3.5 vs 3.8, line +8.7 m) → n 24.
+test('preset metric directions (short probe, 24 matches each vs EQUILIBRADO)', { timeout: 600000 }, async () => {
   const { runSet } = await import('../tools/qa/tactics-metrics.mjs');
   const { loadAll } = await import('../tools/qa/fun.mjs');
   const L = loadAll();
-  const args = { n: 16, half: 150, offside: true, difficulty: 'normal' };
+  const args = { n: 24, half: 150, offside: true, difficulty: 'normal' };
   const base = runSet(L, args, null, 'equilibrado').test;
   const hi = runSet(L, args, 'presion-alta', 'equilibrado').test;
   const lo = runSet(L, args, 'bloque-bajo', 'equilibrado').test;

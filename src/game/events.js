@@ -15,6 +15,9 @@
 //   save     { gk, team, catch: 0|1 }
 //   tackle   { by, victim, won: 0|1, slide: 0|1 }
 //   phase    { phase, prev }                     every phase change
+//   shootout { team, taker, result: 'goal'|'saved'|'missed', g0, g1 }   knockout: a shootout kick resolved
+//            (g0/g1 = shootout goals after it; shootout goals never count in state.score). The breaks
+//            before / within extra time blow whistle 'half'; the end of extra time 'end' (then 'shootout')
 // Audio (S7), HUD, director and the network event channel key off `kind`.
 //
 // The sim reuses one events array per sim context (sim.js): the array returned
@@ -87,6 +90,7 @@ emit(SHAPES, 0, 'phase', 'phase', 'play', 'prev', 'kickoff');
 emit(SHAPES, 0, 'save', 'gk', 0, 'team', 0, 'catch', 1);
 emit(SHAPES, 0, 'tackle', 'by', 0, 'victim', 0, 'won', 1, 'slide', 1);
 emit(SHAPES, 0, 'whistle', 'why', 'foul');
+emit(SHAPES, 0, 'shootout', 'team', 0, 'taker', 0, 'result', 'goal', 'g0', 0, 'g1', 0);   // knockout
 {
   const c = { n: 4, list: [] };
   for (const kind of [CONTACT.BOUNCE, CONTACT.POST, CONTACT.NET, CONTACT.PLAYER]) c.list.push({ kind, id: 0, end: 0, x: 0.5, y: 0.5, z: 0.5, speed: 2.5 });

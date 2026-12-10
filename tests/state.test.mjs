@@ -11,7 +11,7 @@ test('createMatch returns exactly the §4.3 shape', () => {
   const s = S.createMatch({ seed: 7 });
   // §4.3 keys + the S6 bookkeeping (form, ctl, aux; B2/S6a-sim)
   assert.deepEqual(Object.keys(s).sort(), ['aux', 'ball', 'clock', 'ctl', 'ctrlOf', 'form', 'half', 'phase', 'phaseT', 'players', 'referee', 'restart', 'rngState', 'score', 'tick', 'tac', 'duty', 'inst'].sort());   // U5: + tac, duty; U6: + inst
-  assert.deepEqual(Object.keys(s.aux), [...S.AUX_KEYS, 'pitch']);   // U2: aux.pitch rides along, not hashed / not in AUX_KEYS (D-U2-game-1) assert.deepEqual(Object.keys(s.ctl[0]), [...S.CTL_KEYS]);
+  assert.deepEqual(Object.keys(s.aux), [...S.AUX_KEYS, 'pitch', ...S.KO_AUX_KEYS]);   // knockout keys after pitch (hashed only when aux.ko)   // U2: aux.pitch rides along, not hashed / not in AUX_KEYS (D-U2-game-1) assert.deepEqual(Object.keys(s.ctl[0]), [...S.CTL_KEYS]);
   assert.equal(s.tick, 0); assert.equal(s.phase, 'kickoff'); assert.equal(s.half, 1);
   assert.deepEqual(s.score, [0, 0]); assert.equal(s.rngState, 7);
   assert.deepEqual(Object.keys(s.ball).sort(), ['at', 'flags', 'lastTeam', 'lastTouch', 'owner', 'spin', 'vx', 'vy', 'vz', 'x', 'y', 'z'].sort());
@@ -106,7 +106,7 @@ test('InputFrame codec: 2 bytes, round-trip, vector helpers', () => {
 test('makeEvent shape', () => {
   const e = S.makeEvent(120, 'kick', { player: 9, power: 0.5 });
   assert.deepEqual(e, { t: 120, kind: 'kick', player: 9, power: 0.5 });
-  assert.ok(S.EVENT_KINDS.includes('goal') && S.EVENT_KINDS.length === 16);   // + net, deflect (B2/S6a), offside, tactic (U5), sub (U6)
+  assert.ok(S.EVENT_KINDS.includes('goal') && S.EVENT_KINDS.length === 17);   // + shootout (knockout)   // + net, deflect (B2/S6a), offside, tactic (U5), sub (U6)
 });
 
 test('copyInto (B2-fix-game): a played match copies exactly, restart null ↔ object reuses one object', async () => {

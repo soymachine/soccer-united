@@ -28,6 +28,7 @@ import { PITCH_PRESETS, DEFAULT_PITCH_PRESET, pitchPreset } from './pitch.js';
 import { createSquad, loadSavedTactic, saveTactic } from './view/squad.js';
 import { createBallScreen, loadBallOpts, saveBallOpts } from './view/ball-physics.js';
 import { createTeamEditor } from './view/team-editor.js';
+import { createCupScreens } from './view/cup-screens.js';
 
 // ---------------------------------------------------------------------------
 // Options
@@ -187,12 +188,13 @@ export function createMenus({ teams, options, env }) {
   const sqEnv = { ui: () => U(), lastDevice: () => env.lastDevice?.(), ink: (rgb) => env.ink?.(rgb) ?? -1 };
   function squadScreen() { if (!squad && api()) squad = createSquad({ T: env.T?.() || {}, api: api(), env: sqEnv }); return squad; }
   /** Pre-match: queue of human sides still to pick; picks[side] = { form, lineup, duty, rec }. */
-  const pre = { sel: null, queue: [], picks: [null, null], cpu: null };
+  const pre = { sel: null, queue: [], picks: [null, null], cpu: null, human: 0, cup: null };
   function teamOf(side) { return list[ts.idx[side]]; }
   /** CPU side's tactic (tactics.md §6): autoTactic vs the human's current choice (hard reads it). */
   function cpuTactic(humanRes) {
     const a = api(); if (!a || ts.mode !== 'cpu') return null;
-    const cpu = teamOf(1), hum = teamOf(0);
+    // cup matches: the human may be the away side (pre.human = 1)
+    const hs = pre.human | 0, cpu = teamOf(1 - hs), hum = teamOf(hs);
     const r = a.autoTactic(cpu, hum, { difficulty: options.difficulty, seed: pre.seed >>> 0, oppTac: humanRes?.rec, teamsJson: teams });
     return { ...r, code: cpu?.code || 'CPU', name: a.presetName(r.rec?.preset ?? 0) };
   }
@@ -207,7 +209,10 @@ export function createMenus({ teams, options, env }) {
       offside: !!options.offside, kit: team.kits?.[ts.kit[side]] || team.kits?.home,
       cpu: ts.mode === 'cpu' ? { refresh: (res) => cpuTactic(res) } : null,
       onDone: (res) => { saveTactic(a, team, res); pre.picks[side] = res; nextSquad(); },
-      onBack: () => { ts.locked = [false, false]; ts.focus = 0; ts.cpuAnim = 0; m.screen = 'teams'; m.sel = 0; },
+      onBack: () => {
+        if (pre.cup) { pre.cup = null; pre.human = 0; cup.hub(); return; }   // cup: back to the hub
+        ts.locked = [false, false]; ts.focus = 0; ts.cpuAnim = 0; m.screen = 'teams'; m.sel = 0;
+      },
     });
     go('squad', { replace: true });
     return true;
@@ -221,8 +226,8 @@ export function createMenus({ teams, options, env }) {
     const sel = pre.sel, picks = pre.picks;
     if (!sel) return;
     if (ts.mode === 'cpu' && api()) {
-      const c = cpuTactic(picks[0]);
-      if (c) picks[1] = { form: c.formation, rec: c.rec, duty: c.duty, lineup: c.lineup || null };
+      const hs = pre.human | 0, c = cpuTactic(picks[hs]);
+      if (c) picks[1 - hs] = { form: c.formation, rec: c.rec, duty: c.duty, lineup: c.lineup || null };
     }
     env.actions('start', {
       ...sel,
@@ -231,6 +236,23 @@ export function createMenus({ teams, options, env }) {
       lineups: picks.map((p) => p?.lineup || null), formations: picks.map((p, s) => p?.form || teamOf(s)?.formation || '4-4-2'),
       offside: !!options.offside,
     });
+    pre.cup = null; pre.human = 0;
+  }
+  /** INTERNATIONAL CUP: PLAY MATCH → the user's SQUAD / TACTIC screen, then the match (user home or away). */
+  function playCupMatch(mt) {
+    const ih = list.findIndex((t) => t.code === mt.home), ia = list.findIndex((t) => t.code === mt.away);
+    if (ih < 0 || ia < 0) return;
+    ts.mode = 'cpu'; ts.online = null; ts.idx = [ih, ia]; ts.locked = [true, true]; ts.cpuAnim = 0;
+    ts.kit = resolveKits(list[ih], list[ia], ['home', 'home']).kits.slice();
+    pre.human = mt.userSide | 0;
+    pre.cup = { id: mt.id, round: mt.round, knockout: !!mt.knockout, userSide: mt.userSide | 0 };
+    pre.sel = { mode: 'cpu', home: mt.home, away: mt.away, kits: ts.kit.slice(), online: null,
+      knockout: !!mt.knockout, cup: pre.cup, humanSide: mt.userSide | 0 };
+    pre.picks = [null, null];
+    pre.seed = (Math.imul(m.t + 13, 2654435761) >>> 0);
+    pre.queue = [mt.userSide | 0];
+    if (!api()) { launch(); return; }
+    nextSquad();
   }
   /** Pause → TACTICS for one local human team h = { team (0/1), label, side }. */
   function openPauseTactics(h) {
@@ -285,6 +307,7 @@ export function createMenus({ teams, options, env }) {
         const hint2 = touch ? 'NEEDS 2 PADS OR KEYBOARD' : env.hasSecondDevice?.() ? null : 'P2: WASD+F';
         const out = [
           { label: 'VS CPU', fire: () => openTeams('cpu') },
+          { label: 'INTERNATIONAL CUP', fire: () => cup.open() },
           { label: 'LOCAL 2 PLAYERS', disabled: !!touch, hint: hint2, fire: () => openTeams('local2') },
           { label: 'ONLINE: CREATE ROOM', fire: () => createRoom() },
           { label: 'ONLINE: JOIN ROOM', fire: () => go('join') },
@@ -292,7 +315,7 @@ export function createMenus({ teams, options, env }) {
           { label: 'TEAM EDITOR', fire: () => go('editor') },   // U6: real squads from Wikipedia / CSV
           { label: 'BACK', fire: () => go('title') },
         ];
-        let y = 72;
+        let y = 64;
         out.forEach((it) => { it.x = 88; it.y = y; y += 14 + (it.hint ? 8 : 0); });
         return out;
       }
@@ -331,12 +354,17 @@ export function createMenus({ teams, options, env }) {
       case 'left':
         return [{ label: 'MAIN MENU', x: 116, y: 160, fire: () => env.actions('mainMenu') }];
       case 'full':
+        // INTERNATIONAL CUP match: CONTINUE (→ round results → hub) instead of REMATCH / NEW TEAMS
+        if (env.cupMatch?.()) return [
+          { label: 'CONTINUE', x: 56, y: 200, fire: () => env.actions('cupContinue') },
+          { label: 'MAIN MENU', x: 176, y: 200, fire: () => env.actions('mainMenu') },
+        ];
         return [
           { label: 'REMATCH', x: 56, y: 200, fire: () => env.actions('rematch') },
           { label: 'NEW TEAMS', x: 176, y: 200, fire: () => env.actions('newTeams') },
           { label: 'MAIN MENU', x: 56, y: 212, fire: () => env.actions('mainMenu') },
         ];
-      default: return [];
+      default: return cup.items(m.screen) || [];
     }
   }
 
@@ -543,6 +571,7 @@ export function createMenus({ teams, options, env }) {
       teamsInput(ev); return;
     }
     if (s === 'squad') { squad?.handle(ev); return; }
+    if (cup.has(s) && cup.handle(ev)) return;
     if (s === 'ball') { ballScreen().handle(ev); return; }
     if (s === 'editor') { teamEditor().handle(ev); return; }
     if (s === 'half') { if (ev.type === 'fire' || ev.type === 'tap') env.actions('continue'); return; }
@@ -844,6 +873,9 @@ export function createMenus({ teams, options, env }) {
       case 'ball': ballScreen().draw(L); break;
       case 'editor': teamEditor().draw(L); break;
       case 'board': L.dim = true; drawBoardScreen(L); break;
+      case 'cup': case 'cupteam': case 'cupdraw': case 'cuphub': case 'cupgroups':
+      case 'cupbracket': case 'cupresults': case 'cupscorers': case 'cupchamp':
+        L.dim = true; cup.draw(L); break;
       case 'left': L.dim = true; drawLeft(L); break;
       case 'half': {
         L.dim = true;
@@ -863,8 +895,11 @@ export function createMenus({ teams, options, env }) {
     }
   }
 
+  // ---- INTERNATIONAL CUP (view/cup-screens.js) ----
+  const cup = createCupScreens({ m, env, list: () => list, go, drawItems, hintLine, keysOf, U, playMatch: (mt) => playCupMatch(mt) });
+
   Object.assign(m, {
-    go, back, handle, tick, draw, items,
+    go, back, handle, tick, draw, items, cup, playCupMatch,
     /** Pre-fill the join screen from a #join=CODE link and join at once. */
     joinFromLink(code) { go('play'); go('join'); room.entry = codeSymbols(code).slice(0, CODE_LEN); if (room.entry.length === CODE_LEN) joinRoom(); },
     openTeams,
@@ -876,6 +911,8 @@ export function createMenus({ teams, options, env }) {
     resetFull() { fullSel = 0; m.sel = 0; },
   });
   Object.defineProperty(m, 'squad', { get: () => squad });   // U5: the SQUAD / TACTIC screen (QA, tests)
+  /** Team-select kit figures are drawn on this screen (the scene renders them under it). */
+  Object.defineProperty(m, 'figScreen', { get: () => m.screen === 'teams' || m.screen === 'cupteam' });
   Object.defineProperty(m, 'editor', { get: () => editor });        // U6 (QA, tests)
   Object.defineProperty(m, 'ballScreen', { get: () => ballScr });
   m.boardLines = (st, t) => boardLines(api(), st, t);

@@ -25,7 +25,7 @@ import {
 } from '../engine/render/font.js';
 import { hexToRgb, deltaE } from '../engine/math/oklab.js';
 import { SX, SY, PX, WORLD_SCALE, LENGTH, WIDTH, defendedEnd } from './pitch.js';
-import { gameMinute } from './rules.js';
+import { gameMinute, matchResult } from './rules.js';
 import { tapTarget } from './actions.js';
 
 /** UI palette slots (hud.md §0): P1 yellow, P2 cyan. */
@@ -184,8 +184,10 @@ export function createHud({ T, setup, palette = null }) {
   let quickRestarts = true;
 
   function minuteOf(state) {
-    const half = state.half || 1, gm = gameMinute(state, T);
-    return Math.min(half * T.gameplay.match.gameMinutesPerHalf, Math.floor(gm) + 1);
+    const half = state.half || 1, gm = gameMinute(state, T), G = T.gameplay.match.gameMinutesPerHalf;
+    // knockout: extra-time halves end at 105' / 120' (a shootout shows 120')
+    const cap = half <= 2 ? half * G : 2 * G + (half >= 4 ? 2 : 1) * (G / 3);
+    return Math.min(cap, Math.floor(gm) + 1);
   }
 
   const CAPTIONS = { penalty: 'PENALTY', freekick: 'FREE KICK', corner: 'CORNER', throw: 'THROW-IN', goalkick: 'GOAL KICK', offside: 'OFFSIDE' };
@@ -247,10 +249,25 @@ export function createHud({ T, setup, palette = null }) {
           break;
         }
         case 'phase': {
+          // knockout: EXTRA TIME at the break after 90', PENALTIES as the shootout starts, the
+          // winner at its end; no PENALTY caption for each shootout kick
+          if (e.phase === 'halftime' && state.half === 2) { s.caption = { t0: state.tick, text: 'EXTRA TIME', long: true }; break; }
+          if (e.phase === 'shootout' && (state.aux?.soN0 ?? 0) + (state.aux?.soN1 ?? 0) === 0) { s.caption = { t0: state.tick, text: 'PENALTIES', long: true }; break; }
+          if (e.phase === 'end' && state.half >= 5) {
+            const r = matchResult(state);
+            if (r.winner >= 0 && r.pens) s.caption = { t0: state.tick, text: `${codes[r.winner]} WIN ${r.pens[0]}-${r.pens[1]}`, hold: true };
+            break;
+          }
+          if (state.half >= 5) break;
           const txt = CAPTIONS[e.phase];
           // U5: the free kick of an offside call keeps the OFFSIDE caption
           if (e.phase === 'freekick' && state.tick - s.offsideT < T_OFFSIDE) break;
           if (txt && !(quickRestarts && quickDefault[e.phase])) s.caption = { t0: state.tick, text: txt };
+          break;
+        }
+        case 'shootout': {
+          // knockout: each shootout kick's result
+          s.caption = { t0: state.tick, text: e.result === 'goal' ? 'GOAL!' : e.result === 'saved' ? 'SAVED!' : 'MISSED!', long: true };
           break;
         }
         case 'offside': {
@@ -421,7 +438,7 @@ export function createHud({ T, setup, palette = null }) {
   function stripShown(state, paused) {
     if (paused) return true;
     const ph = state.phase, dead = (state.phaseT || 0) * 60 >= T_STOPPAGE_STRIP;
-    if (ph === 'halftime' || ph === 'end') return true;
+    if (ph === 'halftime' || ph === 'end' || state.half >= 5) return true;   // + a knockout shootout
     if (ph === 'goal') return !s.banner || state.tick - s.banner.t0 >= T_BANNER;
     if (ph === 'throw' || ph === 'corner' || ph === 'goalkick' || ph === 'freekick' || ph === 'penalty' || ph === 'kickoff') return dead;
     return false;
@@ -429,8 +446,9 @@ export function createHud({ T, setup, palette = null }) {
 
   let clockMin = -1, clockStr = '';
   function clockText(state) {
-    if (state.phase === 'halftime') return 'HT';
-    if (state.phase === 'end') return 'FT';
+    if (state.phase === 'halftime') return state.half === 2 ? "90'" : state.half === 3 ? "105'" : 'HT';   // knockout breaks
+    if (state.phase === 'end') return state.half >= 5 ? 'PENS' : state.half >= 3 ? 'AET' : 'FT';
+    if (state.half >= 5) return 'PENS';
     const m = minuteOf(state);
     if (m !== clockMin) { clockMin = m; clockStr = `${m}'`; }
     return clockStr;
@@ -469,7 +487,7 @@ export function createHud({ T, setup, palette = null }) {
 
   function drawCaption(L, tick) {
     const C = s.caption, t = tick - C.t0;
-    if (t < 0 || t >= (C.long ? T_OFFSIDE : T_CAPTION)) { s.caption = null; return; }
+    if (t < 0 || (!C.hold && t >= (C.long ? T_OFFSIDE : T_CAPTION))) { s.caption = null; return; }
     const dy = (FH >> 1) - 128;
     fillRect(L, 0, CAPTION_ROWS[0] + dy, FW - 1, CAPTION_ROWS[1] + dy, IDX.PANEL);
     fillRect(L, 0, CAPTION_ROWS[0] - 1 + dy, FW - 1, CAPTION_ROWS[0] - 1 + dy, SHADOW);
@@ -511,6 +529,40 @@ export function createHud({ T, setup, palette = null }) {
     if (x < 2 || y < 3 || x > FW - 4 || y > FH - 4) return;
     fillRect(L, x - 2, y - 3, x + 2, y + 2, IDX.BLACK);
     fillRect(L, x - 1, y - 2, x + 1, y + 1, CARD_INK[rc.color] ?? IDX.RED);
+  }
+
+  /**
+   * Knockout shootout panel under the score strip: PENALTIES g0-g1 and one mark per kick per
+   * team (white = scored, red cross = missed / saved, grey box = to come): the first five kicks,
+   * then a window over the sudden-death kicks (≤ SO_SLOTS). Strings cached; no allocation per frame.
+   */
+  const SO_SLOTS = 8;
+  let soKey = -1, soStr = '';
+  function drawShootout(L, state) {
+    const a = state.aux, n0 = a.soN0 | 0, n1 = a.soN1 | 0, g0 = a.soG0 | 0, g1 = a.soG1 | 0;
+    const key = g0 * 64 + g1;
+    if (key !== soKey) { soKey = key; soStr = `PENALTIES ${g0}-${g1}`; }
+    const nm = n0 > n1 ? n0 : n1, slots = nm < 5 ? 5 : nm > SO_SLOTS ? SO_SLOTS : nm;
+    const start = nm > slots ? nm - slots : 0;
+    const rowW = textWidth(codes[0]) + 4 + slots * 7 - 2;
+    const w = Math.max(textWidth(soStr), rowW), x = (FW >> 1) - (w >> 1), y = NOTICE_Y;
+    fillRect(L, x - 3, y - 2, x + w + 2, y + 26, IDX.PANEL);
+    fillRect(L, x - 3, y + 27, x + w + 2, y + 27, SHADOW);
+    drawText(L, soStr, (FW >> 1) - (textWidth(soStr) >> 1), y, IDX.WHITE);
+    const rx = (FW >> 1) - (rowW >> 1);
+    for (let t = 0; t < 2; t++) {
+      const ry = y + 10 + t * 9, n = t ? n1 : n0, bits = t ? a.soBits1 : a.soBits0;
+      drawText(L, codes[t], rx, ry, holderInk[t]);
+      const dx = rx + textWidth(codes[t]) + 4;
+      for (let i = 0; i < slots; i++) {
+        const j = start + i, px = dx + i * 7, py = ry + 1;
+        if (j < n) {
+          const back = n - 1 - j, scored = back < 30 && ((bits >> back) & 1) === 1;   // bits < 2^30
+          if (scored) fillRect(L, px, py, px + 4, py + 4, IDX.WHITE);
+          else for (let d = 0; d < 5; d++) { fillRect(L, px + d, py + d, px + d, py + d, IDX.RED); fillRect(L, px + 4 - d, py + d, px + 4 - d, py + d, IDX.RED); }
+        } else strokeRect(L, px, py, px + 4, py + 4, IDX.GREY);
+      }
+    }
   }
 
   /** U5: a short notice under the clock row (tactic changes). tick = the state tick to start at. */
@@ -691,14 +743,21 @@ export function createHud({ T, setup, palette = null }) {
     if (s.banner && !o.replay && !o.paused) drawBanner(L, state, tick);
     if (!o.replay) drawRefCard(L, o.refCard, cam);
     if (s.card && !o.replay && !o.paused) drawCardBanner(L, tick);
-    if (s.notice && !o.replay && !o.paused) drawNotice(L, tick);
+    if (state.half >= 5 && !o.replay) drawShootout(L, state);          // knockout shootout
+    else if (s.notice && !o.replay && !o.paused) drawNotice(L, tick);
     if (o.net) drawNet(L, o.net, tick);
   }
 
   /** Half-time / full-time panel (hud.md §3.6, §3.7). Menus draw the items on top. */
   function drawCard(L, kind, state, tick) {
     panel(L, 40, 40, 279, kind === 'full' ? 223 : 215);   // full time: +8 rows so the 2nd item row (y 212) sits inside
-    drawTextC(L, kind === 'half' ? 'HALF TIME' : 'FULL TIME', 48, IDX.WHITE, { scale: 2 });
+    const ko = state.aux?.ko && (state.half || 1) >= 2;
+    drawTextC(L, kind === 'half' ? (ko && state.half === 2 ? 'EXTRA TIME' : 'HALF TIME') : 'FULL TIME', 48, IDX.WHITE, { scale: 2 });
+    // knockout: after extra time / the shootout result under the title
+    if (kind === 'full' && (state.half || 1) >= 3) {
+      const r = matchResult(state);
+      drawTextC(L, r.pens && r.winner >= 0 ? `${codes[r.winner]} WIN ${r.pens[0]}-${r.pens[1]} ON PENALTIES` : 'AFTER EXTRA TIME', 64, IDX.GREY);
+    }
     const sc = `${state.score[0]} - ${state.score[1]}`;
     drawTextC(L, sc, 72, IDX.WHITE, { scale: 3 });
     const scx = 160 - Math.floor(textWidth(sc, 3) / 2);

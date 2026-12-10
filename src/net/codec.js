@@ -58,7 +58,7 @@
 // grid above; encode → decode then reproduces those fields exactly (tests).
 
 import {
-  PHASES, ACTS, ROLES, RESTART_KINDS, AT_NEVER, NUM_PLAYERS, AUX_KEYS, BALL_FLAGS, REF_ACTS, ATTRS, TAC_KEYS, DEFAULT_TAC,
+  PHASES, ACTS, ROLES, RESTART_KINDS, AT_NEVER, NUM_PLAYERS, AUX_KEYS, KO_AUX_KEYS, BALL_FLAGS, REF_ACTS, ATTRS, TAC_KEYS, DEFAULT_TAC,
   quantize, quantizeAngle, makeCtl, makeAux, makeReferee,
 } from '../game/state.js';
 import { TAU } from '../engine/math/dmath.js';
@@ -348,7 +348,7 @@ export function decodePingPong(bytes, out = { type: 0, t0: 0, tRemote: 0 }) {
 // FULL keyframe — every MatchState field, exact (f64 for continuous values).
 // Carries form/ctl/aux (D-S6-2). Sent on the reliable channel.
 // ---------------------------------------------------------------------------
-const FULL_VERSION = 6;   // 6 (U6, D-U6-game-0): + inst u8 × 11 per team after the duties, U6 AUX_KEYS (bp*, subs*); 5 (U5, D-U5-game-contract): attrs u8 × ATTRS (10), U5 AUX_KEYS, then tac u8 × TAC_KEYS + duty u8 × 11 per team after the referee; 4 (U4): + ctl.nbT, AUX_KEYS + fs*; 2 (U2): + f64 aux.pitch after the AUX_KEYS block; 3 (U3): + the referee after it
+const FULL_VERSION = 6;   // knockout (no version bump): + u8 n, f64 × KO_AUX_KEYS appended after the insts (a decoder reads them if present); 6 (U6, D-U6-game-0): + inst u8 × 11 per team after the duties, U6 AUX_KEYS (bp*, subs*); 5 (U5, D-U5-game-contract): attrs u8 × ATTRS (10), U5 AUX_KEYS, then tac u8 × TAC_KEYS + duty u8 × 11 per team after the referee; 4 (U4): + ctl.nbT, AUX_KEYS + fs*; 2 (U2): + f64 aux.pitch after the AUX_KEYS block; 3 (U3): + the referee after it
 
 function writer(cap) {
   const w = { buf: new Uint8Array(cap), v: null, o: 0 };
@@ -430,6 +430,9 @@ function writeFull(w, s) {
   }
   // U6: per-slot instruction bytes
   for (let t = 0; t < 2; t++) { const ins = s.inst?.[t]; for (let k = 0; k < 11; k++) W.u8(w, ins ? ins[k] & 255 : 0); }
+  // knockout bookkeeping (extra time / shootout; fixed size, 0 in normal matches)
+  W.u8(w, KO_AUX_KEYS.length);
+  for (let k = 0; k < KO_AUX_KEYS.length; k++) W.f64(w, aux[KO_AUX_KEYS[k]] ?? 0);
 }
 
 /**
@@ -497,6 +500,9 @@ export function decodeFull(bytes, state) {
   }
   if (!state.inst) state.inst = [new Array(11).fill(0), new Array(11).fill(0)];
   for (let t = 0; t < 2; t++) { const ins = state.inst[t] ?? (state.inst[t] = new Array(11).fill(0)); for (let k = 0; k < 11; k++) ins[k] = R.u8(r); }
+  const nk = r.o < bytes.byteLength ? R.u8(r) : 0;     // knockout block (absent in older keyframes)
+  for (let k = 0; k < KO_AUX_KEYS.length; k++) state.aux[KO_AUX_KEYS[k]] = 0;
+  for (let k = 0; k < nk; k++) { const x = R.f64(r); if (k < KO_AUX_KEYS.length) state.aux[KO_AUX_KEYS[k]] = x; }
   return state;
 }
 

@@ -14,9 +14,24 @@
 // still taken.
 //
 // Phase changes emit 'phase' events; restarts 'whistle'/'out'/'foul'/'card'.
+//
+// Knockout (aux.ko, setup.knockout; off by default — normal matches run exactly as
+// before): level after half 2 → a break ('halftime', HUD: EXTRA TIME) → extra-time
+// halves 3 and 4 of halfLength/3 each (15 of 45 game minutes; ends switch as in halves
+// 1/2, pitch.defendedEnd by parity) → level after half 4 → penalty shootout:
+//   phase 'shootout'  pause before / between kicks (players lined up in the centre
+//                     circle, the ball of the last kick still rolling); then either 'end'
+//                     (decided: shootoutWinner) or the next kick
+//   phase 'penalty'   the existing penalty set piece at the top goal (end 0); state.half =
+//                     5 + kicking team so every end-dependent rule (goal test, keeper,
+//                     default aim) sees the kicking team attacking end 0
+//   phase 'play'      the kick in flight: only the defending keeper acts (sim.shootoutHold);
+//                     goal / saved / missed resolves it ('shootout' event) → 'shootout'
+// Shootout goals go to aux.soG0/1 (never state.score); matchResult() reports both.
 
 import { rand } from '../engine/math/prng.js';
 import { BALL_FLAGS, AT_NEVER, placeForKickoff, TEAM_SIZE, makeRestartRec } from './state.js';
+import { startDive } from './actions.js';
 import {
   CX, WIDTH, LENGTH, GOAL, GOAL_AREA, ballOut, isGoal, defendedEnd, attackedEnd, goalLineY, intoPitch,
   inPenaltyBox, penaltySpot, corner, goalKickSpot, PENALTY_BOX,
@@ -26,21 +41,89 @@ import { refereeFoul, refereeRaise, refereePoint } from './ai/referee.js';
 import { resetTarget, foulSpotOf } from './ai/foulseq.js';
 import { emit } from './events.js';
 import { defaultAim } from './control.js';
-import { REQ, clamp, dist, setControl, isGK, isFloored, atan2, cos, sin, sqrt } from './common.js';
+import { REQ, clamp, dist, setControl, isGK, isFloored, isScripted, atan2, cos, sin, sqrt } from './common.js';
 import { gameStateBand, adjBand, adjMods } from './tactics.js';
 
 export const RESTART_PHASES = Object.freeze(['kickoff', 'throw', 'corner', 'goalkick', 'freekick', 'penalty']);
 const FORCE_TAKE_S = 7;          // any set piece is taken by then (stuck guard)
 const HALFTIME_S = 2;
 const _p = new Float64Array(2);
+// knockout (see the header)
+export const ET_FRACTION = 1 / 3;      // an extra-time half lasts 1/3 of a normal half (15 of 45 game minutes)
+export const SHOOTOUT_KICKS = 5;       // kicks each before sudden death
+export const SHOOTOUT_END = 0;         // the goal the shootout is taken at (top)
+const SO_START_S = 2.5;                // 'shootout' pause before the first kick
+const SO_PAUSE_S = 2.2;                // 'shootout' pause after each kick (the result shows)
+const SO_KICK_MAX_S = 4;               // a kick still undecided by then is over (saved / missed)
+const ET_STAMINA_MUL = 0.5;            // stamina restored between the two extra-time halves (× player.stamina.halftime)
 
-/** Half length (s) for a state. */
-export function halfLength(state, T) { return state.aux.halfLen > 0 ? state.aux.halfLen : T.gameplay.match.halfLength_s; }
+/** Half length (s) for a state (extra-time halves 3, 4: × ET_FRACTION). */
+export function halfLength(state, T) {
+  const L = state.aux.halfLen > 0 ? state.aux.halfLen : T.gameplay.match.halfLength_s;
+  return state.half >= 3 ? L * ET_FRACTION : L;
+}
 
-/** Displayed game minute (0..90) for the HUD: 45 game minutes per half. */
+/** Displayed game minute for the HUD: 0..90 in halves 1–2 (45 a half), 90..105 / 105..120 in extra time, 120 in a shootout. */
 export function gameMinute(state, T) {
   const M = T.gameplay.match;
-  return (state.half - 1) * M.gameMinutesPerHalf + Math.min(1, state.clock / halfLength(state, T)) * M.gameMinutesPerHalf;
+  if (state.half <= 2) return (state.half - 1) * M.gameMinutesPerHalf + Math.min(1, state.clock / halfLength(state, T)) * M.gameMinutesPerHalf;
+  const G = M.gameMinutesPerHalf, E = G * ET_FRACTION;
+  if (state.half >= 5) return 2 * G + 2 * E;
+  return 2 * G + (state.half - 3) * E + Math.min(1, state.clock / halfLength(state, T)) * E;
+}
+
+/**
+ * Shootout decision (pure): g = goals, n = kicks taken per team, `kicks` regulation kicks
+ * each (5). While either team has regulation kicks left, a team wins when the other cannot
+ * catch up even scoring all its remaining ones; after that (sudden death) a team wins when
+ * both have taken the same number of kicks and the goals differ. → 0 / 1 winner, −1 open.
+ */
+export function shootoutWinner(g0, n0, g1, n1, kicks = SHOOTOUT_KICKS) {
+  if (n0 < kicks || n1 < kicks) {
+    const r0 = kicks - n0 > 0 ? kicks - n0 : 0, r1 = kicks - n1 > 0 ? kicks - n1 : 0;
+    if (g0 + r0 < g1) return 1;
+    if (g1 + r1 < g0) return 0;
+    return -1;
+  }
+  if (n0 === n1 && g0 !== g1) return g0 > g1 ? 0 : 1;
+  return -1;
+}
+
+/** Team taking the next shootout kick: the first kicker when both have taken as many, else the other. */
+export function shootoutNextTeam(aux) { return aux.soN0 === aux.soN1 ? aux.soFirst : 1 - aux.soFirst; }
+
+/**
+ * Taker of team t's n-th shootout kick (0-based): the players on the pitch in order — outfield
+ * by shooting (best first; ties: lower index), the keeper last — cycling when everyone has kicked.
+ */
+export function shootoutTaker(state, t, n) {
+  const P = state.players, base = t * TEAM_SIZE;
+  let cnt = 0;
+  for (let j = base; j < base + TEAM_SIZE; j++) if (!P[j].sentOff) cnt++;
+  const want = n % (cnt > 0 ? cnt : 1);
+  const key = (j) => (j === base ? -1 : P[j].attr.shooting * 32 + (TEAM_SIZE - (j - base)));   // higher = earlier
+  for (let j = base; j < base + TEAM_SIZE; j++) {
+    if (P[j].sentOff) continue;
+    const kj = key(j);
+    let rank = 0;
+    for (let m = base; m < base + TEAM_SIZE; m++) if (m !== j && !P[m].sentOff && key(m) > kj) rank++;
+    if (rank === want) return j;
+  }
+  return base;
+}
+
+/**
+ * Match result: { score: [h, a], extraTime, pens: [h, a] | null, winner: 0 | 1 | −1 }.
+ * winner from the score, else the shootout; −1 = level (a drawn non-knockout match, or a
+ * knockout match not yet decided).
+ */
+export function matchResult(state) {
+  const a = state.aux, s0 = state.score[0], s1 = state.score[1];
+  const shootout = state.half >= 5 || (a.soN0 ?? 0) + (a.soN1 ?? 0) > 0;
+  const pens = shootout ? [a.soG0 ?? 0, a.soG1 ?? 0] : null;
+  let winner = s0 > s1 ? 0 : s1 > s0 ? 1 : -1;
+  if (winner < 0 && pens && state.phase === 'end') winner = pens[0] > pens[1] ? 0 : pens[1] > pens[0] ? 1 : -1;
+  return { score: [s0, s1], extraTime: state.half >= 3, pens, winner };
 }
 
 const isRestart = (ph) => ph === 'kickoff' || ph === 'throw' || ph === 'corner' || ph === 'goalkick' || ph === 'freekick' || ph === 'penalty';
@@ -254,7 +337,11 @@ export function rules(ctx, state) {
 
   if (isRestart(ph)) {
     state.clock += ph === 'kickoff' ? 0 : dt;
-    if (ctx.taken) { state.restart = null; setPhase(ctx, state, 'play'); return; }
+    if (ctx.taken) {
+      state.restart = null; setPhase(ctx, state, 'play');
+      if (state.half >= 5) shootoutTaken(ctx, state);
+      return;
+    }
     // stuck guard: force the default take
     if (state.phaseT >= FORCE_TAKE_S && state.restart) {
       const r = state.restart;
@@ -270,17 +357,25 @@ export function rules(ctx, state) {
   }
   if (ph === 'halftime') {
     if (state.phaseT >= HALFTIME_S) {
-      state.half = 2; state.clock = 0;
-      // U5 fatigue: the break restores some stamina
+      // half 1 → 2; knockout: 2 → 3 (extra time), 3 → 4
+      const h = state.half + 1;
+      state.half = h; state.clock = 0;
+      // U5 fatigue: the break restores some stamina (less between the extra-time halves)
       const S = ctx.T.gameplay.player.stamina;
-      if (S?.enabled) for (const p of state.players) { const v = p.stamina + S.halftime; p.stamina = v > 1 ? 1 : v; }
-      beginKickoff(ctx, state, 1 - aux.firstKick);
+      if (S?.enabled) {
+        const add = h === 4 ? S.halftime * ET_STAMINA_MUL : S.halftime;
+        for (const p of state.players) { const v = p.stamina + add; p.stamina = v > 1 ? 1 : v; }
+      }
+      // kick-offs alternate: halves 1 and 3 the first kicker, halves 2 and 4 the other team
+      beginKickoff(ctx, state, h & 1 ? aux.firstKick : 1 - aux.firstKick);
     }
     return;
   }
+  if (ph === 'shootout') { stepShootoutPause(ctx, state); return; }
   if (ph === 'end') return;
 
   // ---- open play ----
+  if (state.half >= 5) { shootoutKick(ctx, state); return; }      // knockout: a shootout kick in flight
   state.clock += dt;
   const sp = b.vx * b.vx + b.vy * b.vy;
   aux.stillT = sp < 0.0025 && b.owner < 0 ? aux.stillT + dt : 0;
@@ -314,10 +409,135 @@ export function rules(ctx, state) {
 
   // time up?
   if (state.clock >= halfLength(state, ctx.T)) {
-    emit(ctx.events, state.tick, 'whistle', 'why', state.half >= 2 ? 'end' : 'half');
+    // knockout: level after 90' → extra time (a break first); a break between the extra-time
+    // halves; level after 120' → penalty shootout
+    const h = state.half, level = aux.ko && state.score[0] === state.score[1];
+    if (level && h >= 4) { beginShootout(ctx, state); return; }
+    const brk = h === 1 || (aux.ko && h === 3) || (level && h === 2);
+    emit(ctx.events, state.tick, 'whistle', 'why', brk ? 'half' : 'end');
     b.owner = -1; b.flags &= ~BALL_FLAGS.HELD; b.vx = 0; b.vy = 0; b.vz = 0;
-    setPhase(ctx, state, state.half >= 2 ? 'end' : 'halftime');
+    setPhase(ctx, state, brk ? 'halftime' : 'end');
   }
+}
+
+// ---------------------------------------------------------------------------
+// Knockout: penalty shootout (see the header)
+// ---------------------------------------------------------------------------
+
+/** End of extra time, level: the shootout starts (coin toss for the first kicker). */
+function beginShootout(ctx, state) {
+  const aux = state.aux, b = state.ball;
+  emit(ctx.events, state.tick, 'whistle', 'why', 'end');
+  aux.soFirst = rand(state) < 0.5 ? 0 : 1;
+  aux.soN0 = 0; aux.soN1 = 0; aux.soG0 = 0; aux.soG1 = 0; aux.soBits0 = 0; aux.soBits1 = 0; aux.soRes = 0;
+  aux.kickId = -1; aux.passTo = -1; aux.shot = 0; aux.noDirect = 0; aux.holdT = 0; aux.penDive = 9; aux.offMask = 0;
+  state.half = 5 + aux.soFirst;
+  state.restart = null;
+  penaltySpot(SHOOTOUT_END, _p);
+  b.x = _p[0]; b.y = _p[1]; b.z = 0; b.vx = 0; b.vy = 0; b.vz = 0; b.spin = 0;
+  b.owner = -1; b.flags = 0; b.at.t = AT_NEVER; b.at.kicker = -1;
+  lineUpShootout(state, -1, -1);
+  setPhase(ctx, state, 'shootout');
+}
+
+/**
+ * Everyone but the taker and the defending keeper stands in the centre circle (two rows per
+ * team, facing the shootout goal); the keeper on his line, the taker behind the ball.
+ */
+function lineUpShootout(state, taker, gk) {
+  const cy = LENGTH / 2, face = SHOOTOUT_END === 0 ? -Math.PI / 2 : Math.PI / 2;
+  const m = [0, 0];
+  for (const q of state.players) {
+    if (q.sentOff) continue;
+    q.vx = 0; q.vy = 0; q.act = 'idle'; q.actT = 0;
+    if (q.id === taker) continue;
+    if (q.id === gk) {
+      const gy = goalLineY(SHOOTOUT_END), into = intoPitch(SHOOTOUT_END);
+      q.x = CX; q.y = gy + into * 0.3; q.face = into > 0 ? Math.PI / 2 : -Math.PI / 2; q.actDir = q.face;
+      continue;
+    }
+    const k = m[q.team]++, row = k >= 6 ? 1 : 0, col = k % 6;
+    q.x = CX + (q.team === 0 ? -1 : 1) * (1.4 + col * 1.25);
+    q.y = cy - 1.5 + row * 1.7;
+    q.face = face; q.actDir = face;
+  }
+}
+
+/** 'shootout' pause: after it, 'end' when decided, else the next kick. */
+function stepShootoutPause(ctx, state) {
+  const aux = state.aux;
+  if (state.phaseT < (aux.soN0 + aux.soN1 > 0 ? SO_PAUSE_S : SO_START_S)) return;
+  if (shootoutWinner(aux.soG0, aux.soN0, aux.soG1, aux.soN1) >= 0) {
+    emit(ctx.events, state.tick, 'whistle', 'why', 'end');
+    setPhase(ctx, state, 'end');
+    return;
+  }
+  const k = shootoutNextTeam(aux), n = k ? aux.soN1 : aux.soN0;
+  const taker = shootoutTaker(state, k, n), gk = (1 - k) * TEAM_SIZE;
+  state.half = 5 + k;                                   // team k attacks SHOOTOUT_END
+  aux.soRes = 0;
+  penaltySpot(SHOOTOUT_END, _p);
+  const x = _p[0], y = _p[1];
+  if (state.restart) { const r = state.restart; r.kind = 'penalty'; r.team = k; r.x = x; r.y = y; r.takerId = taker; }
+  else state.restart = makeRestartRec('penalty', k, x, y, taker);
+  lineUpShootout(state, taker, gk);
+  const tp = state.players[taker], aim = defaultAim(state, k);
+  tp.x = x - cos(aim) * 0.6; tp.y = y - sin(aim) * 0.6; tp.face = aim; tp.actDir = aim;
+  award(ctx, state, 'penalty', k, x, y, true);          // the penalty set piece (taker kept, nobody re-placed)
+  // a human on the defending team keeps his keeper (control.js does not switch in a shootout)
+  for (let s = 0; s < 2; s++) {
+    const c = state.ctrlOf[s];
+    if (c >= 0 && state.players[c].team === 1 - k) setControl(state, s, gk);
+  }
+}
+
+/**
+ * The shootout penalty was just taken: a human keeper dives the way his stick points at
+ * the kick (left / right; neutral = stays), in place of the CPU guess.
+ */
+function shootoutTaken(ctx, state) {
+  const gk = (1 - (state.half - 5)) * TEAM_SIZE, s = state.players[gk].ctrl;
+  if (s < 0) return;
+  state.aux.penDive = 9;
+  const sx = ctx.stickX[s];
+  if (sx > 0.3) startDive(ctx, state, gk, 0);
+  else if (sx < -0.3) startDive(ctx, state, gk, Math.PI);
+}
+
+/** A shootout kick in flight: goal / saved / missed → the 'shootout' event and pause. */
+function shootoutKick(ctx, state) {
+  const b = state.ball, aux = state.aux, k = state.half - 5, gk = (1 - k) * TEAM_SIZE, r = ctx.BP.r;
+  ctx.foulBy = -1;
+  // did the keeper get a touch (save / parry / deflection) this tick?
+  if (aux.soRes === 0) {
+    if (b.lastTouch === gk) aux.soRes = -1;
+    else {
+      const ev = ctx.events;
+      for (let i = 0; i < ev.length; i++) {
+        const e = ev[i];
+        if (e.t === state.tick && ((e.kind === 'save' && e.gk === gk) || (e.kind === 'deflect' && e.player === gk))) { aux.soRes = -1; break; }
+      }
+    }
+  }
+  let res = 0;
+  const inNet = (b.flags & BALL_FLAGS.IN_NET) && (SHOOTOUT_END === 0 ? b.y < 0 : b.y > LENGTH);
+  if (inNet || isGoal(b.x, b.y, b.z, r, SHOOTOUT_END)) res = 1;
+  else {
+    const sp = b.vx * b.vx + b.vy * b.vy;
+    // a parry heading back out beyond the goal area cannot go in any more: saved at once
+    const away = aux.soRes === -1 && (b.vy * intoPitch(SHOOTOUT_END) > 0) && Math.abs(b.y - goalLineY(SHOOTOUT_END)) > GOAL_AREA.depth;
+    if (away || ballOut(b.x, b.y, r) || b.owner >= 0 || state.phaseT >= SO_KICK_MAX_S || (state.phaseT > 0.5 && sp < 1 && b.z < 0.3)) {
+      res = aux.soRes === -1 || b.owner === gk ? 2 : 3;
+    }
+  }
+  if (!res) return;
+  const g = res === 1 ? 1 : 0, n = k ? aux.soN1 : aux.soN0, taker = shootoutTaker(state, k, n);
+  if (k === 0) { aux.soN0++; aux.soG0 += g; aux.soBits0 = ((aux.soBits0 * 2) % 1073741824) + g; }
+  else { aux.soN1++; aux.soG1 += g; aux.soBits1 = ((aux.soBits1 * 2) % 1073741824) + g; }
+  aux.soRes = res; aux.shot = 0; aux.passTo = -1;
+  emit(ctx.events, state.tick, 'shootout', 'team', k, 'taker', taker, 'result', res === 1 ? 'goal' : res === 2 ? 'saved' : 'missed', 'g0', aux.soG0, 'g1', aux.soG1);
+  if (g && taker >= 0) { const p = state.players[taker]; if (!isScripted(p.act)) { p.act = 'celebrate'; p.actT = 0; } }
+  setPhase(ctx, state, 'shootout');
 }
 
 function goalScored(ctx, state, team) {

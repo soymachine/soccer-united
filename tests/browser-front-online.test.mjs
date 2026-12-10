@@ -23,7 +23,7 @@ test('online: create room → #join=CODE link → team select → both sides pla
     host.on('pageerror', (e) => errors.push(`host: ${e}`));
     await host.goto(`${srv.url}/index.html?seed=5&go=play&broker=${broker}`);
     await host.waitForFunction(() => window.__SU?.ready, null, { timeout: 30000 });
-    await host.evaluate(() => { const g = __SU.game; g.nav({ type: 'down' }); g.nav({ type: 'down' }); g.nav({ type: 'fire' }); });
+    await host.evaluate(() => { const g = __SU.game; while (g.menus.items()[g.menus.sel]?.label !== 'ONLINE: CREATE ROOM') g.nav({ type: 'down' }); g.nav({ type: 'fire' }); });   // by label (the PLAY menu grew: INTERNATIONAL CUP)
     assert.equal(await host.evaluate(() => __SU.game.flow()), 'menu:create');
     await host.waitForFunction(() => __SU.game.menus.room.code, null, { timeout: 15000 });
     const code = await host.evaluate(() => __SU.game.menus.room.code);

@@ -347,6 +347,7 @@ function stepCtx(ctx, state, inputs) {
   controlHumans(ctx, state, inputs);
   // 2. AI
   ctx.ai(ctx, state);
+  if (state.half >= 5) shootoutHold(ctx, state);        // knockout shootout (rules.js): only taker / keeper act
   if (b.owner >= 0 && (b.flags & HELD) && isGK(b.owner) && state.phase === 'play') clearKeeperBox(ctx, state);
   // 3. kinematics
   movePlayers(ctx, state);
@@ -356,7 +357,7 @@ function stepCtx(ctx, state, inputs) {
   keeperSaves(ctx, state);
   dribble(ctx, state);
   // 5. ball
-  const live = state.phase === 'play' || state.phase === 'goal';
+  const live = state.phase === 'play' || state.phase === 'goal' || state.phase === 'shootout';   // shootout pause: the last kick rolls on
   if (live && !(b.flags & HELD)) {
     const ignoreB = state.aux.kickT < 0.2 ? state.aux.kickId : -1;
     stepBallTick(b, ctx.BP, ctx.goals, state.players, b.owner, ignoreB, state, ctx.contacts);
@@ -372,6 +373,21 @@ function stepCtx(ctx, state, inputs) {
   state.tick++;
   state.phaseT += dt;
   return ev;
+}
+
+/**
+ * Knockout penalty shootout (rules.js): everyone stands where rules.lineUpShootout put them,
+ * except the taker during the 'penalty' set piece (his take request) and, with the kick in
+ * flight ('play'), a CPU defending keeper (keeperThink: the penalty guess, the save). A human
+ * keeper dives from the stick at the kick (rules.shootoutTaken) and does not move otherwise.
+ */
+function shootoutHold(ctx, state) {
+  const ph = state.phase, taker = ph === 'penalty' && state.restart ? state.restart.takerId : -1;
+  const gk = ph === 'play' ? (1 - (state.half - 5)) * 11 : -1;
+  for (let i = 0; i < NUM_PLAYERS; i++) {
+    if (i === taker || (i === gk && state.players[i].ctrl < 0)) continue;
+    ctx.ivx[i] = 0; ctx.ivy[i] = 0; ctx.req[i] = REQ.NONE;
+  }
 }
 
 /**

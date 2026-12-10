@@ -43,6 +43,8 @@ import { loadClips } from './ref.js';
 import { pitchPreset, setPitchScale, PITCH_SCALE } from '../game/pitch.js';
 import { REF_W, REF_H } from '../engine/render/viewport.js';
 import { loadTacticsApi } from '../game/view/tactics-api.js';
+// namespace import: matchResult (extra time / shoot-out engine) may not exist in older rules.js
+import * as RULES from '../game/rules.js';
 
 const FIG_SRC = [[20, 170], [180, 170]];   // screen px of the team-select figure source patches (under the panels)
 const HALF_AUTO = 8 * 60;                   // half-time card auto-continues after 8 s
@@ -243,9 +245,12 @@ export async function create(ctx) {
   function matchCfg(sel) {
     const list = Object.keys(T.gameplay.pitchTypes || {}).filter((k) => !k.startsWith('_'));
     const pitchType = options.pitchType === 'random' ? list[nextSeed() % list.length] : options.pitchType;
+    const hs = sel.humanSide | 0;   // INTERNATIONAL CUP: the user's team may play away (P1 controls team 1)
     return {
       mode: sel.mode, home: sel.home, away: sel.away, kits: sel.kits,
-      humans: sel.mode === 'local2' ? [{ team: 0 }, { team: 1 }] : [{ team: 0 }, null],
+      humans: sel.mode === 'local2' ? [{ team: 0 }, { team: 1 }] : [{ team: hs }, null],
+      knockout: !!sel.knockout,                      // cup knockouts: extra time + shoot-out (rules.js)
+      ...(sel.cup ? { cup: { ...sel.cup } } : {}),
       halfLength_s: options.halfLength, seed: nextSeed(), pitchType,
       pitchScale: pitchPreset(options.pitchSize).pitchScale,   // U2
       // U5: SQUAD / TACTIC picks (menus) and the offside option; CPU sides adjust by the score
@@ -255,7 +260,7 @@ export async function create(ctx) {
       ...(sel.formations ? { formations: sel.formations } : {}),
       offside: sel.offside ?? !!options.offside,
       difficulty: options.difficulty,
-      auto: sel.auto ?? (sel.mode === 'local2' ? [false, false] : [false, true]),   // QA may override
+      auto: sel.auto ?? (sel.mode === 'local2' ? [false, false] : hs ? [true, false] : [false, true]),   // QA may override
     };
   }
   async function startMatch(cfg, session = null) {
@@ -272,6 +277,7 @@ export async function create(ctx) {
     squadQ.length = 0; squadSentT = -1e9;   // U6-fix: no queued sub carries into a new match
     match = await createPlay({ T, teams, renderer: matchR, input, lib, cfg, session, audio, layout });
     flow = 'match'; overlay = null; halfShown = 0; overlayT = 0;
+    cupGoals.length = 0; cupDone = false;
     input.setMode('play');
     menus.prev.length = 0;
     if (window.__SU) window.__SU.match = { state: match.state, prev: match.prev, setup: match.setup, cam: match.cam, view: match.mv, hud: match.hud, T };
@@ -290,6 +296,29 @@ export async function create(ctx) {
     if (!demo) await startDemo();
   }
   function closeRoom() { try { room?.close(); } catch { /* closed */ } room = null; }
+
+  // ---- INTERNATIONAL CUP: goals of the cup match in play (scene side), result at full time ----
+  const cupGoals = [];
+  let cupDone = false;
+  const isCupMatch = () => !!(lastCfg?.cup && match && !match.online);
+  function cupCollect(ev, st) {
+    for (let i = 0; i < ev.length; i++) {
+      const e = ev[i];
+      if (e.kind !== 'goal') continue;
+      const p = st.players[e.scorer];
+      const src = p ? (match.setup?.teams?.[p.team]?.players || []).find((q) => q.num === p.num) : null;
+      cupGoals.push({ team: e.team, num: p?.num ?? 0, name: src?.shortAscii || src?.short || src?.name || '',
+        minute: match.hud?.minuteOf ? match.hud.minuteOf(st) : 1, ...(e.own ? { own: true } : {}) });
+    }
+  }
+  function cupFinish(st) {
+    if (cupDone) return;
+    cupDone = true;
+    const r = typeof RULES.matchResult === 'function' ? RULES.matchResult(st) : { score: st.score.slice(), pens: null, extraTime: false };
+    try {
+      menus.cup.record({ score: r.score.slice(), pens: r.pens ? r.pens.slice() : null, extraTime: !!r.extraTime, scorers: cupGoals.slice() }, lastCfg.cup.id);
+    } catch (e) { console.warn('cup result', e); }
+  }
 
   // ---- menus ----
   const env = {
@@ -344,7 +373,12 @@ export async function create(ctx) {
             a.bpSpeed = data.speed; a.bpGrav = data.gravity; a.bpDrag = data.drag; a.bpRoll = data.friction; a.bpBounce = data.bounce; a.bpCurl = data.curl;
           }
           break;
-        case 'quit': closeRoom(); toMenus('title'); break;
+        case 'quit':
+          closeRoom();
+          // a cup match quit from the pause records nothing (the user can replay it): back to the hub
+          if (isCupMatch() && !cupDone) { toMenus('title').then(() => menus.cup.hub()); break; }
+          toMenus('title'); break;
+        case 'cupContinue': toMenus('title').then(() => menus.cup.continueAfterMatch()); break;
         case 'rematch': if (lastCfg && !lastCfg.online) startMatch({ ...lastCfg, seed: nextSeed() }); else { closeRoom(); toMenus('play'); } break;
         case 'newTeams': {
           const mode = lastCfg?.mode || 'cpu';
@@ -363,7 +397,7 @@ export async function create(ctx) {
     roomOpts: () => ({ T, teams: shipped, name: 'PLAYER', ...(q.broker ? { brokers: [q.broker] } : {}) }),
     copy: (text) => copyText(text),
     hud: () => match?.hud || null,
-    ui: () => (flow === 'match' ? matchR : menus.screen === 'teams' && teamR ? teamR : demoR)?.uiIdx || null,
+    ui: () => (flow === 'match' ? matchR : menus.figScreen && teamR ? teamR : demoR)?.uiIdx || null,
     lastDevice: () => input.lastDevice(),
     soundHint: () => audio.state === 'locked' && input.pads.lastUse > 0 && !input.keyboard.lastUse && !input.touch.lastUse,
     state: () => match?.state || null,
@@ -400,6 +434,9 @@ export async function create(ctx) {
     /** U2: online, the match's (the host's) pitch preset id. */
     matchPitch: () => (match?.online ? pitchPreset(match.state?.aux?.pitch ?? PITCH_SCALE).id : null),
     pausedBy: () => null,
+    // INTERNATIONAL CUP
+    cupMatch: () => isCupMatch(),
+    cupSeed: () => (Date.now() ^ nextSeed()) >>> 0,
     // U5: SQUAD / TACTIC
     tactics: () => tacApi,
     T: () => T,
@@ -421,7 +458,7 @@ export async function create(ctx) {
      * green) in the renderer drawing the menus now; nearest existing colour when it is full.
      */
     ink: (rgb) => {
-      const r = (flow === 'match' ? matchR : menus.screen === 'teams' && teamR ? teamR : demoR);
+      const r = (flow === 'match' ? matchR : menus.figScreen && teamR ? teamR : demoR);
       if (!r) return -1;
       const pal = r.palette, k = rgb.join(',');
       let i = pal.indexOf(rgb);
@@ -559,6 +596,7 @@ export async function create(ctx) {
         emit(ev, match.state, 'match');
         haptics(ev, match.state);
         const st = match.state;
+        if (isCupMatch()) { cupCollect(ev, st); if (st.phase === 'end') cupFinish(st); }
         if (st.phase === 'halftime' && halfShown < 1 && !overlay) {
           halfShown = 1; overlay = 'half'; overlayT = 0; menus.go('half', { replace: true }); input.setMode('menu');
         }
@@ -584,7 +622,7 @@ export async function create(ctx) {
   const menuExtra = (L) => menuDraw(L);
 
   function render(alpha) {
-    if (syncFrame() && figReq && menus.screen === 'teams') buildFigures(figReq);   // figures follow the menu origin
+    if (syncFrame() && figReq && menus.figScreen) buildFigures(figReq);   // figures follow the menu origin
     layer.clear();
     if (flow === 'match' && match) {
       const frozen = overlay !== null;
@@ -598,7 +636,7 @@ export async function create(ctx) {
       match.render(frozen ? 1 : alpha, layer, overlay === 'half' || overlay === 'full' || overlay === 'left' ? null : hudOpts, matchExtra);
       return;
     }
-    if (menus.screen === 'teams' && teamR) {
+    if (menus.figScreen && teamR) {
       menuDraw(layer);
       teamR.frame(teamView);
       return;
@@ -609,7 +647,7 @@ export async function create(ctx) {
   }
 
   const scene = {
-    get renderer() { return flow === 'match' ? matchR : menus.screen === 'teams' ? teamR : demoR; },
+    get renderer() { return flow === 'match' ? matchR : menus.figScreen ? teamR : demoR; },
     get view() { return flow === 'match' ? match?.view : null; },
     step,
     render,

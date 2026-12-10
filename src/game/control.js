@@ -169,7 +169,8 @@ export function controlHumans(ctx, state, inputs) {
     ctx.ivx[i] = sx * top; ctx.ivy[i] = sy * top;
 
     const ph = state.phase;
-    if (ph === 'goal' || ph === 'halftime' || ph === 'end') { ctx.ivx[i] = 0; ctx.ivy[i] = 0; c.fireT = -1; c.nbT = -1; continue; }
+    if (ph === 'goal' || ph === 'halftime' || ph === 'end' || ph === 'shootout') { ctx.ivx[i] = 0; ctx.ivy[i] = 0; c.fireT = -1; c.nbT = -1; continue; }
+    if (state.half >= 5 && ph === 'play') { ctx.ivx[i] = 0; ctx.ivy[i] = 0; c.fireT = -1; c.nbT = -1; continue; }   // shootout kick in flight (aftertouch still applies)
     // U4 (D-U4-game-1): staged foul — the human's player stands / walks back with everybody (ai/foulseq.js)
     if (ph === 'foul' || ph === 'sendoff' || ph === 'reset') { ctx.ivx[i] = 0; ctx.ivy[i] = 0; c.fireT = -1; c.nbT = -1; continue; }
 
@@ -387,6 +388,7 @@ function switchNearest(ctx, state, s, manual) {
  * restores the U1 follow (autoSwitchLegacy).
  */
 function autoSwitch(ctx, state, s) {
+  if (state.half >= 5) return;          // knockout shootout: rules.js gives the taker / the keeper
   if (ctx.AI.switching.auto) { autoSwitchLegacy(ctx, state, s); return; }
   const b = state.ball, cur = state.ctrlOf[s], p = state.players[cur], team = p.team;
   if (state.phase !== 'play') {
@@ -450,6 +452,7 @@ function autoSwitchLegacy(ctx, state, s) {
 
 /** Manual switch: the quickest-to-ball team-mate other than the current player. */
 function manualSwitch(ctx, state, s) {
+  if (state.half >= 5) return;          // knockout shootout: no switching
   const cur = state.ctrlOf[s], team = state.players[cur].team;
   let best = -1, bt = 1e9;
   for (let j = team * 11 + 1; j < team * 11 + 11; j++) {
