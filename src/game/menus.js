@@ -405,8 +405,11 @@ export function createMenus({ teams, options, env }) {
         hum.forEach((h) => out.push({ label: hum.length > 1 ? `TACTICS ${h.label}` : 'TACTICS', x: 104, fire: () => openPauseTactics(h) }));
         out.push({ label: 'OPTIONS', x: 104, fire: () => go('options') });
         if (env.debugTune) out.push({ label: 'DEBUG', x: 104, fire: () => go('debug') });   // ?debug: live tuning
+        if (env.capturePoses) out.push({ label: 'CAPTURE POSES', x: 104, fire: () => { env.capturePoses(); } });   // ?debug: POSE INSPECTOR
         out.push({ label: 'QUIT MATCH', x: 104, fire: () => { confirmQuit = true; } });
-        out.forEach((it, i) => { it.y = 112 + 12 * i; });
+        // > 5 rows (local 2P / ?debug extras): a 10-px step keeps the last row above the TACTICAL VIEW hint (VIEW_Y)
+        const dy = out.length > 5 ? 10 : 12;
+        out.forEach((it, i) => { it.y = 112 + dy * i; });
         return out;
       }
       case 'left':

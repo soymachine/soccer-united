@@ -81,6 +81,10 @@ online multiplayer by room code on a free backend.
 - All presets 30–70 % pts vs BALANCED on seeds 1–80 (LOW BLOCK 26 % on seeds 1001+). 7/9 presets still fail ≥1 fine identity check (MID BLOCK compactness, POSSESSION share, DIRECT pass length, PA/ASF PPDA).
 - node --test 430: 427 pass / 0 fail / 3 todo. Ref scene byte-identical. Report docs/tracking/rounds/U5/U5.md.
 
+## POSES result (pose inspector) — 2026-12-10
+- `?scene=poses` / DEBUG → POSES: clip sheet (8 facings × keys) through the real pixel pipeline, detail view with 3D reference, REPORT DEFECT (note + joints + PNG) stored locally, EXPORT/IMPORT JSON, `?report=<id>`; in-match CAPTURE POSES under `?debug=true`. Code in src/scenes/{poses,pose-inspector,poses-ref3d,pose-capture}.js.
+- Defects found, not fixed yet: fall keys 2/5 facing S and slide keys 3–7 facing N hide the legs/boots behind torso and head.
+
 ## CUP-2 result (co-op cup, debug tuning, 3D prototype) — 2026-12-10
 - International Cup in local co-op (P1+P2 on the user's nation) and online co-op (host-owned cup synced to the guest; knockout snapshots now carry the full half + shootout fields, 231 B only when aux.ko).
 - `?debug=true`: DEBUG settings menu (7 pages of tuning sliders, live offline, off online), EXPORT JSON → `tools/data/apply-tune.mjs`.

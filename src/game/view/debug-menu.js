@@ -17,6 +17,8 @@
 //   const dbg = createDebugMenu({ T, env });     // env: the scene's menu env (copy, download, ui, lastDevice, actions)
 //   dbg.open({ back, go, menus });  dbg.handle(ev);  dbg.draw(L);  dbg.tick(match, demo, online)
 //   dbg.tune → the model (debug-tune.js);  dbg.exportText() → the JSON text EXPORT produces
+// POSES (button) opens the POSE INSPECTOR (?scene=poses, scenes/poses.js) in a new tab; the pause
+// menu's CAPTURE POSES (scenes/pose-capture.js) sends the paused frame's figures to it.
 
 import { drawText, drawTextC, drawTextR, textWidth, fillRect, strokeRect, panel } from '../../engine/render/font.js';
 import { drawSmall, smallWidth } from '../../engine/render/font3x5.js';
@@ -28,13 +30,14 @@ const W = 4, G = 8, R = 9, BLACK = 3;
 const ROW0 = 40, ROWH = 11, LAB = 16, BAR0 = 132, BAR1 = 198, VAL = 266, RST = 274;
 const HELP_Y = 192, BTN_Y = 228, TAB_Y = 29, HINT_Y = 241;
 const BUTTONS = [
+  { id: 'poses', label: 'POSES' },   // the POSE INSPECTOR (?scene=poses) in a new tab
   { id: 'resetPage', label: 'RESET PAGE' }, { id: 'resetAll', label: 'RESET ALL' },
   { id: 'export', label: 'EXPORT' }, { id: 'import', label: 'IMPORT' }, { id: 'back', label: 'BACK' },
 ];
 const TAB_NAMES = { players: 'PLAYERS', shoot: 'SHOOT/PASS', tackles: 'TACKLES', keepers: 'KEEPERS', cpu: 'CPU', ball: 'BALL', match: 'MATCH' };
 // buttons laid out once: x positions with 14 px gaps, centred
 (() => {
-  const gap = 14, w = BUTTONS.reduce((s, b) => s + textWidth(b.label), 0) + gap * (BUTTONS.length - 1);
+  const gap = 10, w = BUTTONS.reduce((s, b) => s + textWidth(b.label), 0) + gap * (BUTTONS.length - 1);
   let x = 160 - Math.floor(w / 2);
   for (const b of BUTTONS) { b.x = x; b.w = textWidth(b.label); x += b.w + gap; }
 })();
@@ -82,8 +85,20 @@ export function createDebugMenu({ T, env = {}, storage = globalThis.localStorage
       case 'export': doExport(); break;
       case 'import': showOverlay('import'); break;
       case 'back': back(); break;
+      case 'poses': openPoses(); break;
       default: break;
     }
+  }
+
+  /** POSE INSPECTOR: a new tab (or this tab if pop-ups are blocked). */
+  function openPoses() {
+    const q = new URLSearchParams(globalThis.location?.search || '');
+    const url = `${globalThis.location?.pathname || 'index.html'}?scene=poses${q.get('profile') ? `&profile=${q.get('profile')}` : ''}`;
+    dm.lastPosesUrl = url;
+    let w = null;
+    try { w = globalThis.open?.(url, '_blank'); } catch { w = null; }
+    if (w) note('POSE INSPECTOR OPENED IN A NEW TAB');
+    else if (env.openSameTab !== false && globalThis.location) globalThis.location.assign(url);
   }
 
   // ---- export / import ----
@@ -299,7 +314,7 @@ export function createDebugMenu({ T, env = {}, storage = globalThis.localStorage
       drawText(L, `${tune.count} VALUE${tune.count === 1 ? '' : 'S'} CHANGED IN TOTAL`, 12, HELP_Y + 9, G);
     } else if (r?.kind === 'button') {
       const h = { resetPage: 'EVERY ROW OF THIS PAGE BACK TO DEFAULT', resetAll: 'EVERY DEBUG VALUE BACK TO DEFAULT',
-        export: 'JSON OF THE CHANGES: CLIPBOARD, FILE, TEXT BOX', import: 'PASTE AN EXPORTED JSON (OR CTRL+V HERE)', back: '' }[r.b.id];
+        export: 'JSON OF THE CHANGES: CLIPBOARD, FILE, TEXT BOX', poses: 'POSE INSPECTOR: CLIP X FACING SHEET, DEFECT REPORTS', import: 'PASTE AN EXPORTED JSON (OR CTRL+V HERE)', back: '' }[r.b.id];
       drawText(L, h, 12, HELP_Y, W);
       drawText(L, `${tune.count} VALUE${tune.count === 1 ? '' : 'S'} CHANGED IN TOTAL`, 12, HELP_Y + 9, G);
     }

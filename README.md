@@ -315,6 +315,16 @@ EXPORT copies or downloads a JSON patch of the changed values; apply it to the
 shipped game with `node tools/data/apply-tune.mjs patch.json` (`--dry` to preview).
 Without `?debug` nothing changes.
 
+### Pose inspector (`?scene=poses`)
+`?scene=poses` (or DEBUG → POSES with `?debug=true`) shows every animation clip
+as a sheet of 8 facings × key frames, drawn by the real pixel pipeline. Tap a
+cell for a large pixel view next to a smooth 3D reference of the same joints;
+step frames, facings, angle (with the game's hysteresis), speed, kit and look.
+REPORT DEFECT saves the case (note, joint positions, PNG crops) in the browser;
+REPORTS → EXPORT JSON gives a file to send to the developers, IMPORT reopens one.
+In a `?debug=true` match, pause → CAPTURE POSES saves every visible figure and
+opens the inspector on them.
+
 ### 3D view prototype (`?view=3d`)
 `?view=3d` draws matches with a smooth 3D renderer (own WebGL2 code,
 procedural bodies driven by the same skeleton; `src/engine/render3d/`) instead

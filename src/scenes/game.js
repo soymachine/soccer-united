@@ -536,6 +536,8 @@ export async function create(ctx) {
   }
   // ?debug=true: DEBUG SETTINGS (view/debug-menu.js; live tuning overrides, export / import)
   if (params.debug) env.debugTune = (await import('../game/view/debug-menu.js')).createDebugMenu({ T, env });
+  // ?debug=true: pause → CAPTURE POSES (every visible figure → the POSE INSPECTOR, scenes/pose-capture.js)
+  if (params.debug) env.capturePoses = async () => (match && matchR ? (await import('./pose-capture.js')).capturePoses({ match, renderer: matchR, download: env.download }) : null);
   const menus = createMenus({ teams, options, env });
 
   // ---- clipboard (COPY LINK): async clipboard, textarea fallback ----

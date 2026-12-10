@@ -1171,3 +1171,7 @@ FRONT codes against this; GAME owns every file named here. Everything is pure an
 ### D-CUP2-3: the 3D view is an opt-in, view-only prototype
 - `?view=3d` swaps only the final drawing (src/scenes/play.js hook → src/engine/render3d/); sim, input, HUD and menus are shared, so determinism and online play are unaffected. Procedural capsule bodies around the existing skeleton keep the "rendered, not stamped" rule; no libraries.
 - Not the default: headless software-GL fps is 6–14 vs 46 for the pixel view; real GPU numbers are needed before deciding on a direction (owner).
+
+### D-POSES-1: pose inspector lives in src/scenes/ and only reads the renderer
+- The inspector model (`src/scenes/pose-inspector.js`) is presentation-only and uses trig and Date, so it sits outside src/game (determinism lint) and never feeds the sim. It poses figures with the same clip sampling, facing quantization and hysteresis as the match renderer (checked by tests), so a reported case reproduces what players see.
+- Reports are JSON (case parameters + joint positions + PNG crops) so the owner can send them and an agent can reopen each case exactly; a pose hash flags reports whose pose changed since.

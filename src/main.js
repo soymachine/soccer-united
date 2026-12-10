@@ -56,6 +56,7 @@ export const SCENES = {
   chars: () => import('./scenes/chars.js'),      // S2: character turntable + kit gallery
   anim: () => import('./scenes/anim.js'),        // S4b: animation clip viewer (clip, speed, facing, ×1/×4, pause/step)
   match: () => import('./scenes/match.js'),      // S6: playable match (sim + camera; debug markers until B3 characters)
+  poses: () => import('./scenes/poses.js'),      // POSE INSPECTOR: clip × facing sheet, detail + 3D ref, defect reports
 };
 
 // ---------------------------------------------------------------------------

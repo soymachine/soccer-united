@@ -3416,3 +3416,12 @@
   - 3D: fps 6–14 in headless software GL; real GPU and phone numbers needed; foot slide from 8-direction clips; no tests for the 3D path.
   - Co-op: no match epoch in snapshots; guest drop between matches not special-cased; full-time pens caption is crowded.
   - Debug: the DEBUG pause item overlaps the local-2P hint by 2 px; HALF LENGTH does not change the options default.
+
+## POSES/orchestrator — pose inspector and defect reports (2026-12-10)
+- **What changed**:
+  - New `src/scenes/{poses.js,pose-inspector.js,poses-ref3d.js,pose-capture.js}`: `?scene=poses` sheet + detail + 3D reference, REPORT DEFECT, REPORTS list, EXPORT/IMPORT JSON, contact-sheet PNG, `?report=<id>`, in-match CAPTURE POSES.
+  - Hooks: `src/main.js` (scene), `src/scenes/game.js` (`env.capturePoses` only with `?debug=true`), `src/game/menus.js` (pause item; pause lists > 5 rows use a 10 px step), `src/game/view/debug-menu.js` (POSES button).
+  - Tests: `tests/pose-inspector.test.mjs`, `tests/browser-poses.test.mjs`. README, STATUS, DECISIONS D-POSES-1.
+- **Why**: owner wants to show which player orientations render badly.
+- **How verified**: new tests pass; lint, critic-b2-net, debug-tune, browser-debug, anim/characters suites pass (37 tests, 1 existing todo). Desktop and 390×844 phone screenshots reviewed.
+- **Open issues**: defects found and not fixed — fall keys 2/5 facing S and slide keys 3–7 facing N hide legs/boots behind torso/head. Sheet cells don't draw the ball; stills skip foot-plant IK.
