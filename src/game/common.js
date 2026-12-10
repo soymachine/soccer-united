@@ -81,11 +81,41 @@ export function clampToPitch(out, o, margin) {
 export function setControl(state, s, idx) {
   const old = state.ctrlOf[s];
   if (old === idx) return;
+  const o = idx >= 0 ? state.players[idx].ctrl : -1;
   if (old >= 0 && state.players[old].ctrl === s) state.players[old].ctrl = -1;
   state.ctrlOf[s] = idx;
   if (idx >= 0) state.players[idx].ctrl = s;
   const c = state.ctl?.[s];
   if (c) { c.switchT = 0; c.fireT = -1; }
+  // U8 co-op (both slots on one team): idx was the other slot's player → that slot takes ours
+  // (a swap; never two slots on one player). Two slots on different teams never meet here.
+  if (o >= 0 && o !== s && state.ctrlOf[o] === idx) {
+    state.ctrlOf[o] = old;
+    if (old >= 0) state.players[old].ctrl = o;
+    const co = state.ctl?.[o];
+    if (co) { co.switchT = 0; co.fireT = -1; }
+  }
+}
+
+/** U8 co-op: true if player j is controlled by a human slot other than s. */
+export const otherSlot = (state, s, j) => { const c = state.players[j].ctrl; return c >= 0 && c !== s; };
+
+/**
+ * The one human slot of `team` that should take control of player idx (restart taker, keeper
+ * catch): the slot already on him, else the one whose player is nearest him; −1 none. With
+ * one slot per team this is that slot (U8 co-op: never both slots).
+ */
+export function slotFor(state, team, idx) {
+  let best = -1, bd = 1e18;
+  const q = state.players[idx];
+  for (let s = 0; s < 2; s++) {
+    const c = state.ctrlOf[s];
+    if (c < 0 || state.players[c].team !== team) continue;
+    if (c === idx) return s;
+    const p = state.players[c], dx = p.x - q.x, dy = p.y - q.y, d2 = dx * dx + dy * dy;
+    if (d2 < bd) { bd = d2; best = s; }
+  }
+  return best;
 }
 
 /** Human slot (0/1) controlling a team, or −1. */

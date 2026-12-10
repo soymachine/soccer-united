@@ -226,7 +226,8 @@ export function buildMatch(opts, config) {   // exported for tests (U6)
   const setup = matchSetup(teams, {
     home: config.home, away: config.away, seed: config.seed >>> 0,
     halfLength_s: config.halfLength_s, formations: config.formations,
-    humans: [{ team: 0 }, { team: 1 }],
+    // U8 (D-U8-4): co-op = host and guest both on team 0 against the CPU (team 1)
+    humans: config.coop ? [{ team: 0 }, { team: 0 }] : [{ team: 0 }, { team: 1 }],
     pitchScale: config.pitchScale,     // U2: the host's pitch (both sides; absent in old configs → active pitch)
     // U5 (D-U5-game-contract): each human's tactic (number[24] TAC_KEYS), duties, lineup; offside on by default
     T, tactics: config.tactics ? config.tactics.map((a) => (a ? decodeTac(a) : null)) : null,
@@ -370,7 +371,8 @@ function makeGuestSession(core, config, setup, state) {
   const scratch = clone(state);
   const keyHash = new Map();
   const sess = {
-    role: 'guest', slot: 1, team: 1, config, setup, state: null, view: null, host: null, guest: null,
+    role: 'guest', slot: 1, team: config?.coop ? 0 : 1, config,   // U8 co-op: the guest plays for team 0
+    setup, state: null, view: null, host: null, guest: null,
     countdown: 0, held: false, hashes: { checks: 0, mismatches: 0 },
     get link() { return core.now() - core.lastRecv > 2000 ? 'paused' : core.now() - core.lastRecv > 500 ? 'warn' : 'ok'; },
     get paused() { return sess.held || sess.link === 'paused'; },
@@ -410,6 +412,8 @@ export async function createRoom(opts = {}) {
   const core = createCore('host', opts);
   const { room, timing } = core;
   const name = String(opts.name ?? 'Host').slice(0, 16);
+  const coop = !!opts.coop;           // U8: co-op room (both players on team 0 vs the CPU)
+  room.coop = coop;
   const token = rand36(12);           // broker reconnect secret
   const sessionToken = rand36(16);    // rejoin secret given to the guest in setup
   for (let attempt = 0; attempt < 5 && !core.broker; attempt++) {
@@ -516,7 +520,7 @@ export async function createRoom(opts = {}) {
     if (rejoin && msg.rejoin !== sessionToken) { core.sendJson({ t: 'reject', reason: 'room-full' }); return; }
     guestOk = true;
     room.peer = { name: String(msg.name ?? 'Guest').slice(0, 16), rtt: room.rtt };
-    core.sendJson({ t: 'welcome', proto: PROTO, build: BUILD, name, rejoin });
+    core.sendJson({ t: 'welcome', proto: PROTO, build: BUILD, name, rejoin, coop });
     if (lostTimer) { core.clear(lostTimer); lostTimer = null; }
     if (!rejoin) {
       core.setStatus('lobby');
@@ -541,6 +545,7 @@ export async function createRoom(opts = {}) {
   }
   function onTac(msg) {
     if (!session || !session.state) return;
+    if (coop) { core.sendJson({ t: 'tacNo', reason: 'coop' }); return; }   // U8: the CPU side is not the guest's
     const t = core.now();
     if (t - lastTac[1] < timing.tacEvery) { core.sendJson({ t: 'tacNo', reason: 'rate' }); return; }
     const p = checkPick(opts.T, msg, session.state.form[1]);
@@ -553,6 +558,7 @@ export async function createRoom(opts = {}) {
   // U6: guest swap / substitution (≤ 1 per squadEvery ms; validated against the live state)
   function onSquad(msg) {
     if (!session || !session.state) return;
+    if (coop) { core.sendJson({ t: 'squadNo', reason: 'coop' }); return; }
     const c = checkSquadMsg(msg);
     if (!c) { core.sendJson({ t: 'squadNo', reason: 'invalid' }); return; }
     // U6-fix: queued on the host (rate / live ball no longer lose the change); only final refusals answer squadNo
@@ -651,18 +657,21 @@ export async function createRoom(opts = {}) {
       const config = { home: cfg.home, away: cfg.away, seed: (cfg.seed ?? randU32()) >>> 0,
         halfLength_s: cfg.halfLength_s, formations: cfg.formations, difficulty: cfg.difficulty,
         pitchScale: clampPitchScale(cfg.pitchScale ?? PITCH_SCALE) };   // U2 (D-U2-game-3): the host decides the pitch
+      // U8 co-op: team 1 is the CPU — the guest's pre-match tactic picks do not apply to it
+      const gp = coop ? null : guestPick;
+      if (coop) config.coop = true;
       // U5: tactics (number[24] per team, TAC_KEYS order), duties, lineups — host's from cfg, guest's from its 'pick'
-      const tac = [cfg.tactics?.[0] ?? null, cfg.tactics?.[1] ?? guestPick?.tac ?? null];
+      const tac = [cfg.tactics?.[0] ?? null, cfg.tactics?.[1] ?? gp?.tac ?? null];
       const toArr = (x) => (Array.isArray(x) ? x : x && typeof x === 'object' ? encodeTac(x) : null);
       if (tac[0] || tac[1]) config.tactics = tac.map(toArr);
-      const duties = [cfg.duties?.[0] ?? null, cfg.duties?.[1] ?? guestPick?.duty ?? null];
+      const duties = [cfg.duties?.[0] ?? null, cfg.duties?.[1] ?? gp?.duty ?? null];
       if (duties[0] || duties[1]) config.duties = duties;
-      const lineups = [cfg.lineups?.[0] ?? null, cfg.lineups?.[1] ?? guestPick?.lineup ?? null];
+      const lineups = [cfg.lineups?.[0] ?? null, cfg.lineups?.[1] ?? gp?.lineup ?? null];
       if (lineups[0] || lineups[1]) config.lineups = lineups;
-      if (guestPick?.form && !cfg.formations?.[1]) config.formations = [cfg.formations?.[0] ?? undefined, guestPick.form];
+      if (gp?.form && !cfg.formations?.[1]) config.formations = [cfg.formations?.[0] ?? undefined, gp.form];
       config.offside = cfg.offside ?? true;
       // U6: per-player instructions (host's + guest's pick), the host's ball physics, custom teams (packed)
-      const insts = [cfg.insts?.[0] ?? null, cfg.insts?.[1] ?? guestPick?.inst ?? null];
+      const insts = [cfg.insts?.[0] ?? null, cfg.insts?.[1] ?? gp?.inst ?? null];
       if (insts[0] || insts[1]) config.insts = insts;
       if (cfg.ball && !isDefaultBall(normalizeBallOpts(cfg.ball))) config.ball = normalizeBallOpts(cfg.ball);
       const selCustom = guestSel?.team && guestSel.code === cfg.away ? guestSel.team : null;   // U7: the guest's own (custom) team
@@ -818,6 +827,7 @@ export async function joinRoom(codeIn, opts = {}) {
           case 'welcome':
             welcomed = true;
             room.peer = { name: String(msg.name ?? 'Host').slice(0, 16), rtt: room.rtt };
+            room.coop = !!msg.coop;     // U8: co-op room (set by the host)
             if (!msg.rejoin) { core.setStatus('lobby'); }
             a.ok();
             if (!msg.rejoin) core.emit('ready', { peer: { name: room.peer.name }, rejoin: false });

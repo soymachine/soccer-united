@@ -24,7 +24,7 @@ import {
   mirrorX, mirrorY, rotCCW, trim, INK, SHADOW,
 } from '../engine/render/font.js';
 import { hexToRgb, deltaE } from '../engine/math/oklab.js';
-import { SX, SY, PX, WORLD_SCALE, LENGTH, WIDTH, defendedEnd } from './pitch.js';
+import { SX, SY, PX, WORLD_SCALE, PLAYER_SCALE, LENGTH, WIDTH, defendedEnd } from './pitch.js';
 import { gameMinute } from './rules.js';
 import { tapTarget } from './actions.js';
 
@@ -298,7 +298,7 @@ export function createHud({ T, setup, palette = null }) {
     return pos;
   }
 
-  const markerUp = Math.round(18 * WORLD_SCALE);
+  const markerUp = Math.round(18 * WORLD_SCALE * PLAYER_SCALE);   // U8: above the scaled figure's head
   // ---- frame size (U2): the layer being drawn (320×256, or the variable fill frame) ----
   let FW = 320, FH = 256;
   const AC = arrowClamp(320, 256);
@@ -315,7 +315,7 @@ export function createHud({ T, setup, palette = null }) {
     const ink = U[k] >= 0 ? U[k] : IDX.WHITE;
     const p = state.players[id];
     const sp = screenOf(state, prev, alpha, id, cam), x = sp[0], gy0 = sp[1];
-    const gy = gy0 - Math.round(((heights[id] ?? 1) - 1) * WORLD_SCALE);   // height-class offset (±1 row ×worldScale)
+    const gy = gy0 - Math.round(((heights[id] ?? 1) - 1) * WORLD_SCALE * PLAYER_SCALE);   // height-class offset (±1 row ×worldScale)
     // (x, gy0 are copied out of the shared pos scratch before any other call)
     if (x < 0 || x > FW - 1 || gy0 < 8 || gy0 > FH - 1) { drawArrow(L, x, gy0, k, ink, tick); return; }
     if (p.sentOff) return;

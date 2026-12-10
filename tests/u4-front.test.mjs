@@ -161,8 +161,9 @@ test('HUD: the card banner starts on the referee raise, also when the card event
 
 test('controls help text: tap = switch, hold = slide (owner item 3)', () => {
   const src = fs.readFileSync(`${ROOT}/src/game/menus.js`, 'utf8');
-  assert.ok(src.includes("'TAP FIRE: SWITCH TO MATE NEAREST BALL'"));
-  assert.ok(src.includes("'HOLD FIRE: SLIDE TACKLE ALONG STICK'"));
+  // U8 (D-U8-1): the help moved to HOW TO PLAY; the tap switch now follows the stick / time to the ball
+  assert.ok(src.includes("'TAP FIRE: SWITCH, THE STICK PICKS WHO'"));
+  assert.ok(src.includes("'HOLD FIRE OR SHOOT: SLIDE TACKLE'"));
   const lines = [...src.matchAll(/\['(?:[A-Z ]*)', '([^']+)'\]/g)].map((m) => m[1]);
   for (const l of lines) assert.ok(l.length <= 39, `help line fits 320 px: ${l}`);
 });

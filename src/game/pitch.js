@@ -31,7 +31,7 @@
 // ---------------------------------------------------------------------------
 export const PROFILES = Object.freeze({
   legacy: Object.freeze({ name: 'legacy', worldScale: 1, pitchScale: 1 }),
-  default: Object.freeze({ name: 'default', worldScale: 1.5, pitchScale: 4 / 3 }),
+  default: Object.freeze({ name: 'default', worldScale: 1.5, pitchScale: 4 / 3, playerScale: 1.3 }),
 });
 const BASE_SX = 481 / 68, BASE_SY = 554 / 105, BASE_SZ = 7.2;
 
@@ -46,7 +46,12 @@ export const RIG_PX_M = 0.14;  // 1 rig px = 0.14 m (§2.2, §4.6); drawn at WOR
 export let WORLD_SCALE = 1;
 /** Pitch scale of the active profile (metres per legacy metre, pitch only): 1 legacy, 4/3 default. */
 export let PITCH_SCALE = 1;
-/** Active profile { name, worldScale, pitchScale }. */
+/**
+ * U8 (owner: "players 30 % bigger"): figure scale on top of WORLD_SCALE (characters, their
+ * shadows and the control marker only; ball, goals, pitch and the sim are unchanged). 1 legacy.
+ */
+export let PLAYER_SCALE = 1;
+/** Active profile { name, worldScale, pitchScale, playerScale }. */
 export let PROFILE = PROFILES.legacy;
 
 /** World metres → world px. Writes [px, py] into out. */
@@ -161,8 +166,9 @@ export function setProfile(p = 'default') {
   if (!src) throw new Error(`pitch: unknown profile ${p}`);
   const ws = +src.worldScale || 1, ps = +src.pitchScale || 1;
   const legacy = ws === 1 && ps === 1;
-  PROFILE = Object.freeze({ name: src.name || (legacy ? 'legacy' : 'custom'), worldScale: ws, pitchScale: ps });
-  WORLD_SCALE = ws; PITCH_SCALE = ps;
+  const pl = legacy ? 1 : (+src.playerScale || 1);
+  PROFILE = Object.freeze({ name: src.name || (legacy ? 'legacy' : 'custom'), worldScale: ws, pitchScale: ps, playerScale: pl });
+  WORLD_SCALE = ws; PITCH_SCALE = ps; PLAYER_SCALE = pl;
   SX = BASE_SX * ws; SY = BASE_SY * ws; SZ = BASE_SZ * ws;
   WIDTH = 68 * ps; LENGTH = 110 * ps;
   CX = WIDTH / 2; CY = LENGTH / 2;
@@ -216,8 +222,8 @@ export function setPitchScale(ps) {
   const v = clampPitchScale(ps);
   if (v === PITCH_SCALE) return PROFILE;
   const ws = WORLD_SCALE;
-  const named = ws === PROFILES.default.worldScale && v === PROFILES.default.pitchScale ? PROFILES.default
-    : ws === 1 && v === 1 ? PROFILES.legacy : { name: 'custom', worldScale: ws, pitchScale: v };
+  const named = ws === PROFILES.default.worldScale && v === PROFILES.default.pitchScale && PLAYER_SCALE === PROFILES.default.playerScale ? PROFILES.default
+    : ws === 1 && v === 1 ? PROFILES.legacy : { name: 'custom', worldScale: ws, pitchScale: v, playerScale: PLAYER_SCALE };
   return setProfile(named);
 }
 /** Call fn(PROFILE) now and after every setProfile (derived caches, e.g. projection KEY range). */
@@ -230,8 +236,9 @@ export function profileFromTuning(T, legacy = false) {
   if (legacy) return PROFILES.legacy;
   const ws = T?.render?.worldScale ?? PROFILES.default.worldScale;
   const ps = T?.gameplay?.pitchScale ?? PROFILES.default.pitchScale;
-  const isDef = ws === PROFILES.default.worldScale && ps === PROFILES.default.pitchScale;
-  return isDef ? PROFILES.default : { name: 'custom', worldScale: ws, pitchScale: ps };
+  const pl = T?.render?.playerScale ?? PROFILES.default.playerScale;
+  const isDef = ws === PROFILES.default.worldScale && ps === PROFILES.default.pitchScale && pl === PROFILES.default.playerScale;
+  return isDef ? PROFILES.default : { name: 'custom', worldScale: ws, pitchScale: ps, playerScale: pl };
 }
 
 /** y of the goal line for an end (0 = top, 1 = bottom). */

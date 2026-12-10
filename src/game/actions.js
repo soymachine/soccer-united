@@ -20,7 +20,7 @@ import { emit } from './events.js';
 import { levelOf } from './ai/util.js';
 import {
   REQ, cos, sin, atan2, wrapAngle, DEG, sqrt, abs, clamp, lerp, lerp2, dist, distToSeg, isScripted, isBusy, isFloored,
-  attackGoalY, attackAngle, isGK, setControl, planSpeed, sincosAt,
+  attackGoalY, attackAngle, isGK, setControl, slotFor, planSpeed, sincosAt,
 } from './common.js';
 
 const HELD = BALL_FLAGS.HELD;
@@ -937,10 +937,9 @@ export function catchBall(ctx, state, i) {
   b.lastTouch = i; b.lastTeam = p.team;
   p.act = 'catch'; p.actT = 0; p.vx = 0; p.vy = 0;
   aux.holdT = 0; aux.shot = 0; aux.passTo = -1; aux.noDirect = 0;
-  for (let s = 0; s < 2; s++) {
-    const c = state.ctrlOf[s];
-    if (c >= 0 && state.players[c].team === p.team) setControl(state, s, i);
-  }
+  // U8 co-op: one slot takes the keeper (the nearest), not both
+  const ks = slotFor(state, p.team, i);
+  if (ks >= 0) setControl(state, ks, i);
 }
 
 // ---------------------------------------------------------------------------

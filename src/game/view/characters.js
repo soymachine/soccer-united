@@ -34,7 +34,7 @@
 
 import { createRig, createPose, fk, toWorld, yawStepOf, yawOfStep, NP } from '../../engine/anim/skeleton.js';
 import { hexToRgb, deltaE, isQ12, q12rgb } from '../../engine/math/oklab.js';
-import { SX, SY, SZ } from '../pitch.js';
+import { SX, SY, SZ, PLAYER_SCALE } from '../pitch.js';
 
 /** Hair colour → palette ramp (lit → dark) per docs/design/character.md §5. */
 export const HAIR_RAMPS = {
@@ -222,6 +222,8 @@ export function createCharacterView({ T, palette, rigOverride = null }) {
       fk(rig, s.rot || null, s.root || null, pose, s.heightClass ?? d.look.height ?? 1);
       toWorld(rig, pose, face, d.joints, d.axes);
     }
+    // U8 (D-U8-2): figures drawn x PLAYER_SCALE (root-relative joints; shape px scale in the passes)
+    if (PLAYER_SCALE !== 1) { const J = d.joints; for (let k = 0; k < J.length; k++) J[k] *= PLAYER_SCALE; }
     d.face = face;
     if (s.rootPx) { d.rootPx[0] = s.rootPx[0]; d.rootPx[1] = s.rootPx[1]; }
     else { d.rootPx[0] = Math.round(SX * s.x); d.rootPx[1] = Math.round(SY * s.y); }

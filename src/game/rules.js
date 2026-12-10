@@ -26,7 +26,7 @@ import { refereeFoul, refereeRaise, refereePoint } from './ai/referee.js';
 import { resetTarget, foulSpotOf } from './ai/foulseq.js';
 import { emit } from './events.js';
 import { defaultAim } from './control.js';
-import { REQ, clamp, dist, setControl, isGK, isFloored, atan2, cos, sin, sqrt } from './common.js';
+import { REQ, clamp, dist, setControl, slotFor, isGK, isFloored, atan2, cos, sin, sqrt } from './common.js';
 import { gameStateBand, adjBand, adjMods } from './tactics.js';
 
 export const RESTART_PHASES = Object.freeze(['kickoff', 'throw', 'corner', 'goalkick', 'freekick', 'penalty']);
@@ -83,13 +83,12 @@ function resetActs(state) {
 /** Give the restart taker to a human slot on that team (and its default aim). */
 function humanTaker(state, team) {
   const r = state.restart;
-  for (let s = 0; s < 2; s++) {
-    const c = state.ctrlOf[s];
-    if (c < 0 || state.players[c].team !== team) continue;
-    setControl(state, s, r.takerId);
-    state.ctl[s].aim = defaultAim(state, team);
-    state.ctl[s].fireT = -1;
-  }
+  // U8 co-op: one slot takes it (the one on the taker, else the nearest); the other keeps his player
+  const s = slotFor(state, team, r.takerId);
+  if (s < 0) return;
+  setControl(state, s, r.takerId);
+  state.ctl[s].aim = defaultAim(state, team);
+  state.ctl[s].fireT = -1;
 }
 
 /**
@@ -703,7 +702,7 @@ function sendOff(ctx, state, i) {
     let best = -1, bd = 1e18;
     for (let j = p.team * TEAM_SIZE + 1; j < p.team * TEAM_SIZE + TEAM_SIZE; j++) {
       const q = state.players[j];
-      if (q.sentOff) continue;
+      if (q.sentOff || (q.ctrl >= 0 && q.ctrl !== s)) continue;   // U8 co-op: not the other slot's player
       const dx = q.x - b.x, dy = q.y - b.y, d2 = dx * dx + dy * dy;
       if (d2 < bd) { bd = d2; best = j; }
     }

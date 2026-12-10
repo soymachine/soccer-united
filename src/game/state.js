@@ -384,7 +384,8 @@ export function createMatch(setup = {}) {
   for (let s = 0; s < 2; s++) {
     const h = humans[s];
     if (!h) continue;
-    const idx = h.team * TEAM_SIZE + 9;
+    // U8 co-op: a second slot on the same team starts on the other forward (10)
+    const idx = h.team * TEAM_SIZE + (s === 1 && humans[0] && humans[0].team === h.team ? 10 : 9);
     state.ctrlOf[s] = idx;
     state.players[idx].ctrl = s;
   }

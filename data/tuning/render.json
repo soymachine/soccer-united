@@ -1,6 +1,8 @@
 {
   "_doc": "Render tuning from SYNTHESIS §2 / §4.4. Locked geometry (SX/SY/SZ, pitch pixel table, goal geometry) lives in src/game/pitch.js and is NOT duplicated here. Units in key suffixes: _px low-res pixels, _m metres, _ms milliseconds. [LOCK] values are mirrored here only where the renderer needs them as data; change them only through DECISIONS.",
   "worldScale": 1.5,
+  "playerScale": 1.3,
+  "_playerScale_doc": "U8 (D-U8-2, owner: players 30 % bigger): figures (joints, shape px, shadow capsules, control marker) x playerScale on top of worldScale; ball, goals, pitch and the sim unchanged. Legacy profile = 1.",
   "_worldScale_doc": "U1 (D-U1-1): render scale = px per metre on every axis (SX/SY/SZ) x worldScale relative to the locked legacy look: characters, ball (r 2 -> 3 px), goals, flags and shadows grow x1.5 (figures ~19-20 rows instead of 13). Character shape px keys below are the LEGACY fit and are multiplied by worldScale in passes/characters.js (SHAPE_PX_KEYS). Lines stay 1 px and TILE64 grass is not scaled (D-U1-2). The ref scene renders the legacy profile (1).",
   "frame": {
     "_doc": "§2.1 [LOCK] 320×256 logical frame rendered into a target with a 1-px margin (322×258). Present: integer nearest upscale s = max(minScale, floor(min(cw/320, ch/256))) in device px, letterboxed.",

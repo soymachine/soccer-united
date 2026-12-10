@@ -1109,3 +1109,35 @@ FRONT codes against this; GAME owns every file named here. Everything is pure an
 - **D-U7-5 Online team select.** `{t:'tsel', code, kit, locked, custom?}` both ways. Each side moves
   only its own panel; the host starts when both are locked. A custom team travels packed so the peer
   can show it, and the host starts with it (re-coded if its code is taken, as in U6). PROTO 1 → 2.
+
+## U8 (owner round 8) — 2026-12-10
+- **D-U8-1 Keyboard remap + CONTROLS layout.** The bindings live in `engine/input` (`loadBindings` /
+  `saveBindings` / `rebind`, `localStorage su.keys`, one key per action). A key already bound
+  elsewhere is swapped, not duplicated, so no key drives two actions and none is left unbound. Esc,
+  P, Enter, Backspace, Tab and the zoom keys are reserved because the menus and play read them
+  directly. The capture mode (`input.captureKey`) reports the next press raw (`keycap`). The menu
+  navigation keys stay fixed: a remap never locks a player out of the menus. The CONTROLS screen is
+  a panel with a KEYBOARD header and a 7×2 key table. The help text moved to a HOW TO PLAY screen
+  with three titled sections (with / without the ball, more).
+- **D-U8-2 Bigger, faster players.** `render.playerScale` 1.3 (profile `PLAYER_SCALE`; legacy = 1)
+  scales the figures only: posed joints, shape px keys, the rig-px→m factor in the characters and
+  shadow passes, and the control marker height. The ball, goals and pitch keep their size, and the
+  sim (body radius, reach) is unchanged: this is a look, not a hitbox change. The team-select
+  figure zoom went from ×3 to ×2 so the taller figure fits. Speed: `player.topSpeed_mps` 8.5 →
+  11.05, `accel_mps2` 28 → 36.4, `decel_mps2` 42 → 54.6 (×1.3: the same accel / stop times).
+- **D-U8-3 Switch by time to the ball + stick.** A tap (FIRE) or B without the ball picks the
+  team-mate with the lowest intercept time `ctx.ttb` (the predicted ball path and his speed), minus
+  `switching.stickBonus_s` (0.9) × cos(stick, direction from the controlled player to him). Mates
+  with cos < `stickMinCos` (−0.2) are skipped unless nobody else is left. Stick neutral = the
+  quickest to the ball, so a mate a loose ball rolls toward beats a nearer one it rolls away from.
+  The automatic switch off the keeper uses the same score without the stick.
+- **D-U8-4 Online co-op.** `createRoom({ coop: true })`. The welcome carries `coop`, and the setup
+  config has `coop: true`. Both sides build `humans [{team 0}, {team 0}]`, and the guest session's
+  `team` is 0. Same PROTO and codec: the snapshots already carry `ctrlOf[0..1]` and per-player
+  `ctrl`. Sim rules for two slots on one team:
+  - `setControl` swaps when the target is the other slot's player.
+  - Switches, the carrier follow and the restart taker skip the partner's player.
+  - `slotFor` gives a restart or keeper catch to one slot only (the one on him, else the nearest).
+  - The second slot starts on the other forward (10).
+  The guest's pre-match pick and its mid-match tactic / squad requests are refused (team 1 is the
+  CPU, set by the host). The guest picks the CPU team on the team screen (its usual right panel).

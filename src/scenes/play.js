@@ -56,7 +56,8 @@ export async function createPlay({ T, teams, renderer, input = null, lib = null,
   const prev = createMatch(setup);
   copyInto(prev, state);
   const sim = online ? null : createSim(T);
-  const humans = online ? [session.slot === 0 ? { team: 0 } : null, session.slot === 1 ? { team: 1 } : null] : setup.humans;
+  // U8 co-op: the local slot's team comes from the room's setup (both slots on team 0)
+  const humans = online ? [0, 1].map((k) => (k === session.slot ? setup.humans?.[k] || { team: k } : null)) : setup.humans;
 
   // ---- view: S1 RenderView + B3 match view (figures); falls back to ball-only
   const view = {

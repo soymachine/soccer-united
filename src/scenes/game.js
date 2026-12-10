@@ -29,7 +29,7 @@
 
 import { createRenderer } from '../engine/render/renderer.js';
 import { createLayer, drawTextC, drawText, fillRect } from '../engine/render/font.js';
-import { createInput } from '../engine/input/index.js';
+import { createInput, loadBindings, saveBindings } from '../engine/input/index.js';
 import { createAudio } from '../engine/audio/audio.js';
 import { createMenus, loadOptions, saveOptions } from '../game/menus.js';
 import { UI_COLOURS } from '../game/hud.js';
@@ -107,6 +107,7 @@ export async function create(ctx) {
   const input = createInput({
     getFrameRect: () => { const d = window.devicePixelRatio || 1; return { x: layout.x / d, y: layout.y / d, w: layout.w / d, h: layout.h / d, fw: layout.fw || REF_W, fh: layout.fh || REF_H, fill: !!ctx.fill }; },
     leftHanded: () => options.touchLayout === 'left',
+    bindings: loadBindings(),     // U8: the CONTROLS remap ('su.keys')
   });
   let seedN = (params.seed >>> 0) || 1;
   const nextSeed = () => (seedN = (Math.imul(seedN, 1664525) + 1013904223) >>> 0);
@@ -192,7 +193,7 @@ export async function create(ctx) {
       d.look.height = r.look.height ?? 1;
       const [sx, sy] = figSrc(f.side);
       teamCV.pose(d, { face: Math.PI / 2, rot: rotIdle, heightClass: d.look.height,
-        rootPx: [teamView.camPx[0] + sx + 10, teamView.camPx[1] + sy + 15] });
+        rootPx: [teamView.camPx[0] + sx + 16, teamView.camPx[1] + sy + 25] });   // U8: centred in the 32×28 source of the ×2 zoom
       teamView.characters.push(d);
     });
   }
@@ -369,6 +370,10 @@ export async function create(ctx) {
     state: () => match?.state || null,
     isOnline: () => !!match?.online,
     textEntry: (on, o) => { input.textEntry(on, o); input.wasdNav = !on; },
+    // U8: keyboard remap (OPTIONS → CONTROLS)
+    bindings: () => input.bindings,
+    setBindings: (b) => { input.setBindings(b); saveBindings(b); },
+    captureKey: (on) => input.captureKey(on),
     // U6: TEAM EDITOR (owner item 4): GAME's pure importer, Wikipedia fetch, custom teams
     importer: async () => { if (!TI) TI = await import('../game/teamimport/index.js'); return TI; },
     wikiModule: () => import('../game/teamimport/wiki.js'),
@@ -408,7 +413,12 @@ export async function create(ctx) {
     /** Local human teams of the match in play: [{ team, label, side }] (pause → TACTICS). */
     humanTeams: () => {
       if (!match) return [];
-      if (match.online) { const sl = match.session?.slot ?? 0; return [{ team: sl, label: 'YOU', side: sl }]; }
+      if (match.online) {
+        const sl = match.session?.slot ?? 0;
+        // U8 co-op: the host sets the shared team's tactic; the guest has none (the CPU side is the host's)
+        if (match.session?.config?.coop) return sl === 0 ? [{ team: 0, label: 'YOU', side: 0 }] : [];
+        return [{ team: sl, label: 'YOU', side: sl }];
+      }
       const hs = match.setup?.humans || [];
       const out = [];
       hs.forEach((h, k) => { if (h && !out.some((o) => o.team === h.team)) out.push({ team: h.team, label: k ? 'P2' : 'P1', side: k }); });
