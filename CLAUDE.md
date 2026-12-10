@@ -21,8 +21,10 @@ animation, netcode) is written from scratch in this repo.
   edit files in `ref/`.
 - **Original game**: genre-inspired by 90s top-down soccer, but no names,
   logos, characters, UI, music or other assets of existing games. Player
-  names are invented. National-team kit colours are fine; no federation
-  crests or brand marks.
+  names are deliberately altered spellings of real mid-2000s national-team
+  players (owner decision, D-CUP-1; data from `tools/data/import-pes5.mjs`),
+  never the exact real names; ratings follow their real level. National-team
+  kit colours are fine; no federation crests or brand marks.
 - **Secrets**: `FAL_KEY` lives in the git-ignored `.env`. Never print, log,
   copy or commit it. It must never reach browser code.
 

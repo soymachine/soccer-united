@@ -1,5 +1,12 @@
 # R1 research — Teams, kits, invented squads
 
+> **Superseded for squads (International Cup round, 2026-12-10):** `data/teams.json` is now
+> produced by `tools/data/import-pes5.mjs` from `tools/data/pes5-squads.json`: 53 national teams
+> with mid-2000s (2005/06) squads, player names deliberately altered from the real ones, ratings
+> scaled to 1..10 from their real level, plus a `region` field (EUR SAM NCA AFR ASI) for the cup
+> draw. The 24 teams below keep their researched kits; the other 29 use era kit colours. The
+> invented-squad method in §5 describes the previous data only. See DECISIONS D-CUP-1.
+
 Data file: `data/teams.json` (generated; 24 teams × 16 players = 384 invented players).
 Status: research data, ready to consume. Kit hexes are sourced or marked approximate (see §3). Names are fictional (see §5).
 

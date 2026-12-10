@@ -36,8 +36,10 @@ test('createMatch: attributes rounded to integers and clamped to 0..10; missing 
   for (const p of st.players) for (const a of ATTRS) assert.ok(Number.isInteger(p.attr[a]), `${p.num} ${a}`);
 });
 
-test('tools/data/gen-attrs.mjs --check: data/teams.json is the generator output', () => {
-  const r = spawnSync(process.execPath, ['tools/data/gen-attrs.mjs', '--check'], { cwd: ROOT, encoding: 'utf8' });
+// Cup round: data/teams.json is now produced by tools/data/import-pes5.mjs (PES-5-era squads);
+// gen-attrs.mjs only applied to the earlier invented squads.
+test('tools/data/import-pes5.mjs --check: data/teams.json is the generator output', () => {
+  const r = spawnSync(process.execPath, ['tools/data/import-pes5.mjs', '--check'], { cwd: ROOT, encoding: 'utf8' });
   assert.equal(r.status, 0, r.stdout + r.stderr);
 });
 
