@@ -355,7 +355,8 @@ test('ball deflects off a player body (e 0.3), passes ignored players', (t) => {
 // ---------------------------------------------------------------------------
 const MP = makeMoverParams(T, 5, false);
 test('mover: 0 → top speed in 0.30 s, stop in 0.20 s, turn rate, reverse penalty', (t) => {
-  assert.ok(Math.abs(MP.topSpeed - 8.5) < 1e-12);
+  const V = T.gameplay.player.topSpeed_mps;   // U8: 11.05 (was 8.5)
+  assert.ok(Math.abs(MP.topSpeed - V) < 1e-12);
   const p = { x: 0, y: 0, vx: 0, vy: 0, face: 0 };
   let ticks = 0;
   while (Math.hypot(p.vx, p.vy) < MP.topSpeed - 1e-9 && ticks < 200) { stepMover(p, 100, 0, MP, 1 / 60); ticks++; }
@@ -364,21 +365,21 @@ test('mover: 0 → top speed in 0.30 s, stop in 0.20 s, turn rate, reverse penal
   while (Math.hypot(p.vx, p.vy) > 0 && stopTicks < 200) { stepMover(p, 0, 0, MP, 1 / 60); stopTicks++; }
   const stopT = stopTicks / 60;
   // 90° turn at speed: 900 °/s → 0.1 s = 6 ticks
-  const q = { x: 0, y: 0, vx: 8.5, vy: 0, face: 0 };
+  const q = { x: 0, y: 0, vx: V, vy: 0, face: 0 };
   let turnTicks = 0;
-  while (Math.abs(q.face - Math.PI / 2) > 1e-9 && turnTicks < 100) { stepMover(q, 0, 8.5, MP, 1 / 60); turnTicks++; }
+  while (Math.abs(q.face - Math.PI / 2) > 1e-9 && turnTicks < 100) { stepMover(q, 0, V, MP, 1 / 60); turnTicks++; }
   // reverse
-  const r = { x: 0, y: 0, vx: 8.5, vy: 0, face: 0 };
-  const fl = stepMover(r, -8.5, 0, MP, 1 / 60);
+  const r = { x: 0, y: 0, vx: V, vy: 0, face: 0 };
+  const fl = stepMover(r, -V, 0, MP, 1 / 60);
   t.diagnostic(`accel ${accelT.toFixed(3)} s, stop ${stopT.toFixed(3)} s, 90° turn ${turnTicks} ticks, reverse speed ${Math.hypot(r.vx, r.vy).toFixed(2)} m/s`);
   assert.ok(Math.abs(accelT - T.gameplay.player.accelTime_s) <= 1 / 60 + 1e-9, `accel ${accelT}`);
   assert.ok(Math.abs(stopT - T.gameplay.player.stopTime_s) <= 1 / 60 + 1e-9, `stop ${stopT}`);
   assert.equal(turnTicks, 6);
   assert.equal(fl & MOVER.REVERSED, MOVER.REVERSED);
-  assert.ok(r.vx < 0 && Math.abs(Math.hypot(r.vx, r.vy) - (8.5 * 0.6 + MP.accel / 60)) < 1e-9);
+  assert.ok(r.vx < 0 && Math.abs(Math.hypot(r.vx, r.vy) - (V * 0.6 + MP.accel / 60)) < 1e-9);
   // with-ball and attribute scaling
-  assert.ok(Math.abs(makeMoverParams(T, 5, true).topSpeed - 8.5 * 0.92) < 1e-12);
-  assert.ok(Math.abs(makeMoverParams(T, 10, false).topSpeed - 8.5 * 1.15) < 1e-12);
+  assert.ok(Math.abs(makeMoverParams(T, 5, true).topSpeed - V * 0.92) < 1e-12);
+  assert.ok(Math.abs(makeMoverParams(T, 10, false).topSpeed - V * 1.15) < 1e-12);
 });
 
 test('separation: overlapping movers spread, never closer than one radius', () => {
@@ -403,7 +404,7 @@ test('separation: overlapping movers spread, never closer than one radius', () =
 // ---------------------------------------------------------------------------
 // Determinism and budget
 // ---------------------------------------------------------------------------
-const GOLDEN = { final: 3983770350 };   // U1-controls (D-U1-7): ball rolling friction −10 % (was 370267439); U1-scale (D-U1-1): pitch ×4/3 (was 2398105908);   // re-recorded B2/S6a-sim (D-ORC-4 110 m pitch + kick-off layout from the [x, d] slot frame, D-S6-2); before: 4179011015 (B1-fix-phys)
+const GOLDEN = { final: 1005478819 };   // U8 player speed ×1.3 (D-U8-2), was 3983770350; U1-controls (D-U1-7): ball rolling friction −10 % (was 370267439); U1-scale (D-U1-1): pitch ×4/3 (was 2398105908);   // re-recorded B2/S6a-sim (D-ORC-4 110 m pitch + kick-off layout from the [x, d] slot frame, D-S6-2); before: 4179011015 (B1-fix-phys)
 test('determinism: scenario tape is repeatable and matches the golden hash', (t) => {
   const a = runPhysicsScenario(RAW), b = runPhysicsScenario(RAW);
   assert.deepEqual(a.tape, b.tape);

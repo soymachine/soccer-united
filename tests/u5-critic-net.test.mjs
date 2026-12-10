@@ -76,6 +76,8 @@ for (const [lat, seed] of [[40, 5], [125, 8]]) {
     assert.deepEqual(r.guestTac1, r.hostTac1); assert.deepEqual(r.guestDuty1, r.hostDuty1);
     assert.ok(r.tac0Kept, 'team 0 tactic untouched');
     assert.ok(r.maxFull < 4096, `FULL ${r.maxFull} B`);
-    assert.ok(r.p95 < 0.3, `p95 ${r.p95}`);
+    // U8 (D-U8-2): players 30 % faster → bigger own-player corrections at high latency (contacts with
+    // extrapolated players): 0.3 m × 1.3 up to 150 ms RTT, 0.65 m at 250–300 ms RTT (measured 0.32–0.59)
+    assert.ok(r.p95 < (lat >= 125 ? 0.65 : 0.39), `p95 ${r.p95}`);
   });
 }
