@@ -128,13 +128,13 @@ function slideDist(T, v0) {
   return p.x - x0;
 }
 
-test('slide tackle travels ~1.6–2× further than U2 (owner item 5)', () => {
+test('slide tackle travels ~1.6–2.4× further than U2 (owner item 5; U7: longer again)', () => {
   const U2 = structuredClone(D.raw.gameplay);
   U2.tackle.slideBoost_mps = 3; U2.tackle.slideDecel_mps2 = 18;
   const T2 = loadData().T; T2.gameplay.tackle.slideBoost_mps = 3; T2.gameplay.tackle.slideDecel_mps2 = 18;
   const run = [slideDist(T2, 8.5), slideDist(D.T, 8.5)], still = [slideDist(T2, 0), slideDist(D.T, 0)];
   const ratio = run[1] / run[0];
-  assert.ok(ratio >= 1.6 && ratio <= 2.1, `running slide ${run[0].toFixed(2)} → ${run[1].toFixed(2)} m (×${ratio.toFixed(2)})`);
+  assert.ok(ratio >= 1.6 && ratio <= 2.4, `running slide ${run[0].toFixed(2)} → ${run[1].toFixed(2)} m (×${ratio.toFixed(2)})`);
   assert.ok(still[1] / still[0] >= 1.6, `standing slide ${still[0].toFixed(2)} → ${still[1].toFixed(2)} m`);
 });
 
@@ -304,7 +304,7 @@ test('codec: snapshot stays 215 B and carries the referee exactly; FULL v3 carri
     assert.equal(out.players[i].sentOff, q.players[i].sentOff); assert.equal(out.players[i].ctrl, q.players[i].ctrl);
   }
   const full = encodeFull(st), back = decodeFull(full, createMatch(SET()));
-  assert.equal(full[1], 6, 'FULL v6 (U6: + per-player instructions, ball options, substitutions; v5 U5: + tactics, duties, 10 attributes)');
+  assert.equal(full[1], 7, 'FULL v7 (U7: + ctl.shootT / lockK; v6 U6: + per-player instructions, ball options, substitutions; v5 U5: + tactics, duties, 10 attributes)');
   assert.equal(hashState(back), hashState(st));
   assert.deepEqual(back.referee, st.referee);
   assert.equal(back.aux.red0, 1);

@@ -57,7 +57,8 @@ export async function createPlay({ T, teams, renderer, input = null, lib = null,
   const prev = createMatch(setup);
   copyInto(prev, state);
   const sim = online ? null : createSim(T);
-  const humans = online ? [session.slot === 0 ? { team: 0 } : null, session.slot === 1 ? { team: 1 } : null] : setup.humans;
+  // U8 co-op: the local slot's team comes from the room's setup (both slots on team 0)
+  const humans = online ? [0, 1].map((k) => (k === session.slot ? setup.humans?.[k] || { team: k } : null)) : setup.humans;
 
   // ---- view: S1 RenderView + B3 match view (figures); falls back to ball-only
   const view = {
@@ -86,15 +87,17 @@ export async function createPlay({ T, teams, renderer, input = null, lib = null,
   director.start(state);
 
   const frames = [createInput(), createInput()];
-  const vec = { dx: 0, dy: 0, fire: false, fire2: false };
+  const vec = { dx: 0, dy: 0, fire: false, fire2: false, shoot: false };
   const inputs = [null, null];
   function readInput(slot) {
     if (!input) return null;
-    input.player(slot, vec);
+    // U7 (owner: "online player 2 should move with the arrows, not WASD"): online the one local
+    // human always reads the P1 controls (arrows + Space / X / Z, pad 0, touch), whatever the slot
+    input.player(online ? 0 : slot, vec);
     // no human kick-off while the camera still pans to the ball (the 1.4 s intro pan,
     // post-goal pans): the buttons read as released until it arrives (B3-fix-ui)
-    if (state.phase === 'kickoff' && cam.mode === 'pan') { vec.fire = false; vec.fire2 = false; }
-    return inputFromVector(vec.dx, vec.dy, vec.fire, vec.fire2, frames[slot]);
+    if (state.phase === 'kickoff' && cam.mode === 'pan') { vec.fire = false; vec.fire2 = false; vec.shoot = false; }
+    return inputFromVector(vec.dx, vec.dy, vec.fire, vec.fire2, frames[slot], vec.shoot);
   }
   const NO_EVENTS = [];
   const evBuf = [];
@@ -104,8 +107,8 @@ export async function createPlay({ T, teams, renderer, input = null, lib = null,
     let hit = false;
     for (let k = 0; k < 2; k++) {
       if (!humans[k] || !input) continue;
-      input.player(k, vec);
-      const f = !!(vec.fire || vec.fire2);
+      input.player(online ? 0 : k, vec);
+      const f = !!(vec.fire || vec.fire2 || vec.shoot);
       if (f && !fireWas[k]) hit = true;
       fireWas[k] = f;
     }

@@ -192,10 +192,11 @@ test('knockout match level after 90: extra time, then a shootout to a winner', (
 });
 
 test('knockout match with a winner after 90 has no extra time', () => {
-  const st = newMatch({ knockout: true, seed: 2 });
-  run(st);
+  // the first seed from 2 whose match is decided in 90' (seed 2 was until the U8 merge changed the play)
+  let st;
+  for (let seed = 2; seed < 30; seed++) { st = newMatch({ knockout: true, seed }); run(st); if (st.half === 2) break; }
   assert.equal(st.phase, 'end');
-  assert.notEqual(st.score[0], st.score[1], 'seed 2 has a winner in 90');
+  assert.notEqual(st.score[0], st.score[1], 'a seed with a winner in 90');
   assert.equal(st.half, 2);
   const r = matchResult(st);
   assert.equal(r.extraTime, false); assert.equal(r.pens, null);

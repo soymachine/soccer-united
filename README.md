@@ -27,17 +27,43 @@ Tests: `node --test`. QA tools: `tools/qa/README.md`.
 | | P1 | P2 |
 |---|---|---|
 | Move | Arrows | WASD |
-| Fire | Space / X | F |
+| Fire | Space | F |
+| Shoot (U7) | X | H |
 | B (lob / switch) | Z | G |
 | Pause | Esc / P | Esc / P |
 | Zoom in / out (in play) | `+` / `-` (also numpad), mouse wheel, trackpad pinch | same |
-| Gamepad | stick / d-pad, A = fire, B = B, Start = pause | |
+| Gamepad | stick / d-pad, A = fire, X = shoot, B = B, Start = pause | |
 | Squad / tactic screen | ↑↓ row, ←→ change, Enter/Space = fire, Q / E / Tab = tab, Y = auto line-up, P = play, Esc = back | pad: LB/RB tab, Y auto, Start play |
 | Squad board (U6) | mouse / finger: drag a player onto another (swap, or bench → starter = sub); keys / pad: FIRE pick, ↑↓ target, FIRE drop, Esc cancel | |
 | Player orders (U6) | TACTIC → PLAYER ORDERS ▶ (or tap a shirt), arrows move between shirts, FIRE opens his panel, ←→ change an order | |
 | Ball physics (U6) | OPTIONS → BALL PHYSICS: ↑↓ slider, ←→ value (or drag the bar), Y reset | |
 
 On touch screens, pinch with two fingers (not on a control) to zoom.
+
+**Remapping keys (U8):** OPTIONS → CONTROLS shows a KEYBOARD table: one row per action and one
+key cell for P1 and for P2. Pick a cell with the arrows, press FIRE, then press the new key (Esc
+cancels). A key that already belongs to another action is swapped with it, so no key drives two
+actions. Esc, P, Enter, Backspace, Tab and the zoom keys cannot be bound. RESET KEYS restores the
+defaults. The keys are saved in the browser (`localStorage` `su.keys`). HOW TO PLAY (on the same
+screen) holds the help text.
+
+**Online co-op (U8):** PLAY → ONLINE: CO-OP ROOM creates a room where host and guest play on the
+same team against the CPU. On the team screen the host picks your team and the guest picks the
+CPU team. Each player controls a different player: a switch never takes the partner's player, and
+a restart or a keeper catch goes to one of you. The host sets the team's tactics.
+
+**Player switch (U8):** a tap of FIRE (or B) without the ball switches to the team-mate who reaches
+the ball first (the moving ball's path counts, not only the distance). With the stick held, mates
+in that direction from your player are preferred.
+
+**Online (U7):** both players use the P1 controls (arrows, Space, X, Z), and each side picks its
+own team on the team-select screen. The pause menu opens only at a dead ball (ball out, foul,
+goal, kick-off). A press during play arms it for the next stoppage. The match stays frozen until
+both players have left the pause menu.
+
+**SHOOT key (U7):** with the ball, hold to charge and release to kick along the stick. Near goal
+and aimed at it, this is a shot; otherwise it is a hard pass along the ground. It is never a tap
+pass. Without the ball, SHOOT slides at once (a header when the ball is in the air within reach).
 
 ### With the ball (one fire button)
 - **Tap fire** (released within 0.15 s): a ground pass to the **nearest

@@ -46,7 +46,8 @@ import { normalizeBallOpts, isDefaultBall } from '../game/tuning.js';
 import { mergeTeams, packTeam, unpackTeam, makeCode } from '../game/teamimport/index.js';
 import { monoNow, epochNow, fillRandom } from './platform.js';
 
-export const PROTO = 1;
+export const PROTO = 2;   // 2 (U7): SHOOT input bit, FULL v7, pause menus ('menu', hold.menu), team select ('tsel')
+const MENU_GRACE_S = 0.75; // U7: a pause request this soon after a restart still holds the match
 export const BUILD = 'b3';
 export const ROOM_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export const CODE_LEN = 5;
@@ -136,8 +137,8 @@ function tuningHash(T) {
 function createCore(role, opts) {
   const now = opts.now ?? monoNow;
   const timing = { ...TIMING, ...(opts.timing ?? {}) };
-  const handlers = { status: new Set(), peer: new Set(), ready: new Set(), start: new Set(), closed: new Set(), error: new Set(), squad: new Set(), pick: new Set(), tactic: new Set() };   // U6-fix: + pick/tactic (U5 emitted them with no Set → TypeError in onmessage)
-  const emit = (k, v) => { for (const f of [...handlers[k]]) { try { f(v); } catch (e) { console.error(e); } } };
+  const handlers = { status: new Set(), peer: new Set(), ready: new Set(), start: new Set(), closed: new Set(), error: new Set(), squad: new Set(), pick: new Set(), tactic: new Set(), teamsel: new Set(), menu: new Set() };   // U6-fix: + pick/tactic (U5 emitted them with no Set → TypeError in onmessage); U7: + teamsel, menu
+  const emit = (k, v) => { const h = handlers[k]; if (!h) return; for (const f of [...h]) { try { f(v); } catch (e) { console.error(e); } } };
   const pingBuf = new Uint8Array(PING_BYTES), pongBuf = new Uint8Array(PONG_BYTES), pp = { type: 0, t0: 0, tRemote: 0 };
 
   const room = {
@@ -197,6 +198,23 @@ function createCore(role, opts) {
   return core;
 }
 
+/**
+ * U7 (owner: "online, the opponent should pick his own team"): team-select message
+ * {t:'tsel', code, kit, locked, custom?}. Each side moves its own cursor; the other side shows it.
+ * A custom (imported) team travels packed so the peer can show it (and the host can start with it).
+ */
+function tselMsg(sel) {
+  const team = sel?.team;
+  return { t: 'tsel', code: String(sel?.code ?? '').slice(0, 16), kit: sel?.kit === 'away' ? 'away' : 'home', locked: !!sel?.locked,
+    custom: team && team.custom ? packTeam(team) : null };
+}
+function readTsel(msg) {
+  if (typeof msg.code !== 'string' || !msg.code || msg.code.length > 16) return null;
+  let team = null;
+  if (msg.custom) { try { team = unpackTeam(msg.custom); } catch { team = null; } if (team) team.custom = true; }
+  return { code: msg.code, kit: msg.kit === 'away' ? 'away' : 'home', locked: !!msg.locked, team };
+}
+
 /** Build both sides' match from a config (identical on host and guest). */
 export function buildMatch(opts, config) {   // exported for tests (U6)
   const T = opts.T;
@@ -208,7 +226,8 @@ export function buildMatch(opts, config) {   // exported for tests (U6)
   const setup = matchSetup(teams, {
     home: config.home, away: config.away, seed: config.seed >>> 0,
     halfLength_s: config.halfLength_s, formations: config.formations,
-    humans: [{ team: 0 }, { team: 1 }],
+    // U8 (D-U8-4): co-op = host and guest both on team 0 against the CPU (team 1)
+    humans: config.coop ? [{ team: 0 }, { team: 0 }] : [{ team: 0 }, { team: 1 }],
     pitchScale: config.pitchScale,     // U2: the host's pitch (both sides; absent in old configs → active pitch)
     // U5 (D-U5-game-contract): each human's tactic (number[24] TAC_KEYS), duties, lineup; offside on by default
     T, tactics: config.tactics ? config.tactics.map((a) => (a ? decodeTac(a) : null)) : null,
@@ -264,8 +283,10 @@ function makeHostSession(core, config, setup, state) {
     countdown: 0, hashes: { checks: 0, mismatches: 0, sent: 0 },
     get link() { return sess.host.link; },
     get paused() { return sess.host.held || sess.host.paused; },
+    preUpdate: null,   // U7: room.js menu-pause check (a pending pause starts at the next dead ball)
     update(nowMs, input) {
       if (squadQ.length) pumpSquad();
+      if (sess.preUpdate) sess.preUpdate();
       if (last < 0) last = nowMs;
       acc += nowMs - last; last = nowMs;
       let n = 0;
@@ -350,7 +371,8 @@ function makeGuestSession(core, config, setup, state) {
   const scratch = clone(state);
   const keyHash = new Map();
   const sess = {
-    role: 'guest', slot: 1, team: 1, config, setup, state: null, view: null, host: null, guest: null,
+    role: 'guest', slot: 1, team: config?.coop ? 0 : 1, config,   // U8 co-op: the guest plays for team 0
+    setup, state: null, view: null, host: null, guest: null,
     countdown: 0, held: false, hashes: { checks: 0, mismatches: 0 },
     get link() { return core.now() - core.lastRecv > 2000 ? 'paused' : core.now() - core.lastRecv > 500 ? 'warn' : 'ok'; },
     get paused() { return sess.held || sess.link === 'paused'; },
@@ -390,6 +412,8 @@ export async function createRoom(opts = {}) {
   const core = createCore('host', opts);
   const { room, timing } = core;
   const name = String(opts.name ?? 'Host').slice(0, 16);
+  const coop = !!opts.coop;           // U8: co-op room (both players on team 0 vs the CPU)
+  room.coop = coop;
   const token = rand36(12);           // broker reconnect secret
   const sessionToken = rand36(16);    // rejoin secret given to the guest in setup
   for (let attempt = 0; attempt < 5 && !core.broker; attempt++) {
@@ -411,6 +435,7 @@ export async function createRoom(opts = {}) {
   let lostAt = 0, lostTimer = null;
   let session = null;
   let guestPick = null;               // U5: the guest's validated pre-match tactic
+  let guestSel = null;                // U7: the guest's team-select cursor { code, kit, locked, team }
   const lastTac = [-1e9, -1e9];       // U5: last accepted mid-match change per team (core.now ms)
 
   core.broker.on('error', (e) => core.emit('error', e));
@@ -478,6 +503,8 @@ export async function createRoom(opts = {}) {
         if (msg.t === 'pick') { onPick(msg); return; }
         if (msg.t === 'tac') { onTac(msg); return; }
         if (msg.t === 'squad') { onSquad(msg); return; }
+        if (msg.t === 'menu') { guestMenu = !!msg.on; menuSync(); return; }
+        if (msg.t === 'tsel') { if (session) return; const t = readTsel(msg); if (t) { guestSel = t; core.emit('teamsel', { side: 1, ...t }); } return; }
         session?.host.receive(ch, data);
         return;
       }
@@ -493,7 +520,7 @@ export async function createRoom(opts = {}) {
     if (rejoin && msg.rejoin !== sessionToken) { core.sendJson({ t: 'reject', reason: 'room-full' }); return; }
     guestOk = true;
     room.peer = { name: String(msg.name ?? 'Guest').slice(0, 16), rtt: room.rtt };
-    core.sendJson({ t: 'welcome', proto: PROTO, build: BUILD, name, rejoin });
+    core.sendJson({ t: 'welcome', proto: PROTO, build: BUILD, name, rejoin, coop });
     if (lostTimer) { core.clear(lostTimer); lostTimer = null; }
     if (!rejoin) {
       core.setStatus('lobby');
@@ -518,6 +545,7 @@ export async function createRoom(opts = {}) {
   }
   function onTac(msg) {
     if (!session || !session.state) return;
+    if (coop) { core.sendJson({ t: 'tacNo', reason: 'coop' }); return; }   // U8: the CPU side is not the guest's
     const t = core.now();
     if (t - lastTac[1] < timing.tacEvery) { core.sendJson({ t: 'tacNo', reason: 'rate' }); return; }
     const p = checkPick(opts.T, msg, session.state.form[1]);
@@ -530,6 +558,7 @@ export async function createRoom(opts = {}) {
   // U6: guest swap / substitution (≤ 1 per squadEvery ms; validated against the live state)
   function onSquad(msg) {
     if (!session || !session.state) return;
+    if (coop) { core.sendJson({ t: 'squadNo', reason: 'coop' }); return; }
     const c = checkSquadMsg(msg);
     if (!c) { core.sendJson({ t: 'squadNo', reason: 'invalid' }); return; }
     // U6-fix: queued on the host (rate / live ball no longer lose the change); only final refusals answer squadNo
@@ -550,7 +579,7 @@ export async function createRoom(opts = {}) {
       } else {
         session.countdown = 0;
         if (!manualPause) session.host.setHold(false);
-        core.sendJson({ t: 'hold', on: manualPause, countdown: 0 });
+        core.sendJson({ t: 'hold', on: manualPause, countdown: 0, menu: [hostMenu, guestMenu] });
         core.setStatus(manualPause ? 'paused' : 'playing');
       }
     };
@@ -577,6 +606,7 @@ export async function createRoom(opts = {}) {
       return;
     }
     if (lostTimer) return;          // already waiting for a rejoin
+    guestMenu = false; room.menu.guest = false;   // U7: a dropped guest is not in its pause menu any more
     session.host.setHold(true);
     lostAt = core.now();
     core.emit('peer', { state: 'lost', reason, name: room.peer?.name });
@@ -590,7 +620,31 @@ export async function createRoom(opts = {}) {
     if (core.peer && guestOk && core.now() - core.lastRecv > timing.lost) { const p = core.peer; core.peer = null; p.close(); afterLoss('silent'); }
   });
 
-  let manualPause = false, starting = false;
+  // U7 (owner: "online, the pause menu only when the ball is out or there is a foul; play resumes
+  // only when both players have left it"): each side reports its pause menu (host: room.pause,
+  // guest: {t:'menu'}); the match is held while either is in it, but a hold starts only at a
+  // dead ball (phase ≠ 'play', or within MENU_GRACE_S of a restart: the guest sees the dead ball
+  // a little late). A request during play waits for the next stoppage (session.preUpdate).
+  let manualPause = false, starting = false, hostMenu = false, guestMenu = false;
+  room.menu = { host: false, guest: false, pending: false };
+  function menuSync() {
+    room.menu.host = hostMenu; room.menu.guest = guestMenu;
+    if (!session) return;
+    const want = hostMenu || guestMenu, st = session.state;
+    const can = manualPause || st.phase !== 'play' || st.phaseT < MENU_GRACE_S;
+    const on = want && can;
+    room.menu.pending = want && !on;
+    const changed = on !== manualPause;
+    manualPause = on;
+    if (session.countdown || lostTimer) return;     // the countdown/rejoin decides when to release
+    if (changed) session.host.setHold(on);
+    core.sendJson({ t: 'hold', on, countdown: 0, menu: [hostMenu, guestMenu] });
+    if (changed) core.setStatus(on ? 'paused' : 'playing');
+    core.emit('menu', { ...room.menu });
+  }
+  function menuPending() {
+    if ((hostMenu || guestMenu) && !manualPause && session && session.state.phase !== 'play') menuSync();
+  }
   Object.assign(room, {
     status: 'waiting',
     /** Host: start the match with a matchSetup config; the guest gets the same config. */
@@ -603,21 +657,25 @@ export async function createRoom(opts = {}) {
       const config = { home: cfg.home, away: cfg.away, seed: (cfg.seed ?? randU32()) >>> 0,
         halfLength_s: cfg.halfLength_s, formations: cfg.formations, difficulty: cfg.difficulty,
         pitchScale: clampPitchScale(cfg.pitchScale ?? PITCH_SCALE) };   // U2 (D-U2-game-3): the host decides the pitch
+      // U8 co-op: team 1 is the CPU — the guest's pre-match tactic picks do not apply to it
+      const gp = coop ? null : guestPick;
+      if (coop) config.coop = true;
       // U5: tactics (number[24] per team, TAC_KEYS order), duties, lineups — host's from cfg, guest's from its 'pick'
-      const tac = [cfg.tactics?.[0] ?? null, cfg.tactics?.[1] ?? guestPick?.tac ?? null];
+      const tac = [cfg.tactics?.[0] ?? null, cfg.tactics?.[1] ?? gp?.tac ?? null];
       const toArr = (x) => (Array.isArray(x) ? x : x && typeof x === 'object' ? encodeTac(x) : null);
       if (tac[0] || tac[1]) config.tactics = tac.map(toArr);
-      const duties = [cfg.duties?.[0] ?? null, cfg.duties?.[1] ?? guestPick?.duty ?? null];
+      const duties = [cfg.duties?.[0] ?? null, cfg.duties?.[1] ?? gp?.duty ?? null];
       if (duties[0] || duties[1]) config.duties = duties;
-      const lineups = [cfg.lineups?.[0] ?? null, cfg.lineups?.[1] ?? guestPick?.lineup ?? null];
+      const lineups = [cfg.lineups?.[0] ?? null, cfg.lineups?.[1] ?? gp?.lineup ?? null];
       if (lineups[0] || lineups[1]) config.lineups = lineups;
-      if (guestPick?.form && !cfg.formations?.[1]) config.formations = [cfg.formations?.[0] ?? undefined, guestPick.form];
+      if (gp?.form && !cfg.formations?.[1]) config.formations = [cfg.formations?.[0] ?? undefined, gp.form];
       config.offside = cfg.offside ?? true;
       // U6: per-player instructions (host's + guest's pick), the host's ball physics, custom teams (packed)
-      const insts = [cfg.insts?.[0] ?? null, cfg.insts?.[1] ?? guestPick?.inst ?? null];
+      const insts = [cfg.insts?.[0] ?? null, cfg.insts?.[1] ?? gp?.inst ?? null];
       if (insts[0] || insts[1]) config.insts = insts;
       if (cfg.ball && !isDefaultBall(normalizeBallOpts(cfg.ball))) config.ball = normalizeBallOpts(cfg.ball);
-      const custom = [cfg.custom?.[0] ?? null, cfg.custom?.[1] ?? guestPick?.custom ?? null];
+      const selCustom = guestSel?.team && guestSel.code === cfg.away ? guestSel.team : null;   // U7: the guest's own (custom) team
+      const custom = [cfg.custom?.[0] ?? null, cfg.custom?.[1] ?? guestPick?.custom ?? selCustom];
       // U6-fix (D-U6-fix-game-4): the guest's custom team never shadows a team of the host's list
       // (shipped or the host's own custom) — it is re-coded when its code is taken
       if (custom[1]) {
@@ -626,7 +684,7 @@ export async function createRoom(opts = {}) {
         if (taken.includes(custom[1].code)) {
           const old = custom[1].code, code = makeCode(custom[1].name, custom[1].year, taken);
           custom[1] = { ...custom[1], code };
-          if (config.away === old && (cfg.custom?.[1] || guestPick?.custom)) config.away = code;
+          if (config.away === old && (cfg.custom?.[1] || guestPick?.custom || selCustom)) config.away = code;
         }
       }
       if (!cfg.custom?.[1] && guestPick?.custom && cfg.away === undefined) config.away = custom[1].code;
@@ -638,6 +696,7 @@ export async function createRoom(opts = {}) {
       room.config = config;
       core.sendJson({ t: 'setup', config, token: sessionToken, tune: tuningHash(opts.T), rejoin: false });
       session = makeHostSession(core, config, setup, state);
+      session.preUpdate = menuPending;
       session.host.sendKeyframe();
       core.setStatus('playing');
       core.emit('start', { session, config, rejoin: false });
@@ -660,14 +719,12 @@ export async function createRoom(opts = {}) {
       session.queueSquad(0, c, (why) => core.emit('error', { code: 'squad-rejected', message: `squad change refused: ${why}`, reason: why }));
       return session.squadPending[0] === 0 ? { queued: false } : { queued: true };
     },
-    /** Host: hold or release the match (menu pause). */
+    /** U7: our team-select cursor { code, kit, locked, team } (the guest shows it on the left). */
+    teamSel(sel) { return core.sendJson(tselMsg(sel)); },
+    /** Host: our pause menu opened / closed (U7: the match holds while either side is in it, from a dead ball). */
     pause(on) {
-      if (!session) return;
-      manualPause = !!on;
-      if (session.countdown || lostTimer) return;     // the countdown/rejoin decides when to release
-      session.host.setHold(manualPause);
-      core.sendJson({ t: 'hold', on: manualPause, countdown: 0 });
-      core.setStatus(manualPause ? 'paused' : 'playing');
+      hostMenu = !!on;
+      menuSync();
     },
     close() { core.sendJson({ t: 'bye' }); core.shutdown('closed'); },
   });
@@ -770,6 +827,7 @@ export async function joinRoom(codeIn, opts = {}) {
           case 'welcome':
             welcomed = true;
             room.peer = { name: String(msg.name ?? 'Host').slice(0, 16), rtt: room.rtt };
+            room.coop = !!msg.coop;     // U8: co-op room (set by the host)
             if (!msg.rejoin) { core.setStatus('lobby'); }
             a.ok();
             if (!msg.rejoin) core.emit('ready', { peer: { name: room.peer.name }, rejoin: false });
@@ -781,8 +839,10 @@ export async function joinRoom(codeIn, opts = {}) {
           case 'squadNo': core.emit('error', { code: 'squad-rejected', reason: msg.reason, message: `host rejected the substitution (${msg.reason})` }); return;
           case 'hold':
             if (session) { session.held = !!msg.on; session.countdown = msg.countdown ?? 0; }
+            if (Array.isArray(msg.menu)) { room.menu.host = !!msg.menu[0]; room.menu.guest = !!msg.menu[1]; core.emit('menu', { ...room.menu }); }
             core.setStatus(msg.countdown ? 'countdown' : msg.on ? 'paused' : 'playing', msg.countdown ? { countdown: msg.countdown } : undefined);
             return;
+          case 'tsel': { if (session) return; const t = readTsel(msg); if (t) core.emit('teamsel', { side: 0, ...t }); return; }
           case 'bye': clearToken(code); core.shutdown('host-left'); return;
           default: session?.receive(ch, data);
         }
@@ -845,10 +905,14 @@ export async function joinRoom(codeIn, opts = {}) {
     setTactic(c) { return core.sendJson({ t: 'tac', tac: Array.isArray(c.tac) ? c.tac : encodeTac(c.tac ?? c.rec), duty: c.duty ?? null, form: c.form ?? null, inst: c.inst ?? null }); },
     /** U6: ask the host for a swap / substitution of the guest's team (applied by the host; arrives in the next FULL). */
     squad(c) { const m = checkSquadMsg(c); return m ? core.sendJson({ t: 'squad', ...m }) : false; },
-    pause() { /* the host decides; a guest pause request could be added as a message */ },
+    /** U7: our team-select cursor { code, kit, locked, team } (the host shows it on the right). */
+    teamSel(sel) { return core.sendJson(tselMsg(sel)); },
+    /** U7: our pause menu opened / closed; the host holds the match (from a dead ball) while either side is in it. */
+    pause(on) { room.menu.guest = !!on; core.sendJson({ t: 'menu', on: !!on }); },
     close() { core.sendJson({ t: 'bye' }); clearToken(code); core.shutdown('closed'); },
   });
 
+  room.menu = { host: false, guest: false, pending: false };
   core.setStatus('connecting');
   try { await connect(); }
   catch (e) {

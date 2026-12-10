@@ -8,16 +8,18 @@
 //               tabPrev tabNext auto (U5: Q/E/Tab, Y; pad LB/RB, Y)
 //               pdown pmove pup pcancel { x, y, kind } (U6: menu pointer drag, frame px; a pup is followed by the tap)
 //   inp.textEntry(on, { full })        // U6: full = any printable char, case kept (team editor names / URLs)
-//   inp.player(slot, out)               // out = { dx, dy, fire, fire2 } for human slot 0 / 1
+//   inp.player(slot, out)               // out = { dx, dy, fire, fire2, shoot } for human slot 0 / 1
 //   inp.setMode('menu' | 'play')        // touch overlay only in play
 //   inp.textEntry(on)                   // hidden <input> to raise the OS keyboard (room code, touch)
 //   inp.secondDevice()                  // a 2nd pad is connected (local 2P hint)
 //   inp.touchOnly                       // touch was used and no key/pad yet (local 2P disabled)
 //
-// Default bindings (KeyboardEvent.code): P1 arrows + Space/X = FIRE, Z = B;
-// P2 WASD + F = FIRE, G = B. Menus: arrows/WASD move, Enter/Space/X/F = FIRE,
+// Default bindings (KeyboardEvent.code): P1 arrows + Space = FIRE, X = SHOOT, Z = B;
+// P2 WASD + F = FIRE, H = SHOOT, G = B (U7: SHOOT is a dedicated shot key; pad X/□ = SHOOT). Menus: arrows/WASD move, Enter/Space/X/F = FIRE,
 // Esc/Backspace/Z/G = back, Esc/P = pause in play, P = pause/resume in menus.
 //   inp.lastDevice()                    // 'key' | 'pad' | 'touch' | null: the device used last (menu hints)
+//   inp.bindings / inp.setBindings(b)   // U8: keyboard bindings (remappable; loadBindings / saveBindings / rebind)
+//   inp.captureKey(on)                  // U8: next presses come as { type: 'keycap', code } (CONTROLS remap)
 // Pad 0 → P1, pad 1 → P2.
 
 import { createKeyboard } from './keyboard.js';
@@ -25,9 +27,64 @@ import { createGamepads } from './gamepad.js';
 import { createTouch } from './touch.js';
 
 export const DEFAULT_BINDINGS = Object.freeze([
-  { up: ['ArrowUp'], down: ['ArrowDown'], left: ['ArrowLeft'], right: ['ArrowRight'], fire: ['Space', 'KeyX'], fire2: ['KeyZ'] },
-  { up: ['KeyW'], down: ['KeyS'], left: ['KeyA'], right: ['KeyD'], fire: ['KeyF'], fire2: ['KeyG'] },
+  { up: ['ArrowUp'], down: ['ArrowDown'], left: ['ArrowLeft'], right: ['ArrowRight'], fire: ['Space'], fire2: ['KeyZ'], shoot: ['KeyX'] },
+  { up: ['KeyW'], down: ['KeyS'], left: ['KeyA'], right: ['KeyD'], fire: ['KeyF'], fire2: ['KeyG'], shoot: ['KeyH'] },
 ]);
+
+// ---- U8 (owner: "remappable buttons, keyboard at least"): saved bindings + key names ----
+/** The remappable actions, in the CONTROLS table order. */
+export const KEY_ACTIONS = Object.freeze(['up', 'down', 'left', 'right', 'fire', 'shoot', 'fire2']);
+/** Keys that can never be bound (pause / menu / browser keys; modifiers never reach the game). */
+export const RESERVED_KEYS = new Set(['Escape', 'KeyP', 'Enter', 'NumpadEnter', 'Backspace', 'Tab', 'F5', 'F11', 'F12',
+  'Minus', 'Equal', 'NumpadAdd', 'NumpadSubtract',   // zoom keys in play
+  'ControlLeft', 'ControlRight', 'AltLeft', 'AltRight', 'MetaLeft', 'MetaRight', 'OSLeft', 'OSRight', 'ContextMenu']);
+const KEY_NAMES = { ArrowUp: '▲', ArrowDown: '▼', ArrowLeft: '◀', ArrowRight: '▶', Space: 'SPACE', ShiftLeft: 'L SHIFT', ShiftRight: 'R SHIFT',
+  CapsLock: 'CAPS', Backquote: 'BACKQ', Minus: '-', Equal: '=', BracketLeft: 'L BRKT', BracketRight: 'R BRKT', Backslash: 'BSLASH', Semicolon: 'SEMICOL',
+  Quote: "'", Comma: ',', Period: '.', Slash: '/', IntlBackslash: '<', Insert: 'INS', Delete: 'DEL', Home: 'HOME', End: 'END',
+  PageUp: 'PG UP', PageDown: 'PG DN', NumpadDecimal: 'NUM .', NumpadMultiply: 'NUM *', NumpadDivide: 'NUM /',
+  NumpadAdd: 'NUM +', NumpadSubtract: 'NUM -' };
+/** KeyboardEvent.code → a short label for the CONTROLS screen ('KeyX' → 'X', 'ArrowUp' → '▲'). */
+export function keyLabel(code) {
+  if (!code) return '-';
+  if (KEY_NAMES[code]) return KEY_NAMES[code];
+  let m = /^Key([A-Z])$/.exec(code); if (m) return m[1];
+  m = /^Digit(\d)$/.exec(code); if (m) return m[1];
+  m = /^Numpad(\d)$/.exec(code); if (m) return `NUM ${m[1]}`;
+  return code.toUpperCase().slice(0, 8);
+}
+/** A deep copy of a bindings array. */
+export const copyBindings = (b) => b.map((p) => Object.fromEntries(Object.entries(p).map(([k, v]) => [k, v.slice()])));
+/** Saved keyboard bindings ('su.keys'), checked: unknown / malformed entries fall back to the defaults. */
+export function loadBindings(storage = globalThis.localStorage) {
+  const out = copyBindings(DEFAULT_BINDINGS);
+  try {
+    const s = JSON.parse(storage?.getItem('su.keys') || 'null');
+    if (Array.isArray(s)) {
+      for (let p = 0; p < 2; p++) for (const a of KEY_ACTIONS) {
+        const c = s[p]?.[a];
+        if (typeof c === 'string' && /^[A-Za-z0-9]{2,20}$/.test(c) && !RESERVED_KEYS.has(c)) out[p][a] = [c];
+      }
+    }
+  } catch { /* corrupt or unavailable storage: defaults */ }
+  return out;
+}
+/** Save the first key of every action (the remapped table). */
+export function saveBindings(b, storage = globalThis.localStorage) {
+  try { storage?.setItem('su.keys', JSON.stringify(b.map((p) => Object.fromEntries(KEY_ACTIONS.map((a) => [a, p[a]?.[0] ?? null]))))); } catch { /* private mode */ }
+}
+/**
+ * Bind `code` to action a of player p (returns a new bindings array). A key already used by
+ * another action (either player) is swapped: that action gets the key this one had, so no key
+ * ever drives two actions and nothing is left unbound.
+ */
+export function rebind(b, p, a, code) {
+  const out = copyBindings(b), old = out[p][a][0];
+  for (let q = 0; q < 2; q++) for (const k of KEY_ACTIONS) {
+    if ((q !== p || k !== a) && out[q][k].includes(code)) out[q][k] = old ? [old] : [];
+  }
+  out[p][a] = [code];
+  return out;
+}
 
 const NAV_KEYS = {
   ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right',
@@ -72,7 +129,7 @@ export function createInput({ getFrameRect, bindings = DEFAULT_BINDINGS, leftHan
     else if (wheelAcc >= 100) { wheelAcc = 0; push({ type: 'zoomOut', src: 'wheel' }); }
   };
   window.addEventListener('wheel', onWheel, { passive: false });
-  let mode = 'menu', textMode = false, wasdNav = true;
+  let mode = 'menu', textMode = false, wasdNav = true, capture = false;
   let hidden = null;
 
   const onPaste = (e) => {
@@ -84,6 +141,8 @@ export function createInput({ getFrameRect, bindings = DEFAULT_BINDINGS, leftHan
   // event handlers hoisted (poll() runs every tick: no per-call closures)
   const onPadNav = (type, pad) => push({ type, pad });
   function onKey(e) {
+    // U8: CONTROLS remap — the next key press is reported raw ({ type: 'keycap', code })
+    if (capture) { if (!e.repeat) push({ type: 'keycap', code: e.code }); return; }
     if (e.code === 'Escape' || e.code === 'KeyP') {
       if (mode === 'play') { if (!e.repeat) push({ type: 'pause' }); return; }
       // menus: P toggles back out of the pause screen (menus.handle resumes on 'pause');
@@ -93,7 +152,7 @@ export function createInput({ getFrameRect, bindings = DEFAULT_BINDINGS, leftHan
     if (textMode === 'full' && e.key && e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) { push({ type: 'char', ch: e.key }); return; }
     if (textMode && e.key && e.key.length === 1 && /[a-z0-9]/i.test(e.key)) { push({ type: 'char', ch: e.key.toUpperCase() }); return; }
     let t = NAV_KEYS[e.code] || (wasdNav && !textMode ? NAV_WASD[e.code] : undefined);
-    if (textMode && (e.code === 'Space' || e.code === 'KeyX' || e.code === 'KeyF' || e.code === 'KeyZ' || e.code === 'KeyG')) t = undefined;
+    if (textMode && (e.code === 'Space' || e.code === 'KeyX' || e.code === 'KeyF' || e.code === 'KeyZ' || e.code === 'KeyG' || e.code === 'KeyH')) t = undefined;
     if (!t) return;
     if (e.repeat && (t === 'fire' || t === 'back')) return;
     push({ type: t, code: e.code });
@@ -140,17 +199,22 @@ export function createInput({ getFrameRect, bindings = DEFAULT_BINDINGS, leftHan
     drainNav(fn) { for (let i = 0; i < queue.length; i++) fn(queue[i]); queue.length = 0; },
     clearNav() { queue.length = 0; },
     /** Per-player controls: keyboard binding + pad + (P1) touch. */
+    /** U8: the keyboard bindings in use / replace them (CONTROLS remap; the scene saves them). */
+    get bindings() { return bindings; },
+    setBindings(b) { bindings = b; },
+    /** U8: report the next key presses raw as { type: 'keycap', code } (no nav events meanwhile). */
+    captureKey(on) { capture = !!on; },
     player(slot, out) {
       const B = bindings[slot];
       let dx = (anyDown(B.right) ? 1 : 0) - (anyDown(B.left) ? 1 : 0), dy = (anyDown(B.down) ? 1 : 0) - (anyDown(B.up) ? 1 : 0);
-      let fire = anyDown(B.fire), fire2 = anyDown(B.fire2);
+      let fire = anyDown(B.fire), fire2 = anyDown(B.fire2), shoot = B.shoot ? anyDown(B.shoot) : false;
       const p = pads.state(slot);
-      if (p.connected) { if (p.dx || p.dy) { dx = p.dx; dy = p.dy; } fire = fire || p.fire; fire2 = fire2 || p.fire2; }
+      if (p.connected) { if (p.dx || p.dy) { dx = p.dx; dy = p.dy; } fire = fire || p.fire; fire2 = fire2 || p.fire2; shoot = shoot || p.shoot; }
       if (slot === 0 && touch.active) {
         if (touch.stick.mag > 0) { dx = touch.stick.dx; dy = touch.stick.dy; }
         fire = fire || touch.fire; fire2 = fire2 || touch.fire2;
       }
-      out.dx = dx; out.dy = dy; out.fire = fire; out.fire2 = fire2;
+      out.dx = dx; out.dy = dy; out.fire = fire; out.fire2 = fire2; out.shoot = shoot;
       return out;
     },
     dispose() {

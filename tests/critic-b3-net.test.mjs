@@ -351,7 +351,7 @@ test('room: OFFERs with a wrong / missing protocol version are rejected before a
     const hostId = hostIdFor(room.code);
     assert.ok(b.clients.has(hostId), 'host registered sutd1-<CODE>-h');
     const g = await rawClient(b.port, { id: 'sutd1-g-test000001' });
-    const versions = [2, 0, '1', null, undefined];
+    const versions = [3, 1, 0, '2', null, undefined];   // U7: PROTO 2
     for (const [i, v] of versions.entries()) {
       g.send({ type: 'OFFER', dst: hostId, payload: { sdp: { type: 'offer', sdp: 'v=0' }, type: 'data', connectionId: `dc_${i}`, metadata: v === undefined ? {} : { v } } });
     }
@@ -359,7 +359,7 @@ test('room: OFFERs with a wrong / missing protocol version are rejected before a
     const rej = g.msgs.filter((m) => m.type === 'CANDIDATE').map((m) => m.payload?.su?.reason);
     assert.deepEqual(rej, versions.map(() => 'version'));
     // payload junk does not crash the host's broker handler
-    for (const p of [null, 5, 'x', [], { metadata: 'x' }, { metadata: { v: 2 }, connectionId: { a: 1 } }]) g.send({ type: 'OFFER', dst: hostId, payload: p ?? {} });
+    for (const p of [null, 5, 'x', [], { metadata: 'x' }, { metadata: { v: 3 }, connectionId: { a: 1 } }]) g.send({ type: 'OFFER', dst: hostId, payload: p ?? {} });
     g.send({ type: 'CANDIDATE', dst: hostId, payload: { candidate: 'garbage' } });
     await sleep(300);
     assert.equal(room.status, 'waiting', 'host still waiting for a real guest');

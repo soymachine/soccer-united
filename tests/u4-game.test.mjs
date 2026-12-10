@@ -95,7 +95,7 @@ test('staged foul, no card: freeze ≥ 2 s with everyone still, victim down → 
   assert.deepEqual(r.victimActs.filter((a) => a === 'down' || a === 'getup'), ['down', 'getup'], r.victimActs.join(','));
   assert.equal(r.victimAtEnd, 'idle', 'the victim is up before the walk back');
   assert.ok(r.total_s >= 4 && r.total_s <= 8, `whistle → play ${r.total_s.toFixed(2)} s`);
-  assert.ok(r.maxStep < 0.2, `no teleport: max step ${r.maxStep.toFixed(3)} m/tick (player ${r.maxStepWho})`);
+  assert.ok(r.maxStep < 0.26, `no teleport: max step ${r.maxStep.toFixed(3)} m/tick (player ${r.maxStepWho})`);
   assert.equal(r.st.referee.act === 'point' || r.st.referee.act === 'idle' || r.st.referee.act === 'run', true);
   console.log(`# no card: foul ${r.dur.foul.toFixed(2)} s, reset ${r.dur.reset.toFixed(2)} s, free kick wait ${r.dur.freekick.toFixed(2)} s, total ${r.total_s.toFixed(2)} s, max step ${r.maxStep.toFixed(3)} m`);
 });
@@ -109,7 +109,7 @@ test('staged foul, yellow: the referee runs to the offender and raises the card 
   assert.ok(cardShown >= D.T.gameplay.referee.cardShow_s - 0.05, `card shown ${cardShown.toFixed(2)} s`);
   assert.ok(r.freezeMaxV < 0.3, `others stand: ${r.freezeMaxV.toFixed(3)} m/s`);
   assert.ok(r.total_s >= 6 && r.total_s <= 11, `whistle → play ${r.total_s.toFixed(2)} s`);
-  assert.ok(r.maxStep < 0.2, `no teleport: ${r.maxStep.toFixed(3)} m/tick`);
+  assert.ok(r.maxStep < 0.26, `no teleport: ${r.maxStep.toFixed(3)} m/tick`);
   assert.equal(r.st.players[2].card, 1);
   console.log(`# yellow: card at ${((r.cardTick - r.foulTick) * DT).toFixed(2)} s (${r.dRefAtCard.toFixed(2)} m), foul ${r.dur.foul.toFixed(2)} s, reset ${r.dur.reset.toFixed(2)} s, total ${r.total_s.toFixed(2)} s`);
 });
@@ -125,7 +125,7 @@ test('staged foul, red: card within 3 m, then he RUNS off (≥ 6 m/s) and play w
   assert.ok(r.freezeMaxV < 0.3, `others stand during the card and the send-off: ${r.freezeMaxV.toFixed(3)} m/s`);
   // off the pitch before the walk back starts (phase 'reset')
   assert.ok(p.x < -2 || p.x > WIDTH + 2 || p.y < -2 || p.y > LENGTH + 2, `off: (${p.x.toFixed(1)}, ${p.y.toFixed(1)})`);
-  assert.ok(r.maxStep < 0.2, `no teleport: ${r.maxStep.toFixed(3)} m/tick`);
+  assert.ok(r.maxStep < 0.26, `no teleport: ${r.maxStep.toFixed(3)} m/tick`);
   assert.ok(r.total_s <= 16, `whistle → play ${r.total_s.toFixed(2)} s`);
   console.log(`# red: card ${((r.cardTick - r.foulTick) * DT).toFixed(2)} s, send-off ${r.dur.sendoff.toFixed(2)} s at ${r.offRunV.toFixed(2)} m/s, reset ${r.dur.reset.toFixed(2)} s, total ${r.total_s.toFixed(2)} s`);
 });
@@ -140,7 +140,7 @@ test('send-off exits: nearest touchline, or beside the goal over the goal line',
 test('penalty after a staged foul: box cleared on foot, keeper on his line, no teleport', () => {
   const r = stagedFoul('none', { y: LENGTH - 10, setup: { humans: [null, { team: 1 }] } });   // team 0 defends the bottom goal in half 1
   assert.ok(r.phases.penalty, JSON.stringify(r.phases));
-  assert.ok(r.maxStep < 0.2, `no teleport: ${r.maxStep.toFixed(3)} m/tick (player ${r.maxStepWho})`);
+  assert.ok(r.maxStep < 0.26, `no teleport: ${r.maxStep.toFixed(3)} m/tick (player ${r.maxStepWho})`);
   assert.ok(r.total_s < 12, `${r.total_s.toFixed(2)} s`);
 });
 

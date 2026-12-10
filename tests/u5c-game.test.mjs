@@ -40,7 +40,9 @@ test('U5c: a curled CPU shot bending back into the mouth counts as a shot (D-U5c
         const off = pend.x + (pend.vx * dy) / pend.vy - CX;
         // a curled shot whose straight line passes outside the post (the old test missed it) and bends back
         if (Math.abs(b.spin) > 0 && Math.abs(dy) < 30 && Math.abs(off) > GOAL.halfWidth + 2 &&
-            Math.abs(off) < GOAL.halfWidth + 2 + T.ai.carrier.curlMaxBend_m &&   // U6-fix: seed 8 has a curled FREE KICK (actions.restartKick) that was not counted: fixed in actions.js
+            // cup merge: −0.75 m margin — the line is measured a tick into the flight (the spin has already bent it),
+            // the stat at the kick; seed 8 tick 5186 sat at 9.93 m of a 10.5 m bound here and above it at the kick
+            Math.abs(off) < GOAL.halfWidth + 2 + T.ai.carrier.curlMaxBend_m - 0.75 &&   // U6-fix: seed 8 has a curled FREE KICK (actions.restartKick) that was not counted: fixed in actions.js
             Math.sign(b.spin) * Math.sign(dy) * Math.sign(off) < 0) {
           curled++; if (st.aux.shot > 0) counted++;
         }

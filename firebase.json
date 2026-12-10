@@ -1,0 +1,28 @@
+{
+  "hosting": {
+    "site": "soccer-united-game",
+    "public": ".",
+    "ignore": [
+      "firebase.json",
+      "**/.*",
+      "**/node_modules/**",
+      "**/README.md",
+      "CLAUDE.md",
+      "STATUS.md",
+      "re.txt",
+      "assets/**",
+      "docs/**",
+      "ref/**",
+      "server/**",
+      "tests/**",
+      "tools/**",
+      "data/teams-custom/**"
+    ],
+    "headers": [
+      {
+        "source": "**/*.@(js|mjs|json)",
+        "headers": [{ "key": "Cache-Control", "value": "no-cache" }]
+      }
+    ]
+  }
+}

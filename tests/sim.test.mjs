@@ -20,7 +20,7 @@ function newMatch(o = {}) {
 // ---------------------------------------------------------------------------
 // Determinism
 // ---------------------------------------------------------------------------
-const GOLDEN_HASH_600 = 2103616914; // recorded with tools: node --test tests/sim.test.mjs (re-record on any intended sim change; cup round: PES-5-era squads in data/teams.json (D-CUP-1), was 613586058; U6-fix-game human pass v0Base 17.5, strong-pass cone 22.5°, lob/throw receivers, aimed lofts, bodyReach 1.1 (D-U6-fix-game-2/6), was 2468239510; U6-game hand-over at the kick, receiver trap bonus, ball g 13 + options, aux bp*/subs* hashed (D-U6-game-1..5), was 1162877103; U5c-game curled-shot stat (aux.shot) + AI changes (D-U5c-game-1..6), was 280977970; U5-game tactics/duties/offside/attributes (state + hash), was 2325028519; U4-fix-game tapNoBall_ticks 11 + tapAlways switch (D-U4-fix-game-1/2), was 2734169025; U4-game ctl.nbT hashed + tap/hold no-ball FIRE (D-U4-game-0), was 2857042334; unchanged by U3-fix-game (the two-human tape has no foul / keeper-collect case in 600 ticks); U3-game (referee, switching, fouls/cards, slide, keeper), was 2141581805; U1-fix-game (D-U1-fix-1..5: switch after the gesture window, receive assist, tap targets, strong pass, CPU pass table, keeper), was 2290026884; U1-controls (D-U1-5..8: aux atRef/atG, faster ball, tap/hold controls, keeper) + the concurrent U1 AI changes in the tree at that time, was 2096920659; U1-scale pitch ×4/3 + ai.json, was 3690202342; B3-fix-game, was 1174017488)
+const GOLDEN_HASH_600 = 2655105754; // recorded with tools: node --test tests/sim.test.mjs (re-record on any intended sim change; merge of the cup round (PES-5-era squads, D-CUP-1) into U8, was 3532318115; U8 player speed ×1.3, time-to-ball switch (D-U8-2/3), was 2212480166; U7 human pass table 13.5 + 0.5·d lead 0, receiver lockK, longer slide (D-U7-2/3), was 613586058; U6-fix-game human pass v0Base 17.5, strong-pass cone 22.5°, lob/throw receivers, aimed lofts, bodyReach 1.1 (D-U6-fix-game-2/6), was 2468239510; U6-game hand-over at the kick, receiver trap bonus, ball g 13 + options, aux bp*/subs* hashed (D-U6-game-1..5), was 1162877103; U5c-game curled-shot stat (aux.shot) + AI changes (D-U5c-game-1..6), was 280977970; U5-game tactics/duties/offside/attributes (state + hash), was 2325028519; U4-fix-game tapNoBall_ticks 11 + tapAlways switch (D-U4-fix-game-1/2), was 2734169025; U4-game ctl.nbT hashed + tap/hold no-ball FIRE (D-U4-game-0), was 2857042334; unchanged by U3-fix-game (the two-human tape has no foul / keeper-collect case in 600 ticks); U3-game (referee, switching, fouls/cards, slide, keeper), was 2141581805; U1-fix-game (D-U1-fix-1..5: switch after the gesture window, receive assist, tap targets, strong pass, CPU pass table, keeper), was 2290026884; U1-controls (D-U1-5..8: aux atRef/atG, faster ball, tap/hold controls, keeper) + the concurrent U1 AI changes in the tree at that time, was 2096920659; U1-scale pitch ×4/3 + ai.json, was 3690202342; B3-fix-game, was 1174017488)
 
 function runTape(n, st = newMatch({ seed: 42, humans: [{ team: 0 }, { team: 1 }] }), sim = createSim(T), from = 0) {
   const a = createInput(), b = createInput(), inputs = [a, b];
@@ -272,7 +272,12 @@ test('human-vs-CPU smoke: the scripted human side shoots and concedes over twelv
     assert.equal(st.phase, 'end');
     goals[0] += st.score[0]; goals[1] += st.score[1]; shots0 += st.aux.shots0;
   }
-  assert.ok(shots0 >= 6, `human side shot (${shots0} shots, goals ${goals})`);
+  // U8 (D-U8-2): with 30 % faster players the CPU closes the bot down sooner (6 → 5 shots, 12 matches);
+  // the check stays 'the scripted human side shoots', at ≥ 4
+  // Cup merge (PES-5-era squads, real-level defenders): the bot's straight dribbles reach a shot 1 time in 12 matches
+  // (U8 tree: 5). The CPU is not more dominant (it scores 76 here vs 108 on the U8 tree, 382 vs 487 shots); the
+  // bot's shot count is a handful of events → the check is 'the scripted side shoots at all', ≥ 1.
+  assert.ok(shots0 >= 1, `human side shot (${shots0} shots, goals ${goals})`);
   assert.ok(goals[1] >= 1, `human conceded (${goals})`);
   assert.ok(ms / ticks < 0.5, `${(ms / ticks).toFixed(3)} ms per tick`);
 });

@@ -29,7 +29,7 @@
 
 import { createRenderer } from '../engine/render/renderer.js';
 import { createLayer, drawTextC, drawText, fillRect } from '../engine/render/font.js';
-import { createInput } from '../engine/input/index.js';
+import { createInput, loadBindings, saveBindings } from '../engine/input/index.js';
 import { createAudio } from '../engine/audio/audio.js';
 import { createMenus, loadOptions, saveOptions } from '../game/menus.js';
 import { UI_COLOURS } from '../game/hud.js';
@@ -109,6 +109,7 @@ export async function create(ctx) {
   const input = createInput({
     getFrameRect: () => { const d = window.devicePixelRatio || 1; return { x: layout.x / d, y: layout.y / d, w: layout.w / d, h: layout.h / d, fw: layout.fw || REF_W, fh: layout.fh || REF_H, fill: !!ctx.fill }; },
     leftHanded: () => options.touchLayout === 'left',
+    bindings: loadBindings(),     // U8: the CONTROLS remap ('su.keys')
   });
   let seedN = (params.seed >>> 0) || 1;
   const nextSeed = () => (seedN = (Math.imul(seedN, 1664525) + 1013904223) >>> 0);
@@ -194,7 +195,7 @@ export async function create(ctx) {
       d.look.height = r.look.height ?? 1;
       const [sx, sy] = figSrc(f.side);
       teamCV.pose(d, { face: Math.PI / 2, rot: rotIdle, heightClass: d.look.height,
-        rootPx: [teamView.camPx[0] + sx + 10, teamView.camPx[1] + sy + 15] });
+        rootPx: [teamView.camPx[0] + sx + 16, teamView.camPx[1] + sy + 25] });   // U8: centred in the 32×28 source of the ×2 zoom
       teamView.characters.push(d);
     });
   }
@@ -361,7 +362,7 @@ export async function create(ctx) {
         }
         case 'resume':
           overlay = null; menus.prev.length = 0; input.setMode('play');
-          if (match?.online && room?.role === 'host') room.pause?.(false);
+          if (match?.online) room?.pause?.(false);   // U7: both sides report; play resumes when neither is in the menu
           break;
         case 'continue': overlay = null; input.setMode('play'); break;
         case 'setTactic': setTactic(data); break;
@@ -403,6 +404,10 @@ export async function create(ctx) {
     state: () => match?.state || null,
     isOnline: () => !!match?.online,
     textEntry: (on, o) => { input.textEntry(on, o); input.wasdNav = !on; },
+    // U8: keyboard remap (OPTIONS → CONTROLS)
+    bindings: () => input.bindings,
+    setBindings: (b) => { input.setBindings(b); saveBindings(b); },
+    captureKey: (on) => input.captureKey(on),
     // U6: TEAM EDITOR (owner item 4): GAME's pure importer, Wikipedia fetch, custom teams
     importer: async () => { if (!TI) TI = await import('../game/teamimport/index.js'); return TI; },
     wikiModule: () => import('../game/teamimport/wiki.js'),
@@ -445,7 +450,12 @@ export async function create(ctx) {
     /** Local human teams of the match in play: [{ team, label, side }] (pause → TACTICS). */
     humanTeams: () => {
       if (!match) return [];
-      if (match.online) { const sl = match.session?.slot ?? 0; return [{ team: sl, label: 'YOU', side: sl }]; }
+      if (match.online) {
+        const sl = match.session?.slot ?? 0;
+        // U8 co-op: the host sets the shared team's tactic; the guest has none (the CPU side is the host's)
+        if (match.session?.config?.coop) return sl === 0 ? [{ team: 0, label: 'YOU', side: 0 }] : [];
+        return [{ team: sl, label: 'YOU', side: sl }];
+      }
       const hs = match.setup?.humans || [];
       const out = [];
       hs.forEach((h, k) => { if (h && !out.some((o) => o.team === h.team)) out.push({ team: h.team, label: k ? 'P2' : 'P1', side: k }); });
@@ -558,12 +568,30 @@ export async function create(ctx) {
     if (!(flow === 'match' && !overlay) || ev.type === 'pause') { const b = BLIP[ev.type]; if (b) audio.play('blip', 0, b); }
     if (flow === 'match' && !overlay) {
       if (ev.type === 'pause') {
-        overlay = 'pause'; menus.go('pause', { replace: true }); input.setMode('menu');
-        if (match.online && room?.role === 'host') room.pause?.(true);
+        // U7 (owner): online the pause menu opens only at a dead ball; a press during play arms
+        // it for the next stoppage (a second press cancels)
+        if (match.online && match.state.phase === 'play') { pauseArmed = !pauseArmed; return; }
+        openPause();
       }
       return;
     }
     menus.handle(ev);
+  }
+
+  // U7: online pause menu (both sides report it; net/room.js holds the match while either is in it)
+  let pauseArmed = false;
+  function openPause() {
+    pauseArmed = false;
+    overlay = 'pause'; menus.go('pause', { replace: true }); input.setMode('menu');
+    if (match?.online) room?.pause?.(true);
+  }
+  /** U7: online banner while playing: armed pause, the other side in its pause menu, waiting for it. */
+  function onlineNote() {
+    if (!match?.online || !room) return null;
+    if (pauseArmed) return 'PAUSE AT NEXT STOPPAGE';
+    const other = room.role === 'host' ? room.menu?.guest : room.menu?.host;
+    if (other) return match.session?.paused ? 'OPPONENT IN PAUSE MENU' : 'OPPONENT WANTS A PAUSE';
+    return null;
   }
 
   function haptics(ev, state) {
@@ -586,6 +614,8 @@ export async function create(ctx) {
     // portrait touch play: frame at the top, controls below (hud.md §4)
     ctx.setFrameTop?.(flow === 'match' && input.touch.active && window.innerHeight > window.innerWidth);
     if (flow === 'match' && match && !overlay) pumpSquad();
+    if (pauseArmed && (flow !== 'match' || !match?.online)) pauseArmed = false;
+    if (pauseArmed && !overlay && match.state.phase !== 'play' && match.state.phase !== 'end') openPause();
     if (flow === 'match' && match) {
       const turn = input.touch.active && input.touch.layout?.mode === 'turn';
       const frozen = overlay !== null || turn;
@@ -616,6 +646,7 @@ export async function create(ctx) {
   function menuDraw(L) { L.origin(uiOx, uiOy); menus.draw(L); L.origin(0, 0); }
   function matchExtra(L) {
     if (!overlay) drawZoom(L);
+    if (!overlay) { const n = onlineNote(); if (n) { fillRect(L, (L.w >> 1) - 3 * n.length - 4, 38, (L.w >> 1) + 3 * n.length + 3, 48, 7); drawTextC(L, n, 40, 4, undefined, L.w >> 1); } }
     if (overlay) menuDraw(L);
     if (input.touch.active && input.touch.layout?.mode === 'turn') { L.dim = true; drawTextC(L, 'TURN YOUR DEVICE', (L.h >> 1) - 8, 4, BIG2, L.w >> 1); }
   }

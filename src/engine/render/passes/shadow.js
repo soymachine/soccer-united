@@ -44,7 +44,7 @@
 import { createProgram } from '../../gl/program.js';
 import { createDataTexture, createEmptyVAO, bindTexture } from '../../gl/target.js';
 import { SX, SY, SZ } from '../projection.js';
-import { WORLD_SCALE } from '../../../game/pitch.js';
+import { WORLD_SCALE, PLAYER_SCALE } from '../../../game/pitch.js';
 import { createSun, lights as lightList } from '../../light/sun.js';
 import { goalGeometry, goalShadowParams, flagAnchors, FLAG } from '../goal.js';
 import '../gbuffer.js';
@@ -378,7 +378,7 @@ export function ballGround(b, out) {
  * Skips figures with flag NO_SHADOW (16) or `hidden`.
  */
 export function characterCaster(T) {
-  const rpM = T.anim?.rpMetres ?? 0.14;
+  const rpM = (T.anim?.rpMetres ?? 0.14) * PLAYER_SCALE;   // U8: capsule radii of the scaled figure
   const CS = T.render.shadow?.character || {};
   // [jointA, jointB, radius (rp)]: thighs, shins, feet, arms, torso, neck
   const R = { thigh: CS.thigh_rp ?? 0.95, shin: CS.shin_rp ?? 0.9, foot: CS.foot_rp ?? 0.6, arm: CS.arm_rp ?? 0.5,

@@ -39,7 +39,7 @@
 import { createProgram } from '../../gl/program.js';
 import { createDataTexture, createEmptyVAO, bindTexture } from '../../gl/target.js';
 import { SX, SY, SZ, KEY_MIN, KEY_MAX } from '../projection.js';
-import { WORLD_SCALE } from '../../../game/pitch.js';
+import { WORLD_SCALE, PLAYER_SCALE } from '../../../game/pitch.js';
 import '../gbuffer.js';
 
 export const INST_W = 34;            // texels per character row
@@ -366,13 +366,13 @@ export function createCharactersPass(glc, { T, margin = 1, maxCharacters } = {})
   const shape = JSON.parse(JSON.stringify(DEFAULT_SHAPE));
   deepAssign(shape, RC.shape || {});
   shape.checkSize = RC.checkSize ?? shape.checkSize;
-  const pxS = WORLD_SCALE;            // profile render scale at pass creation (U1)
+  const pxS = WORLD_SCALE * PLAYER_SCALE;   // profile render scale at pass creation (U1; U8 × the figure scale)
   scaleShape(shape, pxS);
   const depthScale = T.anim?.rig?.figureDepthScale ?? 0.5;
   // depth pivot between the ankles (projection.js figurePivotPx, inlined allocation-free in packOne)
   let pivotZ = T.anim?.rig?.figureDepthPivot_m ?? 0;
   const pivotHeadZ = T.anim?.rig?.figureDepthPivotMinHeadZ_m ?? 0;   // upright figures only (head z ≥ this)
-  const rpM = T.anim?.rpMetres ?? 0.14;
+  const rpM = (T.anim?.rpMetres ?? 0.14) * PLAYER_SCALE;   // U8: rig px → metres of the scaled figure
 
   const prog = createProgram(glc, { name: 'characters', vs: VS, fs: FS, defines: { MARGIN: margin } });
   const vao = createEmptyVAO(glc);

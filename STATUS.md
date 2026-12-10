@@ -1,6 +1,6 @@
 # STATUS — Soccer United (owned by orchestrator)
 
-_Last updated: 2026-12-10 — CUP round (International Cup mode, PES-5-era squads, extra time + penalty shootouts) done; awaiting owner playtest_
+_Last updated: 2026-12-10 — U8 merged with the CUP round (International Cup mode, PES-5-era squads, extra time + penalty shootouts); awaiting owner playtest_
 
 ## Goal
 Browser 90s-style top-down pixel soccer, own WebGL engine (no libraries),
@@ -94,3 +94,19 @@ online multiplayer by room code on a free backend.
 - TEAM EDITOR + Wikipedia import (en/es parser, stat estimator, CSV/paste, localStorage; CLI tools/teams/import-wiki.mjs → git-ignored data/teams-custom/). Transfermarkt not scraped (terms). Fixtures use invented names.
 - Ball: gravity 13, faster passes (20 m pass 1.07→0.93 s, lob hang 1.49→1.38 s); OPTIONS → BALL PHYSICS 6 sliders, host's values online.
 - fun100 PASS (2.47–2.49 goals, 22 s/shot, save 0.51–0.54). node --test 469: 465 pass / 1 fail (sim-cold-alloc 1034 B/tick vs 1000) / 3 todo. Ref byte-identical. Report docs/tracking/rounds/U6/U6.md.
+
+## U7 result (owner round 7, first online playtest) — 2026-12-09
+- Deploy: Firebase Hosting project `soccer-united-game` (`firebase.json` serves index.html, src/, data/ only).
+- Online jumps: guest view smoothing layer (D-U7-1). Steps > 0.4 m per frame at a control switch 79 → 0 (RTT 150 ms probe).
+- SHOOT key: X / H / pad X; charge + release = driven kick, no ball = instant slide (D-U7-2).
+- Short pass: the receiver ignores the stick held for the pass; aimed at his feet; slower short passes. Received with the stick held 4/59 → 53/60 (D-U7-3). Scripted-human smoke shots 13 → 6 (at the minimum).
+- Slide +30 % (standstill ~6.0 m, run ~8.1 m).
+- Online: the guest uses the arrows; each side picks its own team; pause menu only at a dead ball, resumes when both have left (D-U7-4/5). PROTO 2.
+- Open: no SHOOT button on the touch layout; a guest SHOOT press missed for the whole input-redundancy window is lost (FIRE has late-press recovery); real two-machine playtest needed.
+
+## U8 result (owner round 8) — 2026-12-10
+- CONTROLS: KEYBOARD panel, 7 actions × P1/P2 key cells, remap with FIRE + key (a used key is swapped), RESET KEYS, saved in `su.keys`; help moved to HOW TO PLAY (3 titled sections) (D-U8-1).
+- Players ×1.3 drawn size (`render.playerScale`, figures + shadows + marker only) and ×1.3 speed / accel / decel (D-U8-2). CPU vs CPU 8 matches: 3.0 goals, 17.6 shots, 16 s/shot, save rate 0.55, all acceptance checks pass (old speed: 2.0 goals, 26 s/shot, failed shot rate).
+- Switch: time to the ball (intercept solver) with a stick-direction bonus (D-U8-3).
+- Online co-op room: host + guest on team 0 vs the CPU; the guest picks the CPU team (D-U8-4).
+- Open: online prediction p95 at 250–300 ms RTT rises with the speed (0.14 → 0.59 m on the red-card seed; budgets raised); scripted-human smoke shots 6 → 5 (minimum lowered to 4); co-op needs a real two-machine playtest.

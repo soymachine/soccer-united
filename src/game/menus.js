@@ -29,6 +29,7 @@ import { createSquad, loadSavedTactic, saveTactic } from './view/squad.js';
 import { createBallScreen, loadBallOpts, saveBallOpts } from './view/ball-physics.js';
 import { createTeamEditor } from './view/team-editor.js';
 import { createCupScreens } from './view/cup-screens.js';
+import { DEFAULT_BINDINGS, KEY_ACTIONS, RESERVED_KEYS, keyLabel, rebind } from '../engine/input/index.js';
 
 // ---------------------------------------------------------------------------
 // Options
@@ -127,6 +128,9 @@ const ITEM_HIT = { x0: 40, x1: 279 };
 /** U5-fix-front: pause → TACTICAL VIEW hint row (inside the pause panel) and the keys that leave it. */
 const VIEW_Y = 178, BOARD_EXIT = new Set(['fire', 'back', 'pause', 'tap', 'tabPrev', 'tabNext']);
 const KEY_WORDS = ['ENTER', 'ESC'], PAD_WORDS = ['FIRE', 'B'], TOUCH_WORDS = ['TAP', 'BACK'];
+/** U8 CONTROLS table: [action, label] rows and the layout (columns x, first row y, row step, menu items y). */
+const KEY_ROWS = [['up', 'UP'], ['down', 'DOWN'], ['left', 'LEFT'], ['right', 'RIGHT'], ['fire', 'FIRE / PASS'], ['shoot', 'SHOOT'], ['fire2', 'B / SWITCH']];
+const CT = { x: [36, 140, 222], y0: 56, dy: 12, items: 172 };
 
 export function createMenus({ teams, options, env }) {
   let list = teams?.teams || [];
@@ -146,7 +150,7 @@ export function createMenus({ teams, options, env }) {
   const room = { obj: null, code: '', status: '', statusInk: W, copiedT: -1e9, entry: '', joining: false, connected: false };
   const ts = {                     // team select
     idx: [0, 1], kit: ['home', 'home'], locked: [false, false], focus: 0, mode: 'cpu',
-    cpuAnim: 0, clashT: -1e9, online: null,
+    cpuAnim: 0, clashT: -1e9, online: null, remoteSel: null,   // U7: remoteSel = the peer's last team-select cursor { room, sel }
   };
   let lastTapItem = -1;
   let confirmQuit = false;
@@ -298,18 +302,61 @@ export function createMenus({ teams, options, env }) {
     go('squad', { replace: true });
   }
 
+  // ---- U8: CONTROLS — keyboard remap (owner: "remappable buttons, keyboard at least") ----
+  const ctl = { col: 0, wait: false, note: '', noteT: -1e9, lastTap: -1 };
+  const keys = () => env.bindings?.() || DEFAULT_BINDINGS;
+  function setKeys(b) { env.setBindings?.(b); }
+  const defaultKeys = () => { const b = keys(); return KEY_ACTIONS.every((a) => b[0][a]?.[0] === DEFAULT_BINDINGS[0][a][0] && b[1][a]?.[0] === DEFAULT_BINDINGS[1][a][0]); };
+  function note(t) { ctl.note = t; ctl.noteT = m.t; }
+  function startCapture() { ctl.wait = true; env.captureKey?.(true); }
+  function stopCapture() { ctl.wait = false; env.captureKey?.(false); }
+  function controlsInput(ev) {
+    const t = ev.type;
+    if (ctl.wait) {
+      if (t === 'keycap') {
+        stopCapture();
+        if (ev.code === 'Escape') return;
+        if (RESERVED_KEYS.has(ev.code)) { note(`${keyLabel(ev.code)} IS RESERVED`); return; }
+        const a = KEY_ROWS[m.sel][0], before = keys();
+        let other = null;   // the action that had this key (it gets ours: a swap)
+        for (let q = 0; q < 2; q++) for (const k of KEY_ACTIONS) if ((q !== ctl.col || k !== a) && before[q][k].includes(ev.code)) other = [q, k];
+        setKeys(rebind(before, ctl.col, a, ev.code));
+        note(other ? `SWAPPED WITH P${other[0] + 1} ${KEY_ROWS.find((r) => r[0] === other[1])[1]}` : `P${ctl.col + 1} ${KEY_ROWS[m.sel][1]}: ${keyLabel(ev.code)}`);
+      } else if (ev.pad != null && (t === 'back' || t === 'fire')) stopCapture();   // a pad cancels
+      return;
+    }
+    const its = items(), it = its[m.sel];
+    if (t === 'up') moveSel(-1);
+    else if (t === 'down') moveSel(1);
+    else if ((t === 'left' || t === 'right') && it?.row) ctl.col = t === 'left' ? 0 : 1;
+    else if (t === 'fire') it?.fire?.();
+    else if (t === 'back') back();
+    else if (t === 'tap') {
+      for (let i = 0; i < its.length; i++) {
+        const r = its[i];
+        if (ev.y < r.y - 3 || ev.y >= r.y + 10 || ev.x < 20 || ev.x > 300) continue;
+        const col = r.row && ev.x >= CT.x[2] - 6 ? 1 : 0;
+        if (ctl.lastTap === i && m.sel === i && (!r.row || col === ctl.col)) { ctl.lastTap = -1; r.fire?.(); }
+        else { m.sel = i; if (r.row) ctl.col = col; ctl.lastTap = i; }
+        return;
+      }
+    }
+  }
+
   // ---- generic item lists ----
   /** Items of the current screen: { label, x, y, disabled?, hint?, fire?(), left?(), right?(), value?() }. */
   function items() {
     switch (m.screen) {
       case 'play': {
         const touch = env.touchOnly?.();
-        const hint2 = touch ? 'NEEDS 2 PADS OR KEYBOARD' : env.hasSecondDevice?.() ? null : 'P2: WASD+F';
+        const hint2 = touch ? 'NEEDS 2 PADS OR KEYBOARD' : env.hasSecondDevice?.() ? null : defaultKeys() ? 'P2: WASD+F' : 'P2 KEYS: SEE CONTROLS';
         const out = [
           { label: 'VS CPU', fire: () => openTeams('cpu') },
           { label: 'INTERNATIONAL CUP', fire: () => cup.open() },
           { label: 'LOCAL 2 PLAYERS', disabled: !!touch, hint: hint2, fire: () => openTeams('local2') },
           { label: 'ONLINE: CREATE ROOM', fire: () => createRoom() },
+          // U8 (owner: online with both players on the same team): co-op vs the CPU
+          { label: 'ONLINE: CO-OP ROOM', fire: () => createRoom(true) },
           { label: 'ONLINE: JOIN ROOM', fire: () => go('join') },
           { label: 'OPTIONS', fire: () => go('options') },
           { label: 'TEAM EDITOR', fire: () => go('editor') },   // U6: real squads from Wikipedia / CSV
@@ -334,8 +381,16 @@ export function createMenus({ teams, options, env }) {
         out.push({ label: 'BACK', x: 40, y: 48 + 11 * OPTION_DEFS.length, fire: () => back() });
         return out;
       }
-      case 'controls':
-        return [{ label: 'BACK', x: 40, y: 216, fire: () => back() }];   // U3: below the help rows (U5: 12 rows of 9 px)
+      case 'controls': {
+        // U8: 7 key rows (the table; drawn by drawControls) + RESET KEYS / HOW TO PLAY / BACK
+        const out = KEY_ROWS.map(([a, label], i) => ({ label, key: a, x: CT.x[0], y: CT.y0 + CT.dy * i, row: true, fire: () => startCapture() }));
+        out.push({ label: 'RESET KEYS', x: 40, y: CT.items, fire: () => { setKeys(DEFAULT_BINDINGS); note('KEYS RESET'); } });
+        out.push({ label: 'HOW TO PLAY', x: 40, y: CT.items + 13, fire: () => go('howto') });
+        out.push({ label: 'BACK', x: 40, y: CT.items + 26, fire: () => back() });
+        return out;
+      }
+      case 'howto':
+        return [{ label: 'BACK', x: 40, y: 224, fire: () => back() }];
       case 'create':
         return [{ label: 'COPY LINK', x: 88, y: 160, fire: () => copyLink() }];
       case 'join':
@@ -396,7 +451,8 @@ export function createMenus({ teams, options, env }) {
     if (s === 'half' || s === 'full' || s === 'left') return;
     const p = m.prev.pop();
     if (s === 'editor') env.textEntry?.(false);
-    if (s === 'options' || s === 'controls' || s === 'ball') { m.screen = p || 'title'; m.sel = 0; env.textEntry?.(false); return; }
+    if (s === 'controls' && ctl.wait) { stopCapture(); return; }
+    if (s === 'options' || s === 'controls' || s === 'ball' || s === 'howto') { m.screen = p || 'title'; m.sel = s === 'howto' ? 8 : 0; env.textEntry?.(false); return; }
     go(p || 'title', { replace: true });
     if (m.screen === 'title') m.prev.length = 0;
   }
@@ -415,7 +471,54 @@ export function createMenus({ teams, options, env }) {
     if (ts.idx[0] === ts.idx[1]) ts.idx[1] = (ts.idx[0] + 1) % list.length;
     ts.kit = ['home', 'home'];
     go('teams');
+    if (online) {
+      // U7 (owner: "online, the opponent should choose his team"): each side drives its own panel
+      // (host left, guest right) and sends its cursor; the other side's arrives as 'teamsel'
+      ts.focus = mySide();
+      if (ts.remoteSel && ts.remoteSel.room === online) applyRemoteSel(ts.remoteSel.sel);
+      sendSel();
+    }
     updateFigures();
+  }
+  // ---- U7: online team select (net/room.js teamSel / 'teamsel') ----
+  function mySide() { return ts.online && ts.online.role !== 'host' ? 1 : 0; }
+  function sendSel() {
+    const me = mySide();
+    ts.online?.teamSel?.({ code: list[ts.idx[me]]?.code, kit: ts.kit[me], locked: ts.locked[me], team: list[ts.idx[me]] });
+  }
+  function onRemoteSel(r, sel) {
+    ts.remoteSel = { room: r, sel };
+    if (m.screen === 'teams' && ts.online === r) applyRemoteSel(sel);
+  }
+  function applyRemoteSel(sel) {
+    const other = 1 - mySide();
+    let i = list.findIndex((t) => t.code === sel.code);
+    if (i < 0 && sel.team) { list = list.concat([{ ...sel.team, remote: true }]); i = list.length - 1; }   // the peer's custom team (shown only)
+    if (i < 0) return;
+    ts.idx[other] = i; ts.kit[other] = sel.kit; ts.locked[other] = !!sel.locked;
+    updateFigures();
+    if (ts.online?.role === 'host' && ts.locked[0] && ts.locked[1]) startFromTeams();
+  }
+  function onlineTeamsInput(ev) {
+    const side = mySide(), t = ev.type;
+    if (t === 'left' || t === 'right') {
+      if (ts.locked[side]) return;
+      ts.idx[side] = (ts.idx[side] + (t === 'left' ? -1 : 1) + list.length) % list.length;
+      ts.kit[side] = 'home';
+      if (ts.idx[0] === ts.idx[1]) ts.idx[side] = (ts.idx[side] + (t === 'left' ? -1 : 1) + list.length) % list.length;
+      updateFigures(); sendSel();
+    } else if (t === 'up' || t === 'down') {
+      if (ts.locked[side] || !list[ts.idx[side]]?.kits?.away) return;
+      ts.kit[side] = ts.kit[side] === 'home' ? 'away' : 'home';
+      updateFigures(); sendSel();
+    } else if (t === 'fire' || t === 'pause') {
+      if (ts.locked[side]) return;
+      ts.locked[side] = true; sendSel();
+      if (ts.online.role === 'host' && ts.locked[0] && ts.locked[1]) startFromTeams();
+    } else if (t === 'back') {
+      if (ts.locked[side]) { ts.locked[side] = false; sendSel(); return; }
+      closeRoom(); go('play', { replace: true });
+    }
   }
   function clashFix() {
     // same resolver (and OKLab threshold) as the match view, so the kits shown
@@ -433,8 +536,7 @@ export function createMenus({ teams, options, env }) {
     const p2 = ts.mode === 'local2' && (ev.pad === 1 || /^Key[WASDFG]$/.test(ev.code || ''));
     const side = ts.mode === 'local2' ? (p2 ? 1 : 0) : ts.focus;
     const t = ev.type;
-    // online: the host picks both teams (room.start carries home/away); the guest waits
-    if (ts.online && ts.online.role !== 'host' && t !== 'back') return;
+    if (ts.online) { onlineTeamsInput(ev); return; }   // U7: each side picks its own team
     // VS CPU: the CPU is still picking (cursor animation) — only BACK is taken, so a
     // quick second FIRE cannot confirm a team the screen never showed (B3-fix-ui)
     if (ts.mode === 'cpu' && ts.cpuAnim > 0 && t !== 'back') return;
@@ -486,12 +588,12 @@ export function createMenus({ teams, options, env }) {
   function humanSides() { return ts.online ? [] : ts.mode === 'local2' ? [0, 1] : [0]; }
 
   // ---- rooms ----
-  async function createRoom() {
+  async function createRoom(coop = false) {
     go('create');
-    Object.assign(room, { obj: null, code: '', status: 'WAITING FOR FRIEND', statusInk: W, connected: false });
+    Object.assign(room, { obj: null, code: '', status: 'WAITING FOR FRIEND', statusInk: W, connected: false, coop });
     try {
       const api = await env.roomApi();
-      const r = await api.createRoom(env.roomOpts?.() || {});
+      const r = await api.createRoom({ ...(env.roomOpts?.() || {}), ...(coop ? { coop: true } : {}) });
       if (m.screen !== 'create') { r.close?.(); return; }
       room.obj = r; room.code = codeSymbols(r.code).slice(0, CODE_LEN) || r.code;
       wireRoom(r);
@@ -513,6 +615,7 @@ export function createMenus({ teams, options, env }) {
     env.actions('room', r);
     r.on?.('peer', () => { room.status = 'CONNECTED!'; room.statusInk = U()[0]; });
     r.on?.('ready', () => onReady(r));
+    r.on?.('teamsel', (sel) => onRemoteSel(r, sel));   // U7: the other side's team-select cursor
     r.on?.('error', (e) => { room.status = roomErrorText(e); room.statusInk = R; room.joining = false; });
     r.on?.('closed', () => { if (room.obj === r && !room.connected) { room.status = 'NETWORK BLOCKED - TRY AGAIN'; room.statusInk = R; } room.joining = false; });
     r.on?.('status', (s) => { if (typeof s === 'string' && !room.connected && /connect/i.test(s)) room.status = 'CONNECTING'; });
@@ -572,6 +675,8 @@ export function createMenus({ teams, options, env }) {
     }
     if (s === 'squad') { squad?.handle(ev); return; }
     if (cup.has(s) && cup.handle(ev)) return;
+    if (s === 'controls') { controlsInput(ev); return; }
+    if (s === 'howto') { if (ev.type === 'fire' || ev.type === 'back' || ev.type === 'tap') back(); return; }
     if (s === 'ball') { ballScreen().handle(ev); return; }
     if (s === 'editor') { teamEditor().handle(ev); return; }
     if (s === 'half') { if (ev.type === 'fire' || ev.type === 'tap') env.actions('continue'); return; }
@@ -645,9 +750,9 @@ export function createMenus({ teams, options, env }) {
 
   // ---- drawing ----
   function cursor(L, x, y) { if ((m.t % 30) < 20) drawText(L, '▶', x - 10, y, R); }
-  function drawItems(L, its) {
+  function drawItems(L, its, off = 0) {
     its.forEach((it, i) => {
-      const selected = i === m.sel;
+      const selected = i + off === m.sel;
       // U2-fix: disabled rows (online guest) in grey without the drop shadow: readable over the
       // pitch (the old panel-green ink had almost no contrast), still distinct from live rows
       const ink = selected && !it.disabled ? W : G;
@@ -687,7 +792,7 @@ export function createMenus({ teams, options, env }) {
 
   function drawCreate(L) {
     panel(L, 40, 60, 279, 199);
-    drawTextC(L, 'ROOM CODE', 72, W);
+    drawTextC(L, room.coop ? 'CO-OP ROOM CODE' : 'ROOM CODE', 72, W);
     if (room.code) {
       drawTextC(L, formatCode(room.code), 90, W, { scale: 3 });
       drawTextC(L, 'SHARE LINK:', 130, G);
@@ -718,15 +823,16 @@ export function createMenus({ teams, options, env }) {
   }
 
   function drawTeams(L) {
-    drawTextC(L, 'CHOOSE TEAMS', 8, W, { scale: 2 });
+    drawTextC(L, ts.online?.coop ? 'CO-OP: CHOOSE TEAMS' : 'CHOOSE TEAMS', 8, W, { scale: 2 });
     const zoom = L.zoom;
     L.zoomN = 0;
     for (let side = 0; side < 2; side++) {
       const x = side ? 168 : 8, y = 30, team = list[ts.idx[side]];
       const locked = ts.locked[side];
       panel(L, x, y, x + 143, y + 185, { border: locked ? U()[side] : W });
-      const cpu = ts.mode === 'cpu' && side === 1;
-      const lab = cpu ? 'CPU' : side ? 'P2' : 'P1';
+      const coop = !!ts.online?.coop;   // U8: both players on the left team, the right one is the CPU (the guest picks it)
+      const cpu = (ts.mode === 'cpu' || coop) && side === 1;
+      const lab = coop ? (side ? 'CPU' : 'P1+P2') : cpu ? 'CPU' : side ? 'P2' : 'P1';
       if (ts.online && ts.online.role === (side ? 'guest' : 'host')) drawText(L, 'YOU', x + 118, y + 5, U()[side]);
       const blinkLab = ts.focus === side && ts.mode !== 'local2' && !locked && (m.t % 30) >= 20;   // focused panel: label blinks
       if (!blinkLab) drawText(L, lab, x + 6, y + 5, cpu ? G : U()[side]);
@@ -737,7 +843,7 @@ export function createMenus({ teams, options, env }) {
       zoom[b] = zx + L.ox; zoom[b + 1] = zy + L.oy; zoom[b + 2] = 64;   // zoom windows are in frame px (U2: + menu origin)
       zoom[b + 3] = 56;
       const src = env.figureSrc?.(side);
-      zoom[b + 4] = src ? src[0] : zx + L.ox; zoom[b + 5] = src ? src[1] : zy + L.oy; zoom[b + 6] = 3;
+      zoom[b + 4] = src ? src[0] : zx + L.ox; zoom[b + 5] = src ? src[1] : zy + L.oy; zoom[b + 6] = 2;   // U8: ×2 (the figures are 30 % taller)
       L.zoomN = side + 1;
       if (!team) continue;
       drawTextC(L, team.code, y + 82, W, { scale: 2 }, x + 72);
@@ -757,7 +863,8 @@ export function createMenus({ teams, options, env }) {
     // U2: the pitch size of the coming match (OPTIONS → PITCH SIZE; online the host's choice)
     const guest = ts.online && ts.online.role !== 'host';
     drawTextC(L, guest ? 'PITCH SIZE: SET BY HOST' : `PITCH SIZE: ${pitchPreset(options.pitchSize).label}`, 226, G);
-    hintLine(L, ts.online && ts.online.role !== 'host' ? 'HOST PICKS THE TEAMS' : ts.mode === 'local2' ? 'P1 ARROWS+SPACE  P2 WASD+F' : '◀▶ TEAM  ▲▼ KIT  FIRE:READY');
+    const meLocked = ts.online && ts.locked[mySide()];
+    hintLine(L, ts.online ? (meLocked ? (ts.locked[1 - mySide()] ? 'STARTING...' : `WAITING FOR ${ts.online.coop ? 'FRIEND' : 'OPPONENT'}  B:CHANGE`) : ts.online.coop && mySide() ? '◀▶ CPU TEAM  ▲▼ KIT  FIRE:READY' : '◀▶ TEAM  ▲▼ KIT  FIRE:READY') : ts.mode === 'local2' ? (defaultKeys() ? 'P1 ARROWS SPACE X  P2 WASD F H' : 'KEYS: OPTIONS > CONTROLS') : '◀▶ TEAM  ▲▼ KIT  FIRE:READY');
   }
 
   function drawOptions(L) {
@@ -767,34 +874,58 @@ export function createMenus({ teams, options, env }) {
     hintLine(L, `◀▶ CHANGE  ${keysOf()[1]}:BACK`);
   }
   function drawControls(L) {
-    drawTextC(L, 'CONTROLS', 16, W, { scale: 2 });
-    // keys per player (P1 / P2 columns)
-    const keys = [['', 'P1', 'P2'], ['MOVE', 'ARROWS', 'WASD'], ['FIRE', 'SPACE/X', 'F'], ['B', 'Z', 'G'], ['PAUSE', 'ESC/P', 'ESC/P']];
-    keys.forEach((r, i) => { drawText(L, r[0], 40, 46 + 11 * i, G); drawText(L, r[1], 136, 46 + 11 * i, W); drawText(L, r[2], 220, 46 + 11 * i, W); });
-    // U3-fix-front (critic: rows under P1/P2 read as per-player): what the buttons do is the
-    // same for both players, so it is written as full-width lines below the key table.
-    // U1 (D-U1-5/6) kicks; U4 (D-U4-game-*, owner item 3) without the ball: a TAP of FIRE
-    // (released within gameplay.controls.tapMax_ticks, 0.15 s) switches to the mate nearest
-    // the ball; HOLDING it past that slides at once along the stick (or facing); a ball in
-    // the air within reach is headed on the press. The only automatic switch is to a
-    // team-mate who gains the ball.
-    const how = [
-      ['WITH BALL', 'TAP FIRE: PASS TO NEAREST MATE'],
-      ['', 'HOLD FIRE: HARD PASS, SHOT NEAR GOAL'],
-      ['', 'THEN STICK BACK: LOB  SIDE: CURL'],
-      ['NO BALL', 'TAP FIRE: SWITCH TO MATE NEAREST BALL'],
-      ['', 'HOLD FIRE: SLIDE TACKLE ALONG STICK'],
-      ['', 'BALL IN THE AIR NEAR YOU: HEADER'],
-      ['', 'B: SWITCH TO MATE NEAREST BALL'],
-      // U6 (owner item 3, D-U6-game-0): a pass hands control to its receiver at the kick
-      ['AUTO', 'PASS: YOU TAKE THE RECEIVER AT ONCE'],
-      ['PAD', 'A=FIRE  B=B  START=PAUSE'],
-      ['ZOOM', '+ / -  WHEEL  PINCH'],   // U2
-      // U5: SQUAD / TACTIC before the match and from the pause menu; the offside law (OPTIONS)
-      ['TACTICS', 'PAUSE>TACTICS  Q/E TAB  Y AUTO  P PLAY'],
-      ['OFFSIDE', 'ON: PASS BEFORE THE LAST DEFENDER']];
-    how.forEach((r, i) => { const y = 102 + 9 * i; if (r[0]) drawText(L, r[0], 16, y, G); drawText(L, r[1], 76, y, W); });
+    drawTextC(L, 'CONTROLS', 10, W, { scale: 2 });
+    // U8 (owner: "more spacing and hierarchy, remappable keys"): a KEYBOARD panel with one row
+    // per action and a P1 / P2 key cell each (FIRE on a cell, then the new key); the help text
+    // moved to its own HOW TO PLAY screen
+    const b = keys(), its = items();
+    panel(L, 16, 34, 303, 158, { border: G });
+    drawText(L, 'KEYBOARD', 26, 40, W);
+    drawText(L, 'P1', CT.x[1], 40, U()[0]);
+    drawText(L, 'P2', CT.x[2], 40, U()[1]);
+    fillRect(L, 24, 50, 295, 50, G);
+    KEY_ROWS.forEach(([a, label], i) => {
+      const y = CT.y0 + CT.dy * i, rowSel = m.sel === i;
+      drawText(L, label, CT.x[0], y, rowSel ? W : G);
+      for (let c = 0; c < 2; c++) {
+        const x = CT.x[c + 1], on = rowSel && ctl.col === c;
+        const txt = on && ctl.wait ? ((m.t % 30) < 20 ? 'PRESS KEY' : '') : keyLabel(b[c][a]?.[0]);
+        if (on) strokeRect(L, x - 4, y - 3, x + 66, y + 9, ctl.wait ? U()[c] : W);
+        drawText(L, txt, x, y, on ? W : c ? U()[1] : U()[0]);
+      }
+      if (rowSel && !ctl.wait) cursor(L, CT.x[0], y);
+    });
+    drawText(L, 'ONLINE: YOU PLAY WITH THE P1 KEYS', 26, 146, G, { shadow: -1 });
+    drawItems(L, its.slice(KEY_ROWS.length).map((it) => it), KEY_ROWS.length);
+    if (m.t - ctl.noteT < 150 && ctl.note) drawTextC(L, ctl.note, 222, U()[0]);
+    hintLine(L, ctl.wait ? 'PRESS THE NEW KEY  ESC: CANCEL' : `▲▼◀▶ SELECT  FIRE: CHANGE  ${keysOf()[1]}: BACK`);
+  }
+  /** U8: HOW TO PLAY (the help rows that were under the key table): [section, line] pairs. */
+  const HOW = [
+    ['WITH THE BALL', 'TAP FIRE: PASS TO NEAREST MATE'],
+    ['', 'HOLD FIRE: HARD PASS, SHOT NEAR GOAL'],
+    ['', 'SHOOT: HOLD TO CHARGE, RELEASE TO SHOOT'],
+    ['', 'AFTER A KICK: STICK BACK LOB, SIDE CURL'],
+    ['WITHOUT THE BALL', 'TAP FIRE: SWITCH, THE STICK PICKS WHO'],
+    ['', 'HOLD FIRE OR SHOOT: SLIDE TACKLE'],
+    ['', 'AIR BALL NEAR: FIRE = HEADER'],
+    ['', 'B: SWITCH TO WHO REACHES THE BALL 1ST'],
+    ['', 'PASS: YOU TAKE THE RECEIVER AT ONCE'],
+    ['MORE', 'PAD: A FIRE  X SHOOT  B B  START PAUSE'],
+    ['', 'ESC/P PAUSE   +/- WHEEL PINCH: ZOOM'],
+    ['', 'PAUSE>TACTICS  Q/E TAB  Y AUTO  P PLAY'],
+    ['', 'OFFSIDE ON: PASS BEFORE LAST DEFENDER'],
+  ];
+  function drawHowTo(L) {
+    drawTextC(L, 'HOW TO PLAY', 10, W, { scale: 2 });
+    panel(L, 16, 32, 303, 216, { border: G });
+    let y = 32;
+    for (const [sec, line] of HOW) {
+      if (sec) { y += 5; drawText(L, sec, 26, y, U()[0]); fillRect(L, 26, y + 9, 293, y + 9, G); y += 13; }
+      drawText(L, line, 36, y, W); y += 10;
+    }
     drawItems(L, items());
+    hintLine(L, `${keysOf()[0]} / ${keysOf()[1]}: BACK`);
   }
 
   function drawPause(L) {
@@ -865,6 +996,7 @@ export function createMenus({ teams, options, env }) {
         break;
       case 'options': L.dim = true; drawOptions(L); break;
       case 'controls': L.dim = true; drawControls(L); break;
+      case 'howto': L.dim = true; drawHowTo(L); break;
       case 'create': L.dim = true; drawCreate(L); break;
       case 'join': L.dim = true; drawJoin(L); break;
       case 'teams': L.dim = true; drawTeams(L); break;
@@ -914,6 +1046,7 @@ export function createMenus({ teams, options, env }) {
   /** Team-select kit figures are drawn on this screen (the scene renders them under it). */
   Object.defineProperty(m, 'figScreen', { get: () => m.screen === 'teams' || m.screen === 'cupteam' });
   Object.defineProperty(m, 'editor', { get: () => editor });        // U6 (QA, tests)
+  Object.defineProperty(m, 'list', { get: () => list });           // U7: the team list (QA, tests; a peer's custom team is appended)
   Object.defineProperty(m, 'ballScreen', { get: () => ballScr });
   m.boardLines = (st, t) => boardLines(api(), st, t);
   return m;

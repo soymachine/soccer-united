@@ -20,7 +20,7 @@ import { emit } from './events.js';
 import { levelOf } from './ai/util.js';
 import {
   REQ, cos, sin, atan2, wrapAngle, DEG, sqrt, abs, clamp, lerp, lerp2, dist, distToSeg, isScripted, isBusy, isFloored,
-  attackGoalY, attackAngle, isGK, setControl, planSpeed, sincosAt,
+  attackGoalY, attackAngle, isGK, setControl, slotFor, planSpeed, sincosAt,
 } from './common.js';
 
 const HELD = BALL_FLAGS.HELD;
@@ -186,10 +186,14 @@ export function passToPlayer(ctx, state, i, j, type = 'pass', vMin = 0, vMax = 0
   const p = state.players[i], q = state.players[j], b = state.ball, K = passTable(ctx, p);
   const lo = vMin || K.v0Min_mps, hi = vMax || K.v0Max_mps;
   let tx = q.x, ty = q.y, v0 = lo;
+  // U7 (owner: "the short pass does not go toward the nearest mate, he cannot reach it"): a human
+  // pass hands control to the receiver at the kick, so his CPU run is not continued — the human
+  // table leads him by `lead` (0 = to his feet; he then runs onto the ball line, control.js)
+  const lead = K.lead ?? 1;
   for (let it = 0; it < 2; it++) {         // lead the receiver (two fixed-point iterations)
     const d = dist(b.x, b.y, tx, ty);
     v0 = clamp(K.v0PerM * d + K.v0Base_mps, lo, hi);
-    const t = d / (0.75 * v0);
+    const t = (d / (0.75 * v0)) * lead;
     tx = clamp(q.x + q.vx * t, 1, WIDTH - 1); ty = q.y + q.vy * t;   // U1: was clamp(…, 1, 67)
   }
   // CPU pass error (ai level.passSigma_deg, drawn by the AI into ctx.reqErr)
@@ -463,6 +467,7 @@ function handOver(ctx, state, i) {
   setControl(state, s, r);
   const c = state.ctl[s];
   c.atKicker = -1; c.nbT = -2;
+  c.lockK = ctx.stickK[s];   // U7: the stick held for the pass does not steer the receiver (control.js)
   state.aux.atG = 0;
 }
 
@@ -932,10 +937,9 @@ export function catchBall(ctx, state, i) {
   b.lastTouch = i; b.lastTeam = p.team;
   p.act = 'catch'; p.actT = 0; p.vx = 0; p.vy = 0;
   aux.holdT = 0; aux.shot = 0; aux.passTo = -1; aux.noDirect = 0;
-  for (let s = 0; s < 2; s++) {
-    const c = state.ctrlOf[s];
-    if (c >= 0 && state.players[c].team === p.team) setControl(state, s, i);
-  }
+  // U8 co-op: one slot takes the keeper (the nearest), not both
+  const ks = slotFor(state, p.team, i);
+  if (ks >= 0) setControl(state, ks, i);
 }
 
 // ---------------------------------------------------------------------------
