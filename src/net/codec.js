@@ -3,6 +3,7 @@
 // (no allocation per tick).
 //
 //   SNAPSHOT 0x01  host → guest, unreliable, every host tick ........ 215 B
+//                  (231 B in a knockout match: + the half / shootout tail, see below)
 //   INPUT    0x02  guest → host, unreliable, every guest tick ........ 25 B
 //   PING 0x03 / PONG 0x04  RTT / clock offset (idle, pre-match) ...... 9 / 17 B
 //   FULL     0x05  host → guest, reliable: an exact keyframe of the whole
@@ -43,6 +44,15 @@
 //                            the guest's prediction can move the host's player too.
 //  211 i16×2 vx, vy of the guest-controlled player (ctrlOf[guestSlot])
 //
+// Knockout tail (cup co-op online; only when state.aux.ko = 1, flagged by bit 7 of byte 34, so
+// normal matches keep their 215-byte packets bit for bit): SNAPSHOT_KO_BYTES = 231.
+//  215 u8  half (full value: 3/4 extra time, 5/6 shootout kick by team half−5; the 2 bits at 11 wrap)
+//  216 u8  bit 0 aux.ko, bit 1 aux.soFirst
+//  217 u8×4 soN0, soN1, soG0, soG1 (saturate at 255)
+//  221 u32×2 soBits0, soBits1 (≤ 2^30)
+//  229 i8  soRes (−1..3)
+//  230 u8  0 (reserved)
+//
 // Referee (U3, D-U3-game-0/5): 56 bits in previously spare bits, so the packet stays 215 B.
 // Bit stream k = 0..55 (44 + 12 bits): k < 44 → bit 6 + (k & 1) of the anim byte of player k >> 1;
 // k ≥ 44 → bit 6 + ((k − 44) & 1) of the flags byte of player 7 + ((k − 44) >> 1).
@@ -65,6 +75,9 @@ import { TAU } from '../engine/math/dmath.js';
 
 export const MSG = Object.freeze({ SNAPSHOT: 1, INPUT: 2, PING: 3, PONG: 4, FULL: 5 });
 export const SNAPSHOT_BYTES = 215;
+/** Knockout snapshot: the 215 bytes + a 16-byte tail (half, shootout aux); see the layout. */
+export const SNAPSHOT_KO_BYTES = 231;
+const KO_BIT = 128;          // byte 34 bit 7: the knockout tail follows
 export const INPUT_REDUNDANCY = 8;
 export const INPUT_BYTES = 9 + 2 * INPUT_REDUNDANCY;   // 25
 export const PING_BYTES = 9, PONG_BYTES = 17;
@@ -172,7 +185,7 @@ export function createSnapMeta() { return { tick: 0, ackInput: 0, echoMs: 0, eve
 const views = new WeakMap();
 function dv(bytes) {
   let v = views.get(bytes.buffer);
-  if (!v || v.byteOffset !== bytes.byteOffset) { v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength); views.set(bytes.buffer, v); }
+  if (!v || v.byteOffset !== bytes.byteOffset || v.byteLength < bytes.byteLength) { v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength); views.set(bytes.buffer, v); }
   return v;
 }
 
@@ -182,7 +195,10 @@ function dv(bytes) {
  *             atWindow = gameplay aftertouch window_s for the derived flag bit 3)
  * @param guestSlot human slot whose controlled player's velocity goes at offset 211
  */
-export function encodeSnapshot(state, meta, guestSlot = 1, out = new Uint8Array(SNAPSHOT_BYTES)) {
+export function encodeSnapshot(state, meta, guestSlot = 1, out = null) {
+  const ko = !!state.aux?.ko;
+  if (!out) out = new Uint8Array(ko ? SNAPSHOT_KO_BYTES : SNAPSHOT_BYTES);
+  const tail = ko && out.byteLength >= SNAPSHOT_KO_BYTES;
   const v = dv(out), b = state.ball, r = state.restart;
   v.setUint8(0, MSG.SNAPSHOT);
   v.setUint32(1, state.tick >>> 0, true);
@@ -203,7 +219,7 @@ export function encodeSnapshot(state, meta, guestSlot = 1, out = new Uint8Array(
   const atNever = !(b.at.t < AT_NEVER / 2);
   v.setUint8(33, atNever ? NONE8 : qTicks(b.at.t, AT_AGE_MAX));
   v.setUint8(34, (b.flags & 7) | (!atNever && b.at.t < (meta?.atWindow ?? 0.3) ? AT_BIT : 0) | (((b.lastTeam + 1) & 3) << 4)
-    | (r && r.kind === 'penalty' ? 64 : 0));
+    | (r && r.kind === 'penalty' ? 64 : 0) | (tail ? KO_BIT : 0));
   const hi = meta?.hostInput;
   const hbits = hi ? (hi.ang & 255) | ((hi.mag & 15) << 8) | (hi.fire ? 1 << 12 : 0) | (hi.fire2 ? 1 << 13 : 0) : 0;
   for (let i = 0; i < NUM_PLAYERS; i++) {
@@ -221,7 +237,39 @@ export function encodeSnapshot(state, meta, guestSlot = 1, out = new Uint8Array(
   v.setInt16(GV_OFF, gp ? qVel(gp.vx) : 0, true);
   v.setInt16(GV_OFF + 2, gp ? qVel(gp.vy) : 0, true);
   writeReferee(out, state.referee);
+  if (tail) writeKoTail(v, state);
   return out;
+}
+
+/** Bytes of the snapshot encodeSnapshot writes for this state (231 for a knockout match). */
+export function snapshotBytes(state) { return state.aux?.ko ? SNAPSHOT_KO_BYTES : SNAPSHOT_BYTES; }
+
+const sat8 = (x) => clampI(x | 0, 0, 255);
+function writeKoTail(v, state) {
+  const a = state.aux;
+  v.setUint8(215, sat8(state.half));
+  v.setUint8(216, (a.ko ? 1 : 0) | (a.soFirst ? 2 : 0));
+  v.setUint8(217, sat8(a.soN0)); v.setUint8(218, sat8(a.soN1));
+  v.setUint8(219, sat8(a.soG0)); v.setUint8(220, sat8(a.soG1));
+  v.setUint32(221, a.soBits0 >>> 0, true); v.setUint32(225, a.soBits1 >>> 0, true);
+  v.setInt8(229, clampI(a.soRes | 0, -128, 127));
+  v.setUint8(230, 0);
+}
+function readKoTail(v, state) {
+  if (!state.aux) state.aux = makeAux({}, state.rngState);
+  const a = state.aux;
+  state.half = v.getUint8(215);
+  const f = v.getUint8(216);
+  a.ko = f & 1; a.soFirst = (f >> 1) & 1;
+  a.soN0 = v.getUint8(217); a.soN1 = v.getUint8(218); a.soG0 = v.getUint8(219); a.soG1 = v.getUint8(220);
+  a.soBits0 = v.getUint32(221, true); a.soBits1 = v.getUint32(225, true);
+  a.soRes = v.getInt8(229);
+}
+/** Copy the knockout snapshot fields (half + KO_AUX_KEYS) from one state to another (guest view). */
+export function copyKoFields(dst, src) {
+  if (!src.aux?.ko) return;
+  dst.half = src.half;
+  for (let k = 0; k < KO_AUX_KEYS.length; k++) dst.aux[KO_AUX_KEYS[k]] = src.aux[KO_AUX_KEYS[k]];
 }
 
 /** Tick of a snapshot without decoding it. */
@@ -286,6 +334,7 @@ export function decodeSnapshot(bytes, state, guestSlot = 1, meta = createSnapMet
   const g = state.ctrlOf[guestSlot];
   if (g >= 0) { state.players[g].vx = dVel(v.getInt16(GV_OFF, true)); state.players[g].vy = dVel(v.getInt16(GV_OFF + 2, true)); }
   readReferee(bytes, state);
+  if ((bf & KO_BIT) && bytes.byteLength >= SNAPSHOT_KO_BYTES) readKoTail(v, state);
   return meta;
 }
 

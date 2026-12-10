@@ -77,6 +77,24 @@ export async function createPlay({ T, teams, renderer, input = null, lib = null,
     }
   } catch (e) { console.warn('match view unavailable, ball only:', e); mv = null; }
   const bv = mv ? null : createBallView(T);
+  // Opt-in smooth 3D view (exploration prototype, `?view=3d`): the same view / state drawn by
+  // engine/render3d/match3d.js instead of the pixel pass graph; the pixel HUD layer is composited on top.
+  let r3d = null;
+  if (typeof location !== 'undefined' && new URLSearchParams(location.search).get('view') === '3d' && globalThis.__SU?.glc) {
+    try {
+      const { getMatch3D } = await import('../engine/render3d/match3d.js');
+      r3d = getMatch3D(globalThis.__SU.glc, T);
+      r3d.bind({ setup, mv });
+      r3d.snap();
+    } catch (e) { console.warn('3D view unavailable, pixel view:', e); r3d = null; }
+  }
+  const r3o = { state: null, prev: null, alpha: 1, layer: null, palette: renderer.palette, layout, replay: false };
+  /** renderer.frame(view), or the 3D view when it is on. */
+  function present(alpha, replaying) {
+    if (!r3d) { renderer.frame(view); return; }
+    r3o.state = state; r3o.prev = prev; r3o.alpha = alpha; r3o.layer = view.hudLayer; r3o.replay = replaying;
+    r3d.frame(view, r3o);
+  }
   const hud = createHud({ T, setup: { ...setup, kits: mv?.kits || setup.kits }, palette: renderer.palette });
   const fw0 = layout?.fw || 320, fh0 = layout?.fh || 256;
   view.frameW = fw0; view.frameH = fh0;
@@ -117,7 +135,7 @@ export async function createPlay({ T, teams, renderer, input = null, lib = null,
   const hudReplay = { state: null, prev: null, alpha: 1, camPx: null, replay: true, paused: false, radar: false, quickRestarts: true, net: null, roots: null };
 
   const pr = {
-    online, setup, state, prev, cam, view, hud, mv, session, director, replay,
+    online, setup, state, prev, cam, view, hud, mv, session, director, replay, sim,   // sim: local sim context (debug retune)
     get ended() { return state.phase === 'end'; },
     /** One 60 Hz tick. Returns this tick's events (valid until the next step). */
     step() {
@@ -161,7 +179,7 @@ export async function createPlay({ T, teams, renderer, input = null, lib = null,
         if (layer) director.drawOverlay(layer);
         if (layer && extra) extra(layer);
         view.hudLayer = layer;
-        renderer.frame(view);
+        present(1, true);
         return;
       }
       cam.snap(director.holdSim ? 1 : alpha, view.camPx);
@@ -172,12 +190,13 @@ export async function createPlay({ T, teams, renderer, input = null, lib = null,
         hudOpts.state = state; hudOpts.prev = prev; hudOpts.alpha = alpha; hudOpts.camPx = view.camPx;
         hudOpts.roots = mv ? mv.draws : null;
         hudOpts.refCard = mv ? mv.referee.card : null;   // U3: card in the referee's hand
+        if (r3d) { hudOpts.markers = false; hudOpts.refCard = null; }   // 3D view: markers are drawn in 3D
         hud.draw(layer, hudOpts);
       }
       if (layer && director.holdSim) director.drawOverlay(layer);
       if (layer && extra) extra(layer);
       view.hudLayer = layer;
-      renderer.frame(view);
+      present(director.holdSim ? 1 : alpha, false);
     },
     /** QA: replay the buffer now (ending at endTick, default the newest tick). */
     forceReplay(endTick = -1) { if (!replay) return false; replay.bind(mv); return director.forceReplay(state, endTick); },

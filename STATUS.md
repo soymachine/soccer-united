@@ -81,6 +81,11 @@ online multiplayer by room code on a free backend.
 - All presets 30–70 % pts vs BALANCED on seeds 1–80 (LOW BLOCK 26 % on seeds 1001+). 7/9 presets still fail ≥1 fine identity check (MID BLOCK compactness, POSSESSION share, DIRECT pass length, PA/ASF PPDA).
 - node --test 430: 427 pass / 0 fail / 3 todo. Ref scene byte-identical. Report docs/tracking/rounds/U5/U5.md.
 
+## CUP-2 result (co-op cup, debug tuning, 3D prototype) — 2026-12-10
+- International Cup in local co-op (P1+P2 on the user's nation) and online co-op (host-owned cup synced to the guest; knockout snapshots now carry the full half + shootout fields, 231 B only when aux.ko).
+- `?debug=true`: DEBUG settings menu (7 pages of tuning sliders, live offline, off online), EXPORT JSON → `tools/data/apply-tune.mjs`.
+- `?view=3d`: playable 3D renderer prototype (src/engine/render3d/), TV/TOP/LOW cameras; pixel view unchanged by default. Needs real-GPU fps checks.
+
 ## CUP result (International Cup round) — 2026-12-10
 - INTERNATIONAL CUP mode: pick 1 of 53 nations or RANDOM → draw of 32 into 8 groups → 3 group matches → R16 / QF / SF / final, single match. Hub with play / simulate / groups / bracket / results / top scorers; localStorage save (`su.cup.v1`). Logic `src/game/cup.js` (pure, deterministic), screens `src/game/view/cup-screens.js`.
 - data/teams.json: 53 national teams, mid-2000s squads, altered real names (owner decision D-CUP-1, CLAUDE.md updated), real-level ratings, `region` field. Generator `tools/data/import-pes5.mjs`.

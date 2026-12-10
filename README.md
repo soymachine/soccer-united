@@ -296,6 +296,31 @@ match from the pause menu does not record it.
 Squads are mid-2000s national teams with altered player names and ratings that
 follow the real players' level (`tools/data/import-pes5.mjs`).
 
+### International Cup co-op
+- NEW CUP asks for 1 PLAYER, 2 PLAYERS CO-OP (P1 + P2 on the same nation; P2 uses
+  WASD + F or a second pad) or ONLINE CO-OP. The hub has a PLAYERS toggle and an
+  ONLINE CO-OP item that turns the current cup into a room.
+- Online co-op: the host owns the cup (draw, results, save) and gets a room code;
+  the friend joins with PLAY → ONLINE: JOIN ROOM and sees a read-only copy of
+  the hub. The host starts each match; both play the user's nation vs the CPU,
+  including extra time and penalties.
+- In co-op shootouts P1 and P2 alternate as taker and as keeper.
+
+### Debug settings (`?debug=true`)
+Open the game with `?debug=true` (or `?debug=1`): PLAY and the pause menu get a
+DEBUG item with 7 pages of sliders (players, shooting/passing, tackles, keepers,
+CPU, ball physics, match). Changes apply live in offline matches and are kept in
+the browser. They are off online (both peers must use the same tuning).
+EXPORT copies or downloads a JSON patch of the changed values; apply it to the
+shipped game with `node tools/data/apply-tune.mjs patch.json` (`--dry` to preview).
+Without `?debug` nothing changes.
+
+### 3D view prototype (`?view=3d`)
+`?view=3d` draws matches with a smooth 3D renderer (own WebGL2 code,
+procedural bodies driven by the same skeleton; `src/engine/render3d/`) instead
+of the pixel view. Key C cycles the TV / TOP / LOW cameras (`?cam=top` to start
+overhead). Menus and the HUD stay pixel. It is an exploration prototype.
+
 ## Pitch size and zoom
 
 The game always fills the whole screen (any aspect ratio, portrait phones

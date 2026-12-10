@@ -98,6 +98,7 @@ function randomState(r, base) {
   }
   for (const c of s.ctl) { c.fireT = U(-1, 1); c.prevFire = r.float() < 0.5; c.aim = U(-4, 4); c.switchT = U(0, 9); c.atKicker = I(23) - 1; }
   for (const k of Object.keys(s.aux)) s.aux[k] = r.float() < 0.5 ? I(1000) - 1 : U(-50, 50);
+  s.aux.ko = 0;   // CUP co-op round: a normal-match fuzz (aux.ko ≠ 0 adds the 231-byte knockout tail; tests/cup-coop.test.mjs)
   s.rngState = I(2 ** 32);
   return s;
 }

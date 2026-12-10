@@ -10,21 +10,31 @@
 //   cs.open()                       Play → INTERNATIONAL CUP
 //   cs.record(result, matchId)      full time of a cup match (scene) → result in, saved
 //   cs.cup                          the cup in play (or null)
+//   cs.online(room)                 a CUP co-op room is connected (menus' onReady): host → hub, guest → host's cup
+//
+// CO-OP: NEW CUP asks PLAYERS first (1 PLAYER / 2 PLAYERS CO-OP / ONLINE CO-OP); the hub toggles
+// PLAYERS 1 / 2 (local: P1 + P2 both on the user's nation, saved as cup.players) and opens an
+// ONLINE CO-OP room (menus' create screen). Online the host owns the cup (draw, results, save) and
+// pushes it to the guest (room.sendCup) whenever it is saved; the guest's hub is a read-only mirror
+// (never saved over the guest's own cup) and both play the user's matches on one team vs the CPU.
 
 import { drawText, drawTextC, drawTextR, fillRect, strokeRect, panel } from '../../engine/render/font.js';
 import { IDX } from '../hud.js';
+const formatCode = (c) => (c.length > 3 ? `${c.slice(0, 3)}-${c.slice(3)}` : c);
 import {
-  createCup, cupStage, nextUserMatch, recordUserResult, simulateUserMatch, simulateToEnd,
+  createCup, cupPlayers, setCupPlayers, cupStage, nextUserMatch, recordUserResult, simulateUserMatch, simulateToEnd,
   groupTable, bracket, topScorers, cupStatus, serializeCup, loadCup, roundFixtures, winnerOf,
   groupOf, teamRating, asciiName, GROUP_LETTERS, ROUND_TITLES, ROUND_SHORT,
 } from '../cup.js';
 
 export const CUP_KEY = 'su.cup.v1';
-const SCREENS = new Set(['cup', 'cupteam', 'cupdraw', 'cuphub', 'cupgroups', 'cupbracket', 'cupresults', 'cupscorers', 'cupchamp']);
+const SCREENS = new Set(['cup', 'cupmode', 'cupwait', 'cupteam', 'cupdraw', 'cuphub', 'cupgroups', 'cupbracket', 'cupresults', 'cupscorers', 'cupchamp']);
 const W = IDX.WHITE, G = IDX.GREY, R = IDX.RED;
 const REGION_NAMES = { EUR: 'EUROPE', SAM: 'SOUTH AMERICA', NCA: 'NORTH + CENTRAL AMERICA', AFR: 'AFRICA', ASI: 'ASIA + OCEANIA' };
 /** Team pick grid: 6 columns × 9 visible rows (scrolls when the list is longer). */
 const COLS = 6, ROWS = 9, GX = 14, GY = 32, CW = 50, RH = 13;
+/** Hub: the online co-op status line (rows follow it 12 px below). */
+const HUB_NET_Y = 85;
 
 export function loadSavedCup(storage = globalThis.localStorage) {
   try { return loadCup(storage?.getItem(CUP_KEY) || null); } catch { return null; }
@@ -33,7 +43,7 @@ export function saveCup(cup, storage = globalThis.localStorage) {
   try { if (cup) storage?.setItem(CUP_KEY, serializeCup(cup)); else storage?.removeItem(CUP_KEY); return true; } catch { return false; }
 }
 
-export function createCupScreens({ m, env, list, go, drawItems, hintLine, keysOf, U, playMatch }) {
+export function createCupScreens({ m, env, list, go, drawItems, hintLine, keysOf, U, playMatch, createRoom }) {
   const cs = {
     cup: null, saved: null,
     pick: 0, scroll: 0,                // team pick (0 = RANDOM, k = list()[k - 1])
@@ -41,19 +51,36 @@ export function createCupScreens({ m, env, list, go, drawItems, hintLine, keysOf
     round: 0,                          // results: round index shown
     resultsNext: 'cuphub',             // where CONTINUE on the results screen goes
     note: null, noteT: -1e9,
+    newMode: 1,                        // NEW CUP: 1 / 2 (local co-op) / 'online' (host a co-op room after the draw)
+    net: null,                         // CUP co-op online: { room, role: 'host'|'guest', connected }
+    waitText: '',                      // guest wait screen line
   };
   const teams = () => list();
+  const has = (sc) => SCREENS.has(sc);
   const tname = (code) => cs.cup?.teams[code]?.name || teams().find((t) => t.code === code)?.name?.toUpperCase() || code || '';
   const isUser = (code) => !!cs.cup && code === cs.cup.user;
   const inkOf = (code, base = W) => (isUser(code) ? U()[0] : base);
-  const save = () => { if (!saveCup(cs.cup)) note('SAVE FAILED: STORAGE OFF'); };
+  const guest = () => cs.net?.role === 'guest';
+  const hosting = () => cs.net?.role === 'host';
+  /** Save locally (never on the guest: its cup is the host's mirror) and push it to the online guest. */
+  const save = () => {
+    if (guest()) return;
+    if (!saveCup(cs.cup)) note('SAVE FAILED: STORAGE OFF');
+    if (hosting() && cs.cup) { try { cs.net.room.sendCup?.(serializeCup(cs.cup)); } catch (e) { console.warn('cup push', e); } }
+  };
   function note(s) { cs.note = s; cs.noteT = m.t; }
   function to(screen) { go(screen, { replace: true }); m.prev.length = 0; m.prev.push('play'); }
 
   // ---- entry ----
   function open() {
     cs.saved = loadSavedCup();
-    if (cs.saved) go('cup'); else openPick();
+    if (cs.saved) go('cup'); else openMode();     // a new cup: PLAYERS (1 / 2 co-op / online) first
+  }
+  /** NEW CUP: PLAYERS first (1 / 2 co-op / online co-op), then the nation. */
+  function openMode() {
+    env.actions('figures', []);
+    to('cupmode');
+    m.sel = cs.newMode === 2 ? 1 : cs.newMode === 'online' ? 2 : 0;
   }
   function openPick() {
     cs.pick = 0; cs.scroll = 0;
@@ -66,7 +93,8 @@ export function createCupScreens({ m, env, list, go, drawItems, hintLine, keysOf
   }
   function newCup(code) {
     const seed = (env.cupSeed?.() ?? (Math.imul(m.t + 101, 2654435761) >>> 0)) >>> 0;
-    cs.cup = createCup({ teams: { teams: teams() }, userCode: code, seed });
+    cs.cup = createCup({ teams: { teams: teams() }, userCode: code, seed, players: cs.newMode === 2 ? 2 : 1 });
+    cs.pendingOnline = cs.newMode === 'online' && !cs.net;
     save();
     env.actions('figures', []);
     to('cupdraw');
@@ -75,6 +103,52 @@ export function createCupScreens({ m, env, list, go, drawItems, hintLine, keysOf
     if (!cs.cup) { to('play'); return; }
     env.actions('figures', []);
     to(cupStatus(cs.cup) === 'champion' ? 'cupchamp' : 'cuphub');
+    if (cs.pendingOnline) { cs.pendingOnline = false; hostOnline(); }
+  }
+
+  // ---- CO-OP online (host: a co-op room with cup: true; guest: joins with ONLINE: JOIN ROOM) ----
+  function hostOnline() {
+    if (cs.net || !createRoom) return;
+    save();
+    createRoom();          // menus: the CUP CO-OP ROOM CODE screen; its onReady calls cs.online(room)
+  }
+  function online(r) {
+    const role = r.role === 'host' ? 'host' : 'guest';
+    const net = cs.net = { room: r, role, connected: true };
+    r.on?.('peer', (p) => { if (cs.net === net && role === 'host') net.connected = p?.state === 'joined' || p?.state === 'back'; });
+    r.on?.('closed', (info) => {
+      if (cs.net !== net) return;
+      cs.net = null;
+      if (role === 'host') { note(info?.reason === 'closed' ? 'ONLINE CO-OP CLOSED' : 'FRIEND LEFT: CUP IS OFFLINE'); return; }
+      cs.cup = null;      // the host's cup leaves with the host (the guest's own save is untouched)
+      cs.waitText = info?.reason === 'closed' ? 'YOU LEFT THE CUP' : 'THE HOST LEFT THE CUP';
+      if (has(m.screen)) to('cupwait');
+    });
+    if (role === 'host') { save(); hub(); return; }
+    cs.cup = null; cs.waitText = 'WAITING FOR THE HOST\'S CUP...';
+    r.on?.('cup', (json) => receive(json));
+    if (r.lastCup) receive(r.lastCup); else to('cupwait');
+  }
+  /** Guest: the host's cup arrived (whole JSON). */
+  function receive(json) {
+    if (!guest()) return;
+    const c = loadCup(json);
+    if (!c) return;
+    const first = !cs.cup;
+    cs.cup = c;
+    if (m.screen === 'cupwait' || (first && !has(m.screen))) hub();
+    else if (m.screen === 'cupresults') {
+      cs.round = Math.max(0, c.finished ? c.rounds.length - 1 : c.cur - 1);
+      cs.resultsNext = cupStatus(c) === 'champion' ? 'cupchamp' : 'cuphub';
+    } else if (m.screen === 'cuphub' && cupStatus(c) === 'champion') to('cupchamp');
+  }
+  /** Leave the online cup (host: the cup stays, offline; guest: back to PLAY). */
+  function leaveOnline() {
+    const n = cs.net;
+    if (!n) return;
+    try { n.room.close?.(); } catch { /* closed */ }
+    cs.net = null;
+    if (n.role === 'guest') cs.cup = null;
   }
   function showResults(next = 'cuphub') {
     cs.round = Math.max(0, cs.cup.finished ? cs.cup.rounds.length - 1 : cs.cup.cur - 1);
@@ -113,7 +187,7 @@ export function createCupScreens({ m, env, list, go, drawItems, hintLine, keysOf
     else if (t === 'up') movePick(0, -1);
     else if (t === 'down') movePick(0, 1);
     else if (t === 'fire' || t === 'pause') newCup(pickCode(cs.pick));
-    else if (t === 'back') { env.actions('figures', []); if (cs.saved || cs.cup) { go('cup', { replace: true }); } else to('play'); }
+    else if (t === 'back') { env.actions('figures', []); go('cupmode', { replace: true }); }
     else if (t === 'tap') {
       const c = Math.floor((ev.x - GX + 4) / CW), r = Math.floor((ev.y - GY + 3) / RH);
       if (c >= 0 && c < COLS && r >= 0 && r < ROWS) {
@@ -131,19 +205,54 @@ export function createCupScreens({ m, env, list, go, drawItems, hintLine, keysOf
       case 'cup': {
         const out = [];
         if (cs.saved) out.push({ label: 'CONTINUE CUP', fire: () => { cs.cup = loadSavedCup() || cs.saved; hub(); } });
-        out.push({ label: 'NEW CUP', fire: () => openPick() });
+        out.push({ label: 'NEW CUP', fire: () => openMode() });
         out.push({ label: 'BACK', fire: () => to('play') });
         out.forEach((it, i) => { it.x = 112; it.y = 120 + 14 * i; });
         return out;
       }
+      case 'cupmode': {
+        const touch = env.touchOnly?.();
+        const hint2 = touch ? 'NEEDS 2 PADS OR KEYBOARD' : env.hasSecondDevice?.() ? 'P2: SECOND PAD' : 'P2: WASD + F (SEE CONTROLS)';
+        const out = [
+          { label: '1 PLAYER', fire: () => { cs.newMode = 1; openPick(); } },
+          { label: '2 PLAYERS CO-OP', disabled: !!touch, hint: hint2, fire: () => { cs.newMode = 2; openPick(); } },
+          { label: 'ONLINE CO-OP', hint: 'FRIEND: PLAY > ONLINE: JOIN ROOM', fire: () => { cs.newMode = 'online'; openPick(); } },
+          { label: 'BACK', fire: () => { if (cs.saved) go('cup', { replace: true }); else to('play'); } },
+        ];
+        let y = 96;
+        out.forEach((it) => { it.x = 96; it.y = y; y += 16 + (it.hint ? 6 : 0); });
+        return out;
+      }
+      case 'cupwait':
+        return [{ label: 'BACK', x: 140, y: 200, fire: () => { leaveOnline(); to('play'); } }];
       case 'cupdraw': return [{ label: 'CONTINUE', x: 136, y: 214, fire: () => hub() }];
       case 'cuphub': {
         if (!cup) return [];
         const out = [];
         const status = cupStatus(cup);
+        if (guest()) {
+          // online guest: the host's cup, read-only (the host plays / simulates; the match starts for both)
+          out.push({ label: 'GROUPS', fire: () => { cs.page = Math.max(0, Math.floor(groupOf(cup, cup.user) / 4)); to('cupgroups'); } });
+          out.push({ label: 'BRACKET', fire: () => to('cupbracket') });
+          out.push({ label: 'RESULTS', disabled: cup.cur === 0 && !cup.finished, fire: () => showResults('cuphub') });
+          out.push({ label: 'TOP SCORERS', fire: () => to('cupscorers') });
+          out.push({ label: 'LEAVE CUP', fire: () => { leaveOnline(); to('play'); } });
+          out.forEach((it, i) => { it.x = 104; it.y = HUB_NET_Y + 12 + 12 * i; });
+          return out;
+        }
         if (status === 'playing') {
-          out.push({ label: 'PLAY MATCH', fire: () => { const mt = nextUserMatch(cup); if (mt) playMatch(mt, cup); } });
+          const wait = hosting() && !cs.net.connected;
+          out.push({ label: 'PLAY MATCH', disabled: wait, fire: () => {
+            const mt = nextUserMatch(cup);
+            if (mt) playMatch({ ...mt, players: cs.net ? 1 : cupPlayers(cup), online: hosting() ? cs.net.room : null }, cup);
+          } });
           out.push({ label: 'SIMULATE MATCH', fire: () => { simulateUserMatch(cup); afterRound(); } });
+          if (!cs.net) {
+            const touch = env.touchOnly?.();
+            const flip = () => { setCupPlayers(cup, cupPlayers(cup) === 2 ? 1 : 2); save(); };
+            out.push({ label: cupPlayers(cup) === 2 ? 'PLAYERS: 2 CO-OP' : 'PLAYERS: 1', disabled: !!touch && cupPlayers(cup) === 1, fire: flip, left: flip, right: flip });
+            out.push({ label: 'ONLINE CO-OP', fire: () => hostOnline() });
+          }
         } else if (!cup.finished) {
           out.push({ label: 'SIMULATE TO END', fire: () => { simulateToEnd(cup); save(); showResults('cuphub'); } });
         }
@@ -151,13 +260,14 @@ export function createCupScreens({ m, env, list, go, drawItems, hintLine, keysOf
         out.push({ label: 'BRACKET', fire: () => to('cupbracket') });
         out.push({ label: 'RESULTS', disabled: cup.cur === 0 && !cup.finished, fire: () => showResults('cuphub') });
         out.push({ label: 'TOP SCORERS', fire: () => to('cupscorers') });
-        if (status === 'playing') out.push({ label: 'SAVE AND QUIT', fire: () => { save(); env.actions('mainMenu'); } });
+        if (status === 'playing') out.push({ label: 'SAVE AND QUIT', fire: () => { save(); leaveOnline(); env.actions('mainMenu'); } });
         else {
-          out.push({ label: 'NEW CUP', fire: () => openPick() });
-          out.push({ label: 'MAIN MENU', fire: () => { save(); env.actions('mainMenu'); } });
+          out.push({ label: 'NEW CUP', fire: () => openMode() });
+          out.push({ label: 'MAIN MENU', fire: () => { save(); leaveOnline(); env.actions('mainMenu'); } });
         }
-        const y0 = status === 'playing' ? 92 : 88;
-        out.forEach((it, i) => { it.x = 104; it.y = y0 + 12 * i; });
+        // offline: up to 9 rows from 86 (10 px apart); online: the status line, then the rows
+        const y0 = cs.net ? HUB_NET_Y + 12 : out.length > 7 ? 86 : 88, dy = out.length > 7 ? 10 : cs.net ? 11 : 12;
+        out.forEach((it, i) => { it.x = 104; it.y = y0 + dy * i; });
         return out;
       }
       case 'cupgroups': case 'cupbracket': case 'cupscorers':
@@ -168,8 +278,8 @@ export function createCupScreens({ m, env, list, go, drawItems, hintLine, keysOf
         const out = [
           { label: 'BRACKET', fire: () => to('cupbracket') },
           { label: 'TOP SCORERS', fire: () => to('cupscorers') },
-          { label: 'NEW CUP', fire: () => openPick() },
-          { label: 'MAIN MENU', fire: () => env.actions('mainMenu') },
+          ...(guest() ? [] : [{ label: 'NEW CUP', fire: () => openMode() }]),
+          { label: 'MAIN MENU', fire: () => { leaveOnline(); env.actions('mainMenu'); } },
         ];
         out.forEach((it, i) => { it.x = 116; it.y = 180 + 12 * i; });
         return out;
@@ -184,10 +294,12 @@ export function createCupScreens({ m, env, list, go, drawItems, hintLine, keysOf
     if (s === 'cupteam') return pickInput(ev);
     if (t === 'back') {
       if (s === 'cup') to('play');
-      else if (s === 'cuphub') { save(); to('play'); }
+      else if (s === 'cupmode') { if (cs.saved) go('cup', { replace: true }); else to('play'); }
+      else if (s === 'cupwait') { leaveOnline(); to('play'); }
+      else if (s === 'cuphub') { save(); leaveOnline(); to('play'); }
       else if (s === 'cupdraw' || s === 'cupgroups' || s === 'cupbracket' || s === 'cupscorers') hub();
       else if (s === 'cupresults') to(cs.resultsNext);
-      else if (s === 'cupchamp') env.actions('mainMenu');
+      else if (s === 'cupchamp') { leaveOnline(); env.actions('mainMenu'); }
       return true;
     }
     if (s === 'cupgroups' && (t === 'left' || t === 'right')) { cs.page = 1 - cs.page; return true; }
@@ -366,7 +478,7 @@ export function createCupScreens({ m, env, list, go, drawItems, hintLine, keysOf
       drawTextC(L, 'VS', 46, R);
       drawText(L, b, 160 + 30, 42, inkOf(b), { scale: 2 });
       drawTextC(L, `${tname(a)} - ${tname(b)}`.slice(0, 50), 62, G);
-      drawTextC(L, mt.knockout ? 'KNOCKOUT: EXTRA TIME + PENALTIES' : `GROUP ${GROUP_LETTERS[mt.group]}`, 74, G);
+      if (!(cs.note && m.t - cs.noteT < 180)) drawTextC(L, mt.knockout ? 'KNOCKOUT: EXTRA TIME + PENALTIES' : `GROUP ${GROUP_LETTERS[mt.group]}`, 74, G);
     } else {
       drawTextC(L, 'ELIMINATED', 28, R, { scale: 2 });
       const where = cup.out === 'G3' ? 'OUT IN THE GROUP STAGE' : `OUT IN THE ${ROUND_TITLES[cup.out] || ''}`;
@@ -389,8 +501,15 @@ export function createCupScreens({ m, env, list, go, drawItems, hintLine, keysOf
         drawText(L, resultLine(f, true), 96, y0 + 11 + 10 * i, ink);
       });
     }
-    if (cs.note && m.t - cs.noteT < 180) drawTextC(L, cs.note, 170, R);
-    const k = keysOf(); hintLine(L, `${k[0]}:OK  ${k[1]}:BACK`);
+    if (cs.net) {
+      const n = cs.net;
+      const line = n.role === 'guest' ? 'ONLINE CO-OP: THE HOST STARTS THE MATCH'
+        : n.connected ? `ONLINE CO-OP ${n.room.code ? `${formatCode(n.room.code)} ` : ''}- CONNECTED` : 'ONLINE CO-OP: WAITING FOR FRIEND';
+      drawTextC(L, line, HUB_NET_Y, U()[1]);
+    }
+    // notes (save failed, friend left) take the line under the teams for 3 s
+    if (cs.note && m.t - cs.noteT < 180) drawTextC(L, cs.note, 74, R);
+    const k = keysOf(); hintLine(L, `${k[0]}:OK  ${k[1]}:${cs.net ? 'LEAVE' : 'BACK'}`);
   }
 
   function drawChamp(L) {
@@ -438,8 +557,26 @@ export function createCupScreens({ m, env, list, go, drawItems, hintLine, keysOf
     const k = keysOf(); hintLine(L, `${k[0]}:OK  ${k[1]}:BACK`);
   }
 
+  function drawMode(L) {
+    drawTextC(L, 'INTERNATIONAL CUP', 24, W, { scale: 2 });
+    drawTextC(L, 'NEW CUP: PLAYERS', 56, U()[0]);
+    drawTextC(L, 'CO-OP: BOTH PLAY YOUR NATION VS THE CPU', 70, G);
+    drawItems(L, items('cupmode'));
+    const k = keysOf(); hintLine(L, `${k[0]}:OK  ${k[1]}:BACK`);
+  }
+  function drawWait(L) {
+    drawTextC(L, 'INTERNATIONAL CUP', 24, W, { scale: 2 });
+    panel(L, 40, 80, 279, 150);
+    drawTextC(L, 'ONLINE CO-OP', 94, U()[1]);
+    drawTextC(L, cs.waitText || '', 114, cs.net ? W : R);
+    if (cs.net && (m.t % 60) < 40) drawTextC(L, '...', 130, G);
+    drawItems(L, items('cupwait'));
+    hintLine(L, `${keysOf()[1]}:BACK`);
+  }
+
   function drawPick(L) {
     drawTextC(L, 'CHOOSE YOUR NATION', 6, W, { scale: 2 });
+    if (cs.newMode !== 1) drawTextC(L, cs.newMode === 2 ? '2 PLAYERS CO-OP' : 'ONLINE CO-OP', 22, U()[1]);
     const n = pickCount();
     for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
       const k = (r + cs.scroll) * COLS + c;
@@ -494,6 +631,8 @@ export function createCupScreens({ m, env, list, go, drawItems, hintLine, keysOf
   function draw(L) {
     switch (m.screen) {
       case 'cup': drawEntry(L); break;
+      case 'cupmode': drawMode(L); break;
+      case 'cupwait': drawWait(L); break;
       case 'cupteam': drawPick(L); break;
       case 'cupdraw': if (cs.cup) drawDraw(L); break;
       case 'cuphub': drawHub(L); break;
@@ -507,7 +646,9 @@ export function createCupScreens({ m, env, list, go, drawItems, hintLine, keysOf
   }
 
   return Object.assign(cs, {
-    has: (s) => SCREENS.has(s), items, handle, draw, open, record, hub, showResults, afterRound, openPick, newCup,
+    has, items, handle, draw, open, record, hub, showResults, afterRound, openPick, openMode, newCup, online, leaveOnline,
+    /** Online guest of a CUP co-op room (the hub is the host's cup, never saved here). */
+    isGuest: () => guest(),
     /** The scene's full-time CONTINUE: the round's results, then the hub / champions. */
     continueAfterMatch() { if (cs.cup) afterRound(); else to('play'); },
   });

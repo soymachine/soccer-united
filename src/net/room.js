@@ -27,7 +27,11 @@
 //    reload / reopen: the token is kept in localStorage per code). A rejoin
 //    gets setup + a FULL keyframe and a 3-2-1 countdown. If the host is gone
 //    (EXPIRE) the guest's room closes with 'host-left' (no host migration, v1);
-//  - clean close: bye on 'r', then the channels, the peer and the broker socket.
+//  - clean close: bye on 'r', then the channels, the peer and the broker socket;
+//  - CUP co-op rooms (createRoom({ coop: true, cup: true })): the welcome carries cup; the host
+//    owns the cup and pushes it whole ({t:'cup', cup: serializeCup JSON} → the guest's 'cup'
+//    event) whenever it changes; matches are started one after another on the same room
+//    (start() again once the previous match reached 'end'); config.knockout / cup / coopTeam.
 // Randomness: crypto.getRandomValues via platform.js (codes, ids, tokens,
 // seeds) — never Math.random; this layer is outside the deterministic sim.
 // Times come from opts.now (default platform.monoNow).
@@ -137,7 +141,7 @@ function tuningHash(T) {
 function createCore(role, opts) {
   const now = opts.now ?? monoNow;
   const timing = { ...TIMING, ...(opts.timing ?? {}) };
-  const handlers = { status: new Set(), peer: new Set(), ready: new Set(), start: new Set(), closed: new Set(), error: new Set(), squad: new Set(), pick: new Set(), tactic: new Set(), teamsel: new Set(), menu: new Set() };   // U6-fix: + pick/tactic (U5 emitted them with no Set → TypeError in onmessage); U7: + teamsel, menu
+  const handlers = { status: new Set(), peer: new Set(), ready: new Set(), start: new Set(), closed: new Set(), error: new Set(), squad: new Set(), pick: new Set(), tactic: new Set(), teamsel: new Set(), menu: new Set(), cup: new Set() };   // U6-fix: + pick/tactic (U5 emitted them with no Set → TypeError in onmessage); U7: + teamsel, menu
   const emit = (k, v) => { const h = handlers[k]; if (!h) return; for (const f of [...h]) { try { f(v); } catch (e) { console.error(e); } } };
   const pingBuf = new Uint8Array(PING_BYTES), pongBuf = new Uint8Array(PONG_BYTES), pp = { type: 0, t0: 0, tRemote: 0 };
 
@@ -215,6 +219,11 @@ function readTsel(msg) {
   return { code: msg.code, kit: msg.kit === 'away' ? 'away' : 'home', locked: !!msg.locked, team };
 }
 
+/** Co-op: the team both humans play for (0, or config.coopTeam = 1 for a cup match away). */
+export const coopTeamOf = (config) => (config?.coop && config.coopTeam === 1 ? 1 : 0);
+/** CUP: the cup JSON a host may push (a string; bounded so a bad peer cannot flood the menus). */
+export const CUP_MSG_MAX = 262144;
+
 /** Build both sides' match from a config (identical on host and guest). */
 export function buildMatch(opts, config) {   // exported for tests (U6)
   const T = opts.T;
@@ -227,7 +236,9 @@ export function buildMatch(opts, config) {   // exported for tests (U6)
     home: config.home, away: config.away, seed: config.seed >>> 0,
     halfLength_s: config.halfLength_s, formations: config.formations,
     // U8 (D-U8-4): co-op = host and guest both on team 0 against the CPU (team 1)
-    humans: config.coop ? [{ team: 0 }, { team: 0 }] : [{ team: 0 }, { team: 1 }],
+    // CUP co-op: config.coopTeam = the user's nation side (1 when it plays away)
+    humans: config.coop ? [{ team: coopTeamOf(config) }, { team: coopTeamOf(config) }] : [{ team: 0 }, { team: 1 }],
+    knockout: !!config.knockout,       // CUP knockout: extra time + penalty shootout (aux.ko; codec knockout tail)
     pitchScale: config.pitchScale,     // U2: the host's pitch (both sides; absent in old configs → active pitch)
     // U5 (D-U5-game-contract): each human's tactic (number[24] TAC_KEYS), duties, lineup; offside on by default
     T, tactics: config.tactics ? config.tactics.map((a) => (a ? decodeTac(a) : null)) : null,
@@ -371,7 +382,7 @@ function makeGuestSession(core, config, setup, state) {
   const scratch = clone(state);
   const keyHash = new Map();
   const sess = {
-    role: 'guest', slot: 1, team: config?.coop ? 0 : 1, config,   // U8 co-op: the guest plays for team 0
+    role: 'guest', slot: 1, team: config?.coop ? coopTeamOf(config) : 1, config,   // U8 co-op: the guest plays for the host's team
     setup, state: null, view: null, host: null, guest: null,
     countdown: 0, held: false, hashes: { checks: 0, mismatches: 0 },
     get link() { return core.now() - core.lastRecv > 2000 ? 'paused' : core.now() - core.lastRecv > 500 ? 'warn' : 'ok'; },
@@ -414,6 +425,9 @@ export async function createRoom(opts = {}) {
   const name = String(opts.name ?? 'Host').slice(0, 16);
   const coop = !!opts.coop;           // U8: co-op room (both players on team 0 vs the CPU)
   room.coop = coop;
+  const cupRoom = coop && !!opts.cup;  // CUP co-op: the host's International Cup, played together
+  room.cupRoom = cupRoom;
+  let lastCup = null;                 // the cup JSON last pushed (sent again to a guest that (re)joins)
   const token = rand36(12);           // broker reconnect secret
   const sessionToken = rand36(16);    // rejoin secret given to the guest in setup
   for (let attempt = 0; attempt < 5 && !core.broker; attempt++) {
@@ -520,7 +534,8 @@ export async function createRoom(opts = {}) {
     if (rejoin && msg.rejoin !== sessionToken) { core.sendJson({ t: 'reject', reason: 'room-full' }); return; }
     guestOk = true;
     room.peer = { name: String(msg.name ?? 'Guest').slice(0, 16), rtt: room.rtt };
-    core.sendJson({ t: 'welcome', proto: PROTO, build: BUILD, name, rejoin, coop });
+    core.sendJson({ t: 'welcome', proto: PROTO, build: BUILD, name, rejoin, coop, ...(cupRoom ? { cup: true } : {}) });
+    if (cupRoom && lastCup) core.sendJson({ t: 'cup', cup: lastCup });
     if (lostTimer) { core.clear(lostTimer); lostTimer = null; }
     if (!rejoin) {
       core.setStatus('lobby');
@@ -651,7 +666,8 @@ export async function createRoom(opts = {}) {
     start(cfg = {}) {
       // U6-fix: idempotent — a second PLAY (double press, menu re-entry) returns the running session and
       // never throws out of the caller's frame loop (the throw froze both peers at tick 0)
-      if (session) return session;
+      // CUP co-op: the next match of the cup starts once the previous one has ended
+      if (session && !(cupRoom && session.state.phase === 'end')) return session;
       if (starting) return null;
       if (!guestOk) throw new RoomError('no-peer', 'room: no guest connected');
       const config = { home: cfg.home, away: cfg.away, seed: (cfg.seed ?? randU32()) >>> 0,
@@ -660,6 +676,9 @@ export async function createRoom(opts = {}) {
       // U8 co-op: team 1 is the CPU — the guest's pre-match tactic picks do not apply to it
       const gp = coop ? null : guestPick;
       if (coop) config.coop = true;
+      if (coop && cfg.coopTeam === 1) config.coopTeam = 1;      // CUP: the user's nation plays away
+      if (cfg.knockout) config.knockout = true;                 // CUP knockout (extra time + shootout)
+      if (cfg.cup && typeof cfg.cup === 'object') config.cup = { id: String(cfg.cup.id ?? ''), round: String(cfg.cup.round ?? ''), knockout: !!cfg.cup.knockout, userSide: cfg.cup.userSide === 1 ? 1 : 0 };
       // U5: tactics (number[24] per team, TAC_KEYS order), duties, lineups — host's from cfg, guest's from its 'pick'
       const tac = [cfg.tactics?.[0] ?? null, cfg.tactics?.[1] ?? gp?.tac ?? null];
       const toArr = (x) => (Array.isArray(x) ? x : x && typeof x === 'object' ? encodeTac(x) : null);
@@ -705,10 +724,11 @@ export async function createRoom(opts = {}) {
     /** U5: host's own mid-match tactic change { tac:number[24] | rec, duty?, form? } (team 0). */
     setTactic(change) {
       if (!session) return false;
-      const p = checkPick(opts.T, { ...change, tac: Array.isArray(change.tac) ? change.tac : encodeTac(change.tac ?? change.rec) }, session.state.form[0]);
+      const ht = coopTeamOf(room.config);     // CUP co-op away: the host's team is 1
+      const p = checkPick(opts.T, { ...change, tac: Array.isArray(change.tac) ? change.tac : encodeTac(change.tac ?? change.rec) }, session.state.form[ht]);
       if (!p) return false;
-      lastTac[0] = core.now();
-      return session.applyTactic(0, p);
+      lastTac[ht] = core.now();
+      return session.applyTactic(ht, p);
     },
     /** U6: host's own mid-match swap / substitution (team 0): { kind:'swap', a, b } | { kind:'sub', out, in }. Returns the event or null. */
     squad(change) {
@@ -716,11 +736,18 @@ export async function createRoom(opts = {}) {
       const c = checkSquadMsg(change);
       if (!c) return null;
       // U6-fix: queued like the guest's (a sub waits for a dead ball); refusals reach the 'error' event
-      session.queueSquad(0, c, (why) => core.emit('error', { code: 'squad-rejected', message: `squad change refused: ${why}`, reason: why }));
-      return session.squadPending[0] === 0 ? { queued: false } : { queued: true };
+      const ht = coopTeamOf(room.config);
+      session.queueSquad(ht, c, (why) => core.emit('error', { code: 'squad-rejected', message: `squad change refused: ${why}`, reason: why }));
+      return session.squadPending[ht] === 0 ? { queued: false } : { queued: true };
     },
     /** U7: our team-select cursor { code, kit, locked, team } (the guest shows it on the left). */
     teamSel(sel) { return core.sendJson(tselMsg(sel)); },
+    /** CUP co-op: push the cup (serializeCup JSON) to the guest; kept and re-sent when a guest (re)joins. */
+    sendCup(json) {
+      if (!cupRoom || typeof json !== 'string' || json.length > CUP_MSG_MAX) return false;
+      lastCup = json;
+      return guestOk ? core.sendJson({ t: 'cup', cup: json }) : false;
+    },
     /** Host: our pause menu opened / closed (U7: the match holds while either side is in it, from a dead ball). */
     pause(on) {
       hostMenu = !!on;
@@ -828,6 +855,7 @@ export async function joinRoom(codeIn, opts = {}) {
             welcomed = true;
             room.peer = { name: String(msg.name ?? 'Host').slice(0, 16), rtt: room.rtt };
             room.coop = !!msg.coop;     // U8: co-op room (set by the host)
+            room.cupRoom = !!(msg.coop && msg.cup);   // CUP co-op: the host's cup (arrives as 'cup')
             if (!msg.rejoin) { core.setStatus('lobby'); }
             a.ok();
             if (!msg.rejoin) core.emit('ready', { peer: { name: room.peer.name }, rejoin: false });
@@ -843,6 +871,7 @@ export async function joinRoom(codeIn, opts = {}) {
             core.setStatus(msg.countdown ? 'countdown' : msg.on ? 'paused' : 'playing', msg.countdown ? { countdown: msg.countdown } : undefined);
             return;
           case 'tsel': { if (session) return; const t = readTsel(msg); if (t) core.emit('teamsel', { side: 0, ...t }); return; }
+          case 'cup': if (room.cupRoom && typeof msg.cup === 'string' && msg.cup.length <= CUP_MSG_MAX) { room.lastCup = msg.cup; core.emit('cup', msg.cup); } return;
           case 'bye': clearToken(code); core.shutdown('host-left'); return;
           default: session?.receive(ch, data);
         }

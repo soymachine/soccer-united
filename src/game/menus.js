@@ -250,8 +250,9 @@ export function createMenus({ teams, options, env }) {
     ts.kit = resolveKits(list[ih], list[ia], ['home', 'home']).kits.slice();
     pre.human = mt.userSide | 0;
     pre.cup = { id: mt.id, round: mt.round, knockout: !!mt.knockout, userSide: mt.userSide | 0 };
-    pre.sel = { mode: 'cpu', home: mt.home, away: mt.away, kits: ts.kit.slice(), online: null,
-      knockout: !!mt.knockout, cup: pre.cup, humanSide: mt.userSide | 0 };
+    // CO-OP: local (mt.players 2: P1 + P2 on the user's nation) or online (mt.online: the cup room; host)
+    pre.sel = { mode: 'cpu', home: mt.home, away: mt.away, kits: ts.kit.slice(), online: mt.online || null,
+      knockout: !!mt.knockout, cup: pre.cup, humanSide: mt.userSide | 0, ...(mt.players === 2 && !mt.online ? { coop: true } : {}) };
     pre.picks = [null, null];
     pre.seed = (Math.imul(m.t + 13, 2654435761) >>> 0);
     pre.queue = [mt.userSide | 0];
@@ -360,6 +361,7 @@ export function createMenus({ teams, options, env }) {
           { label: 'ONLINE: JOIN ROOM', fire: () => go('join') },
           { label: 'OPTIONS', fire: () => go('options') },
           { label: 'TEAM EDITOR', fire: () => go('editor') },   // U6: real squads from Wikipedia / CSV
+          ...(env.debugTune ? [{ label: 'DEBUG', fire: () => go('debug') }] : []),   // ?debug: view/debug-menu.js
           { label: 'BACK', fire: () => go('title') },
         ];
         let y = 64;
@@ -402,6 +404,7 @@ export function createMenus({ teams, options, env }) {
         const out = [{ label: 'RESUME', x: 104, y: 112, fire: () => env.actions('resume') }];
         hum.forEach((h) => out.push({ label: hum.length > 1 ? `TACTICS ${h.label}` : 'TACTICS', x: 104, fire: () => openPauseTactics(h) }));
         out.push({ label: 'OPTIONS', x: 104, fire: () => go('options') });
+        if (env.debugTune) out.push({ label: 'DEBUG', x: 104, fire: () => go('debug') });   // ?debug: live tuning
         out.push({ label: 'QUIT MATCH', x: 104, fire: () => { confirmQuit = true; } });
         out.forEach((it, i) => { it.y = 112 + 12 * i; });
         return out;
@@ -440,6 +443,7 @@ export function createMenus({ teams, options, env }) {
     env.textEntry?.(name === 'join');
     if (name === 'ball') ballScreen().open(m.ballOpts);
     if (name === 'editor') teamEditor().open();
+    if (name === 'debug') env.debugTune?.open({ back, go, menus: m });
     const its = items();
     while (m.sel < its.length && its[m.sel].disabled) m.sel++;
     if (m.sel >= its.length) m.sel = 0;
@@ -588,12 +592,12 @@ export function createMenus({ teams, options, env }) {
   function humanSides() { return ts.online ? [] : ts.mode === 'local2' ? [0, 1] : [0]; }
 
   // ---- rooms ----
-  async function createRoom(coop = false) {
+  async function createRoom(coop = false, cupMode = false) {
     go('create');
-    Object.assign(room, { obj: null, code: '', status: 'WAITING FOR FRIEND', statusInk: W, connected: false, coop });
+    Object.assign(room, { obj: null, code: '', status: 'WAITING FOR FRIEND', statusInk: W, connected: false, coop, cup: cupMode });
     try {
       const api = await env.roomApi();
-      const r = await api.createRoom({ ...(env.roomOpts?.() || {}), ...(coop ? { coop: true } : {}) });
+      const r = await api.createRoom({ ...(env.roomOpts?.() || {}), ...(coop ? { coop: true } : {}), ...(cupMode ? { cup: true } : {}) });
       if (m.screen !== 'create') { r.close?.(); return; }
       room.obj = r; room.code = codeSymbols(r.code).slice(0, CODE_LEN) || r.code;
       wireRoom(r);
@@ -623,7 +627,8 @@ export function createMenus({ teams, options, env }) {
   function onReady(r) {
     if (room.connected) return;
     room.status = 'CONNECTED!'; room.statusInk = U()[0]; room.connected = true;
-    setTimeout(() => { if (room.obj === r && (m.screen === 'create' || m.screen === 'join')) openTeams('online', r); }, 600);
+    // CUP co-op rooms skip the team select: the host's cup hub (both sides; view/cup-screens.js)
+    setTimeout(() => { if (room.obj === r && (m.screen === 'create' || m.screen === 'join')) { if (r.cupRoom) cup.online(r); else openTeams('online', r); } }, 600);
   }
   function closeRoom() {
     try { room.obj?.close?.(); } catch { /* already closed */ }
@@ -678,6 +683,7 @@ export function createMenus({ teams, options, env }) {
     if (s === 'controls') { controlsInput(ev); return; }
     if (s === 'howto') { if (ev.type === 'fire' || ev.type === 'back' || ev.type === 'tap') back(); return; }
     if (s === 'ball') { ballScreen().handle(ev); return; }
+    if (s === 'debug') { env.debugTune?.handle(ev); return; }
     if (s === 'editor') { teamEditor().handle(ev); return; }
     if (s === 'half') { if (ev.type === 'fire' || ev.type === 'tap') env.actions('continue'); return; }
     if (s === 'pause' && confirmQuit) {
@@ -792,9 +798,10 @@ export function createMenus({ teams, options, env }) {
 
   function drawCreate(L) {
     panel(L, 40, 60, 279, 199);
-    drawTextC(L, room.coop ? 'CO-OP ROOM CODE' : 'ROOM CODE', 72, W);
+    drawTextC(L, room.cup ? 'CUP CO-OP ROOM CODE' : room.coop ? 'CO-OP ROOM CODE' : 'ROOM CODE', 72, W);
     if (room.code) {
       drawTextC(L, formatCode(room.code), 90, W, { scale: 3 });
+      if (room.cup) drawTextC(L, 'FRIEND: PLAY > ONLINE: JOIN ROOM', 117, G);   // CUP co-op
       drawTextC(L, 'SHARE LINK:', 130, G);
       drawTextC(L, `…#join=${room.code}`, 140, W);
     } else drawTextC(L, '.....', 100, G);
@@ -1003,9 +1010,10 @@ export function createMenus({ teams, options, env }) {
       case 'pause': L.dim = true; drawPause(L); break;
       case 'squad': squad?.draw(L); break;
       case 'ball': ballScreen().draw(L); break;
+      case 'debug': env.debugTune?.draw(L); break;
       case 'editor': teamEditor().draw(L); break;
       case 'board': L.dim = true; drawBoardScreen(L); break;
-      case 'cup': case 'cupteam': case 'cupdraw': case 'cuphub': case 'cupgroups':
+      case 'cup': case 'cupmode': case 'cupwait': case 'cupteam': case 'cupdraw': case 'cuphub': case 'cupgroups':
       case 'cupbracket': case 'cupresults': case 'cupscorers': case 'cupchamp':
         L.dim = true; cup.draw(L); break;
       case 'left': L.dim = true; drawLeft(L); break;
@@ -1028,7 +1036,8 @@ export function createMenus({ teams, options, env }) {
   }
 
   // ---- INTERNATIONAL CUP (view/cup-screens.js) ----
-  const cup = createCupScreens({ m, env, list: () => list, go, drawItems, hintLine, keysOf, U, playMatch: (mt) => playCupMatch(mt) });
+  const cup = createCupScreens({ m, env, list: () => list, go, drawItems, hintLine, keysOf, U, playMatch: (mt) => playCupMatch(mt),
+    createRoom: () => createRoom(true, true) });
 
   Object.assign(m, {
     go, back, handle, tick, draw, items, cup, playCupMatch,

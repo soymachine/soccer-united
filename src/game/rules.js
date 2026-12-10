@@ -475,6 +475,10 @@ function stepShootoutPause(ctx, state) {
   const taker = shootoutTaker(state, k, n), gk = (1 - k) * TEAM_SIZE;
   state.half = 5 + k;                                   // team k attacks SHOOTOUT_END
   aux.soRes = 0;
+  // co-op (both human slots on one team): the two take turns, P1 the 1st, 3rd, 5th... kick of
+  // the team and P2 the others; in goal the same turns against the opponent's kicks
+  const coop = coopTeam(state);
+  if (coop === k) setControl(state, n & 1, taker);      // humanTaker (award) keeps the slot already on him
   penaltySpot(SHOOTOUT_END, _p);
   const x = _p[0], y = _p[1];
   if (state.restart) { const r = state.restart; r.kind = 'penalty'; r.team = k; r.x = x; r.y = y; r.takerId = taker; }
@@ -484,10 +488,21 @@ function stepShootoutPause(ctx, state) {
   tp.x = x - cos(aim) * 0.6; tp.y = y - sin(aim) * 0.6; tp.face = aim; tp.actDir = aim;
   award(ctx, state, 'penalty', k, x, y, true);          // the penalty set piece (taker kept, nobody re-placed)
   // a human on the defending team keeps his keeper (control.js does not switch in a shootout)
-  for (let s = 0; s < 2; s++) {
-    const c = state.ctrlOf[s];
-    if (c >= 0 && state.players[c].team === 1 - k) setControl(state, s, gk);
+  if (coop === 1 - k) setControl(state, n & 1, gk);
+  else {
+    for (let s = 0; s < 2; s++) {
+      const c = state.ctrlOf[s];
+      if (c >= 0 && state.players[c].team === 1 - k) setControl(state, s, gk);
+    }
   }
+}
+
+/** Team both human slots control (co-op), else −1. */
+function coopTeam(state) {
+  const a = state.ctrlOf[0], b = state.ctrlOf[1];
+  if (a < 0 || b < 0) return -1;
+  const t = state.players[a].team;
+  return state.players[b].team === t ? t : -1;
 }
 
 /**

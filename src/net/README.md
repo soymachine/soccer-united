@@ -6,7 +6,7 @@ No libraries: the browser side uses native `WebSocket` + `RTCPeerConnection`.
 
 | File | What |
 |---|---|
-| `codec.js` | binary packets: SNAPSHOT 215 B, INPUT 25 B, PING/PONG, FULL keyframe (S8a) |
+| `codec.js` | binary packets: SNAPSHOT 215 B (231 B in knockout matches: + half / shootout tail), INPUT 25 B, PING/PONG, FULL keyframe (S8a) |
 | `loopback.js` | deterministic in-page fake network (tests, `?net=loopback`) (S8a) |
 | `sync.js` | host-authoritative sim + guest prediction/interpolation (S8a) |
 | `broker.js` | signalling client: PeerJS protocol over a raw WebSocket (cloud `0.peerjs.com` or our `server/broker.mjs`) |
@@ -63,6 +63,8 @@ room.on('start', ({ session }) => scene.play(session));     // after the host ca
 | `on(evt, fn)` / `off(evt, fn)` | events below; `on` returns an unsubscribe function |
 | `start(matchConfig)` | **host only**: sends the config to the guest and starts the match on both sides. `matchConfig` = `matchSetup` options: `{ home, away, seed?, halfLength_s?, formations?, difficulty? }`. Humans are fixed: host = slot 0 / team 0 (home), guest = slot 1 / team 1 (away) |
 | `pause(on)` | host only: hold / resume the match (menu pause); the guest sees `status 'paused'` |
+| `sendCup(json)` | **CUP co-op host only** (`createRoom({ coop: true, cup: true })`): push the whole cup (`serializeCup` JSON, ≤ 256 KB) to the guest; kept and re-sent when a guest (re)joins. A cup room may `start` the next match once the previous one reached `'end'`; its config may carry `knockout`, `cup {id, round, knockout, userSide}` and `coopTeam` (1 = both humans on team 1) |
+| `cupRoom` / `lastCup` | CUP co-op room (both sides, from the welcome); guest: the last cup JSON received |
 | `close()` | clean close: sends `bye`, closes the DataChannels, the peer connection and the broker socket. The guest then gets `closed` `'host-left'`; the host gets `closed` `'peer-left'` during a match, or `peer {state:'left'}` in the lobby |
 
 ### Events
@@ -74,6 +76,7 @@ room.on('start', ({ session }) => scene.play(session));     // after the host ca
 | `ready` | `{ peer: { name }, rejoin: false }` | the handshake (protocol version) passed; host may call `start` |
 | `start` | `{ session, config, rejoin }` | the match session exists (both sides). **On the guest it fires again after a rejoin with a NEW session object** (`rejoin: true`): re-bind the scene to it. joinRoom resolves before `setup` arrives, so subscribe right after the await (or check `room.session`) |
 | `closed` | `{ reason }` | `'closed'` (local close), `'peer-left'` (bye), `'host-left'`, `'peer-timeout'` (no rejoin in 30 s), `'rejected'` |
+| `cup` | cup JSON string | guest of a CUP co-op room: the host pushed its cup (also kept in `room.lastCup`) |
 | `error` | `{ code, message }` | non-fatal problems (broker reconnecting, ICE retry); fatal ones reject the promise or close |
 
 Errors (`err.code` on the rejected promise of `createRoom`/`joinRoom`):
@@ -118,5 +121,5 @@ for (const e of session.drainEvents()) sfx(e);  // sim events since the last cal
 ## Protocol on the reliable channel (JSON)
 
 `hello{t,proto,build,name,rejoin?}` → `welcome{t,proto,name,token}` | `reject{t,reason}`;
-`setup{t,config,token}`; `hash{t,tick,h}`; `hold{t,on,countdown?}`; `bye{t}`; plus the sync.js messages
+`setup{t,config,token}`; `cup{t,cup}` (CUP co-op, host → guest); `hash{t,tick,h}`; `hold{t,on,countdown?}`; `bye{t}`; plus the sync.js messages
 (`ev`, `lead+`, `lead-`, `resync`, `rate`) and FULL keyframes (binary). PING/PONG (codec) run on `u` at 4 Hz.

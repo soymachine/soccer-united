@@ -21,6 +21,8 @@
 //   topScorers(cup, n)     → [{ code, num, name, goals }]
 //   cupStatus(cup)         → 'playing' | 'eliminated' | 'champion'
 //   serializeCup(cup) / loadCup(jsonOrObj) → string / cup | null (version checked)
+//   cupPlayers(cup) / setCupPlayers(cup, 1|2) → humans on the user's nation (2 = local co-op;
+//                          createCup({ players: 2 }); the key is absent for 1)
 
 import { rand, randInt, seedFrom } from '../engine/math/prng.js';
 import { fnv1aString } from '../engine/math/hash.js';
@@ -165,7 +167,7 @@ export function drawGroups(codes, teamsByCode, h) {
 // Creation
 // ---------------------------------------------------------------------------
 /** New cup. userCode 'RANDOM' (or unknown) picks a team deterministically from the seed. */
-export function createCup({ teams, userCode = 'RANDOM', seed = 1 }) {
+export function createCup({ teams, userCode = 'RANDOM', seed = 1, players = 1 }) {
   const list = teams?.teams || [];
   if (list.length < 32) throw new Error('cup: needs at least 32 teams');
   seed = seedFrom(seed);
@@ -182,6 +184,7 @@ export function createCup({ teams, userCode = 'RANDOM', seed = 1 }) {
     v: CUP_VERSION, seed, user, teams: byCode, groups, offset: r2(off / field.length),
     rounds: [], cur: 0, status: 'playing', out: null, champion: null, finished: false,
   };
+  if (players === 2) cup.players = 2;     // co-op cup (local 2 players); absent = 1 player (old saves)
   GROUP_FIXTURES.forEach((md, m) => {
     const fixtures = [];
     groups.forEach((g, gi) => md.forEach(([a, b], k) => fixtures.push({ id: `G${m + 1}${GROUP_LETTERS[gi]}${k}`, group: gi, home: g[a], away: g[b], res: null })));
@@ -463,6 +466,10 @@ export function userFixtures(cup) {
 // Save / load
 // ---------------------------------------------------------------------------
 export function serializeCup(cup) { return JSON.stringify(cup); }
+/** Human players of the cup: 1, or 2 (local co-op: P1 and P2 both play the user's nation). */
+export function cupPlayers(cup) { return cup?.players === 2 ? 2 : 1; }
+/** Set the cup's players (1 / 2); the key is absent for 1 so 1-player saves and hashes stay as they were. */
+export function setCupPlayers(cup, n) { if (n === 2) cup.players = 2; else delete cup.players; return cup; }
 /** Parse + validate a saved cup; null when missing, corrupt or another version. */
 export function loadCup(src) {
   try {

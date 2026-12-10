@@ -4,7 +4,7 @@
 // Query params (all optional):
 //   ?scene=<name>  scene to run (default 'game': title screen → menus → match; see SCENES below)
 //   ?seed=<n|str>  match seed (u32; strings are hashed). Default: random.
-//   ?debug[=1]     debug overlay (fps, scale, tick)
+//   ?debug[=1|true] debug overlay (fps, scale, tick) + the DEBUG SETTINGS menu (game scene; view/debug-menu.js)
 //   ?bench[=1]     benchmark mode flag for tools/qa/perf.mjs (read by scenes)
 //   ?fill=0|1      fullscreen variable framebuffer (U2, render/viewport.js). Default: on for
 //                  the 'game' scene, off (fixed 320×256 letterboxed frame) for every other scene

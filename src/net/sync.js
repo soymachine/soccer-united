@@ -63,7 +63,7 @@ import { createSim } from '../game/sim.js';
 import { setControl } from '../game/common.js';
 import { exp } from '../engine/math/dmath.js';
 import {
-  MSG, SNAPSHOT_BYTES, INPUT_BYTES, INPUT_REDUNDANCY, encodeSnapshot, decodeSnapshot, snapshotTick,
+  MSG, SNAPSHOT_BYTES, SNAPSHOT_KO_BYTES, copyKoFields, INPUT_BYTES, INPUT_REDUNDANCY, encodeSnapshot, decodeSnapshot, snapshotTick,
   encodeInputPacket, decodeInputPacket, createInputPacket, createSnapMeta, createFullEncoder, decodeFull, fullTick,
 } from './codec.js';
 
@@ -140,7 +140,8 @@ export function createHost(o) {
   // behave exactly like the silence pause (snapshots of the frozen tick keep
   // flowing; resume() re-aims the guest)
   let held = false;
-  const snapBuf = new Uint8Array(SNAPSHOT_BYTES);
+  // knockout matches (aux.ko) send the 231-byte snapshot with the shootout tail; normal ones 215 B
+  const snapAll = new Uint8Array(SNAPSHOT_KO_BYTES), snapBuf = snapAll.subarray(0, SNAPSHOT_BYTES);
   const hostIn = createInput();
   const meta = { ackInput: 0, echoMs: 0, eventSeq: 0, hostInput: hostIn, atWindow };
   const fullEnc = createFullEncoder();
@@ -291,8 +292,8 @@ export function createHost(o) {
     lastPhase = state.phase;
     if (state.tick % snapEvery === 0) {
       meta.ackInput = ackInput; meta.echoMs = echoMs; meta.eventSeq = eventId & 255;
-      encodeSnapshot(state, meta, guestSlot, snapBuf);
-      send('u', snapBuf);
+      encodeSnapshot(state, meta, guestSlot, snapAll);
+      send('u', state.aux?.ko ? snapAll : snapBuf);
       stats.snapshots++;
     }
     return ev;
@@ -381,10 +382,12 @@ export function createGuest(o) {
   let iaTick = -1, ibTick = -1;
 
   // ---- snapshot ring (raw bytes) ----
-  const snapBytes = new Uint8Array(SNAPS * SNAPSHOT_BYTES);
+  // slots hold up to the knockout size (a 215-byte snapshot leaves the tail unflagged: byte 34 bit 7)
+  const SLOT = SNAPSHOT_KO_BYTES;
+  const snapBytes = new Uint8Array(SNAPS * SLOT);
   const snapTick = new Int32Array(SNAPS).fill(-1);
   const snapView = [];
-  for (let i = 0; i < SNAPS; i++) snapView.push(snapBytes.subarray(i * SNAPSHOT_BYTES, (i + 1) * SNAPSHOT_BYTES));
+  for (let i = 0; i < SNAPS; i++) snapView.push(snapBytes.subarray(i * SLOT, (i + 1) * SLOT));
   const meta = createSnapMeta();
   let newest = -1, baseTick = -1, keyTick = -1, keyPending = false;
 
@@ -445,7 +448,7 @@ export function createGuest(o) {
     if (newest >= 0 && t + SNAPS <= newest) { stats.snapshotsLate++; return; }
     const s = t & SMASK;
     if (snapTick[s] === t) return;
-    snapView[s].set(data.byteLength === SNAPSHOT_BYTES ? data : data.subarray(0, SNAPSHOT_BYTES));
+    snapView[s].set(data.byteLength <= SLOT ? data : data.subarray(0, SLOT));
     snapTick[s] = t;
     // RTT from the echo of our newest send time
     decodeSnapshotMetaOnly(data);
@@ -722,6 +725,7 @@ export function createGuest(o) {
     copyInto(view, pred);
     // header / discrete fields from the older bracket
     view.phase = ia.phase; view.half = ia.half; view.clock = ia.clock;
+    copyKoFields(view, ia);      // knockout: shootout tallies as shown (pens panel), with the phase
     view.score[0] = ia.score[0]; view.score[1] = ia.score[1];
     view.tick = pred.tick;
     const gi = pred.ctrlOf[guestSlot];

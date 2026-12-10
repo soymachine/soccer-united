@@ -245,7 +245,11 @@ test('menus: Play → INTERNATIONAL CUP → pick → draw → hub → PLAY MATCH
     assert.ok(ci > 0);
     for (const it of its) assert.ok(it.y > 40 && it.y < 236, `${it.label} y ${it.y}`);
     m.sel = ci; m.handle({ type: 'fire' });
-    assert.equal(m.screen, 'cupteam');                 // no saved cup: straight to the pick
+    // no saved cup: PLAYERS first (co-op round: 1 PLAYER / 2 PLAYERS CO-OP / ONLINE CO-OP), then the pick
+    assert.equal(m.screen, 'cupmode');
+    assert.deepEqual(m.items().map((i) => i.label), ['1 PLAYER', '2 PLAYERS CO-OP', 'ONLINE CO-OP', 'BACK']);
+    m.handle({ type: 'fire' });
+    assert.equal(m.screen, 'cupteam');
     m.handle({ type: 'right' }); m.handle({ type: 'fire' });   // the first team in the list
     assert.equal(m.screen, 'cupdraw');
     assert.equal(m.cup.cup.user, TEAMS.teams[0].code);
@@ -253,7 +257,8 @@ test('menus: Play → INTERNATIONAL CUP → pick → draw → hub → PLAY MATCH
     m.handle({ type: 'fire' });
     assert.equal(m.screen, 'cuphub');
     const hub = m.items().map((i) => i.label);
-    assert.deepEqual(hub, ['PLAY MATCH', 'SIMULATE MATCH', 'GROUPS', 'BRACKET', 'RESULTS', 'TOP SCORERS', 'SAVE AND QUIT']);
+    // co-op round: + the PLAYERS toggle and ONLINE CO-OP (offline hub)
+    assert.deepEqual(hub, ['PLAY MATCH', 'SIMULATE MATCH', 'PLAYERS: 1', 'ONLINE CO-OP', 'GROUPS', 'BRACKET', 'RESULTS', 'TOP SCORERS', 'SAVE AND QUIT']);
     // SIMULATE MATCH → results of the matchday → CONTINUE → hub at matchday 2
     m.sel = 1; m.handle({ type: 'fire' });
     assert.equal(m.screen, 'cupresults');
@@ -282,7 +287,7 @@ test('menus: Play → INTERNATIONAL CUP → pick → draw → hub → PLAY MATCH
     assert.equal(C.cupStage(m2.cup.cup).key, 'G3');
     // every cup screen draws without throwing
     const { createLayer } = await import('../src/engine/render/font.js');
-    for (const s of ['cup', 'cupteam', 'cupdraw', 'cuphub', 'cupgroups', 'cupbracket', 'cupresults', 'cupscorers', 'cupchamp']) {
+    for (const s of ['cup', 'cupmode', 'cupwait', 'cupteam', 'cupdraw', 'cuphub', 'cupgroups', 'cupbracket', 'cupresults', 'cupscorers', 'cupchamp']) {
       const L = createLayer(320, 256); L.origin?.(0, 0);
       m2.screen = s; m2.draw(L);
     }

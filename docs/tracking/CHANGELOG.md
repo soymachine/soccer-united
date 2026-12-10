@@ -3391,3 +3391,28 @@
 - **Open issues**:
   - `net` "loopback 300 ms RTT ±15 ms, 5 % loss": p95 0.50 m vs the 0.45 m bound on seed 1. Seeds 1–8 give 0.13–0.91 m merged vs 0.12–0.60 m on the U8 tree, so online prediction error grows with the new squads. Left red.
   - sim-cold-alloc as before.
+
+## CUP-2/orchestrator — co-op cup, debug tuning menu, 3D view prototype (2026-12-10)
+- **What changed**:
+  - Co-op cup (local P1+P2 and online host-owned rooms):
+    - `src/game/{cup.js,rules.js,menus.js}`, `src/game/view/cup-screens.js`, `src/scenes/game.js`.
+    - `src/net/{codec,sync,room}.js`: knockout snapshot tail, 231 B only with aux.ko; cup sync messages.
+    - Tests: `tests/cup-coop.test.mjs`, `tests/browser-cup-coop.test.mjs`; `cup.test.mjs` and the `critic-b2-net` fuzz (aux.ko = 0) adjusted.
+  - `?debug=true` DEBUG settings:
+    - `src/game/debug-tune.js` and `src/game/view/debug-menu.js` (7 pages, live offline, off online, EXPORT/IMPORT JSON).
+    - `tools/data/apply-tune.mjs`.
+    - Hooks in `menus.js`, `scenes/game.js`, `scenes/play.js`.
+    - Tests: `tests/debug-tune.test.mjs`, `tests/browser-debug.test.mjs`.
+  - `?view=3d` prototype: `src/engine/render3d/{gl3d,match3d}.js`, hook in `src/scenes/play.js`.
+  - README, STATUS, DECISIONS D-CUP2-1..3.
+- **Why**: owner requests for a co-op cup, a debug tuning menu with export, and exploring a 3D view.
+- **How verified**:
+  - `node --test`: 531 tests, 527 pass, 1 fail (known net loopback 300 ms p95 0.50 vs 0.45), 3 todo.
+  - Playwright:
+    - Online co-op cup with a real broker, two pages, through ET and a shootout.
+    - DEBUG pages, live change, export, import.
+    - 3D screenshots in TV/TOP/LOW versus pixel.
+- **Open issues**:
+  - 3D: fps 6–14 in headless software GL; real GPU and phone numbers needed; foot slide from 8-direction clips; no tests for the 3D path.
+  - Co-op: no match epoch in snapshots; guest drop between matches not special-cased; full-time pens caption is crowded.
+  - Debug: the DEBUG pause item overlaps the local-2P hint by 2 px; HALF LENGTH does not change the options default.

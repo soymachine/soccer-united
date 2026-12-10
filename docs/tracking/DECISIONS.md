@@ -1158,3 +1158,16 @@ FRONT codes against this; GAME owns every file named here. Everything is pure an
 - Field of 32 is WC2006-like with regional quotas; a user team outside it replaces the weakest team of its region. Draw: 4 pots by rating, ≤ 2 EUR and ≤ 1 per other region per group.
 ### D-CUP-4: tests adjusted to the new squads, not loosened in intent
 - Goldens ai 3600 and sim 600 re-recorded (same values with and without the engine change; the squads changed them). `preset metric directions` n 16 → 24 (tie on high recoveries at 16). The side-slide foul-rate fixture pins the slider's tackling at 5 (the kick-off player is now a real-level forward with tackling 2–3). autoTactic spread bound scales with team count (≤ 2/3).
+
+## CUP-2 — co-op cup, debug tuning, 3D view (2026-12-10)
+### D-CUP2-1: the online co-op cup is owned by the host
+- The host runs the cup (draw, simulations, results, localStorage save) and pushes the serialized cup to the guest over the room (`{t:'cup'}`, re-sent on re-join); the guest's own saved cup is never touched and its hub is read-only. Room PROTO stays 2 (additive messages).
+- Knockout snapshots: bit 7 of byte 34 flags a 16-byte tail (full half, ko/soFirst, soN*, soG*, soBits*, soRes) → 231 B; normal matches stay at 215 B and hash-identical.
+- Co-op shootouts alternate P1/P2 as taker and keeper so both humans always control someone.
+### D-CUP2-2: debug tuning is local, offline and opt-in
+- Without `?debug` the debug module is not even imported and stored overrides (`su.debugTune`) are ignored.
+- Online, T is restored to the shipped values while a room exists (determinism and the room's tuning hash need identical T); the screen says so. The BALL PHYSICS multipliers keep their U6 host sync.
+- Export = the SU_TUNE_PATCH / deepMerge format (only changed values, nested by tuning file); `tools/data/apply-tune.mjs` edits number tokens in place so `_doc` keys and layout stay.
+### D-CUP2-3: the 3D view is an opt-in, view-only prototype
+- `?view=3d` swaps only the final drawing (src/scenes/play.js hook → src/engine/render3d/); sim, input, HUD and menus are shared, so determinism and online play are unaffected. Procedural capsule bodies around the existing skeleton keep the "rendered, not stamped" rule; no libraries.
+- Not the default: headless software-GL fps is 6–14 vs 46 for the pixel view; real GPU numbers are needed before deciding on a direction (owner).

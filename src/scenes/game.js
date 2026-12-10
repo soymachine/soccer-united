@@ -249,7 +249,8 @@ export async function create(ctx) {
     const hs = sel.humanSide | 0;   // INTERNATIONAL CUP: the user's team may play away (P1 controls team 1)
     return {
       mode: sel.mode, home: sel.home, away: sel.away, kits: sel.kits,
-      humans: sel.mode === 'local2' ? [{ team: 0 }, { team: 1 }] : [{ team: hs }, null],
+      // CUP co-op (sel.coop): P1 and P2 both on the user's nation
+      humans: sel.mode === 'local2' ? [{ team: 0 }, { team: 1 }] : sel.coop ? [{ team: hs }, { team: hs }] : [{ team: hs }, null],
       knockout: !!sel.knockout,                      // cup knockouts: extra time + shoot-out (rules.js)
       ...(sel.cup ? { cup: { ...sel.cup } } : {}),
       halfLength_s: options.halfLength, seed: nextSeed(), pitchType,
@@ -301,7 +302,9 @@ export async function create(ctx) {
   // ---- INTERNATIONAL CUP: goals of the cup match in play (scene side), result at full time ----
   const cupGoals = [];
   let cupDone = false;
-  const isCupMatch = () => !!(lastCfg?.cup && match && !match.online);
+  const isCupMatch = () => !!(lastCfg?.cup && match);
+  /** The side that records the cup result: offline, or the host of a CUP co-op room (the guest mirrors). */
+  const cupRecorder = () => !match?.online || match.session?.role === 'host';
   function cupCollect(ev, st) {
     for (let i = 0; i < ev.length; i++) {
       const e = ev[i];
@@ -339,6 +342,7 @@ export async function create(ctx) {
                 offside: !!options.offside,
                 ...(data.tactics ? { tactics: data.tactics, duties: data.duties, lineups: data.lineups, formations: data.formations } : {}),
                 ...(data.insts ? { insts: data.insts } : {}),
+                ...(data.cup ? { cup: data.cup, knockout: !!data.knockout, coopTeam: data.humanSide | 0 } : {}),   // CUP co-op
                 ball: { ...menus.ballOpts } });   // U6: the host's ball physics apply to both
             }
             return;   // both sides start on the room's 'start' event
@@ -347,7 +351,8 @@ export async function create(ctx) {
           break;
         case 'room': {
           room = data;
-          data.on?.('start', ({ session }) => { startMatch({ mode: 'online', online: true }, session); });
+          // CUP co-op: the config names the cup fixture (full time → CONTINUE; the host records it)
+          data.on?.('start', ({ session }) => { startMatch({ mode: 'online', online: true, ...(session.config?.cup ? { cup: session.config.cup } : {}) }, session); });
           data.on?.('closed', (info) => {
             // the other side quit / timed out mid-match: an OPPONENT LEFT card with MAIN MENU
             // only (B3-fix-ui; before, the normal FULL TIME card with REMATCH showed)
@@ -377,7 +382,7 @@ export async function create(ctx) {
         case 'quit':
           closeRoom();
           // a cup match quit from the pause records nothing (the user can replay it): back to the hub
-          if (isCupMatch() && !cupDone) { toMenus('title').then(() => menus.cup.hub()); break; }
+          if (isCupMatch() && !cupDone && cupRecorder()) { toMenus('title').then(() => menus.cup.hub()); break; }
           toMenus('title'); break;
         case 'cupContinue': toMenus('title').then(() => menus.cup.continueAfterMatch()); break;
         case 'rematch': if (lastCfg && !lastCfg.online) startMatch({ ...lastCfg, seed: nextSeed() }); else { closeRoom(); toMenus('play'); } break;
@@ -453,7 +458,8 @@ export async function create(ctx) {
       if (match.online) {
         const sl = match.session?.slot ?? 0;
         // U8 co-op: the host sets the shared team's tactic; the guest has none (the CPU side is the host's)
-        if (match.session?.config?.coop) return sl === 0 ? [{ team: 0, label: 'YOU', side: 0 }] : [];
+        const ct = match.session.config?.coopTeam === 1 ? 1 : 0;   // CUP co-op away: the shared team is 1
+        if (match.session?.config?.coop) return sl === 0 ? [{ team: ct, label: 'YOU', side: ct }] : [];
         return [{ team: sl, label: 'YOU', side: sl }];
       }
       const hs = match.setup?.humans || [];
@@ -528,6 +534,8 @@ export async function create(ctx) {
     const ev = TEAMS.applySquadChange(T, st, q.team, q.change, teamData);
     if (ev) { emit([ev], st, 'match'); match.hud?.update?.(st, [ev]); }
   }
+  // ?debug=true: DEBUG SETTINGS (view/debug-menu.js; live tuning overrides, export / import)
+  if (params.debug) env.debugTune = (await import('../game/view/debug-menu.js')).createDebugMenu({ T, env });
   const menus = createMenus({ teams, options, env });
 
   // ---- clipboard (COPY LINK): async clipboard, textarea fallback ----
@@ -611,6 +619,7 @@ export async function create(ctx) {
     input.poll();
     input.drainNav(onNav);
     menus.tick();
+    env.debugTune?.tick(match, demo, !!room || !!match?.online);   // ?debug: live retune; off online
     // portrait touch play: frame at the top, controls below (hud.md §4)
     ctx.setFrameTop?.(flow === 'match' && input.touch.active && window.innerHeight > window.innerWidth);
     if (flow === 'match' && match && !overlay) pumpSquad();
@@ -626,7 +635,7 @@ export async function create(ctx) {
         emit(ev, match.state, 'match');
         haptics(ev, match.state);
         const st = match.state;
-        if (isCupMatch()) { cupCollect(ev, st); if (st.phase === 'end') cupFinish(st); }
+        if (isCupMatch() && cupRecorder()) { cupCollect(ev, st); if (st.phase === 'end') cupFinish(st); }
         if (st.phase === 'halftime' && halfShown < 1 && !overlay) {
           halfShown = 1; overlay = 'half'; overlayT = 0; menus.go('half', { replace: true }); input.setMode('menu');
         }
