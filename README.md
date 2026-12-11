@@ -325,6 +325,14 @@ REPORTS → EXPORT JSON gives a file to send to the developers, IMPORT reopens o
 In a `?debug=true` match, pause → CAPTURE POSES saves every visible figure and
 opens the inspector on them.
 
+### Character model v2 (`?model=v2`)
+`?model=v2` draws players from a richer body: extra joints derived from the
+16-joint animations (chest/waist, clavicles, wrists, neck, heel/ball/toe) and
+stylised shapes from `data/model/body-v2.json` (tapered limbs, shaped torso,
+sleeves, flared shorts, socks, boots). It works in the pixel game, in
+`?view=3d&model=v2` and in the pose inspector (MODEL v1 / v2 / v1|v2 compare).
+Without `?model=v2` the look is unchanged.
+
 ### 3D view prototype (`?view=3d`)
 `?view=3d` draws matches with a smooth 3D renderer (own WebGL2 code,
 procedural bodies driven by the same skeleton; `src/engine/render3d/`) instead

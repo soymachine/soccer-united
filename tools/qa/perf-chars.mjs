@@ -8,7 +8,7 @@
 // scene.setViewHook() (the same calls B3 must make; see the S4b usage notes in
 // src/README.md). The hook itself is written allocation-free.
 //
-//   node tools/qa/perf-chars.mjs [--seconds 20] [--seed 1] [--out file.json] [--gpu] [--no-actions]
+//   node tools/qa/perf-chars.mjs [--seconds 20] [--seed 1] [--out file.json] [--gpu] [--no-actions] [--model v2]
 //
 // On top of tools/qa/perf.mjs (fps, frame p95, render prep p95, draw calls,
 // sync allocation probe of step+render), it reports:
@@ -212,7 +212,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const actions = !a['no-actions'];
   try {
     const r = await bench({
-      seconds: Number(a.seconds ?? 20), seed: a.seed ?? 1, scene: 'match', params: { cpu: '1' }, gpu: !!a.gpu,
+      seconds: Number(a.seconds ?? 20), seed: a.seed ?? 1, scene: 'match', params: { cpu: '1', ...(a.model ? { model: String(a.model) } : {}) }, gpu: !!a.gpu,
       warmup: Number(a.warmup ?? 1), allocSlack: a['alloc-slack'] !== undefined ? Number(a['alloc-slack']) : 8,
       prepare: (page) => page.evaluate(installChars, { actions }),
       after: async (page) => {

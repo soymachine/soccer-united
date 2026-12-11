@@ -35,6 +35,9 @@
 // boxed double) only runs when enabled.
 //   r.palette                     // PaletteBuilder (add kit colours / ramps; re-uploaded automatically)
 //   r.projection(out)             // world m → clip matrix for the current camPx (3D passes)
+//   r.charModel / r.setCharModel('v1'|'v2')   // character model (default v1; `?model=v2` via render/char-model.js).
+//                                 // v2 = passes/characters-v2.js + its shadow caster; needs the body
+//                                 // definition loaded first (engine/model/body-v2.js loadBodyDef)
 
 import { createTarget, createDataTexture, createEmptyVAO } from '../gl/target.js';
 import { createGpuTimer } from '../gl/timer.js';
@@ -45,6 +48,9 @@ import { createShadowPass } from './passes/shadow.js';
 import { createPropsPass } from './passes/props.js';
 import { createBallPass } from './passes/ball.js';
 import { createCharactersPass } from './passes/characters.js';
+import { createCharactersV2Pass, characterCasterV2 } from './passes/characters-v2.js';
+import { bodyDef } from '../model/body-v2.js';
+import { defaultCharModel } from './char-model.js';
 import { createResolvePass } from './passes/resolve.js';
 import { createPresentPass } from './passes/present.js';
 import { createHudPass } from './passes/hud.js';
@@ -59,7 +65,7 @@ export const PASS_TARGETS = {
  * @param {{ glc:object, T:object, layout:object }} o
  *   glc: gl/context.js context; T: tuning (T.render); layout: live present layout from main.js
  */
-export function createRenderer({ glc, T, layout, timing = false, props = true }) {
+export function createRenderer({ glc, T, layout, timing = false, props = true, charModel = defaultCharModel() }) {
   const gl = glc.gl;
   const R = T.render;
   const M = R.frame.margin_px;
@@ -105,6 +111,29 @@ export function createRenderer({ glc, T, layout, timing = false, props = true })
     createHudPass(glc, { margin: M, width: FW, height: FH }),   // resized with the frame (pass.resize)   // P3 (S7): view.hudLayer (no-op without it)
     createPresentPass(glc, { margin: M }),
   ];
+
+  // character model (v1 default; v2 opt-in): the v2 pass + shadow caster are built on first use
+  const charV = { v1: passes.find((p) => p.name === 'characters'), v2: null, v2Caster: null, model: 'v1' };
+  function setCharModel(m) {
+    const want = m === 'v2' ? 'v2' : 'v1';
+    if (want === charV.model) return charV.model;
+    if (want === 'v2' && !charV.v2) {
+      const def = bodyDef();
+      if (!def) { console.warn('model v2: body definition not loaded; keeping v1'); return charV.model; }
+      charV.v2 = createCharactersV2Pass(glc, { T, margin: M, def });
+      charV.v2Caster = characterCasterV2(T, def);
+    }
+    const i = passes.indexOf(charV[charV.model]);
+    passes[i] = charV[want];
+    const sh = passes.find((p) => p.name === 'shadow');
+    if (sh) {
+      if (want === 'v2') { sh.removeCaster(sh.builtin.characters); sh.addCaster(charV.v2Caster); }
+      else { sh.removeCaster(charV.v2Caster); sh.addCaster(sh.builtin.characters); }
+    }
+    charV.model = want;
+    return want;
+  }
+  if (charModel === 'v2') setCharModel('v2');
 
   const stats = {
     frames: 0, drawCalls: 0, cpuMs: 0, gpuMs: timer.ms,
@@ -226,6 +255,10 @@ export function createRenderer({ glc, T, layout, timing = false, props = true })
       if (i >= 0) passes.splice(i, 1)[0].dispose?.();
     },
     getPass(name) { return passes.find((p) => p.name === name) || null; },
+    /** Character model in use ('v1' default | 'v2'). */
+    get charModel() { return charV.model; },
+    /** Switch the character model (returns the model in use; v2 needs the body definition loaded). */
+    setCharModel,
 
     /** World metres → clip matrix for the given integer camera (copy into out). */
     projection(out = new Float32Array(16), camPx = fc.view?.camPx || [0, 0]) {
@@ -266,6 +299,7 @@ export function createRenderer({ glc, T, layout, timing = false, props = true })
       if (disposed) return;
       disposed = true;
       for (const p of passes) p.dispose?.();
+      for (const m of ['v1', 'v2']) if (charV[m] && !passes.includes(charV[m])) charV[m].dispose?.();
       for (const t of Object.values(targets)) t.dispose();
       rampTex.dispose(); vao.dispose(); timer.dispose();
     },

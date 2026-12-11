@@ -12,7 +12,13 @@
 //   'pixel' the same with the pixel pass's depth squash (figureDepthScale, D-DF3): the
 //           geometry the pixel figure is rasterised from
 //   'orbit' orthographic camera, yaw_deg about the vertical, elev_deg above the horizon
+// Model v2 (o.model 'v2' + o.def = engine/model/body-v2.js compiled definition): the body is
+// the v2 primitive list (the same parts the v2 pixel pass rasterises: tapered limbs, shaped
+// torso, flared shorts, boots, mitts, jaw, hair volumes), each painted as the convex hull of
+// its two ellipsoid end caps, painter-sorted, flat-lit; the head keeps the hair rule + face.
 // Presentation / QA only (Math.sin/cos are fine here).
+
+import { createBodyBuilder, PF, MAXP, TARGET, MAT, PFLAG, HAIR_IDS } from '../engine/model/body-v2.js';
 
 const D2R = Math.PI / 180;
 
@@ -40,7 +46,12 @@ export function drawPoseRef(g, o) {
   const W = o.w, H = o.h;
   const J = o.joints, A = o.axes, rp = o.rpM || 0.14;
   const SX = o.SX || 1, SY = o.SY || 0.75, SZ = o.SZ || 1;
-  const view = o.view || 'game', k = view === 'pixel' ? (o.depthScale ?? 0.5) : 1;
+  const view = o.view || 'game';
+  let k = view === 'pixel' ? (o.depthScale ?? 0.5) : 1;
+  if (view === 'pixel' && o.model === 'v2' && o.def) {   // v2 pixel pass: lying figures unfold (body-v2.json pixel.lyingDepthScale)
+    const X = o.def.pixel, u = Math.max(0, Math.min(1, (J[11] - X.uprightLow_m) / (X.uprightHigh_m - X.uprightLow_m), (J[2] - X.pelvisLow_m) / (X.pelvisHigh_m - X.pelvisLow_m)));
+    k = X.lyingDepthScale + (k - X.lyingDepthScale) * u;
+  }
   const scale = o.scale || H * 0.62 / (2.3 * rp / 0.14);
   const gx = o.ground ? o.ground[0] : W / 2, gy = o.ground ? o.ground[1] : H * 0.74;
   const cy = Math.cos((o.yaw_deg || 0) * D2R), sy_ = Math.sin((o.yaw_deg || 0) * D2R);
@@ -103,6 +114,9 @@ export function drawPoseRef(g, o) {
     const n = norm(sub(V, mulS(dir, dot(V, dir))));
     prims.push({ kind: 'cap', pa, pb, r: r * scale, col, shade: lit(n), d: (pa[2] + pb[2]) / 2 + extraDepth });
   };
+  if (o.model === 'v2' && o.def) {
+    paintV2(o, prims, P, V, scale, keeper, rp);
+  } else {
   const S = REF_SIZES;
   const rr = (v) => v * rp;
   const lerp3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
@@ -142,6 +156,7 @@ export function drawPoseRef(g, o) {
   // head
   const hc = j(3), hp = P(...hc);
   prims.push({ kind: 'head', p: hp, c: hc, r: rr(S.head) * scale, d: hp[2] + 0.002 });
+  }
   // ball
   if (o.ball) {
     const br = o.ball.r || 0.11, bp = P(o.ball.x, o.ball.y, o.ball.z + br);
@@ -166,6 +181,10 @@ export function drawPoseRef(g, o) {
       g.beginPath(); g.arc(p.p[0], p.p[1], Math.max(1, p.r), 0, 2 * Math.PI);
       g.fillStyle = css(p.col, p.shade); g.fill();
       g.strokeStyle = 'rgba(0,0,0,0.85)'; g.lineWidth = 1.2; g.stroke();
+    } else if (p.kind === 'hull') {
+      g.beginPath(); p.pts.forEach((q, i) => (i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]))); g.closePath();
+      g.fillStyle = css(p.col, p.shade); g.fill();
+      g.strokeStyle = 'rgba(0,0,0,0.8)'; g.lineWidth = 1.2; g.stroke();
     } else if (p.kind === 'head') drawHead(g, p, o, axis, V, R, U, view, scale, k, SX, SY, SZ, lit);
   }
   if (o.labels) {
@@ -184,7 +203,8 @@ function drawHead(g, p, o, axis, V, R, U, view, scale, k, SX, SY, SZ, lit) {
   const Rw = view === 'orbit' ? R : [1, 0, 0];
   const Uw = view === 'orbit' ? U : norm(cross([1, 0, 0], V));
   const style = o.hairStyle || 'short';
-  const hairUp = style === 'bald' ? 2 : style === 'afro' ? -0.1 : 0.225, hairBack = style === 'long' || style === 'ponytail' ? 0.15 : style === 'bald' ? 2 : 0.6;
+  let hairUp = style === 'bald' ? 2 : style === 'afro' ? -0.1 : 0.225, hairBack = style === 'long' || style === 'ponytail' ? 0.15 : style === 'bald' ? 2 : 0.6;
+  if (p.rule) { hairUp = p.rule.up; hairBack = -p.rule.back; }   // v2: the pixel rule (hair where n·up > up or n·fwd < back)
   // rasterise the disc in small cells
   const n = Math.max(8, Math.round(r));
   const cell = (2 * r) / (2 * n);
@@ -231,4 +251,62 @@ function hull(pts) {
   for (const q of p) { while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], q) <= 0) lo.pop(); lo.push(q); }
   for (let i = p.length - 1; i >= 0; i--) { const q = p[i]; while (up.length >= 2 && cr(up[up.length - 2], up[up.length - 1], q) <= 0) up.pop(); up.push(q); }
   return lo.slice(0, -1).concat(up.slice(0, -1));
+}
+
+// ---- model v2 body (engine/model/body-v2.js)
+const builders = new WeakMap();
+const PRIMS = new Float32Array(MAXP * PF);
+const MAT_SLOT = { [MAT.torso]: 'shirt', [MAT.shirt]: 'shirt', [MAT.shirt2]: 'shirt2', [MAT.shorts]: 'shorts', [MAT.socks]: 'socks',
+  [MAT.skin]: 'skin', [MAT.boots]: 'boots', [MAT.glove]: 'glove', [MAT.hair]: 'hair', [MAT.head]: 'skin', [MAT.sole]: 'boots' };
+function paintV2(o, prims, P, V, scale, keeper, rp) {
+  let B = builders.get(o.def);
+  if (!B) { B = createBodyBuilder(o.def); builders.set(o.def, B); }
+  const hair = Math.max(0, HAIR_IDS.indexOf(o.hairStyle || 'short'));
+  const n = B.build(o.joints, o.axes, rp, { keeper, sleeves: o.pattern === 'sleeves', hair }, TARGET.PIXEL, PRIMS);
+  const c = o.cols;
+  const O = P(0, 0, 0);
+  const lin = (x, y, z) => { const q = P(x, y, z); return [q[0] - O[0], q[1] - O[1]]; };
+  const L = norm([-0.55, -0.21, 1]);
+  let headD = Infinity;   // the jaw paints behind the head disc (the face stays visible)
+  for (let i = 0; i < n; i++) {
+    const b = i * PF, mat = PRIMS[b + 18];
+    const A = [PRIMS[b], PRIMS[b + 1], PRIMS[b + 2]], Bp = [PRIMS[b + 3], PRIMS[b + 4], PRIMS[b + 5]];
+    if (mat === MAT.head) {
+      const hp = P(...A);
+      const h = B.hairOf(hair);
+      headD = hp[2] + 0.002;
+      prims.push({ kind: 'head', p: hp, c: A, r: PRIMS[b + 6] * scale, d: headD, rule: h.bald ? { up: 9, back: -9 } : { up: h.up, back: h.back } });
+      continue;
+    }
+    let w = sub(Bp, A); const len = Math.hypot(w[0], w[1], w[2]);
+    w = len > 1e-6 ? mulS(w, 1 / len) : [0, 0, 1];
+    let sa = [PRIMS[b + 12], PRIMS[b + 13], PRIMS[b + 14]];
+    sa = sub(sa, mulS(w, dot(sa, w)));
+    if (Math.hypot(...sa) < 1e-4) sa = sub([PRIMS[b + 15], PRIMS[b + 16], PRIMS[b + 17]], mulS(w, dot([PRIMS[b + 15], PRIMS[b + 16], PRIMS[b + 17]], w)));
+    sa = norm(sa);
+    const fa = cross(w, sa);
+    const pts = [];
+    for (let e = 0; e < 2; e++) {
+      const C = e ? Bp : A, r = PRIMS[b + 6 + e], sx = PRIMS[b + 8], sy = PRIMS[b + 9], ee = PRIMS[b + 10 + e], sg = e ? 1 : -1;
+      const pc = P(...C);
+      for (let k = 0; k < 4; k++) {
+        const ph = (k / 3) * Math.PI / 2, cp = Math.cos(ph), sp = Math.sin(ph);
+        for (let t = 0; t < 16; t++) {
+          const th = (t / 16) * 2 * Math.PI;
+          const v = add(add(mulS(sa, Math.cos(th) * cp * r * sx), mulS(fa, Math.sin(th) * cp * r * sy)), mulS(w, sg * sp * r * ee));
+          const q = lin(v[0], v[1], v[2]);
+          pts.push([pc[0] + q[0], pc[1] + q[1]]);
+          if (k === 3) break;
+        }
+      }
+    }
+    const pa = P(...A), pb = P(...Bp);
+    const nrm = norm(sub(V, mulS(w, dot(V, w))));
+    const slot = MAT_SLOT[mat] || 'skin';
+    const col = slot === 'glove' ? (c.glove || c.skin) : slot === 'shirt2' ? (c.shirt2 || c.shirt) : c[slot];
+    const shade = mat === MAT.skin || mat === MAT.hair ? 0.8 + 0.2 * Math.max(0, dot(nrm, L)) : 0.92 + 0.08 * Math.max(0, dot(nrm, L));
+    let d = (pa[2] + pb[2]) / 2 + PRIMS[b + 19] * 1e-4;
+    if ((PRIMS[b + 20] & PFLAG.HEAD) && mat === MAT.skin && d > headD - 0.001) d = headD - 0.001;   // jaw
+    prims.push({ kind: 'hull', pts: hull(pts), col: mat === MAT.sole ? [30, 30, 30] : col, shade, d });
+  }
 }

@@ -13,6 +13,9 @@
 //   CONTROLS clip, frame ±1 / scrub, facing step 0..7 and a continuous angle slider (GAME =
 //            quantized with the match's hysteresis, RAW = drawn at the exact angle), speed, kit
 //            (team, home/away/GK), look (skin, hair colour/style, height), IK, ball, key stepping
+//   MODEL    v1 (the game's default figures) / v2 (opt-in character model v2: derived skeleton +
+//            data/model/body-v2.json body, passes/characters-v2.js) / V1|V2 side-by-side compare;
+//            the 3D reference draws the v2 body whenever v2 is shown (&model=v1|v2|compare)
 //   REPORT   note + REPORT DEFECT: the exact case (spec + posed joints + PNG crops) to the list
 //            (localStorage 'su.poseReports'); EXPORT (one JSON: clipboard, download, text box),
 //            CONTACT SHEET (PNG), IMPORT (file or paste); OPEN jumps to a case.
@@ -28,6 +31,8 @@ import { createBallView } from '../game/view/ball.js';
 import { SX, SY, SZ, PLAYER_SCALE, WORLD_SCALE } from '../game/pitch.js';
 import * as M from './pose-inspector.js';
 import { drawPoseRef } from './poses-ref3d.js';
+import { loadBodyDef } from '../engine/model/body-v2.js';
+import { defaultCharModel } from '../engine/render/char-model.js';
 
 // Off-screen render frame: COLS × ROWS cells of CW × CH px, the figure's ground point at (GX, GY).
 const CW = 64, CH = 72, COLS = 6, ROWS = 4, GX = 32, GY = 54, PER = COLS * ROWS;
@@ -47,6 +52,9 @@ export async function create(ctx) {
   const hyst = T.render.characters?.facingHysteresis_deg ?? 6;
   const depthScale = T.anim?.rig?.figureDepthScale ?? 0.5;
   const env = { lib, T };
+  // character model v2 (opt-in): the shared body definition; without it the toggle stays on v1
+  let def = null;
+  try { def = await loadBodyDef(); } catch (e) { console.warn('pose inspector: model v2 unavailable', e); }
 
   // ------------------------------------------------------------------ render service
   const lay = { scale: 1, x: 0, y: 0, w: CW * COLS, h: CH * ROWS, cw: CW * COLS, ch: CH * ROWS, fw: CW * COLS, fh: CH * ROWS };
@@ -106,8 +114,9 @@ export async function create(ctx) {
    * Render up to PER items into the cell grid. item = { joints, axes, ramps, pattern, kind, hairStyle,
    * height, flags, armFree, ball (relative m | null) }. Returns { px (RGBA frame), g (G-buffer) }.
    */
-  function renderItems(items, { gbuffer = false } = {}) {
+  function renderItems(items, { gbuffer = false, model = sheetModel() } = {}) {
     const { r, draws } = RS;
+    r.setCharModel(model);
     view.characters.length = 0; view.ball = null;
     items.forEach((it, i) => {
       const d = draws[i];
@@ -151,6 +160,7 @@ export async function create(ctx) {
       quantize: Q.angle !== undefined ? 'raw' : 'game', team: Q.team || teamList[0]?.code || '', kit: Q.kit || 'home',
     }, lib),
     cols: 'keys', evenN: 8, page: 0,
+    model: def && ['v1', 'v2', 'compare'].includes(Q.model) ? Q.model : (def ? defaultCharModel() : 'v1'),
     zoom: (globalThis.innerWidth || 1280) >= 1600 ? 6 : 4, sheetScale: 0, refView: 'game', yaw: 0, elev: 40, grid: false, labels: false,
     prevStep: 2,
     capture: null, capSel: 0, capAngle: null,      // capture source: selected figure, facing override (deg)
@@ -161,6 +171,9 @@ export async function create(ctx) {
   else st.spec.angle_deg = M.angleOfStep(st.spec.yawStep);
   st.prevStep = st.spec.yawStep;
   const tlNow = () => M.clipTimeline(lib, st.spec.clip, st.spec.speed);
+
+  /** Model of the sheet / main detail figure ('compare' shows v2 there and v1 beside it). */
+  function sheetModel() { return st.model === 'v1' ? 'v1' : 'v2'; }
 
   // ------------------------------------------------------------------ the current detail item
   function capFig() { return st.capture?.figures?.[st.capSel] || null; }
@@ -301,19 +314,25 @@ export async function create(ctx) {
     }
     const { px, g } = renderItems([item], { gbuffer: true });
     const img = crop(px, 0);
+    const imgV1 = st.model === 'compare' ? crop(renderItems([item], { model: 'v1' }).px, 0) : null;
     // bbox of the figure (G-buffer objId; shadows excluded)
     let x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1;
     for (let y = 0; y < CH; y++) for (let x = 0; x < CW; x++) if (g.id[y * lay.fw + x] === OBJ0) {
       if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
     }
     const bbox = x1 < 0 ? null : { w: x1 - x0 + 1, h: y1 - y0 + 1, bbox: [x0, y0, x1, y1] };
-    detail = { posed, item, img, info, bbox };
-    // pixel canvas
+    detail = { posed, item, img, info, bbox, imgV1 };
+    // pixel canvas (compare: v1 | v2 side by side)
     const z = st.zoom, pc = ui.pix, pg = pc.getContext('2d');
-    pc.width = CW * z; pc.height = CH * z;
-    pc.style.width = `${CW * z}px`; pc.style.height = `${CH * z}px`;
-    const tmp = document.createElement('canvas'); tmp.width = CW; tmp.height = CH; tmp.getContext('2d').putImageData(img, 0, 0);
-    pg.imageSmoothingEnabled = false; pg.drawImage(tmp, 0, 0, CW, CH, 0, 0, CW * z, CH * z);
+    const panes = imgV1 ? [imgV1, img] : [img], gap = imgV1 ? z * 2 : 0;
+    pc.width = CW * z * panes.length + gap; pc.height = CH * z;
+    pc.style.width = `${pc.width}px`; pc.style.height = `${CH * z}px`;
+    pg.fillStyle = '#111'; pg.fillRect(0, 0, pc.width, pc.height);
+    const tmp = document.createElement('canvas'); tmp.width = CW; tmp.height = CH;
+    pg.imageSmoothingEnabled = false;
+    panes.forEach((im, k) => { tmp.getContext('2d').putImageData(im, 0, 0); pg.drawImage(tmp, 0, 0, CW, CH, k * (CW * z + gap), 0, CW * z, CH * z); });
+    if (imgV1) { pg.font = 'bold 12px monospace'; pg.fillStyle = '#ffe040'; pg.fillText('v1', 4, 14); pg.fillText('v2', CW * z + gap + 4, 14); }
+    ui.pixCap.textContent = `PIXEL (real pipeline, model ${st.model === 'compare' ? 'v1 | v2' : st.model})`;
     if (st.grid) {
       pg.strokeStyle = 'rgba(0,0,0,0.25)'; pg.lineWidth = 1; pg.beginPath();
       for (let x = 0; x <= CW; x++) { pg.moveTo(x * z + 0.5, 0); pg.lineTo(x * z + 0.5, CH * z); }
@@ -323,7 +342,7 @@ export async function create(ctx) {
     }
     // 3D reference (same size as the pixel view)
     draw3d(ui.ref, CW * z, CH * z, item, posed);
-    ui.info.textContent = info + (bbox ? `\nfigure ${bbox.w}×${bbox.h} px (G-buffer)` : '\nfigure not drawn');
+    ui.info.textContent = info + `\nmodel ${st.model}` + (bbox ? `  figure ${bbox.w}×${bbox.h} px (G-buffer)` : '\nfigure not drawn');
     syncControls();
   }
   /** RGB of a ramp's lit level (3D reference colours). */
@@ -334,6 +353,7 @@ export async function create(ctx) {
     for (const k of ['shirt', 'shirt2', 'shorts', 'socks', 'boots', 'skin', 'hair', 'glove']) cols[k] = rgbOf(item.ramps[k] ?? item.ramps.skin);
     drawPoseRef(cv.getContext('2d'), {
       joints: posed.joints, axes: posed.axes, cols, hairStyle: item.hairStyle, kind: item.kind, pattern: item.pattern,
+      model: st.model === 'v1' || !def ? 'v1' : 'v2', def,
       view: st.refView, yaw_deg: st.yaw, elev_deg: st.elev, depthScale, SX, SY, SZ, rpM: 0.14 * PLAYER_SCALE,
       w, h, ball: item.ball ? { ...item.ball, r: 0.11 } : null, face: posed.face, labels: st.labels,
       // same px per metre and root pixel as the pixel view: the PIXEL GEOMETRY view overlays it 1:1
@@ -380,6 +400,10 @@ export async function create(ctx) {
     st.capture = cap; st.source = 'capture'; st.capSel = 0; st.capAngle = null;
     dirty.sheet = dirty.detail = true; fillCaptures();
     return true;
+  }
+  function setModel(m) {
+    if (!def || !['v1', 'v2', 'compare'].includes(m)) return;
+    st.model = m; dirty.sheet = dirty.detail = true;
   }
   function setSource(s) {
     if (s === 'capture' && !st.capture) { const c = capList()[0]; if (!c) { note('NO MATCH CAPTURE YET: ?debug=true, pause a match, CAPTURE POSES'); return; } st.capture = c; }
@@ -576,7 +600,8 @@ export async function create(ctx) {
     const views = el('div', { class: 'views' });
     const pixWrap = el('div'), refWrap = el('div');
     const pix = el('canvas', { id: 'poses-pix' }), ref = el('canvas', { id: 'poses-ref' });
-    pixWrap.append(el('div', { class: 'cap', text: 'PIXEL (real pipeline)' }), pix);
+    const pixCap = el('div', { class: 'cap', text: 'PIXEL (real pipeline)' });
+    pixWrap.append(pixCap, pix);
     refWrap.append(el('div', { class: 'cap', text: '3D REFERENCE (same joints)' }), ref);
     views.append(pixWrap, refWrap);
     let drag = null;
@@ -595,7 +620,11 @@ export async function create(ctx) {
     refSel.onchange = () => { st.refView = refSel.value; dirty.detail = true; };
     const gridChk = chk('pixel grid', (v) => { st.grid = v; dirty.detail = true; });
     const labChk = chk('joint names', (v) => { st.labels = v; dirty.detail = true; });
-    viewRow.append(zoomSel, refSel, gridChk.label, labChk.label);
+    const modelSel = el('select', { title: 'character model', id: 'poses-model' });
+    modelSel.append(el('option', { value: 'v1', text: 'MODEL v1' }), el('option', { value: 'v2', text: 'MODEL v2' }), el('option', { value: 'compare', text: 'MODEL v1 | v2' }));
+    modelSel.disabled = !def;
+    modelSel.onchange = () => setModel(modelSel.value);
+    viewRow.append(modelSel, zoomSel, refSel, gridChk.label, labChk.label);
     detailBox.append(el('div', { class: 'cap', text: 'DETAIL' }), views, viewRow, info);
 
     // controls
@@ -678,7 +707,7 @@ export async function create(ctx) {
     document.body.append(root);
     // the canvas behind stays hidden (the renderer draws off-screen)
     const scr = document.getElementById('screen'); if (scr) scr.style.visibility = 'hidden';
-    return { root, msg, sheet, sheetWrap, pageInfo, pix, ref, info, detailBox, clipSel, colsSel, bPrevPage, bNextPage, tSl, tLab, aSl, aLab, qSel, sSl, sLab, rowS,
+    return { root, msg, sheet, sheetWrap, pageInfo, pix, pixCap, modelSel, ref, info, detailBox, clipSel, colsSel, bPrevPage, bNextPage, tSl, tLab, aSl, aLab, qSel, sSl, sLab, rowS,
       teamSel, kitSel, skinSel, hairSel, styleSel, hSel, ikC, ballC, stepC, zoomSel, refSel, note: noteTa, listTitle, items, bClip, bCap, capSel, rowK, rowT, faceBtns, rowB };
   }
   function fillCaptures() {
@@ -707,7 +736,7 @@ export async function create(ctx) {
     ui.teamSel.value = teamOf(s.team).code; ui.kitSel.value = s.kit;
     ui.skinSel.value = s.look.skin; ui.hairSel.value = s.look.hairColor; ui.styleSel.value = s.look.hairStyle; ui.hSel.value = s.look.height;
     ui.ikC.input.checked = s.ik; ui.ballC.input.checked = s.ball; ui.stepC.input.checked = s.stepped;
-    ui.zoomSel.value = st.zoom; ui.refSel.value = st.refView;
+    ui.zoomSel.value = st.zoom; ui.refSel.value = st.refView; ui.modelSel.value = st.model;
     const pages = Math.ceil(tl.nKeys / KEYS_PER_PAGE);
     ui.bPrevPage.style.display = ui.bNextPage.style.display = !cap && st.cols === 'keys' && pages > 1 ? '' : 'none';
   }
@@ -790,10 +819,11 @@ export async function create(ctx) {
       const f = capFig();
       return { source: st.source, spec: { ...st.spec, look: { ...st.spec.look } }, key: detail?.posed?.key ?? null, capSel: st.capSel, capAngle: st.capAngle,
         capture: st.capture ? { id: st.capture.id, n: st.capture.figures.length } : null, figure: st.source === 'capture' && f ? { yawStep: f.yawStep, player: f.player || null } : null,
-        reports: st.reports.length, cells: sheetCells.length, bbox: detail?.bbox || null, msg: st.msg, playerScale: PLAYER_SCALE, worldScale: WORLD_SCALE };
+        reports: st.reports.length, cells: sheetCells.length, bbox: detail?.bbox || null, msg: st.msg, model: st.model, charModel: RS?.r.charModel ?? null, playerScale: PLAYER_SCALE, worldScale: WORLD_SCALE };
     },
     set(o = {}) {
-      const { cols, evenN, page, zoom, refView, source, ...spec } = o;
+      const { cols, evenN, page, zoom, refView, source, model, ...spec } = o;
+      if (model) setModel(model);
       if (cols) { st.cols = cols; dirty.sheet = true; } if (evenN) { st.evenN = evenN; dirty.sheet = true; } if (page !== undefined) { st.page = page; dirty.sheet = true; }
       if (zoom) { st.zoom = zoom; dirty.detail = true; } if (refView) { st.refView = refView; dirty.detail = true; }
       if (source) setSource(source);
@@ -812,7 +842,8 @@ export async function create(ctx) {
      * QA sweep: every key × facing of a clip through the real renderer → per cell the figure bbox
      * and pixel counts per kit slot (G-buffer ramp ids), e.g. to find facings where a limb vanishes.
      */
-    sweep(clip = st.spec.clip, o = {}) {
+    sweep(clip = st.spec.clip, oIn = {}) {
+      const { model: sweepModel, ...o } = oIn;
       room(14);
       const tl = M.clipTimeline(lib, clip, o.speed ?? st.spec.speed), out = [];
       const jobs = [];
@@ -820,7 +851,7 @@ export async function create(ctx) {
       for (let b = 0; b < jobs.length; b += PER) {
         const part = jobs.slice(b, b + PER);
         const items = part.map((j) => specItem(j.spec, M.poseSpec(j.spec, env), false));
-        const { g } = renderItems(items, { gbuffer: true });
+        const { g } = renderItems(items, { gbuffer: true, model: sweepModel || sheetModel() });
         part.forEach((j, i) => {
           const it = items[i], slot = new Map();
           for (const k of ['boots', 'socks', 'shorts', 'skin', 'hair', 'shirt']) slot.set(it.ramps[k], k);

@@ -3425,3 +3425,9 @@
 - **Why**: owner wants to show which player orientations render badly.
 - **How verified**: new tests pass; lint, critic-b2-net, debug-tune, browser-debug, anim/characters suites pass (37 tests, 1 existing todo). Desktop and 390×844 phone screenshots reviewed.
 - **Open issues**: defects found and not fixed — fall keys 2/5 facing S and slide keys 3–7 facing N hide legs/boots behind torso/head. Sheet cells don't draw the ball; stills skip foot-plant IK.
+
+## MODEL-V2/orchestrator — opt-in character model v2 (2026-12-11)
+- **What changed**: `src/engine/anim/skeleton-v2.js`, `data/model/body-v2.json`, `src/engine/model/body-v2.js`, `src/engine/render/passes/characters-v2.js`, `src/engine/render/char-model.js`; renderer `setCharModel`; `src/main.js`; pose inspector MODEL v1/v2/compare and v2 3D reference (`src/scenes/poses*.js`); `match3d.js` v2 figures (capsule end-cap scale); `tools/qa/model-v2-shots.mjs`, `perf-chars --model`. Tests `tests/model-v2.test.mjs`, `tests/browser-model-v2.test.mjs`. README, STATUS, DECISIONS D-MV2-1..4.
+- **Why**: owner: the 3D model had too few joints and too simple shapes to translate well into pixel art.
+- **How verified**: new tests 4/4 + 5/5; default render byte-identical to HEAD (poses and chars scenes); full suite 547: 543 pass, 1 known net loopback fail, 3 todo. Perf (SwiftShader): characters pass ~3× GPU, ~7× CPU, 1 draw call, no new allocation.
+- **Open issues**: slide facing N boots merge with black hair; v2 shadow caster approximate; sash/halves patterns approximated; real-GPU perf unmeasured; default ?view=3d not pixel-diffed.

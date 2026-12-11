@@ -117,6 +117,11 @@ async function boot() {
     }),
   ]);
   SU.T = T; SU.teams = teams;
+  // Character model v2 (opt-in ?model=v2): the shared body definition must be loaded before a
+  // renderer switches to it (engine/model/body-v2.js; the default v1 look never loads it).
+  if (params.raw.model === 'v2') {
+    try { await (await import('./engine/model/body-v2.js')).loadBodyDef(); } catch (e) { console.warn('model v2 unavailable, v1 figures:', e); }
+  }
 
   // ---- Scale profile (U1, D-U1-1) ----
   // The game runs the tuning profile (render.worldScale × gameplay.pitchScale);

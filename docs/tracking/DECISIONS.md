@@ -1175,3 +1175,11 @@ FRONT codes against this; GAME owns every file named here. Everything is pure an
 ### D-POSES-1: pose inspector lives in src/scenes/ and only reads the renderer
 - The inspector model (`src/scenes/pose-inspector.js`) is presentation-only and uses trig and Date, so it sits outside src/game (determinism lint) and never feeds the sim. It poses figures with the same clip sampling, facing quantization and hysteresis as the match renderer (checked by tests), so a reported case reproduces what players see.
 - Reports are JSON (case parameters + joint positions + PNG crops) so the owner can send them and an agent can reopen each case exactly; a pose hash flags reports whose pose changed since.
+
+### D-MV2-1: model v2 derives extra joints instead of re-authoring clips
+- 48 points + 12 vectors computed after FK from the 16-joint pose and the pelvis/spine/head axes; clips, sim and netcode untouched; deterministic and mirror-symmetric.
+### D-MV2-2: one body definition for pixel and 3D
+- `data/model/body-v2.json` drives both targets; some parts are tagged pixel-only or 3D-only (hair caps and soles are 3D only). The 3D view scales heads by 0.62 (full pixel-proportion heads look bobble-headed in 3D).
+### D-MV2-3: lying-pose pixel rule, no contour
+- The lower of head/pelvis uprightness blends the depth scale 0.95→1.25 and raises leg priority (up to 16); a boot/toe pixel is always kept so legs are never swallowed. The pixel contour exists but is off: it reads as dirt at 320×256.
+### D-MV2-4: v2 is opt-in (`?model=v2`) until the owner approves it

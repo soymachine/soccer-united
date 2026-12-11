@@ -15,9 +15,13 @@
 //   stadium   advertising boards (plain colour blocks, no brands) and four sloped stands
 //             with a hashed crowd; back faces culled so a near stand never blocks the view
 //   goals     posts / bar / frame as capsules, the net as a blended procedural grid
-//   figures   ~23 capsules per CharacterDraw around the 16-joint skeleton (FK + IK already
+//   figures   (model v1) ~23 capsules per CharacterDraw around the 16-joint skeleton (FK + IK already
 //             done by the match view): torso, limbs, head, hair by look.hairStyle, eyes,
 //             boots; colours from data/teams.json (kit hex, GK kit), skin / hair from look
+//             (model v2, `&model=v2` or r3.setModel('v2')) the shared v2 body: ~38 ellipsoid-capped
+//             tapered capsules per figure from engine/model/body-v2.js (data/model/body-v2.json, the
+//             same definition the v2 pixel pass draws): shaped torso, deltoids, sleeves, flared shorts,
+//             socks, boots with sole + toe cap, mitts / gloves, neck, jaw, hair volumes per style
 //   ball      shaded sphere with a panel pattern turned by view.ball.rot
 //   markers   P1 / P2 controlled player: ground ring + cone over the head (replaces the
 //             pixel HUD markers, which are anchored to pixel projections)
@@ -30,6 +34,7 @@
 import { createProgram } from '../gl/program.js';
 import { createDataTexture, bindTexture } from '../gl/target.js';
 import { perspective, ortho, lookAt, mul, capsuleMesh, meshBuilder, createMsaaTarget, createShadowMap } from './gl3d.js';
+import { bodyDef, createBodyBuilder, PF as BPF, MAXP as BMAXP, TARGET as BTARGET, MAT as BMAT, HAIR_IDS } from '../model/body-v2.js';
 import { SX, SY, WIDTH, LENGTH, CX, CY, GOAL, PENALTY_BOX, GOAL_AREA, PENALTY_SPOT_DIST, CENTRE_CIRCLE_R, PLAYER_SCALE } from '../../game/pitch.js';
 
 // ---------------------------------------------------------------------------
@@ -43,6 +48,7 @@ layout(location = 3) in vec4 iR;       // r0, r1, sx (across U), sy (across V)
 layout(location = 4) in vec3 iU;       // side hint
 layout(location = 5) in vec4 iCol;     // rgb (sRGB 0..1), material
 layout(location = 6) in vec3 iC2;      // second kit colour (patterns)
+layout(location = 7) in vec2 iE;       // end-cap scale along the axis at A / B (1 = hemisphere; model v2 flat hems)
 uniform mat4 uVP;
 out vec3 vP; out vec3 vN; out vec3 vCol; out vec3 vC2; out vec4 vLoc; flat out int vMat;
 void main() {
@@ -53,8 +59,9 @@ void main() {
   vec3 U = normalize(h), V = cross(W, U);
   float r = mix(iR.x, iR.y, aOff.w);
   vec3 c = mix(iA, iB, aOff.w);
-  vP = c + (U * aOff.x * iR.z + V * aOff.y * iR.w + W * aOff.z) * r;
-  vN = normalize(U * aOff.x / iR.z + V * aOff.y / iR.w + W * aOff.z);
+  float e = max(mix(iE.x, iE.y, aOff.w), 1e-3);
+  vP = c + (U * aOff.x * iR.z + V * aOff.y * iR.w + W * aOff.z * e) * r;
+  vN = normalize(U * aOff.x / iR.z + V * aOff.y / iR.w + W * aOff.z / e);
   vCol = iCol.rgb; vC2 = iC2; vMat = int(iCol.a + 0.5); vLoc = aOff;
   gl_Position = uVP * vec4(vP, 1.0);
 }`;
@@ -280,7 +287,7 @@ const rgb = (r, g, b) => [r / 255, g / 255, b / 255];
 const SKIN = [rgb(236, 190, 156), rgb(214, 158, 116), rgb(178, 122, 82), rgb(128, 84, 54), rgb(90, 58, 38)];
 const HAIR = { black: rgb(28, 22, 20), darkbrown: rgb(60, 38, 24), brown: rgb(104, 66, 36), ginger: rgb(176, 86, 34),
   red: rgb(150, 50, 25), blond: rgb(222, 190, 110), grey: rgb(160, 160, 160) };
-const BOOTS = rgb(24, 24, 28), WHITE = [0.96, 0.96, 0.96];
+const BOOTS = rgb(24, 24, 28), SOLE = rgb(70, 70, 74), WHITE = [0.96, 0.96, 0.96];
 const MARK = [rgb(250, 230, 60), rgb(60, 230, 250)];     // P1 yellow, P2 cyan (hud.md slots)
 
 /** Camera presets: elevation (deg), distance (m), vertical fov (deg), look-ahead along −y (m). */
@@ -292,7 +299,7 @@ export const CAMERAS = {
 const MODE_ORDER = ['tv', 'top', 'low'];
 const PATTERN_MAT = { vstripes: 4, checks: 5, sash: 6 };
 
-const FLOATS = 20;            // capsule instance stride (floats)
+const FLOATS = 22;            // capsule instance stride (floats)
 const MAX_CAPS = 1400;
 
 const instances = new WeakMap();
@@ -311,6 +318,11 @@ export function createMatch3D(glc, T, opts = {}) {
   const figScale = Number(q.get('r3fig')) || opts.figScale || 1.12;   // 3D figure height × the rig (1.79 m)
   const samples = q.has('r3msaa') ? Number(q.get('r3msaa')) | 0 : 4;
   const shadowSize = Number(q.get('r3shadow')) || 2048;
+  // character model: v1 (default capsules) or v2 (the shared body definition, needs bodyDef() loaded)
+  let model = (opts.model || q.get('model')) === 'v2' && bodyDef() ? 'v2' : 'v1';
+  let bodyB = null;
+  const bPrims = new Float32Array(BMAXP * BPF);
+  const bLook = { keeper: false, sleeves: false, hair: 0 };
 
   const progShade = createProgram(glc, { name: 'r3-capsule', vs: CAPSULE_VS, fs: SHADE_FS });
   const progStatic = createProgram(glc, { name: 'r3-static', vs: STATIC_VS, fs: SHADE_FS });
@@ -345,7 +357,7 @@ export function createMatch3D(glc, T, opts = {}) {
     gl.bufferData(gl.ARRAY_BUFFER, inst.byteLength, gl.DYNAMIC_DRAW);
     const st = FLOATS * 4;
     const attr = (loc, n, off) => { gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, n, gl.FLOAT, false, st, off * 4); gl.vertexAttribDivisor(loc, 1); };
-    attr(1, 3, 0); attr(2, 3, 3); attr(3, 4, 6); attr(4, 3, 10); attr(5, 4, 13); attr(6, 3, 17);
+    attr(1, 3, 0); attr(2, 3, 3); attr(3, 4, 6); attr(4, 3, 10); attr(5, 4, 13); attr(6, 3, 17); attr(7, 2, 20);
     gl.bindVertexArray(null);
     G.emptyVao = gl.createVertexArray();
   }
@@ -469,7 +481,7 @@ export function createMatch3D(glc, T, opts = {}) {
   }
 
   // ---- instance writer
-  function cap(ax, ay, az, bx, by, bz, r0, r1, sx, sy, ux, uy, uz, col, mat, col2 = null) {
+  function cap(ax, ay, az, bx, by, bz, r0, r1, sx, sy, ux, uy, uz, col, mat, col2 = null, ea = 1, eb = 1) {
     if (nCaps >= MAX_CAPS) return;
     const o = nCaps++ * FLOATS;
     inst[o] = ax; inst[o + 1] = -ay; inst[o + 2] = az;           // world → render (Y = −y)
@@ -479,6 +491,7 @@ export function createMatch3D(glc, T, opts = {}) {
     inst[o + 13] = col[0]; inst[o + 14] = col[1]; inst[o + 15] = col[2]; inst[o + 16] = mat;
     const c2 = col2 || col;
     inst[o + 17] = c2[0]; inst[o + 18] = c2[1]; inst[o + 19] = c2[2];
+    inst[o + 20] = ea; inst[o + 21] = eb;
   }
   const sphere = (x, y, z, r, col, mat = 0) => cap(x, y, z, x, y, z, r, r, 1, 1, 1, 0, 0, col, mat);
 
@@ -553,6 +566,41 @@ export function createMatch3D(glc, T, opts = {}) {
       cap(TA[0], TA[1], TA[2], TB[0], TB[1], Math.max(TB[2], 0.05), 0.058 * f, 0.055 * f, 1, 1, 0, 0, 1, BOOTS, 0);
     }
   }
+
+  /** Model v2 figure: the shared body primitives (engine/model/body-v2.js), yawed by dyaw about the root. */
+  function emitFigureV2(d, rx, ry, dyaw, cols, skin, hair, style) {
+    if (!bodyB) bodyB = createBodyBuilder(bodyDef());
+    const k = figScale / (PLAYER_SCALE || 1);
+    const unit = 0.14 * (PLAYER_SCALE || 1);
+    bLook.keeper = !!cols.keeper; bLook.sleeves = cols.pattern === 'sleeves'; bLook.hair = Math.max(0, HAIR_IDS.indexOf(style));
+    const n = bodyB.build(d.joints, d.axes, unit, bLook, BTARGET.D3, bPrims);
+    const c = Math.cos(dyaw), s = Math.sin(dyaw);
+    const X = (x, y) => rx + (x * c - y * s) * k, Y = (x, y) => ry + (x * s + y * c) * k;
+    const pmat = PATTERN_MAT[cols.pattern] || 0;
+    for (let i = 0; i < n; i++) {
+      const o = i * BPF, m = bPrims[o + 18];
+      const col = m === BMAT.torso || m === BMAT.shirt ? cols.shirt : m === BMAT.shirt2 ? (cols.shirt2 || cols.shirt)
+        : m === BMAT.shorts ? cols.shorts : m === BMAT.socks ? cols.socks : m === BMAT.boots ? BOOTS
+        : m === BMAT.sole ? SOLE : m === BMAT.glove ? (cols.glove || WHITE) : m === BMAT.hair ? hair : skin;
+      const ax = bPrims[o], ay = bPrims[o + 1], bx = bPrims[o + 3], by = bPrims[o + 4];
+      const ux = bPrims[o + 12], uy = bPrims[o + 13];
+      cap(X(ax, ay), Y(ax, ay), bPrims[o + 2] * k, X(bx, by), Y(bx, by), bPrims[o + 5] * k,
+        bPrims[o + 6] * k, bPrims[o + 7] * k, bPrims[o + 8], bPrims[o + 9], ux * c - uy * s, ux * s + uy * c, bPrims[o + 14],
+        col, m === BMAT.torso ? pmat : 0, m === BMAT.torso ? cols.shirt2 : null, bPrims[o + 10], bPrims[o + 11]);
+    }
+    // eyes on the head sphere (head frame from the draw's axes, yawed)
+    const J = d.joints, A = d.axes;
+    const hx = X(J[9], J[10]), hy = Y(J[9], J[10]), hz = J[11] * k, hr = bodyB.def.headR * bodyB.headScale * unit * k;
+    const rot = (cI, out) => { const x = A[18 + cI], y = A[21 + cI]; out[0] = x * c - y * s; out[1] = x * s + y * c; out[2] = A[24 + cI]; return out; };
+    const HF = rot(1, EV[0]), HU = rot(2, EV[1]), HR = rot(0, EV[2]);
+    for (let sd = -1; sd <= 1; sd += 2) {
+      const ex = hx + HF[0] * hr * 0.9 + HR[0] * hr * 0.36 * sd + HU[0] * hr * 0.05;
+      const ey = hy + HF[1] * hr * 0.9 + HR[1] * hr * 0.36 * sd + HU[1] * hr * 0.05;
+      const ez = hz + HF[2] * hr * 0.9 + HR[2] * hr * 0.36 * sd + HU[2] * hr * 0.05;
+      sphere(ex, ey, ez, hr * 0.12, [0.06, 0.05, 0.05]);
+    }
+  }
+  const EV = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
 
   function emitGoals() {
     const r = GOAL.postRadius * 1.4, cz = GOAL.crossbarZ, bz = GOAL.backBarZ, gd = GOAL.depth;
@@ -662,7 +710,8 @@ export function createMatch3D(glc, T, opts = {}) {
         cols = { shirt: pc(d.ramps.shirt), shorts: pc(d.ramps.shorts), socks: pc(d.ramps.socks) };
         skin = SKIN[1]; hair = HAIR.black;
       }
-      emitFigure(d, rx, ry, dyaw, cols, skin, hair, style);
+      if (model === 'v2') emitFigureV2(d, rx, ry, dyaw, cols, skin, hair, style);
+      else emitFigure(d, rx, ry, dyaw, cols, skin, hair, style);
       // P1 / P2 marker
       if (state && state.ctrlOf && id < 22) {
         for (let s = 0; s < 2; s++) if (state.ctrlOf[s] === id) {
@@ -783,6 +832,9 @@ export function createMatch3D(glc, T, opts = {}) {
   const api = {
     bind, frame, setMode, stats, CAMERAS,
     get mode() { return mode; },
+    /** Character model 'v1' | 'v2' (v2 needs engine/model/body-v2.js loadBodyDef() first). */
+    get model() { return model; },
+    setModel(m) { model = m === 'v2' && bodyDef() ? 'v2' : 'v1'; return model; },
     /** Jump the camera onto its target next frame (match start / replay seek). */
     snap() { cam.init = false; },
   };
