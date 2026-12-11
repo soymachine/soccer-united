@@ -3437,3 +3437,13 @@
 - **Why**: owner approval after trying v2 online.
 - **How verified**: full suite before the test pins: 547, 533 pass, 11 fail = the 4 v1-locked browser tests + known net loopback; after pinning the affected browser suites 19/19 pass.
 - **Open issues**: same as MODEL-V2 (slide facing N boots vs black hair; real-GPU perf).
+
+## U9/orchestrator — keeper dive, charge bars, pass buttons, switching (2026-12-11)
+- **What changed**:
+  - Keeper: `src/game/ai/keeper.js` (predictPath, tryDive, bestDive, readErr), `actions.keeperSaves` diveCatchZ_m, tuning keys, debug SHOT MISREAD / DIVE PARALLEL; `tests/keeper-dive.test.mjs`, `tools/qa/keeper-dive-probe.mjs`.
+  - Controls: new `src/game/kickplan.js`; `control.js`, `actions.js`, `state.js`, `common.js`, `hud.js` (charge bar, NEXT marker), `menus.js` (SWITCH option, keys), `teams.js`, `debug-tune.js` (BARS + SWITCH page), `src/engine/input/*`, `src/net/{codec,room,sync}.js` (THRU bit, FULL v8, PROTO 3), `scenes/{play,game}.js`, README Controls; `tests/u9-controls*.test.mjs`, `tools/qa/switch-counter.mjs`; old-control tests updated.
+  - Merge fixes: `tools/qa/critic-b2-alloc.mjs` warm-up past the first send-off; `bestMate` sincosAt; `movePlayers` branch-free clamp; `createWarmUp` shot replays; `tryDive` deopt fix; `ai/team.js maybeSlide` slideOut_m + `actions.js` apron stop.
+  - Goldens: GOLDEN_HASH_600 3877079133, GOLDEN_AI_3600 1775949400.
+- **Why**: owner playtest feedback (keeper dive direction, shot height bar, lofted/through pass buttons, switching on counter-attacks).
+- **How verified**: per-file `node --test`: 565 pass, 0 fail, 3 todo. Keeper probe 1000 shots: dive angle 27.0° → 7.9°, save on target 0.667 → 0.674, corners 0.551 → 0.622. Switching: 8 matches time to a good defender mean 0.39 → 0.33 s, p90 0.97 → 0.57 s. Net alloc 3.67 KB/frame.
+- **Open issues**: corner save rate went up (tune readErr_m); ASSISTED only on loose balls; set pieces ignore B/Y; NEXT arrow similar to control marker; first red card still causes ~35 s of garbage in a real game; warmUpSim is not called by the game.

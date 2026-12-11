@@ -81,6 +81,12 @@ online multiplayer by room code on a free backend.
 - All presets 30–70 % pts vs BALANCED on seeds 1–80 (LOW BLOCK 26 % on seeds 1001+). 7/9 presets still fail ≥1 fine identity check (MID BLOCK compactness, POSSESSION share, DIRECT pass length, PA/ASF PPDA).
 - node --test 430: 427 pass / 0 fail / 3 todo. Ref scene byte-identical. Report docs/tracking/rounds/U5/U5.md.
 
+## U9 result (owner playtest: keeper, charge bars, passes, switching) — 2026-12-11
+- Keeper dives to the predicted goal-line crossing using the real ball physics (mean dive angle to the line 27° → 7.9°; save on target 0.667 → 0.674; fun 2.63 goals/match).
+- SHOOT charge bar (power + height: start = low drive, end = high), LOFTED pass bar (B / Z / G) and THROUGH pass bar (Y / C / T); A / Space / F = instant ground short pass to the team-mate in the facing cone. Touch X/Y buttons.
+- Switching scored by time-to-ball + goal-side bonus + behind-the-play penalty, stick-directed, NEXT marker over the next mate; OPTIONS → SWITCH MANUAL (default) / ASSISTED. LB/RB switch. PROTO 3, FULL v8.
+- CPU slides never end >1.5 m over a line; slides stop at the apron. Per-file suite: 565 pass, 0 fail, 3 todo.
+
 ## MODEL-V2 default — 2026-12-11
 - Owner approved: character model v2 is the default (pixel game, ?view=3d, pose inspector); `?model=v1` keeps the original figures. Locked v1 style tests (ref scene, chars row budget, anim viewer) pin ?model=v1.
 

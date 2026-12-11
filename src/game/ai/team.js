@@ -21,7 +21,7 @@
 // cpuSpeedMul and keeperReaction_s.
 
 import { rand } from '../../engine/math/prng.js';
-import { CX, LENGTH, defendedEnd, objInPenaltyBox } from '../pitch.js';
+import { CX, LENGTH, WIDTH, defendedEnd, objInPenaltyBox } from '../pitch.js';
 import { REQ, atan2, atan2R, sincosAt, sqrt, abs, isScripted, isGK, isBusy, attackGoalY, attackAngle, ownGoalY, attackSign } from '../common.js';
 import { keeperThink } from './keeper.js';
 import { carrier } from './carrier.js';
@@ -235,7 +235,19 @@ function maybeSlide(ctx, state, i, poss) {
   // Human carriers only, so CPU v CPU balance (fun.mjs fouls / cards / set-piece goals) is unchanged
   const sv = RA.slideStill_mps ?? 0;
   const still = o.ctrl >= 0 && o.vx * o.vx + o.vy * o.vy < sv * sv ? RA.slideStillMul ?? 1 : 1;
+  // U9-fix: no slide that would carry him more than slideOut_m over the touch / goal line (a slide at a
+  // winger running along the line went 6–8 m off the pitch). Its end point: the slide (v0 = max(v,
+  // slideMinV) + slideBoost, slideDecel over slideDuration) plus the floor drift (× 0.85 per tick).
+  // Worked out before the rate draw (always run: no first-time branch) and applied after it, so the
+  // PRNG stream only differs where such a slide is dropped
+  const Tk = ctx.T.gameplay.tackle, pv = sqrt(p.vx * p.vx + p.vy * p.vy), D = Tk.slideDuration_s;
+  const v0 = (pv > Tk.slideMinV_mps ? pv : Tk.slideMinV_mps) + Tk.slideBoost_mps, v1 = v0 - Tk.slideDecel_mps2 * D;
+  const run = v1 > 0 ? v0 * D - 0.5 * Tk.slideDecel_mps2 * D * D + v1 * ctx.dt * (0.85 / 0.15) : (v0 * v0) / (2 * Tk.slideDecel_mps2);
+  const sx = b.x + b.vx * 0.12 - p.x, sy = b.y + b.vy * 0.12 - p.y, sl = sqrt(sx * sx + sy * sy), k = sl > 1e-6 ? run / sl : 0;
+  const ex = p.x + sx * k, ey = p.y + sy * k, om = RA.slideOut_m ?? 1e9;
+  const off = ex < -om || ex > WIDTH + om || ey < -om || ey > LENGTH + om;
   if (rand(state) >= levelOf(ctx, state, p.team).slideRate_perS * RA.slideMul * box * still * ctx.dt) return;
+  if (off) return;
   _t[0] = b.y + b.vy * 0.12 - p.y; _t[1] = b.x + b.vx * 0.12 - p.x; atan2R(_t, 0);
   request(ctx, i, REQ.SLIDE, _t[0], 1, -1);
 }

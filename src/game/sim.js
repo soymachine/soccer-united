@@ -170,6 +170,11 @@ const WARM_PLAN = [               // [seed, formation0, formation1, slot0 team (
   [104, '4-3-3', '5-3-2', 0, 1], [105, '4-5-1', '3-5-2', -1, -1], [106, '4-4-2', '4-4-2', -1, 0],
 ];
 const WARM_REPLAY = 20;           // ticks replayed from each AI-only snapshot (one every 60 ticks)
+// U9-fix: shots are rare in the warm-up matches, so the keeper's shot path (ai/keeper.js keeperThreat,
+// readErr, tryDive, bestDive; actions.keeperSaves) was still cold or deopted at kick-off and ran
+// unoptimized through the first match's shots. Each AI-only shot is also snapshotted at the kick and
+// replayed WARM_SHOT_PASSES × WARM_SHOT ticks (from the kick to the save / goal / miss).
+const WARM_SHOT = 50, WARM_SHOT_PASSES = 3;
 
 /** A synthetic team for the warm-up (varied 1–9 attributes; no teams.json needed). */
 function warmTeam(k, formation) {
@@ -216,7 +221,7 @@ function warmDriver(slot) {
  */
 export function createWarmUp(T) {
   const w = { done: false, ticks: 0, run };
-  let k = -1, st = null, sim = null, drv = null, snaps = [], si = 0, work = null;
+  let k = -1, st = null, sim = null, drv = null, snaps = [], shots = [], si = 0, work = null, lastShot = -1;
   const inp = [null, null];
   function next() {
     k++;
@@ -235,16 +240,28 @@ export function createWarmUp(T) {
       if (st) {
         inp[0] = drv[0] ? drv[0](st) : null; inp[1] = drv[1] ? drv[1](st) : null;
         sim.step(st, inp); n++;
-        if (!drv[0] && !drv[1] && st.tick % 60 === 0) snaps.push(clone(st));
+        if (!drv[0] && !drv[1]) {
+          if (st.tick % 60 === 0) snaps.push(clone(st));
+          // a shot just struck (aux.shot set at the kick; one snapshot per kick)
+          const kt = st.tick - Math.round(st.aux.kickT / sim.dt);
+          if (st.aux.shot !== 0 && st.ball.owner < 0 && kt !== lastShot) { lastShot = kt; shots.push(clone(st)); }
+        }
         if (st.phase === 'end') next();
         continue;
       }
       // replay phase: short windows from the AI-only snapshots in one context
-      if (si >= snaps.length) { w.done = true; snaps = []; work = null; break; }
+      const nShot = shots.length * WARM_SHOT_PASSES;
+      if (si >= snaps.length + nShot) { w.done = true; snaps = []; shots = []; work = null; break; }
       if (!work) { work = clone(snaps[0]); sim = createSim(T); inp[0] = null; inp[1] = null; }
-      copyInto(work, snaps[si++]);
-      for (let j = 0; j < WARM_REPLAY; j++) sim.step(work, inp);
-      n += WARM_REPLAY;
+      if (si < snaps.length) {
+        copyInto(work, snaps[si++]);
+        for (let j = 0; j < WARM_REPLAY; j++) sim.step(work, inp);
+        n += WARM_REPLAY;
+      } else {
+        copyInto(work, shots[(si++ - snaps.length) % shots.length]);
+        for (let j = 0; j < WARM_SHOT; j++) sim.step(work, inp);
+        n += WARM_SHOT;
+      }
     }
     w.ticks += n;
     return w.done;
@@ -545,13 +562,17 @@ function movePlayers(ctx, state) {
     } else if (p.act === 'windup' && b.owner !== i) { p.act = 'idle'; p.actT = 0; }
   }
   separateMovers(state.players, ctx.SP);              // dt from ctx.SP.dt (no boxed double argument)
+  // (bounds added once per tick and the clamped value always stored: inside the rare clamp branch the
+  // add / store had no type feedback until a player first reached the far apron, which deopted
+  // movePlayers mid-match, U9-fix)
+  const xMax = WIDTH + 2.5, yMax = LENGTH + 2.5;
   for (let i = 0; i < NUM_PLAYERS; i++) {
     const p = state.players[i];
     if (p.sentOff) continue;
     // bounds (clamp written inline: no double crosses a call per player per tick)
     const x = p.x, y = p.y;
-    if (x < -2.5) p.x = -2.5; else if (x > WIDTH + 2.5) p.x = WIDTH + 2.5;
-    if (y < -2.5) p.y = -2.5; else if (y > LENGTH + 2.5) p.y = LENGTH + 2.5;
+    p.x = x < -2.5 ? -2.5 : x > xMax ? xMax : x;
+    p.y = y < -2.5 ? -2.5 : y > yMax ? yMax : y;
     // a keeper holding the ball stays inside his box
     if (b.owner === i && (b.flags & HELD) && isGK(i)) {
       const end = defendedEnd(p.team, state.half);

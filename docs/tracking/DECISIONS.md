@@ -1186,3 +1186,16 @@ FRONT codes against this; GAME owns every file named here. Everything is pure an
 
 ### D-MV2-5: model v2 becomes the default (owner, 2026-12-11)
 - The owner tried `?model=v2` online and asked to make it the default. `?model=v1` keeps the original SDF figures; the ref-locked v1 regression tests (browser-characters ref scene, sprite-refit-b3 row budget, browser-anim) now load `?model=v1` because they guard that locked look.
+
+### D-U9-1: one button per kind of kick, charge bars
+- Press = instant short ground pass (owner). SHOOT bar maps charge to speed and height (vz ∝ f^1.5, short holds stay low); LOFT and THRU bars are solved on the real ball model so they land / arrive where the charge says. The old tap/hold layout remains behind gameplay controls.passOnPress = false.
+### D-U9-2: switch score
+- Time to ball − up to goalSide_s × closeness to the ball–goal line when defending + behind_sPerM per metre behind the play (cap 25 m) + stick bias; NEXT marker shows the result. mode "ttb" restores U8.
+### D-U9-3: ASSISTED switching is opt-in
+- Owner earlier asked for no automatic switching; ASSISTED only acts the tick the ball comes loose, with neutral stick, 0.6 s cooldown, never off our pass receiver or within SWITCH_KEEP_M, and only when ≥ 0.3 s better.
+### D-KD-1: keeper dives by predicted path
+- The keeper predicts the ball with the sim's own integrator every tick and picks the dive passing closest to the ball while catchable plus diveParallelPen_m × |sin(angle to the line)|; no dive at balls reachable standing/walking.
+### D-KD-2: fair keeper errors
+- One misread per kick from a hash of the kick tick (no PRNG step), scaled by rating, fading in over 0.6 s; dive error along the line, growing with stretch, never to the wrong side.
+### D-U9-fix-1: slides stay near the pitch
+- CPU slides must end within slideOut_m (1.5 m) of a line; scripted slide/floor motion stops at the 2.5 m apron.

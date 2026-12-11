@@ -739,6 +739,7 @@ export function stepActs(ctx, state) {
         const s = sqrt(p.vx * p.vx + p.vy * p.vy), ns = s - Tk.slideDecel_mps2 * dt;
         const k = ns > 0 && s > 1e-9 ? ns / s : 0;
         p.vx *= k; p.vy *= k; p.x += p.vx * dt; p.y += p.vy * dt;
+        toApron(p);
         slideContacts(ctx, state, i);
         if (p.actT >= Tk.slideDuration_s) knockDown(p, Tk.downTime_s);
         break;
@@ -746,6 +747,7 @@ export function stepActs(ctx, state) {
       case 'down': {
         // U4 (D-U4-game-0): the last getup_s of the knock-down is the 'getup' act (same total time)
         p.vx *= 0.85; p.vy *= 0.85; p.x += p.vx * dt; p.y += p.vy * dt;
+        toApron(p);
         const gu = G.foulSeq ? G.foulSeq.getup_s : 0, rest = p.actDir - p.actT;
         if (rest <= gu) {
           if (rest > 0) { p.act = 'getup'; p.actT = 0; p.actDir = rest; p.vx = 0; p.vy = 0; }
@@ -775,6 +777,20 @@ export function stepActs(ctx, state) {
       default: break;
     }
   }
+}
+
+/**
+ * U9-fix: a sliding / floored player stops at the edge of the 2.5 m apron around the pitch (the
+ * bound sim.movePlayers clamps everyone to; it ran before stepActs, so a slide went past it).
+ * Called every slide / down tick (no first-time branch in stepActs); the clamp itself is rare.
+ */
+function toApron(p) {
+  const x = p.x, y = p.y;
+  if (x < -2.5 || x > WIDTH + 2.5 || y < -2.5 || y > LENGTH + 2.5) apronStop(p);
+}
+function apronStop(p) {
+  if (p.x < -2.5) { p.x = -2.5; if (p.vx < 0) p.vx = 0; } else if (p.x > WIDTH + 2.5) { p.x = WIDTH + 2.5; if (p.vx > 0) p.vx = 0; }
+  if (p.y < -2.5) { p.y = -2.5; if (p.vy < 0) p.vy = 0; } else if (p.y > LENGTH + 2.5) { p.y = LENGTH + 2.5; if (p.vy > 0) p.vy = 0; }
 }
 
 /**

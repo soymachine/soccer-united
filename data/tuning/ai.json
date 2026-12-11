@@ -102,6 +102,8 @@
     "boxSlideMul": 4,
     "_slideReach_doc": "U3 (D-U3-game-5): CPU slides start within slideReach_m of the ball (was a hard-coded 2.4 m; the U3 slide travels ~1.75x further).",
     "slideReach_m": 3.4,
+    "_slideOut_doc": "U9-fix: a CPU slide whose end point (slide + floor drift, ~6.5-8.3 m) lies more than slideOut_m beyond the touch or goal line is not started (an AI slide at a winger on the line went 6-8 m off the pitch).",
+    "slideOut_m": 1.5,
     "slideFacing": 0.3,
     "attackSprint_m": 6,
     "receiveContest_m": 0,

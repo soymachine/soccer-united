@@ -18,10 +18,11 @@ import { wireLoopback } from '../../src/net/sync.js';
 const mode = process.argv[2] || 'sim';
 const { T, teams } = loadData();
 const TICK = 1000 / 60;
-let tick;
+let tick, hostState = null;
 if (mode === 'net') {
   const setup = matchSetup(teams, { seed: 3, home: 'ENG', away: 'FRA', humans: [{ team: 0 }, { team: 1 }], halfLength_s: 3000 });
   const hs = createMatch(setup);
+  hostState = hs;
   const link = createLoopback({ latencyMs: 75, jitterMs: 15, loss: 0.05, seed: 9 });
   const { host, guest } = wireLoopback(link, { T, state: hs, sim: createSim(T) }, { T, state: createMatch(setup), sim: createSim(T), now: () => link.now });
   const hb = makeBot(0), gb = makeBot(1), idle = createInput();
@@ -37,7 +38,17 @@ if (mode === 'net') {
 // the sim and AI is taken for the first time) falls inside the 6000-tick measurement windows and
 // deopts most of the sim for a few seconds (5.8–12 kB/frame); measured after it, the steady net
 // loop is ~2 kB/frame as before U3. sim / ai keep 6000 (AI vs AI: 2.3 kB/tick, U2 3.5).
-for (let i = 0, n = mode === 'net' ? 30000 : 6000; i < n; i++) tick();
+// U9-fix: ...and on until 3000 ticks after the match's first send-off (at most 60 000 ticks). The U9
+// merge (keeper dives, controls) changed the seed-3 match so that its first red card fell at tick
+// 30 116, 116 ticks into the measurement: its deopt storm read as ~20 kB/frame while the steady loop
+// stayed ~3.5 kB/frame. Waiting for the event keeps the probe on the steady state whatever the match
+// does (the first send-off is a one-off JIT event, gated nowhere else).
+const sentOff = (st) => { for (const p of st.players) if (p.sentOff) return true; return false; };
+for (let i = 0, n = mode === 'net' ? 30000 : 6000, first = -1; ; i++) {
+  if (hostState && first < 0 && sentOff(hostState)) first = i;
+  if (i >= n && (!hostState || (first >= 0 && i >= first + 3000) || i >= 60000)) break;
+  tick();
+}
 let gcs = 0;
 const obs = new PerformanceObserver((l) => { gcs += l.getEntries().length; });
 obs.observe({ entryTypes: ['gc'] });

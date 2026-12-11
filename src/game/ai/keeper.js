@@ -199,9 +199,11 @@ function tryDive(ctx, state, i) {
     (1 + (KA.diveErrStretch ?? 0) * bestR);
   // the misjudgement moves the point along his line but never to his other side (a wrong-way dive at a
   // ball he had read looked broken, U3 'wrongdir')
-  const lx = _s[8] - p.x;
+  // (the fallback is computed on every dive, not only in the rare branch: a branch first taken in
+  // a match had no type feedback and deopted tryDive, which then ran unoptimized, boxing doubles)
+  const lx = _s[8] - p.x, cMin = lx < 0 ? -0.3 : 0.3;
   let cx = lx + e;
-  if (cx * lx < 0 || (cx < 0 ? -cx : cx) < 0.3) cx = lx < 0 ? -0.3 : 0.3;
+  if (cx * lx < 0 || (cx < 0 ? -cx : cx) < 0.3) cx = cMin;
   const cy = _s[9] - p.y, tD = _s[10];
   const dist2 = sqrt(cx * cx + cy * cy);
   // face the ball as he goes (the view picks the dive clip side from facing vs dive direction)

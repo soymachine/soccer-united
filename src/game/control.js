@@ -54,7 +54,7 @@
 // kicker, switch timer, set-piece aim). Allocation-free.
 
 import { applyAftertouch } from '../engine/physics/ball.js';
-import { TAU } from '../engine/math/dmath.js';
+import { TAU, sincosAt } from '../engine/math/dmath.js';
 import { BALL_FLAGS } from './state.js';
 import { CX, GOAL, LENGTH, defendedEnd } from './pitch.js';
 import {
@@ -532,10 +532,14 @@ function isDefending(state, team) {
  * Never the controlled player, the keeper, a sent-off / floored player or the other human slot's
  * player (co-op). −1 none.
  */
+const _bm = new Float64Array(2);
 function bestMate(ctx, state, s, skip, useStick) {
   const SW = ctx.AI.switching, p = state.players[skip], team = p.team, b = state.ball;
   const held = useStick && ctx.stickMag[s] > 0;
-  const a = ctx.stickAng[s], ux = cos(a), uy = sin(a);
+  // stick direction through the in-place sincos (same bits as cos / sin; cos(a) / sin(a) here returned
+  // boxed doubles, ~0.5 kB/frame in the net loop, U9-fix)
+  _bm[0] = ctx.stickAng[s]; sincosAt(_bm, 0);
+  const ux = _bm[1], uy = _bm[0];
   const W = SW.stickBonus_s ?? 0.9, minCos = SW.stickMinCos ?? -0.2;
   const action = (SW.mode ?? 'action') === 'action';
   const defending = action && isDefending(state, team);
