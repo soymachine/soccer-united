@@ -8,14 +8,16 @@
 //               tabPrev tabNext auto (U5: Q/E/Tab, Y; pad LB/RB, Y)
 //               pdown pmove pup pcancel { x, y, kind } (U6: menu pointer drag, frame px; a pup is followed by the tap)
 //   inp.textEntry(on, { full })        // U6: full = any printable char, case kept (team editor names / URLs)
-//   inp.player(slot, out)               // out = { dx, dy, fire, fire2, shoot } for human slot 0 / 1
+//   inp.player(slot, out)               // out = { dx, dy, fire, fire2, shoot, thru } for human slot 0 / 1
 //   inp.setMode('menu' | 'play')        // touch overlay only in play
 //   inp.textEntry(on)                   // hidden <input> to raise the OS keyboard (room code, touch)
 //   inp.secondDevice()                  // a 2nd pad is connected (local 2P hint)
 //   inp.touchOnly                       // touch was used and no key/pad yet (local 2P disabled)
 //
 // Default bindings (KeyboardEvent.code): P1 arrows + Space = FIRE, X = SHOOT, Z = B;
-// P2 WASD + F = FIRE, H = SHOOT, G = B (U7: SHOOT is a dedicated shot key; pad X/□ = SHOOT). Menus: arrows/WASD move, Enter/Space/X/F = FIRE,
+// P2 WASD + F = FIRE, H = SHOOT, G = B (U7: SHOOT is a dedicated shot key; pad X/□ = SHOOT).
+// U9 (D-U9-1): THRU (through pass) = C (P1) / T (P2), pad Y; B = lofted pass with the ball; pad LB/RB =
+// FIRE2 + THRU together = switch only (never a pass). Menus: arrows/WASD move, Enter/Space/X/F = FIRE,
 // Esc/Backspace/Z/G = back, Esc/P = pause in play, P = pause/resume in menus.
 //   inp.lastDevice()                    // 'key' | 'pad' | 'touch' | null: the device used last (menu hints)
 //   inp.bindings / inp.setBindings(b)   // U8: keyboard bindings (remappable; loadBindings / saveBindings / rebind)
@@ -27,13 +29,13 @@ import { createGamepads } from './gamepad.js';
 import { createTouch } from './touch.js';
 
 export const DEFAULT_BINDINGS = Object.freeze([
-  { up: ['ArrowUp'], down: ['ArrowDown'], left: ['ArrowLeft'], right: ['ArrowRight'], fire: ['Space'], fire2: ['KeyZ'], shoot: ['KeyX'] },
-  { up: ['KeyW'], down: ['KeyS'], left: ['KeyA'], right: ['KeyD'], fire: ['KeyF'], fire2: ['KeyG'], shoot: ['KeyH'] },
+  { up: ['ArrowUp'], down: ['ArrowDown'], left: ['ArrowLeft'], right: ['ArrowRight'], fire: ['Space'], fire2: ['KeyZ'], shoot: ['KeyX'], thru: ['KeyC'] },
+  { up: ['KeyW'], down: ['KeyS'], left: ['KeyA'], right: ['KeyD'], fire: ['KeyF'], fire2: ['KeyG'], shoot: ['KeyH'], thru: ['KeyT'] },
 ]);
 
 // ---- U8 (owner: "remappable buttons, keyboard at least"): saved bindings + key names ----
 /** The remappable actions, in the CONTROLS table order. */
-export const KEY_ACTIONS = Object.freeze(['up', 'down', 'left', 'right', 'fire', 'shoot', 'fire2']);
+export const KEY_ACTIONS = Object.freeze(['up', 'down', 'left', 'right', 'fire', 'shoot', 'fire2', 'thru']);
 /** Keys that can never be bound (pause / menu / browser keys; modifiers never reach the game). */
 export const RESERVED_KEYS = new Set(['Escape', 'KeyP', 'Enter', 'NumpadEnter', 'Backspace', 'Tab', 'F5', 'F11', 'F12',
   'Minus', 'Equal', 'NumpadAdd', 'NumpadSubtract',   // zoom keys in play
@@ -207,14 +209,17 @@ export function createInput({ getFrameRect, bindings = DEFAULT_BINDINGS, leftHan
     player(slot, out) {
       const B = bindings[slot];
       let dx = (anyDown(B.right) ? 1 : 0) - (anyDown(B.left) ? 1 : 0), dy = (anyDown(B.down) ? 1 : 0) - (anyDown(B.up) ? 1 : 0);
-      let fire = anyDown(B.fire), fire2 = anyDown(B.fire2), shoot = B.shoot ? anyDown(B.shoot) : false;
+      let fire = anyDown(B.fire), fire2 = anyDown(B.fire2), shoot = B.shoot ? anyDown(B.shoot) : false, thru = B.thru ? anyDown(B.thru) : false;
       const p = pads.state(slot);
-      if (p.connected) { if (p.dx || p.dy) { dx = p.dx; dy = p.dy; } fire = fire || p.fire; fire2 = fire2 || p.fire2; shoot = shoot || p.shoot; }
+      if (p.connected) {
+        if (p.dx || p.dy) { dx = p.dx; dy = p.dy; }
+        fire = fire || p.fire; fire2 = fire2 || p.fire2 || p.sw; shoot = shoot || p.shoot; thru = thru || p.thru || p.sw;   // U9: LB/RB = FIRE2 + THRU (switch)
+      }
       if (slot === 0 && touch.active) {
         if (touch.stick.mag > 0) { dx = touch.stick.dx; dy = touch.stick.dy; }
-        fire = fire || touch.fire; fire2 = fire2 || touch.fire2;
+        fire = fire || touch.fire; fire2 = fire2 || touch.fire2; shoot = shoot || touch.shoot; thru = thru || touch.thru;   // U9: touch X / Y
       }
-      out.dx = dx; out.dy = dy; out.fire = fire; out.fire2 = fire2; out.shoot = shoot;
+      out.dx = dx; out.dy = dy; out.fire = fire; out.fire2 = fire2; out.shoot = shoot; out.thru = thru;
       return out;
     },
     dispose() {

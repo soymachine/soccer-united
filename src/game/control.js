@@ -56,11 +56,12 @@
 import { applyAftertouch } from '../engine/physics/ball.js';
 import { TAU } from '../engine/math/dmath.js';
 import { BALL_FLAGS } from './state.js';
-import { CX, GOAL } from './pitch.js';
+import { CX, GOAL, LENGTH, defendedEnd } from './pitch.js';
 import {
-  REQ, cos, sin, atan2, wrapAngle, DEG, abs, clamp, dist, sqrt, isScripted, isGK, setControl,
+  REQ, cos, sin, atan2, wrapAngle, DEG, abs, clamp, dist, distToSeg, sqrt, isScripted, isGK, setControl,
   attackAngle, attackGoalY, planSpeed, otherSlot,
 } from './common.js';
+import { barFrac } from './kickplan.js';
 
 // 16-direction stick LUT (dmath, built once at load: deterministic)
 const DIRS = 16;
@@ -71,12 +72,17 @@ const SWITCH_KEEP_M = 4;        // never auto-switch away from a player this clo
 
 /** aux.atG flags (U1 aftertouch gestures). */
 export const AT_G_LOBOK = 1, AT_G_LOBBED = 2, AT_G_CURLED = 4;
+/** U9: a charge-bar kick — the stick held at the kick (the aim) is neutral for the aftertouch until it changes. */
+export const AT_G_HOLD = 8;
 
 /** Allocate per-slot stick scratch on the sim context. */
 export function initControl(ctx) {
   ctx.stickX = new Float64Array(2); ctx.stickY = new Float64Array(2);
   ctx.stickAng = new Float64Array(2); ctx.stickMag = new Float64Array(2);
   ctx.stickK = new Int8Array(2).fill(-1);          // 16-way direction index, −1 neutral
+  // U9 (D-U9-2): the team-mate a switch would give slot s now (stick as held; −1 none). Presentation
+  // (the HUD's NEXT marker) and tests read it; the sim itself recomputes at the switch.
+  ctx.swNext = new Int8Array(2).fill(-1);
 }
 
 /** Read both inputs into ctx.stick* (16-direction quantized, magnitude 0..1). */
@@ -110,6 +116,8 @@ export function controlAftertouch(ctx, state, inputs) {
       // pass (aux.atG LOBOK), as the lob gesture; a tap pass keeps its curl and dip (a tap
       // followed by the opposite direction rose to 0.9 m)
       let sx = ctx.stickX[s], sy = ctx.stickY[s];
+      // U9: the aim held through a bar kick's release does not dip / lift it (the bar set its height)
+      if (state.aux.atG & AT_G_HOLD) { sx = 0; sy = 0; }
       if (!(state.aux.atG & AT_G_LOBOK)) {
         const f = sx * b.at.dx + sy * b.at.dy;
         if (f < 0) { sx -= f * b.at.dx; sy -= f * b.at.dy; }
@@ -135,6 +143,7 @@ function gesture(ctx, state, s, A) {
   const aux = state.aux, b = state.ball, k = ctx.stickK[s];
   if (k === aux.atRef) return;
   aux.atRef = k;
+  aux.atG &= ~AT_G_HOLD;
   if (k < 0) return;
   const ux = LUT[k * 2], uy = LUT[k * 2 + 1], dx = b.at.dx, dy = b.at.dy;
   const fwd = ux * dx + uy * dy, side = ux * dy - uy * dx;
@@ -166,30 +175,36 @@ export function controlHumans(ctx, state, inputs) {
     // U7 (owner: "a key other than Space to shoot"): SHOOT = a dedicated shot button
     const shoot = !!inp?.shoot, pressS = shoot && !c.prevShoot, releaseS = !shoot && c.prevShoot;
     c.prevShoot = shoot;
+    // U9 (D-U9-1): THRU = through-pass button (pad Y, C / T); FIRE2 + THRU together = the pad's LB/RB
+    // (switch only): with the ball it starts nothing, without the ball any of the three switches
+    const thru = !!inp?.thru, pressT = thru && !c.prevThru;
+    c.prevThru = thru;
+    const pressLoft = press2 && !thru, pressThru = pressT && !fire2, pressSw = press2 || pressT;
     c.switchT += dt;
 
     autoSwitch(ctx, state, s);
+    if (c.assist) assistSwitch(ctx, state, s);
     const i = state.ctrlOf[s], p = state.players[i];
     const sx = ctx.stickX[s], sy = ctx.stickY[s], mag = ctx.stickMag[s];
     const top = planSpeed(ctx.T, p) * 1.2;          // mover clamps to the real top speed
     ctx.ivx[i] = sx * top; ctx.ivy[i] = sy * top;
 
     const ph = state.phase;
-    if (ph === 'goal' || ph === 'halftime' || ph === 'end' || ph === 'shootout') { ctx.ivx[i] = 0; ctx.ivy[i] = 0; c.fireT = -1; c.nbT = -1; c.shootT = -1; continue; }
-    if (state.half >= 5 && ph === 'play') { ctx.ivx[i] = 0; ctx.ivy[i] = 0; c.fireT = -1; c.nbT = -1; c.shootT = -1; continue; }   // shootout kick in flight (aftertouch still applies)
+    if (ph === 'goal' || ph === 'halftime' || ph === 'end' || ph === 'shootout') { ctx.ivx[i] = 0; ctx.ivy[i] = 0; c.fireT = -1; c.nbT = -1; c.shootT = -1; c.loftT = -1; c.thruT = -1; continue; }
+    if (state.half >= 5 && ph === 'play') { ctx.ivx[i] = 0; ctx.ivy[i] = 0; c.fireT = -1; c.nbT = -1; c.shootT = -1; c.loftT = -1; c.thruT = -1; continue; }   // shootout kick in flight (aftertouch still applies)
     // U4 (D-U4-game-1): staged foul — the human's player stands / walks back with everybody (ai/foulseq.js)
-    if (ph === 'foul' || ph === 'sendoff' || ph === 'reset') { ctx.ivx[i] = 0; ctx.ivy[i] = 0; c.fireT = -1; c.nbT = -1; c.shootT = -1; continue; }
+    if (ph === 'foul' || ph === 'sendoff' || ph === 'reset') { ctx.ivx[i] = 0; ctx.ivy[i] = 0; c.fireT = -1; c.nbT = -1; c.shootT = -1; c.loftT = -1; c.thruT = -1; continue; }
 
     // ---- set-piece taker ----
     if (ph !== 'play') {
-      c.nbT = -1;
+      c.nbT = -1; c.loftT = -1; c.thruT = -1;
       if (!state.restart || state.restart.takerId !== i) { c.fireT = -1; c.shootT = -1; continue; }
       ctx.ivx[i] = 0; ctx.ivy[i] = 0;
       if (mag > 0) c.aim = clampAim(state, ctx.stickAng[s]);
       p.face = c.aim;
       // U7: SHOOT on a set piece = a driven kick with the power of the SHOOT hold
       if (pressS) c.shootT = 0; else if (shoot && c.shootT >= 0) c.shootT += dt;
-      if (c.shootT >= 0 && (releaseS || c.shootT >= C.holdMax_s)) {
+      if (c.shootT >= 0 && (releaseS || c.shootT >= barMax(C))) {
         request(ctx, i, REQ.RESTART, c.aim, shootPower(C, c.shootT)); c.shootT = -1; c.fireT = -1; continue;
       }
       if (press) c.fireT = 0;
@@ -203,15 +218,16 @@ export function controlHumans(ctx, state, inputs) {
       continue;
     }
 
-    if (isScripted(p.act)) { c.fireT = -1; c.nbT = fire ? -2 : -1; c.shootT = -1; continue; }
+    if (isScripted(p.act)) { c.fireT = -1; c.nbT = fire ? -2 : -1; c.shootT = -1; c.loftT = -1; c.thruT = -1; continue; }
     // U4-fix-game (D-U4-fix-game-2): a press made during his own 'kick' is armed (nbT 0) but only
     // starts counting once the kick ends, so a hold right after a pass can still slide
-    if (p.act === 'kick') { c.fireT = -1; c.shootT = -1; if (press) c.nbT = 0; else if (!fire) c.nbT = -1; continue; }
+    if (p.act === 'kick') { c.fireT = -1; c.shootT = -1; c.loftT = -1; c.thruT = -1; if (press) c.nbT = 0; else if (!fire) c.nbT = -1; continue; }
     const owns = b.owner === i;
     if (owns) c.nbT = fire ? -2 : -1;     // a press made with the ball never becomes a no-ball tap/hold
 
     // ---- keeper holding the ball ----
     if (owns && (b.flags & BALL_FLAGS.HELD)) {
+      c.loftT = -1; c.thruT = -1;
       if (press) c.fireT = 0;
       else if (fire && c.fireT >= 0) c.fireT += dt;
       const aim = mag > 0 ? ctx.stickAng[s] : attackAngle(p.team, state.half);
@@ -225,48 +241,69 @@ export function controlHumans(ctx, state, inputs) {
     // ---- outfield with the ball ----
     if (owns) {
       const aim = mag > 0 ? ctx.stickAng[s] : p.face;
-      // U7: SHOOT — hold to charge (power from the hold time, never below shootMinPower), release
-      // (or holdMax) = a driven kick along the stick (a shot when aimed at the goal); never a pass
-      if (pressS) { c.shootT = 0; c.fireT = -1; }
-      else if (shoot && c.shootT >= 0) c.shootT += dt;
+      if (C.passOnPress === false) { legacyWithBall(ctx, state, s, i, p, c, C, dt, aim, mag, fire, press, release, press2, pressS, releaseS, shoot); continue; }
+      // U9 (D-U9-1, owner round 9): one charge at a time. SHOOT / B / Y: hold = charge bar
+      // (controls.barTime_s), release (or barHoldFull_s at full) = the kick with the bar fraction f:
+      //   SHOOT  a shot when aimed at the goal (f: low driven → very high, kicks.shotBar), else a
+      //          driven ball along the stick (strong pass, same elevation curve)
+      //   B      lofted pass, f = distance (kicks.loftPass), to the mate in the stick direction
+      //          nearest the landing distance, landing ahead of him
+      //   Y      through pass, f = how far ahead into space (kicks.thruPass)
+      // FIRE (A) = the short ground pass at once on the press (no bar), auto-targeted (kicks.pass.human)
+      if (c.shootT < 0 && c.loftT < 0 && c.thruT < 0) {
+        if (pressS) c.shootT = 0;
+        else if (pressLoft) c.loftT = 0;
+        else if (pressThru) c.thruT = 0;
+        else if (press || (c.fireT >= 0 && fire && c.fireT <= (C.passBuffer_s ?? 0.25))) {
+          // a press made while our pass was on its way to him (fireT ≥ 0) plays it first time
+          // (options: backFireChip = stick back toward the own goal + FIRE chips over the keeper, as before)
+          const back = C.backFireChip && mag > 0 && cos(ctx.stickAng[s] - attackAngle(p.team, state.half)) < -0.5;
+          if (back) request(ctx, i, REQ.CHIP, attackAngle(p.team, state.half), 0.5);
+          else request(ctx, i, REQ.PASS, aim, -1);
+          c.fireT = -1; continue;
+        }
+        c.fireT = -1;
+        if (c.shootT < 0 && c.loftT < 0 && c.thruT < 0) continue;
+      } else {
+        c.fireT = -1;
+        if (c.shootT >= 0 && shoot) c.shootT += dt;
+        if (c.loftT >= 0 && fire2 && !thru) c.loftT += dt;
+        if (c.thruT >= 0 && thru && !fire2) c.thruT += dt;
+      }
+      const max = barMax(C);
       if (c.shootT >= 0) {
-        if (releaseS || c.shootT >= C.holdMax_s) { driven(ctx, state, i, aim, shootPower(C, c.shootT)); c.shootT = -1; continue; }
+        if (!shoot || c.shootT >= max) { driven(ctx, state, i, aim, barFrac(C, c.shootT)); c.shootT = -1; continue; }
         if (p.act === 'dribble' || p.act === 'run' || p.act === 'idle') p.act = 'windup';
         ctx.ivx[i] *= C.windupSpeedMul; ctx.ivy[i] *= C.windupSpeedMul;
         continue;
       }
-      if (press) c.fireT = 0;
-      else if (fire && c.fireT >= 0) c.fireT += dt;
-      if (press2) { request(ctx, i, REQ.LOB, aim, 0.5); c.fireT = -1; continue; }
-      if (release && c.fireT >= 0) {
-        if (isTap(C, c.fireT, dt)) {
-          const back = mag > 0 && cos(ctx.stickAng[s] - attackAngle(p.team, state.half)) < -0.5;
-          if (back && C.backFireChip) request(ctx, i, REQ.CHIP, attackAngle(p.team, state.half), 0.5);
-          else request(ctx, i, REQ.PASS, aim, -1);
-        } else driven(ctx, state, i, aim, holdPower(C, c.fireT, dt));
-        c.fireT = -1;
-      } else if (c.fireT >= C.holdMax_s) { driven(ctx, state, i, aim, 1); c.fireT = -1; }
-      if (c.fireT >= 0 && !isTap(C, c.fireT, dt)) {
-        if (p.act === 'dribble' || p.act === 'run' || p.act === 'idle') p.act = 'windup';
-        // winding up a shot slows the run (B2-fix-game: at full speed the shooter ran ~4 m into the keeper)
-        ctx.ivx[i] *= C.windupSpeedMul; ctx.ivy[i] *= C.windupSpeedMul;
+      if (c.loftT >= 0) {
+        if (!fire2 || thru || c.loftT >= max) { request(ctx, i, REQ.LOFTPASS, aim, barFrac(C, c.loftT)); c.loftT = -1; continue; }
+      } else if (c.thruT >= 0) {
+        if (!thru || fire2 || c.thruT >= max) { request(ctx, i, REQ.THRUPASS, aim, barFrac(C, c.thruT)); c.thruT = -1; continue; }
       }
+      const m = C.passWindupSpeedMul ?? 0.85;
+      ctx.ivx[i] *= m; ctx.ivy[i] *= m;
       continue;
     }
 
     // ---- no ball ----
-    c.fireT = -1; c.shootT = -1;
+    c.shootT = -1; c.loftT = -1; c.thruT = -1;
     // U7: the stick held for the pass that handed control here (lockK) is not obeyed by the
     // receiver until it changes; meanwhile he runs onto the ball as with the stick neutral
     const waiting = b.owner < 0 && state.aux.passTo === i;
     if (c.lockK !== -2 && (!waiting || ctx.stickK[s] !== c.lockK)) c.lockK = -2;
+    if (!waiting && c.tx >= 0) { c.tx = -1; c.ty = -1; }
     // receive assist (U1-fix-game): the intended receiver of our pass with the stick
     // neutral walks to his interception point on the predicted ball path, as the CPU
     // receiver does (he used to stop when control arrived and let the pass roll 1–2 m past)
     if ((mag === 0 || c.lockK !== -2) && waiting) {
       if (mag > 0) { ctx.ivx[i] = 0; ctx.ivy[i] = 0; }
-      const k = ctx.ttk[i] * 3, ex = ctx.path[k] - p.x, ey = ctx.path[k + 1] - p.y, ed = sqrt(ex * ex + ey * ey);
-      if (ed > 0.2) { const v = (ed * 4 < top ? ed * 4 : top) / ed; ctx.ivx[i] = ex * v; ctx.ivy[i] = ey * v; }
+      // U9: a through pass's receiver runs at full speed onto the spot it was played to (ctl.tx/ty)
+      const thr = c.tx >= 0, k = ctx.ttk[i] * 3;
+      const ex = (thr ? c.tx : ctx.path[k]) - p.x, ey = (thr ? c.ty : ctx.path[k + 1]) - p.y, ed = sqrt(ex * ex + ey * ey);
+      if (thr && ed > 0.2) { ctx.ivx[i] = (ex / ed) * top; ctx.ivy[i] = (ey / ed) * top; }
+      else if (ed > 0.2) { const v = (ed * 4 < top ? ed * 4 : top) / ed; ctx.ivx[i] = ex * v; ctx.ivy[i] = ey * v; }
     }
     // U4 (D-U4-game-1, owner: "a short tap of space = switch player, a held press = tackle"):
     //   press   a ball in the air within reach → header / volley at once (timing matters)
@@ -276,6 +313,8 @@ export function controlHumans(ctx, state, inputs) {
     // U6 (D-U6-game-1): the receiver of our pass in flight does not switch away or slide on a
     // tap / hold (a press with the ball in the air within reach still heads / volleys it)
     const rcv = b.owner < 0 && state.aux.passTo === i && b.lastTeam === p.team;
+    // U9: FIRE pressed while our pass comes to him is buffered (fireT ≥ 0): a first-time pass on receipt
+    if (rcv && press) c.fireT = 0; else if (rcv && fire && c.fireT >= 0) c.fireT += dt; else c.fireT = -1;
     // U7: SHOOT without the ball = header / volley when the ball is in the air within reach,
     // else a slide tackle at once (no tap threshold to wait for)
     if (pressS) {
@@ -303,7 +342,46 @@ export function controlHumans(ctx, state, inputs) {
       else if (ctx.AI.switching.auto) manualSwitch(ctx, state, s);
       else tapSwitch(ctx, state, s, i, d);
     } else if (!fire) c.nbT = -1;
-    if (press2) { if (ctx.AI.switching.auto) manualSwitch(ctx, state, s); else switchNearest(ctx, state, s, true); }
+    if (pressSw && !rcv) { if (ctx.AI.switching.auto) manualSwitch(ctx, state, s); else switchNearest(ctx, state, s, true); }
+  }
+  // U9 (D-U9-2): who the next switch would give each slot (the HUD NEXT marker)
+  for (let s = 0; s < 2; s++) {
+    const cur = state.ctrlOf[s];
+    ctx.swNext[s] = cur >= 0 && state.phase === 'play' && state.ball.owner !== cur && !ctx.AI.switching.auto ? bestMate(ctx, state, s, cur, true) : -1;
+  }
+}
+
+/** U9: the charge auto-fires this long after the press (bar full + controls.barHoldFull_s). */
+function barMax(C) { return (C.barTime_s ?? 0.9) + (C.barHoldFull_s ?? 0.25); }
+
+/**
+ * Pre-U9 controls with the ball (controls.passOnPress false): tap FIRE = pass, hold FIRE = driven kick,
+ * SHOOT = charge + release (hold time → power), B = instant lob. Kept for A/B tests and the QA tools.
+ */
+function legacyWithBall(ctx, state, s, i, p, c, C, dt, aim, mag, fire, press, release, press2, pressS, releaseS, shoot) {
+  c.loftT = -1; c.thruT = -1;
+  if (pressS) { c.shootT = 0; c.fireT = -1; }
+  else if (shoot && c.shootT >= 0) c.shootT += dt;
+  if (c.shootT >= 0) {
+    if (releaseS || c.shootT >= C.holdMax_s) { driven(ctx, state, i, aim, shootPowerLegacy(C, c.shootT)); c.shootT = -1; return; }
+    if (p.act === 'dribble' || p.act === 'run' || p.act === 'idle') p.act = 'windup';
+    ctx.ivx[i] *= C.windupSpeedMul; ctx.ivy[i] *= C.windupSpeedMul;
+    return;
+  }
+  if (press) c.fireT = 0;
+  else if (fire && c.fireT >= 0) c.fireT += dt;
+  if (press2) { request(ctx, i, REQ.LOB, aim, 0.5); c.fireT = -1; return; }
+  if (release && c.fireT >= 0) {
+    if (isTap(C, c.fireT, dt)) {
+      const back = mag > 0 && cos(ctx.stickAng[s] - attackAngle(p.team, state.half)) < -0.5;
+      if (back && C.backFireChip) request(ctx, i, REQ.CHIP, attackAngle(p.team, state.half), 0.5);
+      else request(ctx, i, REQ.PASS, aim, -1);
+    } else driven(ctx, state, i, aim, holdPower(C, c.fireT, dt));
+    c.fireT = -1;
+  } else if (c.fireT >= C.holdMax_s) { driven(ctx, state, i, aim, 1); c.fireT = -1; }
+  if (c.fireT >= 0 && !isTap(C, c.fireT, dt)) {
+    if (p.act === 'dribble' || p.act === 'run' || p.act === 'idle') p.act = 'windup';
+    ctx.ivx[i] *= C.windupSpeedMul; ctx.ivy[i] *= C.windupSpeedMul;
   }
 }
 
@@ -315,8 +393,13 @@ function isTap(C, fireT, dt) { return fireT < (C.tapMax_ticks - 0.5) * dt; }
 /** Same with an explicit threshold (U4-fix-game: controls.tapNoBall_ticks for tap-switch / hold-slide). */
 function isTapN(ticks, t, dt) { return t < (ticks - 0.5) * dt; }
 
-/** U7: SHOOT key power: shootMinPower at a tap → 1 at holdMax. */
+/** U7: SHOOT key power on a set piece: shootMinPower at a tap → 1 with the bar full (U9: barTime_s). */
 function shootPower(C, t) {
+  const m = C.shootMinPower ?? 0.3;
+  return m + (1 - m) * barFrac(C, t);
+}
+/** U7 SHOOT power (legacy controls): shootMinPower at a tap → 1 at holdMax. */
+function shootPowerLegacy(C, t) {
   const m = C.shootMinPower ?? 0.3;
   return m + (1 - m) * clamp(t / C.holdMax_s, 0, 1);
 }
@@ -407,24 +490,61 @@ function holdTackle(ctx, state, s, i, d, mag) {
 }
 
 /**
- * U8 (D-U8-3, owner: "use the direction we aim at; maybe not the nearest but the one who reaches a
- * loose ball first"): the team-mate to switch to. Score = his time to the ball from the intercept
- * solver (ctx.ttb: the moving ball's path, his speed), so a mate running onto a loose ball beats a
- * nearer one it rolls away from. With the stick held (useStick) a mate in the stick direction from
- * the controlled player gains switching.stickBonus_s × cos, and mates behind it (cos <
- * switching.stickMinCos) are only taken when no other is left. Never the controlled player, the
- * keeper, a sent-off / floored player or the other human slot's player (co-op). −1 none.
+ * Switch candidate score (lower = better) of team-mate j for slot s (U9, D-U9-2, owner: "it is hard to
+ * switch to the player closest to the action, above all on counter-attacks").
+ *   base       ctx.ttb[j]: his time to the predicted ball path (intercept solver; an opponent's
+ *              carrier is extrapolated along his run), as U8
+ *   defending  (an opponent has the ball, or it is loose and they touched it last), switching.mode
+ *              'action': a mate goal-side of the ball (between it and our goal, depth > 0 m) gains
+ *              goalSide_s × (1 − his distance from the ball → goal-centre line / laneWidth_m) and
+ *              depth bonus; a mate behind the play (depth < 0) pays behind_sPerM × min(−depth,
+ *              behindCap_m) — the chasers a counter-attack leaves behind are what U8 kept giving
+ * mode 'ttb' = the U8 score (time to ball only).
+ */
+function mateScore(ctx, state, s, j, defending, sgn, gx, gy) {
+  const SW = ctx.AI.switching, q = state.players[j], b = state.ball;
+  let sc = ctx.ttb[j];
+  if (defending) {
+    const depth = (q.y - b.y) * sgn;
+    if (depth < 0) {
+      const cap = SW.behindCap_m ?? 25, d = -depth;
+      sc += (SW.behind_sPerM ?? 0.06) * (d < cap ? d : cap);
+    } else {
+      const lane = distToSeg(q.x, q.y, b.x, b.y, gx, gy), w = SW.laneWidth_m ?? 14;
+      const k = lane < w ? 1 - lane / w : 0;
+      sc -= (SW.goalSide_s ?? 0.6) * k * (depth < 3 ? depth / 3 : 1);
+    }
+  }
+  return sc;
+}
+
+/** Is slot s's team defending (opponent ball, or a loose ball the opponents touched last)? */
+function isDefending(state, team) {
+  const b = state.ball;
+  if (b.owner >= 0) return state.players[b.owner].team !== team;
+  return b.lastTeam >= 0 && b.lastTeam !== team;
+}
+
+/**
+ * The team-mate to switch to (U8 D-U8-3 + U9 D-U9-2): the lowest mateScore; with the stick held
+ * (useStick) a mate in the stick direction from the controlled player gains switching.stickBonus_s
+ * × cos, and mates behind it (cos < switching.stickMinCos) are only taken when no other is left.
+ * Never the controlled player, the keeper, a sent-off / floored player or the other human slot's
+ * player (co-op). −1 none.
  */
 function bestMate(ctx, state, s, skip, useStick) {
-  const SW = ctx.AI.switching, p = state.players[skip], team = p.team;
+  const SW = ctx.AI.switching, p = state.players[skip], team = p.team, b = state.ball;
   const held = useStick && ctx.stickMag[s] > 0;
   const a = ctx.stickAng[s], ux = cos(a), uy = sin(a);
   const W = SW.stickBonus_s ?? 0.9, minCos = SW.stickMinCos ?? -0.2;
+  const action = (SW.mode ?? 'action') === 'action';
+  const defending = action && isDefending(state, team);
+  const gy = defendedEnd(team, state.half) === 0 ? 0 : LENGTH, sgn = gy > b.y ? 1 : -1;
   let best = -1, bs = 1e18, any = -1, as = 1e18;
   for (let j = team * 11 + 1; j < team * 11 + 11; j++) {
     const q = state.players[j];
     if (j === skip || q.sentOff || q.act === 'down' || q.act === 'getup' || otherSlot(state, s, j)) continue;
-    let sc = ctx.ttb[j];
+    let sc = action ? mateScore(ctx, state, s, j, defending, sgn, CX, gy) : ctx.ttb[j];
     if (sc < as) { as = sc; any = j; }
     if (held) {
       const dx = q.x - p.x, dy = q.y - p.y, dd = sqrt(dx * dx + dy * dy);
@@ -435,6 +555,34 @@ function bestMate(ctx, state, s, skip, useStick) {
     if (sc < bs) { bs = sc; best = j; }
   }
   return best >= 0 ? best : any;
+}
+
+/**
+ * U9 (D-U9-3) assisted auto-switch (OPTIONS → SWITCH: ASSISTED; ctl.assist): on the tick the ball
+ * comes loose (an opponent passes / shoots, a tackle or a loss knocks it free; not our own pass, whose
+ * receiver already got control at the kick), control moves to the best-placed mate (mateScore, no
+ * stick) if the stick is not pushed hard (< switching.assistMaxMag), the last switch is older than
+ * assistCooldown_s, the controlled player is not within SWITCH_KEEP_M of the ball nor the receiver
+ * of our pass, and the mate scores assistMargin_s better than him.
+ */
+function assistSwitch(ctx, state, s) {
+  const c = state.ctl[s], b = state.ball, prev = c.asOwn;
+  c.asOwn = b.owner;
+  const cur = state.ctrlOf[s];
+  if (cur < 0 || state.phase !== 'play' || state.half >= 5 || b.owner >= 0 || prev < 0) return;
+  const SW = ctx.AI.switching, p = state.players[cur], team = p.team, aux = state.aux;
+  if (aux.passTo >= 0 && state.players[aux.passTo].team === team) return;   // our pass: its receiver is ours already
+  if (ctx.stickMag[s] >= (SW.assistMaxMag ?? 0.75) || c.switchT < (SW.assistCooldown_s ?? 0.6)) return;
+  if (p.act === 'slide' && SW.neverDuringSlide) return;
+  const keep = !(isGK(cur) || p.sentOff || p.act === 'down' || p.act === 'getup');
+  if (keep && dist(p.x, p.y, b.x, b.y) < SWITCH_KEEP_M) return;
+  const j = bestMate(ctx, state, s, cur, false);
+  if (j < 0) return;
+  const defending = isDefending(state, team);
+  const gy = defendedEnd(team, state.half) === 0 ? 0 : LENGTH, sgn = gy > b.y ? 1 : -1;
+  const sj = mateScore(ctx, state, s, j, defending, sgn, CX, gy);
+  const sc = keep ? mateScore(ctx, state, s, cur, defending, sgn, CX, gy) : 1e9;
+  if (sj + (SW.assistMargin_s ?? 0.3) < sc) setControl(state, s, j);
 }
 
 /** Team-mate (outfield, on the pitch, not on the floor) nearest the ball, excluding `skip` (and slot s's co-op partner); −1 none. */

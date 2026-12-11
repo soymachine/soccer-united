@@ -45,6 +45,9 @@ export const OPTION_DEFS = [
   { key: 'offside', label: 'OFFSIDE', values: [false, true], names: ['OFF', 'ON'] },
   { key: 'radar', label: 'RADAR', values: [false, true], names: ['OFF', 'ON'] },
   { key: 'quickRestarts', label: 'QUICK RESTARTS', values: [true, false], names: ['ON', 'OFF'] },
+  // U9 (D-U9-3): player switching — MANUAL (only on a button) or ASSISTED (also when the opponent passes /
+  // the ball comes loose, if the stick is not pushed hard); online the host's applies
+  { key: 'switchAssist', label: 'SWITCH', values: ['off', 'assisted'], names: ['MANUAL', 'ASSISTED'] },
   { key: 'sound', label: 'SOUND', values: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10], bar: true },
   { key: 'controls', label: 'CONTROLS', sub: 'controls' },
   // U6 (D-U6-front-5): ball physics sliders (view/ball-physics.js); online the host's ball applies
@@ -60,7 +63,7 @@ export function zoomName(z) { return z === 0 ? 'NORMAL' : z < 0 ? `FAR ${-z}` : 
 export const ONLINE_OPTIONS = new Set(['sound', 'touchLayout', 'zoom']);
 export const DEFAULT_OPTIONS = Object.freeze({
   halfLength: 150, difficulty: 'normal', aftertouch: 'normal', pitchType: 'normal', offside: true, radar: true,
-  quickRestarts: true, sound: 7, touchLayout: 'right', zoom: 0, pitchSize: DEFAULT_PITCH_PRESET,
+  quickRestarts: true, sound: 7, touchLayout: 'right', zoom: 0, pitchSize: DEFAULT_PITCH_PRESET, switchAssist: 'off',
 });
 
 /**
@@ -129,8 +132,8 @@ const ITEM_HIT = { x0: 40, x1: 279 };
 const VIEW_Y = 178, BOARD_EXIT = new Set(['fire', 'back', 'pause', 'tap', 'tabPrev', 'tabNext']);
 const KEY_WORDS = ['ENTER', 'ESC'], PAD_WORDS = ['FIRE', 'B'], TOUCH_WORDS = ['TAP', 'BACK'];
 /** U8 CONTROLS table: [action, label] rows and the layout (columns x, first row y, row step, menu items y). */
-const KEY_ROWS = [['up', 'UP'], ['down', 'DOWN'], ['left', 'LEFT'], ['right', 'RIGHT'], ['fire', 'FIRE / PASS'], ['shoot', 'SHOOT'], ['fire2', 'B / SWITCH']];
-const CT = { x: [36, 140, 222], y0: 56, dy: 12, items: 172 };
+const KEY_ROWS = [['up', 'UP'], ['down', 'DOWN'], ['left', 'LEFT'], ['right', 'RIGHT'], ['fire', 'FIRE / PASS'], ['shoot', 'SHOOT'], ['fire2', 'B / LOFT / SWITCH'], ['thru', 'Y / THROUGH']];
+const CT = { x: [36, 140, 222], y0: 56, dy: 11, items: 172 };   // U9: 8 rows (THROUGH added)
 
 export function createMenus({ teams, options, env }) {
   let list = teams?.teams || [];
@@ -384,7 +387,7 @@ export function createMenus({ teams, options, env }) {
         return out;
       }
       case 'controls': {
-        // U8: 7 key rows (the table; drawn by drawControls) + RESET KEYS / HOW TO PLAY / BACK
+        // U8: 7 key rows (U9: 8) (the table; drawn by drawControls) + RESET KEYS / HOW TO PLAY / BACK
         const out = KEY_ROWS.map(([a, label], i) => ({ label, key: a, x: CT.x[0], y: CT.y0 + CT.dy * i, row: true, fire: () => startCapture() }));
         out.push({ label: 'RESET KEYS', x: 40, y: CT.items, fire: () => { setKeys(DEFAULT_BINDINGS); note('KEYS RESET'); } });
         out.push({ label: 'HOW TO PLAY', x: 40, y: CT.items + 13, fire: () => go('howto') });
@@ -905,26 +908,26 @@ export function createMenus({ teams, options, env }) {
       }
       if (rowSel && !ctl.wait) cursor(L, CT.x[0], y);
     });
-    drawText(L, 'ONLINE: YOU PLAY WITH THE P1 KEYS', 26, 146, G, { shadow: -1 });
+    drawText(L, 'ONLINE: YOU PLAY WITH THE P1 KEYS', 26, 152, G, { shadow: -1 });
     drawItems(L, its.slice(KEY_ROWS.length).map((it) => it), KEY_ROWS.length);
     if (m.t - ctl.noteT < 150 && ctl.note) drawTextC(L, ctl.note, 222, U()[0]);
     hintLine(L, ctl.wait ? 'PRESS THE NEW KEY  ESC: CANCEL' : `▲▼◀▶ SELECT  FIRE: CHANGE  ${keysOf()[1]}: BACK`);
   }
   /** U8: HOW TO PLAY (the help rows that were under the key table): [section, line] pairs. */
   const HOW = [
-    ['WITH THE BALL', 'TAP FIRE: PASS TO NEAREST MATE'],
-    ['', 'HOLD FIRE: HARD PASS, SHOT NEAR GOAL'],
-    ['', 'SHOOT: HOLD TO CHARGE, RELEASE TO SHOOT'],
+    // U9 (D-U9-1): pass on press, B lofted / Y through bars, SHOOT bar = power + height, NEXT arrow
+    ['WITH THE BALL', 'A/FIRE: QUICK PASS TO MATE IN STICK DIR'],
+    ['', 'B: HOLD FOR LOFTED PASS, BAR = DISTANCE'],
+    ['', 'Y: HOLD FOR THROUGH BALL, BAR = LEAD'],
+    ['', 'SHOOT: HOLD, BAR = POWER, END = HIGH'],
     ['', 'AFTER A KICK: STICK BACK LOB, SIDE CURL'],
     ['WITHOUT THE BALL', 'TAP FIRE: SWITCH, THE STICK PICKS WHO'],
+    ['', 'BLINKING ARROW: WHO YOU SWITCH TO'],
     ['', 'HOLD FIRE OR SHOOT: SLIDE TACKLE'],
-    ['', 'AIR BALL NEAR: FIRE = HEADER'],
-    ['', 'B: SWITCH TO WHO REACHES THE BALL 1ST'],
-    ['', 'PASS: YOU TAKE THE RECEIVER AT ONCE'],
-    ['MORE', 'PAD: A FIRE  X SHOOT  B B  START PAUSE'],
-    ['', 'ESC/P PAUSE   +/- WHEEL PINCH: ZOOM'],
-    ['', 'PAUSE>TACTICS  Q/E TAB  Y AUTO  P PLAY'],
-    ['', 'OFFSIDE ON: PASS BEFORE LAST DEFENDER'],
+    ['', 'B Y LB RB: SWITCH  AIR BALL: FIRE=HEAD'],
+    ['MORE', 'PAD A PASS X SHOOT B LOFT Y THROUGH'],
+    ['', 'KEYS P1 SPC X Z C   P2 F H G T'],
+    ['', 'ESC/P PAUSE  PAUSE>TACTICS  +/-: ZOOM'],
   ];
   function drawHowTo(L) {
     drawTextC(L, 'HOW TO PLAY', 10, W, { scale: 2 });

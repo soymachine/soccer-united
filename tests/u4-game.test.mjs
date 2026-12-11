@@ -268,7 +268,8 @@ test('with the ball nothing changed: tap passes, hold drives', () => {
   control(st, 0, 7); put(st.players[7], CX, CY, -Math.PI / 2); giveBall(st, 7);
   put(st.players[8], CX + 8, CY - 6);
   const f = idle(); f[0].fire = true;
-  sim.step(st, f); const ev = sim.step(st, idle());
+  // U9 (D-U9-1): the pass now goes on the press tick (it used to wait for the release)
+  const ev = [...sim.step(st, f), ...sim.step(st, idle())];
   assert.ok(ev.some((e) => e.kind === 'kick' && e.type === 'pass'), 'tap → pass');
   assert.notEqual(st.players[7].act, 'slide');
 });

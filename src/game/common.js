@@ -28,6 +28,7 @@ export const lerp2 = (r, t) => r[0] + (r[1] - r[0]) * t;   // [min, max] range a
 export const REQ = Object.freeze({
   NONE: 0, PASS: 1, SHOT: 2, CHIP: 3, LOB: 4, CROSS: 5, SLIDE: 6, HEADER: 7, GKTHROW: 8, PUNT: 9,
   CLEAR: 10, RESTART: 11, LONG: 12,   // LONG: lofted long ball to team-mate reqTo (B2-fix-game)
+  LOFTPASS: 13, THRUPASS: 14,         // U9 (D-U9-1): human charge-bar lofted / through pass (reqPow = bar fraction)
 });
 
 /** Acts during which the sim, not the mover, drives the player (scripted motion). */

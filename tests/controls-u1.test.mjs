@@ -13,6 +13,9 @@ import { CX, LENGTH, WIDTH } from '../src/game/pitch.js';
 const { T, teams } = loadData();
 const UP = -Math.PI / 2, DT = 1 / 60;
 const C = T.gameplay.controls;
+// U9 (D-U9-1): these tests pin the U1/U7 tap/hold FIRE controls, kept as controls.passOnPress = false
+// (the default is now press = short pass, SHOOT/B/Y charge bars; tests/u9-controls.test.mjs)
+C.passOnPress = false; C.tapFallback = true; T.gameplay.kicks.pass.human.arrive_mps = 0;
 
 function live(seed = 3) {
   const st = createMatch(matchSetup(teams, { seed, home: 'ENG', away: 'FRA', humans: [{ team: 0 }, null] })), sim = createSim(T);

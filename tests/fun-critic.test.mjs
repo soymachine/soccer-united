@@ -43,13 +43,15 @@ function run(st, sim, n, fn) {
 // Guards (pass today)
 // ---------------------------------------------------------------------------
 test('guard: tap pass / hold shot fire on the release tick (0 ticks release→kick)', () => {
-  // U1 (D-U1-5): a held kick 70 m out is a strong pass; within shotRange_m aimed at goal, a shot
-  for (const [hold, type, y] of [[2, 'pass', 70], [24, 'pass', 70], [24, 'shot', 25]]) {
+  // U1 (D-U1-5): a held kick 70 m out is a strong pass; within shotRange_m aimed at goal, a shot.
+  // U9 (D-U9-1): FIRE is a pass on the press tick (hold 0 here = kick on the first tick held);
+  // the held drive / shot is the SHOOT bar, released on the release tick as before
+  for (const [hold, type, y, sh] of [[0, 'pass', 70, false], [24, 'pass', 70, true], [24, 'shot', 25, true]]) {
     const { st, sim } = live(3);
     for (let k = 1; k < 11; k++) put(st.players[11 + k], 2 + k, 5);
     const i = st.ctrlOf[0];
     put(st.players[i], CX, y, UP); put(st.players[7], CX + 1, y - 15); give(st, i);
-    const ev = run(st, sim, 40, (t, o) => inputFromVector(0, -1, t < hold, false, o));
+    const ev = run(st, sim, 40, (t, o) => inputFromVector(0, -1, !sh && t < 2, false, o, sh && t < hold));
     const k = ev.find((e) => e.kind === 'kick' && e.by === i);
     assert.ok(k, `kick for hold ${hold}`);
     assert.equal(k.type, type);
@@ -88,7 +90,8 @@ function shot(seed, x, dy, hold, tx) {
   for (let k = 1; k < 11; k++) put(st.players[11 + k], 2 + k, 100);
   const i = st.ctrlOf[0], gy = attackGoalY(0, st.half), y = gy + dy, ax = tx - x, ay = gy - y;
   put(st.players[i], x, y, Math.atan2(ay, ax)); give(st, i); // lint-allow: test
-  const ev = run(st, sim, 240, (t, o) => { if (t <= hold) inputFromVector(ax, ay, t < hold, false, o); });
+  // U9 (D-U9-1): the held shot is the SHOOT bar (FIRE is a pass on the press)
+  const ev = run(st, sim, 240, (t, o) => { if (t <= hold) inputFromVector(ax, ay, false, false, o, t < hold); });
   return ev.some((e) => e.kind === 'goal' && e.team === 0);
 }
 test('fixed: 1-v-1 from 11 m, far-corner aim, scores sometimes but not always (x 28, was 0/10)', () => {

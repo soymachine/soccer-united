@@ -262,6 +262,7 @@ export async function create(ctx) {
       ...(sel.formations ? { formations: sel.formations } : {}),
       offside: sel.offside ?? !!options.offside,
       difficulty: options.difficulty,
+      switchAssist: options.switchAssist === 'assisted',   // U9 (D-U9-3): OPTIONS → SWITCH
       auto: sel.auto ?? (sel.mode === 'local2' ? [false, false] : hs ? [true, false] : [false, true]),   // QA may override
     };
   }
@@ -340,6 +341,7 @@ export async function create(ctx) {
                 pitchScale: pitchPreset(options.pitchSize).pitchScale,   // U2: the host's pitch size applies to both
                 // U5 (tactics.md §8): the host's offside option and his side's SQUAD / TACTIC pick
                 offside: !!options.offside,
+                switchAssist: options.switchAssist === 'assisted',   // U9: the host's SWITCH option applies to both
                 ...(data.tactics ? { tactics: data.tactics, duties: data.duties, lineups: data.lineups, formations: data.formations } : {}),
                 ...(data.insts ? { insts: data.insts } : {}),
                 ...(data.cup ? { cup: data.cup, knockout: !!data.knockout, coopTeam: data.humanSide | 0 } : {}),   // CUP co-op

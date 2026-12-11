@@ -270,7 +270,14 @@
     "_holdWait_doc": "U3 (D-U3-game-3): after hold_s the CPU keeper waits up to holdWait_s (total hold time) while any opponent is still inside his box (they walk out: sim.clearKeeperBox).",
     "holdWait_s": 2.8,
     "sweepPos_m": 0,
-    "sweepRush_m": 0
+    "sweepRush_m": 0,
+    "_KD_doc": "KEEPER-DIVE (D-KD-1/2, owner: dives in a poor direction; dive to where the ball reaches the goal, parallel to the line): the CPU keeper predicts the loose ball's path with the sim's own ball integrator (gravity, drag, curl, bounces; every tick); threat = predicted goal-line crossing inside posts + wideMargin_m, under bar + overMargin_m. WHEN: the path point with the best score t - tNeed - diveDepthPen_s x |depth from his line| (points within diveDepthMax_m of his line; tNeed = (distance - diving reach) / dive speed) is due within tNeed + diveSlack_s + (1 - keeperRead) x earlyDive_s; diveLeadMax_s caps only the extra lead, never tNeed (far corners were out of reach). WHERE: among dives that arrive at a path point with the ball, the one that passes closest to the ball while it is catchable + diveParallelPen_m x |sin(angle to the goal line)| (0 = pure intercept, ~27 deg mean like the old rule; 0.6 = ~7 deg). No dive at a ball passing his line within standing reach, that he can walk to, already level with him or moving away; a token dive only at a ball really going in. readErr_m: his misread of the crossing (triangular, x (1 - keeperRead / 2) x the keeping factor gameplay.keeper.predErrPerPoint, ramped in over the first readErrT_s of the ball's time to his line, one value per kick from a hash of the kick tick: no PRNG step) moves his shuffle and dive target. diveErr_m is now drawn along the goal line, x (1 + diveErrStretch x metres he must stretch), never flipping his side.",
+    "diveDepthPen_s": 0.05,
+    "diveDepthMax_m": 4,
+    "diveParallelPen_m": 0.6,
+    "diveErrStretch": 0.6,
+    "readErr_m": 2.5,
+    "readErrT_s": 0.6
   },
   "setPieces": {
     "_doc": "CPU set pieces (ai/setpiece.js). Throw-in: two nearest mates offer throwOfferIn_m into the pitch, ± throwOfferAlong_m; taker needs p ≥ throwMinP else throws long. shortCorner / shortGoalKick chances of a short option (if lane-safe). Free kick: shoot within freeKickShoot_m; attacking MF/FW move into the box when the kick is within freeKickBox_m of the goal line; defenders within wallHold_m of the ball (the wall) hold. Direct free kicks (B3-fix-game) are struck at freeKickPower and curled round the wall (carrier.curlSpin, ai/util.js curlAimR).",
@@ -312,7 +319,16 @@
     "lungeMax_m": 7,
     "hysteresis_s": 0.25,
     "toReceiverAfterPass": true,
-    "neverDuringSlide": true
+    "neverDuringSlide": true,
+    "_U9_doc": "U9 (D-U9-2/3, owner: hard to switch to the player closest to the action, above all on counter-attacks): mode 'action' = switch score time-to-ball (intercept solver) + defending terms: a mate goal-side of the ball gains goalSide_s x (1 - distance from the ball-to-goal line / laneWidth_m) (ramped over the first 3 m of depth), a mate behind the play pays behind_sPerM per metre (capped at behindCap_m); the stick bias (stickBonus_s) as U8. mode 'ttb' = U8. assist* = the ASSISTED switch option (ctl.assist): on the tick the ball comes loose, control moves to the best mate if the stick is below assistMaxMag, the last switch is older than assistCooldown_s and he scores assistMargin_s better.",
+    "mode": "action",
+    "goalSide_s": 1.0,
+    "laneWidth_m": 14,
+    "behind_sPerM": 0.1,
+    "behindCap_m": 25,
+    "assistMaxMag": 0.75,
+    "assistCooldown_s": 0.6,
+    "assistMargin_s": 0.3
   },
   "difficulty": "normal",
   "matesLevel": "normal",

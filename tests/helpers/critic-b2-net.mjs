@@ -48,7 +48,7 @@ export function runAiMatch(T, teams, n = 3600, every = 600, seed = 11, home = 'E
 export function recordingSim(sim, log) {
   const enc = (inp, o) => {
     if (!inp) { log.push(255, 255); return; }
-    log.push(inp.ang & 255, ((inp.mag & 15) << 4) | (inp.fire ? 1 : 0) | (inp.fire2 ? 2 : 0));
+    log.push(inp.ang & 255, ((inp.mag & 15) << 4) | (inp.fire ? 1 : 0) | (inp.fire2 ? 2 : 0) | (inp.shoot ? 4 : 0) | (inp.thru ? 8 : 0));   // U9: SHOOT / THRU bits too
     void o;
   };
   return { ...sim, step(state, inputs) { enc(inputs[0]); enc(inputs[1]); return sim.step(state, inputs); } };
@@ -58,7 +58,7 @@ export function recordingSim(sim, log) {
 export function replayLog(T, setup, log, checkEvery = 3600) {
   const st = createMatch(setup), sim = createSim(T);
   const a = createInput(), b = createInput(), inputs = [a, b], out = new Map();
-  const dec = (o, i) => { const x = log[i], y = log[i + 1]; if (x === 255 && y === 255) return null; o.ang = x; o.mag = y >> 4; o.fire = (y & 1) !== 0; o.fire2 = (y & 2) !== 0; return o; };
+  const dec = (o, i) => { const x = log[i], y = log[i + 1]; if (x === 255 && y === 255) return null; o.ang = x; o.mag = y >> 4; o.fire = (y & 1) !== 0; o.fire2 = (y & 2) !== 0; o.shoot = (y & 4) !== 0; o.thru = (y & 8) !== 0; return o; };
   for (let k = 0; k * 4 < log.length; k++) {
     inputs[0] = dec(a, k * 4); inputs[1] = dec(b, k * 4 + 2);
     sim.step(st, inputs);

@@ -193,6 +193,7 @@ export function matchSetup(teamsJson, o = {}) {
     insts: [o.insts?.[0] ?? null, o.insts?.[1] ?? null],     // U6 (D-U6-game-0): per-slot instruction bytes
     ball: o.ball ?? null,                                    // U6 (D-U6-game-5): ball physics multipliers
     ...(o.knockout ? { knockout: true } : {}),               // knockout: extra time + shootout when level (aux.ko)
+    ...(o.switchAssist ? { switchAssist: true } : {}),       // U9 (D-U9-3): assisted auto-switch (ctl.assist)
   };
 }
 

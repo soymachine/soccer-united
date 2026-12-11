@@ -37,7 +37,7 @@ export { tapeInput, runSimTape } from './sim-tape.mjs';
 
 /**
  * Scripted human for a slot: run at the ball; with it, run at the goal and
- * shoot (hold fire ~0.3 s) inside 22 m, pass when an opponent is close far
+ * shoot (U9: hold SHOOT ~0.3 s = a low bar shot; was hold fire) inside 25 m, pass when an opponent is close far
  * from goal; slide at an opposing carrier now and then; take set pieces with
  * a tap. Returns a stateful bot: bot(state) → InputFrame.
  */
@@ -46,11 +46,11 @@ export function makeBot(slot) {
   let holdLeft = 0, cool = 0, tackleLeft = 0, tackler = -1;
   return function bot(state) {
     const i = state.ctrlOf[slot];
-    inp.fire = false; inp.fire2 = false; inp.mag = 0;
+    inp.fire = false; inp.fire2 = false; inp.shoot = false; inp.thru = false; inp.mag = 0;
     if (i < 0) return inp;
     const p = state.players[i], b = state.ball;
     if (cool > 0) cool--;
-    if (holdLeft > 0) { holdLeft--; inp.fire = holdLeft > 0; return aimGoal(state, p, inp, true); }
+    if (holdLeft > 0) { holdLeft--; inp.shoot = holdLeft > 0; return aimGoal(state, p, inp, true); }
     if (state.phase !== 'play') {
       if (state.restart && state.restart.takerId === i && state.phaseT > 0.5 && cool === 0) { inp.fire = true; cool = 4; }
       return inp;
@@ -58,7 +58,7 @@ export function makeBot(slot) {
     if (b.owner === i) {
       const gy = attackGoalY(p.team, state.half), d = len(CX - p.x, gy - p.y);
       if (b.flags & 2 /* HELD: keeper */) { if (state.aux.holdT > 0.5 && cool === 0) { inp.fire = true; cool = 4; } return aimGoal(state, p, inp, true); }
-      if (d < 25 && cool === 0) { holdLeft = 18; inp.fire = true; cool = 30; return aimGoal(state, p, inp, true); }
+      if (d < 25 && cool === 0) { holdLeft = 18; inp.shoot = true; cool = 30; return aimGoal(state, p, inp, true); }   // U9: SHOOT bar (was hold fire)
       let near = 1e9;
       for (let k = 0; k < state.players.length; k++) { const q = state.players[k]; if (q.team !== p.team && !q.sentOff) near = Math.min(near, len(q.x - p.x, q.y - p.y)); }
       const gyS = gy < 1 ? -1 : 1;
@@ -105,8 +105,8 @@ export function makeBot(slot) {
 function aimGoal(state, p, inp, straight) {
   const gy = attackGoalY(p.team, state.half);
   const wob = straight ? 0 : Math.sin(state.tick / 40) * 6; // lint-allow: test bot only
-  const f = inp.fire;
-  inputFromVector(CX + wob - p.x, gy - p.y, f, false, inp);
+  const f = inp.fire, sh = inp.shoot;
+  inputFromVector(CX + wob - p.x, gy - p.y, f, false, inp, sh);
   return inp;
 }
 

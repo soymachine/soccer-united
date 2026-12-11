@@ -27,6 +27,7 @@ import { hexToRgb, deltaE } from '../engine/math/oklab.js';
 import { SX, SY, PX, WORLD_SCALE, PLAYER_SCALE, LENGTH, WIDTH, defendedEnd } from './pitch.js';
 import { gameMinute, matchResult } from './rules.js';
 import { tapTarget } from './actions.js';
+import { barFrac } from './kickplan.js';
 
 /** UI palette slots (hud.md §0): P1 yellow, P2 cyan. */
 export const UI_COLOURS = Object.freeze({ U1: [240, 224, 64], U2: [64, 192, 240] });
@@ -35,6 +36,11 @@ export const IDX = Object.freeze({ BLACK: 3, WHITE: 4, PANEL: 7, GREY: 8, RED: 9
 // ---- shapes (hud.md §2) ----
 export const MARK_SOLID = shape(['#######', '.#####.', '..###..', '...#...']);
 export const MARK_HOLLOW = shape(['#######', '.#...#.', '..#.#..', '...#...']);
+/** U9 (D-U9-2): NEXT-switch marker (the mate a switch gives now): a small 5×3 triangle, P1 solid / P2 hollow. */
+export const NEXT_SOLID = shape(['#####', '.###.', '..#..']);
+export const NEXT_HOLLOW = shape(['#####', '.#.#.', '..#..']);
+/** U9 (D-U9-1): charge bar under the kicker's feet: 27×5 box (1-px black frame, 25×3 fill), zone ticks above / below. */
+export const BAR = Object.freeze({ w: 25, h: 3, dy: 3 });
 const ARROW_SOLID_R = shape(['#....', '##...', '###..', '####.', '###..', '##...', '#....']);
 const ARROW_HOLLOW_R = shape(['#....', '##...', '#.#..', '#..#.', '#.#..', '##...', '#....']);
 /** Edge arrows [solid, hollow] × { r, l, u, d }, trimmed to their ink (right: 4×7, up: 7×4). */
@@ -342,6 +348,48 @@ export function createHud({ T, setup, palette = null }) {
     if (down && (tick & 15) >= 8) return;               // stunned: 8 on / 8 off (U4: also while getting up)
     if (!down && sw >= 0 && sw < T_SWITCH_BLINK && (sw & 7) >= 4) return;   // switch: 4 on / 4 off
     drawShape(L, k ? MARK_HOLLOW : MARK_SOLID, x - 3, gy - markerUp, ink);   // above the head: 18 px legacy, ×worldScale (U1)
+  }
+
+  /**
+   * U9 (D-U9-1): the charge bar of human slot k (SHOOT / B lofted / Y through pass held: ctl.shootT /
+   * loftT / thruT; on the guest the predicted ctl, so the bar follows the local button at once).
+   * Fill = bar fraction (controls.barTime_s): SHOOT in the slot colour, red past the high tick (a very
+   * high shot); passes white. Ticks at controls.barZones (low / mid / high).
+   */
+  const BC = T.gameplay?.controls || {};
+  const ZONES = BC.barZones || [0.33, 0.67];
+  function drawCharge(L, state, prev, alpha, cam, k) {
+    const id = state.ctrlOf[k], c = state.ctl?.[k];
+    if (id < 0 || !c) return;
+    const t = c.shootT >= 0 ? c.shootT : (c.loftT ?? -1) >= 0 ? c.loftT : (c.thruT ?? -1) >= 0 ? c.thruT : -1;
+    if (t < 0) return;
+    const shot = c.shootT >= 0, f = barFrac(BC, t);
+    const sp = screenOf(state, prev, alpha, id, cam), x = sp[0], y = sp[1] + BAR.dy;
+    if (x < 14 || x > FW - 15 || y < 8 || y > FH - 7) return;
+    const x0 = x - (BAR.w >> 1) - 1, x1 = x0 + BAR.w + 1;
+    fillRect(L, x0, y, x1, y + BAR.h + 1, IDX.BLACK);
+    const n = Math.round(f * BAR.w), ink = shot ? (U[k] >= 0 ? U[k] : IDX.WHITE) : IDX.WHITE;
+    const hi = x0 + 1 + Math.round(ZONES[ZONES.length - 1] * BAR.w);
+    if (n > 0) {
+      const xe = x0 + n;
+      fillRect(L, x0 + 1, y + 1, shot ? Math.min(xe, hi - 1) : xe, y + BAR.h, ink);
+      if (shot && xe >= hi) fillRect(L, hi, y + 1, xe, y + BAR.h, IDX.RED);
+    }
+    for (let z = 0; z < ZONES.length; z++) {
+      const tx = x0 + 1 + Math.round(ZONES[z] * BAR.w);
+      fillRect(L, tx, y - 1, tx, y - 1, IDX.WHITE); fillRect(L, tx, y + BAR.h + 2, tx, y + BAR.h + 2, IDX.WHITE);
+    }
+  }
+  /** U9 (D-U9-2): NEXT marker over the mate a switch would give slot k now (o.swNext, sim ctx.swNext). */
+  function drawNext(L, state, prev, alpha, cam, k, j, tick) {
+    if (j < 0 || j === state.ctrlOf[k] || state.phase !== 'play') return;
+    const q = state.players[j];
+    if (q.sentOff || q.ctrl >= 0) return;
+    if ((tick % 40) >= 30) return;                         // 30 on / 10 off: a hint, not a second marker
+    const sp = screenOf(state, prev, alpha, j, cam), x = sp[0], gy0 = sp[1];
+    if (x < 3 || x > FW - 4 || gy0 < 8 + markerUp || gy0 > FH - 1) return;
+    const gy = gy0 - Math.round(((heights[j] ?? 1) - 1) * WORLD_SCALE * PLAYER_SCALE);
+    drawShape(L, k ? NEXT_HOLLOW : NEXT_SOLID, x - 2, gy - markerUp + 1, U[k] >= 0 ? U[k] : IDX.WHITE);
   }
 
   /** Edge arrow + digit (hud.md §2, D-DL3): the 12×8 (or 8×14) box is clamped inside ARROW_CLAMP. */
@@ -710,7 +758,8 @@ export function createHud({ T, setup, palette = null }) {
    * o = { state, prev, alpha, camPx, replay, paused, radar, quickRestarts, net, markers (default true),
    *       pips (team-mate edge pips, default true; camera.matePips),
    *       roots (CharacterDraw[] whose rootPx anchors the markers, as drawn),
-   *       refCard (U3: view/referee.js rv.card, the card in the referee's hand) }
+   *       refCard (U3: view/referee.js rv.card, the card in the referee's hand),
+   *       swNext (U9: [slot 0, slot 1] mate index a switch gives now, sim ctx.swNext; next: false hides) }
    */
   function draw(L, o) {
     const state = o.state, tick = state.tick, cam = o.camPx;
@@ -724,6 +773,9 @@ export function createHud({ T, setup, palette = null }) {
       if (o.markers !== false) {
         if (pipOn && o.pips !== false) for (let k = 0; k < 2; k++) drawMates(L, state, o.prev, o.alpha ?? 1, cam, k, !!o.radar);
         for (let k = 0; k < 2; k++) drawMarker(L, state, o.prev, o.alpha ?? 1, cam, k, tick);
+        // U9: NEXT-switch markers and the charge bars
+        if (o.swNext && o.next !== false) for (let k = 0; k < 2; k++) drawNext(L, state, o.prev, o.alpha ?? 1, cam, k, o.swNext[k], tick);
+        for (let k = 0; k < 2; k++) drawCharge(L, state, o.prev, o.alpha ?? 1, cam, k);
       }
       const strip = stripShown(state, o.paused);
       if (strip) {

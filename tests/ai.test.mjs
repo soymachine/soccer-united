@@ -162,7 +162,7 @@ test('keeper: stands on the arc toward the ball; dives at a corner shot only aft
   put(gk, CX + 1.5, end + into * 2);
   b.x = CX; b.y = end + into * 18; b.z = 0.3; b.lastTeam = 0; b.lastTouch = 9; st.aux.shot = 1;
   const tx = CX - 4.2, ang = Math.atan2(end - b.y, tx - b.x); // lint-allow: test
-  b.vx = Math.cos(ang) * 28; b.vy = Math.sin(ang) * 28; b.vz = 1.2; // lint-allow: test — U6 (D-U6-game-5): vz 1 → 1.2 keeps the shot off the grass under g 13 (at vz 1 it bounced and the keeper blocked it standing)
+  b.vx = Math.cos(ang) * 28; b.vy = Math.sin(ang) * 28; b.vz = 2.6; // lint-allow: test — U6 (D-U6-game-5): vz 1 → 1.2 keeps the shot off the grass under g 13 (at vz 1 it bounced and the keeper blocked it standing). KEEPER-DIVE (D-KD-1): 1.2 → 2.6: at 1.2 it bounces 9 m out, slows, and the keeper (who now predicts the bounce) walks across and saves standing
   const react = levelOf(sim, st, 1).keeperReaction_s * (1.3 - 0.06 * gk.attr.keeping);
   let diveT = -1;
   for (let t = 0; t < 60 && diveT < 0; t++) { sim.step(st, [null, null]); if (gk.act === 'dive') diveT = (t + 1) / 60; }

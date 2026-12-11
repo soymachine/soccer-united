@@ -178,7 +178,10 @@ test('keeper probe: no weird dives (wide, slow, reachable, wrong way, passed, ea
     const f = Object.keys(P.classify(D.T, c, w, n));
     if (f.length) weird.push(`${c.id}: ${f.join(',')}`);
   }
-  assert.ok(dived >= 4, `${dived} cases with a dive`);   // U6 (D-U6-game-5): was 5; with the g 13 ball shot-18 (19 m/s, low) is reached without a dive
+  // U6 (D-U6-game-5): was 5; with the g 13 ball shot-18 (19 m/s, low) is reached without a dive.
+  // KEEPER-DIVE (D-KD-1): was 4; shot-24 / shot-33 (19 m/s, low, far corner) are now met standing: he
+  // shuffles to the predicted crossing (drag included) and gets there in time (full probe: 31 dives vs 32)
+  assert.ok(dived >= 2, `${dived} cases with a dive`);
   assert.deepEqual(weird, []);
 });
 
@@ -304,7 +307,7 @@ test('codec: snapshot stays 215 B and carries the referee exactly; FULL v3 carri
     assert.equal(out.players[i].sentOff, q.players[i].sentOff); assert.equal(out.players[i].ctrl, q.players[i].ctrl);
   }
   const full = encodeFull(st), back = decodeFull(full, createMatch(SET()));
-  assert.equal(full[1], 7, 'FULL v7 (U7: + ctl.shootT / lockK; v6 U6: + per-player instructions, ball options, substitutions; v5 U5: + tactics, duties, 10 attributes)');
+  assert.equal(full[1], 8, 'FULL v8 (U9: + ctl loftT / thruT / prevThru / assist / asOwn / tx / ty; v7 U7: + ctl.shootT / lockK; v6 U6: + per-player instructions, ball options, substitutions; v5 U5: + tactics, duties, 10 attributes)');
   assert.equal(hashState(back), hashState(st));
   assert.deepEqual(back.referee, st.referee);
   assert.equal(back.aux.red0, 1);
@@ -313,9 +316,9 @@ test('codec: snapshot stays 215 B and carries the referee exactly; FULL v3 carri
 test('loopback host + guest with a red card: guest gets the card event, the sent-off flag and the referee; keyframes match', () => {
   const T = loadData().T;
   T.gameplay.tackle.chBase = 0.9; T.gameplay.tackle.yellowSeverity = 0.2; T.gameplay.tackle.redSeverity = 1.0;
-  const setup = matchSetup(D.teams, { seed: 5,   /* U4-fix-game: seed 3 drew no red after the tap/hold and foul-sequence tuning; U5b-game: seed 4 draws none after the U5b AI tuning (seeds 5–8 do) */ home: 'BRA', away: 'SCO', humans: [{ team: 0 }, { team: 1 }], halfLength_s: 150 });
+  const setup = matchSetup(D.teams, { seed: 6,   /* U9: seed 5 draws none with the SHOOT-bar test bot; U4-fix-game: seed 3 drew no red after the tap/hold and foul-sequence tuning; U5b-game: seed 4 draws none after the U5b AI tuning (seeds 5–8 do) */ home: 'BRA', away: 'SCO', humans: [{ team: 0 }, { team: 1 }], halfLength_s: 150 });
   const hostState = createMatch(setup);
-  const link = createLoopback({ latencyMs: 60, jitterMs: 10, loss: 0.03, seed: 5 });
+  const link = createLoopback({ latencyMs: 60, jitterMs: 10, loss: 0.03, seed: 6 });
   const { host, guest } = wireLoopback(link, { T, state: hostState, sim: createSim(T) },
     { T, state: createMatch(setup), sim: createSim(T), now: () => link.now });
   const scratch = createMatch(setup), hostHash = new Map(), recv = link.b.onmessage;

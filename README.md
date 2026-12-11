@@ -27,12 +27,14 @@ Tests: `node --test`. QA tools: `tools/qa/README.md`.
 | | P1 | P2 |
 |---|---|---|
 | Move | Arrows | WASD |
-| Fire | Space | F |
-| Shoot (U7) | X | H |
-| B (lob / switch) | Z | G |
+| Fire / pass (A) | Space | F |
+| Shoot (X) | X | H |
+| B: lofted pass / switch | Z | G |
+| Y: through pass / switch (U9) | C | T |
 | Pause | Esc / P | Esc / P |
 | Zoom in / out (in play) | `+` / `-` (also numpad), mouse wheel, trackpad pinch | same |
-| Gamepad | stick / d-pad, A = fire, X = shoot, B = B, Start = pause | |
+| Gamepad | stick / d-pad, A = pass / fire, X = shoot, B = lofted pass, Y = through pass, LB / RB = switch, Start = pause | |
+| Touch (U9) | left stick, right buttons A (pass / fire), B (lofted / switch), X (shoot), Y (through / switch) | |
 | Squad / tactic screen | ↑↓ row, ←→ change, Enter/Space = fire, Q / E / Tab = tab, Y = auto line-up, P = play, Esc = back | pad: LB/RB tab, Y auto, Start play |
 | Squad board (U6) | mouse / finger: drag a player onto another (swap, or bench → starter = sub); keys / pad: FIRE pick, ↑↓ target, FIRE drop, Esc cancel | |
 | Player orders (U6) | TACTIC → PLAYER ORDERS ▶ (or tap a shirt), arrows move between shirts, FIRE opens his panel, ←→ change an order | |
@@ -56,44 +58,37 @@ a restart or a keeper catch goes to one of you. The host sets the team's tactics
 the ball first (the moving ball's path counts, not only the distance). With the stick held, mates
 in that direction from your player are preferred.
 
-**Online (U7):** both players use the P1 controls (arrows, Space, X, Z), and each side picks its
+**Online (U7):** both players use the P1 controls (arrows, Space, X, Z, C), and each side picks its
 own team on the team-select screen. The pause menu opens only at a dead ball (ball out, foul,
 goal, kick-off). A press during play arms it for the next stoppage. The match stays frozen until
 both players have left the pause menu.
 
-**SHOOT key (U7):** with the ball, hold to charge and release to kick along the stick. Near goal
+**SHOOT key (U7; U9 adds the power + height bar, below):** with the ball, hold to charge and release to kick along the stick. Near goal
 and aimed at it, this is a shot; otherwise it is a hard pass along the ground. It is never a tap
 pass. Without the ball, SHOOT slides at once (a header when the ball is in the air within reach).
 
-### With the ball (one fire button)
-- **Tap fire** (released within 0.15 s): a ground pass to the **nearest
-  team-mate** inside ±45° of the direction you hold (or your facing if you hold
-  none). A mate dead ahead wins over one at the edge of the cone, and a light
-  check prefers a mate with a clear lane. If nobody is in the cone, the pass
-  goes to the nearest mate within ±100° of the stick. A mate more than 90° off
-  the stick is only chosen within 15 m.
-- **Hold fire**: a driven kick **exactly in the direction you hold**. There is
-  no auto-target. Power grows with hold time up to 0.6 s, where the kick fires
-  by itself. Aimed at the goal from within about 34 m, it is a **shot**.
-  Anywhere else it is a **strong pass** along the ground (28 to 35 m/s).
-- **Lob after the kick**: right after a shot or a strong pass **that has no
-  receiver**, push the stick to the **opposite** direction within **0.45 s**. The ball lifts as a lob or
-  chip, and the earlier you push, the higher it goes (about 8 m at once, about
-  1.8 m near the end of the window). Tap passes do not lob.
-- **Curl after the kick**: right after a shot, a clearance or a pass with no
-  receiver, push the stick **90° to one side** within **0.45 s**, for example kick north and then press
-  east or west. The ball curls toward that side (about 3.8 m off line). The
-  keyboard diagonal also works.
-- **B**: a lob along the stick.
-- **Control follows your pass (U6)**: any pass that has a receiver (tap,
-  strong pass, B lob, chip, throw-in, short restart, keeper throw) makes the
-  **receiver your player on the kick itself**; the stick now runs him onto the
-  ball and the AI never plays it back first time for him. A strong pass picks
-  the team-mate nearest its line within ±22.5°; a lob picks the mate nearest
-  the landing point (within 12 m, else the nearest ahead within 30 m). While
-  the ball travels to him, a tap of fire does not switch away and a hold does
-  not slide. The lob / curl gestures above therefore only work on shots and on
-  passes with no receiver.
+### With the ball (U9: one button per kind of kick)
+Each held button fills a **charge bar** under your player (25 px, white zone ticks at a third and
+two thirds). Release to kick; a full bar kicks by itself after a short hold at the top. Only one
+bar charges at a time.
+- **A / FIRE (press)**: an **instant short pass**, no bar. It goes to the team-mate inside ±45° of
+  the stick (or your facing) chosen as before (dead ahead and a clear lane win), struck so that it
+  **arrives at about 14 m/s** (`kicks.pass.human.arrive_mps`). Nobody in the cone: a medium ground
+  ball along the stick. Pressing A while our pass comes to you queues a first-time pass.
+- **SHOOT (X) (hold)**: the bar is **power and height** together. Released early it is a low, hard
+  ground shot; the middle zone rises to about bar height; the end (red past the HIGH tick) is a high
+  shot that can go over. Away from goal the same bar is a driven pass along the stick.
+- **B (hold)**: a **lofted pass**. The bar sets the distance (14 to 55 m). It goes to the team-mate
+  in the stick direction whose distance is nearest that, and lands just ahead of his run; with nobody
+  there it lands at that distance along the stick.
+- **Y (hold)**: a **through pass** along the ground. The bar sets how far ahead of the runner
+  (3 to 18 m) it is played; the most advanced mate in the stick direction gets it, paced so that he
+  meets it at full speed, and he runs onto it by himself.
+- **Aftertouch** after a kick still works (stick back = lob / dip, 90° = curl); the direction you
+  were holding when you released counts as neutral until you move the stick.
+- **Control follows your pass (U6)**: any pass with a receiver makes him your player on the kick.
+- The pre-U9 layout (tap FIRE = pass, hold = driven kick) is kept behind
+  `gameplay.json controls.passOnPress = false`.
 
 ### Without the ball
 Fire does two things, told apart by how long you press it (U4):
@@ -109,14 +104,26 @@ Fire does two things, told apart by how long you press it (U4):
   still finishing a kick counts from the end of the kick.
 - **Ball in the air** within reach (0.4 to 2.4 m high, within 2.5 m): pressing
   fire heads or volleys it at once.
-- **B**: switches to the team-mate nearest the ball.
+- **B, Y, LB, RB**: switch (same pick as the tap).
+- **NEXT marker (U9)**: a small blinking arrow over the team-mate a switch would give you now
+  (it follows the stick).
 - **Keeper with the ball** (P1 controls him while he holds it): tap to throw,
   hold to punt. He throws by himself after 3 s.
 - During a foul, a send-off or the walk back to the free kick, input is
   ignored.
 
+**Who a switch picks (U9, `ai.json switching.mode = "action"`):** the mate with the lowest score,
+where the score is his time to the ball; when we defend, a mate between the ball and our goal gets
+up to `goalSide_s` (1.0 s) off and one behind the play pays `behind_sPerM` (0.1 s) per metre (capped
+at 25 m). The stick adds `stickBonus_s` × cos toward mates in its direction. `mode = "ttb"` is the
+U8 pick (time to the ball only).
+
 ### When control switches by itself
-Control never changes on its own while the other team has the ball. It moves
+With OPTIONS → SWITCH: **MANUAL** (default) control never changes on its own while the other team
+has the ball. **ASSISTED** adds one case: the tick the ball comes loose from a player (an opponent's
+pass or shot, a tackle), control moves to the best-placed mate if your stick is not pushed hard,
+your last switch is 0.6 s old, you are not near the ball, the ball is not our own pass, and he scores
+clearly better (`assist*` keys in `ai.json switching`). Otherwise control moves
 automatically only in these cases:
 - You pass to a team-mate: he is yours from the kick (U6, above).
 - A team-mate gains the ball: he receives a pass, wins a tackle, or the keeper

@@ -141,6 +141,8 @@ export const DEBUG_PAGES = [
     S('gameplay.keeper.catchBase', 'CATCH SKILL', 0.3, 1.5, 0.05, '', 'CATCH INSTEAD OF PARRY (MORE = SAFER)'),
     S('gameplay.keeper.reflexSaveP', 'REFLEX SAVE', 0, 1, 0.05, '', 'CHANCE TO STOP A SHOT INSIDE THE REFLEX WINDOW'),
     S('ai.keeper.diveErr_m', 'DIVE ERROR', 0, 4, 0.1, 'M', 'HOW WRONG A DIVE CAN BE AIMED'),
+    S('ai.keeper.readErr_m', 'SHOT MISREAD', 0, 4, 0.1, 'M', 'HOW WRONG HE READS WHERE A SHOT CROSSES'),
+    S('ai.keeper.diveParallelPen_m', 'DIVE PARALLEL', 0, 2, 0.05, 'M', 'HIGHER: DIVES MORE ALONG THE GOAL LINE'),
     S('gameplay.keeper.moveSpeed_mps', 'KEEPER RUN SPEED', 3, 12, 0.25, 'M/S', 'POSITIONING SPEED ON THE LINE'),
     S('gameplay.keeper.rushDist_m', 'RUSH OUT DISTANCE', 0, 30, 0.5, 'M', 'CARRIER THIS CLOSE: THE KEEPER COMES OUT'),
   ], info: (T) => `KEEPER REACH: BODY ${T.gameplay.keeper.bodyReach_m.toFixed(2)} + DIVE ${T.gameplay.keeper.diveReach_m.toFixed(2)} M` },
@@ -173,6 +175,24 @@ export const DEBUG_PAGES = [
     S('gameplay.ball.playerRestitution', 'BOUNCE OFF BODY', 0, 1, 0.05, '', 'BALL BOUNCING OFF PLAYERS'),
     S('gameplay.dribble.trapRcvBonus_mps', 'RECEIVER TRAP BONUS', 0, 20, 0.5, 'M/S', 'INTENDED RECEIVER TRAPS FASTER BALLS'),
   ], info: null },   // the screen draws the ball preview numbers (view/ball-physics.js ballPreview)
+
+  // U9 (D-U9-1..3): charge bars, the new passes and the switch score
+  { id: 'controls', title: 'BARS + SWITCH', rows: [   // U9 (D-U9-1/2); the rest of controls / shotBar / loftPass / thruPass in gameplay.json
+    S('gameplay.controls.barTime_s', 'BAR FILL TIME', 0.3, 2, 0.05, 'S', 'SHOOT / LOFT / THROUGH BAR: EMPTY TO FULL'),
+    S('gameplay.controls.barHoldFull_s', 'BAR AUTO KICK', 0, 1, 0.05, 'S', 'KICKS BY ITSELF THIS LONG AFTER FULL'),
+    S('gameplay.kicks.shotBar.vz_mps.1', 'SHOT HEIGHT FULL', 3, 16, 0.25, 'M/S', 'LAUNCH VZ OF A FULL-BAR SHOT'),
+    S('gameplay.kicks.shotBar.vzExp', 'SHOT HEIGHT CURVE', 0.5, 3, 0.1, '', 'HIGHER = LOW SHOTS LONGER ON THE BAR'),
+    S('gameplay.kicks.shotBar.vxy_mps.1', 'SHOT SPEED FULL', 12, 45, 0.5, 'M/S', ''),
+    S('gameplay.kicks.pass.human.arrive_mps', 'SHORT PASS ARRIVE', 4, 25, 0.5, 'M/S', 'SPEED AT THE MATE\'S FEET'),
+    S('gameplay.controls.passCone_deg', 'SHORT PASS CONE', 15, 90, 1, 'DEG', 'TARGET MATES WITHIN THIS OF THE STICK'),
+    S('gameplay.kicks.loftPass.dist_m.0', 'LOFT DIST EMPTY', 5, 40, 0.5, 'M', 'LOFTED PASS LANDING, BAR EMPTY'),
+    S('gameplay.kicks.loftPass.dist_m.1', 'LOFT DIST FULL', 20, 80, 0.5, 'M', 'LOFTED PASS LANDING, BAR FULL'),
+    S('gameplay.kicks.thruPass.ahead_m.1', 'THROUGH LEAD FULL', 4, 40, 0.5, 'M', 'HOW FAR AHEAD OF THE RUNNER, BAR FULL'),
+    S('ai.switching.goalSide_s', 'SWITCH GOAL-SIDE', 0, 2, 0.05, 'S', 'PREFER MATES BETWEEN BALL AND OUR GOAL'),
+    S('ai.switching.behind_sPerM', 'SWITCH BEHIND PLAY', 0, 0.3, 0.005, 'S/M', 'PER METRE BEHIND THE PLAY'),
+    S('ai.switching.stickBonus_s', 'SWITCH STICK BONUS', 0, 3, 0.05, 'S', 'PREFER MATES IN THE STICK DIRECTION'),
+    S('ai.switching.assistCooldown_s', 'ASSIST COOLDOWN', 0, 3, 0.05, 'S', 'ASSISTED SWITCH: MIN TIME BETWEEN SWITCHES'),
+  ], info: null },
 
   { id: 'match', title: 'MATCH', rows: [
     S('gameplay.match.halfLength_s', 'HALF LENGTH', 30, 900, 15, 'S', 'REAL SECONDS, OVERRIDES OPTIONS MATCH LENGTH'),

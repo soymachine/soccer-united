@@ -34,7 +34,7 @@ const BUTTONS = [
   { id: 'resetPage', label: 'RESET PAGE' }, { id: 'resetAll', label: 'RESET ALL' },
   { id: 'export', label: 'EXPORT' }, { id: 'import', label: 'IMPORT' }, { id: 'back', label: 'BACK' },
 ];
-const TAB_NAMES = { players: 'PLAYERS', shoot: 'SHOOT/PASS', tackles: 'TACKLES', keepers: 'KEEPERS', cpu: 'CPU', ball: 'BALL', match: 'MATCH' };
+const TAB_NAMES = { players: 'PLAYERS', shoot: 'SHOOT/PASS', tackles: 'TACKLES', keepers: 'KEEPERS', cpu: 'CPU', ball: 'BALL', controls: 'BARS', match: 'MATCH' };   // U9: controls page
 // buttons laid out once: x positions with 14 px gaps, centred
 (() => {
   const gap = 10, w = BUTTONS.reduce((s, b) => s + textWidth(b.label), 0) + gap * (BUTTONS.length - 1);

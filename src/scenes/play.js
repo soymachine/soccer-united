@@ -44,7 +44,8 @@ export async function createPlay({ T, teams, renderer, input = null, lib = null,
   // (teams.matchSetup takes them; copied on if an older matchSetup drops them)
   // U6 (D-U6-game-0): + per-player orders (insts) and the ball physics options (ball)
   const u5 = { tactics: cfg.tactics, duties: cfg.duties, lineups: cfg.lineups, offside: cfg.offside, auto: cfg.auto, insts: cfg.insts, ball: cfg.ball,
-    knockout: cfg.knockout ? true : undefined };   // knockout (cup): extra time + penalty shootout when level
+    knockout: cfg.knockout ? true : undefined,   // knockout (cup): extra time + penalty shootout when level
+    switchAssist: cfg.switchAssist ? true : undefined };   // U9 (D-U9-3): assisted auto-switch (OPTIONS → SWITCH)
   const setup = online ? session.setup : matchSetup(teams, {
     home: cfg.home, away: cfg.away, seed: cfg.seed >>> 0, humans: cfg.humans || [{ team: 0 }, null],
     halfLength_s: cfg.halfLength_s, formations: cfg.formations,
@@ -105,7 +106,7 @@ export async function createPlay({ T, teams, renderer, input = null, lib = null,
   director.start(state);
 
   const frames = [createInput(), createInput()];
-  const vec = { dx: 0, dy: 0, fire: false, fire2: false, shoot: false };
+  const vec = { dx: 0, dy: 0, fire: false, fire2: false, shoot: false, thru: false };
   const inputs = [null, null];
   function readInput(slot) {
     if (!input) return null;
@@ -114,8 +115,8 @@ export async function createPlay({ T, teams, renderer, input = null, lib = null,
     input.player(online ? 0 : slot, vec);
     // no human kick-off while the camera still pans to the ball (the 1.4 s intro pan,
     // post-goal pans): the buttons read as released until it arrives (B3-fix-ui)
-    if (state.phase === 'kickoff' && cam.mode === 'pan') { vec.fire = false; vec.fire2 = false; vec.shoot = false; }
-    return inputFromVector(vec.dx, vec.dy, vec.fire, vec.fire2, frames[slot], vec.shoot);
+    if (state.phase === 'kickoff' && cam.mode === 'pan') { vec.fire = false; vec.fire2 = false; vec.shoot = false; vec.thru = false; }
+    return inputFromVector(vec.dx, vec.dy, vec.fire, vec.fire2, frames[slot], vec.shoot, vec.thru);
   }
   const NO_EVENTS = [];
   const evBuf = [];
@@ -126,7 +127,7 @@ export async function createPlay({ T, teams, renderer, input = null, lib = null,
     for (let k = 0; k < 2; k++) {
       if (!humans[k] || !input) continue;
       input.player(online ? 0 : k, vec);
-      const f = !!(vec.fire || vec.fire2 || vec.shoot);
+      const f = !!(vec.fire || vec.fire2 || vec.shoot || vec.thru);
       if (f && !fireWas[k]) hit = true;
       fireWas[k] = f;
     }
@@ -190,6 +191,8 @@ export async function createPlay({ T, teams, renderer, input = null, lib = null,
         hudOpts.state = state; hudOpts.prev = prev; hudOpts.alpha = alpha; hudOpts.camPx = view.camPx;
         hudOpts.roots = mv ? mv.draws : null;
         hudOpts.refCard = mv ? mv.referee.card : null;   // U3: card in the referee's hand
+        // U9 (D-U9-2): the NEXT-switch markers come from the sim context that stepped this state
+        hudOpts.swNext = (online ? (session.host?.sim ?? session.guest?.sim) : sim)?.swNext ?? null;
         if (r3d) { hudOpts.markers = false; hudOpts.refCard = null; }   // 3D view: markers are drawn in 3D
         hud.draw(layer, hudOpts);
       }

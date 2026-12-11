@@ -18,6 +18,8 @@ import { BALL_FLAGS, AT_NEVER } from './state.js';
 import { CX, GOAL, LENGTH, WIDTH, defendedEnd, attackedEnd, inPenaltyBox, objInPenaltyBox, penaltySpot } from './pitch.js';
 import { emit } from './events.js';
 import { levelOf } from './ai/util.js';
+import { rollV0ForArrival, rollV0ForTime, solveLoft } from './kickplan.js';
+import { pow as dpow } from '../engine/math/dmath.js';
 import {
   REQ, cos, sin, atan2, wrapAngle, DEG, sqrt, abs, clamp, lerp, lerp2, dist, distToSeg, isScripted, isBusy, isFloored,
   attackGoalY, attackAngle, isGK, setControl, slotFor, planSpeed, sincosAt,
@@ -190,9 +192,11 @@ export function passToPlayer(ctx, state, i, j, type = 'pass', vMin = 0, vMax = 0
   // pass hands control to the receiver at the kick, so his CPU run is not continued — the human
   // table leads him by `lead` (0 = to his feet; he then runs onto the ball line, control.js)
   const lead = K.lead ?? 1;
+  // U9 (D-U9-1): a human short pass arrives at kicks.pass.human.arrive_mps (rolling model, the live ball)
+  const arrive = type === 'pass' && !vMin && !vMax && K.arrive_mps > 0 ? K.arrive_mps : 0;
   for (let it = 0; it < 2; it++) {         // lead the receiver (two fixed-point iterations)
     const d = dist(b.x, b.y, tx, ty);
-    v0 = clamp(K.v0PerM * d + K.v0Base_mps, lo, hi);
+    v0 = arrive > 0 ? clamp(rollV0ForArrival(ctx.BP, d, arrive) / ctx.BP.speedMul, lo, hi) : clamp(K.v0PerM * d + K.v0Base_mps, lo, hi);
     const t = (d / (0.75 * v0)) * lead;
     tx = clamp(q.x + q.vx * t, 1, WIDTH - 1); ty = q.y + q.vy * t;   // U1: was clamp(…, 1, 67)
   }
@@ -254,7 +258,7 @@ export function tapTarget(ctx, state, i, ang) {
     const sc = d * (1 + (C.tapAngW * da) / cone) * risk;
     if (sc < bestS) { bestS = sc; best = j; }
   }
-  return best >= 0 ? best : near;
+  return best >= 0 || C.tapFallback === false ? best : near;   // U9: tapFallback false = the cone only
 }
 
 /** An opponent of p within tapRiskLane_m of the segment p → p + (dx, dy) (between 10 % and 95 % of it). */
@@ -278,9 +282,9 @@ function laneBlocked(C, state, p, dx, dy, d) {
  * the line (within strongReceiverCone_deg, ahead) is marked as the receiver
  * (aux.passTo, and the human's control moves to him). Lob-able by gesture.
  */
-export function strongPass(ctx, state, i, ang, pw) {
+export function strongPass(ctx, state, i, ang, pw, vz = -1) {
   const K = ctx.T.gameplay.kicks.strongPass, C = ctx.T.gameplay.controls, p = state.players[i];
-  kickAlong(ctx, state, i, ang, lerp2(K.vxy_mps, pw), lerp2(K.vz_mps, pw), 'pass', pw);
+  kickAlong(ctx, state, i, ang, lerp2(K.vxy_mps, pw), vz >= 0 ? vz : lerp2(K.vz_mps, pw), 'pass', pw);
   lobOk(state);
   const cone = C.strongReceiverCone_deg * DEG, b = state.ball;
   // U6-fix (D-U6-fix-game-2): cone 12° → 22.5° (half an 8-way key sector); among the mates in the
@@ -337,9 +341,9 @@ export function assistedAim(ctx, state, i, ang) {
 }
 
 /** Shot with power p ∈ [0,1] (§3.2): vxy 18→32 × (0.8 + 0.04·shooting), vz 1.5→4. */
-export function shoot(ctx, state, i, ang, pw, type = 'shot', atMult = 1) {
+export function shoot(ctx, state, i, ang, pw, type = 'shot', atMult = 1, vxyO = -1, vzO = -1) {
   const S = ctx.T.gameplay.kicks.shot, p = state.players[i];
-  const v = lerp2(S.vxy_mps, pw) * (S.attrBase + S.attrPerPoint * p.attr.shooting);
+  const v = (vxyO >= 0 ? vxyO : lerp2(S.vxy_mps, pw)) * (S.attrBase + S.attrPerPoint * p.attr.shooting);
   let a = assistedAim(ctx, state, i, ang);
   // human shot spread (B3-fix-game): σ = lerp(humanSpread_deg, power) × (spreadAttrBase −
   // spreadAttrPerPoint·shooting), one draw, after the goal assist. A hard shot inside the post
@@ -349,7 +353,7 @@ export function shoot(ctx, state, i, ang, pw, type = 'shot', atMult = 1) {
     const sg = lerp2(S.humanSpread_deg, pw) * (S.spreadAttrBase - S.spreadAttrPerPoint * p.attr.shooting) * DEG;
     a += (rand(state) + rand(state) + rand(state) - 1.5) * 2 * sg;
   }
-  kickAlong(ctx, state, i, a, v, lerp2(S.vz_mps, pw), type, pw, atMult);
+  kickAlong(ctx, state, i, a, v, vzO >= 0 ? vzO : lerp2(S.vz_mps, pw), type, pw, atMult);
 }
 
 /** Lofted ball to a point with launch vz: flight time 2·vz/g, vxy = d/t (×1.08 for drag). */
@@ -388,6 +392,127 @@ export function crossIntoBox(ctx, state, i, vz) {
 }
 
 // ---------------------------------------------------------------------------
+// U9 (D-U9-1, owner round 9): human charge-bar kicks. f = bar fraction 0..1 (control.js barFrac).
+// ---------------------------------------------------------------------------
+/** The bar mapping is on (controls.passOnPress, the default; false = the U7 hold-power controls). */
+function barOn(C) { return C.passOnPress !== false; }
+
+/** f^e on [0, 1] (bar elevation curves; exact for e = 1, 2). */
+function curve(f, e) {
+  if (!(f > 0)) return 0;
+  if (f >= 1) return 1;
+  return e === 1 ? f : e === 2 ? f * f : e === 1.5 ? f * sqrt(f) : dpow(f, e);
+}
+
+/** Elevation (launch vz, m/s) of a SHOOT-bar kick: kicks.shotBar.vz_mps over f^vzExp (low at the start, very high at the end). */
+export function barVz(ctx, f) {
+  const B = ctx.T.gameplay.kicks.shotBar;
+  return lerp2(B.vz_mps, curve(f, B.vzExp ?? 1.5));
+}
+
+/** SHOOT bar shot (owner: "start = low ground shot, end = very high shot"): speed kicks.shotBar.vxy_mps and elevation by f. */
+export function barShot(ctx, state, i, ang, f) {
+  const B = ctx.T.gameplay.kicks.shotBar;
+  shoot(ctx, state, i, ang, f, 'shot', 1, lerp2(B.vxy_mps, f), barVz(ctx, f));
+  state.aux.atG |= 8;   // control.AT_G_HOLD: the aim held at the release is not aftertouch
+}
+
+/** SHOOT bar away from goal: a driven ball along the stick (strong pass speeds), with the shot bar's elevation. */
+export function barDrive(ctx, state, i, ang, f) {
+  strongPass(ctx, state, i, ang, f, barVz(ctx, f));
+  state.aux.atG |= 8;   // control.AT_G_HOLD
+}
+
+const _lp = new Float64Array(2);
+/**
+ * B: lofted pass. The bar sets the landing distance d = kicks.loftPass.dist_m over f. The receiver is
+ * the team-mate within ±cone_deg of the stick whose distance is nearest d (within snap_m of it); the
+ * ball lands ahead of him (his run × flight time × lead, + ahead_m along the pass) and is solved on
+ * the live ball (kickplan.solveLoft: gravity, drag) with launch vz = vz_mps over f. Nobody → pure
+ * direction + distance (the mate nearest the landing point still becomes the receiver: lobReceiver).
+ */
+export function loftPass(ctx, state, i, ang, f) {
+  const L = ctx.T.gameplay.kicks.loftPass, p = state.players[i], b = state.ball, BP = ctx.BP;
+  const D = lerp2(L.dist_m, f), vz = lerp2(L.vz_mps, f), cone = (L.cone_deg ?? 30) * DEG, snap = L.snap_m ?? 12;
+  let best = -1, bs = 1e9;
+  for (let j = p.team * 11 + 1; j < p.team * 11 + 11; j++) {
+    const q = state.players[j];
+    if (j === i || q.sentOff || isScripted(q.act)) continue;
+    const dx = q.x - b.x, dy = q.y - b.y, d = sqrt(dx * dx + dy * dy);
+    if (d < 6) continue;
+    const da = abs(wrapAngle(atan2(dy, dx) - ang));
+    if (da > cone) continue;
+    const off = abs(d - D);
+    if (off > snap) continue;
+    const sc = off + (da / cone) * (L.angW_m ?? 6);
+    if (sc < bs) { bs = sc; best = j; }
+  }
+  let tx = b.x + cos(ang) * D, ty = b.y + sin(ang) * D;
+  if (best >= 0) {
+    const q = state.players[best];
+    let t = 1.2;
+    for (let it = 0; it < 2; it++) {
+      const lx = q.x + q.vx * t * (L.lead ?? 0.8), ly = q.y + q.vy * t * (L.lead ?? 0.8);
+      const ex = lx - b.x, ey = ly - b.y, el = sqrt(ex * ex + ey * ey) || 1;
+      tx = lx + (ex / el) * (L.ahead_m ?? 1.5); ty = ly + (ey / el) * (L.ahead_m ?? 1.5);
+      solveLoft(BP, vz, dist(b.x, b.y, tx, ty), _lp);
+      t = _lp[1];
+    }
+  }
+  tx = clamp(tx, 1, WIDTH - 1);
+  const d = dist(b.x, b.y, tx, ty);
+  solveLoft(BP, vz, d, _lp);
+  kickAlong(ctx, state, i, atan2(ty - b.y, tx - b.x), _lp[0], vz, 'lob', -1);   // power −1: the solved flight, no kick scaling
+  state.aux.atG |= 8;   // control.AT_G_HOLD: the aim held at the release does not dip / lift it
+  if (best >= 0) state.aux.passTo = best;
+  else if (p.ctrl >= 0) lobReceiver(ctx, state, i);
+}
+
+/**
+ * Y: through pass along the ground. The receiver is the team-mate within ±cone_deg of the stick
+ * (most advanced toward the attacked goal wins ties, score = angle/cone − fwdW·progress); the target
+ * is ahead = kicks.thruPass.ahead_m over f in front of him (his run blended with the attack direction),
+ * and the ball speed makes it get there when he does (kickplan.rollV0ForTime with his top speed),
+ * clamped to v_mps. Nobody → a ground ball along the stick at lerp(free_mps, f).
+ */
+export function thruPass(ctx, state, i, ang, f) {
+  const R = ctx.T.gameplay.kicks.thruPass, p = state.players[i], b = state.ball, BP = ctx.BP;
+  const ahead = lerp2(R.ahead_m, f), cone = (R.cone_deg ?? 35) * DEG;
+  const att = attackAngle(p.team, state.half), ax = cos(att), ay = sin(att);
+  let best = -1, bs = 1e9;
+  for (let j = p.team * 11 + 1; j < p.team * 11 + 11; j++) {
+    const q = state.players[j];
+    if (j === i || q.sentOff || isScripted(q.act)) continue;
+    const dx = q.x - b.x, dy = q.y - b.y, d = sqrt(dx * dx + dy * dy);
+    if (d < 4 || d > (R.maxDist_m ?? 45)) continue;
+    const da = abs(wrapAngle(atan2(dy, dx) - ang));
+    if (da > cone) continue;
+    const sc = da / cone - (R.fwdW ?? 0.5) * ((dx * ax + dy * ay) / 40) + (d / 40) * (R.distW ?? 0.3);
+    if (sc < bs) { bs = sc; best = j; }
+  }
+  if (best < 0) {
+    kickAlong(ctx, state, i, ang, lerp2(R.free_mps, f) / BP.speedMul, 0, 'pass', -1);
+    state.aux.atG |= 8;
+    if (p.ctrl >= 0) lobReceiver(ctx, state, i);
+    return;
+  }
+  const q = state.players[best], sp = sqrt(q.vx * q.vx + q.vy * q.vy);
+  let ux = ax, uy = ay;
+  if (sp > (R.runMin_mps ?? 2)) {
+    const w = R.runW ?? 0.5;
+    ux = (q.vx / sp) * w + ax * (1 - w); uy = (q.vy / sp) * w + ay * (1 - w);
+    const ul = sqrt(ux * ux + uy * uy) || 1; ux /= ul; uy /= ul;
+  }
+  const tx = clamp(q.x + ux * ahead, 1, WIDTH - 1), ty = clamp(q.y + uy * ahead, 1, LENGTH - 1);
+  const tr = (R.react_s ?? 0.2) + dist(q.x, q.y, tx, ty) / planSpeed(ctx.T, q);
+  const v0 = clamp(rollV0ForTime(BP, dist(b.x, b.y, tx, ty), tr), R.v_mps[0], R.v_mps[1]) / BP.speedMul;
+  kickAlong(ctx, state, i, atan2(ty - b.y, tx - b.x), v0, 0, 'pass', -1);
+  state.aux.passTo = best;
+  // the human receiver runs onto the planned spot (control.js receive assist), not to the first touch
+  if (p.ctrl >= 0) { const c = state.ctl[p.ctrl]; c.tx = tx; c.ty = ty; }
+}
+
+// ---------------------------------------------------------------------------
 // Requests (§4.8 step 4)
 // ---------------------------------------------------------------------------
 
@@ -405,7 +530,7 @@ export function executeRequests(ctx, state) {
       case REQ.PASS: {
         if (!owns) break;
         const human = p.ctrl >= 0 && ctx.reqTo[i] < 0;
-        if (human && pw >= 0) { strongPass(ctx, state, i, ang, pw); break; }      // U1: held fire, no auto-target
+        if (human && pw >= 0) { if (barOn(C)) barDrive(ctx, state, i, ang, pw); else strongPass(ctx, state, i, ang, pw); break; }      // U1: held fire, no auto-target (U9: SHOOT bar)
         if (p.ctrl < 0 && ctx.reqTo[i] >= 0 && pw > 0) { throughBall(ctx, state, i, ctx.reqTo[i], ang, pw); break; }   // U5-fix-game
         const j = ctx.reqTo[i] >= 0 ? ctx.reqTo[i]
           : human ? tapTarget(ctx, state, i, ang) : choosePass(ctx, state, i, ang, C.passCone_deg, C.passMax_m);
@@ -415,7 +540,7 @@ export function executeRequests(ctx, state) {
       }
       case REQ.SHOT:
         if (owns) {
-          shoot(ctx, state, i, ang, pw);
+          if (p.ctrl >= 0 && barOn(C)) barShot(ctx, state, i, ang, pw); else shoot(ctx, state, i, ang, pw);   // U9: SHOOT bar
           if (p.ctrl < 0 && ctx.reqErr[i] !== 0) { b.spin = ctx.reqErr[i]; curledShotStat(ctx, state, i); }   // CPU curl (ai/carrier.js; kickBall cleared the spin)
           lobOk(state);
         }
@@ -424,6 +549,8 @@ export function executeRequests(ctx, state) {
       case REQ.LOB: if (owns) { kickAlong(ctx, state, i, ang, lerp2(K.lob.vxy_mps, pw), lerp2(K.lob.vz_mps, pw), 'lob', pw); if (p.ctrl >= 0) lobReceiver(ctx, state, i); } break;
       case REQ.CROSS: if (owns) crossIntoBox(ctx, state, i, K.cross.vz_mps); break;
       case REQ.LONG: if (owns) longBall(ctx, state, i, ctx.reqTo[i]); break;
+      case REQ.LOFTPASS: if (owns) loftPass(ctx, state, i, ang, pw); break;     // U9 (D-U9-1)
+      case REQ.THRUPASS: if (owns) thruPass(ctx, state, i, ang, pw); break;
       case REQ.CLEAR: if (owns) kickAlong(ctx, state, i, ang, lerp2(K.hoof.vxy_mps, rand(state)), K.hoof.vz_mps[0], 'clear', -1); break;
       case REQ.GKTHROW: {
         if (!owns) break;
@@ -833,7 +960,7 @@ export function keeperSaves(ctx, state) {
     if (!objInPenaltyBox(p, end)) continue;
     const diving = p.act === 'dive';
     const R = (K.bodyReach_m + (diving ? K.diveBodyExtra_m ?? 0.2 : 0)) * (K.reachAttrBase + K.reachAttrPerPoint * p.attr.keeping);
-    const zMax = diving ? 1.9 : K.jumpCatchZ_m - 0.6;
+    const zMax = diving ? K.diveCatchZ_m ?? 1.9 : K.jumpCatchZ_m - 0.6;   // KEEPER-DIVE: diveCatchZ_m (was 1.9)
     if (b.z > zMax) continue;
     // = distToSeg(p, ball → ball + v·dt), inline (per-tick path: no boxed double arguments)
     const ex = (b.x + b.vx * dt) - b.x, ey = (b.y + b.vy * dt) - b.y, l2 = ex * ex + ey * ey;   // (not v·dt: same bits as before)

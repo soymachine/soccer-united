@@ -9,23 +9,26 @@
 //    narrowFrac of the way (capped at narrowMax_m), cutting the angle.
 //  - Rush: a loose or opposing ball inside rushDist with no team-mate closer
 //    → charge it (gathering is actions.possession inside the box).
-//  - Shots: once a ball heading for the mouth has been seen for the reaction
-//    time (team level.keeperReaction_s × (1.3 − 0.06·keeping), ± reactJitter
-//    drawn per shot), predict the closest approach of its path (not past the
-//    goal line); dive at that point (actions.startDive) if it is out of
-//    standing reach but within bodyReach + diveReach, else step across. The
-//    dive starts when the time to the line < reach time + diveSlack_s +
-//    (1 − level.keeperRead)·earlyDive_s: a reading (hard) keeper dives late
-//    and is not fooled by aftertouch bend, an easy one commits early.
+//  - Shots (KEEPER-DIVE, D-KD-1/2): the loose ball's path is predicted with the
+//    sim's own ball integrator (predictPath: gravity, drag, curl, bounces; every
+//    tick). A threat is a predicted crossing of the goal line inside the posts +
+//    wideMargin_m and under the bar + overMargin_m. Before the reaction time
+//    (team level.keeperReaction_s × (1.3 − 0.06·keeping), ± reactJitter drawn per
+//    shot) he only starts to shuffle; then he shuffles to where the path crosses
+//    his depth line (± his per-kick misread, readErr) and dives (tryDive) to the
+//    best point of the path for his dive: parallel to the goal line, as late as
+//    still reaches it (keeperRead), a step instead when he can stand / walk to it,
+//    a token full-stretch dive at an unreachable ball that is going in.
 //    Saves and catches themselves: actions.keeperSaves.
 //  - Distribution after keeper.hold_s: throw to the team-mate with the best
 //    lane-safe value within throwMax_m, else punt toward the forwards.
 //  - Penalty: the guess made at the kick (aux.penDive) is dived at once.
 
 import { FX, dutyRow } from '../tactics.js';
-import { rand } from '../../engine/math/prng.js';
+import { rand, outputOf } from '../../engine/math/prng.js';
 import { atan2To } from '../../engine/math/dmath.js';
-import { BALL_FLAGS } from '../state.js';
+import { BALL_FLAGS, makeBall } from '../state.js';
+import { stepBallP } from '../../engine/physics/ball.js';
 import { CX, GOAL, WIDTH, LENGTH, defendedEnd, goalLineY, intoPitch, objInPenaltyBox } from '../pitch.js';
 import { startDive } from '../actions.js';
 import { REQ, atan2, sqrt, abs, clamp, dist, attackAngle, DEG, isScripted } from '../common.js';
@@ -76,9 +79,14 @@ export function keeperThink(ctx, state, i) {
     // and under the bar + overMargin_m (was posts + 1.5 m at any height: he dived at balls going
     // 1–2 m wide). Back passes count too (a team-mate's ball can go in); the step rule below
     // makes him collect the slow ones instead of diving
+    // KEEPER-DIVE (D-KD-1): the crossing comes from the ball's predicted path (the real ball
+    // physics: drag, gravity, curl, bounces; predictPath), not a straight line: a curled shot
+    // bending in from wide is a threat, one bending out is not
     const tl = (gy - b.y) / b.vy;
-    const xAt = b.x + b.vx * tl, zAt = b.z + b.vz * tl - 0.5 * ctx.BP.g * tl * tl;
-    if (tl > 0 && tl < 2 && abs(xAt - CX) < GOAL.halfWidth + (KA.wideMargin_m ?? 1.5) && zAt < GOAL.crossbarZ + (KA.overMargin_m ?? 9)) threat = true;
+    if (tl > 0 && tl < 2.5) {
+      predictPath(ctx, state, i);
+      if (_pg[2] > 0 && _pg[2] < 2 && abs(_pg[0] - CX) < GOAL.halfWidth + (KA.wideMargin_m ?? 1.5) && _pg[1] < GOAL.crossbarZ + (KA.overMargin_m ?? 9)) threat = true;
+    }
   }
   if (threat) { if (keeperThreat(ctx, state, i)) return; }
   else keeperPosition(ctx, state, i);
@@ -96,9 +104,11 @@ function keeperThreat(ctx, state, i) {
   _s[0] = reaction; startReaction(ctx, state, team);
   let seen;
   if (team === 0) seen = aux.react0 += dt; else seen = aux.react1 += dt;
-  const tk = (p.y - b.y) / b.vy;
-  const px = b.x + b.vx * (tk > 0 ? tk : 0);
-  if (seen >= reaction && tk > 0 && tryDive(ctx, state, i)) return true;
+  // KEEPER-DIVE (D-KD-1): he shuffles toward where the predicted path crosses his own depth line
+  // (else the goal line), not the straight ground line from the ball
+  readErr(ctx, state, i);
+  const px = (_pg[5] > 0 ? _pg[3] : _pg[0]) + _s[7];
+  if (seen >= reaction && tryDive(ctx, state, i)) return true;
   // before the reaction time he only shuffles toward the ball's line
   _s[4] = seen >= reaction ? px : p.x + (px - p.x) * 0.3;
   _s[5] = gy + into * clamp(abs(p.y - gy), 0.5, K.posMax_m);
@@ -106,62 +116,145 @@ function keeperThreat(ctx, state, i) {
   return false;
 }
 
-/** After the reaction time: dive at the closest approach of the ball's path if it is due now (true = dived). */
+/**
+ * After the reaction time (KEEPER-DIVE, D-KD-1): decide on the ball's PREDICTED path (predictPath:
+ * _pp / _pg, his misread _s[7] applied) whether and when to dive, then where (bestDive) (true = dived).
+ *
+ *  - When: each sample k (every 1/60 s) of the path up to the goal line, within diveDepthMax_m of
+ *    his depth line, is scored t_k − tNeed_k − diveDepthPen_s·|y_k − keeper y|: the time the ball
+ *    takes to get there minus the time his dive needs to bring his reach to it ((distance − diving
+ *    reach) / dive speed). The old rule dived at the closest approach of the straight ground path
+ *    (no drag, curl or bounce) and aimed the dive there: forward / diagonal dives at a ball that
+ *    was long past that point when he arrived.
+ *  - No dive if a point is within his standing reach (≤ jump catch height) or close enough to
+ *    walk to before the ball gets there (moveSpeed × stepFrac): he steps / shuffles instead.
+ *  - Points above diveCatchZ_m or beyond his dive (diveReach_m) still count, at a 1 s score
+ *    penalty: an unstoppable corner shot gets a full-stretch dive toward it, not a statue.
+ *  - Timing: dives when the time to the best point ≤ tNeed + diveSlack_s + (1 − keeperRead)·
+ *    earlyDive_s; the extra lead (not tNeed itself, which made far corners unreachable) is capped
+ *    at diveLeadMax_s, and the whole lead at diveTime_s (else he is on the floor when it arrives).
+ *  - Where: bestDive (the dive that gets closest to the ball, parallel to the line preferred).
+ *  - Misjudged crossing: one draw shifts that point along the goal line by N(0, diveErr_m·diveErrMul·
+ *    (1 − ½·keeperRead)·(1 + predErrPerPoint·(5 − keeping))·(1 + diveErrStretch·metres to stretch)),
+ *    never to his other side.
+ */
 function tryDive(ctx, state, i) {
   const K = ctx.T.gameplay.keeper, KA = ctx.AIt[state.players[i].team].keeper, p = state.players[i], b = state.ball;
-  const team = p.team, gy = goalLineY(defendedEnd(team, state.half));
-  const lv = levelOf(ctx, state, team);
-  const vxy2 = b.vx * b.vx + b.vy * b.vy;
-  // closest approach of the ball's ground path to the keeper (not past the goal line):
-  // diving at that point cuts a shot across him instead of chasing it along his line
-  const sp = sqrt(vxy2), ux = b.vx / sp, uy = b.vy / sp;
-  let sAl = (p.x - b.x) * ux + (p.y - b.y) * uy;
-  const sLine = (gy - b.y) / uy;
-  if (sAl > sLine) sAl = sLine;
-  // time to the closest point: the ball slows on the way (air drag, or rolling friction on the
-  // ground), so use the mean speed over the path, not the current one. Assuming constant speed
-  // made long shots arrive later than predicted: the keeper dived early, was on the floor when
-  // the ball came, and 20 m+ shots out-scored close ones (B3-fix-game, fun-det critic)
-  const BP = ctx.BP, dec = b.z > 0.05 ? BP.drag * vxy2 : BP.rollLin * sp + BP.rollConst;
-  let vm = sp - 0.5 * dec * (sAl / sp);
-  if (vm < sp * 0.4) vm = sp * 0.4;
-  const tc = sAl / vm;
-  let cx = b.x + ux * sAl - p.x, cy = b.y + uy * sAl - p.y;
-  const off = sqrt(cx * cx + cy * cy);
-  const zAt = b.z + b.vz * tc - 0.5 * ctx.BP.g * tc * tc;
+  const team = p.team, lv = levelOf(ctx, state, team), kp = p.attr.keeping;
+  const attrR = K.reachAttrBase + K.reachAttrPerPoint * kp, attrD = K.diveAttrBase + K.diveAttrPerPoint * kp;
+  const Rs = K.bodyReach_m * attrR * (KA.standReachMul ?? 1);
+  const Rd = (K.bodyReach_m + (K.diveBodyExtra_m ?? 0.2)) * attrR;
+  const vD = K.diveSpeed_mps * attrD, dMax = (K.diveReach_m + 0.3) * attrD;
+  const zStand = K.jumpCatchZ_m - 0.6, zDive = K.diveCatchZ_m ?? 1.9, zToken = GOAL.crossbarZ + 0.3;
+  const walk = K.moveSpeed_mps * (KA.stepFrac ?? 0), pen = KA.diveDepthPen_s ?? 0, band = KA.diveDepthMax_m ?? 9;
+  const into = intoPitch(defendedEnd(team, state.half));
+  // the ball already level with / past him (a deflection, a rebound): no dive
+  if ((b.y - p.y) * into <= 0.3 || (p.x - b.x) * b.vx + (p.y - b.y) * b.vy <= 0) return false;
+  // passing his depth line within his standing reach (any height up to the bar): he stands / jumps
+  const eR = _s[7];   // his misread of the crossing (readErr, this kick)
+  if (_pg[5] > 0 && abs(_pg[3] - p.x) <= Rs) return false;
+  // a token (unreachable) dive only at a ball that is really going in, by the prediction
+  const token = _pg[2] > 0 && abs(_pg[0] - CX) < GOAL.halfWidth && _pg[1] < GOAL.crossbarZ;
+  const n = _pg[6];
+  let best = -1, bestScore = -1e9, bestNeed = 0, bestR = 0;
+  for (let k = 1; k < n; k += 2) {
+    const o = k * 4, y = _pp[o + 1], z = _pp[o + 2], t = _pp[o + 3];
+    // standing reach, or a walk across before it arrives (slow balls): no dive (the ball as he sees it)
+    const tx = _pp[o] - p.x, dy = y - p.y, dt2 = sqrt(tx * tx + dy * dy);
+    if (z <= zStand && (dt2 <= Rs || (walk > 0 && dt2 - Rs < walk * (t - 0.08)))) return false;
+    // where he thinks it goes (misread along the line)
+    const dx = tx + eR, d = sqrt(dx * dx + dy * dy);
+    if (z > zToken || (dy < 0 ? -dy : dy) > band) continue;
+    const r = d - Rd;
+    let need = r > 0 ? r / vD : 0, score = t - need - pen * (dy < 0 ? -dy : dy);
+    if (z > zDive || r > dMax) {
+      if (!token) continue;
+      score -= 1; if (need > K.diveTime_s) need = K.diveTime_s;
+    }
+    if (score > bestScore) { bestScore = score; best = k; bestNeed = need; bestR = r > 0 ? r : 0; }
+  }
+  if (best < 0) return false;
+  const o = best * 4, tB = _pp[o + 3];
   // dive as late as still reaches the ball (reads bent / aftertouched shots better than diving early)
   // level.keeperRead 0 → dives as soon as he has reacted (a bent shot fools him), 1 → at the last moment
-  let need = (off - K.bodyReach_m) / K.diveSpeed_mps + KA.diveSlack_s + (1 - lv.keeperRead) * KA.earlyDive_s;
-  // never so early that the dive (diveTime_s in the air) is over before the ball arrives
-  if (need > KA.diveLeadMax_s) need = KA.diveLeadMax_s;
-  if (!(tc > 0 && off > K.bodyReach_m * 0.8 && off < K.bodyReach_m + K.diveReach_m + 0.3 && tc < need && zAt < 2.2)) return false;
-  // U3 (D-U3-game-6): no dive at a ball he can take standing or with a step — within his
-  // standing reach, or close enough to walk across before it arrives (slow balls) — and
-  // only one dive per kick (aux.gkDive0/1 = the tick of the kick he dived at)
-  const Rs = K.bodyReach_m * (K.reachAttrBase + K.reachAttrPerPoint * p.attr.keeping) * (KA.standReachMul ?? 0);
-  if (off <= Rs) return false;
-  if (KA.stepFrac && off - Rs < K.moveSpeed_mps * KA.stepFrac * (tc - 0.08)) return false;
+  let lead = bestNeed + KA.diveSlack_s + (1 - lv.keeperRead) * KA.earlyDive_s;
+  const cap = bestNeed > KA.diveLeadMax_s ? bestNeed : KA.diveLeadMax_s;
+  if (lead > cap) lead = cap;
+  if (lead > K.diveTime_s) lead = K.diveTime_s;
+  if (tB > lead) return false;
+  // U3 (D-U3-game-6): only one dive per kick (aux.gkDive0/1 = the tick of the kick he dived at)
   const kickTick = state.tick - Math.round(state.aux.kickT / ctx.dt);
   if (KA.oneDivePerKick && (team === 0 ? state.aux.gkDive0 : state.aux.gkDive1) === kickTick) return false;
   // ...and none at his own parry (the rebound of the ball he just pushed away: he is getting up)
   if (KA.oneDivePerKick && b.lastTouch === i && state.aux.kickId === i) return false;
   if (team === 0) state.aux.gkDive0 = kickTick; else state.aux.gkDive1 = kickTick;
-  // misjudged line (B3-fix-game): one draw at the dive shifts the point he dives at across
-  // the ball's path by N(0, diveErr_m·(1 − ½·keeperRead)); diving to the exact point (below)
-  // alone saved ~75 % of shots
+  // the dive itself: the point to arrive at (with the ball) whose dive passes closest to the ball's
+  // path while it is catchable, parallel to the line preferred (bestDive → _s[8..10]); else the timing point
+  _s[8] = _pp[o] + eR; _s[9] = _pp[o + 1]; _s[10] = tB;
+  bestDive(ctx, state, i);
+  // misjudged crossing (B3-fix-game, along the goal line since KEEPER-DIVE): one draw at the dive
   gaussR(state, _s, 3);
-  const e = _s[3] * KA.diveErr_m * K.diveErrMul * (1 - 0.5 * lv.keeperRead);
-  cx -= uy * e; cy += ux * e;
-  const offE = sqrt(cx * cx + cy * cy);
+  // (a full-stretch dive is judged worse: × (1 + diveErrStretch·stretch m), and a better keeper reads it better)
+  const e = _s[3] * KA.diveErr_m * K.diveErrMul * (1 - 0.5 * lv.keeperRead) * (1 + (K.predErrPerPoint ?? 0) * (5 - kp)) *
+    (1 + (KA.diveErrStretch ?? 0) * bestR);
+  // the misjudgement moves the point along his line but never to his other side (a wrong-way dive at a
+  // ball he had read looked broken, U3 'wrongdir')
+  const lx = _s[8] - p.x;
+  let cx = lx + e;
+  if (cx * lx < 0 || (cx < 0 ? -cx : cx) < 0.3) cx = lx < 0 ? -0.3 : 0.3;
+  const cy = _s[9] - p.y, tD = _s[10];
+  const dist2 = sqrt(cx * cx + cy * cy);
+  // face the ball as he goes (the view picks the dive clip side from facing vs dive direction)
+  atan2To(b.y - p.y, b.x - p.x, _s, 1);
+  p.face = _s[1];
   atan2To(cy, cx, _s, 1);
   startDive(ctx, state, i, _s[1]);
-  // dive to the point, not through it (B3-fix-game): at full dive speed a keeper who
-  // committed early slid ~3.7 m and was past the ball, or already down, when it arrived
-  // (most 16 m+ goals). Arrive with the ball: speed = (off − ½·bodyReach) / time to it.
-  const reachT = tc < K.diveTime_s ? (tc > 0.05 ? tc : 0.05) : K.diveTime_s;
-  const want = (offE - 0.5 * K.bodyReach_m) / reachT, vv = sqrt(p.vx * p.vx + p.vy * p.vy);
+  // dive to the point, not through it (B3-fix-game): arrive with the ball,
+  // speed = (distance − ½·bodyReach) / time to it
+  const reachT = tD < K.diveTime_s ? (tD > 0.05 ? tD : 0.05) : K.diveTime_s;
+  let want = (dist2 - 0.5 * K.bodyReach_m) / reachT;
+  if (want < 1) want = 1;
+  const vv = sqrt(p.vx * p.vx + p.vy * p.vy);
   if (want < vv) { const k = want / vv; p.vx *= k; p.vy *= k; }
   return true;
+}
+
+/**
+ * KEEPER-DIVE (D-KD-1): the dive to make now. Candidates: every predicted point (every 1/60 s,
+ * misread _s[7] applied) he can dive to by the end of the dive, each reached "with the ball" (speed
+ * (distance − ½·bodyReach) / its time, at most his dive speed vD). Each candidate dive is checked
+ * against the whole path while the ball is catchable (z ≤ zDive) and he is still in the air: cost =
+ * the closest it gets to the ball (m) + diveParallelPen_m × |sin(angle to the goal line)|. The best
+ * one → _s[8..10] (point x, y, time); _s[8..10] are left as they are if no candidate meets the ball.
+ * Once per dive (allocation-free; ≤ 30 × 60 distance checks).
+ */
+function bestDive(ctx, state, i) {
+  const K = ctx.T.gameplay.keeper, KA = ctx.AIt[state.players[i].team].keeper, p = state.players[i];
+  const vD = K.diveSpeed_mps * (K.diveAttrBase + K.diveAttrPerPoint * p.attr.keeping), zDive = K.diveCatchZ_m ?? 1.9, band = KA.diveDepthMax_m ?? 9;
+  const n = _pg[6], eR = _s[7], tMax = K.diveTime_s, half = 0.5 * K.bodyReach_m, par = KA.diveParallelPen_m ?? 0;
+  let best = 1e9;
+  for (let k = 1; k < n; k += 2) {
+    const o = k * 4, tk = _pp[o + 3];
+    if (tk > tMax) break;
+    const dx = _pp[o] + eR - p.x, dy = _pp[o + 1] - p.y;
+    if (_pp[o + 2] > zDive || (dy < 0 ? -dy : dy) > band) continue;
+    const d = sqrt(dx * dx + dy * dy);
+    if (d < 0.05) continue;
+    let sp = (d - half) / (tk > 0.05 ? tk : 0.05);
+    if (sp > vD) sp = vD; else if (sp < 1) sp = 1;
+    const ux = (dx / d) * sp, uy = (dy / d) * sp;
+    let m = 1e18;
+    for (let j = 0; j < n; j++) {
+      const q = j * 4, tj = _pp[q + 3];
+      if (tj > tMax) break;
+      if (_pp[q + 2] > zDive) continue;
+      const ex = _pp[q] + eR - p.x - ux * tj, ey = _pp[q + 1] - p.y - uy * tj, e2 = ex * ex + ey * ey;
+      if (e2 < m) m = e2;
+    }
+    if (m > 1e17) continue;
+    const c = sqrt(m) + par * ((dy < 0 ? -dy : dy) / d);
+    if (c < best) { best = c; _s[8] = _pp[o] + eR; _s[9] = _pp[o + 1]; _s[10] = tk; }
+  }
 }
 
 /** No shot coming: read a wind-up, rush, narrow or hold the arc (target → _s[4..6]). */
@@ -249,8 +342,70 @@ function moveTo(ctx, state, i) {
 }
 
 // scratch: [0] reaction time for startReaction, [1] dive / face angle, [2] bisectX result, [3] gaussR draw,
-// [4..6] move target x, y, speed
-const _s = new Float64Array(7);
+// [4..6] move target x, y, speed, [7] readErr result, [8..10] bestDive point x, y, time
+const _s = new Float64Array(11);
+
+/**
+ * KEEPER-DIVE (D-KD-2): keeper i's misread of where this kick crosses (m along the goal line) →
+ * _s[7]. One fixed value per kick and keeper, triangular in ±readErr_m × (1 − ½·keeperRead) ×
+ * (1 + predErrPerPoint·(5 − keeping)), from a hash of the kick tick (deterministic, no PRNG
+ * step: it is re-read every tick of the shot and must not change the match's random stream).
+ */
+function readErr(ctx, state, i) {
+  const KA = ctx.AIt[state.players[i].team].keeper, K = ctx.T.gameplay.keeper;
+  const amp = KA.readErr_m ?? 0;
+  if (!(amp > 0)) { _s[7] = 0; return; }
+  const kickTick = state.tick - Math.round(state.aux.kickT / ctx.dt);
+  const a = (Math.imul(kickTick, 0x9E3779B1) + Math.imul(i + 1, 0x85EBCA77)) >>> 0;
+  const u = (outputOf(a) + outputOf((a ^ 0x5BD1E995) >>> 0)) * (1 / 4294967296) - 1;   // triangular in (−1, 1)
+  // a prediction error: it shrinks with the time left to his line (none at point-blank range)
+  const tc = _pg[5] > 0 ? _pg[5] : _pg[2], h = tc > 0 ? tc / (KA.readErrT_s ?? 0.6) : 0;
+  const kp = state.players[i].attr.keeping;
+  _s[7] = (h < 1 ? h : 1) * u * amp * (1 - 0.5 * levelOf(ctx, state, state.players[i].team).keeperRead) * (1 + (K.predErrPerPoint ?? 0) * (5 - kp));
+}
+
+// ---- ball path prediction (KEEPER-DIVE, D-KD-1) ----
+const PRED_MAX = 264;                          // substeps (2.2 s at the 120 Hz ball substep)
+const _pb = makeBall();                        // scratch ball: same hidden class as state.ball
+const _pp = new Float64Array(PRED_MAX * 4);    // per substep: x, y, z, t (time from now, s)
+// [0..2] goal-line crossing x, z, t (t −1: does not reach it), [3..5] keeper depth-line crossing x, z, t
+// (t −1: none), [6] samples in _pp
+const _pg = new Float64Array(7);
+
+/**
+ * Predict the loose ball's path with the sim's own ball integrator (ball.js stepBallP: gravity,
+ * drag, curl/spin with its decay, bounces, rolling) on a scratch copy, until it crosses keeper
+ * i's goal line (or 2.2 s, or it stops). Posts, net and players are not modelled. Aftertouch
+ * still to come cannot be known: the path is re-predicted every tick. Allocation-free.
+ */
+function predictPath(ctx, state, i) {
+  const b = state.ball, P = ctx.BP, p = state.players[i], end = defendedEnd(p.team, state.half);
+  const gy = goalLineY(end), into = intoPitch(end), ky = p.y, dt = P.dt;
+  _pb.x = b.x; _pb.y = b.y; _pb.z = b.z; _pb.vx = b.vx; _pb.vy = b.vy; _pb.vz = b.vz; _pb.spin = b.spin;
+  _pg[2] = -1; _pg[5] = -1;
+  let px = b.x, py = b.y, pz = b.z, t = 0, n = 0;
+  while (n < PRED_MAX) {
+    stepBallP(_pb, P, null);
+    t += dt;
+    const o = n * 4;
+    _pp[o] = _pb.x; _pp[o + 1] = _pb.y; _pp[o + 2] = _pb.z; _pp[o + 3] = t;
+    n++;
+    const k0 = (py - ky) * into, k1 = (_pb.y - ky) * into;
+    if (_pg[5] < 0 && k0 > 0 && k1 <= 0) {
+      const f = k0 / (k0 - k1);
+      _pg[3] = px + (_pb.x - px) * f; _pg[4] = pz + (_pb.z - pz) * f; _pg[5] = t - dt * (1 - f);
+    }
+    const g0 = (py - gy) * into, g1 = (_pb.y - gy) * into;
+    if (g0 > 0 && g1 <= 0) {
+      const f = g0 / (g0 - g1);
+      _pg[0] = px + (_pb.x - px) * f; _pg[1] = pz + (_pb.z - pz) * f; _pg[2] = t - dt * (1 - f);
+      break;
+    }
+    if (_pb.vx * _pb.vx + _pb.vy * _pb.vy < 0.25 && _pb.z <= 0) break;
+    px = _pb.x; py = _pb.y; pz = _pb.z;
+  }
+  _pg[6] = n;
+}
 
 /** Start the per-shot reaction clock (aux.react0/1 == 0 → ± reactJitter·reaction, one PRNG draw). */
 function startReaction(ctx, state, team) {
@@ -322,4 +477,13 @@ function distribute(ctx, state, i) {
     ctx.reqDir[i] = atan2(clamp(landY, 5, LENGTH - 5) - b.y, aimX - b.x) + (rand(state) - 0.5) * KA.puntSpread_deg * DEG;
   }
   ctx.reqPow[i] = 1;
+}
+
+/**
+ * Test / tool helper (not used by the sim): the predicted crossings of the loose ball for keeper
+ * i (predictPath) → { goalX, goalZ, goalT, lineX, lineZ, lineT } (t −1 = no crossing).
+ */
+export function keeperPrediction(ctx, state, i) {
+  predictPath(ctx, state, i);
+  return { goalX: _pg[0], goalZ: _pg[1], goalT: _pg[2], lineX: _pg[3], lineZ: _pg[4], lineT: _pg[5] };
 }

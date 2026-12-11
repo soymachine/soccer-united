@@ -39,7 +39,7 @@ export const RESTART_KINDS = Object.freeze(['kickoff', 'throw', 'corner', 'goalk
 /** ball.flags bits. */
 export const BALL_FLAGS = Object.freeze({ IN_NET: 1, HELD: 2, OUT: 4 });
 /** InputFrame button bits in the codec's low nibble. */
-export const BUTTONS = Object.freeze({ FIRE: 1, FIRE2: 2, SHOOT: 4 });   // U7: SHOOT = the dedicated shot key (bit 2; bits 4–7 = stick magnitude)
+export const BUTTONS = Object.freeze({ FIRE: 1, FIRE2: 2, SHOOT: 4, THRU: 8 });   // U7: SHOOT = the dedicated shot key (bit 2; bits 4–7 = stick magnitude); U9: THRU = through-pass button (bit 3; FIRE2 + THRU together = the pad's LB/RB switch-only button)
 /** Referee acts (U3, D-U3-game-0; state.referee.act). Append only (snapshot 3-bit field). */
 export const REF_ACTS = Object.freeze(['idle', 'run', 'whistle', 'point', 'yellow', 'red']);
 /** card event `why` values (U3). */
@@ -125,7 +125,11 @@ export const CTL_KEYS = Object.freeze(['fireT', 'prevFire', 'prevFire2', 'atKick
 // U7: prevShoot = SHOOT key held last tick; shootT = SHOOT hold time (−1 idle; the ball carrier's driven kick);
 // lockK = the 16-way stick direction held when a pass handed control to its receiver (−1 neutral, −2 none):
 // while it is unchanged the receiver runs to the ball instead of following the old stick
-export function makeCtl() { return stabilizeShape({ fireT: -1, prevFire: false, prevFire2: false, atKicker: -1, switchT: 0, aim: 0, nbT: -1, prevShoot: false, shootT: -1, lockK: -2 }); }
+// U9 (D-U9-1..3): loftT / thruT charge timers of the lofted (B) and through (Y) pass buttons (−1 idle),
+// prevThru, assist = assisted auto-switch for this slot (setup.switchAssist), asOwn = ball owner seen by
+// the assist last tick (−2 = never), tx/ty = the spot a through pass was played to for this slot's receiver (−1 none)
+export function makeCtl() { return stabilizeShape({ fireT: -1, prevFire: false, prevFire2: false, atKicker: -1, switchT: 0, aim: 0, nbT: -1, prevShoot: false, shootT: -1, lockK: -2,
+  prevThru: false, loftT: -1, thruT: -1, assist: 0, asOwn: -2, tx: -1, ty: -1 }); }
 
 /**
  * Match bookkeeping (src/game/rules.js, actions.js, ai/*). All numbers.
@@ -354,6 +358,7 @@ function lineupOf(team, lineup) {
  * @param {number[][]} [setup.insts]        U6: [number[11]|null ×2] per-slot instruction bytes (tactics.encodeInst)
  * @param {object} [setup.ball]             U6: ball physics multipliers { speed, gravity, drag, friction, bounce, curl }
  * @param {boolean} [setup.knockout=false] knockout match: extra time + penalty shootout when level (aux.ko)
+ * @param {boolean} [setup.switchAssist=false] U9: assisted auto-switch for the human slots (ctl.assist)
  * @param {number} [setup.pitchScale]       U2: pitch size (pitch.PITCH_PRESETS; clamped). Applied
  *                                          with pitch.setPitchScale first; omitted → the active one.
  * @returns MatchState
@@ -405,6 +410,9 @@ export function createMatch(setup = {}) {
     const idx = h.team * TEAM_SIZE + (s === 1 && humans[0] && humans[0].team === h.team ? 10 : 9);
     state.ctrlOf[s] = idx;
     state.players[idx].ctrl = s;
+    // U9 (D-U9-3): assisted auto-switch per slot (humans[s].switchAssist, else setup.switchAssist; OPTIONS)
+    const as = h.switchAssist ?? setup.switchAssist;
+    state.ctl[s].assist = as === true || as === 1 || as === 'assisted' ? 1 : 0;
   }
   return state;
 }
@@ -531,6 +539,7 @@ function copyMatch(d, s) {
     const c = s.ctl[k], e = d.ctl[k];
     e.fireT = c.fireT; e.prevFire = c.prevFire; e.prevFire2 = c.prevFire2; e.atKicker = c.atKicker; e.switchT = c.switchT; e.aim = c.aim; e.nbT = c.nbT;
     e.prevShoot = c.prevShoot ?? false; e.shootT = c.shootT ?? -1; e.lockK = c.lockK ?? -2;
+    e.prevThru = c.prevThru ?? false; e.loftT = c.loftT ?? -1; e.thruT = c.thruT ?? -1; e.assist = c.assist ?? 0; e.asOwn = c.asOwn ?? -2; e.tx = c.tx ?? -1; e.ty = c.ty ?? -1;
   }
   const x = s.aux, y = d.aux;
   y.started = x.started; y.ref = x.ref; y.halfLen = x.halfLen; y.firstKick = x.firstKick; y.kickId = x.kickId; y.kickT = x.kickT;
@@ -661,6 +670,9 @@ export function hashState(state) {
       const c = state.ctl[s];
       h.q(c.fireT, Q.TIME).bool(c.prevFire).bool(c.prevFire2).i32(c.atKicker).q(c.switchT, Q.TIME).q(c.aim, Q.TIME).q(c.nbT ?? -1, Q.TIME);
       if (c.prevShoot || (c.shootT ?? -1) >= 0 || (c.lockK ?? -2) !== -2) h.u32(3).q(c.shootT ?? -1, Q.TIME).bool(c.prevShoot).i32(c.lockK ?? -2);   // U7: only when used (older goldens unchanged)
+      if (c.prevThru || (c.loftT ?? -1) >= 0 || (c.thruT ?? -1) >= 0 || c.assist || (c.asOwn ?? -2) !== -2 || (c.tx ?? -1) >= 0) {   // U9: only when used
+        h.u32(4).q(c.loftT ?? -1, Q.TIME).q(c.thruT ?? -1, Q.TIME).bool(!!c.prevThru).i32(c.assist | 0).i32(c.asOwn ?? -2).q(c.tx ?? -1, Q.POS).q(c.ty ?? -1, Q.POS);
+      }
     }
   } else h.u32(0);
   if (state.aux) { const a = state.aux; for (let i = 0; i < AUX_KEYS.length; i++) h.q(a[AUX_KEYS[i]], Q.TIME); } else h.u32(0);
@@ -677,12 +689,12 @@ export function hashState(state) {
 // [u8 ang, u8 (mag << 4) | buttons] (SYNTHESIS §4.3/§5).
 // ang 0 = +x (right), 64 = +y (down-screen), 128 = left, 192 = up.
 // ---------------------------------------------------------------------------
-export function createInput() { return { ang: 0, mag: 0, fire: false, fire2: false, shoot: false }; }
+export function createInput() { return { ang: 0, mag: 0, fire: false, fire2: false, shoot: false, thru: false }; }
 
 /** Build an InputFrame from a stick vector (any length; clamped to 1). */
-export function inputFromVector(dx, dy, fire = false, fire2 = false, out = createInput(), shoot = false) {
+export function inputFromVector(dx, dy, fire = false, fire2 = false, out = createInput(), shoot = false, thru = false) {
   const l = Math.sqrt(dx * dx + dy * dy);
-  out.fire = !!fire; out.fire2 = !!fire2; out.shoot = !!shoot;
+  out.fire = !!fire; out.fire2 = !!fire2; out.shoot = !!shoot; out.thru = !!thru;
   if (l < 1e-6) { out.ang = 0; out.mag = 0; return out; }
   out.ang = Math.round((atan2(dy, dx) / TAU) * 256) & 255;
   const m = Math.round((l > 1 ? 1 : l) * 15);
@@ -698,13 +710,13 @@ export function inputVector(inp, out = [0, 0]) {
 /** InputFrame → [b0, b1] bytes (written into out at offset). */
 export function encodeInput(inp, out = new Uint8Array(2), offset = 0) {
   out[offset] = inp.ang & 255;
-  out[offset + 1] = ((inp.mag & 15) << 4) | (inp.fire ? BUTTONS.FIRE : 0) | (inp.fire2 ? BUTTONS.FIRE2 : 0) | (inp.shoot ? BUTTONS.SHOOT : 0);
+  out[offset + 1] = ((inp.mag & 15) << 4) | (inp.fire ? BUTTONS.FIRE : 0) | (inp.fire2 ? BUTTONS.FIRE2 : 0) | (inp.shoot ? BUTTONS.SHOOT : 0) | (inp.thru ? BUTTONS.THRU : 0);
   return out;
 }
 /** Bytes → InputFrame. */
 export function decodeInput(bytes, offset = 0, out = createInput()) {
   out.ang = bytes[offset]; const b = bytes[offset + 1];
-  out.mag = b >> 4; out.fire = (b & BUTTONS.FIRE) !== 0; out.fire2 = (b & BUTTONS.FIRE2) !== 0; out.shoot = (b & BUTTONS.SHOOT) !== 0;
+  out.mag = b >> 4; out.fire = (b & BUTTONS.FIRE) !== 0; out.fire2 = (b & BUTTONS.FIRE2) !== 0; out.shoot = (b & BUTTONS.SHOOT) !== 0; out.thru = (b & BUTTONS.THRU) !== 0;
   return out;
 }
 

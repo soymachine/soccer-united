@@ -90,8 +90,8 @@ test('hashState: pure, order-sensitive, detects small changes', () => {
 });
 
 test('InputFrame codec: 2 bytes, round-trip, vector helpers', () => {
-  for (let ang = 0; ang < 256; ang += 7) for (let mag = 0; mag < 16; mag++) for (const fire of [false, true]) for (const fire2 of [false, true]) for (const shoot of [false, true]) {
-    const inp = { ang, mag, fire, fire2, shoot };   // U7: + SHOOT (bit 2)
+  for (let ang = 0; ang < 256; ang += 7) for (let mag = 0; mag < 16; mag++) for (const fire of [false, true]) for (const fire2 of [false, true]) for (const shoot of [false, true]) for (const thru of [false, true]) {
+    const inp = { ang, mag, fire, fire2, shoot, thru };   // U7: + SHOOT (bit 2); U9: + THRU (bit 3)
     const b = S.encodeInput(inp);
     assert.equal(b.length, 2);
     assert.deepEqual(S.decodeInput(b), inp);

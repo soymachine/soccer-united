@@ -68,7 +68,7 @@ test('CONTROLS: FIRE on a cell waits for a key; the key is bound (swap), ESC can
   assert.deepEqual(keys()[1].shoot, ['Space']);
   m.handle({ type: 'fire' }); m.handle({ type: 'keycap', code: 'KeyP' });    // reserved: refused
   assert.deepEqual(keys()[1].shoot, ['Space']);
-  for (let k = 0; k < 2; k++) m.handle({ type: 'down' });      // RESET KEYS
+  for (let k = 0; k < 3; k++) m.handle({ type: 'down' });      // RESET KEYS (U9: past the FIRE2 and THROUGH rows)
   m.handle({ type: 'fire' });
   assert.deepEqual(keys(), DEFAULT_BINDINGS);
   m.handle({ type: 'down' }); m.handle({ type: 'fire' });

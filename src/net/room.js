@@ -50,7 +50,7 @@ import { normalizeBallOpts, isDefaultBall } from '../game/tuning.js';
 import { mergeTeams, packTeam, unpackTeam, makeCode } from '../game/teamimport/index.js';
 import { monoNow, epochNow, fillRandom } from './platform.js';
 
-export const PROTO = 2;   // 2 (U7): SHOOT input bit, FULL v7, pause menus ('menu', hold.menu), team select ('tsel')
+export const PROTO = 3;   // 3 (U9): THRU input bit (B = lofted pass, Y = through pass, LB/RB = FIRE2+THRU switch), FULL v8, switchAssist in the config; 2 (U7): SHOOT input bit, FULL v7, pause menus ('menu', hold.menu), team select ('tsel')
 const MENU_GRACE_S = 0.75; // U7: a pause request this soon after a restart still holds the match
 export const BUILD = 'b3';
 export const ROOM_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -244,6 +244,7 @@ export function buildMatch(opts, config) {   // exported for tests (U6)
     T, tactics: config.tactics ? config.tactics.map((a) => (a ? decodeTac(a) : null)) : null,
     duties: config.duties ?? null, lineups: config.lineups ?? null, offside: config.offside ?? true,
     insts: config.insts ?? null, ball: config.ball ?? null,     // U6: per-player instructions, the host's ball physics
+    switchAssist: !!config.switchAssist,                          // U9: the host's SWITCH option applies to both slots
   });
   return { setup, state: createMatch(setup) };
 }
@@ -689,6 +690,7 @@ export async function createRoom(opts = {}) {
       if (lineups[0] || lineups[1]) config.lineups = lineups;
       if (gp?.form && !cfg.formations?.[1]) config.formations = [cfg.formations?.[0] ?? undefined, gp.form];
       config.offside = cfg.offside ?? true;
+      if (cfg.switchAssist) config.switchAssist = true;   // U9 (D-U9-3): host's SWITCH ASSIST option
       // U6: per-player instructions (host's + guest's pick), the host's ball physics, custom teams (packed)
       const insts = [cfg.insts?.[0] ?? null, cfg.insts?.[1] ?? gp?.inst ?? null];
       if (insts[0] || insts[1]) config.insts = insts;

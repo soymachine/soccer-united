@@ -120,7 +120,7 @@ test('match view: human windup holds the shot clip and releases it on the kick',
         if (hold === 0) { hold = 19; cool = 90; }
         hold--;
         const p = state.players[i];
-        inputFromVector(Math.cos(p.face), Math.sin(p.face), hold > 0, false, inp); // lint-allow: test bot
+        inputFromVector(Math.cos(p.face), Math.sin(p.face), false, false, inp, hold > 0); // lint-allow: test bot (U9: the held drive is the SHOOT bar)
         return inp;
       }
       hold = 0;
