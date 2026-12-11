@@ -81,6 +81,9 @@ online multiplayer by room code on a free backend.
 - All presets 30–70 % pts vs BALANCED on seeds 1–80 (LOW BLOCK 26 % on seeds 1001+). 7/9 presets still fail ≥1 fine identity check (MID BLOCK compactness, POSSESSION share, DIRECT pass length, PA/ASF PPDA).
 - node --test 430: 427 pass / 0 fail / 3 todo. Ref scene byte-identical. Report docs/tracking/rounds/U5/U5.md.
 
+## MODEL-V2 default — 2026-12-11
+- Owner approved: character model v2 is the default (pixel game, ?view=3d, pose inspector); `?model=v1` keeps the original figures. Locked v1 style tests (ref scene, chars row budget, anim viewer) pin ?model=v1.
+
 ## MODEL-V2 result (opt-in character model) — 2026-12-11
 - `?model=v2`: derived skeleton (src/engine/anim/skeleton-v2.js), shared body definition (data/model/body-v2.json, src/engine/model/body-v2.js), pixel pass characters-v2.js + v2 shadow caster, v2 in ?view=3d and the pose inspector (compare mode). Default look byte-identical.
 - Fixes the fall-facing-S hidden legs; slide facing N improved but boots can merge with black hair. Characters pass ~3× GPU / ~7× CPU in SwiftShader (1 draw call). Owner decides whether v2 becomes default.

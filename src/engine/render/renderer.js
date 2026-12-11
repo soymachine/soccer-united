@@ -35,7 +35,7 @@
 // boxed double) only runs when enabled.
 //   r.palette                     // PaletteBuilder (add kit colours / ramps; re-uploaded automatically)
 //   r.projection(out)             // world m → clip matrix for the current camPx (3D passes)
-//   r.charModel / r.setCharModel('v1'|'v2')   // character model (default v1; `?model=v2` via render/char-model.js).
+//   r.charModel / r.setCharModel('v1'|'v2')   // character model (default v2; `?model=v1` via render/char-model.js).
 //                                 // v2 = passes/characters-v2.js + its shadow caster; needs the body
 //                                 // definition loaded first (engine/model/body-v2.js loadBodyDef)
 
@@ -255,7 +255,7 @@ export function createRenderer({ glc, T, layout, timing = false, props = true, c
       if (i >= 0) passes.splice(i, 1)[0].dispose?.();
     },
     getPass(name) { return passes.find((p) => p.name === name) || null; },
-    /** Character model in use ('v1' default | 'v2'). */
+    /** Character model in use ('v2' default | 'v1'). */
     get charModel() { return charV.model; },
     /** Switch the character model (returns the model in use; v2 needs the body definition loaded). */
     setCharModel,

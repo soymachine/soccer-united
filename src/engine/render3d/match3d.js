@@ -319,7 +319,7 @@ export function createMatch3D(glc, T, opts = {}) {
   const samples = q.has('r3msaa') ? Number(q.get('r3msaa')) | 0 : 4;
   const shadowSize = Number(q.get('r3shadow')) || 2048;
   // character model: v1 (default capsules) or v2 (the shared body definition, needs bodyDef() loaded)
-  let model = (opts.model || q.get('model')) === 'v2' && bodyDef() ? 'v2' : 'v1';
+  let model = (opts.model || q.get('model')) !== 'v1' && bodyDef() ? 'v2' : 'v1';
   let bodyB = null;
   const bPrims = new Float32Array(BMAXP * BPF);
   const bLook = { keeper: false, sleeves: false, hair: 0 };

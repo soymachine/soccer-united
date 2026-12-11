@@ -1183,3 +1183,6 @@ FRONT codes against this; GAME owns every file named here. Everything is pure an
 ### D-MV2-3: lying-pose pixel rule, no contour
 - The lower of head/pelvis uprightness blends the depth scale 0.95→1.25 and raises leg priority (up to 16); a boot/toe pixel is always kept so legs are never swallowed. The pixel contour exists but is off: it reads as dirt at 320×256.
 ### D-MV2-4: v2 is opt-in (`?model=v2`) until the owner approves it
+
+### D-MV2-5: model v2 becomes the default (owner, 2026-12-11)
+- The owner tried `?model=v2` online and asked to make it the default. `?model=v1` keeps the original SDF figures; the ref-locked v1 regression tests (browser-characters ref scene, sprite-refit-b3 row budget, browser-anim) now load `?model=v1` because they guard that locked look.

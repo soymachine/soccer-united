@@ -26,7 +26,7 @@ test('anim scene (clip viewer)', async (t) => {
   const srv = await serve();
   try {
     await t.test('every clip renders; one instanced draw; pause/step', async () => {
-      const { page, errors } = await open(browser, `${srv.url}/index.html?profile=legacy&scene=anim&pause=1&zoom=0`);
+      const { page, errors } = await open(browser, `${srv.url}/index.html?model=v1&profile=legacy&scene=anim&pause=1&zoom=0`);
       const r = await page.evaluate(() => {
         const S = __SU, s = S.scene, out = { clips: {} };
         const names = ['loco', ...s.lib.names()];
@@ -62,7 +62,7 @@ test('anim scene (clip viewer)', async (t) => {
     });
 
     await t.test('run cycle heights per facing; shot contact key with IK on', async () => {
-      const { page, errors } = await open(browser, `${srv.url}/index.html?profile=legacy&scene=anim&clip=loco&speed=6&pause=1&zoom=0`);
+      const { page, errors } = await open(browser, `${srv.url}/index.html?model=v1&profile=legacy&scene=anim&clip=loco&speed=6&pause=1&zoom=0`);
       const r = await page.evaluate(() => {
         const s = __SU.scene, res = {};
         for (const face of [0, 2, 4, 6]) {

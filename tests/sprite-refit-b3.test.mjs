@@ -43,7 +43,7 @@ test('row budget in the browser (chars scene facings, head shape, boots)', async
   if (!browser) { t.skip('Playwright/Chromium unavailable'); return; }
   const srv = await serve();
   try {
-    const { page, errors } = await open(browser, `${srv.url}/index.html?profile=legacy&scene=chars&spin=0`);
+    const { page, errors } = await open(browser, `${srv.url}/index.html?model=v1&profile=legacy&scene=chars&spin=0`);
     const r = await page.evaluate(() => {
       const S = window.__SU, sc = S.scene, pass = S.renderer.getPass('characters'), D = Math.PI / 180;
       const hs = [], heads = [];

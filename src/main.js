@@ -117,9 +117,9 @@ async function boot() {
     }),
   ]);
   SU.T = T; SU.teams = teams;
-  // Character model v2 (opt-in ?model=v2): the shared body definition must be loaded before a
-  // renderer switches to it (engine/model/body-v2.js; the default v1 look never loads it).
-  if (params.raw.model === 'v2') {
+  // Character model v2 (default; ?model=v1 = the original figures): the shared body definition
+  // must be loaded before a renderer switches to it (engine/model/body-v2.js).
+  if (params.raw.model !== 'v1') {
     try { await (await import('./engine/model/body-v2.js')).loadBodyDef(); } catch (e) { console.warn('model v2 unavailable, v1 figures:', e); }
   }
 

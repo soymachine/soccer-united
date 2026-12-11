@@ -3431,3 +3431,9 @@
 - **Why**: owner: the 3D model had too few joints and too simple shapes to translate well into pixel art.
 - **How verified**: new tests 4/4 + 5/5; default render byte-identical to HEAD (poses and chars scenes); full suite 547: 543 pass, 1 known net loopback fail, 3 todo. Perf (SwiftShader): characters pass ~3× GPU, ~7× CPU, 1 draw call, no new allocation.
 - **Open issues**: slide facing N boots merge with black hair; v2 shadow caster approximate; sash/halves patterns approximated; real-GPU perf unmeasured; default ?view=3d not pixel-diffed.
+
+## MODEL-V2/default — character model v2 is the default (2026-12-11)
+- **What changed**: `src/engine/render/char-model.js` (default v2, `?model=v1` opt-out), `src/main.js` (loads the body definition unless ?model=v1), `src/engine/render3d/match3d.js` (v2 unless ?model=v1), renderer comments; tests browser-anim, browser-characters, sprite-refit-b3 pin `?model=v1`; browser-model-v2 checks default v2 and ?model=v1. README, STATUS, DECISIONS D-MV2-5.
+- **Why**: owner approval after trying v2 online.
+- **How verified**: full suite before the test pins: 547, 533 pass, 11 fail = the 4 v1-locked browser tests + known net loopback; after pinning the affected browser suites 19/19 pass.
+- **Open issues**: same as MODEL-V2 (slide facing N boots vs black hair; real-GPU perf).

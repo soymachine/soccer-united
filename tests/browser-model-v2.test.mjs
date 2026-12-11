@@ -80,12 +80,14 @@ test('character model v2: poses inspector, match, 3D view', async (t) => {
       await page.close();
     });
 
-    await t.test('default match stays on v1', async () => {
-      const { page, errors } = await boot(ctx, `${srv.url}/index.html?scene=match&cpu=1&seed=3`);
-      await ticks(page, 5);
-      assert.equal(await page.evaluate(() => __SU.renderer.charModel), 'v1');
-      assert.deepEqual(errors, []);
-      await page.close();
+    await t.test('default match uses v2; ?model=v1 keeps the original figures', async () => {
+      for (const [q, want] of [['', 'v2'], ['&model=v1', 'v1']]) {
+        const { page, errors } = await boot(ctx, `${srv.url}/index.html?scene=match&cpu=1&seed=3${q}`);
+        await ticks(page, 5);
+        assert.equal(await page.evaluate(() => __SU.renderer.charModel), want);
+        assert.deepEqual(errors, []);
+        await page.close();
+      }
     });
 
     await t.test('?view=3d&model=v2 boots without errors', async () => {
