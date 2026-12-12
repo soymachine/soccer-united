@@ -26,7 +26,7 @@ const _o = new Float64Array(2);
 
 /** Charge fraction of a button held t seconds: 0 at the press → 1 at controls.barTime_s. */
 export function barFrac(C, t) {
-  const T = C.barTime_s ?? 0.9;
+  const T = C.barTime_s ?? 0.55;
   if (!(t > 0)) return 0;
   return t >= T ? 1 : t / T;
 }

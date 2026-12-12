@@ -404,7 +404,7 @@ test('separation: overlapping movers spread, never closer than one radius', () =
 // ---------------------------------------------------------------------------
 // Determinism and budget
 // ---------------------------------------------------------------------------
-const GOLDEN = { final: 1005478819 };   // U8 player speed ×1.3 (D-U8-2), was 3983770350; U1-controls (D-U1-7): ball rolling friction −10 % (was 370267439); U1-scale (D-U1-1): pitch ×4/3 (was 2398105908);   // re-recorded B2/S6a-sim (D-ORC-4 110 m pitch + kick-off layout from the [x, d] slot frame, D-S6-2); before: 4179011015 (B1-fix-phys)
+const GOLDEN = { final: 28819868 };   // U10 sprint energy p.spr hashed, default pitch HUGE 3/2, set-piece approach aux.spWait, faster referee (D-U10-*), was 1005478819; U8 player speed ×1.3 (D-U8-2), was 3983770350; U1-controls (D-U1-7): ball rolling friction −10 % (was 370267439); U1-scale (D-U1-1): pitch ×4/3 (was 2398105908);   // re-recorded B2/S6a-sim (D-ORC-4 110 m pitch + kick-off layout from the [x, d] slot frame, D-S6-2); before: 4179011015 (B1-fix-phys)
 test('determinism: scenario tape is repeatable and matches the golden hash', (t) => {
   const a = runPhysicsScenario(RAW), b = runPhysicsScenario(RAW);
   assert.deepEqual(a.tape, b.tape);

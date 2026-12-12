@@ -32,7 +32,7 @@
 // MatchStates, poses 630·22·81 f32 (4.5 MB) + 630·22·6 f64. No allocation per
 // tick after creation.
 
-import { createMatch, copyInto, encodeInput, decodeInput, EVENT_KINDS } from './state.js';
+import { createMatch, copyInto, encodeInput, decodeInput, EVENT_KINDS, INPUT_FRAME } from './state.js';
 import { SY, SZ } from './pitch.js';
 
 const NP = 23;                 // figures: 22 players + the referee (U3, view/referee.js REF_ID 22)
@@ -55,7 +55,7 @@ export function createReplay({ T, setup, seconds = null }) {
   const states = new Array(CAP);
   for (let i = 0; i < CAP; i++) states[i] = createMatch(setup);
   const sTick = new Int32Array(CAP).fill(-1);
-  const inp = new Uint8Array(CAP * 4), inpOn = new Uint8Array(CAP * 2);
+  const inp = new Uint8Array(CAP * 2 * INPUT_FRAME), inpOn = new Uint8Array(CAP * 2);
   const ev = new Float32Array(CAP * EV_MAX * EV_F), evN = new Uint8Array(CAP);
   // view track
   const vTick = new Int32Array(CAP).fill(-1);
@@ -80,7 +80,7 @@ export function createReplay({ T, setup, seconds = null }) {
     for (let k = 0; k < 2; k++) {
       const f = inputs ? inputs[k] : null;
       inpOn[s * 2 + k] = f ? 1 : 0;
-      if (f) encodeInput(f, inp, s * 4 + k * 2);
+      if (f) encodeInput(f, inp, (s * 2 + k) * INPUT_FRAME);
     }
     let n = 0;
     if (events) for (let i = 0; i < events.length; i++) {
@@ -138,7 +138,7 @@ export function createReplay({ T, setup, seconds = null }) {
     if (!has(tick)) return null;
     const s = slotOf(tick);
     if (!inpOn[s * 2 + slot]) return null;
-    return decodeInput(inp, s * 4 + slot * 2, out);
+    return decodeInput(inp, (s * 2 + slot) * INPUT_FRAME, out);
   };
 
   // reused event records for eventsAt (audio re-trigger in the replay)

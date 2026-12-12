@@ -46,7 +46,7 @@
 //   full pixel inside (the float wiggles there when the target is beyond it).
 
 import { PX, SX, SY, SZ } from './pitch.js';
-import { attackSign } from './common.js';
+import { attackSign, isWindingUp } from './common.js';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 /** Ease-in-out (smoothstep) on t ∈ [0, 1]. */
@@ -120,7 +120,7 @@ export function createCamera(T, { w = 320, h = 256 } = {}) {
       // windupLead_px ahead along his facing, so the strong-pass lane shows
       if (windLead > 0 && b.owner >= 0) {
         const o = b.owner, p = state.players[o];
-        if (p.act === 'windup' && (state.ctrlOf[0] === o || state.ctrlOf[1] === o)) {
+        if ((state.ctrlOf[0] === o || state.ctrlOf[1] === o) && isWindingUp(state, o)) {   // U10: + the SHOOT charge
           lx += Math.cos(p.face) * windLead * windK;                    // lint-allow: presentation
           ly += Math.sin(p.face) * windLead * windK * (SY / SX);        // lint-allow: presentation
         }

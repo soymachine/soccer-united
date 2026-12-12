@@ -57,7 +57,7 @@
 // preallocated states (copyInto) and buffers; only events/keyframes allocate.
 
 import {
-  createInput, encodeInput, decodeInput, copyInto, clone, BALL_FLAGS,
+  createInput, encodeInput, decodeInput, copyInto, clone, BALL_FLAGS, INPUT_FRAME,
 } from '../game/state.js';
 import { createSim } from '../game/sim.js';
 import { setControl } from '../game/common.js';
@@ -69,6 +69,7 @@ import {
 
 const TICK_MS = 1000 / 60;
 const RING = 128, RMASK = RING - 1;         // input rings (ticks)
+const FB = INPUT_FRAME;                     // U10: bytes per ring frame (3: + the SPRINT byte)
 const SNAPS = 32, SMASK = SNAPS - 1;        // snapshot ring (guest)
 const HELD = BALL_FLAGS.HELD;
 const RTT_OUTLIER_RUN = 10;                  // consecutive outlier RTT samples before they count
@@ -114,7 +115,7 @@ export function createHost(o) {
 
   // guest input ring (by tick)
   const inTick = new Int32Array(RING).fill(-1);
-  const inBytes = new Uint8Array(RING * 2);
+  const inBytes = new Uint8Array(RING * FB);
   const realAt = new Uint8Array(RING);        // tick was simulated with a received input
   const simTick = new Int32Array(RING).fill(-1);
   const missRing = new Uint8Array(RING);
@@ -173,16 +174,16 @@ export function createHost(o) {
       const s = t & RMASK;
       if (inTick[s] === t) continue;               // already known
       if (t + RING / 2 < state.tick) continue;     // far too old
-      inTick[s] = t; inBytes[s * 2] = pkt.data[k * 2]; inBytes[s * 2 + 1] = pkt.data[k * 2 + 1];
+      inTick[s] = t; inBytes[s * FB] = pkt.data[k * FB]; inBytes[s * FB + 1] = pkt.data[k * FB + 1]; inBytes[s * FB + 2] = pkt.data[k * FB + 2];
       if (t >= state.tick) continue;               // in time
       // ---- late: tick t was simulated with a repeated input ----
       stats.lateInputs++;
-      decodeInput(pkt.data, k * 2, tmpInp);
+      decodeInput(pkt.data, k * FB, tmpInp);
       if (synthRelease && t >= synthAt && !tmpInp.fire) synthRelease = false;   // the old hold ended while we missed it
       const ps = (t - 1) & RMASK;
       let pf = false, pf2 = false;
-      if (k > 0) { decodeInput(pkt.data, (k - 1) * 2, prevInp); pf = prevInp.fire; pf2 = prevInp.fire2; }
-      else if (inTick[ps] === t - 1) { decodeInput(inBytes, ps * 2, prevInp); pf = prevInp.fire; pf2 = prevInp.fire2; }
+      if (k > 0) { decodeInput(pkt.data, (k - 1) * FB, prevInp); pf = prevInp.fire; pf2 = prevInp.fire2; }
+      else if (inTick[ps] === t - 1) { decodeInput(inBytes, ps * FB, prevInp); pf = prevInp.fire; pf2 = prevInp.fire2; }
       // after a synthetic release, fire held with no known frame before it is the old hold, not a press
       else if (synthRelease) pf = true;
       if (tmpInp.fire && !pf && !(countRing[s] & 1) && (lastRiseTick < t || !riseApplied(t, 1)) && pendFire < 4) { pendFire++; countRing[s] |= 1; }
@@ -191,7 +192,7 @@ export function createHost(o) {
       // already simulated without a rise) was merged into the old hold → pending
       const ns = (t + 1) & RMASK;
       if (t + 1 < state.tick && inTick[ns] === t + 1) {
-        decodeInput(inBytes, ns * 2, scanInp);
+        decodeInput(inBytes, ns * FB, scanInp);
         if (!tmpInp.fire && (fireRing[s] & 1) && scanInp.fire && !(countRing[ns] & 1) && !riseApplied(t + 1, 1) && pendFire < 4) { pendFire++; countRing[ns] |= 1; }
         if (!tmpInp.fire2 && (fireRing[s] & 2) && scanInp.fire2 && !(countRing[ns] & 2) && !riseApplied(t + 1, 2) && pendFire2 < 4) { pendFire2++; countRing[ns] |= 2; }
       }
@@ -209,7 +210,7 @@ export function createHost(o) {
       if (simTick[s] !== u) return true;                  // left the ring: assume applied (old)
       if (riseRing[s] & bit) return true;
       if (u > t && inTick[s] === u) {
-        decodeInput(inBytes, s * 2, scanInp);
+        decodeInput(inBytes, s * FB, scanInp);
         if (!(bit === 1 ? scanInp.fire : scanInp.fire2)) return false;
       }
     }
@@ -222,13 +223,13 @@ export function createHost(o) {
     let real = false;
     countRing[s] = 0;
     if (inTick[s] === t) {
-      decodeInput(inBytes, s * 2, guestInp); real = true; missRun = 0;
+      decodeInput(inBytes, s * FB, guestInp); real = true; missRun = 0;
       // the guest released at t−1 (known, arrived late) but the host repeated the hold there: this
       // in-time press would merge into the old hold → pending (one released tick, then pressed)
       const ps = (t - 1) & RMASK;
       if ((guestInp.fire && lastFire) || (guestInp.fire2 && lastFire2)) {
         if (inTick[ps] === t - 1 && simTick[ps] === t - 1 && !realAt[ps]) {
-          decodeInput(inBytes, ps * 2, scanInp);
+          decodeInput(inBytes, ps * FB, scanInp);
           if (guestInp.fire && lastFire && !scanInp.fire && !synthRelease && pendFire < 4) { pendFire++; countRing[s] |= 1; }
           if (guestInp.fire2 && lastFire2 && !scanInp.fire2 && pendFire2 < 4) { pendFire2++; countRing[s] |= 2; }
         }
@@ -241,7 +242,7 @@ export function createHost(o) {
       guestInp.fire = lastFire; guestInp.fire2 = lastFire2;           /* stick kept */
       if (lastFire && missRun >= cfg.missReleaseTicks) { guestInp.fire = false; synthRelease = true; synthAt = t; stats.synthReleases++; }
     }
-    else { guestInp.ang = 0; guestInp.mag = 0; guestInp.fire = false; guestInp.fire2 = false; guestInp.shoot = false; guestInp.thru = false; }
+    else { guestInp.ang = 0; guestInp.mag = 0; guestInp.fire = false; guestInp.fire2 = false; guestInp.shoot = false; guestInp.thru = false; guestInp.sprint = false; }
     // a press that arrived too late: one released tick if needed, then pressed
     if (pendFire > 0 && !guestInp.fire) { if (!lastFire) { guestInp.fire = true; stats.forcedPresses++; } }
     else if (pendFire > 0 && guestInp.fire && lastFire) guestInp.fire = false;
@@ -275,7 +276,7 @@ export function createHost(o) {
       const t = state.tick;
       inputs[hostSlot] = localInput;
       hostIn.ang = localInput?.ang ?? 0; hostIn.mag = localInput?.mag ?? 0;
-      hostIn.fire = !!localInput?.fire; hostIn.fire2 = !!localInput?.fire2; hostIn.shoot = !!localInput?.shoot; hostIn.thru = !!localInput?.thru;
+      hostIn.fire = !!localInput?.fire; hostIn.fire2 = !!localInput?.fire2; hostIn.shoot = !!localInput?.shoot; hostIn.thru = !!localInput?.thru; hostIn.sprint = !!localInput?.sprint;
       inputs[guestSlot] = guestInputFor(t);
       ev = sim.step(state, inputs);
       stats.ticks++;
@@ -392,7 +393,7 @@ export function createGuest(o) {
   let newest = -1, baseTick = -1, keyTick = -1, keyPending = false;
 
   // ---- input ring + packets ----
-  const inRing = new Uint8Array(RING * 2);
+  const inRing = new Uint8Array(RING * FB);
   const inTick = new Int32Array(RING).fill(-1);
   const pktBuf = new Uint8Array(INPUT_BYTES);
   const inp = createInput();
@@ -493,15 +494,15 @@ export function createGuest(o) {
   /** Input for a tick from the ring (neutral before the guest started). */
   function inputAt(t, out) {
     const s = t & RMASK;
-    if (inTick[s] === t) return decodeInput(inRing, s * 2, out);
-    out.ang = 0; out.mag = 0; out.fire = false; out.fire2 = false; out.shoot = false; out.thru = false; return out;
+    if (inTick[s] === t) return decodeInput(inRing, s * FB, out);
+    out.ang = 0; out.mag = 0; out.fire = false; out.fire2 = false; out.shoot = false; out.thru = false; out.sprint = false; return out;
   }
 
   // The host's input: the newest one the snapshots carried, held (stick kept,
   // buttons released so no host kick is predicted).
   const hostIn = createInput();
   function holdHostInput() {
-    const h = meta.hostInput; hostIn.ang = h.ang; hostIn.mag = h.mag; hostIn.fire = false; hostIn.fire2 = false; hostIn.shoot = false; hostIn.thru = false;
+    const h = meta.hostInput; hostIn.ang = h.ang; hostIn.mag = h.mag; hostIn.fire = false; hostIn.fire2 = false; hostIn.shoot = false; hostIn.thru = false; hostIn.sprint = false;
   }
   // Predicted set pieces: a re-sim step that takes the ball out of play (foul,
   // throw-in, corner…) teleports players and hands control to the taker —
@@ -591,7 +592,7 @@ export function createGuest(o) {
       for (let i = 0; i < H; i++) histTick[i] = -1;
       for (let t = G - INPUT_REDUNDANCY; t < G; t++) {          // no stale bytes in the redundancy window
         const s = t & RMASK;
-        if (t >= 0 && inTick[s] !== t) { inRing[s * 2] = 0; inRing[s * 2 + 1] = 0; inTick[s] = t; }
+        if (t >= 0 && inTick[s] !== t) { inRing[s * FB] = 0; inRing[s * FB + 1] = 0; inRing[s * FB + 2] = 0; inTick[s] = t; }
       }
       keyPending = keyPending || keyTick >= 0;
       err = 0;
@@ -613,11 +614,11 @@ export function createGuest(o) {
       } else {
         let rec = input;
         if ((deferFire && !lastFire && !input.fire) || (deferFire2 && !lastFire2 && !input.fire2)) {
-          rec = recInp; recInp.ang = input.ang; recInp.mag = input.mag; recInp.shoot = !!input.shoot; recInp.thru = !!input.thru;   // U9: keep SHOOT / THRU
+          rec = recInp; recInp.ang = input.ang; recInp.mag = input.mag; recInp.shoot = !!input.shoot; recInp.thru = !!input.thru; recInp.sprint = !!input.sprint;   // U9: keep SHOOT / THRU (U10: SPRINT)
           recInp.fire = input.fire || (deferFire && !lastFire); recInp.fire2 = input.fire2 || (deferFire2 && !lastFire2);
         }
         deferFire = false; deferFire2 = false;
-        encodeInput(rec, inRing, s * 2); inTick[s] = t;
+        encodeInput(rec, inRing, s * FB); inTick[s] = t;
         if (rec.fire && !lastFire) stats.presses++;
         if (rec.fire2 && !lastFire2) stats.presses2++;
         lastFire = rec.fire; lastFire2 = rec.fire2;

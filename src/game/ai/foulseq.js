@@ -20,7 +20,9 @@
 //                      is ignored for the whole sequence (control.js).
 //
 // resetTarget is shared with rules.stepReset (the "everybody has arrived" check),
-// so the walk and the check always agree. Deterministic: dmath via common.js, no
+// so the walk and the check always agree. U10: it also gives the targets of the
+// set-piece approach (ai/approach.js: throw-in / corner / goal kick / free kick
+// after the ball went out or an offside — the taker runs in, nobody is placed). Deterministic: dmath via common.js, no
 // PRNG, no allocation.
 
 import { CX, WIDTH, LENGTH, GOAL, GOAL_AREA, PENALTY_BOX, defendedEnd, goalLineY, intoPitch, penaltySpot } from '../pitch.js';
@@ -40,6 +42,9 @@ export function foulSpotOf(fx, fy, defEnd, out) {
   return out;
 }
 
+/** Corner box spots [dx from the centre line, depth from the goal line] (U10: shared with rules.js setupCorner). */
+export const CORNER_SPOTS = Object.freeze([Object.freeze([-3, 5]), Object.freeze([3, 7]), Object.freeze([-1, 11]), Object.freeze([5, 13])]);
+
 /** Number of set bits of a 22-bit mask below bit i, and in all. */
 function rankOf(mask, i) { let k = 0; for (let j = 0; j < i; j++) if ((mask >> j) & 1) k++; return k; }
 function countOf(mask) { let k = 0; for (let j = 0; j < 22; j++) if ((mask >> j) & 1) k++; return k; }
@@ -55,6 +60,7 @@ export function resetTarget(ctx, state, i, out) {
   const p = state.players[i], M = ctx.T.gameplay.match, aux = state.aux;
   if (i === r.takerId) {
     const aim = defaultAim(state, r.team);
+    if (r.kind === 'throw') { out[0] = r.x; out[1] = r.y; out[2] = aim; return 1; }   // U10: on the line, at the ball
     out[0] = r.x - cos(aim) * 0.6; out[1] = r.y - sin(aim) * 0.6; out[2] = aim;
     return 1;
   }
@@ -71,17 +77,26 @@ export function resetTarget(ctx, state, i, out) {
     out[0] = tx; out[1] = ey; out[2] = atan2(_s[1] - ey, _s[0] - tx);
     return 1;
   }
+  // U10 (ai/approach.js): corner — the box set-up players (aux.fsMask) run to their spots
+  if (r.kind === 'corner' && ((aux.fsMask >> i) & 1)) {
+    const att = p.team === r.team, lo = p.team * 11;
+    const k = rankOf(aux.fsMask, i) - rankOf(aux.fsMask, lo), sp = CORNER_SPOTS[k & 3];
+    out[0] = CX + sp[0]; out[1] = gy + into * sp[1];
+    if (!att) { out[0] += 0.8; out[1] -= into * 1.0; }          // the marker, goal-side
+    out[2] = atan2(r.y - out[1], r.x - out[0]);
+    return 1;
+  }
   // free kick: the wall
-  if ((aux.fsMask >> i) & 1) {
+  if (r.kind !== 'corner' && ((aux.fsMask >> i) & 1)) {
     const d = sqrt((CX - r.x) * (CX - r.x) + (gy - r.y) * (gy - r.y));
     const ux = d > 1e-6 ? (CX - r.x) / d : 0, uy = d > 1e-6 ? (gy - r.y) / d : into, R = M.wallDistance_m;
     const n = countOf(aux.fsMask), k = rankOf(aux.fsMask, i), off = (k - (n - 1) / 2) * 0.75;
     out[0] = r.x + ux * R - uy * off; out[1] = r.y + uy * R + ux * off; out[2] = atan2(-uy, -ux);
     return 1;
   }
-  // opponents inside wallDistance: straight out of it
+  // opponents inside wallDistance (U10: 2 m at a throw-in, Law 15): straight out of it
   if (p.team === defTeam) {
-    const dx = p.x - r.x, dy = p.y - r.y, d = sqrt(dx * dx + dy * dy), R = M.wallDistance_m;
+    const dx = p.x - r.x, dy = p.y - r.y, d = sqrt(dx * dx + dy * dy), R = r.kind === 'throw' ? M.throwDistance_m ?? 2 : M.wallDistance_m;
     if (d < R - 0.2) {
       const ux = d > 1e-6 ? dx / d : 0, uy = d > 1e-6 ? dy / d : -into;
       out[0] = clamp(r.x + ux * (R + 0.3), -1, WIDTH + 1); out[1] = clamp(r.y + uy * (R + 0.3), -1, LENGTH + 1); out[2] = atan2(-uy, -ux);

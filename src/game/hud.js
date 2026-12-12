@@ -41,6 +41,8 @@ export const NEXT_SOLID = shape(['#####', '.###.', '..#..']);
 export const NEXT_HOLLOW = shape(['#####', '.#.#.', '..#..']);
 /** U9 (D-U9-1): charge bar under the kicker's feet: 27×5 box (1-px black frame, 25×3 fill), zone ticks above / below. */
 export const BAR = Object.freeze({ w: 25, h: 3, dy: 3 });
+/** U10 (D-U10-2): sprint-energy gauge under the controlled player: 17×3 box (1-px black frame, 15×1 fill). */
+export const SPRINT = Object.freeze({ w: 15 });
 const ARROW_SOLID_R = shape(['#....', '##...', '###..', '####.', '###..', '##...', '#....']);
 const ARROW_HOLLOW_R = shape(['#....', '##...', '#.#..', '#..#.', '#.#..', '##...', '#....']);
 /** Edge arrows [solid, hollow] × { r, l, u, d }, trimmed to their ink (right: 4×7, up: 7×4). */
@@ -353,32 +355,51 @@ export function createHud({ T, setup, palette = null }) {
   /**
    * U9 (D-U9-1): the charge bar of human slot k (SHOOT / B lofted / Y through pass held: ctl.shootT /
    * loftT / thruT; on the guest the predicted ctl, so the bar follows the local button at once).
-   * Fill = bar fraction (controls.barTime_s): SHOOT in the slot colour, red past the high tick (a very
-   * high shot); passes white. Ticks at controls.barZones (low / mid / high).
+   * Fill = bar fraction (controls.barTime_s). U10 (D-U10-1, owner: "white / yellow / red by section"):
+   * the whole fill takes the colour of the zone its end is in, for every bar: white below
+   * controls.barZones[0], yellow up to barZones[1], red above. Ticks at the zone edges.
    */
   const BC = T.gameplay?.controls || {};
   const ZONES = BC.barZones || [0.33, 0.67];
+  /** U10: charge-bar fill colour index for bar fraction f (white / yellow / red by zone). */
+  function barInk(f) { return f < ZONES[0] ? IDX.WHITE : f < ZONES[ZONES.length - 1] ? CARD_INK.yellow : IDX.RED; }
+  function chargeT(c) { return !c ? -1 : c.shootT >= 0 ? c.shootT : (c.loftT ?? -1) >= 0 ? c.loftT : (c.thruT ?? -1) >= 0 ? c.thruT : -1; }
   function drawCharge(L, state, prev, alpha, cam, k) {
     const id = state.ctrlOf[k], c = state.ctl?.[k];
     if (id < 0 || !c) return;
-    const t = c.shootT >= 0 ? c.shootT : (c.loftT ?? -1) >= 0 ? c.loftT : (c.thruT ?? -1) >= 0 ? c.thruT : -1;
+    const t = chargeT(c);
     if (t < 0) return;
-    const shot = c.shootT >= 0, f = barFrac(BC, t);
+    const f = barFrac(BC, t);
     const sp = screenOf(state, prev, alpha, id, cam), x = sp[0], y = sp[1] + BAR.dy;
     if (x < 14 || x > FW - 15 || y < 8 || y > FH - 7) return;
     const x0 = x - (BAR.w >> 1) - 1, x1 = x0 + BAR.w + 1;
     fillRect(L, x0, y, x1, y + BAR.h + 1, IDX.BLACK);
-    const n = Math.round(f * BAR.w), ink = shot ? (U[k] >= 0 ? U[k] : IDX.WHITE) : IDX.WHITE;
-    const hi = x0 + 1 + Math.round(ZONES[ZONES.length - 1] * BAR.w);
-    if (n > 0) {
-      const xe = x0 + n;
-      fillRect(L, x0 + 1, y + 1, shot ? Math.min(xe, hi - 1) : xe, y + BAR.h, ink);
-      if (shot && xe >= hi) fillRect(L, hi, y + 1, xe, y + BAR.h, IDX.RED);
-    }
+    const n = Math.round(f * BAR.w);
+    if (n > 0) fillRect(L, x0 + 1, y + 1, x0 + n, y + BAR.h, barInk(f));
     for (let z = 0; z < ZONES.length; z++) {
       const tx = x0 + 1 + Math.round(ZONES[z] * BAR.w);
       fillRect(L, tx, y - 1, tx, y - 1, IDX.WHITE); fillRect(L, tx, y + BAR.h + 2, tx, y + BAR.h + 2, IDX.WHITE);
     }
+  }
+  /**
+   * U10 (D-U10-2): sprint-energy gauge of human slot k under his feet (below the charge bar while one
+   * charges): SPRINT.w × 1 px fill in the slot colour in a 1-px black frame, shown while the energy
+   * (player.spr) is below full; empty = a blinking red frame (no boost until it recharges).
+   */
+  function drawSprint(L, state, prev, alpha, cam, k, tick) {
+    const id = state.ctrlOf[k];
+    if (id < 0 || state.phase === 'halftime' || state.phase === 'end') return;
+    const p = state.players[id], e = p.spr ?? 1;
+    if (!(e < 0.995) || p.sentOff) return;
+    const sp = screenOf(state, prev, alpha, id, cam), x = sp[0];
+    const y = sp[1] + BAR.dy + (chargeT(state.ctl?.[k]) >= 0 ? BAR.h + 4 : 0);
+    if (x < 14 || x > FW - 15 || y < 8 || y > FH - 4) return;
+    const x0 = x - (SPRINT.w >> 1) - 1, x1 = x0 + SPRINT.w + 1;
+    const empty = e < 0.02;
+    fillRect(L, x0, y, x1, y + 2, empty && (tick & 15) < 8 ? IDX.RED : IDX.BLACK);
+    const n = Math.round(e * SPRINT.w);
+    if (n > 0) fillRect(L, x0 + 1, y + 1, x0 + n, y + 1, U[k] >= 0 ? U[k] : IDX.WHITE);
+    else fillRect(L, x0 + 1, y + 1, x1 - 1, y + 1, IDX.BLACK);
   }
   /** U9 (D-U9-2): NEXT marker over the mate a switch would give slot k now (o.swNext, sim ctx.swNext). */
   function drawNext(L, state, prev, alpha, cam, k, j, tick) {
@@ -776,6 +797,7 @@ export function createHud({ T, setup, palette = null }) {
         // U9: NEXT-switch markers and the charge bars
         if (o.swNext && o.next !== false) for (let k = 0; k < 2; k++) drawNext(L, state, o.prev, o.alpha ?? 1, cam, k, o.swNext[k], tick);
         for (let k = 0; k < 2; k++) drawCharge(L, state, o.prev, o.alpha ?? 1, cam, k);
+        for (let k = 0; k < 2; k++) drawSprint(L, state, o.prev, o.alpha ?? 1, cam, k, tick);   // U10
       }
       const strip = stripShown(state, o.paused);
       if (strip) {

@@ -1101,7 +1101,8 @@ export function dribble(ctx, state) {
   // planSpeed, clamp and sin/cos written inline / through _sc: no double crosses a call (per-tick path)
   const pl = ctx.T.gameplay.player, top = pl.topSpeed_mps * (pl.speedAttrBase + pl.speedAttrPerPoint * p.attr.speed);
   const s = sqrt(p.vx * p.vx + p.vy * p.vy), f = s / top;
-  const lead = D.leadStill_m + (D.leadTop_m - D.leadStill_m) * (f < 0 ? 0 : f > 1 ? 1 : f);
+  let lead = D.leadStill_m + (D.leadTop_m - D.leadStill_m) * (f < 0 ? 0 : f > 1 ? 1 : f);
+  if (ctx.sprint[b.owner] === 2) lead += D.sprintLead_m ?? 0;   // U10: sprinting (negative: the spring trails further at sprint speed, ownDist_m)
   _sc[0] = p.face; sincosAt(_sc, 0);
   const tx = p.x + _sc[1] * lead, ty = p.y + _sc[0] * lead;
   b.vx = p.vx + (tx - b.x) * D.stiffness_hz;

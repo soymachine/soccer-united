@@ -3,7 +3,7 @@
 // a lossy loopback with the S6 sim and scripted players (SYNTHESIS §8 S8a).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createMatch, createInput, clone, hashState, encodeInput, decodeInput, PHASES } from '../src/game/state.js';
+import { createMatch, createInput, clone, hashState, encodeInput, decodeInput, PHASES, INPUT_FRAME } from '../src/game/state.js';   // U10: INPUT_FRAME = 3
 import { createSim } from '../src/game/sim.js';
 import { attackDirY } from '../src/game/pitch.js';
 import {
@@ -48,14 +48,14 @@ function carried(s, guestSlot = 1, sat = false) {
   };
 }
 
-test('codec sizes: SNAPSHOT 215 B, INPUT 25 B, PING 9 B, PONG 17 B', () => {
+test('codec sizes: SNAPSHOT 215 B, INPUT 33 B (U10: 3-byte frames, was 25), PING 9 B, PONG 17 B', () => {
   assert.equal(SNAPSHOT_BYTES, 215);
-  assert.equal(INPUT_BYTES, 25);
+  assert.equal(INPUT_BYTES, 33);
   const snap = encodeSnapshot(STATES[3], { ackInput: 1, echoMs: 2, eventSeq: 3 });
   assert.equal(snap.byteLength, 215);
   assert.equal(snap[0], MSG.SNAPSHOT);
-  const ring = new Uint8Array(256);
-  assert.equal(encodeInputPacket(100, 1234, 7, ring, 127).byteLength, 25);
+  const ring = new Uint8Array(128 * INPUT_FRAME);
+  assert.equal(encodeInputPacket(100, 1234, 7, ring, 127).byteLength, 33);
   assert.equal(encodePing(1.5).byteLength, 9);
   assert.equal(encodePong(1.5, 2.5).byteLength, 17);
 });
@@ -104,19 +104,19 @@ test('snapshot carries half and attack direction (STATUS carry-over) and every p
   }
 });
 
-test('INPUT packet: 8× redundancy, round trip of the 2-byte frames', () => {
-  const ring = new Uint8Array(256), inp = createInput(), out = createInput();
-  for (let t = 0; t < 40; t++) { tapeInput(1, t, inp); encodeInput(inp, ring, (t & 127) * 2); }
+test('INPUT packet: 8× redundancy, round trip of the 3-byte frames (U10, was 2)', () => {
+  const ring = new Uint8Array(128 * INPUT_FRAME), inp = createInput(), out = createInput();
+  for (let t = 0; t < 40; t++) { tapeInput(1, t, inp); encodeInput(inp, ring, (t & 127) * INPUT_FRAME); }
   const bytes = encodeInputPacket(39, 0xbeef, 300, ring, 127);
   const p = decodeInputPacket(bytes);
   assert.deepEqual([p.newestTick, p.sendMs, p.ackSnap, p.n], [39, 0xbeef, 300 & 255, 8]);
   for (let k = 0; k < 8; k++) {
     tapeInput(1, 32 + k, inp);
-    assert.deepEqual(decodeInput(p.data, k * 2, out), inp);
+    assert.deepEqual(decodeInput(p.data, k * INPUT_FRAME, out), inp);
   }
   // early ticks (< 0) are neutral
   const e = decodeInputPacket(encodeInputPacket(2, 0, 0, ring, 127));
-  for (let k = 0; k < 5; k++) assert.deepEqual([e.data[k * 2], e.data[k * 2 + 1]], [0, 0]);
+  for (let k = 0; k < 5; k++) assert.deepEqual([e.data[k * 3], e.data[k * 3 + 1], e.data[k * 3 + 2]], [0, 0, 0]);
 });
 
 test('PING/PONG round trip', () => {
@@ -172,8 +172,8 @@ test('loopback: deterministic, latency within ±jitter, loss rate, reliable orde
 test('host: a missing input repeats held buttons; a late press is applied next tick, never twice', () => {
   const st = createMatch(setup), sent = [];
   const host = createHost({ T: D.T, state: st, send: (ch, d) => sent.push(ch) });
-  const ring = new Uint8Array(256), inp = createInput();
-  const put = (t, fire) => { inp.ang = 0; inp.mag = 15; inp.fire = fire; encodeInput(inp, ring, (t & 127) * 2); };
+  const ring = new Uint8Array(128 * INPUT_FRAME), inp = createInput();
+  const put = (t, fire) => { inp.ang = 0; inp.mag = 15; inp.fire = fire; encodeInput(inp, ring, (t & 127) * INPUT_FRAME); };
   const pkt = (newest) => host.receive('u', encodeInputPacket(newest, 0, 0, ring, 127));
   // guest stream: fire pressed on ticks 10..12, released after; packets for 0..9 arrive in time
   for (let t = 0; t < 40; t++) put(t, t >= 10 && t <= 12);
@@ -191,8 +191,8 @@ test('host: a missing input repeats held buttons; a late press is applied next t
   // a press whose edge the host already applied in time is not forced again
   const st2 = createMatch(setup);
   const h2 = createHost({ T: D.T, state: st2, send: () => {} });
-  const r2 = new Uint8Array(256);
-  const put2 = (t, fire) => { inp.fire = fire; encodeInput(inp, r2, (t & 127) * 2); };
+  const r2 = new Uint8Array(128 * INPUT_FRAME);
+  const put2 = (t, fire) => { inp.fire = fire; encodeInput(inp, r2, (t & 127) * INPUT_FRAME); };
   for (let t = 0; t < 40; t++) put2(t, t >= 5 && t <= 7);
   // tick 5 missing (lost), tick 6 (still pressed) arrives in time
   h2.receive('u', encodeInputPacket(4, 0, 0, r2, 127));
@@ -208,12 +208,12 @@ test('host: fire held through missReleaseTicks missing inputs is released once; 
   const sim = { ...base, step(state, inputs) { fire.push(inputs[1].fire); return base.step(state, inputs); } };
   const host = createHost({ T: D.T, state: st, sim, send: () => {} });
   const N = D.T.gameplay.net.missReleaseTicks ?? 10;
-  const ring = new Uint8Array(256), inp = createInput();
+  const ring = new Uint8Array(128 * INPUT_FRAME), inp = createInput();
   let ms = 0;
   // one guest packet per tick (8x redundant, 2 ticks of lead) unless silent, then one host tick
   const tick = (silent, f) => {
     const t = st.tick + 2;
-    inp.ang = 0; inp.mag = 0; inp.fire = f(t); encodeInput(inp, ring, (t & 127) * 2);
+    inp.ang = 0; inp.mag = 0; inp.fire = f(t); encodeInput(inp, ring, (t & 127) * INPUT_FRAME);
     if (!silent) host.receive('u', encodeInputPacket(t, 0, 0, ring, 127));
     host.tick(null, ms += 16.7);
   };

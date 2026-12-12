@@ -59,13 +59,16 @@ test('guard: tap pass / hold shot fire on the release tick (0 ticks release→ki
   }
 });
 
-test('guard: every restart resolves within 5 s with an idle human and with no humans', () => {
+// U10 (ai/approach.js): the taker now RUNS to the ball (no placement) and the kick waits for him and
+// the fixed players; from the kick-off layout used here he can be ~45 m away. Bound: the approach
+// guard setPiece.takerMax_s (7 s) + the idle human's controls.autoTakeAfter_s (4 s) + 1 s (was 5 s)
+test('guard: every restart resolves within 12 s with an idle human and with no humans (U10: taker runs in)', () => {
   for (const humans of [undefined, [null, null]]) {
     for (const [kind, team, x, y] of [['throw', 0, 0, 40], ['corner', 1, WIDTH, LENGTH], ['goalkick', 0, CX - 9, LENGTH - 5.5], ['freekick', 1, CX, LENGTH - 30], ['penalty', 0, CX, 11]]) {
       const { st, sim } = live(7, humans ? { humans } : {});
       award(sim, st, kind, team, x, y);
       let n = 0;
-      while (st.phase === kind && n < 300) { sim.step(st, [createInput(), null]); n++; }
+      while (st.phase === kind && n < 720) { sim.step(st, [createInput(), null]); n++; }
       assert.notEqual(st.phase, kind, `${kind} t${team} still waiting after ${n} ticks`);
     }
   }
@@ -85,21 +88,26 @@ test('fixed: a human penalty into the corner is not a sure goal (was 40/40; B2-f
   assert.ok(g <= 17, `corner penalties scored ${g}/20`);
 });
 
-function shot(seed, x, dy, hold, tx) {
+function shot(seed, x, dy, hold, tx, settle = 0) {
   const { st, sim } = live(seed, { away: KEEPERS[seed % 8] });
   for (let k = 1; k < 11; k++) put(st.players[11 + k], 2 + k, 100);
   const i = st.ctrlOf[0], gy = attackGoalY(0, st.half), y = gy + dy, ax = tx - x, ay = gy - y;
   put(st.players[i], x, y, Math.atan2(ay, ax)); give(st, i); // lint-allow: test
   // U9 (D-U9-1): the held shot is the SHOOT bar (FIRE is a pass on the press)
-  const ev = run(st, sim, 240, (t, o) => { if (t <= hold) inputFromVector(ax, ay, false, false, o, t < hold); });
+  // U10: `settle` idle ticks first (carrier stands on the ball) so the keeper is in position
+  const ev = run(st, sim, 240 + settle, (t, o) => { t -= settle; if (t >= 0 && t <= hold) inputFromVector(ax, ay, false, false, o, t < hold); });
   return ev.some((e) => e.kind === 'goal' && e.team === 0);
 }
 test('fixed: 1-v-1 from 11 m, far-corner aim, scores sometimes but not always (x 28, was 0/10)', () => {
   let g = 0; for (let s = 0; s < 10; s++) g += shot(100 + s, CX - 6, 11, 26, CX + 4.7) ? 1 : 0;
   assert.ok(g >= 2 && g <= 9, `goals ${g}/10`);
 });
-test('fixed: the same near-post shot from 8 m wide is not a sure goal (x 22, was 10/10)', () => {
-  let g = 0; for (let s = 0; s < 10; s++) g += shot(100 + s, CX - 12, 8, 16, CX - 4.7) ? 1 : 0;
+// U10 (D-U10-1): the carrier no longer slows while charging and the bar is 0.55 s, so with the
+// teleported set-up the shot left before the keeper had moved off the centre (10/10, keeper still
+// at x CX-0.8 when the ball passed). After 20 settle ticks the keeper covers the near post:
+// 6/10 now (0/10 with the U9 24–32 m/s shots and 0.9 s bar).
+test('fixed: the same near-post shot from 8 m wide is not a sure goal (x 22, was 10/10; U10: keeper settled first)', () => {
+  let g = 0; for (let s = 0; s < 10; s++) g += shot(100 + s, CX - 12, 8, 16, CX - 4.7, 20) ? 1 : 0;
   assert.ok(g <= 8, `goals ${g}/10`);
 });
 

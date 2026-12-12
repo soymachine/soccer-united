@@ -17,8 +17,8 @@
 // (ref scene, style regression tests): 68 × 110 m, SX/SY/SZ below, PX table.
 // The DEFAULT profile (owner feedback U1) multiplies the render scale (px per
 // metre on every axis: characters, ball, goals, flags, shadows) by
-// worldScale = 1.5 and the pitch in metres by pitchScale = 4/3 (markings,
-// goal and ball keep their real size in metres) → the pitch is ×2 in px.
+// worldScale = 1.5 and the pitch in metres by pitchScale = 3/2 (U10; was 4/3
+// = ×2 in px; markings, goal and ball keep their real size in metres).
 // Values are mirrored in data/tuning/render.json worldScale and
 // data/tuning/gameplay.json pitchScale; main.js applies them with
 // setProfile(profileFromTuning(T)) before any scene is created.
@@ -31,7 +31,7 @@
 // ---------------------------------------------------------------------------
 export const PROFILES = Object.freeze({
   legacy: Object.freeze({ name: 'legacy', worldScale: 1, pitchScale: 1 }),
-  default: Object.freeze({ name: 'default', worldScale: 1.5, pitchScale: 4 / 3, playerScale: 1.3 }),
+  default: Object.freeze({ name: 'default', worldScale: 1.5, pitchScale: 3 / 2, playerScale: 1.3 }),   // U10: pitch 4/3 → 3/2 (owner: "make the pitch bigger")
 });
 const BASE_SX = 481 / 68, BASE_SY = 554 / 105, BASE_SZ = 7.2;
 
@@ -44,7 +44,7 @@ export let SZ = BASE_SZ;       // px per m of height (drawn straight up; legacy 
 export const RIG_PX_M = 0.14;  // 1 rig px = 0.14 m (§2.2, §4.6); drawn at WORLD_SCALE screen px
 /** Render scale of the active profile (screen px per legacy px): 1 legacy, 1.5 default. */
 export let WORLD_SCALE = 1;
-/** Pitch scale of the active profile (metres per legacy metre, pitch only): 1 legacy, 4/3 default. */
+/** Pitch scale of the active profile (metres per legacy metre, pitch only): 1 legacy, 3/2 default (U10; 4/3 before). */
 export let PITCH_SCALE = 1;
 /**
  * U8 (owner: "players 30 % bigger"): figure scale on top of WORLD_SCALE (characters, their
@@ -196,7 +196,7 @@ export const PITCH_PRESETS = Object.freeze([
   Object.freeze({ id: 'large', label: 'LARGE', pitchScale: 4 / 3 }),
   Object.freeze({ id: 'huge', label: 'HUGE', pitchScale: 3 / 2 }),
 ]);
-export const DEFAULT_PITCH_PRESET = 'large';
+export const DEFAULT_PITCH_PRESET = 'huge';   // U10 (owner: "make the pitch bigger"): was 'large' 4/3; 3/2 is the codec bound
 /** Clamp a requested pitch scale to [PITCH_SCALE_MIN, PITCH_SCALE_MAX]; non-numbers → the default preset's. */
 export function clampPitchScale(ps) {
   const v = +ps;

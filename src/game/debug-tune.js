@@ -194,6 +194,17 @@ export const DEBUG_PAGES = [
     S('ai.switching.assistCooldown_s', 'ASSIST COOLDOWN', 0, 3, 0.05, 'S', 'ASSISTED SWITCH: MIN TIME BETWEEN SWITCHES'),
   ], info: null },
 
+  // U10 (D-U10-2): SPRINT (gameplay.player.sprint, dribble.sprintLead_m)
+  { id: 'sprint', title: 'SPRINT', rows: [
+    S('gameplay.player.sprint.speedMul', 'SPRINT SPEED', 1, 1.6, 0.01, 'X', 'TOP SPEED FACTOR AT PACE 5'),
+    S('gameplay.player.sprint.speedMulPerPoint', 'SPRINT PER PACE', 0, 0.06, 0.005, 'X', 'EXTRA FACTOR PER PACE POINT ABOVE 5'),
+    S('gameplay.player.sprint.drain_s', 'SPRINT LASTS', 1, 10, 0.25, 'S', 'FULL ENERGY TO EMPTY WHILE SPRINTING'),
+    S('gameplay.player.sprint.recharge_s', 'SPRINT RECHARGE', 1, 15, 0.25, 'S', 'EMPTY TO FULL WHEN NOT SPRINTING (FRESH LEGS)'),
+    S('gameplay.player.sprint.rechargeMinMul', 'RECHARGE TIRED', 0.2, 1, 0.05, 'X', 'RECHARGE RATE FACTOR AT ZERO STAMINA'),
+    S('gameplay.player.sprint.staminaDrainMul', 'SPRINT STAMINA COST', 1, 5, 0.1, 'X', 'LONG-TERM STAMINA DRAIN WHILE SPRINTING'),
+    S('gameplay.dribble.sprintLead_m', 'SPRINT BALL LEAD', -0.3, 0.1, 0.01, 'M', 'DRIBBLE LEAD CHANGE WHILE SPRINTING'),
+  ], info: null },
+
   { id: 'match', title: 'MATCH', rows: [
     S('gameplay.match.halfLength_s', 'HALF LENGTH', 30, 900, 15, 'S', 'REAL SECONDS, OVERRIDES OPTIONS MATCH LENGTH'),
     S('gameplay.match.goalFreeze_s', 'GOAL CELEBRATION', 0.5, 6, 0.1, 'S', 'PAUSE AFTER A GOAL'),
@@ -201,6 +212,9 @@ export const DEBUG_PAGES = [
     S('gameplay.foulSeq.victimDown_s', 'VICTIM DOWN TIME', 0.2, 4, 0.1, 'S', 'FOULED PLAYER ON THE GROUND'),
     S('gameplay.referee.whistleHold_s', 'WHISTLE HOLD', 0, 2, 0.05, 'S', ''),
     S('gameplay.referee.cardShow_s', 'CARD SHOW TIME', 0.3, 4, 0.1, 'S', 'REFEREE HOLDS THE CARD UP'),
+    S('gameplay.referee.approach_mps', 'REFEREE FOUL SPRINT', 5, 12, 0.1, 'M/S', 'REFEREE RUNS TO THE OFFENDER / THE SPOT'),
+    S('gameplay.referee.sprint_mps', 'REFEREE SPRINT', 5, 12, 0.1, 'M/S', 'REFEREE KEEPING UP WITH PLAY'),
+    S('gameplay.setPiece.waitMax_s', 'SET PIECE WAIT MAX', 0.5, 8, 0.25, 'S', 'TAKEN THEN EVEN IF PLAYERS ARE NOT IN PLACE'),
     S('gameplay.controls.autoTakeAfter_s', 'AUTO RESTART AFTER', 1, 10, 0.5, 'S', 'A HUMAN SET PIECE IS TAKEN FOR YOU'),
     S('gameplay.keeper.holdAutoRelease_s', 'KEEPER HOLD MAX', 1, 6, 0.1, 'S', 'HUMAN KEEPER RELEASES THE BALL'),
     S('ai.keeper.hold_s', 'CPU KEEPER HOLD', 0.2, 4, 0.1, 'S', ''),

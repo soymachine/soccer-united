@@ -81,6 +81,12 @@ online multiplayer by room code on a free backend.
 - All presets 30–70 % pts vs BALANCED on seeds 1–80 (LOW BLOCK 26 % on seeds 1001+). 7/9 presets still fail ≥1 fine identity check (MID BLOCK compactness, POSSESSION share, DIRECT pass length, PA/ASF PPDA).
 - node --test 430: 427 pass / 0 fail / 3 todo. Ref scene byte-identical. Report docs/tracking/rounds/U5/U5.md.
 
+## U10 result (owner tweaks after U9) — 2026-12-12
+- Charge bar 0.9 → 0.55 s, white/yellow/red by zone; charging no longer slows or locks the carrier; shot bar 27–35 m/s.
+- SPRINT (P1 Left Shift, P2 J, pad RT/R2, touch S): ×(1.2 + 0.02·(pace − 5)), energy 3.5 s drain / 5.5 s recharge, HUD gauge; CPU never sprints. InputFrame 3 B, PROTO 4, FULL v9.
+- Default pitch HUGE 3/2 (codec maximum); referee faster (foul run 9.5 m/s); set-piece takers run to the ball and the restart waits for positions (max 3.5 s wait, 7 s guard; clock stopped).
+- Per-file suite: 597 pass, 0 fail, 3 todo. Fun 60 matches HUGE: 2.18 goals, 20.3 s/shot, save 0.51 (PASS).
+
 ## U9 result (owner playtest: keeper, charge bars, passes, switching) — 2026-12-11
 - Keeper dives to the predicted goal-line crossing using the real ball physics (mean dive angle to the line 27° → 7.9°; save on target 0.667 → 0.674; fun 2.63 goals/match).
 - SHOOT charge bar (power + height: start = low drive, end = high), LOFTED pass bar (B / Z / G) and THROUGH pass bar (Y / C / T); A / Space / F = instant ground short pass to the team-mate in the facing cone. Touch X/Y buttons.

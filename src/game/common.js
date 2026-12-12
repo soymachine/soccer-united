@@ -35,6 +35,18 @@ export const REQ = Object.freeze({
 export function isScripted(act) { return act === 'slide' || act === 'down' || act === 'getup' || act === 'dive' || act === 'header'; }
 /** On the floor (knocked down or getting up; U4). */
 export function isFloored(act) { return act === 'down' || act === 'getup'; }
+/**
+ * U10: player i telegraphs a shot: the 'windup' act (passOnPress false controls), or, in open play, a
+ * human slot controlling him charges the SHOOT bar (U10: the charge keeps the dribble act and speed).
+ * The CPU keeper reads it (ai/keeper.js), the camera leads along it.
+ */
+export function isWindingUp(state, i) {
+  if (state.players[i].act === 'windup') return true;
+  if (state.phase !== 'play') return false;
+  const c = state.ctl;
+  if (!c) return false;
+  return (state.ctrlOf[0] === i && c[0].shootT >= 0) || (state.ctrlOf[1] === i && c[1].shootT >= 0);
+}
 /** Player cannot act (play the ball, tackle) right now. */
 export function isBusy(p) { return p.sentOff || isScripted(p.act) || p.act === 'kick'; }
 

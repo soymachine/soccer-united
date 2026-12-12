@@ -13,15 +13,19 @@ import { qPos, dPos, encodeSnapshot, decodeSnapshot, snapshotQuantize, SNAPSHOT_
 import { loadData, matchSetup } from './helpers/sim-harness.mjs';
 import { runNet } from './helpers/net-harness.mjs';
 
-const HUGE = P.pitchPreset('huge').pitchScale, DEF = P.PROFILES.default.pitchScale;
+const HUGE = P.pitchPreset('huge').pitchScale, DEF = P.PROFILES.default.pitchScale, LARGE = P.pitchPreset('large').pitchScale;
+// U10: the default pitch is HUGE 3/2 (owner: "make the pitch bigger"); ai.json stays tuned on LARGE 4/3
+// (pitchScaling.ref), so the AI reference pitch is no longer the default one
+const REF = loadData().T.ai.pitchScaling.ref;
 
-test('presets: ids, order, default = large 4/3, clamp and lookup', () => {
+test('presets: ids, order, default = huge 3/2 (U10; was large 4/3), clamp and lookup', () => {
   P.setProfile('default');
   assert.deepEqual(P.PITCH_PRESETS.map((p) => p.id), ['classic', 'medium', 'large', 'huge']);
   assert.deepEqual(P.PITCH_PRESETS.map((p) => p.pitchScale), [1, 7 / 6, 4 / 3, 1.5]);
-  assert.equal(P.DEFAULT_PITCH_PRESET, 'large');
-  assert.equal(P.pitchPreset('large').pitchScale, DEF);
-  assert.equal(P.pitchPreset('nope').id, 'large');
+  assert.equal(P.DEFAULT_PITCH_PRESET, 'huge');
+  assert.equal(P.pitchPreset('huge').pitchScale, DEF);
+  assert.equal(P.pitchPreset('nope').id, 'huge');
+  assert.equal(REF, LARGE, 'the AI is tuned on LARGE');
   assert.equal(P.pitchPreset(1.4).id, 'large'); assert.equal(P.pitchPreset(1.45).id, 'huge');
   assert.equal(P.clampPitchScale(9), P.PITCH_SCALE_MAX); assert.equal(P.clampPitchScale(0.2), P.PITCH_SCALE_MIN);
   assert.equal(P.clampPitchScale('x'), DEF); assert.equal(P.clampPitchScale(NaN), DEF);
@@ -55,7 +59,7 @@ test('createMatch({ pitchScale }) applies the pitch and records it; omitted → 
   assert.equal(b.aux.pitch, 1, 'omitted → active');
   const c = createMatch({ seed: 5, pitchScale: 7 });
   assert.equal(c.aux.pitch, P.PITCH_SCALE_MAX, 'clamped');
-  const d = createMatch({ seed: 5, pitchScale: DEF });
+  const d = createMatch({ seed: 5, pitchScale: LARGE });   // U10: DEF = HUGE = the clamp bound (c)
   assert.notEqual(hashState(a), hashState(c)); assert.notEqual(hashState(a), hashState(d)); assert.notEqual(hashState(c), hashState(d));
   assert.equal(clone(c).aux.pitch, c.aux.pitch);
 });
@@ -83,7 +87,7 @@ test('switching presets between matches in one page: no stale sim geometry / AI 
     assert.equal(sim.goals[1].lineY, P.LENGTH); assert.equal(sim.goals[0].cx, P.CX);
     // the AI view: T.ai itself on the reference pitch, scaled copy elsewhere
     if (id === 'large') assert.equal(sim.AI, T.ai);
-    else assert.ok(Math.abs(sim.AI.formations.lineMax_m - T.ai.formations.lineMax_m * P.PITCH_SCALE / DEF) < 1e-9);
+    else assert.ok(Math.abs(sim.AI.formations.lineMax_m - T.ai.formations.lineMax_m * P.PITCH_SCALE / REF) < 1e-9);
   }
   // the sim follows the STATE's pitch: a state made on 'huge' stepped while the page is on classic
   const st = createMatch({ ...setup, pitchScale: HUGE });
@@ -95,8 +99,8 @@ test('switching presets between matches in one page: no stale sim geometry / AI 
 
 test('scaledAi: listed keys × k^e, unlisted keys and levels untouched, identity on the reference pitch', () => {
   const { T } = loadData();
-  assert.equal(scaledAi(T.ai, DEF), T.ai);
-  const A = scaledAi(T.ai, 1), k = 1 / DEF;
+  assert.equal(scaledAi(T.ai, REF), T.ai);
+  const A = scaledAi(T.ai, 1), k = 1 / REF;
   assert.ok(Math.abs(A.carrier.passMax_m - T.ai.carrier.passMax_m * k) < 1e-12);
   assert.ok(Math.abs(A.utility.valueRange_m - T.ai.utility.valueRange_m * Math.sqrt(k)) < 1e-12);
   assert.ok(Math.abs(A.roles.supportShift_m - T.ai.roles.supportShift_m * Math.sqrt(k)) < 1e-12);
@@ -110,7 +114,7 @@ test('scaledAi: listed keys × k^e, unlisted keys and levels untouched, identity
   }
 });
 
-test('codec: the largest preset round-trips exactly at the far corners (same 215 / 25 B)', () => {
+test('codec: the largest preset round-trips exactly at the far corners (same 215 B snapshots; INPUT 33 B since U10, was 25)', () => {
   P.setProfile('default');
   const st = createMatch({ seed: 3, pitchScale: P.PITCH_SCALE_MAX });
   assert.ok(P.LENGTH + 32 < 224 - 20, 'room beyond the far goal line inside the u16 range');
@@ -123,7 +127,7 @@ test('codec: the largest preset round-trips exactly at the far corners (same 215
   st.ball.x = P.WIDTH + 4.3; st.ball.y = P.LENGTH + 9.7;
   snapshotQuantize(st);
   const bytes = encodeSnapshot(st, { ackInput: 0, echoMs: 0, eventSeq: 0 }, 1);
-  assert.equal(bytes.length, SNAPSHOT_BYTES); assert.equal(SNAPSHOT_BYTES, 215); assert.equal(INPUT_BYTES, 25);
+  assert.equal(bytes.length, SNAPSHOT_BYTES); assert.equal(SNAPSHOT_BYTES, 215); assert.equal(INPUT_BYTES, 33);   // U10: 3-byte input frames (SPRINT)
   const dst = createMatch({ seed: 3, pitchScale: P.PITCH_SCALE_MAX });
   decodeSnapshot(bytes, dst, 1);
   for (const k of ['x', 'y']) {

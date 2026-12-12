@@ -106,7 +106,7 @@ export async function createPlay({ T, teams, renderer, input = null, lib = null,
   director.start(state);
 
   const frames = [createInput(), createInput()];
-  const vec = { dx: 0, dy: 0, fire: false, fire2: false, shoot: false, thru: false };
+  const vec = { dx: 0, dy: 0, fire: false, fire2: false, shoot: false, thru: false, sprint: false };
   const inputs = [null, null];
   function readInput(slot) {
     if (!input) return null;
@@ -116,7 +116,7 @@ export async function createPlay({ T, teams, renderer, input = null, lib = null,
     // no human kick-off while the camera still pans to the ball (the 1.4 s intro pan,
     // post-goal pans): the buttons read as released until it arrives (B3-fix-ui)
     if (state.phase === 'kickoff' && cam.mode === 'pan') { vec.fire = false; vec.fire2 = false; vec.shoot = false; vec.thru = false; }
-    return inputFromVector(vec.dx, vec.dy, vec.fire, vec.fire2, frames[slot], vec.shoot, vec.thru);
+    return inputFromVector(vec.dx, vec.dy, vec.fire, vec.fire2, frames[slot], vec.shoot, vec.thru, vec.sprint);   // U10: + SPRINT
   }
   const NO_EVENTS = [];
   const evBuf = [];

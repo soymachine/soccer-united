@@ -307,7 +307,7 @@ test('codec: snapshot stays 215 B and carries the referee exactly; FULL v3 carri
     assert.equal(out.players[i].sentOff, q.players[i].sentOff); assert.equal(out.players[i].ctrl, q.players[i].ctrl);
   }
   const full = encodeFull(st), back = decodeFull(full, createMatch(SET()));
-  assert.equal(full[1], 8, 'FULL v8 (U9: + ctl loftT / thruT / prevThru / assist / asOwn / tx / ty; v7 U7: + ctl.shootT / lockK; v6 U6: + per-player instructions, ball options, substitutions; v5 U5: + tactics, duties, 10 attributes)');
+  assert.equal(full[1], 9, 'FULL v9 (U10: + player sprint energy spr; v8 U9: + ctl loftT / thruT / prevThru / assist / asOwn / tx / ty; v7 U7: + ctl.shootT / lockK; v6 U6: + per-player instructions, ball options, substitutions; v5 U5: + tactics, duties, 10 attributes)');
   assert.equal(hashState(back), hashState(st));
   assert.deepEqual(back.referee, st.referee);
   assert.equal(back.aux.red0, 1);

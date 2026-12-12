@@ -46,7 +46,7 @@ export function makeBot(slot) {
   let holdLeft = 0, cool = 0, tackleLeft = 0, tackler = -1;
   return function bot(state) {
     const i = state.ctrlOf[slot];
-    inp.fire = false; inp.fire2 = false; inp.shoot = false; inp.thru = false; inp.mag = 0;
+    inp.fire = false; inp.fire2 = false; inp.shoot = false; inp.thru = false; inp.sprint = false; inp.mag = 0;   // U10: the bot never sprints
     if (i < 0) return inp;
     const p = state.players[i], b = state.ball;
     if (cool > 0) cool--;

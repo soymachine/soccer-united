@@ -15,6 +15,8 @@
 //                   SHOOT (U7)                    hold to charge, release = driven kick along the
 //                                                 stick (shot when aimed at goal); never a pass;
 //                                                 without the ball: slide tackle at once
+//   SPRINT (U10)    held while moving in open play: top speed × sprintMul (pace) while the player's
+//                   sprint energy (player.spr) lasts (sprintEnergy); nothing else changes (D-U10-2)
 //   keeper holding  tap → throw, hold → punt; auto-release after keeper.holdAutoRelease_s
 //   no ball (U4, D-U4-game-0; owner: "short click of space = switch, held click = tackle")
 //                   press, ball in the air 0.4–2.4 m within reach → header / volley at once
@@ -55,7 +57,7 @@
 
 import { applyAftertouch } from '../engine/physics/ball.js';
 import { TAU, sincosAt } from '../engine/math/dmath.js';
-import { BALL_FLAGS } from './state.js';
+import { BALL_FLAGS, NUM_PLAYERS } from './state.js';
 import { CX, GOAL, LENGTH, defendedEnd } from './pitch.js';
 import {
   REQ, cos, sin, atan2, wrapAngle, DEG, abs, clamp, dist, distToSeg, sqrt, isScripted, isGK, setControl,
@@ -83,6 +85,34 @@ export function initControl(ctx) {
   // U9 (D-U9-2): the team-mate a switch would give slot s now (stick as held; −1 none). Presentation
   // (the HUD's NEXT marker) and tests read it; the sim itself recomputes at the switch.
   ctx.swNext = new Int8Array(2).fill(-1);
+  // U10: SPRINT this tick per player (0 not sprinting, 1 held + moving but no energy left, 2 boosted);
+  // written by controlHumans, read by the mover (sim.movePlayers), fatigue and the dribble spring
+  ctx.sprint = new Uint8Array(NUM_PLAYERS);
+}
+
+/**
+ * U10 (owner round 10): the sprint top-speed multiplier of a player with pace (attr.speed) a:
+ * player.sprint.speedMul + speedMulPerPoint·(a − 5), never below 1 (fast players sprint faster).
+ */
+export function sprintMul(SP, a) {
+  const m = SP.speedMul + SP.speedMulPerPoint * (a - 5);
+  return m < 1 ? 1 : m;
+}
+
+/**
+ * U10: sprint energy (player.spr 0..1) after this tick's SPRINT flags (ctx.sprint): a boosted player
+ * drains 1/drain_s per s; one not holding SPRINT (or standing) recharges 1/recharge_s per s × (rechargeMinMul
+ * + (1 − rechargeMinMul)·stamina) (tired legs recover slower); held with no energy left: no change.
+ */
+export function sprintEnergy(ctx, state) {
+  const SP = ctx.T.gameplay.player.sprint;
+  if (!SP || SP.enabled === false) return;
+  const dt = ctx.dt, dr = dt / SP.drain_s, rc = dt / SP.recharge_s, mm = SP.rechargeMinMul ?? 1;
+  for (let i = 0; i < NUM_PLAYERS; i++) {
+    const p = state.players[i], f = ctx.sprint[i];
+    if (f === 2) { const v = p.spr - dr; p.spr = v < 0 ? 0 : v; }
+    else if (f === 0 && p.spr < 1) { const v = p.spr + rc * (mm + (1 - mm) * p.stamina); p.spr = v > 1 ? 1 : v; }
+  }
 }
 
 /** Read both inputs into ctx.stick* (16-direction quantized, magnitude 0..1). */
@@ -165,7 +195,8 @@ function gesture(ctx, state, s, A) {
 
 /** §4.8 step 1b — switching and intents for every human-controlled player. */
 export function controlHumans(ctx, state, inputs) {
-  const C = ctx.T.gameplay.controls, dt = ctx.dt, b = state.ball;
+  const C = ctx.T.gameplay.controls, dt = ctx.dt, b = state.ball, SPR = ctx.T.gameplay.player.sprint;
+  ctx.sprint.fill(0);
   for (let s = 0; s < 2; s++) {
     const c = state.ctl[s], inp = inputs ? inputs[s] : null;
     if (state.ctrlOf[s] < 0) continue;
@@ -186,10 +217,16 @@ export function controlHumans(ctx, state, inputs) {
     if (c.assist) assistSwitch(ctx, state, s);
     const i = state.ctrlOf[s], p = state.players[i];
     const sx = ctx.stickX[s], sy = ctx.stickY[s], mag = ctx.stickMag[s];
-    const top = planSpeed(ctx.T, p) * 1.2;          // mover clamps to the real top speed
+    const ph = state.phase;
+    let top = planSpeed(ctx.T, p) * 1.2;            // mover clamps to the real top speed
+    // U10 (owner round 10): SPRINT held while moving in open play = a faster top speed (sprintMul, by pace)
+    // while the player's sprint energy lasts (sprintEnergy); every control (steering, kicks, bars) is unchanged
+    if (inp?.sprint && mag > 0 && SPR && SPR.enabled !== false && ph === 'play' && state.half < 5
+      && !isScripted(p.act) && p.act !== 'kick' && !(b.owner === i && (b.flags & BALL_FLAGS.HELD))) {
+      if (p.spr > 0) { ctx.sprint[i] = 2; top *= sprintMul(SPR, p.attr.speed); } else ctx.sprint[i] = 1;
+    }
     ctx.ivx[i] = sx * top; ctx.ivy[i] = sy * top;
 
-    const ph = state.phase;
     if (ph === 'goal' || ph === 'halftime' || ph === 'end' || ph === 'shootout') { ctx.ivx[i] = 0; ctx.ivy[i] = 0; c.fireT = -1; c.nbT = -1; c.shootT = -1; c.loftT = -1; c.thruT = -1; continue; }
     if (state.half >= 5 && ph === 'play') { ctx.ivx[i] = 0; ctx.ivy[i] = 0; c.fireT = -1; c.nbT = -1; c.shootT = -1; c.loftT = -1; c.thruT = -1; continue; }   // shootout kick in flight (aftertouch still applies)
     // U4 (D-U4-game-1): staged foul — the human's player stands / walks back with everybody (ai/foulseq.js)
@@ -250,6 +287,10 @@ export function controlHumans(ctx, state, inputs) {
       //          nearest the landing distance, landing ahead of him
       //   Y      through pass, f = how far ahead into space (kicks.thruPass)
       // FIRE (A) = the short ground pass at once on the press (no bar), auto-targeted (kicks.pass.human)
+      // U10 (owner round 10: "while the bar charges, control must be the same as without"): charging
+      // never slows, turns or poses the carrier (no 'windup' act, no speed factor); the kick goes on the
+      // release along the stick / facing of that tick (keeper.js / camera.js read the SHOOT charge via
+      // common.isWindingUp)
       if (c.shootT < 0 && c.loftT < 0 && c.thruT < 0) {
         if (pressS) c.shootT = 0;
         else if (pressLoft) c.loftT = 0;
@@ -273,8 +314,6 @@ export function controlHumans(ctx, state, inputs) {
       const max = barMax(C);
       if (c.shootT >= 0) {
         if (!shoot || c.shootT >= max) { driven(ctx, state, i, aim, barFrac(C, c.shootT)); c.shootT = -1; continue; }
-        if (p.act === 'dribble' || p.act === 'run' || p.act === 'idle') p.act = 'windup';
-        ctx.ivx[i] *= C.windupSpeedMul; ctx.ivy[i] *= C.windupSpeedMul;
         continue;
       }
       if (c.loftT >= 0) {
@@ -282,8 +321,6 @@ export function controlHumans(ctx, state, inputs) {
       } else if (c.thruT >= 0) {
         if (!thru || fire2 || c.thruT >= max) { request(ctx, i, REQ.THRUPASS, aim, barFrac(C, c.thruT)); c.thruT = -1; continue; }
       }
-      const m = C.passWindupSpeedMul ?? 0.85;
-      ctx.ivx[i] *= m; ctx.ivy[i] *= m;
       continue;
     }
 
@@ -352,7 +389,7 @@ export function controlHumans(ctx, state, inputs) {
 }
 
 /** U9: the charge auto-fires this long after the press (bar full + controls.barHoldFull_s). */
-function barMax(C) { return (C.barTime_s ?? 0.9) + (C.barHoldFull_s ?? 0.25); }
+function barMax(C) { return (C.barTime_s ?? 0.55) + (C.barHoldFull_s ?? 0.25); }
 
 /**
  * Pre-U9 controls with the ball (controls.passOnPress false): tap FIRE = pass, hold FIRE = driven kick,

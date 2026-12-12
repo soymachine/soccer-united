@@ -4,7 +4,7 @@
 //
 //   SNAPSHOT 0x01  host → guest, unreliable, every host tick ........ 215 B
 //                  (231 B in a knockout match: + the half / shootout tail, see below)
-//   INPUT    0x02  guest → host, unreliable, every guest tick ........ 25 B
+//   INPUT    0x02  guest → host, unreliable, every guest tick ........ 33 B (U10: 3-byte frames)
 //   PING 0x03 / PONG 0x04  RTT / clock offset (idle, pre-match) ...... 9 / 17 B
 //   FULL     0x05  host → guest, reliable: an exact keyframe of the whole
 //                  MatchState (rejoin, phase changes, 2 Hz hidden-state
@@ -61,15 +61,16 @@
 // not carried (the guest interpolates positions).
 //
 // INPUT layout: u8 0x02, u32 newestTick G, u16 sendMs, u8 ackSnap (newest snapshot
-// tick & 255), u8 N = 8, then N × [u8 ang, u8 mag<<4 | buttons] for ticks G−N+1..G
-// (state.encodeInput form; 8× redundancy).
+// tick & 255), u8 N = 8, then N × [u8 ang, u8 mag<<4 | buttons, u8 buttons2 (U10: bit 0 SPRINT)]
+// for ticks G−N+1..G (state.encodeInput form, INPUT_FRAME = 3 bytes; 8× redundancy).
+// U10: frames grew from 2 to 3 bytes (25 → 33 B packets; room PROTO 4).
 //
 // "Exact round trip": snapshotQuantize(state) snaps every carried field to the
 // grid above; encode → decode then reproduces those fields exactly (tests).
 
 import {
   PHASES, ACTS, ROLES, RESTART_KINDS, AT_NEVER, NUM_PLAYERS, AUX_KEYS, KO_AUX_KEYS, BALL_FLAGS, REF_ACTS, ATTRS, TAC_KEYS, DEFAULT_TAC,
-  quantize, quantizeAngle, makeCtl, makeAux, makeReferee,
+  quantize, quantizeAngle, makeCtl, makeAux, makeReferee, INPUT_FRAME,
 } from '../game/state.js';
 import { TAU } from '../engine/math/dmath.js';
 
@@ -79,7 +80,7 @@ export const SNAPSHOT_BYTES = 215;
 export const SNAPSHOT_KO_BYTES = 231;
 const KO_BIT = 128;          // byte 34 bit 7: the knockout tail follows
 export const INPUT_REDUNDANCY = 8;
-export const INPUT_BYTES = 9 + 2 * INPUT_REDUNDANCY;   // 25
+export const INPUT_BYTES = 9 + INPUT_FRAME * INPUT_REDUNDANCY;   // 33 (U10; was 25 with 2-byte frames)
 export const PING_BYTES = 9, PONG_BYTES = 17;
 export const NONE8 = 0xff;
 const P_OFF = 35, P_SIZE = 8, GV_OFF = 211;
@@ -342,8 +343,8 @@ export function decodeSnapshot(bytes, state, guestSlot = 1, meta = createSnapMet
 // INPUT (guest → host)
 // ---------------------------------------------------------------------------
 /**
- * Encode an INPUT packet. `ring` holds 2-byte InputFrames (state.encodeInput
- * form) at ((tick & mask) * 2); the packet repeats ticks newestTick−7..newestTick.
+ * Encode an INPUT packet. `ring` holds INPUT_FRAME-byte InputFrames (state.encodeInput
+ * form) at ((tick & mask) * INPUT_FRAME); the packet repeats ticks newestTick−7..newestTick.
  * Ticks before 0 are sent as neutral input.
  */
 export function encodeInputPacket(newestTick, sendMs, ackSnap, ring, mask, out = new Uint8Array(INPUT_BYTES)) {
@@ -354,26 +355,26 @@ export function encodeInputPacket(newestTick, sendMs, ackSnap, ring, mask, out =
   v.setUint8(7, ackSnap & 255);
   v.setUint8(8, INPUT_REDUNDANCY);
   for (let k = 0; k < INPUT_REDUNDANCY; k++) {
-    const t = newestTick - (INPUT_REDUNDANCY - 1) + k, o = 9 + k * 2;
-    if (t < 0) { out[o] = 0; out[o + 1] = 0; continue; }
-    const r = (t & mask) * 2;
-    out[o] = ring[r]; out[o + 1] = ring[r + 1];
+    const t = newestTick - (INPUT_REDUNDANCY - 1) + k, o = 9 + k * INPUT_FRAME;
+    if (t < 0) { out[o] = 0; out[o + 1] = 0; out[o + 2] = 0; continue; }
+    const r = (t & mask) * INPUT_FRAME;
+    out[o] = ring[r]; out[o + 1] = ring[r + 1]; out[o + 2] = ring[r + 2];
   }
   return out;
 }
 
-export function createInputPacket() { return { newestTick: 0, sendMs: 0, ackSnap: 0, n: 0, data: new Uint8Array(2 * INPUT_REDUNDANCY) }; }
+export function createInputPacket() { return { newestTick: 0, sendMs: 0, ackSnap: 0, n: 0, data: new Uint8Array(INPUT_FRAME * INPUT_REDUNDANCY) }; }
 
-/** Decode an INPUT packet: data holds n × 2 bytes for ticks newestTick−n+1..newestTick. */
+/** Decode an INPUT packet: data holds n × INPUT_FRAME bytes for ticks newestTick−n+1..newestTick. */
 export function decodeInputPacket(bytes, out = createInputPacket()) {
   const v = dv(bytes);
   if (v.getUint8(0) !== MSG.INPUT) throw new Error('decodeInputPacket: not an input packet');
   out.newestTick = v.getUint32(1, true);
   out.sendMs = v.getUint16(5, true);
   out.ackSnap = v.getUint8(7);
-  const n = Math.min(v.getUint8(8), INPUT_REDUNDANCY, (bytes.byteLength - 9) >> 1);
+  const n = Math.min(v.getUint8(8), INPUT_REDUNDANCY, Math.floor((bytes.byteLength - 9) / INPUT_FRAME));
   out.n = n;
-  for (let k = 0; k < n * 2; k++) out.data[k] = bytes[9 + k];
+  for (let k = 0; k < n * INPUT_FRAME; k++) out.data[k] = bytes[9 + k];
   return out;
 }
 
@@ -397,7 +398,7 @@ export function decodePingPong(bytes, out = { type: 0, t0: 0, tRemote: 0 }) {
 // FULL keyframe — every MatchState field, exact (f64 for continuous values).
 // Carries form/ctl/aux (D-S6-2). Sent on the reliable channel.
 // ---------------------------------------------------------------------------
-const FULL_VERSION = 8;   // 8 (U9): + ctl.loftT f64, thruT f64, i16 asOwn, u8 (bit 0 prevThru, bit 1 assist), f64 tx, ty after lockK; knockout (no version bump): + u8 n, f64 × KO_AUX_KEYS appended after the insts (a decoder reads them if present); 7 (U7): + ctl.shootT f64, lockK i16 after nbT, ctl byte bit 1 = prevShoot; 6 (U6, D-U6-game-0): + inst u8 × 11 per team after the duties, U6 AUX_KEYS (bp*, subs*); 5 (U5, D-U5-game-contract): attrs u8 × ATTRS (10), U5 AUX_KEYS, then tac u8 × TAC_KEYS + duty u8 × 11 per team after the referee; 4 (U4): + ctl.nbT, AUX_KEYS + fs*; 2 (U2): + f64 aux.pitch after the AUX_KEYS block; 3 (U3): + the referee after it
+const FULL_VERSION = 9;   // 9 (U10): + f64 spr (sprint energy) per player after stamina; 8 (U9): + ctl.loftT f64, thruT f64, i16 asOwn, u8 (bit 0 prevThru, bit 1 assist), f64 tx, ty after lockK; knockout (no version bump): + u8 n, f64 × KO_AUX_KEYS appended after the insts (a decoder reads them if present); 7 (U7): + ctl.shootT f64, lockK i16 after nbT, ctl byte bit 1 = prevShoot; 6 (U6, D-U6-game-0): + inst u8 × 11 per team after the duties, U6 AUX_KEYS (bp*, subs*); 5 (U5, D-U5-game-contract): attrs u8 × ATTRS (10), U5 AUX_KEYS, then tac u8 × TAC_KEYS + duty u8 × 11 per team after the referee; 4 (U4): + ctl.nbT, AUX_KEYS + fs*; 2 (U2): + f64 aux.pitch after the AUX_KEYS block; 3 (U3): + the referee after it
 
 function writer(cap) {
   const w = { buf: new Uint8Array(cap), v: null, o: 0 };
@@ -451,7 +452,7 @@ function writeFull(w, s) {
   for (const p of s.players) {
     W.u8(w, p.id); W.u8(w, p.team); W.u8(w, p.num); W.u8(w, enumW(ROLES, p.role));
     W.f64(w, p.x); W.f64(w, p.y); W.f64(w, p.vx); W.f64(w, p.vy); W.f64(w, p.face);
-    W.u8(w, enumW(ACTS, p.act)); W.f64(w, p.actT); W.f64(w, p.actDir); W.f64(w, p.stamina);
+    W.u8(w, enumW(ACTS, p.act)); W.f64(w, p.actT); W.f64(w, p.actDir); W.f64(w, p.stamina); W.f64(w, p.spr);
     W.u8(w, p.card); W.u8(w, p.sentOff ? 1 : 0); W.i8(w, p.ctrl);
     const a = p.attr; for (let k = 0; k < ATTRS.length; k++) W.u8(w, a[ATTRS[k]] | 0);   // integers 0..10 (createMatch)
   }
@@ -518,7 +519,7 @@ export function decodeFull(bytes, state) {
     if (!p) { p = state.players[i] = { attr: {} }; }
     p.id = R.u8(r); p.team = R.u8(r); p.num = R.u8(r); p.role = ROLES[R.u8(r)] ?? 'MF';
     p.x = R.f64(r); p.y = R.f64(r); p.vx = R.f64(r); p.vy = R.f64(r); p.face = R.f64(r);
-    p.act = ACTS[R.u8(r)] ?? 'idle'; p.actT = R.f64(r); p.actDir = R.f64(r); p.stamina = R.f64(r);
+    p.act = ACTS[R.u8(r)] ?? 'idle'; p.actT = R.f64(r); p.actDir = R.f64(r); p.stamina = R.f64(r); p.spr = R.f64(r);
     p.card = R.u8(r); p.sentOff = R.u8(r) === 1; p.ctrl = R.i8(r);
     if (!p.attr) p.attr = {};
     const a = p.attr; for (let k = 0; k < ATTRS.length; k++) a[ATTRS[k]] = R.u8(r);

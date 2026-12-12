@@ -27,6 +27,7 @@ import { keeperThink } from './keeper.js';
 import { carrier } from './carrier.js';
 import { deadPhase } from './setpiece.js';
 import { foulSeqIntents } from './foulseq.js';
+import { approachStep, offSpot } from './approach.js';
 import { ROLE, assignRoles, initAI } from './roles.js';
 import { prepareShape, formationTarget, supportTarget } from './shape.js';
 import { request, moveToT, levelOf, nearestOppR } from './util.js';
@@ -47,6 +48,7 @@ export function aiThink(ctx, state) {
     if (ph === 'foul' || ph === 'sendoff') { foulSeqIntents(ctx, state); return; }
     prepareShape(ctx, state, state.restart ? state.restart.team : -1); deadPhase(ctx, state);
     if (ph === 'reset') foulSeqIntents(ctx, state);
+    else if (state.aux.spWait !== 0 || offSpot(ctx, state)) approachStep(ctx, state);     // U10: the taker runs in (ai/approach.js)
     return;
   }
   const poss = b.owner >= 0 ? state.players[b.owner].team : -1;
@@ -109,7 +111,7 @@ function offBall(ctx, state, i, poss, sposs) {
       const sgn = attackSign(p.team, state.half), ogy = ownGoalY(p.team, state.half);
       const cd = (o.y - ogy) * sgn, e = w.engage[p.team] - 1.5, f = cd > 1 ? (e > 0 ? e : 0) / cd : 0;
       _t[0] = CX + (o.x - CX) * f; _t[1] = ogy + (o.y - ogy) * f;
-      moveToT(ctx, state, i, _t, false, A.roles.returnSprintBeyond_m);
+      moveToT(ctx, state, i, _t, false, -1);   // −1 = roles.returnSprintBeyond_m (util.moveToT; U10: no double argument)
       return;
     }
     case ROLE.COVER: {
@@ -163,7 +165,7 @@ function offBall(ctx, state, i, poss, sposs) {
         if (w.lineState[p.team] > 0 && p.role === 'DF') full = true;   // U5b: the trap steps up at a sprint
       }
       const rs = ctx.dutyFx[dutyRow(state, i) + FX.recSprint_m];
-      moveToT(ctx, state, i, _t, full, rs > 0 ? rs : A.roles.returnSprintBeyond_m);
+      moveToT(ctx, state, i, _t, full, rs > 0 ? rs : -1);
     }
   }
 }

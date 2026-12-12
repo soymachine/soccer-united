@@ -121,7 +121,9 @@ function koStates() {
   runTo(st, (s) => {
     if (s.half === 3 && !out.et3 && s.clock > 1) out.et3 = clone(s);
     if (s.half === 4 && !out.et4 && s.clock > 1) out.et4 = clone(s);
-    if (s.half >= 5 && s.aux.soN0 + s.aux.soN1 >= 3 && !out.so) out.so = clone(s);
+    // U10: the first state with ≥ 3 kicks AND a shootout goal (seed 1 on the bigger default pitch
+    // misses the first 3 kicks; the codec check needs non-zero soBits)
+    if (s.half >= 5 && s.aux.soN0 + s.aux.soN1 >= 3 && s.aux.soBits0 + s.aux.soBits1 > 0 && !out.so) out.so = clone(s);
     if (s.half >= 5 && s.aux.soN0 + s.aux.soN1 >= 4 && s.phase === 'penalty' && !out.so2) out.so2 = clone(s);
   });
   return out;

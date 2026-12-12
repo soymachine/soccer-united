@@ -24,7 +24,7 @@ import assert from 'node:assert/strict';
 import net from 'node:net';
 import crypto from 'node:crypto';
 import { startBroker } from '../server/broker.mjs';
-import { createMatch, createInput, hashState, encodeInput } from '../src/game/state.js';
+import { createMatch, createInput, hashState, encodeInput, INPUT_FRAME } from '../src/game/state.js';
 import { MSG, INPUT_BYTES, encodeInputPacket } from '../src/net/codec.js';
 import { createHost } from '../src/net/sync.js';
 import { createRoom, hostIdFor, parseJoinHash, normalizeCode } from '../src/net/room.js';
@@ -287,10 +287,10 @@ const SETUP = matchSetup(D.teams, { seed: 5, home: 'BRA', away: 'SCO', humans: [
 function runHost(ticks, junk) {
   const state = createMatch(SETUP);
   const host = createHost({ T: D.T, state, guestSlot: 1, send: () => {} });
-  const ring = new Uint8Array(256), hin = createInput(), gin = createInput();
+  const ring = new Uint8Array(128 * INPUT_FRAME), hin = createInput(), gin = createInput();
   let thrown = 0, firstErr = null;
   for (let t = 0; t < ticks; t++) {
-    tapeInput(1, t, gin); encodeInput(gin, ring, (t & 127) * 2);
+    tapeInput(1, t, gin); encodeInput(gin, ring, (t & 127) * INPUT_FRAME);
     host.receive('u', encodeInputPacket(t, (t * 16) & 0xffff, 0, ring, 127));
     if (junk) { try { junk(t, host); } catch (e) { thrown++; firstErr ??= e; } }
     tapeInput(0, t, hin);
@@ -313,7 +313,7 @@ test('host fuzz: non-INPUT binary junk of any size never throws and never change
       if (n) while (b[0] === MSG.INPUT) b[0] = rnd() & 255;
       host.receive(k === 0 ? 'r' : 'u', b);
     }
-    // truncated INPUT headers (shorter than 25 B) must be ignored too
+    // truncated INPUT headers (shorter than INPUT_BYTES, 33 B since U10) must be ignored too
     host.receive('u', new Uint8Array([MSG.INPUT, 255, 255, 255, 255]).subarray(0, 1 + (t % 5)));
   });
   assert.equal(fz.thrown, 0, String(fz.firstErr));
@@ -351,7 +351,7 @@ test('room: OFFERs with a wrong / missing protocol version are rejected before a
     const hostId = hostIdFor(room.code);
     assert.ok(b.clients.has(hostId), 'host registered sutd1-<CODE>-h');
     const g = await rawClient(b.port, { id: 'sutd1-g-test000001' });
-    const versions = [4, 2, 1, 0, '3', null, undefined];   // U7: PROTO 2; U9: PROTO 3
+    const versions = [5, 3, 2, 1, 0, '4', null, undefined];   // U7: PROTO 2; U9: PROTO 3; U10: PROTO 4
     for (const [i, v] of versions.entries()) {
       g.send({ type: 'OFFER', dst: hostId, payload: { sdp: { type: 'offer', sdp: 'v=0' }, type: 'data', connectionId: `dc_${i}`, metadata: v === undefined ? {} : { v } } });
     }
@@ -359,7 +359,7 @@ test('room: OFFERs with a wrong / missing protocol version are rejected before a
     const rej = g.msgs.filter((m) => m.type === 'CANDIDATE').map((m) => m.payload?.su?.reason);
     assert.deepEqual(rej, versions.map(() => 'version'));
     // payload junk does not crash the host's broker handler
-    for (const p of [null, 5, 'x', [], { metadata: 'x' }, { metadata: { v: 4 }, connectionId: { a: 1 } }]) g.send({ type: 'OFFER', dst: hostId, payload: p ?? {} });
+    for (const p of [null, 5, 'x', [], { metadata: 'x' }, { metadata: { v: 5 }, connectionId: { a: 1 } }]) g.send({ type: 'OFFER', dst: hostId, payload: p ?? {} });
     g.send({ type: 'CANDIDATE', dst: hostId, payload: { candidate: 'garbage' } });
     await sleep(300);
     assert.equal(room.status, 'waiting', 'host still waiting for a real guest');

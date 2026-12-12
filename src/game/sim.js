@@ -36,7 +36,7 @@ import { stepReferee, ensureReferee } from './ai/referee.js';
 import { scaledAi } from './ai/scale.js';
 import { contactsToEvents } from './events.js';
 import { initIntercept, predictBall, timesToBall } from './ai/intercept.js';
-import { initControl, readSticks, controlAftertouch, controlHumans } from './control.js';
+import { initControl, readSticks, controlAftertouch, controlHumans, sprintEnergy, sprintMul } from './control.js';
 import { aiThink, initAI } from './ai/team.js';
 import { executeRequests, stepActs, keeperSaves, dribble, possession, loseOnReverse, deflectBehind } from './actions.js';
 import { rand } from '../engine/math/prng.js';
@@ -368,6 +368,7 @@ function stepCtx(ctx, state, inputs) {
   if (b.owner >= 0 && (b.flags & HELD) && isGK(b.owner) && state.phase === 'play') clearKeeperBox(ctx, state);
   // 3. kinematics
   movePlayers(ctx, state);
+  sprintEnergy(ctx, state);                            // U10: sprint energy drain / recharge (control.js)
   // 4. actions
   executeRequests(ctx, state);
   stepActs(ctx, state);
@@ -526,7 +527,7 @@ function fatigue(ctx, state, p) {
     const top = pl.topSpeed_mps * (pl.speedAttrBase + pl.speedAttrPerPoint * p.attr.speed), v2 = p.vx * p.vx + p.vy * p.vy;
     const f = S.endBase - S.endPerPoint * p.attr.endurance;
     const sf = S.sprintFrac * top, rf = S.runFrac * top;
-    if (v2 > sf * sf) s -= S.drainSprint_perMin * f * gm;
+    if (v2 > sf * sf) s -= S.drainSprint_perMin * f * gm * (ctx.sprint[p.id] === 2 ? pl.sprint.staminaDrainMul : 1);   // U10: SPRINT tires more
     else if (v2 > rf * rf) s -= S.drainRun_perMin * f * gm;
     else s += S.recover_perMin * gm;
   } else s += S.recover_perMin * gm;
@@ -549,8 +550,10 @@ function movePlayers(ctx, state) {
     // never keeps stale params for a player in the same speed bucket)
     // U5 (D-U5-design-6): + the stamina bucket (fatigue) and, with the ball, dribbling
     const SB = ctx.stamBucket, bucket = SB > 0 ? Math.floor(p.stamina * SB) : SB;
-    const key = (withBall ? 2 : 0) + (cpu ? 1 : 0) + bucket * 4 + (withBall ? (p.attr.dribbling | 0) * 256 : 0), spd = p.attr.speed;   // dribbling: a context stepping two matches must not reuse params
-    if (ctx.mpKey[i] !== key || ctx.mpSpd[i] !== spd) { ctx.mpKey[i] = key; ctx.mpSpd[i] = spd; moverParams(ctx, p, withBall, cpu ? lvl.cpuSpeedMul : 1, bucket, i); }
+    // U10: + SPRINT boosted this tick (control.js ctx.sprint 2): top speed × sprintMul (pace)
+    const spr = ctx.sprint[i] === 2;
+    const key = (withBall ? 2 : 0) + (cpu ? 1 : 0) + bucket * 4 + (withBall ? (p.attr.dribbling | 0) * 256 : 0) + (spr ? 65536 : 0), spd = p.attr.speed;   // dribbling: a context stepping two matches must not reuse params
+    if (ctx.mpKey[i] !== key || ctx.mpSpd[i] !== spd) { ctx.mpKey[i] = key; ctx.mpSpd[i] = spd; moverParams(ctx, p, withBall, (cpu ? lvl.cpuSpeedMul : 1) * (spr ? sprintMul(T.gameplay.player.sprint, spd) : 1), bucket, i); }
     if (p.act === 'kick' || p.act === 'catch' || p.act === 'throwin') { ctx.ivx[i] = 0; ctx.ivy[i] = 0; }
     if (withBall && state.phase === 'play') loseOnReverse(ctx, state, i);
     stepMoverV(p, ctx.ivx, ctx.ivy, i, ctx.MP[i]);

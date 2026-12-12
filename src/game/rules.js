@@ -3,7 +3,11 @@
 // kick, or penalty in the box; cards), halves with time scaling, and the
 // phase machine. Every set piece resolves: the CPU takes after aux.takeT
 // (0.9–1.5 s), a human taker auto-takes after controls.autoTakeAfter_s, and
-// the sim forces a take after FORCE_TAKE_S whatever happens.
+// the sim forces a take after FORCE_TAKE_S whatever happens. U10 (ai/approach.js): a
+// throw-in / corner / goal kick / free kick from open play places nobody — the taker runs
+// to the ball and the kick waits for him and the fixed players (aux.spWait, clock stopped,
+// gameplay.setPiece.waitMax_s / takerMax_s so it never stalls); those timers count from
+// his arrival.
 //
 // Clock: state.clock = seconds played in the current half (real sim time),
 // running in play and set pieces (not during kick-off waits, goal
@@ -38,7 +42,7 @@ import {
 } from './pitch.js';
 import { kickoffLayouts, formationOf, applySendOffShape } from './teams.js';
 import { refereeFoul, refereeRaise, refereePoint } from './ai/referee.js';
-import { resetTarget, foulSpotOf } from './ai/foulseq.js';
+import { resetTarget, foulSpotOf, CORNER_SPOTS } from './ai/foulseq.js';
 import { emit } from './events.js';
 import { defaultAim } from './control.js';
 import { REQ, clamp, dist, setControl, slotFor, isGK, isFloored, isScripted, atan2, cos, sin, sqrt } from './common.js';
@@ -186,6 +190,7 @@ export function award(ctx, state, kind, team, x, y, walked = false) {
   b.owner = -1; b.flags = 0; b.at.t = AT_NEVER; b.at.kicker = -1;
   aux.kickId = -1; aux.passTo = -1; aux.shot = 0; aux.noDirect = 0; aux.holdT = 0; aux.penDive = 9;
   aux.offMask = 0;                                   // U5: a restart ends any offside position
+  aux.spWait = 0;
   aux.takeT = (kind === 'penalty' ? 1.2 : 0.9) + 0.6 * rand(state);
   // U4 (D-U4-game-1): after a staged foul ('reset' walk-in) the taker and every position are already set
   const taker = walked && state.restart && state.restart.takerId >= 0 ? state.restart.takerId : chooseTaker(state, kind, team, x, y);
@@ -196,6 +201,16 @@ export function award(ctx, state, kind, team, x, y, walked = false) {
   // taker behind the ball, facing the default aim
   const tp = state.players[taker], aim = defaultAim(state, team);
   if (walked) { tp.face = aim; humanTaker(state, team); return; }
+  // U10 (ai/approach.js; owner: "the player who takes it should arrive running, and wait until the
+  // players are in position"): nobody is placed; the taker runs in, the wall / corner box players
+  // (aux.fsMask) and opponents too close run to their spots, the kick waits for them (aux.spWait)
+  const SP = ctx.T.gameplay.setPiece;
+  if (SP && SP.approach && state.half < 5 && SP.kinds.indexOf(kind) >= 0) {
+    aux.spWait = 1;
+    aux.fsMask = kind === 'freekick' ? wallMask(ctx, state, team, x, y) : kind === 'corner' ? cornerMask(state, team, taker) : 0;
+    humanTaker(state, team);
+    return;
+  }
   tp.x = x - cos(aim) * 0.6; tp.y = y - sin(aim) * 0.6; tp.vx = 0; tp.vy = 0; tp.face = aim;
   if (kind === 'throw') {
     tp.x = x; tp.y = y; tp.act = 'throwin';
@@ -296,13 +311,54 @@ function setupPenalty(state, team, taker, defEnd) {
   }
 }
 
+/**
+ * U10: the corner box set-up as a mask (bit = player index) instead of placing them: per box
+ * spot (CORNER_SPOTS) the nearest attacker (not the taker, not the keeper) and the nearest
+ * defender (not the keeper). foulseq.resetTarget gives each his spot by his rank in the mask.
+ */
+function cornerMask(state, team, taker) {
+  const defEnd = defendedEnd(1 - team, state.half), gy = goalLineY(defEnd), into = intoPitch(defEnd);
+  let mask = 0;
+  for (let k = 0; k < 4; k++) {
+    const tx = CX + CORNER_SPOTS[k][0], ty = gy + into * CORNER_SPOTS[k][1];
+    for (let side = 0; side < 2; side++) {
+      const t = side === 0 ? team : 1 - team;
+      let a = -1, ad = 1e9;
+      for (let j = t * TEAM_SIZE + 1; j < t * TEAM_SIZE + TEAM_SIZE; j++) {
+        const q = state.players[j];
+        if (j === taker || q.sentOff || (mask >> j) & 1) continue;
+        const d = dist(q.x, q.y, tx, ty); if (d < ad) { ad = d; a = j; }
+      }
+      if (a >= 0) mask |= 1 << a;
+    }
+  }
+  return mask;
+}
+
+/** Free-kick wall (U4 walk-in, U10 approach): the 4/3/2 defenders nearest the ball for a kick < 20/25/30 m from goal, as a mask. */
+function wallMask(ctx, state, team, x, y) {
+  const M = ctx.T.gameplay.match, defTeam = 1 - team, gy = goalLineY(defendedEnd(defTeam, state.half)), d = dist(x, y, CX, gy);
+  let n = 0, mask = 0;
+  for (const w of M.wallSizes) if (d < w.under_m) { n = w.players; break; }
+  for (let k = 0; k < n; k++) {
+    let best = -1, bd = 1e9;
+    for (let j = defTeam * TEAM_SIZE + 1; j < defTeam * TEAM_SIZE + TEAM_SIZE; j++) {
+      if ((mask >> j) & 1 || state.players[j].sentOff) continue;
+      const dd = dist(state.players[j].x, state.players[j].y, x, y);
+      if (dd < bd) { bd = dd; best = j; }
+    }
+    if (best < 0) break;
+    mask |= 1 << best;
+  }
+  return mask;
+}
+
 /** Corner: 4 attackers into the box (near post, far post, spot, edge), 4 markers goal-side of them. */
 function setupCorner(state, team, taker, defEnd) {
   const gy = goalLineY(defEnd), into = intoPitch(defEnd);
-  const spots = [[CX - 3, 5], [CX + 3, 7], [CX - 1, 11], [CX + 5, 13]];
   let usedA = 0, usedD = 0;
   for (let k = 0; k < 4; k++) {
-    const tx = spots[k][0], ty = gy + into * spots[k][1];
+    const tx = CX + CORNER_SPOTS[k][0], ty = gy + into * CORNER_SPOTS[k][1];
     // nearest attacker (not the taker, not the keeper)
     let a = -1, ad = 1e9;
     for (let j = team * TEAM_SIZE + 1; j < team * TEAM_SIZE + TEAM_SIZE; j++) {
@@ -335,8 +391,9 @@ export function rules(ctx, state) {
   if (ph === 'reset') { stepReset(ctx, state); return; }
 
   if (isRestart(ph)) {
-    state.clock += ph === 'kickoff' ? 0 : dt;
+    state.clock += ph === 'kickoff' || aux.spWait > 0 ? 0 : dt;     // U10: stopped while the taker runs in
     if (ctx.taken) {
+      aux.spWait = 0; aux.fsMask = 0;
       state.restart = null; setPhase(ctx, state, 'play');
       if (state.half >= 5) shootoutTaken(ctx, state);
       return;
@@ -375,6 +432,7 @@ export function rules(ctx, state) {
 
   // ---- open play ----
   if (state.half >= 5) { shootoutKick(ctx, state); return; }      // knockout: a shootout kick in flight
+  if (aux.spWait !== 0) aux.spWait = 0;            // U10: a guest that saw the kick only in a snapshot
   state.clock += dt;
   const sp = b.vx * b.vx + b.vy * b.vy;
   aux.stillT = sp < 0.0025 && b.owner < 0 ? aux.stillT + dt : 0;
@@ -824,21 +882,7 @@ function beginReset(ctx, state) {
       if (q.sentOff || j === r.takerId || isGK(j)) continue;
       if (inPenaltyBox(q.x, q.y, defEnd) || dist(q.x, q.y, r.x, r.y) < M.wallDistance_m) mask |= 1 << j;
     }
-  } else {
-    const gy = goalLineY(defEnd), d = dist(r.x, r.y, CX, gy);
-    let n = 0;
-    for (const w of M.wallSizes) if (d < w.under_m) { n = w.players; break; }
-    for (let k = 0; k < n; k++) {
-      let best = -1, bd = 1e9;
-      for (let j = defTeam * TEAM_SIZE + 1; j < defTeam * TEAM_SIZE + TEAM_SIZE; j++) {
-        if ((mask >> j) & 1 || state.players[j].sentOff) continue;
-        const dd = dist(state.players[j].x, state.players[j].y, r.x, r.y);
-        if (dd < bd) { bd = dd; best = j; }
-      }
-      if (best < 0) break;
-      mask |= 1 << best;
-    }
-  }
+  } else mask = wallMask(ctx, state, r.team, r.x, r.y);
   aux.fsMask = mask;
   humanTaker(state, r.team);
   setPhase(ctx, state, 'reset');

@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import * as S from '../src/game/state.js';
 import teamsJson from '../data/teams.json' with { type: 'json' };
 
-const PLAYER_KEYS = ['id', 'team', 'num', 'role', 'x', 'y', 'vx', 'vy', 'face', 'act', 'actT', 'actDir', 'stamina', 'card', 'sentOff', 'ctrl', 'attr'];
+const PLAYER_KEYS = ['id', 'team', 'num', 'role', 'x', 'y', 'vx', 'vy', 'face', 'act', 'actT', 'actDir', 'stamina', 'card', 'sentOff', 'ctrl', 'spr', 'attr'];   // U10: + spr (sprint energy)
 
 test('createMatch returns exactly the §4.3 shape', () => {
   const s = S.createMatch({ seed: 7 });
@@ -89,11 +89,11 @@ test('hashState: pure, order-sensitive, detects small changes', () => {
   assert.ok(Number.isInteger(h) && h >= 0 && h < 2 ** 32);
 });
 
-test('InputFrame codec: 2 bytes, round-trip, vector helpers', () => {
-  for (let ang = 0; ang < 256; ang += 7) for (let mag = 0; mag < 16; mag++) for (const fire of [false, true]) for (const fire2 of [false, true]) for (const shoot of [false, true]) for (const thru of [false, true]) {
-    const inp = { ang, mag, fire, fire2, shoot, thru };   // U7: + SHOOT (bit 2); U9: + THRU (bit 3)
+test('InputFrame codec: 3 bytes (U10, was 2), round-trip, vector helpers', () => {
+  for (let ang = 0; ang < 256; ang += 7) for (let mag = 0; mag < 16; mag++) for (const fire of [false, true]) for (const fire2 of [false, true]) for (const shoot of [false, true]) for (const thru of [false, true]) for (const sprint of [false, true]) {
+    const inp = { ang, mag, fire, fire2, shoot, thru, sprint };   // U7: + SHOOT (bit 2); U9: + THRU (bit 3); U10: + SPRINT (byte 2 bit 0)
     const b = S.encodeInput(inp);
-    assert.equal(b.length, 2);
+    assert.equal(b.length, 3);
     assert.deepEqual(S.decodeInput(b), inp);
   }
   const right = S.inputFromVector(1, 0), down = S.inputFromVector(0, 1), left = S.inputFromVector(-1, 0), up = S.inputFromVector(0, -1);

@@ -8,14 +8,15 @@
 //
 // Mapping (W3C standard): left stick / d-pad = direction, A (0) = FIRE,
 // B (1) = B / fire2 (U9: lofted pass with the ball, switch without), X (2) = SHOOT (U7), Y (3) = THRU (U9:
-// through pass with the ball, switch without), LB (4) / RB (5) = sw (U9: switch only), Start (9) = pause. Nav types: up down left right fire back pause
+// through pass with the ball, switch without), LB (4) / RB (5) = sw (U9: switch only), RT (7) = SPRINT (U10, held),
+// Start (9) = pause. Nav types: up down left right fire back pause
 // (U5: LB (4) / RB (5) = tabPrev / tabNext, Y (3) = auto — SQUAD / TACTIC screen).
 
 const DEAD = 0.25;
 const REPEAT_FIRST = 18, REPEAT_EVERY = 6;   // ticks
 
 export function createGamepads(nav = typeof navigator !== 'undefined' ? navigator : null) {
-  const pads = [0, 1, 2, 3].map(() => ({ connected: false, dx: 0, dy: 0, fire: false, fire2: false, shoot: false, thru: false, sw: false, start: false,
+  const pads = [0, 1, 2, 3].map(() => ({ connected: false, dx: 0, dy: 0, fire: false, fire2: false, shoot: false, thru: false, sw: false, sprint: false, start: false,
     prev: { u: false, d: false, l: false, r: false, a: false, b: false, s: false }, hold: 0, lastUse: 0 }));
   let seen = false;
   if (typeof window !== 'undefined') window.addEventListener('gamepadconnected', () => { seen = true; });
@@ -31,7 +32,7 @@ export function createGamepads(nav = typeof navigator !== 'undefined' ? navigato
       gp.count = 0;
       for (let i = 0; i < 4; i++) {
         const p = pads[i], g = list && list[i];
-        if (!g || !g.connected) { p.connected = false; p.dx = p.dy = 0; p.fire = p.fire2 = p.shoot = p.thru = p.sw = p.start = false; continue; }
+        if (!g || !g.connected) { p.connected = false; p.dx = p.dy = 0; p.fire = p.fire2 = p.shoot = p.thru = p.sw = p.sprint = p.start = false; continue; }
         p.connected = true; gp.count++;
         const btn = (k) => !!(g.buttons[k] && g.buttons[k].pressed);
         let dx = g.axes[0] || 0, dy = g.axes[1] || 0;
@@ -39,9 +40,10 @@ export function createGamepads(nav = typeof navigator !== 'undefined' ? navigato
         if (btn(14)) dx = -1; if (btn(15)) dx = 1; if (btn(12)) dy = -1; if (btn(13)) dy = 1;
         p.dx = dx; p.dy = dy; p.fire = btn(0); p.fire2 = btn(1); p.shoot = btn(2); p.start = btn(9);   // U7: X (2) = SHOOT
         p.thru = btn(3); p.sw = btn(4) || btn(5);   // U9: Y = through pass, LB / RB = switch
+        p.sprint = btn(7) || (g.buttons[7] ? g.buttons[7].value > 0.3 : false);   // U10: RT (R2) = SPRINT (analog trigger: > 30 %)
         const cur = { u: dy < -0.5, d: dy > 0.5, l: dx < -0.5, r: dx > 0.5, a: p.fire, b: p.fire2, s: p.start,
           lb: btn(4), rb: btn(5), y: btn(3) };   // U5: LB/RB tabs, Y = AUTO (SQUAD / TACTIC)
-        const any = dx !== 0 || dy !== 0 || p.fire || p.fire2 || p.shoot || p.thru || p.sw || p.start;
+        const any = dx !== 0 || dy !== 0 || p.fire || p.fire2 || p.shoot || p.thru || p.sw || p.sprint || p.start;
         if (any) { p.lastUse = performance.now(); gp.lastUse = p.lastUse; }
         if (onNav) {
           const dir = cur.u ? 'up' : cur.d ? 'down' : cur.l ? 'left' : cur.r ? 'right' : null;

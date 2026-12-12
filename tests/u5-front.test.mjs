@@ -47,7 +47,7 @@ function toSquad(m, mode = 'cpu') {
 }
 
 test('options v3: OFFSIDE defaults ON; a pre-v3 OFF is dropped once; a v3 OFF sticks', () => {
-  assert.equal(OPTIONS_VERSION, 3);
+  assert.ok(OPTIONS_VERSION >= 3);   // U10: 4 (the PITCH SIZE default became HUGE; tests/u10-setpieces)
   assert.equal(DEFAULT_OPTIONS.offside, true);
   assert.equal(loadOptions(mem()).offside, true);
   const old = loadOptions(mem({ 'su.options': JSON.stringify({ offside: false, radar: false, ov: 2, difficulty: 'hard' }) }));

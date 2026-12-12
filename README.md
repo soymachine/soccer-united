@@ -31,10 +31,11 @@ Tests: `node --test`. QA tools: `tools/qa/README.md`.
 | Shoot (X) | X | H |
 | B: lofted pass / switch | Z | G |
 | Y: through pass / switch (U9) | C | T |
+| Sprint (hold, U10) | Left Shift | J |
 | Pause | Esc / P | Esc / P |
 | Zoom in / out (in play) | `+` / `-` (also numpad), mouse wheel, trackpad pinch | same |
-| Gamepad | stick / d-pad, A = pass / fire, X = shoot, B = lofted pass, Y = through pass, LB / RB = switch, Start = pause | |
-| Touch (U9) | left stick, right buttons A (pass / fire), B (lofted / switch), X (shoot), Y (through / switch) | |
+| Gamepad | stick / d-pad, A = pass / fire, X = shoot, B = lofted pass, Y = through pass, LB / RB = switch, RT (R2) = sprint (hold), Start = pause | |
+| Touch (U9, U10) | left stick, right buttons A (pass / fire), B (lofted / switch), X (shoot), Y (through / switch), S (sprint, hold) | |
 | Squad / tactic screen | ↑↓ row, ←→ change, Enter/Space = fire, Q / E / Tab = tab, Y = auto line-up, P = play, Esc = back | pad: LB/RB tab, Y auto, Start play |
 | Squad board (U6) | mouse / finger: drag a player onto another (swap, or bench → starter = sub); keys / pad: FIRE pick, ↑↓ target, FIRE drop, Esc cancel | |
 | Player orders (U6) | TACTIC → PLAYER ORDERS ▶ (or tap a shirt), arrows move between shirts, FIRE opens his panel, ←→ change an order | |
@@ -58,7 +59,7 @@ a restart or a keeper catch goes to one of you. The host sets the team's tactics
 the ball first (the moving ball's path counts, not only the distance). With the stick held, mates
 in that direction from your player are preferred.
 
-**Online (U7):** both players use the P1 controls (arrows, Space, X, Z, C), and each side picks its
+**Online (U7):** both players use the P1 controls (arrows, Space, X, Z, C, Left Shift), and each side picks its
 own team on the team-select screen. The pause menu opens only at a dead ball (ball out, foul,
 goal, kick-off). A press during play arms it for the next stoppage. The match stays frozen until
 both players have left the pause menu.
@@ -69,15 +70,19 @@ pass. Without the ball, SHOOT slides at once (a header when the ball is in the a
 
 ### With the ball (U9: one button per kind of kick)
 Each held button fills a **charge bar** under your player (25 px, white zone ticks at a third and
-two thirds). Release to kick; a full bar kicks by itself after a short hold at the top. Only one
-bar charges at a time.
+two thirds). U10: the bar fills in **0.55 s** (`controls.barTime_s`, was 0.9 s) and its colour shows
+the zone it has reached: **white** below the first tick, **yellow** between the ticks, **red** past
+the second. Release to kick; a full bar kicks by itself 0.25 s after it is full
+(`controls.barHoldFull_s`). Only one bar charges at a time. **While a bar charges your player runs and
+turns exactly as without it** (U10: no slow-down, no wind-up pose); the kick goes along the stick (or
+your facing) held at the release.
 - **A / FIRE (press)**: an **instant short pass**, no bar. It goes to the team-mate inside ±45° of
   the stick (or your facing) chosen as before (dead ahead and a clear lane win), struck so that it
   **arrives at about 14 m/s** (`kicks.pass.human.arrive_mps`). Nobody in the cone: a medium ground
   ball along the stick. Pressing A while our pass comes to you queues a first-time pass.
 - **SHOOT (X) (hold)**: the bar is **power and height** together. Released early it is a low, hard
   ground shot; the middle zone rises to about bar height; the end (red past the HIGH tick) is a high
-  shot that can go over. Away from goal the same bar is a driven pass along the stick.
+  shot that can go over. U10: shots are struck harder (27 to 35 m/s over the bar, was 24 to 32). Away from goal the same bar is a driven pass along the stick.
 - **B (hold)**: a **lofted pass**. The bar sets the distance (14 to 55 m). It goes to the team-mate
   in the stick direction whose distance is nearest that, and lands just ahead of his run; with nobody
   there it lands at that distance along the stick.
@@ -87,6 +92,14 @@ bar charges at a time.
 - **Aftertouch** after a kick still works (stick back = lob / dip, 90° = curl); the direction you
   were holding when you released counts as neutral until you move the stick.
 - **Control follows your pass (U6)**: any pass with a receiver makes him your player on the kick.
+- **SPRINT (hold, U10)**: Left Shift (P1) / J (P2) / pad RT / touch S. While you hold it and move,
+  your player runs faster: × 1.2 at pace 5, + 0.02 per pace point (pace 9 ≈ × 1.28, pace 2 ≈ × 1.14),
+  with or without the ball (you keep it: the dribble lead is shortened so the faster ball stays at your feet). Each player has his own **sprint
+  energy**: about 3.5 s of sprinting empties it, and it refills in about 5.5 s once you let go (slower
+  when the player is tired). With no energy left SPRINT does nothing until it refills. Sprinting also
+  costs more of the long-term match stamina. A small gauge under your player (slot colour, red when
+  empty) shows the energy while it is not full. CPU players do not sprint. Tunable under
+  `?debug=true` → DEBUG → SPRINT (`gameplay.player.sprint`, `dribble.sprintLead_m`).
 - The pre-U9 layout (tap FIRE = pass, hold = driven kick) is kept behind
   `gameplay.json controls.passOnPress = false`.
 

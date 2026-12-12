@@ -22,10 +22,10 @@ const lib = createClipLibrary(JSONS);
 const { T, teams } = loadData();
 
 /** Run a match for n ticks, updating the view every tick (alpha 1). Collects kick alignment and act/clip pairs. */
-function run({ n = 3600, seed = 4, humans = [null, null], half = 90, home, away, bot = makeBot } = {}) {
+function run({ n = 3600, seed = 4, humans = [null, null], half = 90, home, away, bot = makeBot, TT = T } = {}) {
   const setup = matchSetup(teams, { seed, humans, halfLength_s: half, home, away });
   const state = createMatch(setup), prev = createMatch(setup);
-  const sim = createSim(T);
+  const sim = createSim(TT);
   const mv = createMatchView({ T, palette: createPalette(T.render.palette), lib, setup });
   const view = { characters: [], ball: null };
   const bots = [humans[0] ? bot(0) : null, humans[1] ? bot(1) : null];
@@ -127,9 +127,12 @@ test('match view: human windup holds the shot clip and releases it on the kick',
       return base(state);
     };
   };
+  // U10 (D-U10-1): a SHOOT charge no longer enters act 'windup' (the carrier keeps running), so the
+  // wind-up clip is only reached with the pre-U9 controls (controls.passOnPress false)
+  const TL = structuredClone(T); TL.gameplay.controls.passOnPress = false;
   let w = [];
   for (const seed of [4, 2, 5, 1, 8]) {
-    const { kicks } = run({ n: 7200, seed, humans: [{ team: 0 }, null], bot: holdBot });
+    const { kicks } = run({ n: 7200, seed, humans: [{ team: 0 }, null], bot: holdBot, TT: TL });
     w = kicks.filter((k) => k.from === 'windup');
     if (w.length) break;
   }

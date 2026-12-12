@@ -44,11 +44,11 @@ export function runAiMatch(T, teams, n = 3600, every = 600, seed = 11, home = 'E
   return { exact: out, grid: hashState(st) >>> 0, tick: st.tick, score: st.score.slice(), goals, phase: st.phase };
 }
 
-/** Wrap a sim so every step's inputs are logged (2 × 2 bytes per tick, the codec form). */
+/** Wrap a sim so every step's inputs are logged (2 × 3 bytes per tick, the codec form; U10: + the SPRINT byte). */
 export function recordingSim(sim, log) {
   const enc = (inp, o) => {
-    if (!inp) { log.push(255, 255); return; }
-    log.push(inp.ang & 255, ((inp.mag & 15) << 4) | (inp.fire ? 1 : 0) | (inp.fire2 ? 2 : 0) | (inp.shoot ? 4 : 0) | (inp.thru ? 8 : 0));   // U9: SHOOT / THRU bits too
+    if (!inp) { log.push(255, 255, 255); return; }
+    log.push(inp.ang & 255, ((inp.mag & 15) << 4) | (inp.fire ? 1 : 0) | (inp.fire2 ? 2 : 0) | (inp.shoot ? 4 : 0) | (inp.thru ? 8 : 0), inp.sprint ? 1 : 0);   // U9: SHOOT / THRU bits too; U10: SPRINT
     void o;
   };
   return { ...sim, step(state, inputs) { enc(inputs[0]); enc(inputs[1]); return sim.step(state, inputs); } };
@@ -58,9 +58,9 @@ export function recordingSim(sim, log) {
 export function replayLog(T, setup, log, checkEvery = 3600) {
   const st = createMatch(setup), sim = createSim(T);
   const a = createInput(), b = createInput(), inputs = [a, b], out = new Map();
-  const dec = (o, i) => { const x = log[i], y = log[i + 1]; if (x === 255 && y === 255) return null; o.ang = x; o.mag = y >> 4; o.fire = (y & 1) !== 0; o.fire2 = (y & 2) !== 0; o.shoot = (y & 4) !== 0; o.thru = (y & 8) !== 0; return o; };
-  for (let k = 0; k * 4 < log.length; k++) {
-    inputs[0] = dec(a, k * 4); inputs[1] = dec(b, k * 4 + 2);
+  const dec = (o, i) => { const x = log[i], y = log[i + 1]; if (x === 255 && y === 255 && log[i + 2] === 255) return null; o.ang = x; o.mag = y >> 4; o.fire = (y & 1) !== 0; o.fire2 = (y & 2) !== 0; o.shoot = (y & 4) !== 0; o.thru = (y & 8) !== 0; o.sprint = (log[i + 2] & 1) !== 0; return o; };
+  for (let k = 0; k * 6 < log.length; k++) {
+    inputs[0] = dec(a, k * 6); inputs[1] = dec(b, k * 6 + 3);
     sim.step(st, inputs);
     if (st.tick % checkEvery === 0) out.set(st.tick, exactHash(st));
   }

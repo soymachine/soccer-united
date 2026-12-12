@@ -19,7 +19,9 @@
 // predicted path (ctx.path, ai/intercept.js) when that path comes within
 // pathClear_m of his spot. Dead balls: keepAway_m + 2 from the spot, toward the
 // centre of the pitch. Speeds: jog jog_mps, sprint sprint_mps when more than
-// sprintBeyond_m from the spot; acceleration accel_mps2.
+// sprintBeyond_m from the spot; acceleration accel_mps2. U10 (owner: "the referee
+// should run faster"): faster jog/sprint/accel, and at a foul he sprints at
+// approach_mps either to the offender (card) or toward the foul spot (no card).
 //
 // Deterministic: dmath through common.js, no PRNG, no allocation.
 
@@ -31,8 +33,9 @@ import { SAMPLES } from './intercept.js';
 const PATH_N = SAMPLES < 41 ? SAMPLES : 41;   // the next 2 s of the predicted ball path
 
 const DEF = Object.freeze({
-  whistleHold_s: 0.6, cardShow_s: 1.6, jog_mps: 4.2, sprint_mps: 7.2, sprintBeyond_m: 14, accel_mps2: 7,
+  whistleHold_s: 0.6, cardShow_s: 1.6, jog_mps: 5, sprint_mps: 8.6, sprintBeyond_m: 10, accel_mps2: 9,
   keepAway_m: 9, diagMaxOff_m: 16, pathClear_m: 3.5, centrePull: 0.2, centrePullMax_m: 10,
+  approach_mps: 9.5, cardDist_m: 2.2, foulSpotDist_m: 6,
 });
 const RUN_V2 = 0.36;            // (0.6 m/s)² — run vs idle
 
@@ -103,6 +106,10 @@ export function stepReferee(ctx, state) {
     r.face = attackAngle(state.restart.team, state.half);
   }
   // ---- movement ----
+  // U10 (owner: "when there is a foul, the referee should run faster"): with no card to show (or
+  // after a yellow) he sprints toward the foul spot during 'foul', pointing, and stops
+  // foulSpotDist_m short of it
+  if (ph === 'foul' && r.act === 'point' && r.target < 0 && state.restart) { toSpot(ctx, state, R, r); return; }
   if (still) { brake(r, R.accel_mps2 * dt); r.x += r.vx * dt; r.y += r.vy * dt; return; }
   // U4 (D-U4-game-1): run to the offender to show the card (act stays 'run', target = him)
   if (r.act === 'run' && r.target >= 0 && ph === 'foul') { approach(ctx, state, R, r); return; }
@@ -153,6 +160,24 @@ function approach(ctx, state, R, r) {
   if (al > amax) { r.vx += (ax / al) * amax; r.vy += (ay / al) * amax; } else { r.vx = wx; r.vy = wy; }
   r.x += r.vx * dt; r.y += r.vy * dt;
   r.face = ul < 6 || r.vx * r.vx + r.vy * r.vy < 6.25 ? atan2(q.y - r.y, q.x - r.x) : atan2(r.vy, r.vx);
+}
+
+/** U10: 'foul' without a card: sprint (approach_mps) to foulSpotDist_m from the restart spot, on his side of it. */
+function toSpot(ctx, state, R, r) {
+  const q = state.restart, dt = ctx.dt;
+  let ux = r.x - q.x, uy = r.y - q.y;
+  const ul = sqrt(ux * ux + uy * uy), keep = R.foulSpotDist_m ?? 6;
+  if (ul < 1e-6) { ux = q.x < CX ? 1 : -1; uy = 0; } else { ux /= ul; uy /= ul; }
+  const tx = clamp(q.x + ux * keep, -1.5, WIDTH + 1.5), ty = clamp(q.y + uy * keep, -1.5, LENGTH + 1.5);
+  const dx = tx - r.x, dy = ty - r.y, d = sqrt(dx * dx + dy * dy);
+  let want = ul > keep ? (R.approach_mps ?? R.sprint_mps) : 0;
+  if (want > d * 2.5) want = d * 2.5;
+  let wx = 0, wy = 0;
+  if (want > 0 && d > 0.05) { wx = (dx / d) * want; wy = (dy / d) * want; }
+  const ax = wx - r.vx, ay = wy - r.vy, al = sqrt(ax * ax + ay * ay), amax = R.accel_mps2 * 1.5 * dt;
+  if (al > amax) { r.vx += (ax / al) * amax; r.vy += (ay / al) * amax; } else { r.vx = wx; r.vy = wy; }
+  r.x += r.vx * dt; r.y += r.vy * dt;
+  if (r.vx * r.vx + r.vy * r.vy > 6.25) r.face = atan2(r.vy, r.vx);     // else: pointing (face set above)
 }
 
 function brake(r, dv) {

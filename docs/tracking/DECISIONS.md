@@ -1199,3 +1199,14 @@ FRONT codes against this; GAME owns every file named here. Everything is pure an
 - One misread per kick from a hash of the kick tick (no PRNG step), scaled by rating, fading in over 0.6 s; dive error along the line, growing with stretch, never to the wrong side.
 ### D-U9-fix-1: slides stay near the pitch
 - CPU slides must end within slideOut_m (1.5 m) of a line; scripted slide/floor motion stops at the 2.5 m apron.
+
+### D-U10-1: faster coloured bar, charging is normal control
+- barTime 0.55 s, zone colours white/yellow/red; no wind-up act or slowdown while charging, kick direction taken on release; the keeper reads a charge via common.isWindingUp. Shot bar 27–35 m/s.
+### D-U10-2: sprint button with short-term energy
+- Held SPRINT, separate energy p.spr (3.5 s drain, 5.5 s recharge scaled by stamina), pace-scaled multiplier, no boost when empty, long-term stamina drains ×2. CPU never sprints (keeps AI balance). InputFrame 3 B → PROTO 4, FULL v9.
+### D-U10-3: default pitch HUGE 3/2
+- Owner asked for a bigger pitch; 3/2 is the net codec's position limit. AI tuning stays referenced to 4/3 and is scaled. OPTIONS_VERSION 4 drops a saved pre-v4 'large' once.
+### D-U10-4: referee keeps up
+- Foul run 9.5 m/s to 6 m from the spot (also without a card); jog 5, sprint 8.6, accel 9.
+### D-U10-5: set-piece approach
+- Throw-in / corner / goal kick / free kick: the taker runs to the ball, others to their spots; ready = taker on spot and (players within 1 m or 3.5 s); 7 s hard guard; clock stopped; a human press is queued and played 0.3 s after arrival; aux.spWait hashed. Not for staged-foul walked restarts, penalties, kick-offs, shootout.

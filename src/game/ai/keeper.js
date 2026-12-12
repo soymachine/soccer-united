@@ -31,7 +31,7 @@ import { BALL_FLAGS, makeBall } from '../state.js';
 import { stepBallP } from '../../engine/physics/ball.js';
 import { CX, GOAL, WIDTH, LENGTH, defendedEnd, goalLineY, intoPitch, objInPenaltyBox } from '../pitch.js';
 import { startDive } from '../actions.js';
-import { REQ, atan2, sqrt, abs, clamp, dist, attackAngle, DEG, isScripted } from '../common.js';
+import { REQ, atan2, sqrt, abs, clamp, dist, attackAngle, DEG, isScripted, isWindingUp } from '../common.js';
 import { posValue, nearestOpp, levelOf, gaussR } from './util.js';
 import { laneMargin, marginToP } from './lanes.js';
 
@@ -269,7 +269,7 @@ function keeperPosition(ctx, state, i) {
   // so a long telegraphed wind-up is easier to save than a snap shot (B2-fix-game)
   const o = b.owner >= 0 ? state.players[b.owner] : null;
   const ox = o ? o.x - CX : 0, oy = o ? o.y - gy : 0;
-  if (o && o.team !== team && o.act === 'windup' && ox * ox + oy * oy < KA.readWindupDist_m * KA.readWindupDist_m) {
+  if (o && o.team !== team && isWindingUp(state, b.owner) && ox * ox + oy * oy < KA.readWindupDist_m * KA.readWindupDist_m) {   // U10: + a human SHOOT charge
     _s[0] = levelOf(ctx, state, team).keeperReaction_s * (1.3 - 0.06 * p.attr.keeping) * K.reactionMul;
     startReaction(ctx, state, team);
     if (team === 0) aux.react0 += dt * KA.readWindup; else aux.react1 += dt * KA.readWindup;
@@ -290,7 +290,7 @@ function keeperPosition(ctx, state, i) {
     // narrows the angle instead (rushing from 10 m left the near post open, B2-fix-game)
     // a shooter winding up (a telegraphed, slow-moving shot) is rushed from further out
     // (rushWindup_m): a 0.6 s full-power wind-up 6 m out scored every time (B3-fix-game)
-    rush = b.owner < 0 || dMe < (state.players[b.owner].act === 'windup' ? KA.rushWindup_m : KA.rushCarrier_m);
+    rush = b.owner < 0 || dMe < (isWindingUp(state, b.owner) ? KA.rushWindup_m : KA.rushCarrier_m);
     for (let j = team * 11 + 1; rush && j < team * 11 + 11; j++) {
       const q = state.players[j];
       const qx = q.x - b.x, qy = q.y - b.y;

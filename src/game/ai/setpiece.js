@@ -6,7 +6,8 @@
 //   goal       walk back to the home position
 //   kickoff / penalty  stay where rules.js placed them
 //   corner     players rules.setupCorner put in the box (4 attackers, 4
-//              markers) hold; everyone else takes his formation spot
+//              markers; U10: they run there during the approach, ai/approach.js)
+//              hold; everyone else takes his formation spot
 //   freekick   the wall (defenders within wallHold_m of the ball) holds;
 //              near goal the attacking FW/MF move into box spots
 //   throw      the two nearest team-mates offer short options
@@ -60,6 +61,7 @@ export function deadPhase(ctx, state) {
     if (!r) continue;
     if (r.takerId === i) {
       if (state.phase !== r.kind) continue;          // U4: still walking to the ball ('reset', ai/foulseq.js)
+      if (state.aux.spWait > 0) continue;            // U10: still running to the ball (ai/approach.js)
       p.face = defaultAim(state, p.team);
       if (state.phase === r.kind && state.phaseT >= state.aux.takeT) takeRestart(ctx, state, i);
       continue;

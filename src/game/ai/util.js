@@ -61,7 +61,11 @@ export function moveToT(ctx, state, i, t, full, sprint) {
   }
   const pl = ctx.T.gameplay.player;                          // = planSpeed(T, p), inline (no double return)
   const top = pl.topSpeed_mps * (pl.speedAttrBase + pl.speedAttrPerPoint * p.attr.speed);
-  let v = full || d > sprint ? top * 1.2 : top * ctx.AI.roles.returnSpeedMul;
+  // U10: sprint < 0 = this team's roles.returnSprintBeyond_m, read here: it is a double on the
+  // default (3/2) pitch, and a double argument (or a double phi with the argument) boxes a heap
+  // number per call (ai.test aiThink budget, sim-cold-alloc)
+  const far = sprint < 0 ? d > ctx.AIt[p.team].roles.returnSprintBeyond_m : d > sprint;
+  let v = full || far ? top * 1.2 : top * ctx.AI.roles.returnSpeedMul;
   if (v > d * 2.5 && !full) v = d * 2.5;
   ctx.ivx[i] = (dx / d) * v; ctx.ivy[i] = (dy / d) * v;
 }

@@ -76,15 +76,19 @@ export const DEFAULT_OPTIONS = Object.freeze({
 // 3 (U5, D-U5-design-4 / D-U5-front-2): OFFSIDE defaults to ON (the rule now exists and the
 // tactics lean on it). An OFF saved before v3 was only the old default (the option did nothing),
 // so it is dropped once like RADAR in v2; a choice saved from v3 on is kept.
-export const OPTIONS_VERSION = 3;
+// 4 (U10, owner: "make the pitch bigger"): PITCH SIZE defaults to HUGE. A LARGE saved before v4 was
+// the old default (every save wrote it), so it is dropped once; any other size, or a choice saved
+// from v4 on, is kept.
+export const OPTIONS_VERSION = 4;
 export function loadOptions(storage = globalThis.localStorage) {
   const o = { ...DEFAULT_OPTIONS };
   try {
     const s = JSON.parse(storage?.getItem('su.options') || '{}');
-    const old = !(s.ov >= 2), pre3 = !(s.ov >= 3);
+    const old = !(s.ov >= 2), pre3 = !(s.ov >= 3), pre4 = !(s.ov >= 4);
     for (const d of OPTION_DEFS) {
       if (old && d.key === 'radar') continue;
       if (pre3 && d.key === 'offside') continue;
+      if (pre4 && d.key === 'pitchSize' && s.pitchSize === 'large') continue;
       if (d.values && d.values.includes(s[d.key])) o[d.key] = s[d.key];
     }
   } catch { /* corrupt or unavailable storage: defaults */ }
@@ -132,8 +136,8 @@ const ITEM_HIT = { x0: 40, x1: 279 };
 const VIEW_Y = 178, BOARD_EXIT = new Set(['fire', 'back', 'pause', 'tap', 'tabPrev', 'tabNext']);
 const KEY_WORDS = ['ENTER', 'ESC'], PAD_WORDS = ['FIRE', 'B'], TOUCH_WORDS = ['TAP', 'BACK'];
 /** U8 CONTROLS table: [action, label] rows and the layout (columns x, first row y, row step, menu items y). */
-const KEY_ROWS = [['up', 'UP'], ['down', 'DOWN'], ['left', 'LEFT'], ['right', 'RIGHT'], ['fire', 'FIRE / PASS'], ['shoot', 'SHOOT'], ['fire2', 'B / LOFT / SWITCH'], ['thru', 'Y / THROUGH']];
-const CT = { x: [36, 140, 222], y0: 56, dy: 11, items: 172 };   // U9: 8 rows (THROUGH added)
+const KEY_ROWS = [['up', 'UP'], ['down', 'DOWN'], ['left', 'LEFT'], ['right', 'RIGHT'], ['fire', 'FIRE / PASS'], ['shoot', 'SHOOT'], ['fire2', 'B / LOFT / SWITCH'], ['thru', 'Y / THROUGH'], ['sprint', 'SPRINT']];
+const CT = { x: [36, 140, 222], y0: 56, dy: 10, items: 172 };   // U9: 8 rows (THROUGH added); U10: 9 rows (SPRINT), 10 px apart
 
 export function createMenus({ teams, options, env }) {
   let list = teams?.teams || [];
@@ -387,7 +391,7 @@ export function createMenus({ teams, options, env }) {
         return out;
       }
       case 'controls': {
-        // U8: 7 key rows (U9: 8) (the table; drawn by drawControls) + RESET KEYS / HOW TO PLAY / BACK
+        // U8: 7 key rows (U9: 8, U10: 9) (the table; drawn by drawControls) + RESET KEYS / HOW TO PLAY / BACK
         const out = KEY_ROWS.map(([a, label], i) => ({ label, key: a, x: CT.x[0], y: CT.y0 + CT.dy * i, row: true, fire: () => startCapture() }));
         out.push({ label: 'RESET KEYS', x: 40, y: CT.items, fire: () => { setKeys(DEFAULT_BINDINGS); note('KEYS RESET'); } });
         out.push({ label: 'HOW TO PLAY', x: 40, y: CT.items + 13, fire: () => go('howto') });
@@ -915,18 +919,19 @@ export function createMenus({ teams, options, env }) {
   }
   /** U8: HOW TO PLAY (the help rows that were under the key table): [section, line] pairs. */
   const HOW = [
-    // U9 (D-U9-1): pass on press, B lofted / Y through bars, SHOOT bar = power + height, NEXT arrow
+    // U9 (D-U9-1): pass on press, B lofted / Y through bars, SHOOT bar = power + height, NEXT arrow; U10: SPRINT, bar colours
     ['WITH THE BALL', 'A/FIRE: QUICK PASS TO MATE IN STICK DIR'],
     ['', 'B: HOLD FOR LOFTED PASS, BAR = DISTANCE'],
     ['', 'Y: HOLD FOR THROUGH BALL, BAR = LEAD'],
-    ['', 'SHOOT: HOLD, BAR = POWER, END = HIGH'],
+    ['', 'SHOOT: HOLD, BAR = POWER, RED = HIGH'],
     ['', 'AFTER A KICK: STICK BACK LOB, SIDE CURL'],
     ['WITHOUT THE BALL', 'TAP FIRE: SWITCH, THE STICK PICKS WHO'],
     ['', 'BLINKING ARROW: WHO YOU SWITCH TO'],
     ['', 'HOLD FIRE OR SHOOT: SLIDE TACKLE'],
     ['', 'B Y LB RB: SWITCH  AIR BALL: FIRE=HEAD'],
-    ['MORE', 'PAD A PASS X SHOOT B LOFT Y THROUGH'],
-    ['', 'KEYS P1 SPC X Z C   P2 F H G T'],
+    ['MORE', 'HOLD SPRINT (RT): RUN FASTER TILL EMPTY'],
+    ['', 'PAD A PASS X SHOOT B LOFT Y THROUGH'],
+    ['', 'KEYS P1 SPC X Z C SHIFT  P2 F H G T J'],
     ['', 'ESC/P PAUSE  PAUSE>TACTICS  +/-: ZOOM'],
   ];
   function drawHowTo(L) {

@@ -11,7 +11,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import {
   createMatch, createInput, clone, copyInto, hashState, PHASES, ACTS, RESTART_KINDS, AT_NEVER,
-  encodeInput, decodeInput,
+  encodeInput, decodeInput, INPUT_FRAME,
 } from '../src/game/state.js';
 import { createSim } from '../src/game/sim.js';
 import {
@@ -170,11 +170,12 @@ test('codec boundaries: grid edges, clamping, negative zero, saturating timers, 
   assert.throws(() => decodeFull(new Uint8Array(10).fill(5), createMatch(SETUP)));
 });
 
-test('INPUT packet fuzz: exact 25 B, every frame round-trips, negative ticks neutral, truncation safe', () => {
-  const r = mulberry32(77), ring = new Uint8Array(256), mask = 127, inp = createInput(), out = createInput();
+test('INPUT packet fuzz: exact 33 B (U10: 3-byte frames, was 25), every frame round-trips, negative ticks neutral, truncation safe', () => {
+  const r = mulberry32(77), ring = new Uint8Array(128 * INPUT_FRAME), mask = 127, inp = createInput(), out = createInput();
   for (let it = 0; it < 2000; it++) {
-    for (let k = 0; k < 256; k += 2) {
+    for (let k = 0; k < 128 * INPUT_FRAME; k += INPUT_FRAME) {
       inp.ang = Math.floor(r.float() * 256); inp.mag = Math.floor(r.float() * 16); inp.fire = r.float() < 0.5; inp.fire2 = r.float() < 0.5; inp.shoot = r.float() < 0.5; inp.thru = r.float() < 0.5;   // U9: + THRU
+      inp.sprint = r.float() < 0.5;   // U10: + SPRINT
       encodeInput(inp, ring, k);
     }
     const newest = it % 5 === 0 ? (it % 10) : Math.floor(r.float() * 4e9);   // includes 0..9 (pre-start ticks)
@@ -185,14 +186,15 @@ test('INPUT packet fuzz: exact 25 B, every frame round-trips, negative ticks neu
     assert.equal(d.newestTick, newest >>> 0); assert.equal(d.sendMs, ms & 0xffff); assert.equal(d.ackSnap, it & 255); assert.equal(d.n, 8);
     for (let k = 0; k < 8; k++) {
       const t = newest - 7 + k;
-      decodeInput(d.data, k * 2, out);
-      if (t < 0) { assert.deepEqual(out, { ang: 0, mag: 0, fire: false, fire2: false, shoot: false, thru: false }); continue; }
-      assert.deepEqual(out, decodeInput(ring, (t & mask) * 2, createInput()), `tick ${t}`);
+      decodeInput(d.data, k * INPUT_FRAME, out);
+      if (t < 0) { assert.deepEqual(out, { ang: 0, mag: 0, fire: false, fire2: false, shoot: false, thru: false, sprint: false }); continue; }
+      assert.deepEqual(out, decodeInput(ring, (t & mask) * INPUT_FRAME, createInput()), `tick ${t}`);
     }
   }
   // a truncated packet decodes only the frames it holds
   const pkt = encodeInputPacket(100, 1, 1, ring, mask);
-  assert.equal(decodeInputPacket(pkt.subarray(0, 9 + 2 * 3)).n, 3);
+  assert.equal(decodeInputPacket(pkt.subarray(0, 9 + INPUT_FRAME * 3)).n, 3);
+  assert.equal(decodeInputPacket(pkt.subarray(0, 9 + INPUT_FRAME * 3 + 2)).n, 3);   // a partial frame is not read
 });
 
 // ---------------------------------------------------------------------------

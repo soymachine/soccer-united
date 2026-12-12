@@ -39,7 +39,11 @@ export const RESTART_KINDS = Object.freeze(['kickoff', 'throw', 'corner', 'goalk
 /** ball.flags bits. */
 export const BALL_FLAGS = Object.freeze({ IN_NET: 1, HELD: 2, OUT: 4 });
 /** InputFrame button bits in the codec's low nibble. */
-export const BUTTONS = Object.freeze({ FIRE: 1, FIRE2: 2, SHOOT: 4, THRU: 8 });   // U7: SHOOT = the dedicated shot key (bit 2; bits 4–7 = stick magnitude); U9: THRU = through-pass button (bit 3; FIRE2 + THRU together = the pad's LB/RB switch-only button)
+export const BUTTONS = Object.freeze({ FIRE: 1, FIRE2: 2, SHOOT: 4, THRU: 8 });
+/** U10: InputFrame button bits of the codec's third byte (SPRINT held = bit 0; bits 1–7 spare, 0). */
+export const BUTTONS2 = Object.freeze({ SPRINT: 1 });
+/** U10: bytes per encoded InputFrame (encodeInput / decodeInput, the net input rings, the replay). */
+export const INPUT_FRAME = 3;   // U7: SHOOT = the dedicated shot key (bit 2; bits 4–7 = stick magnitude); U9: THRU = through-pass button (bit 3; FIRE2 + THRU together = the pad's LB/RB switch-only button)
 /** Referee acts (U3, D-U3-game-0; state.referee.act). Append only (snapshot 3-bit field). */
 export const REF_ACTS = Object.freeze(['idle', 'run', 'whistle', 'point', 'yellow', 'red']);
 /** card event `why` values (U3). */
@@ -169,6 +173,11 @@ export function makeCtl() { return stabilizeShape({ fireT: -1, prevFire: false, 
  *             (setup.ball, OPTIONS → BALL PHYSICS; the host's online); the sim rebuilds its ball params from them
  *  subs0/1    U6 (D-U6-game-4): substitutions made per team; subOff0/1 shirt numbers subbed off, packed
  *             base 100 (Σ num·100^k, k = sub index; no re-entry)
+ *  spWait     U10 (ai/approach.js): set-piece approach of a throw-in / corner / goal kick / free kick
+ *             (not after a staged foul): 0 none / ready; 1 the taker runs to the ball and the fixed
+ *             players (aux.fsMask, opponents too close) to their spots, the kick is not allowed yet;
+ *             2 = the same with a human tap queued, 3 + p = a human hold of power p queued; −2 / −(3 + p)
+ *             = ready with that press queued (it is played approach.queueDelay_s after the arrival)
  *
  * Knockout (KO_AUX_KEYS, after aux.pitch; NOT in AUX_KEYS so normal matches hash / encode as before):
  *  ko         1 = knockout match (setup.knockout): level after 90' → extra time (halves 3, 4 of
@@ -193,7 +202,8 @@ export const AUX_KEYS = Object.freeze(['started', 'ref', 'halfLen', 'firstKick',
   'atRef', 'atG', 'yel0', 'yel1', 'red0', 'red1', 'gkDive0', 'gkDive1',
   'fsBy', 'fsOn', 'fsCard', 'fsWhy', 'fsShown', 'fsMask',
   'lossT0', 'lossT1', 'adj0', 'adj1', 'adjT0', 'adjT1', 'offRule', 'offMask', 'offTeam', 'offBy', 'offs0', 'offs1',
-  'bpSpeed', 'bpGrav', 'bpDrag', 'bpRoll', 'bpBounce', 'bpCurl', 'subs0', 'subs1', 'subOff0', 'subOff1']);   // U6
+  'bpSpeed', 'bpGrav', 'bpDrag', 'bpRoll', 'bpBounce', 'bpCurl', 'subs0', 'subs1', 'subOff0', 'subOff1',   // U6
+  'spWait']);   // U10
 /** U6 (D-U6-game-5): setup.ball keys → aux keys (multipliers, 1 = the tuning as is). */
 /** Knockout bookkeeping (extra time / penalty shootout); see above. Append only. */
 export const KO_AUX_KEYS = Object.freeze(['ko', 'soFirst', 'soN0', 'soN1', 'soG0', 'soG1', 'soBits0', 'soBits1', 'soRes']);
@@ -218,6 +228,7 @@ export function makeAux(setup = {}, rngState = 0) {
     offRule: setup.offside === false || setup.offside === 0 ? 0 : 1, offMask: 0, offTeam: -1, offBy: -1, offs0: 0, offs1: 0,
     bpSpeed: ballOpt(setup, 0), bpGrav: ballOpt(setup, 1), bpDrag: ballOpt(setup, 2), bpRoll: ballOpt(setup, 3),
     bpBounce: ballOpt(setup, 4), bpCurl: ballOpt(setup, 5), subs0: 0, subs1: 0, subOff0: 0, subOff1: 0,
+    spWait: 0,
     pitch: PITCH_SCALE,
     ko: setup.knockout ? 1 : 0, soFirst: 0, soN0: 0, soN1: 0, soG0: 0, soG1: 0, soBits0: 0, soBits1: 0, soRes: 0,
   });
@@ -265,6 +276,7 @@ function makePlayer(id) {
     x: 0, y: 0, vx: 0, vy: 0, face: 0,
     act: 'idle', actT: 0, actDir: 0, stamina: 1, card: 0, sentOff: false,
     ctrl: -1,
+    spr: 1,          // U10: sprint energy 0..1 (control.js / sim.js sprintEnergy; gameplay.player.sprint)
     attr: { ...DEFAULT_ATTR },
   };
   stabilizeShape(p); stabilizeShape(p.attr);
@@ -528,7 +540,7 @@ function copyMatch(d, s) {
     q.id = p.id; q.team = p.team; q.num = p.num; q.role = p.role;
     q.x = p.x; q.y = p.y; q.vx = p.vx; q.vy = p.vy; q.face = p.face;
     q.act = p.act; q.actT = p.actT; q.actDir = p.actDir; q.stamina = p.stamina; q.card = p.card; q.sentOff = p.sentOff;
-    q.ctrl = p.ctrl;
+    q.ctrl = p.ctrl; q.spr = p.spr;
     const pa = p.attr, qa = q.attr;
     qa.speed = pa.speed; qa.shooting = pa.shooting; qa.passing = pa.passing; qa.tackling = pa.tackling; qa.keeping = pa.keeping;
     qa.endurance = pa.endurance; qa.positioning = pa.positioning; qa.vision = pa.vision; qa.heading = pa.heading; qa.dribbling = pa.dribbling;
@@ -553,7 +565,7 @@ function copyMatch(d, s) {
   y.lossT0 = x.lossT0; y.lossT1 = x.lossT1; y.adj0 = x.adj0; y.adj1 = x.adj1; y.adjT0 = x.adjT0; y.adjT1 = x.adjT1;
   y.offRule = x.offRule; y.offMask = x.offMask; y.offTeam = x.offTeam; y.offBy = x.offBy; y.offs0 = x.offs0; y.offs1 = x.offs1;
   y.bpSpeed = x.bpSpeed; y.bpGrav = x.bpGrav; y.bpDrag = x.bpDrag; y.bpRoll = x.bpRoll; y.bpBounce = x.bpBounce; y.bpCurl = x.bpCurl;
-  y.subs0 = x.subs0; y.subs1 = x.subs1; y.subOff0 = x.subOff0; y.subOff1 = x.subOff1;
+  y.subs0 = x.subs0; y.subs1 = x.subs1; y.subOff0 = x.subOff0; y.subOff1 = x.subOff1; y.spWait = x.spWait ?? 0;
   y.ko = x.ko; y.soFirst = x.soFirst; y.soN0 = x.soN0; y.soN1 = x.soN1; y.soG0 = x.soG0; y.soG1 = x.soG1;
   y.soBits0 = x.soBits0; y.soBits1 = x.soBits1; y.soRes = x.soRes;
   for (let t = 0; t < 2; t++) {
@@ -645,7 +657,7 @@ export function hashState(state) {
     h.u32(p.id).u32(p.team).u32(p.num).u32(roleIndex(p.role))
       .q(p.x, Q.POS).q(p.y, Q.POS).q(p.vx, Q.VEL).q(p.vy, Q.VEL).q(p.face, Q.TIME)
       .u32(actIndex(p.act)).q(p.actT, Q.TIME).q(p.actDir, Q.TIME).q(p.stamina, Q.TIME)
-      .u32(p.card).bool(p.sentOff).i32(p.ctrl);
+      .u32(p.card).bool(p.sentOff).i32(p.ctrl).q(p.spr, Q.TIME);   // U10: sprint energy
     const a = p.attr;
     h.q(a.speed, 16).q(a.shooting, 16).q(a.passing, 16).q(a.tackling, 16).q(a.keeping, 16);
     if (a.endurance !== undefined) h.q(a.endurance, 16).q(a.positioning, 16).q(a.vision, 16).q(a.heading, 16).q(a.dribbling, 16);   // U5
@@ -685,16 +697,16 @@ export function hashState(state) {
 }
 
 // ---------------------------------------------------------------------------
-// InputFrame — { ang: 0..255, mag: 0..15, fire, fire2 }; codec 2-byte form
-// [u8 ang, u8 (mag << 4) | buttons] (SYNTHESIS §4.3/§5).
+// InputFrame — { ang: 0..255, mag: 0..15, fire, fire2, shoot, thru, sprint }; codec 3-byte form
+// [u8 ang, u8 (mag << 4) | buttons, u8 buttons2] (SYNTHESIS §4.3/§5; U10: + the third byte, SPRINT).
 // ang 0 = +x (right), 64 = +y (down-screen), 128 = left, 192 = up.
 // ---------------------------------------------------------------------------
-export function createInput() { return { ang: 0, mag: 0, fire: false, fire2: false, shoot: false, thru: false }; }
+export function createInput() { return { ang: 0, mag: 0, fire: false, fire2: false, shoot: false, thru: false, sprint: false }; }
 
 /** Build an InputFrame from a stick vector (any length; clamped to 1). */
-export function inputFromVector(dx, dy, fire = false, fire2 = false, out = createInput(), shoot = false, thru = false) {
+export function inputFromVector(dx, dy, fire = false, fire2 = false, out = createInput(), shoot = false, thru = false, sprint = false) {
   const l = Math.sqrt(dx * dx + dy * dy);
-  out.fire = !!fire; out.fire2 = !!fire2; out.shoot = !!shoot; out.thru = !!thru;
+  out.fire = !!fire; out.fire2 = !!fire2; out.shoot = !!shoot; out.thru = !!thru; out.sprint = !!sprint;
   if (l < 1e-6) { out.ang = 0; out.mag = 0; return out; }
   out.ang = Math.round((atan2(dy, dx) / TAU) * 256) & 255;
   const m = Math.round((l > 1 ? 1 : l) * 15);
@@ -707,16 +719,18 @@ export function inputVector(inp, out = [0, 0]) {
   const a = (inp.ang * TAU) / 256, m = inp.mag / 15;
   out[0] = cos(a) * m; out[1] = sin(a) * m; return out;
 }
-/** InputFrame → [b0, b1] bytes (written into out at offset). */
-export function encodeInput(inp, out = new Uint8Array(2), offset = 0) {
+/** InputFrame → [b0, b1, b2] bytes (INPUT_FRAME, written into out at offset). */
+export function encodeInput(inp, out = new Uint8Array(INPUT_FRAME), offset = 0) {
   out[offset] = inp.ang & 255;
   out[offset + 1] = ((inp.mag & 15) << 4) | (inp.fire ? BUTTONS.FIRE : 0) | (inp.fire2 ? BUTTONS.FIRE2 : 0) | (inp.shoot ? BUTTONS.SHOOT : 0) | (inp.thru ? BUTTONS.THRU : 0);
+  out[offset + 2] = inp.sprint ? BUTTONS2.SPRINT : 0;
   return out;
 }
 /** Bytes → InputFrame. */
 export function decodeInput(bytes, offset = 0, out = createInput()) {
   out.ang = bytes[offset]; const b = bytes[offset + 1];
   out.mag = b >> 4; out.fire = (b & BUTTONS.FIRE) !== 0; out.fire2 = (b & BUTTONS.FIRE2) !== 0; out.shoot = (b & BUTTONS.SHOOT) !== 0; out.thru = (b & BUTTONS.THRU) !== 0;
+  out.sprint = (bytes[offset + 2] & BUTTONS2.SPRINT) !== 0;
   return out;
 }
 

@@ -16,9 +16,9 @@ import { SNAPSHOT_BYTES, INPUT_BYTES } from '../src/net/codec.js';
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const until = async (fn, ms = 3000) => { const t = Date.now(); while (!fn()) { if (Date.now() - t > ms) throw new Error('timeout'); await wait(10); } };
 
-test('S8a packet sizes are unchanged (215 / 25 B)', () => {
+test('S8a packet sizes: snapshot 215 B unchanged; INPUT 33 B (U10: 3-byte frames with SPRINT, was 25)', () => {
   assert.equal(SNAPSHOT_BYTES, 215);
-  assert.equal(INPUT_BYTES, 25);
+  assert.equal(INPUT_BYTES, 33);
 });
 
 test('room codes: alphabet, normalisation, links, broker ids', () => {

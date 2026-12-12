@@ -84,7 +84,7 @@ test('keyboard: SHOOT / B / Y holds draw the charge bar and kick on release', as
     const { page, errors } = await open(ctx, `${srv.url}/index.html?seed=7`);
     await startMatch(page);
     // SHOOT (X): a short hold → low bar; a long hold → high bar; release → a shot
-    for (const [ticks, name] of [[8, 'shot-bar-low.png'], [50, 'shot-bar-high.png']]) {
+    for (const [ticks, name] of [[8, 'shot-bar-low.png'], [30, 'shot-bar-high.png']]) {   // U10: 30 (was 50): the bar fills in 0.55 s and auto-kicks at 0.8 s
       const { i } = await giveBall(page, 22);
       await step(page, 1);
       await page.keyboard.down('KeyX'); await step(page, ticks);
