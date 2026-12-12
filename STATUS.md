@@ -81,6 +81,13 @@ online multiplayer by room code on a free backend.
 - All presets 30–70 % pts vs BALANCED on seeds 1–80 (LOW BLOCK 26 % on seeds 1001+). 7/9 presets still fail ≥1 fine identity check (MID BLOCK compactness, POSSESSION share, DIRECT pass length, PA/ASF PPDA).
 - node --test 430: 427 pass / 0 fail / 3 todo. Ref scene byte-identical. Report docs/tracking/rounds/U5/U5.md.
 
+## U11 result (radar, reception, keeper, pitch types + weather) — 2026-12-12
+- Radar: pitch inset inside the 40×52 box, 1-px dots, controlled player as a slot-colour plus; dithers out when the ball or a controlled player is under it (hysteresis).
+- Reception: team-mates of the last toucher take loose balls within 1.15 m (intended receiver 1.35 m) up to 0.85 m high; opponents unchanged. Human-controlled near misses 27.7 % → 10.7 %.
+- Keeper: claims balls he reaches first in his box, rushes carriers (always in the six-yard box), smothers at the feet; saves judged on the ball's closest approach (straight low shots 0.886 → 0.942 saved). Human keeper: KEEPER key (P1 V, P2 K, pad LT+RT, touch G), A low dive, B mid dive, hold X rush. FULL v10.
+- Pitch types NORMAL/WET/SNOW/DRY/MUDDY and weather CLEAR/CLOUDY/RAIN/STORM/SNOW/WINDY with physics + visuals; OPTIONS (+RANDOM), host decides online (PROTO 5), random per Cup fixture.
+- Fun 60 matches: 2.55 goals, save 0.52 (PASS). Per-file suite: 623 pass + ai golden re-recorded; critic-b3-net E2E #16 flaky only under parallel load.
+
 ## U10 result (owner tweaks after U9) — 2026-12-12
 - Charge bar 0.9 → 0.55 s, white/yellow/red by zone; charging no longer slows or locks the carrier; shot bar 27–35 m/s.
 - SPRINT (P1 Left Shift, P2 J, pad RT/R2, touch S): ×(1.2 + 0.02·(pace − 5)), energy 3.5 s drain / 5.5 s recharge, HUD gauge; CPU never sprints. InputFrame 3 B, PROTO 4, FULL v9.

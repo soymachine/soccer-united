@@ -30,9 +30,9 @@
 import { makeBallParams, createContacts } from '../engine/physics/ball.js';
 import { createGoals, stepBallTick } from '../engine/physics/collide.js';
 import { makeMoverParams, makeSeparationParams, stepMoverV, separateMovers } from '../engine/physics/kinematic.js';
-import { BALL_FLAGS, NUM_PLAYERS, AT_NEVER, makeAux, makeCtl, createMatch, createInput, inputFromVector, clone, copyInto, stabilizeShape } from './state.js';
+import { BALL_FLAGS, NUM_PLAYERS, TEAM_SIZE, AT_NEVER, makeAux, makeCtl, createMatch, createInput, inputFromVector, clone, copyInto, stabilizeShape } from './state.js';
 import { GOAL, CX, CY, LENGTH, WIDTH, PITCH_SCALE, PENALTY_BOX, defendedEnd, objInPenaltyBox, setPitchScale } from './pitch.js';
-import { stepReferee, ensureReferee } from './ai/referee.js';
+import { stepReferee, ensureReferee, refereeFoul } from './ai/referee.js';
 import { scaledAi } from './ai/scale.js';
 import { contactsToEvents } from './events.js';
 import { initIntercept, predictBall, timesToBall } from './ai/intercept.js';
@@ -179,6 +179,14 @@ const WARM_REPLAY = 20;           // ticks replayed from each AI-only snapshot (
 // unoptimized through the first match's shots. Each AI-only shot is also snapshotted at the kick and
 // replayed WARM_SHOT_PASSES × WARM_SHOT ticks (from the kick to the save / goal / miss).
 const WARM_SHOT = 50, WARM_SHOT_PASSES = 3;
+// U11-fix: a sending-off is rare (none in the warm-up matches by chance), but after one the 10-man
+// team runs never-seen branches (slotOf / roles / shape / support / runners / intercept with a
+// sentOff player, foulSeqIntents + rules 'sendoff', walkOff, the referee pointing him off): every
+// hot AI function deopted at once and the cold probe's match spent ~3 windows at 10–25 KB/tick
+// (~30 MB). The first foul of the marked warm-up matches is turned into a red card (throw-away
+// state: aux.fsCard / fsWhy and the referee's run to the offender, as rules.applyFoul does for a
+// red), so the sending-off and the 10-player re-role paths have type feedback before kick-off.
+const WARM_RED = [1, 1, 0, 1, 1, 0];   // per WARM_PLAN match: force a red at its first outfield foul
 
 /** A synthetic team for the warm-up (varied 1–9 attributes; no teams.json needed). */
 function warmTeam(k, formation) {
@@ -225,16 +233,29 @@ function warmDriver(slot) {
  */
 export function createWarmUp(T) {
   const w = { done: false, ticks: 0, run };
-  let k = -1, st = null, sim = null, drv = null, snaps = [], shots = [], si = 0, work = null, lastShot = -1;
+  let k = -1, st = null, sim = null, drv = null, snaps = [], shots = [], si = 0, work = null, lastShot = -1, red = 0;
   const inp = [null, null];
   function next() {
     k++;
     if (k >= WARM_PLAN.length) { st = null; return; }
-    const [seed, f0, f1, s0, s1] = WARM_PLAN[k];
+    const [seed, p0, p1, s0, s1] = WARM_PLAN[k];
+    // U11-fix: every formation in the table, not only the plan's (4-2-3-1 has a _doc key → another
+    // object map: a first match with it deopted prepareShape / homeOf / formationTarget at kick-off)
+    const fn = T.formations ? Object.keys(T.formations) : null;
+    const f0 = fn && fn.length ? fn[(2 * k) % fn.length] : p0, f1 = fn && fn.length ? fn[(2 * k + 1) % fn.length] : p1;
     st = createMatch({ seed, halfLength_s: WARM_HALF_S, formations: [f0, f1], teams: [warmTeam(k, f0), warmTeam(k + 3, f1)],
       humans: [s0 >= 0 ? { team: s0 } : null, s1 >= 0 ? { team: s1 } : null], kickoffTeam: k & 1 });
     sim = createSim(T);
     drv = [s0 >= 0 ? warmDriver(0) : null, s1 >= 0 ? warmDriver(1) : null];
+    red = WARM_RED[k];
+  }
+  /** Turn the foul just whistled on the warm-up state into a red card (see WARM_RED). */
+  function warmRed(s) {
+    const a = s.aux, by = a.fsBy;
+    if (by < 0 || by % TEAM_SIZE === 0 || a.fsCard >= 2) return;
+    a.fsCard = 2; a.fsWhy = 3; a.fsShown = 0;       // 'serious' (rules WHY[3])
+    refereeFoul(s, by, 'run');
+    red--;
   }
   function run(maxTicks) {
     if (w.done) return true;
@@ -243,7 +264,9 @@ export function createWarmUp(T) {
     while (n < maxTicks) {
       if (st) {
         inp[0] = drv[0] ? drv[0](st) : null; inp[1] = drv[1] ? drv[1](st) : null;
+        const ph0 = st.phase;
         sim.step(st, inp); n++;
+        if (red > 0 && st.phase === 'foul' && ph0 !== 'foul') warmRed(st);
         if (!drv[0] && !drv[1]) {
           if (st.tick % 60 === 0) snaps.push(clone(st));
           // a shot just struck (aux.shot set at the kick; one snapshot per kick)
@@ -259,6 +282,11 @@ export function createWarmUp(T) {
       if (!work) { work = clone(snaps[0]); sim = createSim(T); inp[0] = null; inp[1] = null; }
       if (si < snaps.length) {
         copyInto(work, snaps[si++]);
+        // U11-fix: every other window of the first half of the replays with the default half length
+        // (aux.halfLen 0, a match without ?half=): the warm-up matches are short, so the table path of
+        // rules.halfLength (inlined in rules / movePlayers / fatigue) was cold and deopted them at the
+        // first real kick-off; done early so the rest of the replays re-optimize them
+        if ((si & 1) && 2 * si < snaps.length) work.aux.halfLen = 0;
         for (let j = 0; j < WARM_REPLAY; j++) sim.step(work, inp);
         n += WARM_REPLAY;
       } else {

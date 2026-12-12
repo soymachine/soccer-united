@@ -188,30 +188,48 @@ test('keeper: holds, then distributes (throw to a free mate or punt) after hold_
 // ---------------------------------------------------------------------------
 test('set pieces: every restart the AI takes resolves within 3 s; corner box players hold their spots', () => {
   // U1-scale: the bigger pitch has fewer restarts per match, so scan seeds until three kinds are seen
-  let seen = {};
-  for (const seed of [7, 3, 5, 9, 11]) { seen = setPieceMatch(seed); if (Object.keys(seen).length >= 3) break; }
+  // U11: also scan until a corner has been box-checked (at U10 seed 7 had no corner, so the box
+  // check never ran and missed that it looked during the approach run-in)
+  let seen = {}, corners = 0;
+  for (const seed of [7, 3, 5, 9, 11]) {
+    const m = setPieceMatch(seed);
+    corners += m.corners;
+    if (Object.keys(seen).length < 3) seen = m.seen;
+    if (Object.keys(seen).length >= 3 && corners > 0) break;
+  }
+  assert.ok(corners > 0, 'no corner seen: the box check did not run');
   // U3-game: a free kick / penalty after a card waits for the referee (whistle + card show, D-U3-game-3)
   const R = loadData().T.gameplay.referee, cardWait = R.whistleHold_s + R.cardShow_s;
   for (const [k, v] of Object.entries(seen)) assert.ok(v <= 3 + (k === 'freekick' || k === 'penalty' ? cardWait : 0), `${k} took ${v.toFixed(2)} s`);
   assert.ok(Object.keys(seen).length >= 3, `restart kinds seen: ${Object.keys(seen)}`);
 });
 function setPieceMatch(seed) {
-  const { st, sim } = live(seed);
+  const { st, sim } = live(seed), SP = T.gameplay.setPiece;
   const seen = {};
-  let start = -1, kind = '', boxCheck = false;
+  let start = -1, kind = '', corners = 0;
   // the whole match, not the first half (B3-fix-game: whether a half has three restart kinds
   // is seed luck; the tuning changes left seed 7's first half with corners and goal kicks only)
   for (let t = 0; t < 60 * 400 && st.phase !== 'end'; t++) {
-    const before = st.phase;
+    const before = st.phase, cTeam = st.restart?.team ?? 0, cHalf = st.half, waiting = st.aux.spWait > 0;
     sim.step(st, [null, null]);
     if (st.phase !== before && ['throw', 'corner', 'goalkick', 'freekick', 'penalty', 'kickoff'].includes(st.phase)) { start = st.tick; kind = st.phase; }
-    if (st.phase === 'corner' && st.phaseT > 0.5 && !boxCheck) {
-      // the 4 attackers rules.setupCorner placed in the box are still there
-      const r = st.restart, gy = attackGoalY(r.team, st.half);
+    // U11: since U10 (ai/approach.js) the taker first runs in and the kick waits for the fixed set
+    // (clock stopped; waitMax_s, stuck guard takerMax_s). The 3 s budget is the AI's take after
+    // that approach; the approach itself is bounded by takerMax_s.
+    if (waiting && st.aux.spWait <= 0 && st.phase === before && start >= 0) {
+      const ap = (st.tick - start) / 60;
+      assert.ok(ap <= SP.takerMax_s + 1 / 60, `${kind} approach took ${ap.toFixed(2)} s`);
+      start = st.tick;
+    }
+    if (before === 'corner' && st.phase === 'play') {
+      // when the corner is taken, the box players (rules.cornerMask → CORNER_SPOTS) are in the box.
+      // U11: checked at the kick, not at phaseT 0.5 — since U10 (ai/approach.js) phaseT first counts
+      // the approach (box players still running in from open play; restarts at 0 on ready)
+      const gy = attackGoalY(cTeam, cHalf);
       let n = 0;
-      for (let k = r.team * 11 + 1; k < r.team * 11 + 11; k++) { const q = st.players[k]; if (Math.abs(q.y - gy) < 16.5 && Math.abs(q.x - CX) < 20.15) n++; }
-      assert.ok(n >= 4, `${n} attackers in the box at a corner`);
-      boxCheck = true;
+      for (let k = cTeam * 11 + 1; k < cTeam * 11 + 11; k++) { const q = st.players[k]; if (Math.abs(q.y - gy) < 16.5 && Math.abs(q.x - CX) < 20.15) n++; }
+      assert.ok(n >= 4, `${n} attackers in the box when a corner was taken (seed ${seed}, tick ${st.tick})`);
+      corners++;
     }
     if (before !== 'play' && st.phase === 'play' && start >= 0) {
       const dt = (st.tick - start) / 60;
@@ -219,7 +237,7 @@ function setPieceMatch(seed) {
       start = -1;
     }
   }
-  return seen;
+  return { seen, corners };
 }
 
 // ---------------------------------------------------------------------------
@@ -239,7 +257,7 @@ test('difficulty: CPU teams use the selected level; the AI mates of a human use 
 // ---------------------------------------------------------------------------
 // Determinism, cost, allocation
 // ---------------------------------------------------------------------------
-const GOLDEN_AI_3600 = 4150877471;  // AI vs AI, ENG–FRA seed 11, 3600 ticks (re-record on intended AI/sim changes; U10 sprint energy p.spr hashed, default pitch HUGE 3/2, set-piece approach aux.spWait, faster referee (D-U10-*), was 1775949400; U9 keeper dive by predicted path (D-KD-1/2) + switching/slide-out changes, was 881310263; merge of the cup round (PES-5-era squads, D-CUP-1) into U8, was 2824142625; U8 players ×1.3 speed + time-to-ball switch (D-U8-2/3), was 117935035; U7 longer slide (boost 5, decel 6, 0.65 s), was 2331585069; U6-fix-game aimed lofts path + crosses timing, keeper bodyReach 1.1, NO PRESS chase delay (D-U6-fix-game-1/6), was 2428519394; U6-game ball retune g 13 / aimed-loft timing / keeper bodyReach 1.0, receiver bonus, instructions + bp*/subs aux hashed (D-U6-game-1..5), was 4022874935; U5c-game curled-shot stat, smooth gated mistimed runs, fwdPatientTo, aimSigma hard 0.8, markSlack 2 (D-U5c-game-1..6), was 4126317928; U5b-game outlet/trap/readLag/involvement/shooting (D-U5b-game-1..5), was 2854133193; U5-fix-game through ball, compact block, stall breaker, heading duel/reach/aim, tired tackles, shootRange 40 (D-U5-fix-game-*), was 1135741028; U5-game tactics/duties/offside/10 attributes/fatigue + tac/duty hashed, normal aimSigma 1.5 (D-U5-game-*), was 1962172436; U4-fix-game foul sequence: victim falls away / slide stops at the man / dead ball capped, was 3131932505; U4-game staged foul sequence (foul/sendoff/reset phases, getup act, no catch on a foul tick) + ctl.nbT hashed (D-U4-game-0), was 2047734436; U3-fix-game fouls/steals/tugs/slide rate/keeper collect/aim, was 2020428478; U3-game referee/fouls/cards/keeper/slides, was 716917663; U1-fix-game: CPU pass table, shot/keeper tuning, keeper split, was 1748146607; U1-ai-space: lane model, shape possession, switches, ai.json U1 + U1-controls ball/keeper, was 3139896936; U1-scale: 90.7 × 146.6 m pitch + ai.json U1, was 1648316555; B3-fix-game keeper/curl/urgency, was 2057142521)
+const GOLDEN_AI_3600 = 1439622065;  // AI vs AI, ENG–FRA seed 11, 3600 ticks (re-record on intended AI/sim changes; U11 team-mate reception reach + keeper claim/rush/smother + save closest approach (D-U11-recv-1, D-U11-1/2), was 4150877471; U10 sprint energy p.spr hashed, default pitch HUGE 3/2, set-piece approach aux.spWait, faster referee (D-U10-*), was 1775949400; U9 keeper dive by predicted path (D-KD-1/2) + switching/slide-out changes, was 881310263; merge of the cup round (PES-5-era squads, D-CUP-1) into U8, was 2824142625; U8 players ×1.3 speed + time-to-ball switch (D-U8-2/3), was 117935035; U7 longer slide (boost 5, decel 6, 0.65 s), was 2331585069; U6-fix-game aimed lofts path + crosses timing, keeper bodyReach 1.1, NO PRESS chase delay (D-U6-fix-game-1/6), was 2428519394; U6-game ball retune g 13 / aimed-loft timing / keeper bodyReach 1.0, receiver bonus, instructions + bp*/subs aux hashed (D-U6-game-1..5), was 4022874935; U5c-game curled-shot stat, smooth gated mistimed runs, fwdPatientTo, aimSigma hard 0.8, markSlack 2 (D-U5c-game-1..6), was 4126317928; U5b-game outlet/trap/readLag/involvement/shooting (D-U5b-game-1..5), was 2854133193; U5-fix-game through ball, compact block, stall breaker, heading duel/reach/aim, tired tackles, shootRange 40 (D-U5-fix-game-*), was 1135741028; U5-game tactics/duties/offside/10 attributes/fatigue + tac/duty hashed, normal aimSigma 1.5 (D-U5-game-*), was 1962172436; U4-fix-game foul sequence: victim falls away / slide stops at the man / dead ball capped, was 3131932505; U4-game staged foul sequence (foul/sendoff/reset phases, getup act, no catch on a foul tick) + ctl.nbT hashed (D-U4-game-0), was 2047734436; U3-fix-game fouls/steals/tugs/slide rate/keeper collect/aim, was 2020428478; U3-game referee/fouls/cards/keeper/slides, was 716917663; U1-fix-game: CPU pass table, shot/keeper tuning, keeper split, was 1748146607; U1-ai-space: lane model, shape possession, switches, ai.json U1 + U1-controls ball/keeper, was 3139896936; U1-scale: 90.7 × 146.6 m pitch + ai.json U1, was 1648316555; B3-fix-game keeper/curl/urgency, was 2057142521)
 
 test('AI vs AI is deterministic: golden hash, and clone mid-way → same result', () => {
   const run = (st, sim, n) => { for (let t = 0; t < n; t++) sim.step(st, [null, null]); return st; };

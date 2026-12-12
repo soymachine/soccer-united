@@ -1210,3 +1210,18 @@ FRONT codes against this; GAME owns every file named here. Everything is pure an
 - Foul run 9.5 m/s to 6 m from the spot (also without a card); jog 5, sprint 8.6, accel 9.
 ### D-U10-5: set-piece approach
 - Throw-in / corner / goal kick / free kick: the taker runs to the ball, others to their spots; ready = taker on spot and (players within 1 m or 3.5 s); 7 s hard guard; clock stopped; a human press is queued and played 0.3 s after arrival; aux.spWait hashed. Not for staged-foul walked restarts, penalties, kick-offs, shootout.
+
+### D-U11-radar-1: radar padding and dither fade
+- Same footprint, pitch inset; 1-px dots; true alpha impossible in the indexed HUD, so a 50 % checkerboard then lines only, triggered in screen space by the ball or a controlled player (enter 6 px, leave 18 px, one level per tick). Presentation only.
+### D-U11-recv-1: team-mates reach farther and higher
+- trapMateDist_m 1.15 / trapRcvDist_m 1.35 / trapMateMaxZ_m 0.85 for the last toucher's team, same for both teams and all controllers; opponents keep 0.9 / 0.5 so interceptions are unchanged.
+### D-U11-1: aggressive but not suicidal keeper
+- Claims a loose ball only when he wins the time-to-ball race inside his box by a keeping-scaled margin; rushes carriers from rushBox_m, always in the six-yard box, never a shooter already winding up; smother = one roll (win / foul / miss).
+### D-U11-2: saves on closest approach
+- Off-centre distance = closest approach over this tick + 2 look-ahead ticks within 0.45 m of the body, plus a low-ball body-catch bonus; edge rule 0.4 / 1.0 keeps the save band.
+### D-U11-3: human keeper selection
+- Explicit KEEPER input bit (pad LT+RT, touch G); per-side hashed state, FULL v10. Low dive catches 0–0.75 m, mid 0.3–1.9 m; no CPU auto-dive for a human keeper, standing catches still apply.
+### D-U11-W1..W6: pitch types and weather
+- Conditions in aux (surf, wthr, windX, windY), hashed / FULL tail only when non-default so defaults stay bit-identical; surface table gameplay.pitchTypes; weather implies surface (snow → snow, rain/storm → wet); seeded plausible random and Cup picks; palette-ramp grading with HUD ungraded; PROTO 5 carries config.cond (host decides); orange ball and blue lines on snow.
+### D-U11-fix-1: tests time set pieces after the approach; warm-up covers rare transitions
+- Corner box occupancy checked at the kick; the 3 s AI take budget starts when the approach ends. createWarmUp forces red cards, cycles all formations and the default half length, so the first real match doesn't hit them cold.
