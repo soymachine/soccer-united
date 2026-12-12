@@ -39,7 +39,10 @@ export const OPTION_DEFS = [
   { key: 'halfLength', label: 'MATCH LENGTH', values: [150, 300, 600], names: ['2×2.5 MIN', '2×5 MIN', '2×10 MIN'] },
   { key: 'difficulty', label: 'DIFFICULTY', values: ['easy', 'normal', 'hard'] },
   { key: 'aftertouch', label: 'AFTERTOUCH', values: ['low', 'normal', 'high'] },
-  { key: 'pitchType', label: 'PITCH', values: ['normal', 'wet', 'muddy', 'hard', 'random'] },
+  // U11 (game/conditions.js): ground type + weather of the next match (RANDOM: a plausible pair; rain
+  // wets a normal / dry pitch, snowfall covers it); online the host's apply; cup matches draw their own
+  { key: 'pitchType', label: 'PITCH', values: ['normal', 'wet', 'snow', 'hard', 'muddy', 'random'], names: ['NORMAL', 'WET', 'SNOW', 'DRY', 'MUDDY', 'RANDOM'] },
+  { key: 'weather', label: 'WEATHER', values: ['clear', 'overcast', 'rain', 'storm', 'snow', 'wind', 'random'], names: ['CLEAR', 'CLOUDY', 'RAIN', 'STORM', 'SNOW', 'WINDY', 'RANDOM'] },
   // U2 (D-U2-front-3): pitch size preset (game/pitch.js PITCH_PRESETS); online: the host's applies
   { key: 'pitchSize', label: 'PITCH SIZE', values: PITCH_PRESETS.map((p) => p.id), names: PITCH_PRESETS.map((p) => p.label) },
   { key: 'offside', label: 'OFFSIDE', values: [false, true], names: ['OFF', 'ON'] },
@@ -62,7 +65,7 @@ export function zoomName(z) { return z === 0 ? 'NORMAL' : z < 0 ? `FAR ${-z}` : 
 /** Options that can still change during an online match (hud.md §3.4). Zoom is local to each player. */
 export const ONLINE_OPTIONS = new Set(['sound', 'touchLayout', 'zoom']);
 export const DEFAULT_OPTIONS = Object.freeze({
-  halfLength: 150, difficulty: 'normal', aftertouch: 'normal', pitchType: 'normal', offside: true, radar: true,
+  halfLength: 150, difficulty: 'normal', aftertouch: 'normal', pitchType: 'normal', weather: 'clear', offside: true, radar: true,
   quickRestarts: true, sound: 7, touchLayout: 'right', zoom: 0, pitchSize: DEFAULT_PITCH_PRESET, switchAssist: 'off',
 });
 
@@ -136,8 +139,8 @@ const ITEM_HIT = { x0: 40, x1: 279 };
 const VIEW_Y = 178, BOARD_EXIT = new Set(['fire', 'back', 'pause', 'tap', 'tabPrev', 'tabNext']);
 const KEY_WORDS = ['ENTER', 'ESC'], PAD_WORDS = ['FIRE', 'B'], TOUCH_WORDS = ['TAP', 'BACK'];
 /** U8 CONTROLS table: [action, label] rows and the layout (columns x, first row y, row step, menu items y). */
-const KEY_ROWS = [['up', 'UP'], ['down', 'DOWN'], ['left', 'LEFT'], ['right', 'RIGHT'], ['fire', 'FIRE / PASS'], ['shoot', 'SHOOT'], ['fire2', 'B / LOFT / SWITCH'], ['thru', 'Y / THROUGH'], ['sprint', 'SPRINT']];
-const CT = { x: [36, 140, 222], y0: 56, dy: 10, items: 172 };   // U9: 8 rows (THROUGH added); U10: 9 rows (SPRINT), 10 px apart
+const KEY_ROWS = [['up', 'UP'], ['down', 'DOWN'], ['left', 'LEFT'], ['right', 'RIGHT'], ['fire', 'FIRE / PASS'], ['shoot', 'SHOOT'], ['fire2', 'B / LOFT / SWITCH'], ['thru', 'Y / THROUGH'], ['sprint', 'SPRINT'], ['keeper', 'KEEPER']];
+const CT = { x: [36, 140, 222], y0: 56, dy: 10, items: 172 };   // U9: 8 rows (THROUGH added); U10: 9 rows (SPRINT), 10 px apart; U11: 10 rows (KEEPER)
 
 export function createMenus({ teams, options, env }) {
   let list = teams?.teams || [];
@@ -256,7 +259,7 @@ export function createMenus({ teams, options, env }) {
     ts.mode = 'cpu'; ts.online = null; ts.idx = [ih, ia]; ts.locked = [true, true]; ts.cpuAnim = 0;
     ts.kit = resolveKits(list[ih], list[ia], ['home', 'home']).kits.slice();
     pre.human = mt.userSide | 0;
-    pre.cup = { id: mt.id, round: mt.round, knockout: !!mt.knockout, userSide: mt.userSide | 0 };
+    pre.cup = { id: mt.id, round: mt.round, knockout: !!mt.knockout, userSide: mt.userSide | 0, ...(mt.cond ? { cond: mt.cond } : {}) };   // U11: the fixture's pitch + weather
     // CO-OP: local (mt.players 2: P1 + P2 on the user's nation) or online (mt.online: the cup room; host)
     pre.sel = { mode: 'cpu', home: mt.home, away: mt.away, kits: ts.kit.slice(), online: mt.online || null,
       knockout: !!mt.knockout, cup: pre.cup, humanSide: mt.userSide | 0, ...(mt.players === 2 && !mt.online ? { coop: true } : {}) };
@@ -382,6 +385,7 @@ export function createMenus({ teams, options, env }) {
           disabled: online && !ONLINE_OPTIONS.has(d.key) && !d.sub,
           // online: PITCH SIZE shows the match's (the host's) pitch; ZOOM the level in use
           value: d.values ? () => (d.key === 'pitchSize' && online ? (env.matchPitch?.() || options.pitchSize)
+            : (d.key === 'pitchType' || d.key === 'weather') && online && env.matchCond?.() ? env.matchCond()[d.key === 'pitchType' ? 'surface' : 'weather']   // U11: the host's
             : d.key === 'zoom' && env.zoomOffset ? env.zoomOffset() : options[d.key]) : null,
           fire: d.sub ? () => go(d.sub) : () => cycle(d, 1),
           left: d.values ? () => cycle(d, -1) : null,
@@ -466,7 +470,7 @@ export function createMenus({ teams, options, env }) {
     const p = m.prev.pop();
     if (s === 'editor') env.textEntry?.(false);
     if (s === 'controls' && ctl.wait) { stopCapture(); return; }
-    if (s === 'options' || s === 'controls' || s === 'ball' || s === 'howto') { m.screen = p || 'title'; m.sel = s === 'howto' ? 8 : 0; env.textEntry?.(false); return; }
+    if (s === 'options' || s === 'controls' || s === 'ball' || s === 'howto') { m.screen = p || 'title'; m.sel = s === 'howto' ? KEY_ROWS.length + 1 : 0; env.textEntry?.(false); return; }
     go(p || 'title', { replace: true });
     if (m.screen === 'title') m.prev.length = 0;
   }
@@ -781,7 +785,7 @@ export function createMenus({ teams, options, env }) {
           for (let k = 0; k < 10; k++) fillRect(L, 279 - 2 * (9 - k), it.y + 1, 279 - 2 * (9 - k), it.y + 5, k < v ? U()[0] : G);
         } else {
           const txt = optionText(d, v);
-          drawTextR(L, it.disabled && d.key === 'pitchSize' ? `HOST: ${txt}` : txt, 279, it.y, it.disabled ? G : U()[0], it.disabled ? { shadow: -1 } : undefined);
+          drawTextR(L, it.disabled && (d.key === 'pitchSize' || d.key === 'pitchType' || d.key === 'weather') ? `HOST: ${txt}` : txt, 279, it.y, it.disabled ? G : U()[0], it.disabled ? { shadow: -1 } : undefined);
         }
       }
     });
@@ -879,7 +883,10 @@ export function createMenus({ teams, options, env }) {
     drawText(L, 'VS', 148, 110, R, { scale: 2, outline: 3 });
     // U2: the pitch size of the coming match (OPTIONS → PITCH SIZE; online the host's choice)
     const guest = ts.online && ts.online.role !== 'host';
-    drawTextC(L, guest ? 'PITCH SIZE: SET BY HOST' : `PITCH SIZE: ${pitchPreset(options.pitchSize).label}`, 226, G);
+    // U11: + the pitch / weather choice when it is not NORMAL / CLEAR
+    const pw = (options.pitchType || 'normal') !== 'normal' || (options.weather || 'clear') !== 'clear'
+      ? `  ${optionText(OPTION_DEFS.find((d) => d.key === 'pitchType'), options.pitchType)} / ${optionText(OPTION_DEFS.find((d) => d.key === 'weather'), options.weather || 'clear')}` : '';
+    drawTextC(L, guest ? 'PITCH SIZE: SET BY HOST' : `PITCH SIZE: ${pitchPreset(options.pitchSize).label}${pw}`, 226, G);
     const meLocked = ts.online && ts.locked[mySide()];
     hintLine(L, ts.online ? (meLocked ? (ts.locked[1 - mySide()] ? 'STARTING...' : `WAITING FOR ${ts.online.coop ? 'FRIEND' : 'OPPONENT'}  B:CHANGE`) : ts.online.coop && mySide() ? '◀▶ CPU TEAM  ▲▼ KIT  FIRE:READY' : '◀▶ TEAM  ▲▼ KIT  FIRE:READY') : ts.mode === 'local2' ? (defaultKeys() ? 'P1 ARROWS SPACE X  P2 WASD F H' : 'KEYS: OPTIONS > CONTROLS') : '◀▶ TEAM  ▲▼ KIT  FIRE:READY');
   }
@@ -912,7 +919,7 @@ export function createMenus({ teams, options, env }) {
       }
       if (rowSel && !ctl.wait) cursor(L, CT.x[0], y);
     });
-    drawText(L, 'ONLINE: YOU PLAY WITH THE P1 KEYS', 26, 152, G, { shadow: -1 });
+    drawText(L, 'ONLINE: YOU PLAY WITH THE P1 KEYS', 26, 158, G, { shadow: -1 });   // U11: below the 10th row
     drawItems(L, its.slice(KEY_ROWS.length).map((it) => it), KEY_ROWS.length);
     if (m.t - ctl.noteT < 150 && ctl.note) drawTextC(L, ctl.note, 222, U()[0]);
     hintLine(L, ctl.wait ? 'PRESS THE NEW KEY  ESC: CANCEL' : `▲▼◀▶ SELECT  FIRE: CHANGE  ${keysOf()[1]}: BACK`);
@@ -920,27 +927,28 @@ export function createMenus({ teams, options, env }) {
   /** U8: HOW TO PLAY (the help rows that were under the key table): [section, line] pairs. */
   const HOW = [
     // U9 (D-U9-1): pass on press, B lofted / Y through bars, SHOOT bar = power + height, NEXT arrow; U10: SPRINT, bar colours
+    // U11 (D-U11-3): KEEPER section; 9-px lines (HOW_DY) so that four sections fit the panel
     ['WITH THE BALL', 'A/FIRE: QUICK PASS TO MATE IN STICK DIR'],
-    ['', 'B: HOLD FOR LOFTED PASS, BAR = DISTANCE'],
-    ['', 'Y: HOLD FOR THROUGH BALL, BAR = LEAD'],
+    ['', 'B: LOFTED PASS  Y: THROUGH (HOLD = BAR)'],
     ['', 'SHOOT: HOLD, BAR = POWER, RED = HIGH'],
     ['', 'AFTER A KICK: STICK BACK LOB, SIDE CURL'],
     ['WITHOUT THE BALL', 'TAP FIRE: SWITCH, THE STICK PICKS WHO'],
-    ['', 'BLINKING ARROW: WHO YOU SWITCH TO'],
     ['', 'HOLD FIRE OR SHOOT: SLIDE TACKLE'],
     ['', 'B Y LB RB: SWITCH  AIR BALL: FIRE=HEAD'],
+    ['KEEPER', 'KEEPER KEY OR PAD LT+RT: TAKE/LEAVE HIM'],
+    ['', 'A: LOW DIVE  B: MID DIVE  X: RUSH OUT'],
     ['MORE', 'HOLD SPRINT (RT): RUN FASTER TILL EMPTY'],
-    ['', 'PAD A PASS X SHOOT B LOFT Y THROUGH'],
-    ['', 'KEYS P1 SPC X Z C SHIFT  P2 F H G T J'],
+    ['', 'P1 SPC X Z C SHIFT V  P2 F H G T J K'],
     ['', 'ESC/P PAUSE  PAUSE>TACTICS  +/-: ZOOM'],
   ];
+  const HOW_DY = 9;
   function drawHowTo(L) {
     drawTextC(L, 'HOW TO PLAY', 10, W, { scale: 2 });
     panel(L, 16, 32, 303, 216, { border: G });
     let y = 32;
     for (const [sec, line] of HOW) {
       if (sec) { y += 5; drawText(L, sec, 26, y, U()[0]); fillRect(L, 26, y + 9, 293, y + 9, G); y += 13; }
-      drawText(L, line, 36, y, W); y += 10;
+      drawText(L, line, 36, y, W); y += HOW_DY;
     }
     drawItems(L, items());
     hintLine(L, `${keysOf()[0]} / ${keysOf()[1]}: BACK`);

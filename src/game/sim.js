@@ -43,6 +43,7 @@ import { rand } from '../engine/math/prng.js';
 import { rules, initMatch, halfLength } from './rules.js';
 import { buildAiView, compileDuties, tacSig, adjBand, adjMods, NF } from './tactics.js';
 import { REQ, isScripted, isGK, clamp, humanSlotOf, attackGoalY, sqrt, atan2 } from './common.js';
+import { SURFACES } from './conditions.js';
 
 const HELD = BALL_FLAGS.HELD;
 
@@ -77,7 +78,10 @@ export function createSim(T) {
     kickBy: -1,                                     // U5: who kicked the ball this tick (actions.kick; slideWinBall)
     kickEv: null,                                   // U6: the last 'kick' event record (actions.handOver sets its `to`)
     bpKey: new Float64Array(6).fill(1),             // U6 (D-U6-game-5): aux bp* the ball params were built with
-    bpOpts: { speed: 1, gravity: 1, drag: 1, friction: 1, bounce: 1, curl: 1 },
+    bpOpts: { speed: 1, gravity: 1, drag: 1, friction: 1, bounce: 1, curl: 1, surf: null, windX: 0, windY: 0, mudCx: 0, mudCy: 0, mudLen: 0 },
+    // U11 (game/conditions.js): aux surf / windX / windY the ball and mover params were built for,
+    // and the surface's player multipliers (gameplay.json pitchTypes: speedMul × accelMul)
+    cdKey: new Float64Array([0, 0, 0]), surfSpeed: 1, surfAccel: 1,
     adjEvery: Math.max(1, Math.round((T.tactics?.adjust?.eval_s ?? 1) * (T.gameplay.sim?.rate_hz ?? 60))),
   };
   ctx.AIt[0] = ctx.AI; ctx.AIt[1] = ctx.AI;
@@ -311,6 +315,9 @@ function syncPitch(ctx, state) {
   // U6 (D-U6-game-5): the match's ball physics options (aux bp*; 6 compares per tick, rebuild on change)
   const a = state.aux, k = ctx.bpKey;
   if (a.bpSpeed !== undefined && (a.bpSpeed !== k[0] || a.bpGrav !== k[1] || a.bpDrag !== k[2] || a.bpRoll !== k[3] || a.bpBounce !== k[4] || a.bpCurl !== k[5])) syncBall(ctx, a);
+  // U11: the match conditions (surface, wind; 3 compares per tick, rebuild on change)
+  const c = ctx.cdKey;
+  if ((a.surf | 0) !== c[0] || (a.windX || 0) !== c[1] || (a.windY || 0) !== c[2]) syncConditions(ctx, a);
 }
 
 function syncBall(ctx, a) {
@@ -318,6 +325,23 @@ function syncBall(ctx, a) {
   k[0] = a.bpSpeed; k[1] = a.bpGrav; k[2] = a.bpDrag; k[3] = a.bpRoll; k[4] = a.bpBounce; k[5] = a.bpCurl;
   o.speed = a.bpSpeed ?? 1; o.gravity = a.bpGrav ?? 1; o.drag = a.bpDrag ?? 1; o.friction = a.bpRoll ?? 1; o.bounce = a.bpBounce ?? 1; o.curl = a.bpCurl ?? 1;
   makeBallParams(ctx.T, ctx.BP, o);
+}
+
+/**
+ * U11 (game/conditions.js): the surface (gameplay.json pitchTypes[SURFACES[aux.surf]]: ball
+ * roll / bounce multipliers, mud patches; player top speed / acceleration) and the wind
+ * (aux.windX/Y) into the ball params; the mover params are rebuilt on the next tick.
+ * Normal / calm: every multiplier is 1 and the wind 0 (the params equal the pre-U11 ones).
+ */
+function syncConditions(ctx, a) {
+  const c = ctx.cdKey, o = ctx.bpOpts, PT = ctx.T.gameplay.pitchTypes;
+  c[0] = a.surf | 0; c[1] = a.windX || 0; c[2] = a.windY || 0;
+  const sf = c[0] > 0 && PT ? PT[SURFACES[c[0]]] || null : null;
+  o.surf = sf; o.windX = c[1]; o.windY = c[2];
+  o.mudCx = CX; o.mudCy = CY; o.mudLen = LENGTH;
+  makeBallParams(ctx.T, ctx.BP, o);
+  ctx.surfSpeed = sf?.speedMul ?? 1; ctx.surfAccel = sf?.accelMul ?? 1;
+  ctx.mpKey.fill(-1);
 }
 
 /**
@@ -511,7 +535,9 @@ function moverParams(ctx, p, withBall, mul, bucket, i) {
   let m = mul;
   if (ctx.stamBucket > 0) m *= 1 - (1 - S.minSpeedMul) * (1 - bucket / ctx.stamBucket);
   if (withBall) m *= 0.96 + 0.008 * (p.attr.dribbling ?? 5);
-  makeMoverParams(ctx.T, p.attr.speed, withBall, m, ctx.MP[i]);
+  m *= ctx.surfSpeed;                                    // U11: surface (1 on a normal pitch)
+  const P = makeMoverParams(ctx.T, p.attr.speed, withBall, m, ctx.MP[i]);
+  P.accel *= ctx.surfAccel; P.decel *= ctx.surfAccel;    // U11: less grip on wet / snow / mud
 }
 
 /**

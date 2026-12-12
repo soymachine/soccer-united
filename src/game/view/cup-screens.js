@@ -19,6 +19,7 @@
 // (never saved over the guest's own cup) and both play the user's matches on one team vs the CPU.
 
 import { drawText, drawTextC, drawTextR, fillRect, strokeRect, panel } from '../../engine/render/font.js';
+import { condLabel } from '../conditions.js';
 import { IDX } from '../hud.js';
 const formatCode = (c) => (c.length > 3 ? `${c.slice(0, 3)}-${c.slice(3)}` : c);
 import {
@@ -478,7 +479,12 @@ export function createCupScreens({ m, env, list, go, drawItems, hintLine, keysOf
       drawTextC(L, 'VS', 46, R);
       drawText(L, b, 160 + 30, 42, inkOf(b), { scale: 2 });
       drawTextC(L, `${tname(a)} - ${tname(b)}`.slice(0, 50), 62, G);
-      if (!(cs.note && m.t - cs.noteT < 180)) drawTextC(L, mt.knockout ? 'KNOCKOUT: EXTRA TIME + PENALTIES' : `GROUP ${GROUP_LETTERS[mt.group]}`, 74, G);
+      if (!(cs.note && m.t - cs.noteT < 180)) {
+        // U11: the fixture's pitch + weather (random per fixture, conditions.cupConditions)
+        const cl = mt.cond ? condLabel(mt.cond) : '';
+        const base = mt.knockout ? (cl ? 'KO: EXTRA TIME + PENS' : 'KNOCKOUT: EXTRA TIME + PENALTIES') : `GROUP ${GROUP_LETTERS[mt.group]}`;
+        drawTextC(L, cl ? `${base} - ${cl}`.slice(0, 52) : base, 74, G);
+      }
     } else {
       drawTextC(L, 'ELIMINATED', 28, R, { scale: 2 });
       const where = cup.out === 'G3' ? 'OUT IN THE GROUP STAGE' : `OUT IN THE ${ROUND_TITLES[cup.out] || ''}`;

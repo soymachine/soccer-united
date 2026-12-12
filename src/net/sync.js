@@ -242,7 +242,7 @@ export function createHost(o) {
       guestInp.fire = lastFire; guestInp.fire2 = lastFire2;           /* stick kept */
       if (lastFire && missRun >= cfg.missReleaseTicks) { guestInp.fire = false; synthRelease = true; synthAt = t; stats.synthReleases++; }
     }
-    else { guestInp.ang = 0; guestInp.mag = 0; guestInp.fire = false; guestInp.fire2 = false; guestInp.shoot = false; guestInp.thru = false; guestInp.sprint = false; }
+    else { guestInp.ang = 0; guestInp.mag = 0; guestInp.fire = false; guestInp.fire2 = false; guestInp.shoot = false; guestInp.thru = false; guestInp.sprint = false; guestInp.keeper = false; }
     // a press that arrived too late: one released tick if needed, then pressed
     if (pendFire > 0 && !guestInp.fire) { if (!lastFire) { guestInp.fire = true; stats.forcedPresses++; } }
     else if (pendFire > 0 && guestInp.fire && lastFire) guestInp.fire = false;
@@ -276,7 +276,7 @@ export function createHost(o) {
       const t = state.tick;
       inputs[hostSlot] = localInput;
       hostIn.ang = localInput?.ang ?? 0; hostIn.mag = localInput?.mag ?? 0;
-      hostIn.fire = !!localInput?.fire; hostIn.fire2 = !!localInput?.fire2; hostIn.shoot = !!localInput?.shoot; hostIn.thru = !!localInput?.thru; hostIn.sprint = !!localInput?.sprint;
+      hostIn.fire = !!localInput?.fire; hostIn.fire2 = !!localInput?.fire2; hostIn.shoot = !!localInput?.shoot; hostIn.thru = !!localInput?.thru; hostIn.sprint = !!localInput?.sprint; hostIn.keeper = !!localInput?.keeper;
       inputs[guestSlot] = guestInputFor(t);
       ev = sim.step(state, inputs);
       stats.ticks++;
@@ -495,14 +495,14 @@ export function createGuest(o) {
   function inputAt(t, out) {
     const s = t & RMASK;
     if (inTick[s] === t) return decodeInput(inRing, s * FB, out);
-    out.ang = 0; out.mag = 0; out.fire = false; out.fire2 = false; out.shoot = false; out.thru = false; out.sprint = false; return out;
+    out.ang = 0; out.mag = 0; out.fire = false; out.fire2 = false; out.shoot = false; out.thru = false; out.sprint = false; out.keeper = false; return out;
   }
 
   // The host's input: the newest one the snapshots carried, held (stick kept,
   // buttons released so no host kick is predicted).
   const hostIn = createInput();
   function holdHostInput() {
-    const h = meta.hostInput; hostIn.ang = h.ang; hostIn.mag = h.mag; hostIn.fire = false; hostIn.fire2 = false; hostIn.shoot = false; hostIn.thru = false; hostIn.sprint = false;
+    const h = meta.hostInput; hostIn.ang = h.ang; hostIn.mag = h.mag; hostIn.fire = false; hostIn.fire2 = false; hostIn.shoot = false; hostIn.thru = false; hostIn.sprint = false; hostIn.keeper = false;
   }
   // Predicted set pieces: a re-sim step that takes the ball out of play (foul,
   // throw-in, corner…) teleports players and hands control to the taker —
@@ -614,7 +614,7 @@ export function createGuest(o) {
       } else {
         let rec = input;
         if ((deferFire && !lastFire && !input.fire) || (deferFire2 && !lastFire2 && !input.fire2)) {
-          rec = recInp; recInp.ang = input.ang; recInp.mag = input.mag; recInp.shoot = !!input.shoot; recInp.thru = !!input.thru; recInp.sprint = !!input.sprint;   // U9: keep SHOOT / THRU (U10: SPRINT)
+          rec = recInp; recInp.ang = input.ang; recInp.mag = input.mag; recInp.shoot = !!input.shoot; recInp.thru = !!input.thru; recInp.sprint = !!input.sprint; recInp.keeper = !!input.keeper;   // U9: keep SHOOT / THRU (U10: SPRINT, U11: KEEPER)
           recInp.fire = input.fire || (deferFire && !lastFire); recInp.fire2 = input.fire2 || (deferFire2 && !lastFire2);
         }
         deferFire = false; deferFire2 = false;

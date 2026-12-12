@@ -6,7 +6,7 @@
 //   P1b props       → gbuf     goals + corner flags              [S3 passes/props.js]
 //       ball        → gbuf     ball impostor                     [S3 passes/ball.js]
 //   P1c characters  → gbuf                                      [S2]
-//   P1d particles   → gbuf                                      [optional]
+//   P1d particles   → gbuf     U11 weather: rain, snow, wind specks, splashes [passes/weather.js; no-op without view.weather]
 //   P2  resolve     → resolve  RGBA8 322×258, 100% palette colours
 //   P3  hud         → resolve  view.hudLayer, dim, zoom windows   [S7 passes/hud.js]
 //   P4  present     → canvas   integer upscale + letterbox
@@ -54,6 +54,7 @@ import { defaultCharModel } from './char-model.js';
 import { createResolvePass } from './passes/resolve.js';
 import { createPresentPass } from './passes/present.js';
 import { createHudPass } from './passes/hud.js';
+import { createWeatherPass } from './passes/weather.js';
 
 /** Which target each named pass draws into (null = canvas). Unknown names default to 'gbuf'. */
 export const PASS_TARGETS = {
@@ -107,6 +108,7 @@ export function createRenderer({ glc, T, layout, timing = false, props = true, c
     ...(props ? [createPropsPass(glc, { T, margin: M, palette })] : []),    // P1b (S3): goals + corner flags
     ...(props ? [createBallPass(glc, { T, margin: M, palette })] : []),     // P1b' (S3): ball impostor
     createCharactersPass(glc, { T, margin: M }),   // P1c (S2): draws view.characters, no-op when empty
+    createWeatherPass(glc, { margin: M }),         // P1d (U11): rain / snow / wind specks / splashes; no-op without view.weather
     createResolvePass(glc, { margin: M }),
     createHudPass(glc, { margin: M, width: FW, height: FH }),   // resized with the frame (pass.resize)   // P3 (S7): view.hudLayer (no-op without it)
     createPresentPass(glc, { margin: M }),

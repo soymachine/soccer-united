@@ -10,7 +10,8 @@
 //
 //   const cup = createCup({ teams: teamsJson, userCode: 'ESP' | 'RANDOM', seed });
 //   cupStage(cup)          → { key, title, ko, matchday, index } | null (finished)
-//   nextUserMatch(cup)     → { id, home, away, round, title, group, knockout } | null
+//   nextUserMatch(cup)     → { id, home, away, round, title, group, knockout, userSide, cond } | null
+//                          (U11 cond: the fixture's pitch + weather, conditions.cupConditions(seed, id))
 //   recordUserResult(cup, { score:[h,a], pens:[h,a]|null, extraTime?, scorers:[{ team:0|1, num, name, minute, own? }] })
 //                          → the user's fixture result goes in; the rest of the round is simulated; advances
 //   simulateUserMatch(cup) → the CPU plays the user's match too (then as recordUserResult)
@@ -27,6 +28,7 @@
 import { rand, randInt, seedFrom } from '../engine/math/prng.js';
 import { fnv1aString } from '../engine/math/hash.js';
 import { exp, clamp } from '../engine/math/dmath.js';
+import { cupConditions } from './conditions.js';
 
 export const CUP_VERSION = 1;
 export const DEFAULT_FIELD = Object.freeze([
@@ -332,7 +334,8 @@ export function nextUserMatch(cup) {
   const f = userFixture(cup);
   if (!f) return null;
   const r = currentRound(cup);
-  return { id: f.id, home: f.home, away: f.away, round: r.key, title: ROUND_TITLES[r.key], group: r.ko ? null : f.group, knockout: r.ko, userSide: f.home === cup.user ? 0 : 1 };
+  return { id: f.id, home: f.home, away: f.away, round: r.key, title: ROUND_TITLES[r.key], group: r.ko ? null : f.group, knockout: r.ko, userSide: f.home === cup.user ? 0 : 1,
+    cond: cupConditions(cup.seed, f.id) };   // U11: the fixture's random pitch + weather (pure in seed and id)
 }
 
 function cleanResult(cup, f, r, ko) {

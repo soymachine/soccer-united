@@ -94,6 +94,10 @@
     "trapRelSpeedByAttr_mps": [10, 17],
     "_trapRcv_doc": "U6 (D-U6-game-2): the intended receiver of a team-mate's pass (aux.passTo) traps up to trapRelSpeedByAttr + trapRcvBonus_mps relative speed; faster human passes bounced off a waiting receiver back to the passer.",
     "trapRcvBonus_mps": 9,
+    "_trapMate_doc": "U11 (D-U11-recv-1, owner: 'the ball passes very close to the receiver and he does not take it'): a team-mate of the last toucher takes a loose ball within trapMateDist_m (the intended receiver aux.passTo within trapRcvDist_m) up to trapMateMaxZ_m high (thigh / chest stop, ball dropped to 0.8 x ownMaxZ_m); opponents keep trapDist_m / ownMaxZ_m. Same for both teams and every controller. tools/qa/u11-reception.mjs: catchable human pass-bys missed 23.7 % -> 12.6 %.",
+    "trapMateDist_m": 1.15,
+    "trapRcvDist_m": 1.35,
+    "trapMateMaxZ_m": 0.85,
     "deflectRestitution": 0.3,
     "deflectSpread_deg": 15
   },
@@ -312,8 +316,8 @@
     "boxClearMargin_m": 1,
     "boxClearSpeedMul": 0.8,
     "_U3_save_doc": "U3 (D-U3-game-6): the keeper no longer makes wide/over/standing-reach dives (ai.json keeper), so he lets fewer in; to keep the save rate in 0.60–0.72 and goals ≥ 2: edgeMiss 0.45 → 0.7, diveErrMul 0.5 → 0.75 (with ai.keeper wideMargin 0.6 / overMargin 1 and tackle.chBase 0.2: 100 matches LARGE goals 2.08, save 0.60; reactionMul 0.95 or edgeMiss 0.75 give more goals but make the human near-post shot / corner penalty a sure goal).",
-    "edgeFrom": 0.5,
-    "edgeMiss": 0.7,
+    "edgeFrom": 0.4,
+    "edgeMiss": 1.0,
     "edgeMinV_mps": 12,
     "_U3fix_doc": "U3-fix-game (D-U3-fix-game-3): edgeMinV_mps 12: a ball slower than this never 'fingertips' past the keeper (the fingertip test measures the gap to where the ball is at the end of the tick, so a 10 m/s roller straight at him counted as at the edge of reach and squeezed past his body ~16 % of the time, roller-182/183 in tools/qa/u3-keeper-probe.mjs). Faster shots keep the B3 rule (measuring the lateral offset instead raised the LARGE save rate to 0.75).",
     "edgeRefSpeed_mps": 30,
@@ -336,7 +340,22 @@
     "nearPostBeatDist_m": 2.2,
     "_KD_doc": "KEEPER-DIVE (D-KD-1/2, owner: dives in a poor direction; dive to where the ball reaches the goal, parallel to the line): the CPU keeper (ai/keeper.js) predicts the ball's path with the sim's own integrator and dives to the best point on it (ai.json keeper _KD_doc). diveCatchZ_m: highest ball a DIVING keeper reaches (was a hard-coded 1.9 in actions.keeperSaves; higher crossings get only a token dive). predErrPerPoint: the keeper's misread (ai.json keeper.readErr_m) and dive error (diveErr_m) x (1 + predErrPerPoint x (5 - keeping)): keeping 10 = x0.6, keeping 1 = x1.32.",
     "diveCatchZ_m": 1.9,
-    "predErrPerPoint": 0.08
+    "predErrPerPoint": 0.08,
+    "_U11_doc": "U11 (owner: 'stop the ground balls that come straight at him; be more aggressive in the box; let me control the keeper'). offLook_ticks: a save is judged on the ball's closest approach to him over this tick + offLook_ticks more (relative motion) when that approach is within offLookMax_m (a ball really at his body; 0 ticks = the old first-point-in-reach rule, which rolled the fingertip miss for most shots straight at him: ~11 % of low shots at him went in). To keep the overall save rate in the fun band, the fingertip rule for balls at the edge of his reach is stronger: edgeFrom 0.5 -> 0.4, edgeMiss 0.7 -> 1.0. bodyBlockZ_m / bodyBlock_m / bodyCatchBonus: a ball at most bodyBlockZ_m high passing within bodyBlock_m of him adds bodyCatchBonus x (1 - off / bodyBlock_m) to the catch chance. smother*: a diving keeper meeting an opposing carrier's ball (below smotherZ_m, within his diving reach; once per dive): claim with clamp(smotherBase + smotherPerPoint x (keeping - dribbling), smotherClamp), foul (penalty in the box) with smotherFoulP x (1 - 0.06 x (keeping - 5)), else beaten. Human keeper dives (control.js): A = LOW dive (catches 0..lowDiveZ_m), B = MID dive (midDiveZ_m[0]..[1]); humanDiveSpeedMul x the dive speed; humanMoveMul x the keeper's run speed when the human moves him (outfield top speed x).",
+    "offLook_ticks": 2,
+    "offLookMax_m": 0.45,
+    "bodyBlockZ_m": 0.7,
+    "bodyBlock_m": 0.55,
+    "bodyCatchBonus": 0.35,
+    "smotherZ_m": 0.6,
+    "smotherBase": 0.5,
+    "smotherPerPoint": 0.04,
+    "smotherClamp": [0.3, 0.8],
+    "smotherFoulP": 0.03,
+    "lowDiveZ_m": 0.75,
+    "midDiveZ_m": [0.3, 1.9],
+    "humanDiveSpeedMul": 1.0,
+    "humanMoveMul": 0.95
   },
   "header": {
     "jumpTime_s": 0.35,
@@ -385,12 +404,19 @@
   "pitchType": "normal",
   "pitchTypes": {
     "_doc": "§3.5 pitch types; multipliers on rolling deceleration, bounce restitution and player speed.",
-    "normal": { "rollMul": 1.0, "bounceMul": 1.0, "speedMul": 1.0 },
-    "wet":    { "rollMul": 0.75, "bounceMul": 0.9, "speedMul": 1.0 },
-    "muddy":  { "rollMul": 1.5, "bounceMul": 0.6, "speedMul": 0.95 },
-    "hard":   { "rollMul": 0.85, "bounceMul": 1.25, "speedMul": 1.0 }
+    "_U11_doc": "U11 (game/conditions.js SURFACES; the match's surface is aux.surf, sim.js syncConditions, not T.options). rollMul x rolling deceleration (< 1 = the ball runs on), bounceMul x vertical restitution, speedMul x player top speed, accelMul x player acceleration and braking (grip). mud (muddy only): rolling deceleration x mud.rollMul inside the centre patch (radius centreR_m) and the goalmouth ellipses (centre goalDepth_m from the goal line, radii goalRx_m x goalRy_m); the pixel pitch draws the same patches. 'hard' is shown as DRY.",
+    "normal": { "rollMul": 1.0, "bounceMul": 1.0, "speedMul": 1.0, "accelMul": 1.0 },
+    "wet":    { "rollMul": 0.7, "bounceMul": 0.8, "speedMul": 1.0, "accelMul": 0.9 },
+    "muddy":  { "rollMul": 1.5, "bounceMul": 0.6, "speedMul": 0.95, "accelMul": 0.85,
+      "mud": { "rollMul": 2.2, "centreR_m": 7, "goalRx_m": 11, "goalRy_m": 7, "goalDepth_m": 5 } },
+    "hard":   { "rollMul": 0.8, "bounceMul": 1.25, "speedMul": 1.0, "accelMul": 1.0 },
+    "snow":   { "rollMul": 1.7, "bounceMul": 0.6, "speedMul": 0.94, "accelMul": 0.8 }
   },
   "wind": { "_doc": "optional, airborne balls only", "enabled": false, "maxAccel_mps2": 3 },
+  "conditions": {
+    "_doc": "U11 match conditions (game/conditions.js). wind: the airborne ball gets aux.windX/Y (m/s², conditions.WIND_LEVELS 1.0 / 1.75 / 2.5 by strength) x (lowMul + (1 - lowMul) x min(1, z / refHeight_m)): a lofted ball drifts, a low drive barely; rolling balls are not pushed.",
+    "wind": { "lowMul": 0.35, "refHeight_m": 3 }
+  },
   "acceptance": {
     "_doc": "§3.6 fun acceptance targets (read by the gameplay critic/bench).",
     "goalsPerMatch": [2, 8],

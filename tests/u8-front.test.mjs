@@ -58,17 +58,17 @@ test('CONTROLS: FIRE on a cell waits for a key; the key is bound (swap), ESC can
   m.handle({ type: 'right' });                                  // P2 column
   m.handle({ type: 'fire' });
   assert.equal(cap.at(-1), true, 'capture on');
-  m.handle({ type: 'keycap', code: 'KeyK' });
+  m.handle({ type: 'keycap', code: 'KeyL' });
   assert.equal(cap.at(-1), false, 'capture off');
-  assert.deepEqual(keys()[1].shoot, ['KeyK']);
+  assert.deepEqual(keys()[1].shoot, ['KeyL']);
   m.handle({ type: 'fire' }); m.handle({ type: 'keycap', code: 'Space' });   // P1 FIRE's key → swap
   assert.deepEqual(keys()[1].shoot, ['Space']);
-  assert.deepEqual(keys()[0].fire, ['KeyK']);
+  assert.deepEqual(keys()[0].fire, ['KeyL']);
   m.handle({ type: 'fire' }); m.handle({ type: 'keycap', code: 'Escape' });  // cancel
   assert.deepEqual(keys()[1].shoot, ['Space']);
   m.handle({ type: 'fire' }); m.handle({ type: 'keycap', code: 'KeyP' });    // reserved: refused
   assert.deepEqual(keys()[1].shoot, ['Space']);
-  for (let k = 0; k < 4; k++) m.handle({ type: 'down' });      // RESET KEYS (U9: past the FIRE2 and THROUGH rows; U10: + SPRINT)
+  for (let k = 0; k < 5; k++) m.handle({ type: 'down' });      // RESET KEYS (U9: past the FIRE2 and THROUGH rows; U10: + SPRINT; U11: + KEEPER)
   m.handle({ type: 'fire' });
   assert.deepEqual(keys(), DEFAULT_BINDINGS);
   m.handle({ type: 'down' }); m.handle({ type: 'fire' });

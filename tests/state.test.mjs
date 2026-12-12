@@ -11,7 +11,7 @@ test('createMatch returns exactly the §4.3 shape', () => {
   const s = S.createMatch({ seed: 7 });
   // §4.3 keys + the S6 bookkeeping (form, ctl, aux; B2/S6a-sim)
   assert.deepEqual(Object.keys(s).sort(), ['aux', 'ball', 'clock', 'ctl', 'ctrlOf', 'form', 'half', 'phase', 'phaseT', 'players', 'referee', 'restart', 'rngState', 'score', 'tick', 'tac', 'duty', 'inst'].sort());   // U5: + tac, duty; U6: + inst
-  assert.deepEqual(Object.keys(s.aux), [...S.AUX_KEYS, 'pitch', ...S.KO_AUX_KEYS]);   // knockout keys after pitch (hashed only when aux.ko)   // U2: aux.pitch rides along, not hashed / not in AUX_KEYS (D-U2-game-1) assert.deepEqual(Object.keys(s.ctl[0]), [...S.CTL_KEYS]);
+  assert.deepEqual(Object.keys(s.aux), [...S.AUX_KEYS, 'pitch', ...S.KO_AUX_KEYS, ...S.COND_AUX_KEYS]);   // U11: match conditions after the knockout keys (hashed only when set)   // knockout keys after pitch (hashed only when aux.ko)   // U2: aux.pitch rides along, not hashed / not in AUX_KEYS (D-U2-game-1) assert.deepEqual(Object.keys(s.ctl[0]), [...S.CTL_KEYS]);
   assert.equal(s.tick, 0); assert.equal(s.phase, 'kickoff'); assert.equal(s.half, 1);
   assert.deepEqual(s.score, [0, 0]); assert.equal(s.rngState, 7);
   assert.deepEqual(Object.keys(s.ball).sort(), ['at', 'flags', 'lastTeam', 'lastTouch', 'owner', 'spin', 'vx', 'vy', 'vz', 'x', 'y', 'z'].sort());
@@ -90,8 +90,8 @@ test('hashState: pure, order-sensitive, detects small changes', () => {
 });
 
 test('InputFrame codec: 3 bytes (U10, was 2), round-trip, vector helpers', () => {
-  for (let ang = 0; ang < 256; ang += 7) for (let mag = 0; mag < 16; mag++) for (const fire of [false, true]) for (const fire2 of [false, true]) for (const shoot of [false, true]) for (const thru of [false, true]) for (const sprint of [false, true]) {
-    const inp = { ang, mag, fire, fire2, shoot, thru, sprint };   // U7: + SHOOT (bit 2); U9: + THRU (bit 3); U10: + SPRINT (byte 2 bit 0)
+  for (let ang = 0; ang < 256; ang += 7) for (let mag = 0; mag < 16; mag++) for (const fire of [false, true]) for (const fire2 of [false, true]) for (const shoot of [false, true]) for (const thru of [false, true]) for (const sprint of [false, true]) for (const keeper of [false, true]) {
+    const inp = { ang, mag, fire, fire2, shoot, thru, sprint, keeper };   // U7: + SHOOT (bit 2); U9: + THRU (bit 3); U10: + SPRINT (byte 2 bit 0); U11: + KEEPER (byte 2 bit 1)
     const b = S.encodeInput(inp);
     assert.equal(b.length, 3);
     assert.deepEqual(S.decodeInput(b), inp);

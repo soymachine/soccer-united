@@ -14,6 +14,7 @@
 //   tc.fire, tc.fire2                  // button states (FIRE auto-releases at 0.6 s)
 //   tc.shoot, tc.thru                  // U9: X = SHOOT (hold = charge bar), Y = through pass (hold = charge)
 //   tc.sprint                          // U10: S = SPRINT (held)
+//   tc.keeper                          // U11: small G button = KEEPER (select / leave the goalkeeper), when it fits
 //   tc.active                          // a touch was the last input (overlay visible in play)
 //   tc.layout                          // computeTouchLayout() result (CSS px)
 //   tc.hide()                          // on keyboard / pad input
@@ -35,6 +36,7 @@ export const TOUCH = Object.freeze({
   FIRE_D: 76, FIRE_RIGHT: 64, FIRE_BOTTOM: 84, B_D: 56, B_OFF: [-84, -56], PAUSE: 32,
   X_OFF: [-106, 18], Y_OFF: [-6, -96],   // U9: SHOOT (X) left of A, THRU (Y) above A (B_D size)
   S_OFFS: [[-60, -150], [-150, -112], [-166, -34]],   // U10: SPRINT (S) candidates (first that fits the zone, clear of A/B/X/Y)
+  K_D: 36, K_OFFS: [[10, -150], [-210, -96], [-120, -176], [-212, 6]],   // U11: KEEPER (G) candidates (smaller; none fits = no button)
   MIN_BAR: 140, MIN_BELOW: 160, TAP_S: 0.12, AUTO_RELEASE_S: 0.6,
 });
 
@@ -86,15 +88,24 @@ export function computeTouchLayout(vw, vh, frame, { leftHanded = false, safe = n
     const clear = (c, r) => (cx - c[0]) ** 2 + (cy - c[1]) ** 2 >= (br + r + 4) ** 2;
     if (clear([fx, fy], fr) && clear([bx, by], br) && clear([xx, xy], br) && clear([yx, yy], br)) { sx = cx; sy = cy; break; }
   }
+  // U11: G = KEEPER (small), the first candidate inside the screen / button zone clear of every other button
+  const kr = TOUCH.K_D / 2;
+  let kbtn = null;
+  for (const [ox, oy] of TOUCH.K_OFFS) {
+    const cx = fx + ox, cy = fy + oy;
+    if (cx - kr < (mode === 'bars' ? btnZone.x : 0) || cx + kr > vw - S.right || cy - kr < (mode === 'overlay' ? 0 : btnZone.y)) continue;
+    const clear = (c, r) => (cx - c[0]) ** 2 + (cy - c[1]) ** 2 >= (kr + r + 4) ** 2;
+    if (clear([fx, fy], fr) && clear([bx, by], br) && clear([xx, xy], br) && clear([yx, yy], br) && clear([sx, sy], br)) { kbtn = { cx, cy, r: kr }; break; }
+  }
   let pause = { x: vw - TOUCH.PAUSE - 4 - S.right, y: 4 + S.top, w: TOUCH.PAUSE, h: TOUCH.PAUSE };
   if (fill) pause.y = 44 + S.top;   // U2: under the HUD clock row (the frame fills the screen: no letterbox for it)
   if (portrait && !fill) pause = { x: vw - TOUCH.PAUSE - 4 - S.right, y: frame.y + frame.h + 4, w: TOUCH.PAUSE, h: TOUCH.PAUSE };
   let L = { mode, stickZone, btnZone, fire: { cx: fx, cy: fy, r: fr }, b: { cx: bx, cy: by, r: br },
-    x: { cx: xx, cy: xy, r: br }, y: { cx: yx, cy: yy, r: br }, s: { cx: sx, cy: sy, r: br }, pause, portrait };
+    x: { cx: xx, cy: xy, r: br }, y: { cx: yx, cy: yy, r: br }, s: { cx: sx, cy: sy, r: br }, k: kbtn, pause, portrait };
   if (leftHanded) {
     const m = (c) => ({ ...c, cx: vw - c.cx });
     const mz = (z) => ({ ...z, x: vw - z.x - z.w });
-    L = { ...L, stickZone: mz(btnZone), btnZone: mz(stickZone), fire: m(L.fire), b: m(L.b), x: m(L.x), y: m(L.y), s: m(L.s), pause: { ...pause, x: vw - pause.x - pause.w } };
+    L = { ...L, stickZone: mz(btnZone), btnZone: mz(stickZone), fire: m(L.fire), b: m(L.b), x: m(L.x), y: m(L.y), s: m(L.s), k: L.k ? m(L.k) : null, pause: { ...pause, x: vw - pause.x - pause.w } };
   }
   return L;
 }
@@ -122,7 +133,7 @@ export function createTouch({ getFrameRect, onTap = null, onPause = null, onZoom
   const tc = {
     mode: 'menu', active: false, layout: null,
     stick: { dx: 0, dy: 0, mag: 0, sector: -1 },
-    fire: false, fire2: false, shoot: false, thru: false, sprint: false,
+    fire: false, fire2: false, shoot: false, thru: false, sprint: false, keeper: false,
     lastUse: 0,
   };
   const ptr = new Map();          // pointerId → { ctl: 'stick'|'fire'|'b'|'pause'|'tap', x0, y0, x, y, t }
@@ -157,6 +168,7 @@ export function createTouch({ getFrameRect, onTap = null, onPause = null, onZoom
       else if (L.x && inCircle(x, y, { ...L.x, r: L.x.r + 6 })) ctl = 'x';
       else if (L.y && inCircle(x, y, { ...L.y, r: L.y.r + 6 })) ctl = 'y';
       else if (L.s && inCircle(x, y, { ...L.s, r: L.s.r + 6 })) ctl = 's';
+      else if (L.k && inCircle(x, y, { ...L.k, r: L.k.r + 4 })) ctl = 'k';
       else if (inRect(x, y, L.stickZone) && !st.on) { ctl = 'stick'; st.on = true; st.cx = x; st.cy = y; st.kx = x; st.ky = y; }
       else ctl = 'none';
     }
@@ -165,6 +177,7 @@ export function createTouch({ getFrameRect, onTap = null, onPause = null, onZoom
     if (ctl === 'x') tc.shoot = true;
     if (ctl === 'y') tc.thru = true;
     if (ctl === 's') tc.sprint = true;
+    if (ctl === 'k') tc.keeper = true;
     if (ctl === 'pause' && onPause) onPause();
     ptr.set(e.pointerId, { ctl, x0: x, y0: y, x, y, t: performance.now(), pinch: false });
     if (touch && (ctl === 'tap' || ctl === 'none')) pinchStart();
@@ -212,6 +225,7 @@ export function createTouch({ getFrameRect, onTap = null, onPause = null, onZoom
     if (p.ctl === 'x') tc.shoot = false;
     if (p.ctl === 'y') tc.thru = false;
     if (p.ctl === 's') tc.sprint = false;
+    if (p.ctl === 'k') tc.keeper = false;
     if (p.ctl === 'tap' && onPointer) { const f = toFrame(e.clientX, e.clientY); onPointer(e.type === 'pointerup' ? 'pup' : 'pcancel', f ? f[0] : -1, f ? f[1] : -1, e.pointerType); }
     if (p.ctl === 'tap' && onTap && e.type === 'pointerup') {
       const f = getFrameRect();
@@ -291,8 +305,10 @@ export function createTouch({ getFrameRect, onTap = null, onPause = null, onZoom
     g.fillStyle = a(tc.shoot); disc(L.x.cx, L.x.cy, L.x.r, t, false);
     g.fillStyle = a(tc.thru); disc(L.y.cx, L.y.cy, L.y.r, t, false);
     g.fillStyle = a(tc.sprint); disc(L.s.cx, L.s.cy, L.s.r, t, false);
+    if (L.k) { g.fillStyle = a(tc.keeper); disc(L.k.cx, L.k.cy, L.k.r, t, false); }
     g.fillStyle = 'rgba(0,0,0,0.6)'; label('A', L.fire.cx, L.fire.cy, t); label('B', L.b.cx, L.b.cy, t);
     label('X', L.x.cx, L.x.cy, t); label('Y', L.y.cx, L.y.cy, t); label('S', L.s.cx, L.s.cy, t);
+    if (L.k) label('G', L.k.cx, L.k.cy, t);
     const px0 = snapX(L.pause.x * dpr), py0 = snapY(L.pause.y * dpr);
     const px1 = Math.max(px0 + G.s, snapX((L.pause.x + L.pause.w) * dpr)), py1 = Math.max(py0 + G.s, snapY((L.pause.y + L.pause.h) * dpr));
     g.fillStyle = a(false); g.fillRect(px0, py0, px1 - px0, py1 - py0);
@@ -301,7 +317,7 @@ export function createTouch({ getFrameRect, onTap = null, onPause = null, onZoom
   }
 
   Object.assign(tc, {
-    setMode(m) { if (tc.mode !== m) { tc.mode = m; st.dirty = true; if (m !== 'play') { tc.fire = tc.fire2 = tc.shoot = tc.thru = tc.sprint = false; } } },
+    setMode(m) { if (tc.mode !== m) { tc.mode = m; st.dirty = true; if (m !== 'play') { tc.fire = tc.fire2 = tc.shoot = tc.thru = tc.sprint = tc.keeper = false; } } },
     hide() { if (tc.active) { tc.active = false; st.dirty = true; } },
     update() {
       if (tc.fire) { st.fireHeld++; if (st.fireHeld >= TOUCH.AUTO_RELEASE_S * 60) { tc.fire = false; } st.dirty = true; }

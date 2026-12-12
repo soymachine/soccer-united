@@ -39,7 +39,10 @@ test('U5c: a curled CPU shot bending back into the mouth counts as a shot (D-U5c
         const b = st.ball, p = st.players[pend.by], gy = attackGoalY(p.team, st.half), dy = gy - pend.y;
         const off = pend.x + (pend.vx * dy) / pend.vy - CX;
         // a curled shot whose straight line passes outside the post (the old test missed it) and bends back
-        if (Math.abs(b.spin) > 0 && Math.abs(dy) < 30 && Math.abs(off) > GOAL.halfWidth + 2 &&
+        // U11: not for near-sideways shots (|vx| > 2.5·|vy|): measured a tick into the flight, one tick of
+        // curl moves their straight-line crossing by metres (seed 4 tick 6454 after the U11 reception change:
+        // vx −36, vy 11 → 12 in the first tick, off −12.5 at the kick vs −9.2 a tick later)
+        if (Math.abs(b.spin) > 0 && Math.abs(dy) < 30 && Math.abs(off) > GOAL.halfWidth + 2 && Math.abs(pend.vx) <= 2.5 * Math.abs(pend.vy) &&
             // cup merge: −0.75 m margin — the line is measured a tick into the flight (the spin has already bent it),
             // the stat at the kick; seed 8 tick 5186 sat at 9.93 m of a 10.5 m bound here and above it at the kick
             Math.abs(off) < GOAL.halfWidth + 2 + T.ai.carrier.curlMaxBend_m - 0.75 &&   // U6-fix: seed 8 has a curled FREE KICK (actions.restartKick) that was not counted: fixed in actions.js

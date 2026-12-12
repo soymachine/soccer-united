@@ -40,6 +40,10 @@ export function predictBall(ctx, state) {
     if (owned) { x += vx * STEP; y += vy * STEP; continue; }
     if (z > 0 || vz > 0) {
       x += vx * STEP; y += vy * STEP;
+      if (P.windOn !== 0) {   // U11: wind drift (as physics/ball.js, without drag)
+        const zh = z * P.windInvH, f = (P.windLow + (1 - P.windLow) * (zh > 1 ? 1 : zh)) * STEP;
+        vx += P.windX * f; vy += P.windY * f;
+      }
       z += vz * STEP - 0.5 * P.g * STEP * STEP; vz -= P.g * STEP;
       if (z <= 0) {
         z = 0;

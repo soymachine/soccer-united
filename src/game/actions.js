@@ -966,6 +966,8 @@ export function startDive(ctx, state, i, ang) {
  */
 export function keeperSaves(ctx, state) {
   const K = ctx.T.gameplay.keeper, b = state.ball, aux = state.aux, dt = ctx.dt;
+  // U11: a diving keeper meets a carrier's ball at his feet (smother; its own function)
+  if (b.owner >= 0 && !(b.flags & HELD) && state.phase === 'play' && ctx.foulBy < 0 && K.smotherBase !== undefined) { keeperSmother(ctx, state); return; }
   if (b.owner >= 0 || (b.flags & HELD) || state.phase !== 'play' || ctx.foulBy >= 0) return;   // U4: no catch on a foul tick (the whistle wins)
   for (let t = 0; t < 2; t++) {
     const i = t * 11, p = state.players[i];
@@ -976,14 +978,30 @@ export function keeperSaves(ctx, state) {
     if (!objInPenaltyBox(p, end)) continue;
     const diving = p.act === 'dive';
     const R = (K.bodyReach_m + (diving ? K.diveBodyExtra_m ?? 0.2 : 0)) * (K.reachAttrBase + K.reachAttrPerPoint * p.attr.keeping);
-    const zMax = diving ? K.diveCatchZ_m ?? 1.9 : K.jumpCatchZ_m - 0.6;   // KEEPER-DIVE: diveCatchZ_m (was 1.9)
-    if (b.z > zMax) continue;
+    let zMax = diving ? K.diveCatchZ_m ?? 1.9 : K.jumpCatchZ_m - 0.6;   // KEEPER-DIVE: diveCatchZ_m (was 1.9)
+    // U11: a human keeper's dive has the height he chose (ctl.gkH: 1 low = 0..lowDiveZ_m, 2 mid = midDiveZ_m[0..1])
+    let zMin = -1;
+    if (diving && p.ctrl >= 0) { const h = state.ctl[p.ctrl].gkH; if (h === 1) zMax = K.lowDiveZ_m; else if (h === 2) { zMin = K.midDiveZ_m[0]; zMax = K.midDiveZ_m[1]; } }
+    if (b.z > zMax || b.z < zMin) continue;
     // = distToSeg(p, ball → ball + v·dt), inline (per-tick path: no boxed double arguments)
     const ex = (b.x + b.vx * dt) - b.x, ey = (b.y + b.vy * dt) - b.y, l2 = ex * ex + ey * ey;   // (not v·dt: same bits as before)
     let u = l2 > 1e-12 ? ((p.x - b.x) * ex + (p.y - b.y) * ey) / l2 : 0;
     u = u < 0 ? 0 : u > 1 ? 1 : u;
-    const fx = b.x + ex * u - p.x, fy = b.y + ey * u - p.y, off = sqrt(fx * fx + fy * fy);
+    const fx = b.x + ex * u - p.x, fy = b.y + ey * u - p.y;
+    let off = sqrt(fx * fx + fy * fy);
     if (off > R) continue;
+    // U11 (owner: "stop the ground balls that come straight at him"): the save is judged on the ball's
+    // closest approach to him over this tick and the next offLook_ticks (relative motion), not on the
+    // first point of this tick's segment inside his reach: at 25 m/s that point was always near the
+    // edge of his reach, so a shot straight at him rolled the fingertip miss (~11 % of them went in)
+    const look = K.offLook_ticks ?? 0;
+    if (look > 0) {
+      const rx = (b.vx - p.vx) * dt * (1 + look), ry = (b.vy - p.vy) * dt * (1 + look), r2 = rx * rx + ry * ry;
+      let w = r2 > 1e-12 ? ((p.x - b.x) * rx + (p.y - b.y) * ry) / r2 : 0;
+      w = w < 0 ? 0 : w > 1 ? 1 : w;
+      const gx = b.x + rx * w - p.x, gy = b.y + ry * w - p.y, o2 = sqrt(gx * gx + gy * gy);
+      if (o2 < (K.offLookMax_m ?? 9)) off = o2 < off ? o2 : off;   // only a ball really at his body (offLookMax_m)
+    }
     const v = sqrt(b.vx * b.vx + b.vy * b.vy + b.vz * b.vz);
     const shot = aux.shot === 2 - t;                 // a shot by the other team
     // reflex (B3-fix-game): a shot reaching the keeper within reflex_s of the kick finds his hands
@@ -1016,6 +1034,8 @@ export function keeperSaves(ctx, state) {
       return;
     }
     let pc = v < 6 ? 1 : clamp(K.catchBase - v / K.catchSpeedDiv_mps - off / K.catchOffDiv_m, K.catchClamp[0], K.catchClamp[1]);
+    // U11: a low ball straight into his body (≤ bodyBlockZ_m, within bodyBlock_m) is gathered more often
+    if (b.z <= (K.bodyBlockZ_m ?? 0) && off < (K.bodyBlock_m ?? 0)) pc += (K.bodyCatchBonus ?? 0) * (1 - off / K.bodyBlock_m);
     pc *= 0.8 + 0.04 * p.attr.keeping;
     if (shot) { if (t === 0) aux.saves0++; else aux.saves1++; if (t === 0) aux.onTgt1++; else aux.onTgt0++; }
     if (v < 6 || rand(state) < pc) {
@@ -1039,6 +1059,37 @@ export function keeperSaves(ctx, state) {
     }
     return;
   }
+}
+
+/**
+ * U11: keeper smother. A diving keeper (inside his box) whose reach (bodyReach + diveBodyExtra, by
+ * keeping) meets an opposing carrier's ball below smotherZ_m, once per dive (aux.noOwn on a miss):
+ * one roll r — r < pWin = clamp(smotherBase + smotherPerPoint·(keeping − carrier dribbling)) he
+ * claims it (in his hands, a 'tackle' event won by him); r < pWin + smotherFoulP·(1 − 0.06·(keeping − 5))
+ * a foul (the carrier goes down; in the box = a penalty, rules.js); else the striker gets past (the
+ * keeper cannot gather for the rest of his dive and time on the floor).
+ */
+function keeperSmother(ctx, state) {
+  const K = ctx.T.gameplay.keeper, b = state.ball, aux = state.aux, o = state.players[b.owner];
+  const i = (1 - o.team) * 11, p = state.players[i];
+  if (p.act !== 'dive' || p.sentOff || b.z > K.smotherZ_m || (aux.noOwnId === i && aux.noOwnT > 0)) return;
+  if (!objInPenaltyBox(p, defendedEnd(p.team, state.half))) return;
+  const R = (K.bodyReach_m + (K.diveBodyExtra_m ?? 0.2)) * (K.reachAttrBase + K.reachAttrPerPoint * p.attr.keeping);
+  const dx = b.x - p.x, dy = b.y - p.y;
+  if (dx * dx + dy * dy > R * R) return;
+  const kp = p.attr.keeping, victim = b.owner;
+  const pw = clamp(K.smotherBase + K.smotherPerPoint * (kp - o.attr.dribbling), K.smotherClamp[0], K.smotherClamp[1]);
+  const pf = K.smotherFoulP * (1 - 0.06 * (kp - 5));
+  const r = rand(state);
+  if (r < pw) {
+    catchBall(ctx, state, i);
+    emit(ctx.events, state.tick, 'tackle', 'by', i, 'victim', victim, 'won', 1, 'slide', 0);
+  } else if (r < pw + pf) {
+    ctx.foulBy = i; ctx.foulOn = victim; ctx.foulX = o.x; ctx.foulY = o.y;
+    ctx.foulSev = 0.1 + 0.5 * rand(state); ctx.foulKind = 3; ctx.foulPoss = 1;
+    knockDown(o, ctx.T.gameplay.player.fallAfterFoul_s);
+    b.owner = -1;
+  } else { aux.noOwnId = i; aux.noOwnT = K.diveTime_s - p.actT + K.diveGround_s; }
 }
 
 /** keeperSaves: keeper p stands within nearPostBeatDist_m of the post nearer the shooter; one roll scaled by the shot speed. */
@@ -1155,6 +1206,12 @@ export function possession(ctx, state) {
     // scan from team 0 on even ticks, team 1 on odd ones: an exact distance tie goes to
     // the team scanned first, so neither team index wins every tie (B3-fix-game, as stepActs)
     const n = state.players.length, j0 = (state.tick & 1) * 11;
+    // U11 (D-U11-recv-1, owner: "the pass goes very close to him and he does not take it"): a team-mate of
+    // the last toucher reaches a loose ball farther and higher (trapMateDist_m / trapMateMaxZ_m:
+    // a stretched foot, a thigh / chest stop) and the intended receiver of the pass farther still
+    // (trapRcvDist_m), same rule for both teams and every controller; opponents keep trapDist_m /
+    // ownMaxZ_m, so interceptions are unchanged. Defaults equal to trapDist / ownMaxZ = U10 rule.
+    const mD = D.trapMateDist_m ?? D.trapDist_m, rD = D.trapRcvDist_m ?? mD, mZ = D.trapMateMaxZ_m ?? D.ownMaxZ_m;
     for (let k = 0; k < n; k++) {
       const j = k + j0 < n ? k + j0 : k + j0 - n;
       const q = state.players[j];
@@ -1163,7 +1220,8 @@ export function possession(ctx, state) {
       if (aux.noOwnId === j && aux.noOwnT > 0) continue;
       const qx = b.x - q.x, qy = b.y - q.y, d = sqrt(qx * qx + qy * qy);
       const gkBox = isGK(j) && objInPenaltyBox(q, defendedEnd(q.team, state.half));
-      if (gkBox ? (d > 1.0 || b.z > 2.0) : (d > D.trapDist_m || b.z > D.ownMaxZ_m)) continue;
+      const mate = q.team === b.lastTeam;
+      if (gkBox ? (d > 1.0 || b.z > 2.0) : (d > (mate ? (j === aux.passTo ? rD : mD) : D.trapDist_m) || b.z > (mate ? mZ : D.ownMaxZ_m))) continue;
       if (d < bd) { bd = d; best = j; }
     }
     if (best >= 0) {
@@ -1183,7 +1241,7 @@ export function possession(ctx, state) {
         if (best === aux.passTo && b.lastTeam === q.team && q.ctrl >= 0) thr += D.trapRcvBonus_mps ?? 0;
         if (rvx * rvx + rvy * rvy <= thr * thr) {
           if (ctx.T.gameplay.tackle.contestRange_m > 0 && contestFoul(ctx, state, best)) return;
-          gain(state, best);
+          gain(state, best, D.ownMaxZ_m);   // U11: a thigh / chest stop (ball above ownMaxZ_m) drops it at his feet
         }
       }
     }
@@ -1336,8 +1394,9 @@ function challengeFoul(ctx, state, o) {
 }
 
 /** Player j gains possession (dribble). */
-function gain(state, j) {
+function gain(state, j, maxZ = 1e9) {
   const b = state.ball, q = state.players[j], aux = state.aux;
+  if (b.z > maxZ) b.z = maxZ * 0.8;   // U11 (D-U11-recv-1): owned ≤ ownMaxZ_m (here, not in possession(): the rare branch deopts only gain)
   if (b.lastTeam >= 0 && b.lastTeam !== q.team) noteLoss(state, b.lastTeam);
   b.owner = j; b.lastTouch = j; b.lastTeam = q.team;
   b.vx = q.vx; b.vy = q.vy; b.vz = 0; if (b.z < 0.2) b.z = 0; b.spin = 0; b.at.t = AT_NEVER;

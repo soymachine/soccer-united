@@ -146,7 +146,6 @@ export const DEBUG_PAGES = [
     S('gameplay.keeper.moveSpeed_mps', 'KEEPER RUN SPEED', 3, 12, 0.25, 'M/S', 'POSITIONING SPEED ON THE LINE'),
     S('gameplay.keeper.rushDist_m', 'RUSH OUT DISTANCE', 0, 30, 0.5, 'M', 'CARRIER THIS CLOSE: THE KEEPER COMES OUT'),
   ], info: (T) => `KEEPER REACH: BODY ${T.gameplay.keeper.bodyReach_m.toFixed(2)} + DIVE ${T.gameplay.keeper.diveReach_m.toFixed(2)} M` },
-
   { id: 'cpu', title: 'CPU / AI', rows: [
     S('ai.levels.$LV.cpuSpeedMul', 'CPU SPEED', 0.8, 1.2, 0.01, 'X', 'CPU PLAYERS TOP SPEED'),
     S('ai.levels.$LV.decisionInterval_s', 'DECISION INTERVAL', 0.05, 0.6, 0.01, 'S', 'HOW OFTEN THE CPU RETHINKS (LESS = SHARPER)'),
@@ -174,7 +173,28 @@ export const DEBUG_PAGES = [
     S('gameplay.ball.spinDecayAir_s', 'SPIN LIFE', 0.2, 4, 0.1, 'S', 'HOW LONG SPIN LASTS IN THE AIR'),
     S('gameplay.ball.playerRestitution', 'BOUNCE OFF BODY', 0, 1, 0.05, '', 'BALL BOUNCING OFF PLAYERS'),
     S('gameplay.dribble.trapRcvBonus_mps', 'RECEIVER TRAP BONUS', 0, 20, 0.5, 'M/S', 'INTENDED RECEIVER TRAPS FASTER BALLS'),
+    // U11 (D-U11-recv-1): reception reach of the last toucher's team-mates (opponents keep dribble.trapDist_m)
+    S('gameplay.dribble.trapMateDist_m', 'MATE TRAP REACH', 0.5, 2, 0.05, 'M', 'TEAM-MATES TAKE A LOOSE BALL THIS CLOSE'),
+    S('gameplay.dribble.trapRcvDist_m', 'RECEIVER REACH', 0.5, 2.5, 0.05, 'M', 'THE INTENDED RECEIVER TAKES IT THIS CLOSE'),
+    S('gameplay.dribble.trapMateMaxZ_m', 'MATE TRAP HEIGHT', 0.3, 1.5, 0.05, 'M', 'TEAM-MATES CONTROL A BALL UP TO THIS HIGH'),
   ], info: null },   // the screen draws the ball preview numbers (view/ball-physics.js ballPreview)
+
+  // U11 (game/conditions.js): per-surface multipliers (gameplay.json pitchTypes) and the wind model
+  { id: 'surfaces', title: 'PITCH + WEATHER', rows: [
+    S('gameplay.pitchTypes.wet.rollMul', 'WET ROLL FRICTION', 0.3, 1.5, 0.05, 'X', 'BELOW 1: THE BALL SKIDS ON'),
+    S('gameplay.pitchTypes.wet.bounceMul', 'WET BOUNCE', 0.3, 1.5, 0.05, 'X', 'BOUNCE HEIGHT ON A WET PITCH'),
+    S('gameplay.pitchTypes.wet.accelMul', 'WET GRIP', 0.5, 1, 0.05, 'X', 'PLAYER ACCELERATION / BRAKING'),
+    S('gameplay.pitchTypes.snow.rollMul', 'SNOW ROLL FRICTION', 0.5, 3, 0.05, 'X', 'ABOVE 1: THE BALL STOPS SOONER'),
+    S('gameplay.pitchTypes.snow.bounceMul', 'SNOW BOUNCE', 0.2, 1.2, 0.05, 'X', ''),
+    S('gameplay.pitchTypes.snow.accelMul', 'SNOW GRIP', 0.5, 1, 0.05, 'X', 'PLAYER ACCELERATION / BRAKING'),
+    S('gameplay.pitchTypes.snow.speedMul', 'SNOW RUN SPEED', 0.7, 1, 0.01, 'X', 'PLAYER TOP SPEED'),
+    S('gameplay.pitchTypes.hard.rollMul', 'DRY ROLL FRICTION', 0.3, 1.5, 0.05, 'X', ''),
+    S('gameplay.pitchTypes.hard.bounceMul', 'DRY BOUNCE', 0.8, 1.8, 0.05, 'X', 'HARD GROUND: HIGHER BOUNCES'),
+    S('gameplay.pitchTypes.muddy.rollMul', 'MUD ROLL FRICTION', 0.5, 3, 0.05, 'X', 'WHOLE MUDDY PITCH'),
+    S('gameplay.pitchTypes.muddy.mud.rollMul', 'MUD PATCH FRICTION', 1, 5, 0.1, 'X', 'CENTRE + GOALMOUTH PATCHES (ON TOP)'),
+    S('gameplay.conditions.wind.lowMul', 'WIND AT GROUND', 0, 1, 0.05, 'X', 'WIND ON A LOW BALL VS A HIGH ONE'),
+    S('gameplay.conditions.wind.refHeight_m', 'WIND FULL HEIGHT', 0.5, 10, 0.25, 'M', 'FULL WIND FROM THIS HEIGHT UP'),
+  ], info: null },
 
   // U9 (D-U9-1..3): charge bars, the new passes and the switch score
   { id: 'controls', title: 'BARS + SWITCH', rows: [   // U9 (D-U9-1/2); the rest of controls / shotBar / loftPass / thruPass in gameplay.json
@@ -218,6 +238,23 @@ export const DEBUG_PAGES = [
     S('gameplay.controls.autoTakeAfter_s', 'AUTO RESTART AFTER', 1, 10, 0.5, 'S', 'A HUMAN SET PIECE IS TAKEN FOR YOU'),
     S('gameplay.keeper.holdAutoRelease_s', 'KEEPER HOLD MAX', 1, 6, 0.1, 'S', 'HUMAN KEEPER RELEASES THE BALL'),
     S('ai.keeper.hold_s', 'CPU KEEPER HOLD', 0.2, 4, 0.1, 'S', ''),
+  ], info: null },
+  // U11 (D-U11-1..3; last so the older pages keep their indices): keeper in the box (claims, rush, smother), shots at his body, the human keeper
+  { id: 'keeperbox', title: 'KEEPER BOX', rows: [
+    S('ai.keeper.claimMargin_s', 'CLAIM MARGIN', 0, 0.8, 0.01, 'S', 'COMES FOR A LOOSE BALL HE BEATS THEM TO BY'),
+    S('ai.keeper.claimMateYield_s', 'LEAVE TO DEFENDER', 0, 1, 0.05, 'S', 'A MATE THIS MUCH QUICKER TAKES IT INSTEAD'),
+    S('ai.keeper.claimMaxT_s', 'CLAIM TIME MAX', 0, 3, 0.1, 'S', 'NO CLAIM FOR A BALL FURTHER AWAY THAN'),
+    S('ai.keeper.rushBox_m', 'RUSH IN THE BOX', 0, 20, 0.5, 'M', 'CARRIER IN THE BOX THIS CLOSE: HE RUSHES'),
+    S('ai.keeper.smotherDist_m', 'SMOTHER DISTANCE', 0, 5, 0.1, 'M', 'DIVES AT THE FEET FROM THIS CLOSE'),
+    S('gameplay.keeper.smotherBase', 'SMOTHER WIN', 0, 1, 0.05, '', 'SMOTHER WINS THE BALL (EQUAL RATINGS)'),
+    S('gameplay.keeper.smotherFoulP', 'SMOTHER FOUL', 0, 0.3, 0.01, '', 'SMOTHER GIVES A PENALTY'),
+    S('gameplay.keeper.rushFoulP', 'RUSH TACKLE FOUL', 0, 1, 0.05, '', 'STANDING STEAL BY HIM IN THE BOX: FOUL'),
+    S('gameplay.keeper.offLookMax_m', 'BODY SAVE RANGE', 0, 1.2, 0.05, 'M', 'BALLS THIS CLOSE TO HIS BODY: SURE HANDS'),
+    S('gameplay.keeper.bodyCatchBonus', 'BODY CATCH BONUS', 0, 1, 0.05, '', 'MORE CATCHES OF LOW BALLS AT HIS BODY'),
+    S('gameplay.keeper.edgeMiss', 'FINGERTIP MISS', 0, 2, 0.05, '', 'BALLS AT THE EDGE OF HIS REACH SLIP PAST'),
+    S('gameplay.keeper.lowDiveZ_m', 'LOW DIVE HEIGHT', 0.3, 1.5, 0.05, 'M', 'HUMAN A DIVE CATCHES BALLS UP TO'),
+    S('gameplay.keeper.humanDiveSpeedMul', 'HUMAN DIVE SPEED', 0.5, 1.5, 0.05, 'X', 'DIVE SPEED OF A HUMAN KEEPER'),
+    S('gameplay.keeper.humanMoveMul', 'HUMAN KEEPER RUN', 0.5, 1.2, 0.05, 'X', 'RUN SPEED OF A HUMAN KEEPER (X TOP SPEED)'),
   ], info: null },
 ];
 
@@ -428,6 +465,7 @@ export function retuneSim(ctx) {
   makeBallParams(ctx.T, ctx.BP, ctx.bpOpts);
   makeSeparationParams(ctx.T, ctx.SP);
   ctx.mpKey?.fill(-1);
+  if (ctx.cdKey) ctx.cdKey[0] = -1;   // U11: rebuild the surface / wind params next tick
   const st = ctx.T.gameplay.player?.stamina;
   ctx.stamBucket = st?.enabled ? (st.bucket ?? 32) : 0;
   ctx.aiSrc = null; ctx.tacDirty = 1;

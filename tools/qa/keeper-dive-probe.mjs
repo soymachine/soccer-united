@@ -5,6 +5,7 @@
 //
 //   node tools/qa/keeper-dive-probe.mjs [--n 600] [--seed 1] [--json FILE] [--quiet]
 //                                       [--set gameplay.keeper.x=y ...] [--difficulty normal] [--keeping k (all shots)]
+//                                       [--straight] (U11: only low shots straight at the keeper, buildStraight)
 //
 // Fires n deterministic shots (distance 8–30 m, any angle, 20–34 m/s, height 0.1–2.3 m at the
 // line, half of them curled with spin ±1, 15 % aimed wide / over) at the CPU keeper of team 1
@@ -39,11 +40,11 @@ const PITCH = await imp('src/game/pitch.js');
 const GK = 11, KICKER = 9;   // team 1's keeper defends y = 0 in half 1; team 0's #9 shoots
 
 function parseArgs(argv) {
-  const a = { n: 600, seed: 1, json: null, quiet: false, set: [], difficulty: 'normal', keeping: 0 };
+  const a = { n: 600, seed: 1, json: null, quiet: false, set: [], difficulty: 'normal', keeping: 0, straight: false };
   for (let i = 0; i < argv.length; i++) {
     const k = argv[i], v = argv[i + 1];
     if (k === '--n') { a.n = +v; i++; } else if (k === '--seed') { a.seed = +v; i++; }
-    else if (k === '--json') { a.json = v; i++; } else if (k === '--quiet') a.quiet = true;
+    else if (k === '--json') { a.json = v; i++; } else if (k === '--quiet') a.quiet = true; else if (k === '--straight') a.straight = true;
     else if (k === '--set') { a.set.push(v); i++; } else if (k === '--keeping') { a.keeping = +v; i++; } else if (k === '--difficulty') { a.difficulty = v; i++; }
   }
   return a;
@@ -69,6 +70,35 @@ export function buildShots(n, seed = 1) {
     out.push({ id: k, kind, from: [CX + sx, d], to: [CX + tx, 0, tz], v, spin, keeping });
   }
   return out;
+}
+
+/**
+ * U11 (owner: "improve his ability to stop ground balls that come straight at him"): n low shots
+ * aimed at the keeper's body. Each case is aimed (after the keeper has taken his spot, setupShot)
+ * along the line shooter → keeper + off (|off| ≤ offMax_m, sideways at his depth), crossing the goal
+ * line at 0.05–0.5 m (ground / skimming), 14–34 m/s, from 8–30 m at any angle. `aim` is filled in
+ * by aimStraight (needs T, teams: the keeper's spot).
+ */
+export function buildStraight(n, seed = 1, offMax_m = 0.9) {
+  const r = lcg(seed * 104729 + 7), { CX } = PITCH, out = [];
+  for (let k = 0; k < n; k++) {
+    const d = 8 + 22 * r(), sxMax = Math.min(d * 0.9, 16), sx = (r() * 2 - 1) * sxMax;
+    const off = (r() * 2 - 1) * offMax_m, tz = 0.05 + 0.45 * r() * r(), v = 14 + 20 * r();
+    const keeping = [4, 6, 8, 10][Math.floor(r() * 4)];
+    out.push({ id: 5000 + k, kind: 'straight', from: [CX + sx, d], to: [CX, 0, tz], off, v, spin: 0, keeping });
+  }
+  return out;
+}
+
+/** Aim a buildStraight case: the goal-line point on the line shooter → (keeper + off·side-normal at his depth). */
+export function aimStraight(T, teams, c) {
+  const { st } = setupShot(T, teams, c, true), gk = st.players[GK];
+  const sx = c.from[0], sy = c.from[1], dx = gk.x - sx, dy = gk.y - sy, l = Math.hypot(dx, dy);
+  const px = gk.x + (-dy / l) * c.off, py = gk.y + (dx / l) * c.off;   // sideways of the line at his spot
+  const f = sy / (sy - py);
+  c.to = [sx + (px - sx) * f, 0, c.to[2]];
+  c.gk = [gk.x, gk.y];
+  return c;
 }
 
 /** Launch velocity (vx, vy, vz) with horizontal speed c.v and spin c.spin that crosses y = 0 at (to.x, to.z), solved on the real ball physics. */
@@ -209,8 +239,9 @@ async function main() {
   }
   const BP = createSim(T).BP;
   const rows = [];
-  for (const c of buildShots(a.n, a.seed)) {
+  for (const c of (a.straight ? buildStraight(a.n, a.seed) : buildShots(a.n, a.seed))) {
     if (a.keeping) c.keeping = a.keeping;
+    if (a.straight) aimStraight(T, teams, c);
     const vel = solveLaunch(BP, c);
     const w = runShot(T, teams, c, true, vel), n = runShot(T, teams, c, false, vel, w.gk0[1]);
     rows.push(analyse(T, c, w, n));

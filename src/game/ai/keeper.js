@@ -20,6 +20,16 @@
 //    still reaches it (keeperRead), a step instead when he can stand / walk to it,
 //    a token full-stretch dive at an unreachable ball that is going in.
 //    Saves and catches themselves: actions.keeperSaves.
+//  - U11 claim (owner: "more aggressive in the box, claim balls by coming out toward the
+//    striker"): a loose ball (not an opponent's shot faster than claimShotMaxV_mps) whose
+//    intercept point (ctx.ttb / ttk, the intercept solver) lies inside his box is his when he gets
+//    there claimMargin_s × (1.3 − 0.06·keeping) before every opponent and no team-mate is clearly
+//    first (claimMateYield_s): he sprints to that point (through balls, rebounds off him, loose
+//    balls in the six-yard box). Never outside the box (claimBoxIn_m inside its edges).
+//  - U11 carrier in the box: rushed from rushBox_m × (0.85 + 0.03·keeping) (anywhere in the goal
+//    area: always), at the carrier's intercept point; within smotherDist_m × (0.85 + 0.03·keeping)
+//    of the ball (smotherLead_s ahead) he dives at his feet (trySmother); actions.keeperSmother
+//    resolves it (claim / foul / beaten).
 //  - Distribution after keeper.hold_s: throw to the team-mate with the best
 //    lane-safe value within throwMax_m, else punt toward the forwards.
 //  - Penalty: the guess made at the kick (aux.penDive) is dived at once.
@@ -29,7 +39,7 @@ import { rand, outputOf } from '../../engine/math/prng.js';
 import { atan2To } from '../../engine/math/dmath.js';
 import { BALL_FLAGS, makeBall } from '../state.js';
 import { stepBallP } from '../../engine/physics/ball.js';
-import { CX, GOAL, WIDTH, LENGTH, defendedEnd, goalLineY, intoPitch, objInPenaltyBox } from '../pitch.js';
+import { CX, GOAL, WIDTH, LENGTH, PENALTY_BOX, defendedEnd, goalLineY, intoPitch, objInPenaltyBox, inGoalArea } from '../pitch.js';
 import { startDive } from '../actions.js';
 import { REQ, atan2, sqrt, abs, clamp, dist, attackAngle, DEG, isScripted, isWindingUp } from '../common.js';
 import { posValue, nearestOpp, levelOf, gaussR } from './util.js';
@@ -72,6 +82,8 @@ export function keeperThink(ctx, state, i) {
   // (first dive, first near-post cover) deopted the whole keeperThink, which then ran in
   // baseline code for thousands of ticks and boxed every double (net loop 9.3 kB/frame).
   // Results pass through the _s scratch (no boxed double arguments or returns).
+  // U11: a loose ball he gets to first inside his box → go and claim it
+  if (KA.claimMargin_s !== undefined && claimLoose(ctx, state, i)) { moveTo(ctx, state, i); return; }
   const vxy2 = b.vx * b.vx + b.vy * b.vy;
   let threat = false;
   if (b.owner < 0 && vxy2 > 64 && b.vy * into < 0) {
@@ -89,8 +101,75 @@ export function keeperThink(ctx, state, i) {
     }
   }
   if (threat) { if (keeperThreat(ctx, state, i)) return; }
-  else keeperPosition(ctx, state, i);
+  else {
+    keeperPosition(ctx, state, i);
+    // U11: rushing a carrier in the box: dive at his feet when close (trySmother)
+    if (_s[11] === 1 && trySmother(ctx, state, i)) return;
+  }
   moveTo(ctx, state, i);
+}
+
+/**
+ * U11 (owner: "claim balls by coming out"): a loose ball whose intercept point (ctx.ttb / ttk, the
+ * intercept solver's path) is inside his box (claimBoxIn_m inside its edges, ≥ 0.3 m in front of the
+ * line, ≤ claimMaxZ_m high, within claimMaxT_s) and that he reaches claimMargin_s × (1.3 − 0.06·keeping)
+ * before every opponent, with no team-mate there claimMateYield_s before him: target → _s[4..6] (true).
+ * Not an opponent's shot faster than claimShotMaxV_mps (the shot logic handles those).
+ */
+function claimLoose(ctx, state, i) {
+  const KA = ctx.AIt[state.players[i].team].keeper, p = state.players[i], b = state.ball, aux = state.aux;
+  if (b.owner >= 0 || state.phase !== 'play') return false;
+  const team = p.team;
+  if (aux.shot === 2 - team && b.vx * b.vx + b.vy * b.vy > KA.claimShotMaxV_mps * KA.claimShotMaxV_mps) return false;
+  if (aux.noOwnId === i && aux.noOwnT > 0) return false;
+  const tK = ctx.ttb[i];
+  if (tK > KA.claimMaxT_s) return false;
+  const k = ctx.ttk[i] * 3, ix = ctx.path[k], iy = ctx.path[k + 1];
+  if (ctx.path[k + 2] > KA.claimMaxZ_m) return false;
+  const end = defendedEnd(team, state.half), gy = goalLineY(end), into = intoPitch(end), m = KA.claimBoxIn_m;
+  const depth = (iy - gy) * into, ax = ix - CX;
+  if (depth < 0.3 || depth > PENALTY_BOX.depth - m || ax > PENALTY_BOX.width / 2 - m || ax < m - PENALTY_BOX.width / 2) return false;
+  const margin = KA.claimMargin_s * (1.3 - 0.06 * p.attr.keeping);
+  const o0 = (1 - team) * 11, m0 = team * 11;
+  for (let j = 0; j < 11; j++) {
+    const q = state.players[o0 + j];
+    if (!q.sentOff && !isScripted(q.act) && ctx.ttb[o0 + j] < tK + margin) return false;
+    if (j > 0) { const r = state.players[m0 + j]; if (!r.sentOff && !isScripted(r.act) && ctx.ttb[m0 + j] + KA.claimMateYield_s < tK) return false; }
+  }
+  _s[4] = ix; _s[5] = iy; _s[6] = ctx.T.gameplay.player.topSpeed_mps;
+  return true;
+}
+
+/** U11: rush a carrier in his box (not one already winding up a shot): from rushBox_m × (0.85 + 0.03·keeping), in the goal area always. */
+function boxRush(state, KA, p, o, dMe, end) {
+  if (!objInPenaltyBox(o, end) || isWindingUp(state, state.ball.owner)) return false;
+  return dMe < KA.rushBox_m * (0.85 + 0.03 * p.attr.keeping) || inGoalArea(o.x, o.y, end);
+}
+/** U11: the carrier is met where he will be (the intercept solver's point) → _s[4..5]; _s[11] = 1 (trySmother may dive). */
+function rushPoint(ctx, i) {
+  const k = ctx.ttk[i] * 3;
+  _s[4] = ctx.path[k]; _s[5] = ctx.path[k + 1]; _s[11] = 1;
+}
+
+/**
+ * U11: rushing an opposing carrier in the box (keeperPosition, _s[11] = 1): within smotherDist_m ×
+ * (0.85 + 0.03·keeping) of where the ball will be in smotherLead_s, dive at it (a low dive at his
+ * feet; speed so that he arrives in ~0.2 s, not past it). True = dived.
+ */
+function trySmother(ctx, state, i) {
+  const KA = ctx.AIt[state.players[i].team].keeper, p = state.players[i], b = state.ball;
+  if (b.owner < 0 || b.z > 0.5) return false;
+  const o = state.players[b.owner], R = KA.smotherDist_m * (0.85 + 0.03 * p.attr.keeping), lt = KA.smotherLead_s;
+  const dx = b.x + o.vx * lt - p.x, dy = b.y + o.vy * lt - p.y, d = sqrt(dx * dx + dy * dy);
+  if (d > R) return false;
+  atan2To(dy, dx, _s, 1);
+  p.face = _s[1];
+  startDive(ctx, state, i, _s[1]);
+  let want = (d - 0.3) / 0.2;
+  if (want < 2) want = 2;
+  const vv = sqrt(p.vx * p.vx + p.vy * p.vy);
+  if (want < vv) { const f = want / vv; p.vx *= f; p.vy *= f; }
+  return true;
 }
 
 /** Shot heading for the mouth: react, dive (true = dived) or step across (target → _s[4..6]). */
@@ -291,13 +370,21 @@ function keeperPosition(ctx, state, i) {
     // a shooter winding up (a telegraphed, slow-moving shot) is rushed from further out
     // (rushWindup_m): a 0.6 s full-power wind-up 6 m out scored every time (B3-fix-game)
     rush = b.owner < 0 || dMe < (isWindingUp(state, b.owner) ? KA.rushWindup_m : KA.rushCarrier_m);
+    // U11: a carrier inside the box is rushed from rushBox_m × (0.85 + 0.03·keeping); in the goal area always.
+    // Not a shooter already winding up (rushWindup_m above decides): he sets himself for a telegraphed shot
+    if (!rush && b.owner >= 0 && KA.rushBox_m > 0) rush = boxRush(state, KA, p, o, dMe, end);
     for (let j = team * 11 + 1; rush && j < team * 11 + 11; j++) {
       const q = state.players[j];
       const qx = q.x - b.x, qy = q.y - b.y;
       if (!q.sentOff && sqrt(qx * qx + qy * qy) < dMe) rush = false;
     }
   }
-  if (rush) { tx = b.x; ty = b.y; speed = ctx.T.gameplay.player.topSpeed_mps; }
+  _s[11] = 0;
+  if (rush) {
+    tx = b.x; ty = b.y; speed = ctx.T.gameplay.player.topSpeed_mps;
+    // U11: a carrier is met where he will be (the intercept solver's point), not chased
+    if (b.owner >= 0 && KA.rushBox_m > 0) { rushPoint(ctx, i); tx = _s[4]; ty = _s[5]; }
+  }
   else {
     // on the arc around the point where the bisector of the post angle (as seen from the
     // ball) meets the goal line, at min(posMax, posPerDist·dist): from a wide angle the
@@ -344,8 +431,9 @@ function moveTo(ctx, state, i) {
 }
 
 // scratch: [0] reaction time for startReaction, [1] dive / face angle, [2] bisectX result, [3] gaussR draw,
-// [4..6] move target x, y, speed, [7] readErr result, [8..10] bestDive point x, y, time
-const _s = new Float64Array(11);
+// [4..6] move target x, y, speed, [7] readErr result, [8..10] bestDive point x, y, time,
+// [11] U11: 1 = keeperPosition is rushing a carrier (trySmother may dive)
+const _s = new Float64Array(12);
 
 /**
  * KEEPER-DIVE (D-KD-2): keeper i's misread of where this kick crosses (m along the goal line) →

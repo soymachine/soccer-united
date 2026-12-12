@@ -41,6 +41,7 @@ import { createCharacterView } from '../game/view/characters.js';
 import { rotFromFrame } from '../engine/anim/skeleton.js';
 import { loadClips } from './ref.js';
 import { pitchPreset, setPitchScale, PITCH_SCALE } from '../game/pitch.js';
+import { normalizeConditions, conditionsFromOptions, condOfAux } from '../game/conditions.js';
 import { REF_W, REF_H } from '../engine/render/viewport.js';
 import { loadTacticsApi } from '../game/view/tactics-api.js';
 // namespace import: matchResult (extra time / shoot-out engine) may not exist in older rules.js
@@ -116,8 +117,8 @@ export async function create(ctx) {
 
   // ---- options → tuning / layout / listeners ----
   function applyOpts() {
-    const pitch = options.pitchType === 'random' ? null : options.pitchType;
-    try { applyOptions(T, { difficulty: options.difficulty, aftertouch: options.aftertouch, ...(pitch ? { pitchType: pitch } : {}) }); } catch (e) { console.warn(e); }
+    // U11: the pitch type is a match condition (setup.conditions → aux.surf), not a T-wide option
+    try { applyOptions(T, { difficulty: options.difficulty, aftertouch: options.aftertouch, pitchType: 'normal' }); } catch (e) { console.warn(e); }
     ctx.setZoom?.(options.zoom | 0);
     audio.setVolume(options.sound);
     if (window.__SU) window.__SU.options = options;
@@ -243,9 +244,18 @@ export async function create(ctx) {
   }
 
   // ---- matches ----
+  /**
+   * U11 (game/conditions.js): the match conditions: a cup fixture's own (random, from the cup seed),
+   * else OPTIONS → PITCH / WEATHER (RANDOM parts and a windy weather's wind draw one front-end seed).
+   */
+  function condFor(sel) {
+    if (sel?.cup?.cond) return normalizeConditions(sel.cup.cond);
+    const pt = options.pitchType, wt = options.weather || 'clear';
+    const needSeed = pt === 'random' || wt === 'random' || wt === 'wind' || wt === 'storm';
+    return conditionsFromOptions(pt, wt, needSeed ? nextSeed() : 1);
+  }
   function matchCfg(sel) {
-    const list = Object.keys(T.gameplay.pitchTypes || {}).filter((k) => !k.startsWith('_'));
-    const pitchType = options.pitchType === 'random' ? list[nextSeed() % list.length] : options.pitchType;
+    const cond = condFor(sel);
     const hs = sel.humanSide | 0;   // INTERNATIONAL CUP: the user's team may play away (P1 controls team 1)
     return {
       mode: sel.mode, home: sel.home, away: sel.away, kits: sel.kits,
@@ -253,7 +263,7 @@ export async function create(ctx) {
       humans: sel.mode === 'local2' ? [{ team: 0 }, { team: 1 }] : sel.coop ? [{ team: hs }, { team: hs }] : [{ team: hs }, null],
       knockout: !!sel.knockout,                      // cup knockouts: extra time + shoot-out (rules.js)
       ...(sel.cup ? { cup: { ...sel.cup } } : {}),
-      halfLength_s: options.halfLength, seed: nextSeed(), pitchType,
+      halfLength_s: options.halfLength, seed: nextSeed(), cond,   // U11: pitch + weather
       pitchScale: pitchPreset(options.pitchSize).pitchScale,   // U2
       // U5: SQUAD / TACTIC picks (menus) and the offside option; CPU sides adjust by the score
       ...(sel.tactics ? { tactics: sel.tactics, duties: sel.duties, lineups: sel.lineups } : {}),
@@ -270,8 +280,7 @@ export async function create(ctx) {
     lastCfg = cfg;
     endMatch();
     stopDemo();
-    if (session) applyOptions(T, { pitchType: 'normal' });
-    else applyOptions(T, { pitchType: cfg.pitchType || 'normal' });
+    applyOptions(T, { pitchType: 'normal' });   // U11: surfaces are per match (cfg.cond → aux.surf)
     // U2: pitch size BEFORE the renderer (its passes read the pitch geometry at creation).
     // Online: the room built the match on the host's pitch (config.pitchScale → state.aux.pitch).
     const ps = session ? (session.view?.aux?.pitch ?? session.config?.pitchScale ?? session.setup?.pitchScale) : cfg.pitchScale;
@@ -339,6 +348,7 @@ export async function create(ctx) {
               data.online.start({ home: data.home, away: data.away, halfLength_s: options.halfLength, difficulty: options.difficulty, seed: nextSeed(),
                 ...(cust[0] || cust[1] ? { custom: cust } : {}),
                 pitchScale: pitchPreset(options.pitchSize).pitchScale,   // U2: the host's pitch size applies to both
+                cond: condFor(data),                                     // U11: the host's pitch + weather apply to both
                 // U5 (tactics.md §8): the host's offside option and his side's SQUAD / TACTIC pick
                 offside: !!options.offside,
                 switchAssist: options.switchAssist === 'assisted',   // U9: the host's SWITCH option applies to both
@@ -445,6 +455,8 @@ export async function create(ctx) {
     zoomStep: (d) => zoomStep(d, false),
     /** U2: online, the match's (the host's) pitch preset id. */
     matchPitch: () => (match?.online ? pitchPreset(match.state?.aux?.pitch ?? PITCH_SCALE).id : null),
+    /** U11: online, the match's (the host's) conditions { surface, weather, ... }. */
+    matchCond: () => (match?.online && match.state?.aux ? condOfAux(match.state.aux) : null),
     pausedBy: () => null,
     // INTERNATIONAL CUP
     cupMatch: () => isCupMatch(),

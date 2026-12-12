@@ -825,7 +825,7 @@ function deadRoll(ctx, state) {
     if (b.z <= 0) { b.z = 0; b.vz = b.vz < -2 ? -b.vz * 0.4 : 0; }
   }
   const s = sqrt(b.vx * b.vx + b.vy * b.vy), ns = s - F.ballDecel_mps2 * dt, k = ns > 0 && s > 1e-9 ? ns / s : 0;
-  b.vx *= k; b.vy *= k; b.x += b.vx * dt; b.y += b.vy * dt;
+  b.vx = b.vx * k + 0; b.vy = b.vy * k + 0; b.x += b.vx * dt; b.y += b.vy * dt;   // + 0: a stopped ball has v = 0, never −0 (clone ≡ JSON)
   if (b.x < 0.3) { b.x = 0.3; b.vx = 0; } else if (b.x > WIDTH - 0.3) { b.x = WIDTH - 0.3; b.vx = 0; }
   if (b.y < 0.3) { b.y = 0.3; b.vy = 0; } else if (b.y > LENGTH - 0.3) { b.y = LENGTH - 0.3; b.vy = 0; }
   b.spin *= 0.9;

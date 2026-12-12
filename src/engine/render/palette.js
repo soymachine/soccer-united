@@ -15,6 +15,11 @@
 //   pal.rampTexels()          → Uint8Array(4 × N × 4): RGB + palette index in A
 //
 // Pure data (no GL); renderer.js uploads rampTexels() whenever `version` changes.
+//
+// U11 grade (weather light: overcast, rain, storm, snowfall): pal.setGrade([mr, mg, mb, ar, ag, ab])
+// remaps every colour c → round((c·m + a) / gridStep)·gridStep (clamped) in the RAMP TABLE only,
+// like a 90s palette fade: the frame still has ≤ maxEntries colours, all on the 12-bit grid
+// (pal.gradedColour(i) gives them); the HUD layer keeps the ungraded colours. null = no grade.
 
 /** Ramp ids are stored in an 8-bit G-buffer channel. */
 export const MAX_RAMPS = 256;
@@ -48,6 +53,7 @@ export function createPalette(cfg) {
   const byKey = new Map();      // 'r,g,b' → index
   const ramps = [];             // [i0,i1,i2,i3]
   const rampIds = new Map();    // name → id
+  const noGrade = [];           // U11: per ramp, true = never graded ('wx:*' weather particles stay bright)
   const maxEntries = cfg.maxEntries ?? 48;
   const step = cfg.gridStep ?? 16;
 
@@ -70,6 +76,32 @@ export function createPalette(cfg) {
       return colours.length - 1;
     },
     indexOf(rgb) { return byKey.get(rgb.join(',')) ?? -1; },
+    /** U11: current grade [mr, mg, mb, ar, ag, ab] or null. */
+    grade: null,
+    setGrade(g) {
+      const ng = g ? [g[0], g[1], g[2], g[3] ?? 0, g[4] ?? 0, g[5] ?? 0] : null;
+      if (String(ng) === String(pal.grade)) return;
+      pal.grade = ng; pal.version++;
+    },
+    /** U11: the frame colour of palette index i (its colour through the grade). */
+    gradedColour(i, out = [0, 0, 0]) {
+      const c = colours[i], g = pal.grade;
+      for (let k = 0; k < 3; k++) {
+        if (!g) { out[k] = c[k]; continue; }
+        const v = Math.round((c[k] * g[k] + g[k + 3]) / step) * step;
+        out[k] = v < 0 ? 0 : v > 240 ? 240 : v;
+      }
+      return out;
+    },
+    /** U11: index of the nearest existing colour (squared RGB distance). */
+    nearest(rgb) {
+      let best = 0, bd = Infinity;
+      for (let i = 0; i < colours.length; i++) {
+        const c = colours[i], d = (c[0] - rgb[0]) ** 2 + (c[1] - rgb[1]) ** 2 + (c[2] - rgb[2]) ** 2;
+        if (d < bd) { bd = d; best = i; }
+      }
+      return best;
+    },
 
     /** Define (or redefine) a named ramp of 1–4 palette indices; returns its id. */
     defineRamp(name, idx) {
@@ -78,7 +110,7 @@ export function createPalette(cfg) {
       let id = rampIds.get(name);
       if (id === undefined) {
         if (ramps.length >= MAX_RAMPS) throw new Error('ramp table full');
-        id = ramps.length; ramps.push(r); rampIds.set(name, id);
+        id = ramps.length; ramps.push(r); rampIds.set(name, id); noGrade.push(name.startsWith('wx:'));
       } else ramps[id] = r;
       pal.version++;
       return id;
@@ -95,9 +127,10 @@ export function createPalette(cfg) {
     rampTexels(out) {
       const n = ramps.length * RAMP_LEVELS * 4;
       const t = out && out.length >= n ? out : new Uint8Array(n);
+      const gc = pal.grade ? [0, 0, 0] : null;
       for (let r = 0; r < ramps.length; r++) {
         for (let l = 0; l < RAMP_LEVELS; l++) {
-          const pi = ramps[r][l], c = colours[pi], o = (r * RAMP_LEVELS + l) * 4;
+          const pi = ramps[r][l], c = gc && !noGrade[r] ? pal.gradedColour(pi, gc) : colours[pi], o = (r * RAMP_LEVELS + l) * 4;
           t[o] = c[0]; t[o + 1] = c[1]; t[o + 2] = c[2]; t[o + 3] = pi;
         }
       }

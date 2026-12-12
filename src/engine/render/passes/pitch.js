@@ -17,6 +17,15 @@
 //
 // Geometry is the locked world-px table in src/game/pitch.js (PX); the top
 // half mirrors the bottom half with y' = 554 − y.
+//
+// U11 surfaces (game/conditions.js; view.pitch.type 'wet' | 'snow' | 'hard' | 'muddy'; 'normal'
+// runs the exact pre-U11 path): world-anchored integer-hash value noise picks patches drawn
+// with ramp 'patch:<type>' (puddles, trodden snow / grass showing through, bare dirt, mud),
+// the base grass uses 'grass:<type>' (level 3 = gloss / straw speckles), lines 'line:<type>'
+// when defined (snow: blue paint, partly covered), shadows 'shadow:<type>'. Mud patches follow
+// view.pitch.mudPx (centre / goalmouth ellipses in world px, same as the sim's mud). Rain
+// ripples (view.pitch.ripple > 0) use the presentation clock view.pitch.time (frames).
+// Ramps come from game/view/weather.js (palette colours, so the frame stays indexed).
 
 import { PX } from '../../../game/pitch.js';
 import { createProgram } from '../../gl/program.js';
@@ -85,6 +94,9 @@ export function ellipseLit(ext, dx, dy) {
   return dx >= lo && dx <= hi;
 }
 
+/** U11: view.pitch.type → shader surface id (game/conditions.js SURFACES; 'normal' = 0). */
+const SURF_IDS = Object.freeze({ normal: 0, wet: 1, snow: 2, hard: 3, muddy: 4 });
+
 /** Default for a RenderView without `pitch` (frozen: no per-frame allocation). */
 const EMPTY_PITCH = Object.freeze({});
 
@@ -112,6 +124,12 @@ uniform ivec2 uSpot;         // penalty spot (bottom)
 uniform ivec2 uCentre;       // centre spot / circle centre
 uniform ivec2 uBigR;         // big ellipse radii row count: (ry, unused)
 uniform ivec2 uCornerR;      // corner ellipse (ry, unused)
+// U11 surface (0 normal: the pre-U11 path), patch / line ramps, mud zones, ripples
+uniform int uSurf;
+uniform int uRampPatch;
+uniform vec4 uMudC;          // centre patch: cx, cy (world px), rx, ry (px)
+uniform vec4 uMudG;          // goalmouths: rx, ry (px), depth from the goal line (px), unused
+uniform vec2 uRipple;        // (density 0..1, time in frames)
 
 out uvec4 oG;                // (ramp, level, objId, flags)
 
@@ -149,15 +167,101 @@ int marking(ivec2 w) {
   return 0;
 }
 
+// ---- U11 surface helpers (integer hash: the same pattern on every GPU) ----
+uint ihash(ivec2 q) {
+  uvec2 p = uvec2(q + ivec2(1 << 20));
+  uint h = p.x * 374761393u + p.y * 668265263u;
+  h = (h ^ (h >> 13)) * 1274126177u;
+  return h ^ (h >> 16);
+}
+float h01(ivec2 q) { return float(ihash(q) & 65535u) / 65535.0; }
+// smooth value noise on a cell-px lattice (world anchored)
+float vnoise(ivec2 w, int cell, int salt) {
+  ivec2 q = w + ivec2(1 << 20);
+  ivec2 c = q / cell;
+  vec2 f = vec2(q - c * cell) / float(cell);
+  f = f * f * (3.0 - 2.0 * f);
+  ivec2 s = ivec2(salt * 7919, salt * 104729);
+  float a = h01(c + s), b = h01(c + s + ivec2(1, 0)), d = h01(c + s + ivec2(0, 1)), e = h01(c + s + ivec2(1, 1));
+  return mix(mix(a, b, f.x), mix(d, e, f.x), f.y);
+}
+// rain ripples: one per 22-px cell, an expanding 2:1 ellipse ring for the first half of its cycle
+bool ripple(ivec2 w) {
+  if (uRipple.x <= 0.0) return false;
+  ivec2 q = w + ivec2(1 << 20), c = q / 22;
+  float h = h01(c + ivec2(31, 77));
+  if (h > uRipple.x) return false;
+  float ph = fract(uRipple.y / 40.0 + h * 7.0);
+  if (ph > 0.5) return false;
+  vec2 ctr = vec2(c * 22) + vec2(4.0 + h01(c + ivec2(5, 9)) * 14.0, 4.0 + h01(c + ivec2(13, 3)) * 14.0);
+  vec2 d = vec2(q) + 0.5 - ctr;
+  float r = 1.0 + ph * 8.0;
+  float e = length(d / vec2(1.0, 0.55));
+  return abs(e - r) < 0.55;
+}
+// 0 = grass, else 1 + patch level (0..3) in ramp 'patch:<type>'; may also hide a line pixel (cover)
+int surfacePatch(ivec2 w, uint tile, out bool cover) {
+  cover = false;
+  if (uSurf == 1) {                                   // WET: puddles
+    float n = vnoise(w, 44, 1) * 0.62 + vnoise(w, 13, 2) * 0.38;
+    if (n > 0.72) {
+      if (n < 0.74) return 2;                        // shallow rim
+      bool glint = ((w.y + (1 << 20)) % 3) == 0 && h01(ivec2((w.x + (1 << 20)) >> 2, w.y)) > 0.72;
+      return glint ? 3 : 1;                           // reflection streaks / dark water
+    }
+    return 0;
+  }
+  if (uSurf == 2) {                                   // SNOW: trodden tracks, grass showing through
+    float cx = abs(float(w.x - uCentre.x)) / float(uPitch.x);
+    int fy = w.y >= uHalfway ? w.y : uPitch.y - w.y;
+    float gy = float(uPitch.y - fy) / float(uPitch.y);           // 0 at the goal line
+    float bias = max(0.0, 0.22 - cx) * 1.1 + max(0.0, 0.12 - gy) * (cx < 0.16 ? 2.2 : 0.0);
+    float n = vnoise(w, 26, 3) * 0.7 + vnoise(w, 9, 4) * 0.3 + bias;
+    cover = vnoise(w, 6, 5) > 0.72;
+    if (n > 0.95) return 1;                           // grass through
+    if (n > 0.8) return 2;                            // trodden slush
+    if (n > 0.75) return 3;                           // footprints edge
+    return 0;
+  }
+  if (uSurf == 3) {                                   // DRY: bare, sun-baked patches
+    float n = vnoise(w, 34, 6) * 0.65 + vnoise(w, 11, 7) * 0.35;
+    if (n > 0.71) return n > 0.76 ? 1 : 2;
+    return 0;
+  }
+  if (uSurf == 4) {                                   // MUDDY: centre + goalmouths (as the sim), a few splotches
+    int fy = w.y >= uHalfway ? w.y : uPitch.y - w.y;
+    vec2 dc = (vec2(w) - uMudC.xy) / uMudC.zw;
+    vec2 dg = (vec2(float(w.x), float(fy)) - vec2(uMudC.x, float(uPitch.y) - uMudG.z)) / uMudG.xy;
+    float d = min(dot(dc, dc), dot(dg, dg));
+    float n = vnoise(w, 10, 8) - 0.5;
+    d += n * 0.7;
+    float s = vnoise(w, 30, 9);
+    if (d < 1.0 || s > 0.8) {
+      cover = vnoise(w, 5, 10) > 0.6 && d < 0.8;
+      if (h01(w) > 0.95) return 3;                    // wet shine
+      return (d < 0.55 || s > 0.86) ? 2 : 1;          // deep / mud
+    }
+    return 0;
+  }
+  return 0;
+}
+
 void main() {
   ivec2 t = ivec2(gl_FragCoord.xy);                       // target texel (bottom-up)
   ivec2 w = targetToWorld(t, uTargetH, uCam);              // world px
   ivec2 wp = w + uTileOff + ivec2(1 << 20);                // keep & on positive ints
   uint level = texelFetch(uTile, ivec2(wp.x & 15, wp.y & 63), 0).r;
   uint ramp = uint(uRampGrass);
+  bool cover = false;
+  if (uSurf != 0) {
+    int sp = surfacePatch(w, level, cover);
+    if (sp != 0) { ramp = uint(uRampPatch); level = uint(sp - 1); }
+    else if ((uSurf == 1 || uSurf == 3) && level == 2u && h01(w + ivec2(3, 1)) > 0.988) level = 3u;   // gloss / straw
+    if (ripple(w)) { ramp = uint(uRampPatch); level = 3u; }
+  }
   if (uMarkings != 0) {
     int m = marking(w);
-    if (m != 0) { ramp = uint(uRampLine); level = uint(m - 1); }
+    if (m != 0 && !cover) { ramp = uint(uRampLine); level = uint(m - 1); }
   }
   uint flags = FLAG_GROUND;
   vec4 mask = texelFetch(uMask, t, 0);
@@ -183,7 +287,7 @@ export function createPitchPass(glc, { margin = 1, geometry = PX } = {}) {
   let staticDirty = true;
   const offRestore = glc.onRestore(() => { staticDirty = true; grassType = null; });
   // Cached grass ramp id: recomputed only when view.pitch.type or the palette changes.
-  let grassType = null, grassVersion = -1, rampGrass = 0, rampShadow = 0, rampLine = 0;
+  let grassType = null, grassVersion = -1, rampGrass = 0, rampShadow = 0, rampLine = 0, rampPatch = 0, surfId = 0;
   // Night-mode hook: ramp names per number of covered light channels (null = 'shadow').
   let coverNames = null;
   const coverIds = new Int32Array(4);
@@ -226,6 +330,12 @@ export function createPitchPass(glc, { margin = 1, geometry = PX } = {}) {
     rampGrass = palette.hasRamp(name) ? palette.ramp(name) : palette.ramp('grass:normal');
     rampShadow = palette.ramp('shadow');
     rampLine = palette.ramp('line');
+    // U11: surface patches / lines / shadows (only with the surface's ramps defined)
+    surfId = SURF_IDS[type] ?? 0;
+    if (surfId && !palette.hasRamp(`patch:${type}`)) surfId = 0;
+    rampPatch = surfId ? palette.ramp(`patch:${type}`) : 0;
+    if (surfId && palette.hasRamp(`line:${type}`)) rampLine = palette.ramp(`line:${type}`);
+    if (surfId && palette.hasRamp(`shadow:${type}`)) rampShadow = palette.ramp(`shadow:${type}`);
     for (let k = 0; k < 4; k++) {
       const n = coverNames && coverNames[Math.min(k, coverNames.length - 1)];
       coverIds[k] = n && palette.hasRamp(n) ? palette.ramp(n) : rampShadow;
@@ -257,6 +367,14 @@ export function createPitchPass(glc, { margin = 1, geometry = PX } = {}) {
       gl.uniform1i(u.uRampLine, rampLine);
       gl.uniform1i(u.uLights, fc.lightCount || 1);
       gl.uniform4i(u.uCoverRamp, coverIds[0], coverIds[1], coverIds[2], coverIds[3]);
+      // U11 surface (0 = normal: the shader takes the pre-U11 path)
+      gl.uniform1i(u.uSurf, surfId);
+      if (surfId) {
+        gl.uniform1i(u.uRampPatch, rampPatch);
+        const m = p.mudPx;
+        if (m) { gl.uniform4f(u.uMudC, m[0], m[1], m[2], m[3]); gl.uniform4f(u.uMudG, m[4], m[5], m[6], 0); }
+        gl.uniform2f(u.uRipple, p.ripple || 0, p.time || 0);
+      }
       bindTexture(gl, 0, tile.tex, u.uTile);
       bindTexture(gl, 1, ellTex.tex, u.uEll);
       bindTexture(gl, 2, targets.mask.color, u.uMask);

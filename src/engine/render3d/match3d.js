@@ -93,6 +93,7 @@ uniform vec4 uBox;            // penalty box half width, depth, goal area half w
 uniform vec4 uMisc;           // penalty spot distance, centre circle r, run-off x, run-off y
 uniform vec4 uBallQ;          // ball orientation (body → world) w, x, y, z (world axes)
 uniform vec3 uFog;
+uniform int uSurf3;           // U11 surface (0 normal, 1 wet, 2 snow, 3 dry, 4 muddy)
 out vec4 o;
 
 vec3 lin(vec3 c) { return c * c * (0.3 + 0.7 * c); }            // cheap sRGB → linear
@@ -160,10 +161,17 @@ vec3 pitchColour(vec3 P, out float rough) {
   vec3 g = mix(vec3(0.33, 0.56, 0.19), vec3(0.28, 0.50, 0.16), stripe);
   if (!inPitch) g = vec3(0.27, 0.48, 0.17);
   g *= 0.93 + 0.12 * n;
+  // U11 surface tint (pixel view: render/passes/pitch.js patches)
+  vec3 lineC = vec3(0.93, 0.95, 0.92);
+  if (uSurf3 == 1) { g *= vec3(0.7, 0.85, 0.8); if (noise(p * 0.12) > 0.72) g = vec3(0.16, 0.3, 0.33); rough = 0.35; }
+  else if (uSurf3 == 2) { float m = noise(p * 0.3); g = m > 0.9 ? g : mix(vec3(0.82, 0.86, 0.94), vec3(0.62, 0.68, 0.78), smoothstep(0.6, 0.8, m)); lineC = vec3(0.15, 0.3, 0.75); }
+  else if (uSurf3 == 3) { g = mix(g, vec3(0.62, 0.58, 0.25), 0.6); if (noise(p * 0.14) > 0.72) g = vec3(0.62, 0.46, 0.26); }
+  else if (uSurf3 == 4) { vec2 dc = (p - vec2(uPitch.z, uPitch.w)) / 7.0; vec2 dg = vec2(p.x - uPitch.z, min(p.y, L - p.y) - 5.0) / vec2(11.0, 7.0);
+    if (min(dot(dc, dc), dot(dg, dg)) + (noise(p * 0.6) - 0.5) * 0.6 < 1.0) g = vec3(0.36, 0.24, 0.12); else g *= vec3(0.85, 0.85, 0.7); }
   float d = markings(p);
   float aa = max(fwidth(p.x), fwidth(p.y)) * 0.9 + 1e-4;
   float line = 1.0 - smoothstep(0.065 - aa, 0.065 + aa, d);
-  return mix(g, vec3(0.93, 0.95, 0.92), line * 0.95);
+  return mix(g, lineC, line * 0.95);
 }
 vec3 crowd(vec3 P) {
   // seats on a 0.55 m × 0.45 m grid along the stand (the axis with the larger extent)
@@ -245,15 +253,35 @@ void main() {
   o = vec4(sqrt(c), alpha);
 }`;
 
+/** U11: view.pitch.type → uSurf3. */
+const SURF3 = { normal: 0, wet: 1, snow: 2, hard: 3, muddy: 4 };
+
 const COMPOSITE_FS = `
 uniform sampler2D uScene;
 uniform vec2 uSize;
+uniform vec4 uWx;             // U11: grade (light multiplier), particle kind (1 rain, 2 snow), density, time (frames)
+uniform vec2 uWxDrift;
 out vec4 o;
+float h1(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
 void main() {
   vec2 uv = gl_FragCoord.xy / uSize;
   vec3 c = texture(uScene, uv).rgb;
   vec2 d = uv - 0.5;
   c *= 1.0 - 0.22 * dot(d, d) * 1.6;                            // light vignette
+  c *= uWx.x;
+  if (uWx.y > 0.5) {                                             // screen-space rain streaks / snowflakes
+    vec2 px = gl_FragCoord.xy / max(1.0, uSize.y / 360.0);
+    if (uWx.y < 1.5) {
+      float u = px.x + px.y * uWxDrift.x * 0.15, lane = floor(u / 4.0);
+      float hh = h1(vec2(lane, 3.0));
+      float y = px.y + uWx.w * 9.0 + hh * 300.0, m = mod(y, 70.0);
+      if (hh < uWx.z && abs(fract(u / 4.0) - 0.5) < 0.2 && m < 10.0) c = mix(c, vec3(0.8, 0.86, 0.95), 0.55);
+    } else {
+      vec2 q = px + vec2(-uWxDrift.x * uWx.w, uWx.w * 0.8);
+      vec2 cell = floor(q / 14.0), f = fract(q / 14.0) - vec2(h1(cell), h1(cell + 7.0)) * 0.6 - 0.2;
+      if (h1(cell + 3.0) < uWx.z && dot(f, f) < 0.006) c = vec3(0.95);
+    }
+  }
   o = vec4(c, 1.0);
 }`;
 
@@ -770,6 +798,7 @@ export function createMatch3D(glc, T, opts = {}) {
       gl.uniform4f(u.uMisc, PENALTY_SPOT_DIST, CENTRE_CIRCLE_R, RUN_X, RUN_Y);
       if (bq) gl.uniform4f(u.uBallQ, bq[0], bq[1], bq[2], bq[3]); else gl.uniform4f(u.uBallQ, 1, 0, 0, 0);
       gl.uniform3f(u.uFog, 0.62, 0.72, 0.86);
+      gl.uniform1i(u.uSurf3, SURF3[view.pitch?.type] ?? 0);   // U11
       bindTexture(gl, 0, shadow.tex, u.uShadow);
     };
     // static (ground, boards, stands): back faces culled
@@ -798,6 +827,10 @@ export function createMatch3D(glc, T, opts = {}) {
     progComp.use();
     bindTexture(gl, 0, msaa.tex, progComp.u.uScene);
     gl.uniform2f(progComp.u.uSize, cw, ch);
+    // U11 weather: light (from the palette grade's green gain), rain / snow overlay
+    const Wx = view.weather, gr = o.palette?.grade;
+    gl.uniform4f(progComp.u.uWx, gr ? gr[1] : 1, Wx && Wx.kind <= 2 ? Wx.kind : 0, Wx ? Wx.density : 0, Wx ? Wx.time : 0);
+    gl.uniform2f(progComp.u.uWxDrift, Wx?.drift ? Wx.drift[0] : 0, Wx?.drift ? Wx.drift[1] : 0);
     gl.bindVertexArray(G.emptyVao);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 

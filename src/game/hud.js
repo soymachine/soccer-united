@@ -20,11 +20,11 @@
 // (tests/hud.test.mjs).
 
 import {
-  drawText, drawTextC, drawTextR, textWidth, fillRect, strokeRect, panel, shape, drawShape,
+  drawText, drawTextC, drawTextR, textWidth, fillRect, strokeRect, plot, panel, shape, drawShape,
   mirrorX, mirrorY, rotCCW, trim, INK, SHADOW,
 } from '../engine/render/font.js';
 import { hexToRgb, deltaE } from '../engine/math/oklab.js';
-import { SX, SY, PX, WORLD_SCALE, PLAYER_SCALE, LENGTH, WIDTH, defendedEnd } from './pitch.js';
+import { SX, SY, SZ, PX, WORLD_SCALE, PLAYER_SCALE, LENGTH, WIDTH, defendedEnd } from './pitch.js';
 import { gameMinute, matchResult } from './rules.js';
 import { tapTarget } from './actions.js';
 import { barFrac } from './kickplan.js';
@@ -95,11 +95,23 @@ const SHOT_KICKS = new Set(['shot', 'volley', 'chip', 'penalty']);
 const clampI = (v, a, b) => (v < a ? a : v > b ? b : v);
 /** Live radar box (radarBox of the frame being drawn; RADAR at 320×256). */
 const RB = radarBox(320, 256);
-/** Radar px (D-DL3: same scale on both axes, 40×48 pitch letterboxed in the 40×52 box). */
-const radarX = (wx) => RB.x0 + Math.floor(wx * 40 * RB.k / PX.width);
-const clampRX = (v) => clampI(v, RB.x0 + RB.k, RB.x1 - 3 * RB.k + 1);
-const clampRY = (v) => clampI(v, RB.y0 + 3 * RB.k, RB.y0 + 47 * RB.k);
-const radarY = (wy) => RB.y0 + 2 * RB.k + Math.floor(wy * 48 * RB.k / PX.length);
+/**
+ * U11 (owner, D-U11-radar-1): the pitch is inset in the 40×52 box (padX / padY px × k of panel around it) and
+ * drawn w × h px (× k): 34 × 42 (≈ the same scale on both axes, 1082 × 1306 world px).
+ */
+export const RADAR_PITCH = Object.freeze({ padX: 3, padY: 5, w: 34, h: 42 });
+/**
+ * U11 (owner): the radar fades when the action is under it. Enter when the ball or a
+ * human-controlled player is within `enter` px of the box (screen space), leave only beyond
+ * `leave` px (hysteresis, no flicker); the fade steps one level per sim tick over `steps`
+ * ticks: full panel → 50 % checkerboard panel → no panel, dithered lines (dots stay).
+ */
+export const RADAR_FADE = Object.freeze({ enter: 6, leave: 18, steps: 6 });
+/** Radar px (D-DL3 / U11: pitch RADAR_PITCH.w × .h inset in the box, same scale on both axes). */
+const radarX = (wx) => RB.x0 + RADAR_PITCH.padX * RB.k + Math.floor(wx * RADAR_PITCH.w * RB.k / PX.width);
+const clampRX = (v) => clampI(v, RB.x0 + RB.k, RB.x1 - 2 * RB.k + 1);
+const clampRY = (v) => clampI(v, RB.y0 + RB.k, RB.y1 - 2 * RB.k + 1);
+const radarY = (wy) => RB.y0 + RADAR_PITCH.padY * RB.k + Math.floor(wy * RADAR_PITCH.h * RB.k / PX.length);
 
 /** Starters in the sim's order (GK, DF, MF, FW, as state.createMatch picks them). */
 export function startersOf(team) {
@@ -166,6 +178,7 @@ export function createHud({ T, setup, palette = null }) {
     notice: null,                       // U5: { t0, text } tactic notice
     offsideT: -1e9,                     // U5: tick of the last offside call (its free kick shows no FREE KICK caption)
     halfShown: 1,
+    radarUnder: false, radarFade: 0, radarTick: -1,   // U11: radar fade (RADAR_FADE)
   };
   const offs = [0, 0];                  // U5: offsides per team (events; full-time row)
   // U5: names follow the shirt numbers in the state (a SQUAD lineup reorders the players)
@@ -665,34 +678,89 @@ export function createHud({ T, setup, palette = null }) {
     return e === 1 ? LENGTH - d : d;
   }
 
-  /** Radar (hud.md §1, D-DL3): same scale on both axes, pitch 40×48 letterboxed in 40×52. */
-  function drawRadar(L, state, cam) {
-    const R = RB;
-    fillRect(L, R.x0, R.y0, R.x1, R.y1, IDX.PANEL);
-    const k = R.k, py0 = R.y0 + 2 * k, py1 = R.y0 + 49 * k, hy = R.y0 + 26 * k;
-    strokeRect(L, R.x0, py0, R.x1, py1, IDX.GREY);
-    fillRect(L, R.x0, hy, R.x1, hy, IDX.GREY);   // halfway line
+  /** Fill the inclusive rect with a 50 % checkerboard of idx (the other half stays as it is). */
+  function ditherRect(L, x0, y0, x1, y1, idx, ph = 0) {
+    for (let y = y0; y <= y1; y++) for (let x = x0 + ((x0 + y + ph) & 1); x <= x1; x += 2) plot(L, x, y, idx);
+  }
+  /** 1-px outline, 50 % checkerboard. */
+  function ditherStroke(L, x0, y0, x1, y1, idx) {
+    ditherRect(L, x0, y0, x1, y0, idx); ditherRect(L, x0, y1, x1, y1, idx);
+    ditherRect(L, x0, y0 + 1, x0, y1 - 1, idx); ditherRect(L, x1, y0 + 1, x1, y1 - 1, idx);
+  }
+  /** Is screen point (x, y) within m px of the radar box? */
+  const nearRadar = (x, y, m) => x >= RB.x0 - m && x <= RB.x1 + m && y >= RB.y0 - m && y <= RB.y1 + m;
+  /**
+   * U11: the action (the ball, drawn at its height, or a human-controlled player) is under the
+   * radar → s.radarUnder (hysteresis RADAR_FADE.enter / .leave); s.radarFade steps one level
+   * per sim tick toward RADAR_FADE.steps (under) or 0.
+   */
+  function radarFadeStep(state, prev, alpha, cam) {
+    const m = s.radarUnder ? RADAR_FADE.leave : RADAR_FADE.enter;
+    const b = state.ball, ob = prev ? prev.ball : b;
+    const bx = ob.x + (b.x - ob.x) * alpha, by = ob.y + (b.y - ob.y) * alpha, bz = ob.z + (b.z - ob.z) * alpha;
+    const sx = Math.round(SX * bx) - cam[0], sy = Math.round(SY * by) - cam[1];
+    let under = nearRadar(sx, sy, m) || nearRadar(sx, sy - Math.round(SZ * (bz > 0 ? bz : 0)), m);
+    for (let k = 0; k < 2 && !under; k++) {
+      const id = state.ctrlOf[k];
+      if (id < 0) continue;
+      const sp = screenOf(state, prev, alpha, id, cam);
+      under = nearRadar(sp[0], sp[1], m) || nearRadar(sp[0], sp[1] - markerUp, m);
+    }
+    s.radarUnder = under;
+    const tick = state.tick;
+    if (tick !== s.radarTick) {
+      const n = Math.min(RADAR_FADE.steps, Math.abs(tick - s.radarTick));
+      s.radarTick = tick;
+      s.radarFade = under ? Math.min(RADAR_FADE.steps, s.radarFade + n) : Math.max(0, s.radarFade - n);
+    }
+    return s.radarFade;
+  }
+
+  /**
+   * Radar (hud.md §1, D-DL3; U11): pitch RADAR_PITCH inset in the 40×52 panel, 1-px player dots
+   * (keepers in their own kit), human-controlled players as a 3-px plus in the slot colour, the
+   * ball 1 px white in a black ring. Fades (dither) while the action is under it (RADAR_FADE).
+   */
+  function drawRadar(L, state, prev, alpha, cam) {
+    const R = RB, k = R.k;
+    const f = radarFadeStep(state, prev, alpha, cam), full = f === 0, gone = f >= RADAR_FADE.steps;
+    if (full) fillRect(L, R.x0, R.y0, R.x1, R.y1, IDX.PANEL);
+    else if (!gone) ditherRect(L, R.x0, R.y0, R.x1, R.y1, IDX.PANEL);
+    const px0 = R.x0 + RADAR_PITCH.padX * k, px1 = px0 + RADAR_PITCH.w * k - 1;
+    const py0 = R.y0 + RADAR_PITCH.padY * k, py1 = py0 + RADAR_PITCH.h * k - 1, hy = py0 + (RADAR_PITCH.h >> 1) * k;
+    const line = full ? strokeRect : ditherStroke;
+    line(L, px0, py0, px1, py1, IDX.GREY);
+    if (full) fillRect(L, px0, hy, px1, hy, IDX.GREY); else ditherRect(L, px0, hy, px1, hy, IDX.GREY);   // halfway line
     const rx = radarX, ry = radarY;
     // camera view rect
     const vx0 = rx(cam[0]), vy0 = ry(cam[1]), vx1 = rx(cam[0] + FW - 1), vy1 = ry(cam[1] + FH - 1);
     const cx0 = Math.max(R.x0, vx0), cx1 = Math.min(R.x1, vx1), cy0 = Math.max(R.y0, vy0), cy1 = Math.min(R.y1, vy1);
-    if (cx0 <= cx1 && cy0 <= cy1) strokeRect(L, cx0, cy0, cx1, cy1, IDX.WHITE);
+    if (cx0 <= cx1 && cy0 <= cy1) (gone ? ditherStroke : strokeRect)(L, cx0, cy0, cx1, cy1, IDX.WHITE);
     // U5: offside lines (under the dots) (rule on, in play): 1 px in each attacking team's shirt colour
     if (state.aux?.offRule && state.phase === 'play') {
       for (let t = 0; t < 2; t++) {
         const y = clampRY(ry(offsideLineY(state, t) * SY));
-        fillRect(L, R.x0 + k, y, R.x1 - k, y + k - 1, shirt[t]);
+        if (gone) ditherRect(L, px0, y, px1, y + k - 1, shirt[t]); else fillRect(L, px0, y, px1, y + k - 1, shirt[t]);
       }
     }
     for (let i = 0; i < state.players.length; i++) {
       const p = state.players[i];
-      if (p.sentOff) continue;
+      if (p.sentOff || i === state.ctrlOf[0] || i === state.ctrlOf[1]) continue;
       const col = i % 11 === 0 ? gkShirt[p.team] : shirt[p.team];
       const x = clampRX(rx(p.x * SX)), y = clampRY(ry(p.y * SY));
-      fillRect(L, x, y, x + 2 * k - 1, y + 2 * k - 1, col);
+      fillRect(L, x, y, x + k - 1, y + k - 1, col);
+    }
+    for (let j = 0; j < 2; j++) {   // human-controlled players: a 3-px plus in the slot colour (P1 yellow, P2 cyan)
+      const id = state.ctrlOf[j];
+      if (id < 0 || state.players[id].sentOff) continue;
+      const p = state.players[id], ink = U[j] >= 0 ? U[j] : IDX.WHITE;
+      const x = clampRX(rx(p.x * SX)), y = clampRY(ry(p.y * SY));
+      fillRect(L, x - k, y, x + 2 * k - 1, y + k - 1, ink);
+      fillRect(L, x, y - k, x + k - 1, y + 2 * k - 1, ink);
     }
     const b = state.ball;
     const bx = clampRX(rx(b.x * SX)), by = clampRY(ry(b.y * SY));
+    strokeRect(L, bx - k, by - k, bx + 2 * k - 1, by + 2 * k - 1, IDX.BLACK);
     fillRect(L, bx, by, bx + k - 1, by + k - 1, IDX.WHITE);
   }
 
@@ -810,7 +878,7 @@ export function createHud({ T, setup, palette = null }) {
       }
       drawTextR(L, clockText(state), FW - 6, 6, IDX.WHITE);
     }
-    if (o.radar) drawRadar(L, state, cam);
+    if (o.radar) drawRadar(L, state, o.prev, o.alpha ?? 1, cam);
     // banner / captions are live-only: a replayed tick must not re-show them (director.js),
     // and the pause panel hides them (an undimmed empty band around it, B3-fix-ui)
     if (s.caption && !o.replay && !o.paused) drawCaption(L, tick);

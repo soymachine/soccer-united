@@ -18,6 +18,12 @@
 //   SPRINT (U10)    held while moving in open play: top speed × sprintMul (pace) while the player's
 //                   sprint energy (player.spr) lasts (sprintEnergy); nothing else changes (D-U10-2)
 //   keeper holding  tap → throw, hold → punt; auto-release after keeper.holdAutoRelease_s
+//   KEEPER (U11)    press: control of the team's goalkeeper (ctl.gk = 1); press again, B+Y / LB / RB or Y:
+//                   back to the outfielder a switch would give. While selected and without the ball:
+//                   the stick moves him (kept inside his penalty box), A = LOW dive along the stick
+//                   (at the ball with the stick neutral), B = MID dive, SHOOT held = rush at the ball;
+//                   no AI dive or positioning, but keeperSaves still catches what reaches him standing.
+//                   A team-mate getting the ball, a restart we take or his own throw / punt ends it.
 //   no ball (U4, D-U4-game-0; owner: "short click of space = switch, held click = tackle")
 //                   press, ball in the air 0.4–2.4 m within reach → header / volley at once
 //                   TAP (released within tapNoBall_ticks, 11 = 0.18 s; U4-fix-game) → switch to
@@ -58,7 +64,8 @@
 import { applyAftertouch } from '../engine/physics/ball.js';
 import { TAU, sincosAt } from '../engine/math/dmath.js';
 import { BALL_FLAGS, NUM_PLAYERS } from './state.js';
-import { CX, GOAL, LENGTH, defendedEnd } from './pitch.js';
+import { CX, GOAL, LENGTH, PENALTY_BOX, defendedEnd } from './pitch.js';
+import { startDive } from './actions.js';
 import {
   REQ, cos, sin, atan2, wrapAngle, DEG, abs, clamp, dist, distToSeg, sqrt, isScripted, isGK, setControl,
   attackAngle, attackGoalY, planSpeed, otherSlot,
@@ -212,9 +219,11 @@ export function controlHumans(ctx, state, inputs) {
     c.prevThru = thru;
     const pressLoft = press2 && !thru, pressThru = pressT && !fire2, pressSw = press2 || pressT;
     c.switchT += dt;
+    // U11 (D-U11-3): KEEPER button = select the goalkeeper / back to the outfield (ctl.gk)
+    if (inp?.keeper || c.prevGk || c.gk || c.gkH) keeperSel(ctx, state, s, !!inp?.keeper);   // (own function: rare path)
 
     autoSwitch(ctx, state, s);
-    if (c.assist) assistSwitch(ctx, state, s);
+    if (c.assist && !c.gk) assistSwitch(ctx, state, s);
     const i = state.ctrlOf[s], p = state.players[i];
     const sx = ctx.stickX[s], sy = ctx.stickY[s], mag = ctx.stickMag[s];
     const ph = state.phase;
@@ -268,10 +277,10 @@ export function controlHumans(ctx, state, inputs) {
       if (press) c.fireT = 0;
       else if (fire && c.fireT >= 0) c.fireT += dt;
       const aim = mag > 0 ? ctx.stickAng[s] : attackAngle(p.team, state.half);
-      if (pressS) { request(ctx, i, REQ.PUNT, aim, 1); c.fireT = -1; continue; }   // U7: SHOOT = punt
-      if (release && c.fireT >= 0) { request(ctx, i, isTap(C, c.fireT, dt) ? REQ.GKTHROW : REQ.PUNT, aim, 1); c.fireT = -1; }
-      else if (c.fireT >= C.holdMax_s) { request(ctx, i, REQ.PUNT, aim, 1); c.fireT = -1; }
-      else if (state.aux.holdT >= ctx.T.gameplay.keeper.holdAutoRelease_s) { request(ctx, i, REQ.GKTHROW, aim, 1); c.fireT = -1; }
+      if (pressS) { request(ctx, i, REQ.PUNT, aim, 1); c.fireT = -1; c.gk = 0; continue; }   // U7: SHOOT = punt
+      if (release && c.fireT >= 0) { request(ctx, i, isTap(C, c.fireT, dt) ? REQ.GKTHROW : REQ.PUNT, aim, 1); c.fireT = -1; c.gk = 0; }
+      else if (c.fireT >= C.holdMax_s) { request(ctx, i, REQ.PUNT, aim, 1); c.fireT = -1; c.gk = 0; }
+      else if (state.aux.holdT >= ctx.T.gameplay.keeper.holdAutoRelease_s) { request(ctx, i, REQ.GKTHROW, aim, 1); c.fireT = -1; c.gk = 0; }
       continue;
     }
 
@@ -323,6 +332,9 @@ export function controlHumans(ctx, state, inputs) {
       }
       continue;
     }
+
+    // ---- U11: the selected keeper without the ball ----
+    if (c.gk) { humanKeeper(ctx, state, s, i, press, pressLoft, pressSw && !pressLoft, shoot); continue; }
 
     // ---- no ball ----
     c.shootT = -1; c.loftT = -1; c.thruT = -1;
@@ -385,6 +397,77 @@ export function controlHumans(ctx, state, inputs) {
   for (let s = 0; s < 2; s++) {
     const cur = state.ctrlOf[s];
     ctx.swNext[s] = cur >= 0 && state.phase === 'play' && state.ball.owner !== cur && !ctx.AI.switching.auto ? bestMate(ctx, state, s, cur, true) : -1;
+  }
+}
+
+/**
+ * U11 (D-U11-3, owner: "I'd like to select the keeper with a special button"): KEEPER pressed by slot s.
+ * Not selected → control of the team's goalkeeper (ctl.gk = 1) in open play or at the other team's
+ * restart (never in a shootout, a foul / send-off / walk-back, after a goal, nor when he is sent off or
+ * the co-op partner has him). Selected → back to the outfielder a switch would give (unless the keeper
+ * holds the ball: then he keeps it, and the gk flag ends with his throw / punt).
+ */
+/** U11: the KEEPER button edge (ctl.prevGk), drop ctl.gk when control moved on, gkH when the dive ended. */
+function keeperSel(ctx, state, s, kp) {
+  const c = state.ctl[s], pressK = kp && !c.prevGk;
+  c.prevGk = kp;
+  if (c.gk && !isGK(state.ctrlOf[s])) c.gk = 0;              // control moved on (a pass, a team-mate's ball, a restart)
+  if (c.gkH && state.players[state.ctrlOf[s]].act !== 'dive') c.gkH = 0;
+  if (pressK) keeperButton(ctx, state, s);
+}
+
+function keeperButton(ctx, state, s) {
+  const c = state.ctl[s], cur = state.ctrlOf[s];
+  if (cur < 0 || state.half >= 5) return;
+  const team = state.players[cur].team, gk = team * 11, ph = state.phase, r = state.restart;
+  if (c.gk) {
+    c.gk = 0; c.gkH = 0;
+    if (!(state.ball.owner === gk)) switchNearest(ctx, state, s, false);
+    return;
+  }
+  if (!(ph === 'play' || (r && r.team !== team && ph !== 'foul' && ph !== 'sendoff' && ph !== 'reset' && ph !== 'goal' && ph !== 'halftime' && ph !== 'end' && ph !== 'shootout'))) return;
+  const g = state.players[gk], o = state.ball.owner;
+  if (g.sentOff || otherSlot(state, s, gk)) return;
+  if (o >= 0 && o !== gk && state.players[o].team === team) return;   // our ball: control stays on the carrier (autoSwitch)
+  setControl(state, s, gk);
+  c.gk = 1;
+}
+
+/**
+ * U11 (D-U11-3): the selected keeper without the ball (slot s, player i). The stick moves him at the
+ * outfield top speed × keeper.humanMoveMul, held inside his penalty box (a push out of it, or behind his
+ * goal line, is dropped). A (press) = LOW dive (ctl.gkH 1: catches 0..lowDiveZ_m), B (press) = MID
+ * dive (gkH 2: midDiveZ_m), along the stick, at the ball with the stick neutral; SHOOT held = rush at
+ * the ball (its intercept point); Y / LB / RB = back to the outfield (switchNearest). No AI dive: the
+ * AI skips a human-controlled player; actions.keeperSaves still catches a ball within his standing reach.
+ */
+function humanKeeper(ctx, state, s, i, pressA, pressB, pressOut, shoot) {
+  const K = ctx.T.gameplay.keeper, p = state.players[i], b = state.ball, c = state.ctl[s];
+  c.shootT = -1; c.loftT = -1; c.thruT = -1; c.nbT = -1; c.fireT = -1;
+  if (pressOut) { c.gk = 0; c.gkH = 0; switchNearest(ctx, state, s, false); return; }
+  if (state.phase !== 'play') { ctx.ivx[i] = 0; ctx.ivy[i] = 0; return; }   // the other team's restart: stand (no dives)
+  const top = ctx.T.gameplay.player.topSpeed_mps * (K.humanMoveMul ?? 1);
+  const mag = ctx.stickMag[s];
+  let vx = ctx.stickX[s] * top, vy = ctx.stickY[s] * top;
+  if (shoot) {   // rush at the ball's intercept point
+    const k = ctx.ttk[i] * 3, dx = ctx.path[k] - p.x, dy = ctx.path[k + 1] - p.y, d = sqrt(dx * dx + dy * dy);
+    if (d > 0.2) { vx = (dx / d) * top; vy = (dy / d) * top; } else { vx = 0; vy = 0; }
+  }
+  // inside his box: drop a push across its edge or behind his goal line (judged where he will be in
+  // 0.25 s at his current velocity, so his run's inertia does not carry him out of it)
+  const end = defendedEnd(p.team, state.half), gy = end === 0 ? 0 : LENGTH, into = end === 0 ? 1 : -1;
+  const ax = p.x + p.vx * 0.25 - CX, hw = PENALTY_BOX.width / 2 - 0.3, depth = (p.y + p.vy * 0.25 - gy) * into;
+  if ((ax >= hw && vx > 0) || (ax <= -hw && vx < 0)) vx = 0;
+  if ((depth >= PENALTY_BOX.depth && vy * into > 0) || (depth <= 0.3 && vy * into < 0)) vy = 0;
+  ctx.ivx[i] = vx; ctx.ivy[i] = vy;
+  if (pressA || pressB) {
+    const a = mag > 0 ? ctx.stickAng[s] : atan2(b.y - p.y, b.x - p.x);
+    p.face = a;
+    startDive(ctx, state, i, a);
+    const m = K.humanDiveSpeedMul ?? 1;
+    if (m !== 1) { p.vx *= m; p.vy *= m; }
+    c.gkH = pressA ? 1 : 2;
+    ctx.ivx[i] = 0; ctx.ivy[i] = 0;
   }
 }
 
@@ -662,7 +745,7 @@ function autoSwitch(ctx, state, s) {
     const r = state.restart;
     // U8 co-op: the taker / carrier the other slot controls stays his
     if (r && r.team === team && r.takerId >= 0) { if (r.takerId !== cur && !otherSlot(state, s, r.takerId)) setControl(state, s, r.takerId); }
-    else if (isGK(cur) && !(b.owner === cur)) switchNearest(ctx, state, s, false);
+    else if (isGK(cur) && !(b.owner === cur) && !state.ctl[s].gk) switchNearest(ctx, state, s, false);   // U11: not a selected keeper
     return;
   }
   if (b.owner >= 0 && state.players[b.owner].team === team) {
@@ -671,7 +754,7 @@ function autoSwitch(ctx, state, s) {
   }
   // the keeper is only controlled while he holds the ball (after his throw / punt, or a
   // restart he took): to the team-mate nearest the ball once the kick's gesture window is over
-  if ((isGK(cur) && !(b.flags & BALL_FLAGS.HELD && b.owner === cur) && !(b.at.kicker === cur && b.at.t < (ctx.T.gameplay.aftertouch.gesture_s ?? 0))) || p.sentOff) {
+  if ((isGK(cur) && !state.ctl[s].gk && !(b.flags & BALL_FLAGS.HELD && b.owner === cur) && !(b.at.kicker === cur && b.at.t < (ctx.T.gameplay.aftertouch.gesture_s ?? 0))) || p.sentOff) {
     switchNearest(ctx, state, s, false);
   }
 }

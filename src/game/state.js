@@ -19,6 +19,7 @@ import { atan2, sin, cos, PI, TAU } from '../engine/math/dmath.js';
 import { createHasher } from '../engine/math/hash.js';
 import { seedFrom } from '../engine/math/prng.js';
 import { CX, CY, LENGTH, WIDTH, PITCH_SCALE, defendedEnd, setPitchScale } from './pitch.js';
+import { condAux } from './conditions.js';
 
 // ---------------------------------------------------------------------------
 // Enumerations (order is part of the hash/codec contract: append only)
@@ -40,8 +41,8 @@ export const RESTART_KINDS = Object.freeze(['kickoff', 'throw', 'corner', 'goalk
 export const BALL_FLAGS = Object.freeze({ IN_NET: 1, HELD: 2, OUT: 4 });
 /** InputFrame button bits in the codec's low nibble. */
 export const BUTTONS = Object.freeze({ FIRE: 1, FIRE2: 2, SHOOT: 4, THRU: 8 });
-/** U10: InputFrame button bits of the codec's third byte (SPRINT held = bit 0; bits 1–7 spare, 0). */
-export const BUTTONS2 = Object.freeze({ SPRINT: 1 });
+/** U10: InputFrame button bits of the codec's third byte (SPRINT held = bit 0; U11: KEEPER = bit 1; bits 2–7 spare, 0). */
+export const BUTTONS2 = Object.freeze({ SPRINT: 1, KEEPER: 2 });   // U11: KEEPER = select / leave the keeper (bit 1)
 /** U10: bytes per encoded InputFrame (encodeInput / decodeInput, the net input rings, the replay). */
 export const INPUT_FRAME = 3;   // U7: SHOOT = the dedicated shot key (bit 2; bits 4–7 = stick magnitude); U9: THRU = through-pass button (bit 3; FIRE2 + THRU together = the pad's LB/RB switch-only button)
 /** Referee acts (U3, D-U3-game-0; state.referee.act). Append only (snapshot 3-bit field). */
@@ -132,8 +133,10 @@ export const CTL_KEYS = Object.freeze(['fireT', 'prevFire', 'prevFire2', 'atKick
 // U9 (D-U9-1..3): loftT / thruT charge timers of the lofted (B) and through (Y) pass buttons (−1 idle),
 // prevThru, assist = assisted auto-switch for this slot (setup.switchAssist), asOwn = ball owner seen by
 // the assist last tick (−2 = never), tx/ty = the spot a through pass was played to for this slot's receiver (−1 none)
+// U11 (D-U11-3): gk = 1 while this slot has selected its keeper (KEEPER button), prevGk = that button held last
+// tick, gkH = the height of the controlled keeper's current dive (0 none / AI, 1 low, 2 mid)
 export function makeCtl() { return stabilizeShape({ fireT: -1, prevFire: false, prevFire2: false, atKicker: -1, switchT: 0, aim: 0, nbT: -1, prevShoot: false, shootT: -1, lockK: -2,
-  prevThru: false, loftT: -1, thruT: -1, assist: 0, asOwn: -2, tx: -1, ty: -1 }); }
+  prevThru: false, loftT: -1, thruT: -1, assist: 0, asOwn: -2, tx: -1, ty: -1, gk: 0, prevGk: false, gkH: 0 }); }
 
 /**
  * Match bookkeeping (src/game/rules.js, actions.js, ai/*). All numbers.
@@ -190,6 +193,13 @@ export function makeCtl() { return stabilizeShape({ fireT: -1, prevFire: false, 
  * They are hashed (after AUX_KEYS) and carried by copyMatch and the FULL keyframe only
  * when ko = 1.
  *
+ * Match conditions (U11, COND_AUX_KEYS, game/conditions.js; NOT in AUX_KEYS: hashed only when
+ * any is non-zero, FULL keyframe tail after the knockout block, so normal / clear matches
+ * hash and encode as before):
+ *  surf       ground type, conditions.SURFACES index (0 normal, 1 wet, 2 snow, 3 hard/dry, 4 muddy)
+ *  wthr       weather, conditions.WEATHERS index (0 clear, 1 overcast, 2 rain, 3 storm, 4 snow, 5 wind)
+ *  windX/Y    wind acceleration of the airborne ball at the reference height (m/s², 1/64 grid)
+ *
  * aux.pitch (U2, D-U2-game-1) is NOT in AUX_KEYS: the pitch scale of this match (pitch.js
  * PITCH_SCALE when it was created). sim.step applies it (setPitchScale) when it differs from
  * the active one; copyMatch and the FULL keyframe carry it. It is not hashed separately (the
@@ -207,6 +217,10 @@ export const AUX_KEYS = Object.freeze(['started', 'ref', 'halfLen', 'firstKick',
 /** U6 (D-U6-game-5): setup.ball keys → aux keys (multipliers, 1 = the tuning as is). */
 /** Knockout bookkeeping (extra time / penalty shootout); see above. Append only. */
 export const KO_AUX_KEYS = Object.freeze(['ko', 'soFirst', 'soN0', 'soN1', 'soG0', 'soG1', 'soBits0', 'soBits1', 'soRes']);
+/** U11 match conditions (surface, weather, wind); see above. Append only. */
+export const COND_AUX_KEYS = Object.freeze(['surf', 'wthr', 'windX', 'windY']);
+/** True when the aux holds non-default conditions (hash / FULL tail). */
+export const hasConditions = (a) => !!(a && (a.surf || a.wthr || a.windX || a.windY));
 export const BALL_OPT_KEYS = Object.freeze(['speed', 'gravity', 'drag', 'friction', 'bounce', 'curl']);
 export const BALL_AUX_KEYS = Object.freeze(['bpSpeed', 'bpGrav', 'bpDrag', 'bpRoll', 'bpBounce', 'bpCurl']);
 function ballOpt(setup, k) {
@@ -214,6 +228,7 @@ function ballOpt(setup, k) {
   return typeof v === 'number' && v > 0 && v < 10 ? Math.round(v * 100) / 100 : 1;
 }
 export function makeAux(setup = {}, rngState = 0) {
+  const cd = condAux(setup.conditions);   // U11: normal / clear / no wind when absent
   // One object literal in AUX_KEYS order (B3/sim-alloc-balance): 28 properties added by
   // keyed stores (a[k] = 0) sent the object to dictionary mode, where every double
   // store allocates a HeapNumber (~1.5 KB/tick across keeper/rules/actions).
@@ -231,6 +246,7 @@ export function makeAux(setup = {}, rngState = 0) {
     spWait: 0,
     pitch: PITCH_SCALE,
     ko: setup.knockout ? 1 : 0, soFirst: 0, soN0: 0, soN1: 0, soG0: 0, soG1: 0, soBits0: 0, soBits1: 0, soRes: 0,
+    surf: cd.surf, wthr: cd.wthr, windX: cd.windX, windY: cd.windY,
   });
 }
 const DEFAULT_ATTR = Object.freeze({ speed: 5, shooting: 5, passing: 5, tackling: 5, keeping: 5,
@@ -370,6 +386,7 @@ function lineupOf(team, lineup) {
  * @param {number[][]} [setup.insts]        U6: [number[11]|null ×2] per-slot instruction bytes (tactics.encodeInst)
  * @param {object} [setup.ball]             U6: ball physics multipliers { speed, gravity, drag, friction, bounce, curl }
  * @param {boolean} [setup.knockout=false] knockout match: extra time + penalty shootout when level (aux.ko)
+ * @param {object} [setup.conditions]     U11: { surface, weather, windDir, windStr } (game/conditions.js; aux.surf/wthr/windX/windY)
  * @param {boolean} [setup.switchAssist=false] U9: assisted auto-switch for the human slots (ctl.assist)
  * @param {number} [setup.pitchScale]       U2: pitch size (pitch.PITCH_PRESETS; clamped). Applied
  *                                          with pitch.setPitchScale first; omitted → the active one.
@@ -552,6 +569,7 @@ function copyMatch(d, s) {
     e.fireT = c.fireT; e.prevFire = c.prevFire; e.prevFire2 = c.prevFire2; e.atKicker = c.atKicker; e.switchT = c.switchT; e.aim = c.aim; e.nbT = c.nbT;
     e.prevShoot = c.prevShoot ?? false; e.shootT = c.shootT ?? -1; e.lockK = c.lockK ?? -2;
     e.prevThru = c.prevThru ?? false; e.loftT = c.loftT ?? -1; e.thruT = c.thruT ?? -1; e.assist = c.assist ?? 0; e.asOwn = c.asOwn ?? -2; e.tx = c.tx ?? -1; e.ty = c.ty ?? -1;
+    e.gk = c.gk ?? 0; e.prevGk = c.prevGk ?? false; e.gkH = c.gkH ?? 0;   // U11
   }
   const x = s.aux, y = d.aux;
   y.started = x.started; y.ref = x.ref; y.halfLen = x.halfLen; y.firstKick = x.firstKick; y.kickId = x.kickId; y.kickT = x.kickT;
@@ -568,6 +586,7 @@ function copyMatch(d, s) {
   y.subs0 = x.subs0; y.subs1 = x.subs1; y.subOff0 = x.subOff0; y.subOff1 = x.subOff1; y.spWait = x.spWait ?? 0;
   y.ko = x.ko; y.soFirst = x.soFirst; y.soN0 = x.soN0; y.soN1 = x.soN1; y.soG0 = x.soG0; y.soG1 = x.soG1;
   y.soBits0 = x.soBits0; y.soBits1 = x.soBits1; y.soRes = x.soRes;
+  y.surf = x.surf ?? 0; y.wthr = x.wthr ?? 0; y.windX = x.windX ?? 0; y.windY = x.windY ?? 0;   // U11
   for (let t = 0; t < 2; t++) {
     const st = s.tac[t], dt = d.tac[t];
     for (let i = 0; i < TAC_KEYS.length; i++) dt[TAC_KEYS[i]] = st[TAC_KEYS[i]];
@@ -685,11 +704,14 @@ export function hashState(state) {
       if (c.prevThru || (c.loftT ?? -1) >= 0 || (c.thruT ?? -1) >= 0 || c.assist || (c.asOwn ?? -2) !== -2 || (c.tx ?? -1) >= 0) {   // U9: only when used
         h.u32(4).q(c.loftT ?? -1, Q.TIME).q(c.thruT ?? -1, Q.TIME).bool(!!c.prevThru).i32(c.assist | 0).i32(c.asOwn ?? -2).q(c.tx ?? -1, Q.POS).q(c.ty ?? -1, Q.POS);
       }
+      if (c.gk || c.prevGk || c.gkH) h.u32(5).i32(c.gk | 0).bool(!!c.prevGk).i32(c.gkH | 0);   // U11: only when used
     }
   } else h.u32(0);
   if (state.aux) { const a = state.aux; for (let i = 0; i < AUX_KEYS.length; i++) h.q(a[AUX_KEYS[i]], Q.TIME); } else h.u32(0);
   // knockout bookkeeping: hashed only in knockout matches (normal-match goldens unchanged)
   if (state.aux && state.aux.ko) { const a = state.aux; h.u32(7); for (let i = 0; i < KO_AUX_KEYS.length; i++) h.q(a[KO_AUX_KEYS[i]] ?? 0, Q.TIME); }
+  // U11 match conditions: hashed only when not normal / clear / calm (older goldens unchanged)
+  if (hasConditions(state.aux)) { const a = state.aux; h.u32(11); for (let i = 0; i < COND_AUX_KEYS.length; i++) h.q(a[COND_AUX_KEYS[i]] ?? 0, Q.TIME); }
   const rf = state.referee;   // U3: the referee is sim state (absent in pre-U3 states: 0 marker)
   if (rf) h.u32(1).q(rf.x, Q.POS).q(rf.y, Q.POS).q(rf.vx, Q.VEL).q(rf.vy, Q.VEL).q(rf.face, Q.TIME).u32(indexOf(REF_ACTS, rf.act)).q(rf.actT, Q.TIME).i32(rf.target).u32(rf.next | 0);
   else h.u32(0);
@@ -697,16 +719,16 @@ export function hashState(state) {
 }
 
 // ---------------------------------------------------------------------------
-// InputFrame — { ang: 0..255, mag: 0..15, fire, fire2, shoot, thru, sprint }; codec 3-byte form
-// [u8 ang, u8 (mag << 4) | buttons, u8 buttons2] (SYNTHESIS §4.3/§5; U10: + the third byte, SPRINT).
+// InputFrame — { ang: 0..255, mag: 0..15, fire, fire2, shoot, thru, sprint, keeper }; codec 3-byte form
+// [u8 ang, u8 (mag << 4) | buttons, u8 buttons2] (SYNTHESIS §4.3/§5; U10: + the third byte, SPRINT; U11: KEEPER bit 1).
 // ang 0 = +x (right), 64 = +y (down-screen), 128 = left, 192 = up.
 // ---------------------------------------------------------------------------
-export function createInput() { return { ang: 0, mag: 0, fire: false, fire2: false, shoot: false, thru: false, sprint: false }; }
+export function createInput() { return { ang: 0, mag: 0, fire: false, fire2: false, shoot: false, thru: false, sprint: false, keeper: false }; }
 
 /** Build an InputFrame from a stick vector (any length; clamped to 1). */
-export function inputFromVector(dx, dy, fire = false, fire2 = false, out = createInput(), shoot = false, thru = false, sprint = false) {
+export function inputFromVector(dx, dy, fire = false, fire2 = false, out = createInput(), shoot = false, thru = false, sprint = false, keeper = false) {
   const l = Math.sqrt(dx * dx + dy * dy);
-  out.fire = !!fire; out.fire2 = !!fire2; out.shoot = !!shoot; out.thru = !!thru; out.sprint = !!sprint;
+  out.fire = !!fire; out.fire2 = !!fire2; out.shoot = !!shoot; out.thru = !!thru; out.sprint = !!sprint; out.keeper = !!keeper;
   if (l < 1e-6) { out.ang = 0; out.mag = 0; return out; }
   out.ang = Math.round((atan2(dy, dx) / TAU) * 256) & 255;
   const m = Math.round((l > 1 ? 1 : l) * 15);
@@ -723,14 +745,14 @@ export function inputVector(inp, out = [0, 0]) {
 export function encodeInput(inp, out = new Uint8Array(INPUT_FRAME), offset = 0) {
   out[offset] = inp.ang & 255;
   out[offset + 1] = ((inp.mag & 15) << 4) | (inp.fire ? BUTTONS.FIRE : 0) | (inp.fire2 ? BUTTONS.FIRE2 : 0) | (inp.shoot ? BUTTONS.SHOOT : 0) | (inp.thru ? BUTTONS.THRU : 0);
-  out[offset + 2] = inp.sprint ? BUTTONS2.SPRINT : 0;
+  out[offset + 2] = (inp.sprint ? BUTTONS2.SPRINT : 0) | (inp.keeper ? BUTTONS2.KEEPER : 0);
   return out;
 }
 /** Bytes → InputFrame. */
 export function decodeInput(bytes, offset = 0, out = createInput()) {
   out.ang = bytes[offset]; const b = bytes[offset + 1];
   out.mag = b >> 4; out.fire = (b & BUTTONS.FIRE) !== 0; out.fire2 = (b & BUTTONS.FIRE2) !== 0; out.shoot = (b & BUTTONS.SHOOT) !== 0; out.thru = (b & BUTTONS.THRU) !== 0;
-  out.sprint = (bytes[offset + 2] & BUTTONS2.SPRINT) !== 0;
+  out.sprint = (bytes[offset + 2] & BUTTONS2.SPRINT) !== 0; out.keeper = (bytes[offset + 2] & BUTTONS2.KEEPER) !== 0;
   return out;
 }
 

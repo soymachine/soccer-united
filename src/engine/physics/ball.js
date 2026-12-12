@@ -32,6 +32,7 @@ import { exp, pow, sincosAt, DEG } from '../math/dmath.js';
 
 const sqrt = Math.sqrt;
 const EPS_V = 1e-6;          // m/s: below this a rolling ball is at rest
+const NO_SURF = Object.freeze({ rollMul: 1, bounceMul: 1, mud: null });
 
 /** Contact kinds reported by the physics step (index order is stable). */
 export const CONTACT = Object.freeze({ BOUNCE: 1, POST: 2, BAR: 3, NET: 4, PLAYER: 5 });
@@ -50,7 +51,10 @@ export const CONTACT_NAMES = Object.freeze(['none', 'bounce', 'post', 'bar', 'ne
  * @param {object} [out]
  */
 export function makeBallParams(T, out = {}, opts = null) {
-  const G = T.gameplay, B = G.ball, A = G.aftertouch, S = G.surface ?? { rollMul: 1, bounceMul: 1 };
+  const G = T.gameplay, B = G.ball, A = G.aftertouch, S = G.surface ?? NO_SURF;
+  // U11 (game/conditions.js): the match's surface (gameplay.json pitchTypes row; null = normal)
+  // on top of the T-wide one, and the wind (m/s² at the reference height; airborne ball only)
+  const S2 = opts?.surf ?? NO_SURF;
   // U6 (D-U6-game-5): ball physics options (multipliers, OPTIONS → BALL PHYSICS; the match's
   // values live in state.aux bp*, the sim passes them here). null = all 1.
   const oS = opts?.speed ?? 1, oG = opts?.gravity ?? 1, oD = opts?.drag ?? 1, oF = opts?.friction ?? 1, oB = opts?.bounce ?? 1, oC = opts?.curl ?? 1;
@@ -61,8 +65,8 @@ export function makeBallParams(T, out = {}, opts = null) {
   out.r = B.radius_m;
   out.g = B.gravity_mps2 * oG;
   out.drag = B.airDrag * oD;
-  out.rollLin = B.rollLinear_hz * S.rollMul * oF;
-  out.rollConst = B.rollConst_mps2 * S.rollMul * oF;
+  out.rollLin = B.rollLinear_hz * S.rollMul * oF * S2.rollMul;
+  out.rollConst = B.rollConst_mps2 * S.rollMul * oF * S2.rollMul;
   // kick scaling (actions.kick): ground/driven speed × speedMul; a free lofted kick (vz ≥ loftVz_mps)
   // keeps its shape under a stronger gravity: v × loftK, loftK = √(g / gravityRef) (the kick tables'
   // gravity), so it lands where it did, sooner
@@ -86,7 +90,7 @@ export function makeBallParams(T, out = {}, opts = null) {
   const sc = ac === 1 ? 1 : ac === 0 ? out.loftK : pow(out.loftK, 1 - ac);
   out.aimVKc = sc;
   out.aimVzKc = (out.loftK * out.loftK) / sc;
-  const e = B.bounceZ * S.bounceMul * oB;
+  const e = B.bounceZ * S.bounceMul * oB * S2.bounceMul;
   out.bounceZ = e > 0.95 ? 0.95 : e;
   out.bounceXY = B.bounceXY;
   out.bounceSpinMul = B.bounceSpinMul;
@@ -119,8 +123,22 @@ export function makeBallParams(T, out = {}, opts = null) {
   out.atDipFloorVz = A.dipFloorVz_mps;
   out.atDipSpeedGain = A.dipSpeedGain;
   out.atMul = A.mul ?? 1;
-  // optional wind (airborne only); off unless enabled
-  out.windX = 0; out.windY = 0;
+  // U11 wind (airborne only): a = wind × (windLow + (1 − windLow)·min(1, z / windRefH)),
+  // so a lofted ball drifts much more than a low drive; 0 = calm (the pre-U11 model)
+  const W = G.conditions?.wind;
+  out.windX = opts?.windX ?? 0; out.windY = opts?.windY ?? 0;
+  out.windOn = out.windX !== 0 || out.windY !== 0 ? 1 : 0;
+  out.windLow = W?.lowMul ?? 0.35;
+  out.windInvH = 1 / (W?.refHeight_m ?? 3);
+  // U11 mud patches (surface mud: { rollMul, centreR_m, goalRx_m, goalRy_m, goalDepth_m }): rolling
+  // friction × mud.rollMul inside the centre circle patch and the two goalmouth ellipses
+  const M = S2.mud;
+  out.mud = M ? 1 : 0;
+  out.mudMul = M?.rollMul ?? 1;
+  out.mudCx = opts?.mudCx ?? 0; out.mudCy = opts?.mudCy ?? 0; out.mudLen = opts?.mudLen ?? 0;
+  out.mudR2 = (M?.centreR_m ?? 0) * (M?.centreR_m ?? 0);
+  out.mudIRx = 1 / (M?.goalRx_m ?? 1); out.mudIRy = 1 / (M?.goalRy_m ?? 1);
+  out.mudGd = M?.goalDepth_m ?? 0;
   // cached decay factors for the fixed substep (recomputed lazily if dt changes)
   out._decayDt = -1; out._decayAir = 1; out._decayGround = 1;
   return out;
@@ -284,8 +302,13 @@ function stepBallSub(b, P, contacts) {
     const vx = b.vx, vy = b.vy, vz = b.vz;
     const sp = sqrt(vx * vx + vy * vy + vz * vz);
     const kd = P.drag * sp;
-    let ax = -kd * vx + P.windX, ay = -kd * vy + P.windY;
+    let ax = -kd * vx, ay = -kd * vy;
     const az = -P.g - kd * vz;
+    if (P.windOn !== 0) {
+      // U11: wind, stronger with height (low drives barely move; lofted balls drift)
+      const zh = b.z * P.windInvH, f = P.windLow + (1 - P.windLow) * (zh > 1 ? 1 : zh);
+      ax += P.windX * f; ay += P.windY * f;
+    }
     const hs = sqrt(vx * vx + vy * vy);
     if (b.spin !== 0 && hs > EPS_V) {
       // lateral accel along n̂(v) = (vy, −vx)/|v_xy|
@@ -324,10 +347,18 @@ function stepBallSub(b, P, contacts) {
     const s = hs / sqrt(nx * nx + ny * ny);
     vx = nx * s; vy = ny * s;
   }
-  const ns = hs - (P.rollLin * hs + P.rollConst) * dt;
+  let rl = P.rollLin, rc = P.rollConst;
+  if (P.mud !== 0) {
+    // U11 mud patches: centre circle (radius² mudR2) and the goalmouth ellipses (mudGd from the line)
+    const mx = b.x - P.mudCx, my = b.y - P.mudCy;
+    const gy = b.y < P.mudCy ? b.y - P.mudGd : b.y - (P.mudLen - P.mudGd);
+    const ex = mx * P.mudIRx, ey = gy * P.mudIRy;
+    if (mx * mx + my * my < P.mudR2 || ex * ex + ey * ey < 1) { rl *= P.mudMul; rc *= P.mudMul; }
+  }
+  const ns = hs - (rl * hs + rc) * dt;
   if (ns <= 0) {
     // stops within this substep: move by the remaining distance (v²/2a style) and rest
-    const a = P.rollLin * hs + P.rollConst;
+    const a = rl * hs + rc;
     const d = (hs * hs) / (2 * a);
     b.x += (vx / hs) * d; b.y += (vy / hs) * d;
     b.vx = 0; b.vy = 0;

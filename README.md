@@ -32,10 +32,11 @@ Tests: `node --test`. QA tools: `tools/qa/README.md`.
 | B: lofted pass / switch | Z | G |
 | Y: through pass / switch (U9) | C | T |
 | Sprint (hold, U10) | Left Shift | J |
+| Keeper: take / leave the goalkeeper (U11) | V | K |
 | Pause | Esc / P | Esc / P |
 | Zoom in / out (in play) | `+` / `-` (also numpad), mouse wheel, trackpad pinch | same |
-| Gamepad | stick / d-pad, A = pass / fire, X = shoot, B = lofted pass, Y = through pass, LB / RB = switch, RT (R2) = sprint (hold), Start = pause | |
-| Touch (U9, U10) | left stick, right buttons A (pass / fire), B (lofted / switch), X (shoot), Y (through / switch), S (sprint, hold) | |
+| Gamepad | stick / d-pad, A = pass / fire, X = shoot, B = lofted pass, Y = through pass, LB / RB = switch, RT (R2) = sprint (hold), LT + RT together = keeper (U11), Start = pause | |
+| Touch (U9, U10, U11) | left stick, right buttons A (pass / fire), B (lofted / switch), X (shoot), Y (through / switch), S (sprint, hold), small G (keeper, when it fits the screen) | |
 | Squad / tactic screen | ↑↓ row, ←→ change, Enter/Space = fire, Q / E / Tab = tab, Y = auto line-up, P = play, Esc = back | pad: LB/RB tab, Y auto, Start play |
 | Squad board (U6) | mouse / finger: drag a player onto another (swap, or bench → starter = sub); keys / pad: FIRE pick, ↑↓ target, FIRE drop, Esc cancel | |
 | Player orders (U6) | TACTIC → PLAYER ORDERS ▶ (or tap a shirt), arrows move between shirts, FIRE opens his panel, ←→ change an order | |
@@ -122,8 +123,35 @@ Fire does two things, told apart by how long you press it (U4):
   (it follows the stick).
 - **Keeper with the ball** (P1 controls him while he holds it): tap to throw,
   hold to punt. He throws by himself after 3 s.
+- **KEEPER button (U11)**: see "Controlling the goalkeeper" below.
 - During a foul, a send-off or the walk back to the free kick, input is
   ignored.
+
+### Controlling the goalkeeper (U11)
+Press **KEEPER** (P1 **V**, P2 **K**, remappable in OPTIONS → CONTROLS; pad **LT + RT together**;
+touch: the small **G** button when the screen has room for it) to take control of your goalkeeper,
+in open play or at the other team's set piece (not while your team has the ball: you stay on the
+carrier). The usual marker sits over him. Press KEEPER again, or **Y / LB / RB**, to go back to the
+outfield player a switch would give you. A team-mate winning the ball, a set piece your team takes,
+or the keeper's own throw / punt also hands control back to the outfield.
+
+While you control the keeper without the ball:
+- **Stick**: move him. He stays inside his penalty box (a push across its edge does nothing).
+- **A / FIRE (press)**: **low dive** (along the ground, catches balls up to 0.75 m,
+  `gameplay.keeper.lowDiveZ_m`) in the stick direction, at the ball with the stick neutral.
+- **B (press)**: **mid-height dive** (catches balls from 0.3 to 1.9 m, `midDiveZ_m`), same direction rule.
+- **SHOOT (hold)**: rush out at the ball.
+- He never dives by himself while you control him, but a ball that reaches him standing is still
+  caught or parried as usual. If you control an outfield player when the opponents shoot, the CPU
+  keeps goal exactly as before.
+- With the ball in his hands: tap A to throw, hold A (or press SHOOT) to punt, as before.
+
+**CPU keeper (U11):** he comes off his line for a loose ball or a through ball he reaches before every
+opponent inside his box (`ai.keeper.claim*`), rushes a carrier inside the box (`rushBox_m`, always in the
+six-yard box) and dives at his feet from close range (`smotherDist_m`; the smother wins the ball, or
+rarely gives a penalty: `gameplay.keeper.smother*`). Low shots straight at him are judged on their
+closest approach to his body (`offLookMax_m`), so they no longer slip through. Tunable under
+`?debug=true` → DEBUG → KEEPER BOX.
 
 **Who a switch picks (U9, `ai.json switching.mode = "action"`):** the mate with the lowest score,
 where the score is his time to the ball; when we defend, a mate between the ball and our goal gets

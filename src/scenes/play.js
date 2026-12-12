@@ -37,6 +37,7 @@ import { createHud } from '../game/hud.js';
 import { createDirector } from '../game/director.js';
 import { createReplay } from '../game/replay.js';
 import { PX } from '../game/pitch.js';
+import { createWeatherView } from '../game/view/weather.js';
 
 export async function createPlay({ T, teams, renderer, input = null, lib = null, cfg = {}, session = null, audio = null, layout = null }) {
   const online = !!session;
@@ -45,7 +46,8 @@ export async function createPlay({ T, teams, renderer, input = null, lib = null,
   // U6 (D-U6-game-0): + per-player orders (insts) and the ball physics options (ball)
   const u5 = { tactics: cfg.tactics, duties: cfg.duties, lineups: cfg.lineups, offside: cfg.offside, auto: cfg.auto, insts: cfg.insts, ball: cfg.ball,
     knockout: cfg.knockout ? true : undefined,   // knockout (cup): extra time + penalty shootout when level
-    switchAssist: cfg.switchAssist ? true : undefined };   // U9 (D-U9-3): assisted auto-switch (OPTIONS → SWITCH)
+    switchAssist: cfg.switchAssist ? true : undefined,     // U9 (D-U9-3): assisted auto-switch (OPTIONS → SWITCH)
+    conditions: cfg.cond || undefined };                     // U11: pitch + weather (game/conditions.js → aux.surf/wthr/wind)
   const setup = online ? session.setup : matchSetup(teams, {
     home: cfg.home, away: cfg.away, seed: cfg.seed >>> 0, humans: cfg.humans || [{ team: 0 }, null],
     halfLength_s: cfg.halfLength_s, formations: cfg.formations,
@@ -69,7 +71,6 @@ export async function createPlay({ T, teams, renderer, input = null, lib = null,
     hudLayer: null,
     frameW: 320, frameH: 256,     // U2: the frame this view is drawn into (replay records the view centre)
   };
-  if (cfg.pitchType) view.pitch.type = cfg.pitchType;
   let mv = null;
   try {
     if (lib) {
@@ -97,6 +98,9 @@ export async function createPlay({ T, teams, renderer, input = null, lib = null,
     r3d.frame(view, r3o);
   }
   const hud = createHud({ T, setup: { ...setup, kits: mv?.kits || setup.kits }, palette: renderer.palette });
+  // U11: pitch surface / weather presentation (ramps after the kits and HUD took their colours)
+  const wv = createWeatherView({ T, palette: renderer.palette });
+  wv.update(view, state);
   const fw0 = layout?.fw || 320, fh0 = layout?.fh || 256;
   view.frameW = fw0; view.frameH = fh0;
   const cam = createCamera(T, { w: fw0, h: fh0 });
@@ -106,7 +110,7 @@ export async function createPlay({ T, teams, renderer, input = null, lib = null,
   director.start(state);
 
   const frames = [createInput(), createInput()];
-  const vec = { dx: 0, dy: 0, fire: false, fire2: false, shoot: false, thru: false, sprint: false };
+  const vec = { dx: 0, dy: 0, fire: false, fire2: false, shoot: false, thru: false, sprint: false, keeper: false };
   const inputs = [null, null];
   function readInput(slot) {
     if (!input) return null;
@@ -116,7 +120,7 @@ export async function createPlay({ T, teams, renderer, input = null, lib = null,
     // no human kick-off while the camera still pans to the ball (the 1.4 s intro pan,
     // post-goal pans): the buttons read as released until it arrives (B3-fix-ui)
     if (state.phase === 'kickoff' && cam.mode === 'pan') { vec.fire = false; vec.fire2 = false; vec.shoot = false; vec.thru = false; }
-    return inputFromVector(vec.dx, vec.dy, vec.fire, vec.fire2, frames[slot], vec.shoot, vec.thru, vec.sprint);   // U10: + SPRINT
+    return inputFromVector(vec.dx, vec.dy, vec.fire, vec.fire2, frames[slot], vec.shoot, vec.thru, vec.sprint, vec.keeper);   // U10: + SPRINT; U11: + KEEPER
   }
   const NO_EVENTS = [];
   const evBuf = [];
@@ -137,6 +141,7 @@ export async function createPlay({ T, teams, renderer, input = null, lib = null,
 
   const pr = {
     online, setup, state, prev, cam, view, hud, mv, session, director, replay, sim,   // sim: local sim context (debug retune)
+    weather: wv,                                    // U11: view/weather.js (conditions in use, QA)
     get ended() { return state.phase === 'end'; },
     /** One 60 Hz tick. Returns this tick's events (valid until the next step). */
     step() {
@@ -154,6 +159,7 @@ export async function createPlay({ T, teams, renderer, input = null, lib = null,
         ev = sim.step(state, inputs);
         replay.record(state, inputs, ev);
       }
+      if (ev) wv.onEvents(ev);                       // U11: splashes on wet / snow / mud
       cam.update(state, 1 / 60);
       hud.update(state, ev);
       director.live(state, ev || NO_EVENTS);
@@ -179,6 +185,7 @@ export async function createPlay({ T, teams, renderer, input = null, lib = null,
         }
         if (layer) director.drawOverlay(layer);
         if (layer && extra) extra(layer);
+        wv.update(view, state);                     // U11
         view.hudLayer = layer;
         present(1, true);
         return;
@@ -195,7 +202,9 @@ export async function createPlay({ T, teams, renderer, input = null, lib = null,
         hudOpts.swNext = (online ? (session.host?.sim ?? session.guest?.sim) : sim)?.swNext ?? null;
         if (r3d) { hudOpts.markers = false; hudOpts.refCard = null; }   // 3D view: markers are drawn in 3D
         hud.draw(layer, hudOpts);
+        wv.drawHud(layer, (layer.w || 320) - 16, 20);   // U11: wind arrow (only with wind)
       }
+      wv.update(view, state);                        // U11: surface + weather fields of the view
       if (layer && director.holdSim) director.drawOverlay(layer);
       if (layer && extra) extra(layer);
       view.hudLayer = layer;
