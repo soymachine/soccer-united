@@ -38,7 +38,8 @@ const SURF_RAMPS = {
   ],
   muddy: [
     ['grass:muddy', [[96, 128, 16], [80, 112, 16], [112, 128, 32], [0, 48, 0]]],
-    ['patch:muddy', [[128, 80, 32], [96, 64, 32], [160, 112, 64], [160, 112, 64]]],      // mud, deep, shine, ripple
+    // U12 (owner: mud too contrasted): olive-brown mud close to the grass value, not orange
+    ['patch:muddy', [[120, 104, 40], [104, 88, 32], [136, 120, 56], [136, 120, 56]]],      // mud, deep, shine, ripple
   ],
   normal: [],
 };
@@ -49,7 +50,7 @@ const WX_RAMPS = [
   ['wx:speck', [[208, 192, 96], [160, 144, 64]]],
   ['wx:splashW', [[176, 208, 224], [128, 160, 192]]],
   ['wx:splashS', [[240, 240, 240], [192, 208, 224]]],
-  ['wx:splashM', [[128, 80, 32], [96, 64, 32]]],
+  ['wx:splashM', [[112, 104, 40], [96, 88, 32]]],
 ];
 /** Weather light: palette grade [mr, mg, mb, ar, ag, ab] (render/palette.js setGrade). */
 const GRADE = {

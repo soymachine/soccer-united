@@ -204,10 +204,15 @@ test('U1 team-mate edge pips: off-screen mates within range, tap target ringed i
   // (row 121: the ray aims at the figure's body, 6 px x worldScale above its feet at row 128)
   assert.equal(L.px[121 * 320 + 315], shirt + 1); assert.equal(L.px[121 * 320 + 317], 4);
   assert.equal(L.px[121 * 320 + 318], 0);
-  // without the ball (and not winding up / taking a restart): no pips
+  // U12 (owner): without the ball the pips still show (no tap-target ring); none on the goal screen
   st.ball.owner = 15; L = createLayer();
   hud.draw(L, { state: st, prev: null, alpha: 1, camPx: cam });
+  assert.ok(count(L, shirt) > 0, 'pips without the ball');
+  assert.equal(L.px[18 * 320 + 160], 0, 'no tap-target ring without the ball');
+  st.phase = 'goal'; L = createLayer();
+  hud.draw(L, { state: st, prev: null, alpha: 1, camPx: cam });
   assert.equal(count(L, shirt), 0);
+  st.phase = 'play';
   // pips: false turns them off
   st.ball.owner = 9; L = createLayer();
   hud.draw(L, { state: st, prev: null, alpha: 1, camPx: cam, pips: false });

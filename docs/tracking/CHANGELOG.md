@@ -3459,3 +3459,9 @@
 - **Why**: owner requests after playing U10.
 - **How verified**: per-file suite 623 pass, 0 real fails (critic-b3-net E2E #16 flaky under -P4, passes alone; ai golden re-recorded, ai + critic-b3-net 40/40). Fun 60 HUGE: 2.55 goals, save 0.52, PASS. Cold match 54.9 → ~20 MB. Defaults (normal/clear) bit-identical.
 - **Open issues**: no separate low/mid dive animation; slide distance per surface not done; wind constant (no gusts); 3D ball not orange on snow; weather perf only measured on software GL; the game never calls warmUpSim (3.3 s).
+
+## U12/orchestrator — mud colours, team-mate pips always (2026-12-12)
+- **What changed**: `src/game/view/weather.js` (patch:muddy and mud splash ramps olive-brown, close to the grass value); `src/game/hud.js` drawMates shows off-screen team-mate pips whenever a human controls a player (not only with the ball; hidden on goal / half-time / full-time); `tests/hud.test.mjs` updated.
+- **Why**: owner: mud too contrasted; keep the off-screen player marks always.
+- **How verified**: hud, u11-weather, lint and pip tests pass; muddy clear/overcast/rain screenshots reviewed.
+- **Open issues**: none.

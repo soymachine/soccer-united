@@ -460,7 +460,7 @@ export function createHud({ T, setup, palette = null }) {
   /**
    * U1 team-mate edge pips (D-U1-front-1): at the x1.5 scale the view shows only
    * ~30 x 32 m, so long-pass targets are usually off-screen. While human slot k's
-   * player has the ball (or winds up a kick, or takes a restart), every outfield
+   * player is on the pitch (U12: always, not only with the ball), every outfield
    * team-mate within pipRange_m who is off-screen gets a 5x5 pip on the screen
    * edge, on the ray from the screen centre toward him: 3x3 shirt colour in a
    * black ring; the mate a TAP would pass to now (actions.tapTarget along the
@@ -476,9 +476,9 @@ export function createHud({ T, setup, palette = null }) {
     const id = state.ctrlOf[k];
     if (id < 0) return;
     const p = state.players[id], b = state.ball, ph = state.phase;
-    const live = ph === 'play' && (b.owner === id || p.act === 'windup');
-    const taker = ph !== 'play' && ph !== 'goal' && ph !== 'halftime' && ph !== 'end' && state.restart && state.restart.takerId === id;
-    if (!live && !taker) return;
+    // U12 (owner): the pips show all the time a human controls a player (open play and restarts),
+    // not only while he has the ball; hidden on the goal / half-time / full-time screens
+    if (ph === 'goal' || ph === 'halftime' || ph === 'end') return;
     const tgt = ph === 'play' && b.owner === id && !(b.flags & 2) ? tapTarget(tctx, state, id, p.face) : -1;
     const ring = U[k] >= 0 ? U[k] : IDX.WHITE, R2 = pipR * pipR;
     for (let j = p.team * 11 + 1; j < p.team * 11 + 11; j++) {
