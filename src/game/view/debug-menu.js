@@ -34,7 +34,8 @@ const BUTTONS = [
   { id: 'resetPage', label: 'RESET PAGE' }, { id: 'resetAll', label: 'RESET ALL' },
   { id: 'export', label: 'EXPORT' }, { id: 'import', label: 'IMPORT' }, { id: 'back', label: 'BACK' },
 ];
-const TAB_NAMES = { players: 'PLAYERS', shoot: 'SHOOT/PASS', tackles: 'TACKLES', keepers: 'KEEPERS', keeperbox: 'BOX', cpu: 'CPU', ball: 'BALL', controls: 'BARS', sprint: 'SPRINT', match: 'MATCH', surfaces: 'WX' };   // U9: controls page; U10: sprint page; U11: pitch + weather page, keeper box page (BOX)
+const TAB_NAMES = { players: 'PLAYERS', shoot: 'SHOOT/PASS', tackles: 'TACKLES', keepers: 'KEEPERS', keeperbox: 'BOX', cpu: 'CPU', ball: 'BALL', controls: 'BARS', sprint: 'SPRINT', match: 'MATCH', surfaces: 'WX', dives: 'DIVE' };   // U9: controls page; U10: sprint page; U11: pitch + weather page, keeper box page (BOX); U13: dive header + roll page (DIVE)
+const TAB_GAP = 6;   // U13: 9 -> 6 px so the 12th tab (DIVE) still fits the 320 px bar
 // buttons laid out once: x positions with 14 px gaps, centred
 (() => {
   const gap = 10, w = BUTTONS.reduce((s, b) => s + textWidth(b.label), 0) + gap * (BUTTONS.length - 1);
@@ -187,10 +188,10 @@ export function createDebugMenu({ T, env = {}, storage = globalThis.localStorage
   const rowAt = (y) => { const i = Math.floor((y - ROW0 + 2) / ROWH) + 1; return i >= 1 && i < rows().length - BUTTONS.length ? i : -1; };
   function tabAt(x) {
     let tx = tabX0();
-    for (let i = 0; i < DEBUG_PAGES.length; i++) { const w = smallWidth(TAB_NAMES[DEBUG_PAGES[i].id]); if (x >= tx - 3 && x <= tx + w + 3) return i; tx += w + 9; }
+    for (let i = 0; i < DEBUG_PAGES.length; i++) { const w = smallWidth(TAB_NAMES[DEBUG_PAGES[i].id]); if (x >= tx - 3 && x <= tx + w + 3) return i; tx += w + TAB_GAP; }
     return -1;
   }
-  function tabX0() { const w = DEBUG_PAGES.reduce((s, p) => s + smallWidth(TAB_NAMES[p.id]), 0) + 9 * (DEBUG_PAGES.length - 1); return 160 - Math.floor(w / 2); }
+  function tabX0() { const w = DEBUG_PAGES.reduce((s, p) => s + smallWidth(TAB_NAMES[p.id]), 0) + TAB_GAP * (DEBUG_PAGES.length - 1); return 160 - Math.floor(w / 2); }
 
   function handle(ev) {
     const t = ev.type, rs = rows(), n = rs.length, r = rs[dm.sel];
@@ -275,7 +276,7 @@ export function createDebugMenu({ T, env = {}, storage = globalThis.localStorage
       const s = TAB_NAMES[q.id], w = smallWidth(s);
       if (i === dm.page) fillRect(L, tx - 2, TAB_Y - 2, tx + w + 1, TAB_Y + 6, BLACK);
       drawSmall(L, s, tx, TAB_Y, i === dm.page ? u : G, { shadow: -1 });
-      tx += w + 9;
+      tx += w + TAB_GAP;
     });
     // rows
     for (let i = 1; i < rs.length - BUTTONS.length; i++) {

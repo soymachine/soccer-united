@@ -35,7 +35,7 @@
 
 import { rand } from '../engine/math/prng.js';
 import { BALL_FLAGS, AT_NEVER, placeForKickoff, TEAM_SIZE, makeRestartRec } from './state.js';
-import { startDive } from './actions.js';
+import { startDive, startRoll } from './actions.js';
 import {
   CX, WIDTH, LENGTH, GOAL, GOAL_AREA, ballOut, isGoal, defendedEnd, attackedEnd, goalLineY, intoPitch,
   inPenaltyBox, penaltySpot, corner, goalKickSpot, PENALTY_BOX,
@@ -774,6 +774,8 @@ function applyFoul(ctx, state) {
   if (victim >= 0 && F) {
     const v = state.players[victim];
     if (!v.sentOff && v.act !== 'slide') {
+      const vs = sqrt(v.vx * v.vx + v.vy * v.vy), rp = rollChance(ctx, p, v, vs, why);   // U13: his running speed at the whistle
+      const rux = rp > 0 ? v.vx / vs : 0, ruy = rp > 0 ? v.vy / vs : 0;                    // ... and direction (rp > 0 → vs ≥ minSpeed)
       v.act = 'down'; v.actT = 0; v.actDir = F.victimDown_s + F.getup_s;
       // U4-fix-game (D-U4-fix-game-3): he falls AWAY from the offender (along a slide, else
       // offender → victim) by about victimPush_m, keeping his own momentum: 'down' decays the
@@ -792,6 +794,8 @@ function applyFoul(ctx, state) {
           v.vx = vx; v.vy = vy;
         }
       }
+      // U13 (D-U13-3): a hard foul on a fast runner sometimes sends him rolling along his run
+      if (rp > 0 && rand(state) < rp) startRoll(ctx, v, rux, ruy, vs);
     }
   }
   // the restart to come (kind, team, spot); the taker is chosen when the walk back starts
@@ -808,6 +812,21 @@ function applyFoul(ctx, state) {
   b.owner = -1; b.flags &= ~BALL_FLAGS.HELD; b.at.t = AT_NEVER; b.at.kicker = -1;
   aux.kickId = -1; aux.passTo = -1; aux.shot = 0; aux.noDirect = 0; aux.holdT = 0;
   setPhase(ctx, state, 'foul');
+}
+
+/**
+ * U13 (D-U13-3): chance that the victim of this foul rolls (gameplay.foulRoll). 0 unless he ran at
+ * ≥ minSpeed_mps and the foul was hard: a slide (foulKind 0), a closing speed of the offender
+ * toward him ≥ hardClosing_mps, or a card (why > 0). Else base + perSpeed·(speed − min) +
+ * perSev·severity, clamped to [0, max]. Pure: the caller draws the PRNG only when > 0.
+ */
+function rollChance(ctx, p, v, vs, why) {
+  const R = ctx.T.gameplay.foulRoll;
+  if (!R || !R.enabled || vs < R.minSpeed_mps) return 0;
+  const ux = v.x - p.x, uy = v.y - p.y, ul = sqrt(ux * ux + uy * uy);
+  const closing = ul > 1e-6 ? ((p.vx - v.vx) * ux + (p.vy - v.vy) * uy) / ul : 0;
+  if (!(ctx.foulKind === 0 || closing >= R.hardClosing_mps || why > 0)) return 0;
+  return clamp(R.base + R.perSpeed * (vs - R.minSpeed_mps) + R.perSev * ctx.foulSev, 0, R.max);
 }
 
 /** True when player i is on his feet (not sliding / down / getting up). */
@@ -948,7 +967,7 @@ function cardFor(ctx, state, by, victim, pen, defEnd) {
     let goalSide = 0;
     for (let j = state.players[by].team * TEAM_SIZE; j < state.players[by].team * TEAM_SIZE + TEAM_SIZE; j++) {
       const q = state.players[j];
-      if (j === by || q.sentOff || q.act === 'down' || q.act === 'getup') continue;
+      if (j === by || q.sentOff || q.act === 'down' || q.act === 'getup' || q.act === 'roll') continue;
       if (Math.abs(q.y - gy) < dv - 0.5 && Math.abs(q.x - v.x) < Math.abs(q.y - v.y) + 6) goalSide++;
     }
     if (dGoal < C.dogsoDist_m && goalSide <= C.dogsoMaxDefenders) {

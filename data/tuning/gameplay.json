@@ -289,6 +289,11 @@
     "resetMax_s": 8,
     "ballReturn_mps": 15
   },
+  "foulRoll": {
+    "_doc": "U13 (D-U13-3, owner: 'if the tackle is on a running player and it happens violently, sometimes he could roll on the ground'). rules.applyFoul: a victim running at >= minSpeed_mps (his speed at the whistle) of a HARD foul (a slide, a closing speed >= hardClosing_mps, or a card) rolls with p = clamp(base + perSpeed x (speed - minSpeed_mps) + perSev x severity, 0, max); one sim PRNG draw, only for eligible fouls. Act 'roll' (time_s): he tumbles along his running direction from min(speed x speedMul, maxSpeed_mps), braking decel_mps2, stopped at the apron like 'down'; then 'down' / 'getup' for the rest of the victim's down time (foulSeq). Clip data/anim/roll.json.",
+    "enabled": true, "minSpeed_mps": 6.5, "hardClosing_mps": 5.0, "base": 0.12, "perSpeed": 0.04, "perSev": 0.12, "max": 0.45,
+    "speedMul": 0.9, "maxSpeed_mps": 9.0, "decel_mps2": 9.0, "time_s": 0.5
+  },
   "keeper": {
     "_doc": "§3.2 Keeper (D19). position on ball–goal line at min(posMax, posPerDist·dist). catch p = clamp(catchBase − v/catchSpeedDiv − |off|/catchOffDiv, catchClamp). reaction × difficulty (ai.json). Fingertips (S6b): a shot passing beyond edgeFrom·reach slips past with p = edgeMiss·edge·clamp(v/edgeRefSpeed, 0, 1.5), edge = 0 at edgeFrom·reach → 1 at full reach. Keeper attribute (B2-fix-game): dive speed × (diveAttrBase + diveAttrPerPoint·keeping), save reach × (reachAttrBase + reachAttrPerPoint·keeping); 1.0 at keeping 5. Reflex (B3-fix-game): a shot reaching the keeper t < reflex_s after the kick beyond reach × (reflexReachMin + (1 − reflexReachMin)·t/reflex_s) beats him unless one reflexSaveP roll succeeds, so close finishes beat him more than long shots. A shot in flight for t > edgeSeen_s has its fingertip chance × edgeSeen_s/t.",
     "posMax_m": 5.5,
@@ -361,9 +366,11 @@
     "jumpTime_s": 0.35,
     "headZ_m": [1.4, 2.1],
     "jumpBoost_m": 0.5,
-    "divingSpeed_mps": 7,
-    "divingTime_s": 0.3,
-    "divingDown_s": 0.6, "_U5fix_doc": "U5-fix-game (D-U5-fix-game-5): heading decides aerial duels (actions.headerContact): reach + reachPerPoint_m·(heading − 5); an opponent in a header act within duel_m → this contact with p = clamp(0.5 + duelPerPoint·Δheading, 0.1, 0.9); aim ± headErr_deg·(10 − heading)/5; speed × (1 + powerPerPoint·(heading − 5)).", "reachPerPoint_m": 0.04, "duel_m": 1.6, "duelPerPoint": 0.06, "headErr_deg": 4, "powerPerPoint": 0.04
+    "_U13_dive_doc": "U13 (D-U13-2, owner: 'he should throw himself into a diving header if the ball is going to pass further ahead of him'). actions.diveHeadTarget on a header request (CPU or human): over the predicted ball path (ctx.path, 0.05 s samples) up to dive.flight_s ahead, if no sample within jumpTime_s passes within the standing reach (0.9 + reachPerPoint_m x (heading - 5)) at header height, the first sample with the ball centre in dive.z_m, at least minGain_m beyond the standing reach, with the ball flying at >= minBallSpeed_mps (a cross, pass or shot, not a bouncing loose ball), within maxDist_m and within headFwd_m + reach_m + speed_mps x t of him is the dive target: act 'divehead' flies there (speed fitted so the head arrives on time, minSpeed_mps..speed_mps) for flight_s, heads the ball (contact within reach_m + reachPerPoint_m x (heading - 5) of the head point headFwd_m ahead of the body), then 'down' for down_s (its last foulSeq.getup_s = 'getup'). The CPU asks for it from its CHASE / RECEIVE role whenever the target exists (ai/team.js); a human FIRE / SHOOT press without the ball does too (control.js). Replaces the pre-U13 lunge (divingSpeed 7 m/s at the ball's current spot when it was > 1.2 m away, 0.3 s + 0.6 s down).",
+    "_U13_step_doc": "U13: a jumping header whose predicted ball passes (within jumpTime_s + 0.1 s, at header height) out of his standing reach steps toward its closest point at up to stepSpeed_mps (no fall); replaces the pre-U13 lunge where a dive does not apply.",
+    "stepSpeed_mps": 6,
+    "dive": { "enabled": true, "flight_s": 0.35, "down_s": 1.0, "speed_mps": 7.5, "minSpeed_mps": 4.0, "maxDist_m": 3.4, "minGain_m": 0.4, "minBallSpeed_mps": 8, "reach_m": 0.7, "reachPerPoint_m": 0.03, "headFwd_m": 0.8, "z_m": [0.45, 1.4] },
+    "_U5fix_doc": "U5-fix-game (D-U5-fix-game-5): heading decides aerial duels (actions.headerContact): reach + reachPerPoint_m·(heading − 5); an opponent in a header act within duel_m → this contact with p = clamp(0.5 + duelPerPoint·Δheading, 0.1, 0.9); aim ± headErr_deg·(10 − heading)/5; speed × (1 + powerPerPoint·(heading − 5)).", "reachPerPoint_m": 0.04, "duel_m": 1.6, "duelPerPoint": 0.06, "headErr_deg": 4, "powerPerPoint": 0.04
   },
   "match": {
     "_maxSubs_doc": "U6 (D-U6-game-4): substitutions per team per match (teams.applySquadChange; swaps are unlimited; no re-entry; modern 5).",

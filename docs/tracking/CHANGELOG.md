@@ -3465,3 +3465,9 @@
 - **Why**: owner: mud too contrasted; keep the off-screen player marks always.
 - **How verified**: hud, u11-weather, lint and pip tests pass; muddy clear/overcast/rain screenshots reviewed.
 - **Open issues**: none.
+
+## U13/orchestrator — one-leg slide, diving header, foul roll, animation audit (2026-12-12)
+- **What changed**: `data/anim/slide.json` (one-leg, tackle frame in ~0.08 s) + `slide_R`, new `divehead.json`, `roll.json` (generator `tools/anim/specs/gen/u13_clips.mjs`); `clip.js`, `validate.mjs`; sim acts divehead/roll (`state.js`, `actions.js` diveHeadTarget/startDiveHead/startRoll/headerStep, `rules.js` rollChance, `ai/team.js`, `control.js`, `common.js`, `ai/keeper.js`, `ai/roles.js`, `hud.js`, `scenes/match.js`, `sim.js` warm-up roll); `view/match.js` leg choice and timing; tuning header.dive.*, foulRoll, ai.roles.dive*; debug page DIVE HEADER - ROLL; `room.js` PROTO 6. Tests: new u13-anims; anim, match-view, u4-front, critic-b3-net versions, keeper-dive floor 25 → 24 (rebound, noted); GOLDEN_AI_3600 675590157.
+- **Why**: owner wants a one-leg fast slide, diving headers, rolls after violent tackles, and an audit of missing animations.
+- **How verified**: per-file suite 633 pass, 0 fail, 3 todo; validate --all; fun 40 matches PASS (2.48 goals); 6.6 diving headers a match, 61 % connect; 0.8 rolls a match; inspector and match screenshots.
+- **Open issues**: header goals 0.07 → 0.03 per match (small sample); slide balance arm a bit high in v2 E/SE; debug tab bar full (12 pages). Audit of missing clips (priority): volley, standing tackle/steal, chest/thigh trap, keeper parry/punch, keeper punt/goal kick, low vs high keeper dive, header duel, penalty/free-kick run-up, sent-off walk, tired idle, shielding, throw-in run-up, more celebrations/appeals, referee whistle.

@@ -32,9 +32,9 @@ export const REQ = Object.freeze({
 });
 
 /** Acts during which the sim, not the mover, drives the player (scripted motion). */
-export function isScripted(act) { return act === 'slide' || act === 'down' || act === 'getup' || act === 'dive' || act === 'header'; }
-/** On the floor (knocked down or getting up; U4). */
-export function isFloored(act) { return act === 'down' || act === 'getup'; }
+export function isScripted(act) { return act === 'slide' || act === 'down' || act === 'getup' || act === 'dive' || act === 'header' || act === 'divehead' || act === 'roll'; }
+/** On the floor (knocked down or getting up; U4; U13: rolling after a hard foul). */
+export function isFloored(act) { return act === 'down' || act === 'getup' || act === 'roll'; }
 /**
  * U10: player i telegraphs a shot: the 'windup' act (passOnPress false controls), or, in open play, a
  * human slot controlling him charges the SHOOT bar (U10: the charge keeps the dribble act and speed).

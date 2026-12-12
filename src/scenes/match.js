@@ -157,7 +157,7 @@ export async function create(ctx) {
         g2.fillStyle = i % 11 === 0 ? '#30c030' : kitCol[p.team];
         g2.fillRect(x - 2, y - 7, 5, 7);
         if (shown.ctrlOf.includes(i)) { g2.fillStyle = '#ffff40'; g2.fillRect(x - 1, y - 10, 3, 2); }
-        if (p.act === 'down' || p.act === 'slide' || p.act === 'dive') { g2.fillStyle = '#000'; g2.fillRect(x - 3, y - 1, 7, 1); }
+        if (p.act === 'down' || p.act === 'slide' || p.act === 'dive' || p.act === 'roll' || p.act === 'divehead') { g2.fillStyle = '#000'; g2.fillRect(x - 3, y - 1, 7, 1); }
       }
     } else if (mv) {
       // stopgap controlled-player marker (hud.md §2 position: rows gy−18..gy−15) until the S7 HUD draws it

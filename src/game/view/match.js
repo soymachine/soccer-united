@@ -38,12 +38,18 @@
 //                      otherwise 'shot' or 'pass' (by the launched ball) started AT the
 //                      contact key on the kick tick (follow-through); from a throw-in →
 //                      release the throw; from a keeper hold → 'gk_throw' (or 'shot' for a punt)
-//   slide              'slide' (includes the ground + get-up keys: covers the 'down' after it)
+//   slide              'slide' (left leg leads) / 'slide_R' (right leg, U13): the leg on the ball's side of
+//                      the slide line, else the leg nearer the camera; includes the ground + get-up keys
+//                      (covers the 'down' after it); fades in in 0.03 s (the tackle frame at once)
 //   down               U4: 'fall' to its last ground key, HELD there while 'down' (a fouled
 //                      player lies on the pitch); after a slide the slide's ground key is held;
 //                      after a dive the dive keeps going
 //   getup              U4: the held clip resumes with its get-up keys fitted to foulSeq.getup_s
 //   header             'header' (headContact ≈ the jump apex), rate headerRate
+//   divehead           U13: 'divehead' fitted to header.dive.flight_s + down_s; its ground keys are held
+//                      through the 'down' after it, its get-up keys play on 'getup' (as a slide)
+//   roll               U13: 'roll' (tumble) fitted to foulRoll.time_s up to its ground keys, held through
+//                      the 'down' after it, get-up keys on 'getup'
 //   dive               'dive' / 'dive_R' by the side of the dive vs the facing, fitted to
 //                      diveTime + diveGround
 //   catch / hold       'gk_catch' held on its last key; the ball is drawn in the hands
@@ -138,7 +144,12 @@ export function createMatchView({ T, palette, lib, setup, cv = null }) {
   // Clips without a getup event (dive) keep running as before.
   const getupS = (G.foulSeq && G.foulSeq.getup_s) ?? 0.6;
   const clipKeys = (n) => { const c = lib.get(n); return c ? { fps: c.fps, n: c.nKeys, getup: c.events?.getup ?? -1 } : null; };
-  const FALLK = clipKeys('fall'), SLIDEK = clipKeys('slide');
+  const FALLK = clipKeys('fall'), SLIDEK = clipKeys('slide'), DIVEHK = clipKeys('divehead'), ROLLK = clipKeys('roll');
+  const Hd = (G.header && G.header.dive) || {}, Rl = G.foulRoll || {};
+  const diveHeadTotal = (Hd.flight_s ?? 0.35) + (Hd.down_s ?? 1);
+  const rollGround = (() => { const c = lib.get('roll'); return c && c.events.ground ? c.events.ground[0] / c.fps : 0.5; })();
+  /** U13: clips whose ground keys are held through 'down' and whose get-up keys play on 'getup'. */
+  const keysOfFloor = (cur) => (cur === 'fall' ? FALLK : cur === 'slide' || cur === 'slide_R' ? SLIDEK : cur === 'divehead' ? DIVEHK : cur === 'roll' ? ROLLK : null);
   /** Clip time of the last ground key (the hold point: stepped sampling floors to key getup − 1). */
   const holdOf = (k) => (k.getup - 0.5) / k.fps;
   /** Playback rate that fits the get-up keys into getup_s. */
@@ -147,7 +158,7 @@ export function createMatchView({ T, palette, lib, setup, cv = null }) {
   /** 'getup': the rest of the running fall / slide clip (the get-up keys, plus any keys not yet
    *  shown when the sim's 'down' was short) fitted into getup_s. */
   function fitGetup(an, cur) {
-    const k = cur === 'fall' ? FALLK : SLIDEK;
+    const k = keysOfFloor(cur);
     if (!k) return;
     const left = k.n / k.fps - an.actionTime;
     an.setRate(left > 0 ? Math.min(3, Math.max(getupRateOf(k), left / getupS)) : 1);
@@ -235,7 +246,7 @@ export function createMatchView({ T, palette, lib, setup, cv = null }) {
     // U4: off the floor — 'getup' (or anything else: never stuck lying) releases the ground hold
     if (r.downHold && p.act !== 'down') {
       an.release(); r.downHold = false;
-      if (p.act === 'getup' && (cur === 'fall' || cur === 'slide')) {
+      if (p.act === 'getup' && keysOfFloor(cur)) {
         // the rest of the clip (the get-up keys, plus any fall / slide keys not yet shown when the
         // sim's 'down' was short) fitted into getup_s
         fitGetup(an, cur);
@@ -269,31 +280,48 @@ export function createMatchView({ T, palette, lib, setup, cv = null }) {
         play(an, bs > shotSpeed || ball.vz > shotVz ? 'shot' : 'pass', { contactIn_s: 0 });
         break;
       }
-      case 'slide':
-        play(an, 'slide', { rate: clampRate(clipDur('slide') / slideTotal) });
+      case 'slide': {
+        // U13: the leg on the ball's side of the slide line leads ('slide' = left, 'slide_R' = right);
+        // a ball on the line: the leg nearer the camera (+y world = down-screen = the camera side)
+        const c = Math.cos(p.actDir), sn = Math.sin(p.actDir);   // lint-allow: presentation (view only)
+        const bx = ball.x - p.x, by = ball.y - p.y, right = -sn * bx + c * by, along = c * bx + sn * by;
+        const useR = along > -0.5 && Math.abs(right) > 0.25 && bx * bx + by * by < 64 ? right > 0 : c > 0 || (c === 0 && sn > 0);
+        play(an, useR && lib.get('slide_R') ? 'slide_R' : 'slide', { rate: clampRate(clipDur('slide') / slideTotal) });
         r.wasSlide = true;
         break;
+      }
       case 'down': {
         if ((cur === 'dive' || cur === 'dive_R') && r.wasDive) break;   // keeps going (no get-up keys)
-        if (cur === 'slide' && r.wasSlide) {
+        if ((cur === 'slide' || cur === 'slide_R') && r.wasSlide) {
           // the slide's own ground keys, held until 'getup'
           if (SLIDEK && SLIDEK.getup > 0) { an.holdAt(holdOf(SLIDEK)); r.downHold = true; }
           break;
         }
+        if ((cur === 'divehead' || cur === 'roll') && r.downHold) break;   // U13: already held on its ground keys
         if (FALLK && FALLK.getup > 0) { play(an, 'fall', { rate: fallRate, holdAt_s: holdOf(FALLK) }); r.downHold = true; }
         else play(an, 'fall', { rate: clampRate(clipDur('fall') / Math.max(0.3, p.actDir + 0.25)) });
         break;
       }
       case 'getup':
-        if (cur === 'fall' || cur === 'slide') { fitGetup(an, cur); break; }   // no ground hold (a short 'down')
+        if (keysOfFloor(cur)) { fitGetup(an, cur); break; }   // no ground hold (a short 'down')
         // reached without a held 'down' (a guest view that skipped it, a reset): rise from the floor
-        if (cur !== 'fall' && cur !== 'slide' && cur !== 'dive' && cur !== 'dive_R' && cur !== 'header' && FALLK && FALLK.getup > 0) play(an, 'fall', { at: FALLK.getup / FALLK.fps, rate: getupRateOf(FALLK) });
+        if (cur !== 'dive' && cur !== 'dive_R' && cur !== 'header' && FALLK && FALLK.getup > 0) play(an, 'fall', { at: FALLK.getup / FALLK.fps, rate: getupRateOf(FALLK) });
         break;
       case 'header':
         // the sim heads / volleys the ball on (or right after) the header start tick:
         // land the headContact key now, the descent plays over the rest of the jump
         play(an, 'header', { contactIn_s: 0, rate: headerRate });
         break;
+      case 'divehead':                                // U13: flight + chest landing, ground keys held on 'down'
+        play(an, 'divehead', { rate: clampRate(clipDur('divehead') / diveHeadTotal), holdAt_s: DIVEHK && DIVEHK.getup > 0 ? holdOf(DIVEHK) : -1 });
+        r.downHold = !!(DIVEHK && DIVEHK.getup > 0);
+        break;
+      case 'roll': {                                  // U13: tumble up to the ground keys in foulRoll.time_s, held on 'down'
+        const rr = rollGround / (Rl.time_s ?? 0.5);
+        play(an, 'roll', { rate: rr < 0.5 ? 0.5 : rr > 2 ? 2 : rr, holdAt_s: ROLLK && ROLLK.getup > 0 ? holdOf(ROLLK) : -1 });
+        r.downHold = !!(ROLLK && ROLLK.getup > 0);
+        break;
+      }
       case 'dive': {
         // left of the facing (kicker's-left normal (sin f, −cos f)) → 'dive' (to HIS left), else the mirror
         const side = Math.sin(p.face - p.actDir);   // lint-allow: presentation (view only, never feeds the sim)

@@ -34,7 +34,8 @@ splice shot V4_shot/s1
 seg V5_pass/h2 pass_seg --mode oneshot --heading camL --calib 1 --frames 25-34 --depth planar --root fixed
 splice pass V5_pass/h2
 # V6 slide: Kling k2 frames 9-33 (odd frames posed), retimed to 11 keys = slideDuration 0.5 s + downTime 0.45 s; ground from f14 = k3 (first key with the pelvis down; D/design-lead per motion critic)
-lift V6_slide/k2 slide --mode oneshot --heading camL --calib 1 --frames 9-33 --depth planar --ground-body --retime 9:0,17:5,25:6,33:10 --event ground=14-29 --event getup=29
+# U13: the slide is hand-keyed now (one leg stretched out, the tackle frame at key 1), see below; the V6 lift was:
+# lift V6_slide/k2 slide --mode oneshot --heading camL --calib 1 --frames 9-33 --depth planar --ground-body --retime 9:0,17:5,25:6,33:10 --event ground=14-29 --event getup=29
 # V7 header: Seedance s2 standing jump frames 6-16 + hand-keyed crouch/head snap/landing (specs/header.json)
 seg V7_header/s2 header_seg --mode oneshot --heading camL --calib 1 --frames 6-16 --depth planar --root fixed
 splice header V7_header/s2
@@ -66,4 +67,6 @@ splice celeb_run V11_celeb_run/h2
 python3 tools/anim/lift.py assets/gen/anim/V11_kneeslide/h1 --name kneeslide_hybrid --out assets/gen/anim/V11_kneeslide/h1/seg_kneeslide_hybrid.json --mode oneshot --heading body --calib 1 --frames 2-38 --depth hybrid --ground-body --retime 2:0,38:29 --event ground=14-38 --reviewer "$R2"
 python3 tools/anim/specs/gen/kneeslide_spec.py
 splice celeb_kneeslide V11_kneeslide/h1
+# --- U13 hand-keyed clips: slide (one-leg, replaces the V6 lift), divehead, roll ---
+node tools/anim/specs/gen/u13_clips.mjs
 node tools/anim/validate.mjs --all

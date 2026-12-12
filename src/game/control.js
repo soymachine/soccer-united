@@ -65,7 +65,7 @@ import { applyAftertouch } from '../engine/physics/ball.js';
 import { TAU, sincosAt } from '../engine/math/dmath.js';
 import { BALL_FLAGS, NUM_PLAYERS } from './state.js';
 import { CX, GOAL, LENGTH, PENALTY_BOX, defendedEnd } from './pitch.js';
-import { startDive } from './actions.js';
+import { startDive, diveHeadTarget } from './actions.js';
 import {
   REQ, cos, sin, atan2, wrapAngle, DEG, abs, clamp, dist, distToSeg, sqrt, isScripted, isGK, setControl,
   attackAngle, attackGoalY, planSpeed, otherSlot,
@@ -368,7 +368,7 @@ export function controlHumans(ctx, state, inputs) {
     // else a slide tackle at once (no tap threshold to wait for)
     if (pressS) {
       const zc = b.z + ctx.BP.r;
-      if (b.owner < 0 && zc >= C.airBallZ_m[0] && zc <= C.airBallZ_m[1] && d <= C.airBallDist_m) {
+      if (b.owner < 0 && ((zc >= C.airBallZ_m[0] && zc <= C.airBallZ_m[1] && d <= C.airBallDist_m) || diveHeadTarget(ctx, state, i) >= 0)) {   // U13: or a diving header
         const aim = mag > 0 ? ctx.stickAng[s] : atan2(attackGoalY(p.team, state.half) - p.y, CX - p.x);
         request(ctx, i, REQ.HEADER, aim, 1);
       } else if (!rcv) holdTackle(ctx, state, s, i, d, mag);
@@ -377,7 +377,7 @@ export function controlHumans(ctx, state, inputs) {
     }
     if (press) {
       const zc = b.z + ctx.BP.r;
-      if (b.owner < 0 && zc >= C.airBallZ_m[0] && zc <= C.airBallZ_m[1] && d <= C.airBallDist_m) {
+      if (b.owner < 0 && ((zc >= C.airBallZ_m[0] && zc <= C.airBallZ_m[1] && d <= C.airBallDist_m) || diveHeadTarget(ctx, state, i) >= 0)) {   // U13: or a diving header
         const aim = mag > 0 ? ctx.stickAng[s] : atan2(attackGoalY(p.team, state.half) - p.y, CX - p.x);
         request(ctx, i, REQ.HEADER, aim, 1);
         c.nbT = -2;
@@ -667,7 +667,7 @@ function bestMate(ctx, state, s, skip, useStick) {
   let best = -1, bs = 1e18, any = -1, as = 1e18;
   for (let j = team * 11 + 1; j < team * 11 + 11; j++) {
     const q = state.players[j];
-    if (j === skip || q.sentOff || q.act === 'down' || q.act === 'getup' || otherSlot(state, s, j)) continue;
+    if (j === skip || q.sentOff || q.act === 'down' || q.act === 'getup' || q.act === 'roll' || otherSlot(state, s, j)) continue;
     let sc = action ? mateScore(ctx, state, s, j, defending, sgn, CX, gy) : ctx.ttb[j];
     if (sc < as) { as = sc; any = j; }
     if (held) {
@@ -698,7 +698,7 @@ function assistSwitch(ctx, state, s) {
   if (aux.passTo >= 0 && state.players[aux.passTo].team === team) return;   // our pass: its receiver is ours already
   if (ctx.stickMag[s] >= (SW.assistMaxMag ?? 0.75) || c.switchT < (SW.assistCooldown_s ?? 0.6)) return;
   if (p.act === 'slide' && SW.neverDuringSlide) return;
-  const keep = !(isGK(cur) || p.sentOff || p.act === 'down' || p.act === 'getup');
+  const keep = !(isGK(cur) || p.sentOff || p.act === 'down' || p.act === 'getup' || p.act === 'roll');
   if (keep && dist(p.x, p.y, b.x, b.y) < SWITCH_KEEP_M) return;
   const j = bestMate(ctx, state, s, cur, false);
   if (j < 0) return;
@@ -715,7 +715,7 @@ function nearestMate(state, team, skip, s = -1) {
   let best = -1, bd = 1e18;
   for (let j = team * 11 + 1; j < team * 11 + 11; j++) {
     const q = state.players[j];
-    if (j === skip || q.sentOff || q.act === 'down' || q.act === 'getup' || (s >= 0 && otherSlot(state, s, j))) continue;
+    if (j === skip || q.sentOff || q.act === 'down' || q.act === 'getup' || q.act === 'roll' || (s >= 0 && otherSlot(state, s, j))) continue;
     const dx = q.x - b.x, dy = q.y - b.y, d2 = dx * dx + dy * dy;
     if (d2 < bd) { bd = d2; best = j; }
   }
@@ -796,7 +796,7 @@ function autoSwitchLegacy(ctx, state, s) {
     if (ctx.ttb[j] < bt) { bt = ctx.ttb[j]; best = j; }
   }
   if (best < 0 || best === cur) return;
-  const curT = leaveGK || p.act === 'down' || p.act === 'getup' ? 1e9 : ctx.ttb[cur];
+  const curT = leaveGK || p.act === 'down' || p.act === 'getup' || p.act === 'roll' ? 1e9 : ctx.ttb[cur];
   if (curT < 1e9 && dist(p.x, p.y, b.x, b.y) < SWITCH_KEEP_M) return;
   if (leaveGK || (curT - bt > SWITCH_MARGIN_S && state.ctl[s].switchT >= ctx.AI.switching.hysteresis_s)) setControl(state, s, best);
 }

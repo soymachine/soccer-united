@@ -1225,3 +1225,10 @@ FRONT codes against this; GAME owns every file named here. Everything is pure an
 - Conditions in aux (surf, wthr, windX, windY), hashed / FULL tail only when non-default so defaults stay bit-identical; surface table gameplay.pitchTypes; weather implies surface (snow → snow, rain/storm → wet); seeded plausible random and Cup picks; palette-ramp grading with HUD ungraded; PROTO 5 carries config.cond (host decides); orange ball and blue lines on snow.
 ### D-U11-fix-1: tests time set pieces after the approach; warm-up covers rare transitions
 - Corner box occupancy checked at the kick; the 3 s AI take budget starts when the approach ends. createWarmUp forces red cards, cycles all formations and the default half length, so the first real match doesn't hit them cold.
+
+### D-U13-1: one-leg slide chosen in the view
+- The slide leads with one straight leg on the ball side (slide / slide_R picked by the view, no sim state); fadeIn_s 0.03 shows the tackle frame within ~0.1 s.
+### D-U13-2: diving header is a sim act
+- Triggers when the predicted ball path at 0.45–1.4 m is outside standing header reach but within dive reach (≤ 3.4 m, ball ≥ 8 m/s); contact along body-to-head; CPU dives only within 26 m of the goal it attacks / 16 m of its own (else ~40 dives a match). The always-hitting header lunge is replaced by a ≤ 6 m/s step.
+### D-U13-3: roll after a hard foul
+- Deterministic PRNG; hard foul on a carrier ≥ 6.5 m/s: chance 0.12 + 0.04·(v − 6.5) + 0.12·severity, cap 0.45; travels ≤ 9 m/s for 0.5 s, stops at the apron (~0.8 per match). PROTO 6 for the new acts.

@@ -256,6 +256,25 @@ export const DEBUG_PAGES = [
     S('gameplay.keeper.humanDiveSpeedMul', 'HUMAN DIVE SPEED', 0.5, 1.5, 0.05, 'X', 'DIVE SPEED OF A HUMAN KEEPER'),
     S('gameplay.keeper.humanMoveMul', 'HUMAN KEEPER RUN', 0.5, 1.2, 0.05, 'X', 'RUN SPEED OF A HUMAN KEEPER (X TOP SPEED)'),
   ], info: null },
+  // U13 (D-U13-2/3; last so the older pages keep their indices): diving header, the roll after a hard foul
+  { id: 'dives', title: 'DIVE HEADER - ROLL', rows: [
+    S('gameplay.header.dive.speed_mps', 'DIVE HEADER SPEED', 3, 12, 0.25, 'M/S', 'FLIGHT SPEED TOWARD THE BALL'),
+    S('gameplay.header.dive.maxDist_m', 'DIVE HEADER RANGE', 1, 6, 0.1, 'M', 'BALL THIS FAR AWAY (MAX) IS WORTH A DIVE'),
+    S('gameplay.header.dive.reach_m', 'DIVE HEAD REACH', 0.2, 1.5, 0.05, 'M', 'BALL WITHIN THIS OF HIS HEAD IS HEADED'),
+    S('gameplay.header.dive.flight_s', 'DIVE FLIGHT TIME', 0.15, 0.8, 0.05, 'S', 'IN THE AIR (BALL MUST ARRIVE BY THEN)'),
+    S('gameplay.header.dive.down_s', 'DIVE RECOVERY', 0.3, 3, 0.1, 'S', 'ON THE GROUND AFTER A DIVE (INCL. GET-UP)'),
+    S('gameplay.header.dive.z_m.1', 'DIVE MAX HEIGHT', 0.6, 2, 0.05, 'M', 'BALL CENTRE HEIGHT FOR A DIVE (MAX)'),
+    S('gameplay.foulRoll.minSpeed_mps', 'ROLL MIN SPEED', 2, 12, 0.25, 'M/S', 'FOULED CARRIER THIS FAST MAY ROLL'),
+    S('gameplay.foulRoll.base', 'ROLL CHANCE', 0, 1, 0.05, '', 'BASE CHANCE OF A ROLL (HARD FOUL)'),
+    S('gameplay.foulRoll.perSpeed', 'ROLL PER M/S', 0, 0.3, 0.01, '', 'EXTRA CHANCE PER M/S ABOVE THE MINIMUM'),
+    S('gameplay.foulRoll.perSev', 'ROLL PER SEVERITY', 0, 1, 0.05, '', 'EXTRA CHANCE PER FOUL SEVERITY POINT'),
+    S('gameplay.foulRoll.decel_mps2', 'ROLL BRAKING', 2, 30, 0.5, 'M/S2', 'HOW FAST THE ROLLING BODY STOPS'),
+    S('gameplay.foulRoll.time_s', 'ROLL TIME', 0.2, 1.2, 0.05, 'S', 'ROLLING BEFORE HE LIES STILL'),
+  ], info: (T) => {
+    const R = T.gameplay.foulRoll, v = Math.min(R.maxSpeed_mps, 9 * R.speedMul);
+    const t = Math.min(R.time_s, v / R.decel_mps2), d = v * t - 0.5 * R.decel_mps2 * t * t;
+    return `ROLL FROM 9 M/S ${d.toFixed(1)} M   DIVE REACH ${(T.gameplay.header.dive.headFwd_m + T.gameplay.header.dive.reach_m + T.gameplay.header.dive.speed_mps * T.gameplay.header.dive.flight_s).toFixed(1)} M`;
+  } },
 ];
 
 /** Bisection: the slideBoost_mps that gives a standing slide of d metres (other slide keys as in T). */

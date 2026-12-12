@@ -32,11 +32,13 @@ import { ROLE, assignRoles, initAI } from './roles.js';
 import { prepareShape, formationTarget, supportTarget } from './shape.js';
 import { request, moveToT, levelOf, nearestOppR } from './util.js';
 import { FX, dutyRow } from '../tactics.js';
+import { diveHeadTarget } from '../actions.js';
 
 export { initAI, formationTarget, ROLE };
 
 const _t = new Float64Array(2);
-const AI_HEADER_MAX_V = 20;      // m/s: faster balls are blocked by the body, not headed (CPU, D-S6-4)
+const AI_HEADER_MAX_V = 20;
+const AI_DIVE_SCAN_M = 12;       // m: U13 diving-header scan only for a ball this close (a flight_s look-ahead never reaches further)      // m/s: faster balls are blocked by the body, not headed (CPU, D-S6-4)
 
 /** AI intents for every player not controlled by a human (§4.8 step 2). */
 export function aiThink(ctx, state) {
@@ -73,6 +75,12 @@ export function aiThink(ctx, state) {
   }
 }
 
+/** U13: a CPU diving header only near a goal (ai.roles.diveAttack_m of the goal attacked, diveDefend_m of its own). */
+function diveZone(state, p, R) {
+  const ga = abs(p.y - attackGoalY(p.team, state.half)), go = abs(p.y - ownGoalY(p.team, state.half)), dx = abs(p.x - CX);
+  return (ga < R.diveAttack_m && dx < R.diveAttack_m) || (go < R.diveDefend_m && dx < R.diveDefend_m + 4);
+}
+
 function offBall(ctx, state, i, poss, sposs) {
   const b = state.ball, p = state.players[i], w = ctx.aiw, A = ctx.AIt[p.team];
   switch (w.role[i]) {
@@ -86,6 +94,11 @@ function offBall(ctx, state, i, poss, sposs) {
       if (b.owner < 0 && zc >= C.airBallZ_m[0] && zc <= C.airBallZ_m[1] && d < 1.6 && !isBusy(p) &&
           state.aux.kickT >= A.roles.headerGap_s && b.vx * b.vx + b.vy * b.vy < AI_HEADER_MAX_V * AI_HEADER_MAX_V * ctx.BP.loftK * ctx.BP.loftK &&   // U6: lofts fly loftK faster
           !(w.role[i] === ROLE.RECEIVE && controlsHigh(ctx, state, i))) {
+        request(ctx, i, REQ.HEADER, headerAim(ctx, state, i), 1, -1);
+      } else if (b.owner < 0 && b.z > 0.1 && d < AI_DIVE_SCAN_M && !isBusy(p) && state.aux.kickT >= A.roles.headerGap_s &&
+          b.vx * b.vx + b.vy * b.vy < AI_HEADER_MAX_V * AI_HEADER_MAX_V * ctx.BP.loftK * ctx.BP.loftK &&
+          !(w.role[i] === ROLE.RECEIVE && controlsHigh(ctx, state, i)) && diveZone(state, p, A.roles) && diveHeadTarget(ctx, state, i) >= 0) {
+        // U13 (D-U13-2): the ball will pass ahead of him beyond header reach but within a dive: diving header
         request(ctx, i, REQ.HEADER, headerAim(ctx, state, i), 1, -1);
       } else maybeSlide(ctx, state, i, poss);
       return;

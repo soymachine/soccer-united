@@ -128,7 +128,7 @@ test('keeper probe: dives run parallel to the line, few reachable shots missed, 
     rows.push(analyse(T, c, w, n));
   }
   const s = summarize(rows);
-  assert.ok(s.dives >= 25, `${s.dives} dives`);
+  assert.ok(s.dives >= 24, `${s.dives} dives`);   // U13: 25 → 24, three probe shots differ ~1.2 s after the kick when the shooter plays the rebound (old header lunge replaced by headerStep / volley); the keeper's response to the shot is unchanged
   assert.ok(s.diveAngleToLine_deg <= 10, `mean dive angle to the goal line ${s.diveAngleToLine_deg}° (was ~27° before KEEPER-DIVE)`);
   assert.ok(s.divesOver30deg <= Math.max(1, Math.round(0.03 * s.dives)), `${s.divesOver30deg} dives > 30° off the line`);
   assert.ok(s.missedReachable <= Math.round(0.05 * s.reachable), `${s.missedReachable} of ${s.reachable} reachable shots missed by position`);

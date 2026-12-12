@@ -51,7 +51,7 @@ import { normalizeBallOpts, isDefaultBall } from '../game/tuning.js';
 import { mergeTeams, packTeam, unpackTeam, makeCode } from '../game/teamimport/index.js';
 import { monoNow, epochNow, fillRandom } from './platform.js';
 
-export const PROTO = 5;   // 5 (U11): match conditions in the config (config.cond: surface, weather, wind; FULL conditions tail); KEEPER input bit (buttons2 bit 1: select / leave the keeper), FULL v10 (ctl keeper bits); 4 (U10): SPRINT input bit (3-byte input frames, 33 B INPUT packets), FULL v9 (+ player sprint energy); 3 (U9): THRU input bit (B = lofted pass, Y = through pass, LB/RB = FIRE2+THRU switch), FULL v8, switchAssist in the config; 2 (U7): SHOOT input bit, FULL v7, pause menus ('menu', hold.menu), team select ('tsel')
+export const PROTO = 6;   // 6 (U13): new player acts 'divehead' and 'roll' (ACTS 14/15; an older client would decode them as undefined); 5 (U11): match conditions in the config (config.cond: surface, weather, wind; FULL conditions tail); KEEPER input bit (buttons2 bit 1: select / leave the keeper), FULL v10 (ctl keeper bits); 4 (U10): SPRINT input bit (3-byte input frames, 33 B INPUT packets), FULL v9 (+ player sprint energy); 3 (U9): THRU input bit (B = lofted pass, Y = through pass, LB/RB = FIRE2+THRU switch), FULL v8, switchAssist in the config; 2 (U7): SHOOT input bit, FULL v7, pause menus ('menu', hold.menu), team select ('tsel')
 const MENU_GRACE_S = 0.75; // U7: a pause request this soon after a restart still holds the match
 export const BUILD = 'b3';
 export const ROOM_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';

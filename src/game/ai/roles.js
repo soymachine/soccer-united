@@ -78,7 +78,7 @@ export function assignRoles(ctx, state, poss) {
     w.shadowRcv[t] = -1;
     const hs = humanSlotOf(state, t);
     const hp = hs >= 0 ? state.players[state.ctrlOf[hs]] : null;
-    const humanChasing = hp && !hp.sentOff && hp.act !== 'down' && hp.act !== 'getup' && hp.act !== 'slide' && !isGK(hp.id);
+    const humanChasing = hp && !hp.sentOff && hp.act !== 'down' && hp.act !== 'getup' && hp.act !== 'roll' && hp.act !== 'slide' && !isGK(hp.id);
     const rcvMine = rcv >= 0 && state.players[rcv].team === t;
     if (rcvMine && state.players[rcv].ctrl < 0 && b.owner < 0) role[rcv] = ROLE.RECEIVE;
     if (poss === t) continue;
@@ -98,7 +98,7 @@ export function assignRoles(ctx, state, poss) {
     let nk = 0;
     for (let j = t * 11 + 1; j < t * 11 + 11; j++) {
       const q = state.players[j];
-      if (q.ctrl >= 0 || q.sentOff || q.act === 'down' || q.act === 'getup') continue;
+      if (q.ctrl >= 0 || q.sentOff || q.act === 'down' || q.act === 'getup' || q.act === 'roll') continue;
       const row = dutyRow(state, j);
       let tt = ctx.ttb[j] - fx[row + FX.pressBonus_s] + fx[row + FX.chaseDelay_s];   // U6-fix: NO PRESS waits
       if (o && cd > LENGTH / 2) tt -= fx[row + FX.pressFwd_s];

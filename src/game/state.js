@@ -28,7 +28,8 @@ export const PHASES = Object.freeze(['kickoff', 'play', 'goal', 'throw', 'corner
   'foul', 'sendoff', 'reset',      // U4 (D-U4-game-0): staged foul stoppage, send-off run, walk back to the restart spots
   'shootout']);                    // knockout: penalty shootout pause (before / between kicks; rules.js)
 export const ACTS = Object.freeze(['idle', 'run', 'dribble', 'windup', 'kick', 'slide', 'down', 'header', 'dive', 'catch', 'hold', 'throwin', 'celebrate',
-  'getup']);   // U4 (D-U4-game-0): every 'down' ends with 'getup' (foulSeq.getup_s) before 'idle'
+  'getup',     // U4 (D-U4-game-0): every 'down' ends with 'getup' (foulSeq.getup_s) before 'idle'
+  'divehead', 'roll']);   // U13 (D-U13-2/3): diving header (then 'down'), tumble after a hard foul (then 'down')
 export const ROLES = Object.freeze(['GK', 'DF', 'MF', 'FW']);
 export const EVENT_KINDS = Object.freeze(['kick', 'bounce', 'post', 'goal', 'out', 'foul', 'card', 'whistle', 'save', 'tackle', 'phase',
   'net', 'deflect',      // B2/S6a: + net (ball hits a net panel), deflect (ball off a player body)

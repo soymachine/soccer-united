@@ -184,11 +184,11 @@ export function compileClip(json, opts = {}) {
 /**
  * Build the clip library from parsed JSON clips ({ name: json }).
  * `mirrors` maps a source clip to the name of its mirrored copy (default:
- * dive → dive_R, gk_shuffle → gk_shuffle_R; DESIGN.md §5). Clips that fail
+ * dive → dive_R, gk_shuffle → gk_shuffle_R; U13: slide → slide_R, the right leg leading; DESIGN.md §5). Clips that fail
  * validation are reported in `lib.errors` and left out (a bad file must not
  * take the whole game down).
  */
-export function createClipLibrary(jsons, { mirrors = { dive: 'dive_R', gk_shuffle: 'gk_shuffle_R' }, cycles = {} } = {}) {
+export function createClipLibrary(jsons, { mirrors = { dive: 'dive_R', gk_shuffle: 'gk_shuffle_R', slide: 'slide_R' }, cycles = {} } = {}) {
   const clips = {}, errors = {};
   for (const [name, json] of Object.entries(jsons)) {
     if (!json || name.startsWith('_')) continue;
@@ -202,7 +202,8 @@ export function createClipLibrary(jsons, { mirrors = { dive: 'dive_R', gk_shuffl
 
 /** Every clip shipped in data/anim/ (the clip viewer and loaders use this list). */
 export const CLIP_NAMES = Object.freeze(['idle', 'jog', 'run', 'sprint', 'shot', 'pass', 'slide', 'header', 'fall', 'dive',
-  'gk_catch', 'gk_throw', 'gk_shuffle', 'throwin', 'celeb_run', 'celeb_kneeslide']);
+  'gk_catch', 'gk_throw', 'gk_shuffle', 'throwin', 'celeb_run', 'celeb_kneeslide',
+  'divehead', 'roll']);   // U13: diving header, tumble after a hard foul
 
 /** Fetch + compile the clips (browser). `getJson(url)` defaults to fetch. */
 export async function loadClipLibrary({ base = 'data/anim/', names = CLIP_NAMES, getJson = null, ...opts } = {}) {

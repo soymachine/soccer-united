@@ -38,7 +38,7 @@ import { contactsToEvents } from './events.js';
 import { initIntercept, predictBall, timesToBall } from './ai/intercept.js';
 import { initControl, readSticks, controlAftertouch, controlHumans, sprintEnergy, sprintMul } from './control.js';
 import { aiThink, initAI } from './ai/team.js';
-import { executeRequests, stepActs, keeperSaves, dribble, possession, loseOnReverse, deflectBehind } from './actions.js';
+import { executeRequests, stepActs, keeperSaves, dribble, possession, loseOnReverse, deflectBehind, startRoll } from './actions.js';
 import { rand } from '../engine/math/prng.js';
 import { rules, initMatch, halfLength } from './rules.js';
 import { buildAiView, compileDuties, tacSig, adjBand, adjMods, NF } from './tactics.js';
@@ -187,6 +187,8 @@ const WARM_SHOT = 50, WARM_SHOT_PASSES = 3;
 // state: aux.fsCard / fsWhy and the referee's run to the offender, as rules.applyFoul does for a
 // red), so the sending-off and the 10-player re-role paths have type feedback before kick-off.
 const WARM_RED = [1, 1, 0, 1, 1, 0];   // per WARM_PLAN match: force a red at its first outfield foul
+// U13: the 'roll' act (a hard foul on a fast runner, actions.stepActs / view) is rare (~1 in 7 fouls); the
+// second foul of every warm-up match sends its victim rolling (throw-away state) so the branch is warm.
 
 /** A synthetic team for the warm-up (varied 1–9 attributes; no teams.json needed). */
 function warmTeam(k, formation) {
@@ -233,7 +235,7 @@ function warmDriver(slot) {
  */
 export function createWarmUp(T) {
   const w = { done: false, ticks: 0, run };
-  let k = -1, st = null, sim = null, drv = null, snaps = [], shots = [], si = 0, work = null, lastShot = -1, red = 0;
+  let k = -1, st = null, sim = null, drv = null, snaps = [], shots = [], si = 0, work = null, lastShot = -1, red = 0, fouls = 0;
   const inp = [null, null];
   function next() {
     k++;
@@ -247,7 +249,12 @@ export function createWarmUp(T) {
       humans: [s0 >= 0 ? { team: s0 } : null, s1 >= 0 ? { team: s1 } : null], kickoffTeam: k & 1 });
     sim = createSim(T);
     drv = [s0 >= 0 ? warmDriver(0) : null, s1 >= 0 ? warmDriver(1) : null];
-    red = WARM_RED[k];
+    red = WARM_RED[k]; fouls = 0;
+  }
+  /** U13: the victim of the foul just whistled rolls (see the note at WARM_RED). */
+  function warmRoll(s) {
+    const v = s.aux.fsOn >= 0 ? s.players[s.aux.fsOn] : null;
+    if (v && v.act === 'down') startRoll(sim, v, 0, 1, 8);
   }
   /** Turn the foul just whistled on the warm-up state into a red card (see WARM_RED). */
   function warmRed(s) {
@@ -266,6 +273,7 @@ export function createWarmUp(T) {
         inp[0] = drv[0] ? drv[0](st) : null; inp[1] = drv[1] ? drv[1](st) : null;
         const ph0 = st.phase;
         sim.step(st, inp); n++;
+        if (st.phase === 'foul' && ph0 !== 'foul' && ++fouls === 2) warmRoll(st);
         if (red > 0 && st.phase === 'foul' && ph0 !== 'foul') warmRed(st);
         if (!drv[0] && !drv[1]) {
           if (st.tick % 60 === 0) snaps.push(clone(st));

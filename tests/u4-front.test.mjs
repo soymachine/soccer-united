@@ -76,13 +76,15 @@ test("match view: 'down' lies on the fall clip's ground key until 'getup', which
 test("match view: a slide's 'down' holds the slide on its ground key until 'getup'", () => {
   const { state, mv, tick } = mkView();
   const i = 16, p = state.players[i], an = mv.animators[i];
-  const sl = lib.get('slide');
   tick();
   tick(() => { p.act = 'slide'; p.actT = 0; p.actDir = p.face; });
   for (let k = 0; k < 30; k++) tick(() => { p.actT += DT; });
+  const name = an.action;                                              // U13: slide or its mirror slide_R (leg on the ball side)
+  assert.ok(name === 'slide' || name === 'slide_R', name);
+  const sl = lib.get(name);
   tick(() => { p.act = 'down'; p.actT = 0; p.actDir = 2.0; });
   for (let k = 0; k < 100; k++) tick(() => { p.actT += DT; });
-  assert.equal(an.action, 'slide');
+  assert.equal(an.action, name);
   assert.equal(Math.floor(an.actionTime * sl.fps + 1e-6), sl.events.getup - 1, 'on the ground key');
   tick(() => { p.act = 'getup'; p.actT = 0; p.actDir = 0.6; });
   for (let k = 0; k < 50; k++) tick(() => { p.actT += DT; });

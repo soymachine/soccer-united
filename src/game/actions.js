@@ -20,6 +20,7 @@ import { emit } from './events.js';
 import { levelOf } from './ai/util.js';
 import { rollV0ForArrival, rollV0ForTime, solveLoft } from './kickplan.js';
 import { pow as dpow } from '../engine/math/dmath.js';
+import { STEP as PATH_STEP, SAMPLES as PATH_SAMPLES } from './ai/intercept.js';
 import {
   REQ, cos, sin, atan2, wrapAngle, DEG, sqrt, abs, clamp, lerp, lerp2, dist, distToSeg, isScripted, isBusy, isFloored,
   attackGoalY, attackAngle, isGK, setControl, slotFor, planSpeed, sincosAt,
@@ -707,16 +708,94 @@ export function startSlide(ctx, state, i, ang) {
   emit(ctx.events, state.tick, 'tackle', 'by', i, 'victim', -1, 'won', 0, 'slide', 1);
 }
 
-/** Start a header (or volley/diving header when the ball is further away) aimed at ang. */
+/**
+ * Start a header (or volley) aimed at ang. U13 (D-U13-2): when the predicted ball path passes
+ * ahead of him beyond his standing / jumping header reach but within a diving reach
+ * (diveHeadTarget), a DIVING HEADER ('divehead') at the interception point instead.
+ */
 export function startHeader(ctx, state, i, ang) {
-  const H = ctx.T.gameplay.header, p = state.players[i], b = state.ball;
-  const d = dist(p.x, p.y, b.x, b.y);
-  p.act = 'header'; p.actT = 0; p.actDir = ang;
+  const p = state.players[i];
   state.aux.actHit &= ~(1 << i);
-  if (d > 1.2) {                                   // diving header: lunge at the ball
-    const a = atan2(b.y - p.y, b.x - p.x);
-    p.face = a; p.vx = cos(a) * H.divingSpeed_mps; p.vy = sin(a) * H.divingSpeed_mps;
-  } else { p.vx *= 0.3; p.vy *= 0.3; }
+  const k = diveHeadTarget(ctx, state, i);
+  if (k >= 0) { startDiveHead(ctx, state, i, ang, k); return; }
+  p.act = 'header'; p.actT = 0; p.actDir = ang;
+  p.vx *= 0.3; p.vy *= 0.3;
+  headerStep(ctx, state, i);
+}
+
+/**
+ * U13: a jumping header steps into the ball: when the predicted ball passes him (within
+ * jumpTime_s + 0.1 s, at header height) out of his standing reach, he moves toward that closest
+ * sample at up to header.stepSpeed_mps (no fall; replaces the pre-U13 lunge for balls a dive
+ * does not reach, so the near misses are still headed).
+ */
+function headerStep(ctx, state, i) {
+  const G = ctx.T.gameplay, H = G.header, p = state.players[i], path = ctx.path, r = ctx.BP.r;
+  const vmax = H.stepSpeed_mps ?? 0;
+  if (!(vmax > 0) || state.ball.owner >= 0) return;
+  const sr = 0.9 + (H.reachPerPoint_m ?? 0) * (p.attr.heading - 5), zLo = G.controls.airBallZ_m[0];
+  let n = ((H.jumpTime_s + 0.1) / PATH_STEP + 1e-9) | 0, bk = -1, bd = 1e9;
+  if (n > PATH_SAMPLES - 1) n = PATH_SAMPLES - 1;
+  for (let k = 1; k <= n; k++) {
+    const dx = path[k * 3] - p.x, dy = path[k * 3 + 1] - p.y, d2 = dx * dx + dy * dy;
+    if (path[k * 3 + 2] + r >= zLo && d2 < bd) { bd = d2; bk = k; }
+  }
+  if (bk < 0) return;
+  const d = sqrt(bd);
+  if (d <= sr) return;
+  const v0 = (d - 0.6 * sr) / (bk * PATH_STEP), v = v0 < vmax ? v0 : vmax, a = atan2(path[bk * 3 + 1] - p.y, path[bk * 3] - p.x);
+  p.vx = cos(a) * v; p.vy = sin(a) * v;
+}
+
+/**
+ * U13 (D-U13-2): the diving-header target of player i, a ctx.path sample index (the predicted
+ * ball, PATH_STEP s apart), or −1. −1 when a standing header reaches the ball (a sample within
+ * header.jumpTime_s inside the standing reach at header height) or no sample up to dive.flight_s
+ * ahead has the ball (flying at ≥ dive.minBallSpeed_mps) centre in dive.z_m, minGain_m beyond the standing reach, within
+ * min(maxDist_m, headFwd_m + reach_m + speed_mps·t) of him. Pure (reads ctx.path, no PRNG).
+ */
+export function diveHeadTarget(ctx, state, i) {
+  const G = ctx.T.gameplay, H = G.header, D = H.dive, b = state.ball;
+  if (!D || !D.enabled || b.owner >= 0 || (b.flags & HELD)) return -1;
+  const p = state.players[i], path = ctx.path, r = ctx.BP.r, hd = p.attr.heading;
+  const sr = 0.9 + (H.reachPerPoint_m ?? 0) * (hd - 5);
+  const top = H.headZ_m[1] + H.jumpBoost_m * (0.7 + 0.06 * hd), zLo = G.controls.airBallZ_m[0];
+  const reach = D.headFwd_m + D.reach_m + (D.reachPerPoint_m ?? 0) * (hd - 5);
+  let n = (D.flight_s / PATH_STEP + 1e-9) | 0;
+  if (n > PATH_SAMPLES - 1) n = PATH_SAMPLES - 1;
+  // a ball flying past (cross, pass, shot), not a loose ball bouncing at his feet
+  const fast = b.vx * b.vx + b.vy * b.vy >= D.minBallSpeed_mps * D.minBallSpeed_mps;
+  let best = -1;
+  for (let k = 0; k <= n; k++) {
+    const t = k * PATH_STEP, dx = path[k * 3] - p.x, dy = path[k * 3 + 1] - p.y, z = path[k * 3 + 2], zc = z + r;
+    const d = sqrt(dx * dx + dy * dy);
+    if (t <= H.jumpTime_s && d <= sr && zc >= zLo && z <= top) return -1;      // a standing header gets it
+    if (best < 0 && k > 0 && zc >= D.z_m[0] && zc <= D.z_m[1] && d > sr + D.minGain_m && d <= D.maxDist_m && d <= reach + D.speed_mps * t && fast) best = k;
+  }
+  return best;
+}
+
+/** U13: launch a diving header at ctx.path sample k (face = flight direction, actDir = header aim). */
+function startDiveHead(ctx, state, i, ang, k) {
+  const D = ctx.T.gameplay.header.dive, p = state.players[i], path = ctx.path;
+  const dx = path[k * 3] - p.x, dy = path[k * 3 + 1] - p.y, d = sqrt(dx * dx + dy * dy), a = atan2(dy, dx);
+  // speed that brings the head (headFwd_m ahead) to within half the head reach of the ball on time
+  const t = k * PATH_STEP;
+  let v = (d - D.headFwd_m - 0.5 * D.reach_m) / (t > 0.05 ? t : 0.05);
+  v = v < D.minSpeed_mps ? D.minSpeed_mps : v > D.speed_mps ? D.speed_mps : v;
+  p.act = 'divehead'; p.actT = 0; p.actDir = ang; p.face = a;
+  p.vx = cos(a) * v; p.vy = sin(a) * v;
+}
+
+/**
+ * U13 (D-U13-3): the fouled player tumbles along his running direction (ux, uy unit) at speed v:
+ * act 'roll' for foulRoll.time_s (actDir keeps his whole down time), then 'down' / 'getup'.
+ */
+export function startRoll(ctx, q, ux, uy, v) {
+  const R = ctx.T.gameplay.foulRoll;
+  const s = v * R.speedMul < R.maxSpeed_mps ? v * R.speedMul : R.maxSpeed_mps;
+  q.act = 'roll'; q.actT = 0; q.face = atan2(uy, ux);
+  q.vx = ux * s; q.vy = uy * s;
 }
 
 /** Advance every scripted act and act timer by one tick. */
@@ -758,13 +837,24 @@ export function stepActs(ctx, state) {
       case 'getup':
         if (p.actT >= p.actDir) { p.act = 'idle'; p.actT = 0; p.actDir = p.face; p.vx = 0; p.vy = 0; }
         break;
-      case 'header': {
-        const diving = p.vx * p.vx + p.vy * p.vy > 9;
+      case 'header':
         p.x += p.vx * dt; p.y += p.vy * dt;
-        if (!diving) { p.vx *= 0.8; p.vy *= 0.8; }
-        headerContact(ctx, state, i, diving);
-        if (diving && p.actT >= H.divingTime_s) knockDown(p, H.divingDown_s);
-        else if (!diving && p.actT >= H.jumpTime_s) p.act = 'idle';
+        if (p.vx * p.vx + p.vy * p.vy > 9) { p.vx *= 0.97; p.vy *= 0.97; } else { p.vx *= 0.8; p.vy *= 0.8; }   // U13: a header step keeps going
+        headerContact(ctx, state, i, false);
+        if (p.actT >= H.jumpTime_s) p.act = 'idle';
+        break;
+      case 'divehead':                                // U13: flight, then on the chest ('down' → 'getup')
+        p.x += p.vx * dt; p.y += p.vy * dt;
+        toApron(p);
+        headerContact(ctx, state, i, true);
+        if (p.actT >= H.dive.flight_s) knockDown(p, H.dive.down_s);
+        break;
+      case 'roll': {                                  // U13: tumbling after a hard foul, then 'down'
+        const R = G.foulRoll, s = sqrt(p.vx * p.vx + p.vy * p.vy), ns = s - R.decel_mps2 * dt;
+        const k = ns > 0 && s > 1e-9 ? ns / s : 0;
+        p.vx *= k; p.vy *= k; p.x += p.vx * dt; p.y += p.vy * dt;
+        toApron(p);
+        if (p.actT >= R.time_s) { const rest = p.actDir - p.actT; knockDown(p, rest > 0 ? rest : 0); }
         break;
       }
       case 'dive':
@@ -890,8 +980,13 @@ function headerContact(ctx, state, i, diving) {
   if (state.phase !== 'play') return;              // U4: dead ball during the foul stoppage
   if ((aux.actHit & bit) || ctx.actBall >= 0 || b.owner >= 0 || (b.flags & HELD)) return;
   const H = G.header, hd = p.attr.heading;
-  const reach = (diving ? 1.1 : 0.9) + (H.reachPerPoint_m ?? 0) * (hd - 5);
-  if (dist(p.x, p.y, b.x, b.y) > reach || b.z > H.headZ_m[1] + H.jumpBoost_m * (0.7 + 0.06 * hd) - ctx.BP.r) return;   // U5 heading reach
+  if (diving) {
+    // U13: the head leads the flying body by dive.headFwd_m (contact along body → head, the ball
+    // would otherwise hit the flying body first); the ball low enough to be headed
+    const D = H.dive, zc = b.z + ctx.BP.r;
+    const hx = p.x + cos(p.face) * D.headFwd_m, hy = p.y + sin(p.face) * D.headFwd_m;
+    if (distToSeg(b.x, b.y, p.x, p.y, hx, hy) > D.reach_m + (D.reachPerPoint_m ?? 0) * (hd - 5) || zc > D.z_m[1] + 0.25 || zc < D.z_m[0] - 0.2) return;
+  } else if (dist(p.x, p.y, b.x, b.y) > 0.9 + (H.reachPerPoint_m ?? 0) * (hd - 5) || b.z > H.headZ_m[1] + H.jumpBoost_m * (0.7 + 0.06 * hd) - ctx.BP.r) return;   // U5 heading reach
   // U5-fix-game (D-U5-fix-game-5): an aerial duel — an opponent in a header act within duel_m:
   // this contact happens with p = clamp(0.5 + duelPerPoint·(heading − his heading)); else the duel is lost
   if (H.duelPerPoint > 0 && !diving) {
@@ -906,6 +1001,7 @@ function headerContact(ctx, state, i, diving) {
     }
   }
   aux.actHit |= bit; ctx.actBall = i;
+  const t0 = p.actT;
   const aim = assistedAim(ctx, state, i, p.actDir);
   if (b.z < G.controls.volleyMaxZ_m - ctx.BP.r && !diving) {
     const S = G.kicks.shot, V = G.kicks.volley;
@@ -920,7 +1016,8 @@ function headerContact(ctx, state, i, diving) {
     const vz = toGoal < 22 ? lerp(Hk.vz_mps[0], 1, rand(state)) : lerp(1, Hk.vz_mps[1], rand(state));
     kickAlong(ctx, state, i, aim + herr, lerp2(Hk.v_mps, rand(state)) * (1 + (H.powerPerPoint ?? 0) * (hd - 5)), vz, 'header', 0.6);
   }
-  p.act = 'header';                                // keep the header act running (kick() set 'kick')
+  if (diving) { p.act = 'divehead'; p.actT = t0; }  // U13: the flight goes on (kick() set 'kick', actT 0)
+  else p.act = 'header';                           // keep the header act running (kick() set 'kick')
   aerialFoul(ctx, state, i);
 }
 

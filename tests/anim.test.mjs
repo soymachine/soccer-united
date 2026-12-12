@@ -39,7 +39,7 @@ test('every clip in data/anim loads, validates and compiles (+ mirrors)', () => 
     assert.ok(v.ok, `${n}: ${v.errors.join('; ')}`);
   }
   assert.deepEqual(lib.errors, {});
-  assert.equal(lib.names().length, Object.keys(JSONS).length + 2);     // + dive_R, gk_shuffle_R
+  assert.equal(lib.names().length, Object.keys(JSONS).length + 3);     // + dive_R, gk_shuffle_R, slide_R (U13)
   for (const n of lib.names()) {
     const c = lib.get(n);
     assert.equal(c.rot.length, c.nKeys * NJ * 3);

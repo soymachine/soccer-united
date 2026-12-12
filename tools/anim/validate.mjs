@@ -16,6 +16,8 @@ const DUR = {
   dive: [c => c.frames.length, GP.keeper.diveTime_s + GP.keeper.diveGround_s, 'keeper.diveTime_s + diveGround_s'],   // D/clips-keeper-setpiece
   celeb_kneeslide: [c => c.frames.length, GP.match.goalFreeze_s, 'match.goalFreeze_s'],
   header: [c => c.events.airborne ? c.events.airborne[1] - c.events.airborne[0] : NaN, GP.header.jumpTime_s, 'header.jumpTime_s (events.airborne span)'],
+  divehead: [c => c.frames.length, GP.header.dive.flight_s + GP.header.dive.down_s, 'header.dive.flight_s + down_s'],   // U13
+  roll: [c => c.events.ground ? c.events.ground[0] : NaN, GP.foulRoll.time_s, 'foulRoll.time_s (keys before events.ground)'],   // U13
 };
 const JOINTS = ['pelvis', 'spine', 'neck', 'head', 'shL', 'elL', 'haL', 'shR', 'elR', 'haR', 'hipL', 'knL', 'anL', 'hipR', 'knR', 'anR'];
 const PARENT = [-1, 0, 1, 2, 1, 4, 5, 1, 7, 8, 0, 10, 11, 0, 13, 14];

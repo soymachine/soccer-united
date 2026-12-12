@@ -359,7 +359,7 @@ export function createHud({ T, setup, palette = null }) {
     if (p.sentOff) return;
     // blink rules (hud.md §2)
     const sw = tick - s.switchTick[k];
-    const down = p.act === 'down' || p.act === 'getup';
+    const down = p.act === 'down' || p.act === 'getup' || p.act === 'roll';
     if (down && (tick & 15) >= 8) return;               // stunned: 8 on / 8 off (U4: also while getting up)
     if (!down && sw >= 0 && sw < T_SWITCH_BLINK && (sw & 7) >= 4) return;   // switch: 4 on / 4 off
     drawShape(L, k ? MARK_HOLLOW : MARK_SOLID, x - 3, gy - markerUp, ink);   // above the head: 18 px legacy, ×worldScale (U1)
