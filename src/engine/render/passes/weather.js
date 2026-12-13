@@ -109,9 +109,9 @@ void main() {
   }
   int lv = -1;
   if (uKind == 1) {
-    lv = rain(w, 0, 5.0, 6.0, 52.0);                // near, fast, long
-    if (lv < 0) lv = rain(w + vec2(1.0, 0.0), 1, 3.5, 4.0, 40.0);   // far, slower, short
-    if (lv == 1 && uDensity < 0.5) lv = -1;         // light rain: heads only on the far layer
+    lv = rain(w, 0, 5.0, 5.0, 60.0);                // near, fast (U14: shorter, sparser)
+    if (lv < 0) lv = rain(w + vec2(1.0, 0.0), 1, 3.5, 3.0, 48.0);   // far, slower, short
+    if (lv == 1 && uDensity < 0.3) lv = -1;         // very light rain: heads only (U14: was < 0.5)
   } else if (uKind == 2) {
     lv = flake(w, 0, 13.0, 0.55, 2);
     if (lv < 0) lv = flake(w, 1, 9.0, 0.32, 1);

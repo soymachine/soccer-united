@@ -23,8 +23,9 @@ import { fillRect, plot } from '../../engine/render/font.js';
 /** Surface ramps: [name, [rgb × 4]] (level meaning: game render/passes/pitch.js surfacePatch). */
 const SURF_RAMPS = {
   wet: [
-    ['grass:wet', [[64, 128, 32], [48, 112, 32], [80, 128, 32], [128, 176, 128]]],    // A, dark, B, gloss
-    ['patch:wet', [[48, 96, 80], [64, 112, 64], [128, 160, 176], [176, 208, 224]]],    // water, rim, glint, ripple
+    ['grass:wet', [[64, 128, 32], [48, 112, 32], [80, 128, 32], [88, 144, 56]]],      // A, dark, B, gloss
+    // U14 (owner: puddles too visible): dark-green water close to the grass value, faint glint
+    ['patch:wet', [[52, 112, 36], [58, 120, 36], [72, 136, 52], [84, 144, 64]]],      // water, rim, glint, ripple
   ],
   snow: [
     ['grass:snow', [[208, 224, 240], [192, 208, 224], [224, 224, 240], [240, 240, 240]]],
@@ -45,10 +46,10 @@ const SURF_RAMPS = {
 };
 /** Weather particle ramps ('wx:*' are never graded: they stay bright over a dark sky). */
 const WX_RAMPS = [
-  ['wx:rain', [[176, 208, 224], [128, 160, 192]]],
+  ['wx:rain', [[152, 176, 184], [112, 136, 144]]],     // U14: dimmer streaks (owner: rain made play hard)
   ['wx:flake', [[240, 240, 240], [192, 208, 224]]],
   ['wx:speck', [[208, 192, 96], [160, 144, 64]]],
-  ['wx:splashW', [[176, 208, 224], [128, 160, 192]]],
+  ['wx:splashW', [[120, 152, 136], [96, 128, 104]]],
   ['wx:splashS', [[240, 240, 240], [192, 208, 224]]],
   ['wx:splashM', [[112, 104, 40], [96, 88, 32]]],
 ];
@@ -56,14 +57,14 @@ const WX_RAMPS = [
 const GRADE = {
   clear: null, wind: null,
   overcast: [0.86, 0.88, 0.94, 0, 0, 8],
-  rain: [0.76, 0.8, 0.9, 0, 0, 10],
-  storm: [0.62, 0.66, 0.8, 0, 0, 14],
+  rain: [0.86, 0.88, 0.94, 0, 0, 8],     // U14: lighter grade (was 0.76/0.8/0.9 +10)
+  storm: [0.74, 0.77, 0.86, 0, 0, 10],   // U14 (was 0.62/0.66/0.8 +14)
   snow: [0.9, 0.92, 0.98, 0, 0, 10],
 };
 /** Particles per weather: kind (passes/weather.js), density, ripple density on the pitch. */
 const FX = {
   clear: [0, 0, 0], overcast: [0, 0, 0],
-  rain: [1, 0.5, 0.35], storm: [1, 0.85, 0.7],
+  rain: [1, 0.32, 0.2], storm: [1, 0.55, 0.35],   // U14: about half the drops and ripples
   snow: [2, 0.5, 0], wind: [3, 0.3, 0],
 };
 const SPLASH_N = 8, SPLASH_LIFE = 24;

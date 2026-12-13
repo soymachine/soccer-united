@@ -3471,3 +3471,18 @@
 - **Why**: owner wants a one-leg fast slide, diving headers, rolls after violent tackles, and an audit of missing animations.
 - **How verified**: per-file suite 633 pass, 0 fail, 3 todo; validate --all; fun 40 matches PASS (2.48 goals); 6.6 diving headers a match, 61 % connect; 0.8 rolls a match; inspector and match screenshots.
 - **Open issues**: header goals 0.07 → 0.03 per match (small sample); slide balance arm a bit high in v2 E/SE; debug tab bar full (12 pages). Audit of missing clips (priority): volley, standing tackle/steal, chest/thigh trap, keeper parry/punch, keeper punt/goal kick, low vs high keeper dive, header duel, penalty/free-kick run-up, sent-off walk, tired idle, shielding, throw-in run-up, more celebrations/appeals, referee whistle.
+
+## U14/orchestrator — subtler puddles and rain, stronger through ball (2026-12-13)
+- **What changed**:
+  - `src/game/view/weather.js`: patch:wet is now dark-green water near the grass value, with softer wet gloss. Rain and splash colours are dimmer, the rain/storm grade is lighter, and rain/storm drop density is 0.5/0.85 → 0.32/0.55 with ripples 0.35/0.7 → 0.2/0.35.
+  - `src/engine/render/passes/pitch.js`: fewer and smaller puddles (threshold 0.72 → 0.76) and rarer glints.
+  - `src/engine/render/passes/weather.js`: shorter, sparser streaks; light rain draws streaks again.
+  - `src/game/actions.js` thruPass: the passer ignores the ball for kickerIgnore_s 0.6 s, and the speed has a near-full-bar floor (vFloor_mps over f²).
+  - `data/tuning/gameplay.json` kicks.thruPass: v_mps max 34, free_mps 16–28 over f², ahead_m full 22, plus vFloor_mps and kickerIgnore_s.
+- **Why**: owner said the puddles were too visible, the rain made the game hard to play, and a full-bar through ball only went 3–4 m. The running passer was catching his own pass again.
+- **How verified**:
+  - Through-ball probe, full bar, runner 30 m ahead: 19 → 40 m. With nobody in the cone: 54 m.
+  - The U9 through-ball test still passes.
+  - Reviewed before/after wet clear/rain/storm screenshots.
+  - Per-file suite: 633 pass, 0 fail, 3 todo; goldens unchanged.
+- **Open issues**: a full bar can roll past a standing receiver (accepted: the owner asked for more power).

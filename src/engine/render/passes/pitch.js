@@ -204,9 +204,9 @@ int surfacePatch(ivec2 w, uint tile, out bool cover) {
   cover = false;
   if (uSurf == 1) {                                   // WET: puddles
     float n = vnoise(w, 44, 1) * 0.62 + vnoise(w, 13, 2) * 0.38;
-    if (n > 0.72) {
-      if (n < 0.74) return 2;                        // shallow rim
-      bool glint = ((w.y + (1 << 20)) % 3) == 0 && h01(ivec2((w.x + (1 << 20)) >> 2, w.y)) > 0.72;
+    if (n > 0.76) {                                  // U14: fewer, smaller puddles (was 0.72)
+      if (n < 0.775) return 2;                       // shallow rim
+      bool glint = ((w.y + (1 << 20)) % 4) == 0 && h01(ivec2((w.x + (1 << 20)) >> 2, w.y)) > 0.85;
       return glint ? 3 : 1;                           // reflection streaks / dark water
     }
     return 0;

@@ -1,6 +1,6 @@
 # STATUS — Soccer United (owned by orchestrator)
 
-_Last updated: 2026-12-10 — U8 merged with the CUP round (International Cup mode, PES-5-era squads, extra time + penalty shootouts); awaiting owner playtest_
+_Last updated: 2026-12-13 — U14: subtler puddles and rain, stronger through ball (U9–U14 control, weather and animation rounds merged and deployed; see CHANGELOG)_
 
 ## Goal
 Browser 90s-style top-down pixel soccer, own WebGL engine (no libraries),

@@ -491,9 +491,12 @@ export function thruPass(ctx, state, i, ang, f) {
     const sc = da / cone - (R.fwdW ?? 0.5) * ((dx * ax + dy * ay) / 40) + (d / 40) * (R.distW ?? 0.3);
     if (sc < bs) { bs = sc; best = j; }
   }
+  // U14 (owner: "even at a full bar the through ball barely goes 3-4 m"): the passer, still running,
+  // caught his own slow pass right after the kicker window; he now leaves it for kickerIgnore_s
   if (best < 0) {
-    kickAlong(ctx, state, i, ang, lerp2(R.free_mps, f) / BP.speedMul, 0, 'pass', -1);
+    kickAlong(ctx, state, i, ang, lerp2(R.free_mps, f * f) / BP.speedMul, 0, 'pass', -1);
     state.aux.atG |= 8;
+    state.aux.noOwnId = i; state.aux.noOwnT = R.kickerIgnore_s ?? 0.25;
     if (p.ctrl >= 0) lobReceiver(ctx, state, i);
     return;
   }
@@ -506,9 +509,12 @@ export function thruPass(ctx, state, i, ang, f) {
   }
   const tx = clamp(q.x + ux * ahead, 1, WIDTH - 1), ty = clamp(q.y + uy * ahead, 1, LENGTH - 1);
   const tr = (R.react_s ?? 0.2) + dist(q.x, q.y, tx, ty) / planSpeed(ctx.T, q);
-  const v0 = clamp(rollV0ForTime(BP, dist(b.x, b.y, tx, ty), tr), R.v_mps[0], R.v_mps[1]) / BP.speedMul;
+  // U14: the bar also sets a speed floor (vFloor_mps over f², so it only bites near a full bar): a full bar is always a firm ball
+  const lo = R.vFloor_mps ? lerp2(R.vFloor_mps, f * f) : R.v_mps[0];
+  const v0 = clamp(rollV0ForTime(BP, dist(b.x, b.y, tx, ty), tr), lo > R.v_mps[0] ? lo : R.v_mps[0], R.v_mps[1]) / BP.speedMul;
   kickAlong(ctx, state, i, atan2(ty - b.y, tx - b.x), v0, 0, 'pass', -1);
   state.aux.passTo = best;
+  state.aux.noOwnId = i; state.aux.noOwnT = R.kickerIgnore_s ?? 0.25;
   // the human receiver runs onto the planned spot (control.js receive assist), not to the first touch
   if (p.ctrl >= 0) { const c = state.ctl[p.ctrl]; c.tx = tx; c.ty = ty; }
 }

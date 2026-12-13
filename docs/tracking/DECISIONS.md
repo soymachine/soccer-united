@@ -1232,3 +1232,8 @@ FRONT codes against this; GAME owns every file named here. Everything is pure an
 - Triggers when the predicted ball path at 0.45–1.4 m is outside standing header reach but within dive reach (≤ 3.4 m, ball ≥ 8 m/s); contact along body-to-head; CPU dives only within 26 m of the goal it attacks / 16 m of its own (else ~40 dives a match). The always-hitting header lunge is replaced by a ≤ 6 m/s step.
 ### D-U13-3: roll after a hard foul
 - Deterministic PRNG; hard foul on a carrier ≥ 6.5 m/s: chance 0.12 + 0.04·(v − 6.5) + 0.12·severity, cap 0.45; travels ≤ 9 m/s for 0.5 s, stops at the apron (~0.8 per match). PROTO 6 for the new acts.
+
+### D-U14-1: through pass keeps its pace and the passer stays off it
+- The running passer re-collected his own slow through ball once the 0.25 s kicker window ended, so a full bar looked like a 3–4 m pass. The passer now ignores the ball for kickerIgnore_s 0.6 s after a through pass, and the speed to a receiver has a floor that only bites near a full bar (vFloor_mps [0, 20] over f²). v_mps max 30 → 34, free_mps 16–26 → 16–28 over f² (a 90 % bar to a runner outside the cone stays catchable, U9 test), ahead_m full 18 → 22. A full bar can run past a standing receiver; accepted because the owner wants more power.
+### D-U14-2: wet pitch and rain toned down
+- Puddles use dark-green water close to the grass value, appear less often (noise threshold 0.72 → 0.76) and glint rarely. Rain has about half the drops (rain 0.5 → 0.32, storm 0.85 → 0.55), shorter and dimmer streaks, fewer ripples, and a lighter grade. Light rain still draws short streaks.
