@@ -30,6 +30,7 @@ import { createBallScreen, loadBallOpts, saveBallOpts } from './view/ball-physic
 import { createTeamEditor } from './view/team-editor.js';
 import { createCupScreens } from './view/cup-screens.js';
 import { DEFAULT_BINDINGS, KEY_ACTIONS, RESERVED_KEYS, keyLabel, rebind } from '../engine/input/index.js';
+import { GAME_VERSION } from '../version.js';
 
 // ---------------------------------------------------------------------------
 // Options
@@ -804,7 +805,7 @@ export function createMenus({ teams, options, env }) {
     drawText(L, 'UNITED', 90, 64, W, { scale: 4 });
     fillRect(L, 90, 97, 229, 97, R);
     if ((m.t % 60) < 40) drawTextC(L, 'PRESS FIRE', 160, W);
-    drawText(L, 'V0.1  AN ORIGINAL GAME', 4, 246, G);
+    drawText(L, `V${GAME_VERSION}  AN ORIGINAL GAME`, 4, 246, G);
     // a gamepad press is not a browser user activation: pad-only players get no sound
     // until a click / key / tap (B3-fix-ui)
     if (env.soundHint?.()) drawTextC(L, 'CLICK OR PRESS A KEY FOR SOUND', 176, G);
