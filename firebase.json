@@ -5,6 +5,13 @@
     "ignore": [
       "firebase.json",
       "**/.*",
+      ".gitignore",
+      ".firebaserc",
+      ".env",
+      ".firebase/**",
+      ".claude/**",
+      "**/.git/**",
+      ".git/**",
       "**/node_modules/**",
       "**/README.md",
       "CLAUDE.md",
@@ -21,7 +28,12 @@
     "headers": [
       {
         "source": "**/*.@(js|mjs|json)",
-        "headers": [{ "key": "Cache-Control", "value": "no-cache" }]
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "no-cache"
+          }
+        ]
       }
     ]
   }
