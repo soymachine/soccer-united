@@ -3486,5 +3486,5 @@
   - Reviewed before/after wet clear/rain/storm screenshots.
   - Per-file suite: 633 pass, 0 fail, 3 todo; goldens unchanged.
 - **Version**: new `src/version.js` GAME_VERSION 0.1.1, shown on the title screen (was a fixed "V0.1"); `tests/version.test.mjs`. From now on every deploy bumps it (D-U14-3).
-- **Hosting**: `firebase.json` ignore now excludes `.git/**` and the other dot folders explicitly. Every earlier deploy had uploaded the 963 MB `.git` folder: 12 versions, 11.6 GB, over the 10 GB quota, so the 0.1.1 deploy failed with 429 (D-U14-4). Old versions must be deleted before the next deploy.
+- **Hosting**: `firebase.json` ignore now excludes `.git/**` and the other dot folders explicitly. Every earlier deploy had uploaded the 963 MB `.git` folder: 12 versions, 11.6 GB, over the 10 GB quota, so the 0.1.1 deploy failed with 429 (D-U14-4). The 12 old versions were deleted with the owner's approval, and 0.1.1 is deployed as version ab9ba15f6ceb959a (0.8 MB, 153 files, no .git).
 - **Open issues**: a full bar can roll past a standing receiver (accepted: the owner asked for more power).
