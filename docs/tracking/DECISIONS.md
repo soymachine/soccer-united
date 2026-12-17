@@ -1264,3 +1264,13 @@ FRONT codes against this; GAME owns every file named here. Everything is pure an
 - Single-player mode: the player is chosen before each match (no fixed career player yet). No local co-op in this mode in the first version. No far-zoom step for the keeper for now.
 - Manager mode: start year decided after the M0 data probe. Club names derived from the city ("Barcelona", "Milano"), no crests, kit colours only. Second division generated (synthetic clubs and squads) in the first version. wikidata.org may be used (this environment's network is unrestricted; checked reachable). Your own fixture each matchday: play it or simulate it, your choice.
 - Order: the plan's proposal: dribbling R1 + single-player J1 first, manager M0 (data probe, tools only) in parallel.
+### D-U16-J1-1: single-player slot
+- `setup.humans[s] = { team, solo: true, player: k }` binds the human to formation slot k (team·11+k) for the whole match. Enforced in one place: common.setControl refuses to move a solo slot (takers, catches, hand-overs, send-off), plus control.js skips auto/assisted/keeper switching and actions.handOver skips solo slots. ctl.solo/call/callT are hashed only when non-default, so existing goldens are unchanged.
+### D-U16-J1-2: calls instead of switching
+- Without the ball, B/LB/RB (and a FIRE tap that tackles nothing) = CALL to feet; Y = CALL INTO SPACE. A call lasts 1.6 s. The CPU carrier adds +0.15 xG to a pass to the caller if lane p ≥ 0.45 (not suicidal), or evaluates a through ball 9 m ahead of his run. Reuses the U15 carrier utility instead of a forced pass, so a call is a strong wish, not an order.
+### D-U16-J1-3: solo camera
+- Framing in camera.js only while the solo player is on the pitch and the phase is play/kickoff/throw/corner/goalkick/freekick. Safe box 80 %, split at 1.0 / back at 0.85 (hysteresis), player 25 % from the edge opposite the ball when split, ball weight 1 → 0.5 when together. Motion: first-order prefilter + critically damped spring (ω 12) ≈ 0.5 s, capped by maxSpeed; a ratchet clamp keeps rule 1 without jumps; the integer snap/deadzone stays (no 1 px jitter). Goals, replays, penalties and celebrations keep the old camera; restart pans end on the solo framing. Off-screen ball = HUD arrow with metres; radar on by default.
+### D-U16-J1-4: sent off = watch
+- A sent-off solo player stays bound to his (absent) slot; the human has no input and the camera follows the ball as usual until the match ends. Simplest robust option; no switch to a team-mate.
+### D-U16-J1-5: menu and net
+- PLAYER MODE → team select → squad/quick → CHOOSE YOUR PLAYER (default: centre forward) → match. Offline only (no cup, no online). The FULL codec carries solo/call in spare ctl flag bits (6, 7) without a version or PROTO bump.

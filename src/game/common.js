@@ -94,6 +94,9 @@ export function clampToPitch(out, o, margin) {
 export function setControl(state, s, idx) {
   const old = state.ctrlOf[s];
   if (old === idx) return;
+  // U16 J1 (D-U16-J1-1): a single-player slot never changes player (restart takers, keeper catches, pass
+  // hand-overs, send-offs: every switch in the sim goes through here)
+  if (old >= 0 && state.ctl?.[s]?.solo) return;
   const o = idx >= 0 ? state.players[idx].ctrl : -1;
   if (old >= 0 && state.players[old].ctrl === s) state.players[old].ctrl = -1;
   state.ctrlOf[s] = idx;

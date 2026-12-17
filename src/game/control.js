@@ -58,6 +58,14 @@
 // The legacy U1 automatic follow (min time-to-ball with hysteresis, the pass
 // receiver after the gesture window) is kept behind ai.switching.auto = true.
 //
+// Single-player mode (U16 J1, D-U16-J1-1/2; ctl.solo, setup.humans[s] = { team, solo: true, player: k }):
+//   the slot keeps formation slot k for the whole match — no auto / assisted switch, no KEEPER button, no
+//   hand-over at a pass (common.setControl refuses any move); a picked keeper is always the selected keeper
+//   (humanKeeper). Without the ball the switch buttons CALL for it (ctl.call / callT, controls.soloCall_s):
+//   tap FIRE / B / LB / RB = PIDE (to feet), Y = PIDE AL HUECO (a through ball ahead of his run); the AI
+//   carrier honours it (ai/carrier.js humanCaller). A held FIRE / SHOOT still slides. Sent off: he stands,
+//   his team plays on (the user watches the rest of the match).
+//
 // State lives in state.ctl[slot] (fire hold time, previous buttons, aftertouch
 // kicker, switch timer, set-piece aim). Allocation-free.
 
@@ -219,12 +227,16 @@ export function controlHumans(ctx, state, inputs) {
     c.prevThru = thru;
     const pressLoft = press2 && !thru, pressThru = pressT && !fire2, pressSw = press2 || pressT;
     c.switchT += dt;
-    // U11 (D-U11-3): KEEPER button = select the goalkeeper / back to the outfield (ctl.gk)
-    if (inp?.keeper || c.prevGk || c.gk || c.gkH) keeperSel(ctx, state, s, !!inp?.keeper);   // (own function: rare path)
-
-    autoSwitch(ctx, state, s);
-    if (c.assist && !c.gk) assistSwitch(ctx, state, s);
+    if (c.solo) soloTick(ctx, state, s, !!inp?.keeper);   // U16 J1: single-player mode — no switching at all
+    else {
+      // U11 (D-U11-3): KEEPER button = select the goalkeeper / back to the outfield (ctl.gk)
+      if (inp?.keeper || c.prevGk || c.gk || c.gkH) keeperSel(ctx, state, s, !!inp?.keeper);   // (own function: rare path)
+      autoSwitch(ctx, state, s);
+      if (c.assist && !c.gk) assistSwitch(ctx, state, s);
+    }
     const i = state.ctrlOf[s], p = state.players[i];
+    // U16 J1 (D-U16-J1-4): a sent-off single player watches the rest of the match (his team plays on, AI)
+    if (c.solo && p.sentOff) { ctx.ivx[i] = 0; ctx.ivy[i] = 0; c.fireT = -1; c.nbT = -1; c.shootT = -1; c.loftT = -1; c.thruT = -1; continue; }
     const sx = ctx.stickX[s], sy = ctx.stickY[s], mag = ctx.stickMag[s];
     const ph = state.phase;
     let top = planSpeed(ctx.T, p) * 1.2;            // mover clamps to the real top speed
@@ -388,16 +400,47 @@ export function controlHumans(ctx, state, inputs) {
     } else if (release && c.nbT >= 0) {
       c.nbT = -1;
       if (rcv) { /* waiting for our pass: a tap does not switch away from the receiver */ }
+      else if (c.solo) startCall(state, c, 1);       // U16 J1: tap FIRE = PIDE (call for the ball)
       else if (ctx.AI.switching.auto) manualSwitch(ctx, state, s);
       else tapSwitch(ctx, state, s, i, d);
     } else if (!fire) c.nbT = -1;
-    if (pressSw && !rcv) { if (ctx.AI.switching.auto) manualSwitch(ctx, state, s); else switchNearest(ctx, state, s, true); }
+    // U16 J1 (D-U16-J1-2): in single-player mode the switch buttons call for the ball: B / LB / RB = PIDE
+    // (to feet), Y = PIDE AL HUECO (a through ball into the space ahead of the run)
+    if (pressSw && !rcv) {
+      if (c.solo) startCall(state, c, pressThru ? 2 : 1);
+      else if (ctx.AI.switching.auto) manualSwitch(ctx, state, s); else switchNearest(ctx, state, s, true);
+    }
   }
   // U9 (D-U9-2): who the next switch would give each slot (the HUD NEXT marker)
   for (let s = 0; s < 2; s++) {
     const cur = state.ctrlOf[s];
-    ctx.swNext[s] = cur >= 0 && state.phase === 'play' && state.ball.owner !== cur && !ctx.AI.switching.auto ? bestMate(ctx, state, s, cur, true) : -1;
+    ctx.swNext[s] = cur >= 0 && state.phase === 'play' && state.ball.owner !== cur && !ctx.AI.switching.auto && !state.ctl[s].solo ? bestMate(ctx, state, s, cur, true) : -1;
   }
+}
+
+/**
+ * U16 J1 (D-U16-J1-1/2, single-player mode, ctl.solo): once per tick before the intents. Control never moves
+ * (common.setControl refuses it; no auto / assisted switch, no KEEPER button); a keeper picked as the player
+ * is always the selected keeper (ctl.gk 1: humanKeeper controls). The call for the ball (ctl.call / callT)
+ * ends after controls.soloCall_s, out of open play, once he has the ball or our pass is on its way to him,
+ * when the opponents have the ball, or when he is sent off.
+ */
+function soloTick(ctx, state, s, kp) {
+  const c = state.ctl[s], i = state.ctrlOf[s], p = state.players[i], b = state.ball;
+  c.prevGk = kp;
+  c.gk = isGK(i) && !p.sentOff ? 1 : 0;
+  if (c.gkH && p.act !== 'dive') c.gkH = 0;
+  if (c.callT < 0) return;
+  c.callT += ctx.dt;
+  const o = b.owner;
+  if (c.callT > (ctx.T.gameplay.controls.soloCall_s ?? 1.6) || state.phase !== 'play' || p.sentOff || o === i ||
+      (o >= 0 && state.players[o].team !== p.team) || (o < 0 && state.aux.passTo === i)) { c.call = 0; c.callT = -1; }
+}
+
+/** U16 J1: slot c calls for the ball (1 = to feet, 2 = into space); open play only. ai/carrier.js reads it. */
+function startCall(state, c, kind) {
+  if (state.phase !== 'play' || state.half >= 5) return;
+  c.call = kind; c.callT = 0;
 }
 
 /**
@@ -444,7 +487,8 @@ function keeperButton(ctx, state, s) {
 function humanKeeper(ctx, state, s, i, pressA, pressB, pressOut, shoot) {
   const K = ctx.T.gameplay.keeper, p = state.players[i], b = state.ball, c = state.ctl[s];
   c.shootT = -1; c.loftT = -1; c.thruT = -1; c.nbT = -1; c.fireT = -1;
-  if (pressOut) { c.gk = 0; c.gkH = 0; switchNearest(ctx, state, s, false); return; }
+  if (pressOut && c.solo) startCall(state, c, 1);   // U16 J1: a single-player keeper never leaves his goal; Y / LB / RB = PIDE
+  else if (pressOut) { c.gk = 0; c.gkH = 0; switchNearest(ctx, state, s, false); return; }
   if (state.phase !== 'play') { ctx.ivx[i] = 0; ctx.ivy[i] = 0; return; }   // the other team's restart: stand (no dives)
   const top = ctx.T.gameplay.player.topSpeed_mps * (K.humanMoveMul ?? 1);
   const mag = ctx.stickMag[s];

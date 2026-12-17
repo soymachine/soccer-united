@@ -13,6 +13,8 @@
     "tapMax_ticks": 9,
     "_tapNoBall_doc": "U4-fix-game (D-U4-fix-game-2): without the ball a press released within tapNoBall_ticks is a TAP (switch), still held on tick tapNoBall_ticks + 1 slides. 11 ticks (0.18 s) instead of 9: real-keyboard taps were 40-140 ms (3-9 ticks); a 150-160 ms deliberate click sat on the 9-tick boundary.",
     "tapNoBall_ticks": 11,
+    "_soloCall_doc": "U16 J1 (D-U16-J1-2): single-player mode — a call for the ball (tap FIRE / B / LB / RB = PIDE, Y = PIDE AL HUECO without the ball) lasts soloCall_s (ends earlier when he gets it, our pass is on its way to him, or the opponents win it). The AI carrier reads it (ai.utility.humanCall*).",
+    "soloCall_s": 1.6,
     "holdMax_s": 0.6,
     "shootMinPower": 0.3,
     "windupSpeedMul": 0.5,

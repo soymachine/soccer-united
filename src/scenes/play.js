@@ -19,7 +19,7 @@
 // the sim (rewind / replay) step() does not step it; online the host's sim
 // never waits, so there is no replay (banner + camera only).
 //
-// cfg = { home, away, kits: ['home'|'away', …], humans: [{team}|null, {team}|null],
+// cfg = { home, away, kits: ['home'|'away', …], humans: [{team}|null, {team}|null] (U16 J1: {team, solo, player}),
 //         halfLength_s, seed, formations?, sfx? (false: crowd only, e.g. the attract demo),
 //         pitchScale? (U2: pitch size, game/pitch.js PITCH_PRESETS; default = the active scale),
 //         U5: tactics? [TacRec|null ×2], duties? [number[11]|null ×2], lineups? [nums[11]|null ×2],
@@ -104,6 +104,9 @@ export async function createPlay({ T, teams, renderer, input = null, lib = null,
   const fw0 = layout?.fw || 320, fh0 = layout?.fh || 256;
   view.frameW = fw0; view.frameH = fh0;
   const cam = createCamera(T, { w: fw0, h: fh0 });
+  // U16 J1 (D-U16-J1-3): single-player mode — the camera frames the local human's one player too
+  const soloSlot = humans ? humans.findIndex((h) => h && h.solo) : -1;
+  if (soloSlot >= 0) cam.setSolo(soloSlot);
   cam.reset(state);
   const replay = online ? null : createReplay({ T, setup });
   const director = createDirector({ T, cam, replay, audio, online, sfx: cfg.sfx !== false });
@@ -141,6 +144,7 @@ export async function createPlay({ T, teams, renderer, input = null, lib = null,
 
   const pr = {
     online, setup, state, prev, cam, view, hud, mv, session, director, replay, sim,   // sim: local sim context (debug retune)
+    solo: soloSlot >= 0,                            // U16 J1: single-player mode (radar forced on, ball arrow)
     weather: wv,                                    // U11: view/weather.js (conditions in use, QA)
     get ended() { return state.phase === 'end'; },
     /** One 60 Hz tick. Returns this tick's events (valid until the next step). */

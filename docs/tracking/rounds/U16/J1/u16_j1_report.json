@@ -1,0 +1,33 @@
+{
+  "shots": [
+    "docs/tracking/rounds/U16/J1/u16_j1_menu_play.png",
+    "docs/tracking/rounds/U16/J1/u16_j1_teams.png",
+    "docs/tracking/rounds/U16/J1/u16_j1_pick_forward.png",
+    "docs/tracking/rounds/U16/J1/u16_j1_pick_keeper.png",
+    "docs/tracking/rounds/U16/J1/u16_j1_keeper_far1.png",
+    "docs/tracking/rounds/U16/J1/u16_j1_keeper_far2.png",
+    "docs/tracking/rounds/U16/J1/u16_j1_keeper_near.png",
+    "docs/tracking/rounds/U16/J1/u16_j1_striker_near.png",
+    "docs/tracking/rounds/U16/J1/u16_j1_striker_far1.png",
+    "docs/tracking/rounds/U16/J1/u16_j1_striker_far2.png"
+  ],
+  "checks": {
+    "rows": 11,
+    "keeper": {
+      "framed": 144,
+      "off": 0,
+      "arrows": 143,
+      "far": 2,
+      "near": 1,
+      "moved": 0
+    },
+    "striker": {
+      "framed": 86,
+      "off": 0,
+      "arrows": 2,
+      "far": 2,
+      "near": 1,
+      "moved": 0
+    }
+  }
+}

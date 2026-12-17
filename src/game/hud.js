@@ -13,7 +13,8 @@
 // Elements: ball-holder name box, clock, score strip (stoppages), P1/P2
 // controlled-player markers (solid yellow / hollow cyan, blink rules §2),
 // off-screen edge arrows with the player digit, team-mate edge pips (U1),
-// radar (option), online link
+// radar (option; U16 J1: always on in single-player mode), U16 J1 ball arrow + distance and the
+// single player's raised hand while he calls for the ball, online link
 // bars, GOAL! banner (wipe + letter drop, scorer line), set-piece captions,
 // REPLAY tag. Pixel rules for the parts the mock defines (holder box, clock,
 // markers, right-edge arrow) match ref/locked/hud_mock.png exactly
@@ -182,6 +183,7 @@ export function createHud({ T, setup, palette = null }) {
     offsideT: -1e9,                     // U5: tick of the last offside call (its free kick shows no FREE KICK caption)
     halfShown: 1,
     radarUnder: false, radarFade: 0, radarTick: -1,   // U11: radar fade (RADAR_FADE)
+    ballArrow: { x: 0, y: 0, dir: '', d: 0, tick: -1 }, // U16 J1: the last ball arrow drawn (centre, direction r/l/u/d, metres; tests)
   };
   const offs = [0, 0];                  // U5: offsides per team (events; full-time row)
   // U5: names follow the shirt numbers in the state (a SQUAD lineup reorders the players)
@@ -355,11 +357,18 @@ export function createHud({ T, setup, palette = null }) {
     if (id < 0) return;
     const ink = U[k] >= 0 ? U[k] : IDX.WHITE;
     const p = state.players[id];
+    if (p.sentOff && state.ctl?.[k]?.solo) return;      // U16 J1: a sent-off single player is gone (no edge arrow)
     const sp = screenOf(state, prev, alpha, id, cam), x = sp[0], gy0 = sp[1];
     const gy = gy0 - Math.round(((heights[id] ?? 1) - 1) * WORLD_SCALE * PLAYER_SCALE);   // height-class offset (±1 row ×worldScale)
     // (x, gy0 are copied out of the shared pos scratch before any other call)
     if (x < 0 || x > FW - 1 || gy0 < 8 || gy0 > FH - 1) { drawArrow(L, x, gy0, k, ink, tick); return; }
     if (p.sentOff) return;
+    // U16 J1: the single player's call for the ball (PIDE): a raised hand over his marker, slot colour
+    const cl = state.ctl?.[k];
+    if (cl && cl.solo && cl.call > 0 && state.phase === 'play' && (tick % 12) < 8 && gy - markerUp - 7 >= 1) {
+      drawShape(L, CALL_HAND, x - 1, gy - markerUp - 6, IDX.BLACK);
+      drawShape(L, CALL_HAND, x - 2, gy - markerUp - 7, ink);
+    }
     // blink rules (hud.md §2)
     const sw = tick - s.switchTick[k];
     const down = p.act === 'down' || p.act === 'getup' || p.act === 'roll';
@@ -442,6 +451,54 @@ export function createHud({ T, setup, palette = null }) {
       drawShape(L, CALL_HAND, x - 1, gy + 1, IDX.BLACK);
       drawShape(L, CALL_HAND, x - 2, gy, IDX.WHITE);
     }
+  }
+
+  /**
+   * U16 J1 (D-U16-J1-3): single-player mode — while the ball is off screen, a white arrow on the screen edge on
+   * the ray from the screen centre toward the ball (its ground point), with the distance from slot k's player
+   * to the ball in metres ("37M") beside it, on the inner side; kept clear of the clock row and of the radar box.
+   * Shown in play and while restarts are set up (not on the goal / half-time / full-time screens).
+   */
+  const BA = { x0: 3, x1: 316, y0: 19, y1: 252 };
+  const baDist = new Array(200);
+  function drawBallArrow(L, state, prev, alpha, cam, k, radar) {
+    const id = state.ctrlOf[k], c = state.ctl?.[k];
+    if (id < 0 || !c || !c.solo) return;
+    const ph = state.phase;
+    if (ph === 'goal' || ph === 'halftime' || ph === 'end' || state.half >= 5) return;
+    const p = state.players[id];
+    if (p.sentOff) return;
+    const b = state.ball, ob = prev ? prev.ball : b;
+    const wx = ob.x + (b.x - ob.x) * alpha, wy = ob.y + (b.y - ob.y) * alpha;
+    const x = Math.round(SX * wx) - cam[0], y = Math.round(SY * wy) - cam[1];
+    if (x >= 0 && x <= FW - 1 && y >= 8 && y <= FH - 1) return;   // the ball is on screen
+    BA.x1 = FW - 4; BA.y1 = FH - 4;
+    const mx = FW >> 1, my = FH >> 1, rx = x - mx, ry = y - my;
+    let t = 1;
+    if (rx > 0) t = Math.min(t, (BA.x1 - 3 - mx) / rx); else if (rx < 0) t = Math.min(t, (BA.x0 + 3 - mx) / rx);
+    if (ry > 0) t = Math.min(t, (BA.y1 - 3 - my) / ry); else if (ry < 0) t = Math.min(t, (BA.y0 + 3 - my) / ry);
+    let cx = clampI(Math.round(mx + rx * t), BA.x0 + 3, BA.x1 - 3), cy = clampI(Math.round(my + ry * t), BA.y0 + 3, BA.y1 - 3);
+    if (radar && cx >= RB.x0 - 12 && cy >= RB.y0 - 12) {   // keep clear of the radar box (bottom-right)
+      if (Math.abs(rx) * (FH - 1) > Math.abs(ry) * (FW - 1)) cy = RB.y0 - 12; else cx = RB.x0 - 12;
+    }
+    const A = ARROWS[0], horiz = Math.abs(rx) * FH >= Math.abs(ry) * FW;
+    const dm = Math.round(Math.sqrt((b.x - p.x) * (b.x - p.x) + (b.y - p.y) * (b.y - p.y)));
+    const dn = dm < 0 ? 0 : dm > 199 ? 199 : dm;
+    const str = baDist[dn] || (baDist[dn] = `${dn}M`), tw = textWidth(str);
+    const ink = IDX.WHITE;
+    if (horiz) {
+      const sh = rx > 0 ? A.r : A.l, ax = rx > 0 ? cx + 3 - (sh.w - 1) : cx - 3, ay = clampI(cy - (sh.h >> 1), BA.y0, BA.y1 - sh.h);
+      drawShape(L, sh, ax + 1, ay + 1, IDX.BLACK); drawShape(L, sh, ax, ay, ink);
+      const tx = rx > 0 ? ax - 2 - tw : ax + sh.w + 2;
+      drawText(L, str, tx, clampI(cy - 3, BA.y0, BA.y1 - 7), ink);
+    } else {
+      const sh = ry > 0 ? A.d : A.u, ay = ry > 0 ? cy + 3 - (sh.h - 1) : cy - 3, ax = clampI(cx - (sh.w >> 1), BA.x0, BA.x1 - sh.w);
+      drawShape(L, sh, ax + 1, ay + 1, IDX.BLACK); drawShape(L, sh, ax, ay, ink);
+      const ty = ry > 0 ? ay - 2 - 7 : ay + sh.h + 2;
+      drawText(L, str, clampI(cx - (tw >> 1), BA.x0, BA.x1 - tw), ty, ink);
+    }
+    const ba = s.ballArrow;
+    ba.x = cx; ba.y = cy; ba.dir = horiz ? (rx > 0 ? 'r' : 'l') : (ry > 0 ? 'd' : 'u'); ba.d = dn; ba.tick = state.tick;
   }
 
   /** Edge arrow + digit (hud.md §2, D-DL3): the 12×8 (or 8×14) box is clamped inside ARROW_CLAMP. */
@@ -883,6 +940,7 @@ export function createHud({ T, setup, palette = null }) {
       if (o.markers !== false) {
         if (pipOn && o.pips !== false) for (let k = 0; k < 2; k++) drawMates(L, state, o.prev, o.alpha ?? 1, cam, k, !!o.radar);
         for (let k = 0; k < 2; k++) drawMarker(L, state, o.prev, o.alpha ?? 1, cam, k, tick);
+        for (let k = 0; k < 2; k++) drawBallArrow(L, state, o.prev, o.alpha ?? 1, cam, k, !!o.radar);   // U16 J1
         // U9: NEXT-switch markers and the charge bars
         if (o.swNext && o.next !== false) for (let k = 0; k < 2; k++) drawNext(L, state, o.prev, o.alpha ?? 1, cam, k, o.swNext[k], tick);
         if (o.call && o.calls !== false) drawCalls(L, state, o.prev, o.alpha ?? 1, cam, o.call, tick);   // U15

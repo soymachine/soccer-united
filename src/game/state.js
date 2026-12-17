@@ -136,8 +136,12 @@ export const CTL_KEYS = Object.freeze(['fireT', 'prevFire', 'prevFire2', 'atKick
 // the assist last tick (−2 = never), tx/ty = the spot a through pass was played to for this slot's receiver (−1 none)
 // U11 (D-U11-3): gk = 1 while this slot has selected its keeper (KEEPER button), prevGk = that button held last
 // tick, gkH = the height of the controlled keeper's current dive (0 none / AI, 1 low, 2 mid)
+// U16 J1 (single-player mode, D-U16-J1-1): solo = 1 when this slot controls ONE player for the whole match
+// (setup.humans[s].solo; no switching of any kind: common.setControl refuses to move it); call = the human's
+// call for the ball (0 none, 1 PIDE to feet, 2 PIDE AL HUECO into space; control.js, ai/carrier.js), callT = s
+// since the call (−1 none)
 export function makeCtl() { return stabilizeShape({ fireT: -1, prevFire: false, prevFire2: false, atKicker: -1, switchT: 0, aim: 0, nbT: -1, prevShoot: false, shootT: -1, lockK: -2,
-  prevThru: false, loftT: -1, thruT: -1, assist: 0, asOwn: -2, tx: -1, ty: -1, gk: 0, prevGk: false, gkH: 0 }); }
+  prevThru: false, loftT: -1, thruT: -1, assist: 0, asOwn: -2, tx: -1, ty: -1, gk: 0, prevGk: false, gkH: 0, solo: 0, call: 0, callT: -1 }); }
 
 /**
  * Match bookkeeping (src/game/rules.js, actions.js, ai/*). All numbers.
@@ -373,13 +377,16 @@ function lineupOf(team, lineup) {
   return out;
 }
 
+/** U16 J1: the 11 players a match puts on the pitch for `team` (by formation slot: the line-up, else the starters); null if unknown. */
+export function matchXI(team, lineup = null) { return lineupOf(team, lineup) ?? startersOf(team); }
+
 /**
  * Create a new match in the kick-off phase.
  * @param {object} [setup]
  * @param {number|string} [setup.seed=1]     match seed (→ rngState u32)
  * @param {object[]} [setup.teams]           two teams.json team objects (optional)
  * @param {number} [setup.kickoffTeam=0]     team that kicks off
- * @param {Array<{team:number}|null>} [setup.humans]  human slots 0/1 → team
+ * @param {Array<{team:number, solo?:boolean, player?:number}|null>} [setup.humans]  human slots 0/1 → team (U16 J1: solo + player = formation slot 0..10 controlled for the whole match)
  * @param {object[]} [setup.tactics]        U5: [TacRec|null, TacRec|null] (null → EQUILIBRADO)
  * @param {number[][]} [setup.duties]       U5: [number[11]|null ×2] duty indices by slot (null → 255 = slot default)
  * @param {number[][]} [setup.lineups]      U5: [number[11]|null ×2] shirt numbers by slot (null → starters)
@@ -437,9 +444,13 @@ export function createMatch(setup = {}) {
     const h = humans[s];
     if (!h) continue;
     // U8 co-op: a second slot on the same team starts on the other forward (10)
-    const idx = h.team * TEAM_SIZE + (s === 1 && humans[0] && humans[0].team === h.team ? 10 : 9);
+    // U16 J1 (D-U16-J1-1): single-player mode — humans[s] = { team, solo: true, player: k } controls formation
+    // slot k (0 = the keeper) for the whole match
+    const solo = !!h.solo && Number.isInteger(h.player) && h.player >= 0 && h.player < TEAM_SIZE;
+    const idx = h.team * TEAM_SIZE + (solo ? h.player : s === 1 && humans[0] && humans[0].team === h.team ? 10 : 9);
     state.ctrlOf[s] = idx;
     state.players[idx].ctrl = s;
+    if (solo) { state.ctl[s].solo = 1; state.ctl[s].gk = h.player === 0 ? 1 : 0; }
     // U9 (D-U9-3): assisted auto-switch per slot (humans[s].switchAssist, else setup.switchAssist; OPTIONS)
     const as = h.switchAssist ?? setup.switchAssist;
     state.ctl[s].assist = as === true || as === 1 || as === 'assisted' ? 1 : 0;
@@ -571,6 +582,7 @@ function copyMatch(d, s) {
     e.prevShoot = c.prevShoot ?? false; e.shootT = c.shootT ?? -1; e.lockK = c.lockK ?? -2;
     e.prevThru = c.prevThru ?? false; e.loftT = c.loftT ?? -1; e.thruT = c.thruT ?? -1; e.assist = c.assist ?? 0; e.asOwn = c.asOwn ?? -2; e.tx = c.tx ?? -1; e.ty = c.ty ?? -1;
     e.gk = c.gk ?? 0; e.prevGk = c.prevGk ?? false; e.gkH = c.gkH ?? 0;   // U11
+    e.solo = c.solo ?? 0; e.call = c.call ?? 0; e.callT = c.callT ?? -1;   // U16 J1
   }
   const x = s.aux, y = d.aux;
   y.started = x.started; y.ref = x.ref; y.halfLen = x.halfLen; y.firstKick = x.firstKick; y.kickId = x.kickId; y.kickT = x.kickT;
@@ -706,6 +718,7 @@ export function hashState(state) {
         h.u32(4).q(c.loftT ?? -1, Q.TIME).q(c.thruT ?? -1, Q.TIME).bool(!!c.prevThru).i32(c.assist | 0).i32(c.asOwn ?? -2).q(c.tx ?? -1, Q.POS).q(c.ty ?? -1, Q.POS);
       }
       if (c.gk || c.prevGk || c.gkH) h.u32(5).i32(c.gk | 0).bool(!!c.prevGk).i32(c.gkH | 0);   // U11: only when used
+      if (c.solo || c.call || (c.callT ?? -1) >= 0) h.u32(6).i32(c.solo | 0).i32(c.call | 0).q(c.callT ?? -1, Q.TIME);   // U16 J1: only when used
     }
   } else h.u32(0);
   if (state.aux) { const a = state.aux; for (let i = 0; i < AUX_KEYS.length; i++) h.q(a[AUX_KEYS[i]], Q.TIME); } else h.u32(0);
