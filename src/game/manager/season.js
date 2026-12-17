@@ -14,8 +14,19 @@
 //   topScorers(c, world, leagueId, n) → [{ id, name, club, code, goals }]
 //   roundOf(c, leagueId, r)         → [{ home, away, res }]
 //   seasonSummary(c, world)         → (after the last week) champions, promoted, relegated, the user's finish
-//   nextSeason(c, world)            → a new career for the next season (promotion / relegation applied)
-//   serializeCareer(c) / loadCareer(jsonOrObj) → string / career | null
+//   nextSeason(c, world, data?)     → a new career for the next season (promotion / relegation applied;
+//                                     with `data`, the M3 player pass: ageing, contracts, retirements, youth)
+//   advanceSeason(c, world, data)   → { career, world } (the same, plus the new season's career world)
+//   serializeCareer(c) / loadCareer(jsonOrObj) → string / career | null   (v1 saves are upgraded to v2)
+//
+// U19 M3 (career v2, docs/design/MANAGER-M3.md §7): c.people (people.js overlay), c.fin (finance.js),
+// c.board (board.js), c.min (league minutes of the user's players by id, for the season-end pass),
+// c.report (the last player pass, after NEXT SEASON). The career's world is careerWorld(data, c.people)
+// — `worldFor(c, data)`; `prepareCareer(c, data)` also finishes a v1 → v2 upgrade (fin / board need
+// the world). Sacked (c.board.sacked) = the career is over: the season is played out by the quick
+// engine, no more fixtures, results, releases, renewals or seasons.
+//   releaseUserPlayer(c, world, data, id) / renewUserPlayer(c, world, data, id, { wage, years })
+//                                   → contracts.js result + { world } (the rebuilt world when it changed)
 //
 // Points: 2 for a win in 1990–91 everywhere except England (3), from leagues.json winPoints.
 // Table order: points, goal difference, goals for, wins, then name (D-U18-M2-3).
@@ -27,8 +38,12 @@ import { asciiName, applyCupCondition, ensureCond } from '../cup.js';
 import { buildTeam, clubCodes, bestXI, playerOvr } from './squad.js';
 import { doubleRoundRobin, calendarWeeks } from './fixtures.js';
 import { strengthOf, leagueNorm, tacticFor, simMatch, TACTICS } from './quicksim.js';
+import { emptyPeople, careerWorld, seasonEndPeople, remapByNumber } from './people.js';
+import { releasePlayer, offerRenewal, contractStatus } from './contracts.js';
+import { initFinance, matchdayLedger, seasonEndLedger, book, fmtMoney } from './finance.js';
+import { initBoard, boardAfterMatch, boardSeasonEnd, goalLine, goalTextFor, GOAL_TEXT, VERDICT_TEXT } from './board.js';
 
-export const CAREER_VERSION = 1;
+export const CAREER_VERSION = 2;
 export const CAREER_KIND = 'su-manager';
 
 // ---------------------------------------------------------------------------
@@ -38,7 +53,7 @@ export const CAREER_KIND = 'su-manager';
  * New career. `comp` (optional) = { [leagueId]: [clubIds] } for a later season (promotion /
  * relegation applied); default = the data's leagues. `year` defaults to the data year.
  */
-export function createCareer(world, { clubId, seed = 1, reserved = [], comp = null, year = null, codes = null, history = null }) {
+export function createCareer(world, { clubId, seed = 1, reserved = [], comp = null, year = null, codes = null, history = null, people = null, finFrom = null, boardFrom = null }) {
   seed >>>= 0;
   const y = year ?? world.year;
   const h = { rngState: seedFrom(`${seed}:${y}:fixtures`) };
@@ -58,28 +73,23 @@ export function createCareer(world, { clubId, seed = 1, reserved = [], comp = nu
     codes: codes || clubCodes(world, reserved),
     G, week: 0, md: 0, leagues, cond: {}, news: [], finished: false,
     ...(history ? { history } : {}),
+    people: people || emptyPeople(), min: {},
   };
-  c.user.goal = boardGoal(c, world);
+  // U19 M3: money and the board (finance.js / board.js); the board's goal is the M2 rule with
+  // 'safe' for the weaker half of a second division (D-U19-F-4)
+  initFinance(c, world, { carryFrom: finFrom });
+  initBoard(c, world, { carryFrom: boardFrom });
+  c.user.goal = c.board.goal;
   pushNews(c, `WELCOME TO ${clubName(world, clubId)} - ${c.season} SEASON`);
-  pushNews(c, `THE BOARD EXPECTS: ${GOAL_TEXT[c.user.goal]}`);
+  pushNews(c, `THE BOARD EXPECTS: ${goalTextFor(c.user.goal, world.leagueById.get(c.user.league))}`);
+  pushNews(c, `WAGE BUDGET ${fmtMoney(c.fin.budget.wage)} A MONTH - BALANCE ${fmtMoney(c.fin.bal)}`);
   return c;
 }
 
-const GOAL_TEXT = { title: 'WIN THE LEAGUE', top: 'A TOP-FOUR FINISH', mid: 'A TOP-HALF FINISH', safe: 'AVOID RELEGATION', up: 'PROMOTION' };
-/** The board's target from the club's strength rank in its league. */
-function boardGoal(c, world) {
-  const l = leagueOf(c, c.user.league), ld = world.leagueById.get(l.id);
-  if (ld.tier > 1) {
-    const rank = rankByStrength(c, world, l).indexOf(c.user.club);
-    return rank < Math.max(3, ld.promote || 3) ? 'up' : 'mid';
-  }
-  const rank = rankByStrength(c, world, l).indexOf(c.user.club), n = l.clubs.length;
-  return rank < 2 ? 'title' : rank < 5 ? 'top' : rank < n / 2 ? 'mid' : 'safe';
-}
-function rankByStrength(c, world, l) {
-  return l.clubs.slice().sort((x, y) => strength(c, world, y).ovr - strength(c, world, x).ovr || (x < y ? -1 : 1));
-}
-export function goalText(goal) { return GOAL_TEXT[goal] || ''; }
+/** The board's goal as text (`ld` = the league record: a second division's 'safe' is the bottom three). */
+export function goalText(goal, ld = null) { return ld ? goalTextFor(goal, ld) : GOAL_TEXT[goal] || ''; }
+/** True once the board has sacked the manager: the career is over. */
+export const isSacked = (c) => !!c?.board?.sacked;
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -211,16 +221,82 @@ function finishUserFixture(c, world, f, res, played) {
   playWeeksTo(c, world, f.week);
   c.week = f.week + 1;
   c.md = (c.md | 0) + 1;
+  addMinutes(c, team, played);
   // news: the result, the condition lines, the table position
   const opp = f.userSide ? f.home : f.away, gf = res.s[f.userSide], ga = res.s[1 - f.userSide];
   const word = gf > ga ? 'WIN' : gf < ga ? 'DEFEAT' : 'DRAW';
   pushNews(c, `MD ${f.round + 1}: ${word} ${gf}-${ga} ${f.userSide ? 'AT' : 'V'} ${clubName(world, opp)}`);
   for (const n of cup.news || []) pushNews(c, n);
+  // U19 M3: the matchday's money (gate at home, TV, commercial, wages, costs), then the board
+  if (c.fin) bookMatchday(c, world, f, res);
+  let sacked = null;
+  if (c.board) {
+    const b = boardAfterMatch(c, world, { fixture: f, res });
+    for (const n of b.news) pushNews(c, n);
+    sacked = b.sacked || null;
+  }
   const pos = leagueTable(c, world, f.league).findIndex((r) => r.club === c.user.club) + 1;
   c.lastPos = pos;
-  if (!nextUserFixture(c)) finishSeason(c, world);
-  else if (pos === 1) pushNews(c, `TOP OF THE TABLE AFTER ${f.round + 1} MATCHES`);
+  if (sacked) { c.sackedAt = { pos, pts: leagueTable(c, world, f.league)[pos - 1].pts }; playOutSacked(c, world); }
+  else if (!nextUserFixture(c)) finishSeason(c, world);
+  else {
+    if (pos === 1) pushNews(c, `TOP OF THE TABLE AFTER ${f.round + 1} MATCHES`);
+    expiryReminder(c, world, f);
+  }
   return res;
+}
+
+/**
+ * U19 M3 (D-U19-O-2): an unrenewed contract of the user's club ends at NEXT SEASON, so the news
+ * reminds the user with 2/3 of the league played and again with 5 matches left.
+ */
+function expiryReminder(c, world, f) {
+  const R = f.rounds, left = R - (f.round + 1);
+  if (left !== 5 && f.round + 1 !== Math.ceil((2 * R) / 3)) return;
+  const n = world.squadOf(c.user.club).filter((p) => contractStatus(c, world, p.id)?.expiring).length;
+  if (n > 0) pushNews(c, `${n} CONTRACT${n > 1 ? 'S' : ''} END IN THE SUMMER - SEE CONTRACTS`);
+}
+
+function bookMatchday(c, world, f, res) {
+  const entries = matchdayLedger(c, world, f, res);
+  book(c, entries);
+  const g = entries.find((e) => e.k === 'gate');
+  if (g) c.fin.lastAtt = { md: c.md | 0, att: g.att, opp: f.away };
+}
+
+/** League minutes of the user's players by id (Σ frac of the matches played; c.min). */
+function addMinutes(c, team, played) {
+  if (!c.min) return;
+  const idOf = new Map(team.players.map((p) => [p.num, p.id]));
+  for (const q of played || []) {
+    const id = idOf.get(q.num);
+    if (!id || !(q.frac > 0)) continue;
+    c.min[id] = Math.round(100 * ((c.min[id] || 0) + Math.min(1, q.frac))) / 100;
+  }
+}
+/**
+ * The minutes share for the season-end pass: { id: Σ frac / league rounds } (0..1). A career that
+ * started tracking mid-season (a v1 save) divides by the rounds tracked; none tracked → null (the
+ * CPU rule by squad rank, people.js).
+ */
+export function seasonMinutes(c) {
+  const l = leagueOf(c, c.user.league), R = l.rounds.length - (c.minFrom | 0);
+  if (!c.min || R <= 0) return null;
+  const out = {};
+  for (const [id, v] of Object.entries(c.min)) out[id] = Math.min(1, Math.round(1000 * v / R) / 1000);
+  return out;
+}
+
+/** Sacked mid-season: the quick engine plays the club's remaining matches; the season is finished, the career over. */
+function playOutSacked(c, world) {
+  const l = leagueOf(c, c.user.league);
+  for (let f = nextUserFixture(c); f; f = nextUserFixture(c)) l.res[f.round][f.k] = simFixture(c, world, l, f.round, f.k);
+  playWeeksTo(c, world, c.G);
+  c.week = c.G;
+  c.finished = true;
+  c.summary = seasonSummary(c, world);
+  c.summary.user.sacked = true;
+  c.summary.user.verdict = 'sacked';
 }
 
 /**
@@ -268,7 +344,7 @@ function leagueCondition(c, team, names, key, played, goals, outcome) {
 /** The match engine's result for the user's fixture: score + scorers by side and shirt number. */
 export function recordUserResult(c, world, result) {
   const f = nextUserFixture(c);
-  if (!f || c.finished) return null;
+  if (!f || c.finished || isSacked(c)) return null;
   const th = clubTeam(c, world, f.home), ta = clubTeam(c, world, f.away);
   const idOf = (side, num) => (side ? ta : th).players.find((p) => p.num === num)?.id || null;
   const g = [];
@@ -291,7 +367,7 @@ function defaultPlayed(c, world, xi = null) {
 /** SIMULATE: the quick engine plays the user's fixture (with the user's XI and condition). */
 export function simulateUserMatch(c, world, { lineup = null } = {}) {
   const f = nextUserFixture(c);
-  if (!f || c.finished) return null;
+  if (!f || c.finished || isSacked(c)) return null;
   const l = leagueOf(c, f.league), us = userStrength(c, world, lineup);
   const res = simFixture(c, world, l, f.round, f.k, { [c.user.club]: us.str });
   return finishUserFixture(c, world, f, res, defaultPlayed(c, world, us.xi));
@@ -349,7 +425,23 @@ function finishSeason(c, world) {
   if (me.champion) pushNews(c, 'CHAMPIONS! THE TITLE IS YOURS');
   if (me.promoted) pushNews(c, 'PROMOTED TO THE FIRST DIVISION!');
   if (me.relegated) pushNews(c, 'RELEGATED - A SAD DAY FOR THE CLUB');
-  pushNews(c, me.goalMet ? 'THE BOARD IS PLEASED WITH YOUR SEASON' : 'THE BOARD IS DISAPPOINTED');
+  // U19 M3: prize money, then the board's verdict (its `met` is the goal rule; 'sacked' ends the career)
+  if (c.fin) {
+    const e = seasonEndLedger(c, world, s);
+    book(c, e);
+    const prize = e.reduce((t, x) => t + x.amt, 0);
+    if (prize) pushNews(c, `PRIZE MONEY ${fmtMoney(prize)}`);
+    s.fin = { in: c.fin.season.in, out: c.fin.season.out, net: c.fin.season.in - c.fin.season.out, bal: c.fin.bal, prize };
+  }
+  if (c.board) {
+    const v = boardSeasonEnd(c, world, s);
+    me.goalMet = v.met; me.verdict = v.verdict; me.conf = v.conf;
+    if (v.sacked) me.sacked = true;
+    pushNews(c, VERDICT_TEXT[v.verdict]);
+    // contracts that end this summer (people.js lets them go at NEXT SEASON unless renewed)
+    const exp = world.squadOf(c.user.club).filter((p) => p.contract && p.contract.until <= c.year + 1).length;
+    if (exp && !v.sacked) pushNews(c, `${exp} CONTRACT${exp > 1 ? 'S END' : ' ENDS'} - RENEW BEFORE NEXT SEASON`);
+  } else pushNews(c, me.goalMet ? 'THE BOARD IS PLEASED WITH YOUR SEASON' : 'THE BOARD IS DISAPPOINTED');
 }
 export function ordinal(n) { const s = n % 100 >= 11 && n % 100 <= 13 ? 'TH' : ['TH', 'ST', 'ND', 'RD'][n % 10] || 'TH'; return `${n}${s}`; }
 
@@ -375,8 +467,8 @@ export function seasonSummary(c, world) {
   const ul = leagues.find((s) => s.id === c.user.league), t = leagueTable(c, world, c.user.league);
   const pos = t.findIndex((r) => r.club === c.user.club) + 1, row = t[pos - 1];
   const goal = c.user.goal, n = t.length;
-  const goalMet = goal === 'title' ? pos === 1 : goal === 'top' ? pos <= 4 : goal === 'mid' ? pos <= n / 2
-    : goal === 'up' ? ul.up.includes(c.user.club) : !ul.down.includes(c.user.club);
+  // U19 M3: the board's line (board.js goalLine; a second division's 'safe' = out of the bottom three)
+  const goalMet = goal === 'up' ? ul.up.includes(c.user.club) : pos <= goalLine(goal, n, world.leagueById.get(c.user.league)) && !ul.down.includes(c.user.club);
   return {
     season: c.season, leagues, comp,
     user: { pos, pts: row?.pts ?? 0, row, champion: pos === 1, promoted: ul.up.includes(c.user.club), relegated: ul.down.includes(c.user.club),
@@ -384,23 +476,153 @@ export function seasonSummary(c, world) {
   };
 }
 
-/** The next season: the same players (no ageing or transfers in M2), new fixtures, promotion / relegation applied. */
-export function nextSeason(c, world) {
+/**
+ * The next season: new fixtures, promotion / relegation applied; money and board confidence carry
+ * over. With `data` (the three data files), the M3 player pass runs first (people.js
+ * seasonEndPeople on this season's world: contracts, retirements, ageing, youth) and the new
+ * season is built on the new career world, returned too. null when the manager was sacked.
+ */
+export function advanceSeason(c, world, data = null) {
+  if (isSacked(c)) return null;
   const s = c.summary || seasonSummary(c, world);
-  const history = [...(c.history || []), { season: c.season, league: c.user.league, pos: s.user.pos, pts: s.user.pts }];
-  const n = createCareer(world, { clubId: c.user.club, seed: (c.seed + 0x9e3779b9) >>> 0, comp: s.comp, year: c.year + 1, codes: c.codes, history });
+  const verdict = c.board?.last?.season === c.season ? c.board.last.verdict : null;
+  const history = [...(c.history || []), { season: c.season, league: c.user.league, pos: s.user.pos, pts: s.user.pts, ...(verdict ? { verdict } : {}) }];
+  let people = c.people || emptyPeople(), report = null, w2 = world;
+  if (data) {
+    ({ people, report } = seasonEndPeople(c, world, { minutes: seasonMinutes(c) }));
+    w2 = careerWorld(data, people, c.year + 1);
+  }
+  const n = createCareer(w2, {
+    clubId: c.user.club, seed: (c.seed + 0x9e3779b9) >>> 0, comp: s.comp, year: c.year + 1, codes: c.codes, history,
+    people, finFrom: c.fin || null, boardFrom: c.board || null,
+  });
   n.user.tactic = c.user.tactic;
-  return n;
+  if (report) {
+    const { counts, ...mine } = report;
+    n.report = mine;
+    const parts = [];
+    if (mine.retired.length) parts.push(`${mine.retired.length} RETIRED`);
+    if (mine.left.length) parts.push(`${mine.left.length} LEFT`);
+    if (mine.youth.length) parts.push(`${mine.youth.length} YOUTH IN`);
+    if (parts.length) pushNews(n, `PRE-SEASON: ${parts.join(', ')}`);
+    if (mine.renewed.length) pushNews(n, mine.renewed.length > 1 ? `${mine.renewed.length} PLAYERS STAY ON NEW CONTRACTS` : 'ONE PLAYER STAYS ON A NEW CONTRACT');
+  }
+  return { career: n, world: w2 };
+}
+export function nextSeason(c, world, data = null) { return advanceSeason(c, world, data)?.career ?? null; }
+
+// ---------------------------------------------------------------------------
+// U19 M3: the career world, contracts in the season, v1 → v2
+// ---------------------------------------------------------------------------
+/** The career's world: the data with the career's player overlay (people.js careerWorld) for its season. */
+export function worldFor(c, data) { return careerWorld(data, c.people || emptyPeople(), c.year); }
+
+/**
+ * The world for a loaded career, finishing a v1 → v2 upgrade (loadCareer adds the overlay; money
+ * and the board need the world): c.fin from the club's starting balance with the matchdays already
+ * played booked again (deterministic), c.board fresh (confidence 60) with the v1 goal kept.
+ */
+export function prepareCareer(c, data) {
+  const w = worldFor(c, data);
+  migrateCareer(c, w);
+  return w;
+}
+export function migrateCareer(c, world) {
+  if (!c.people) c.people = emptyPeople();
+  const done = userFixtures(c).filter((f) => f.res);
+  if (!c.min) { c.min = {}; c.minFrom = done.length; }
+  if (!c.fin) {
+    initFinance(c, world);
+    done.forEach((f, i) => book(c, matchdayLedger(c, world, f, f.res).map((e) => ({ ...e, md: i + 1 }))));
+    if (c.finished && c.summary) book(c, seasonEndLedger(c, world, c.summary));
+  }
+  if (!c.board) {
+    initBoard(c, world);
+    if (c.user.goal) c.board.goal = c.user.goal;
+    c.board.games = done.length;
+  }
+  c.user.goal = c.board.goal;
+  return c;
+}
+/** Every fixture of the user's club this season, in round order: { id, league, round, k, home, away, userSide, res }. */
+export function userFixtures(c) {
+  const l = leagueOf(c, c.user.league), out = [];
+  for (let r = 0; r < l.rounds.length; r++) {
+    const k = l.rounds[r].findIndex(([x, y]) => l.clubs[x] === c.user.club || l.clubs[y] === c.user.club);
+    if (k < 0) continue;
+    const [x, y] = l.rounds[r][k], home = l.clubs[x], away = l.clubs[y];
+    out.push({ id: fixtureId(l.id, r, k), league: l.id, round: r, k, home, away, userSide: home === c.user.club ? 0 : 1, week: l.weeks[r], res: l.res[r][k] });
+  }
+  return out;
+}
+
+const pName = (world, id) => { const p = world.playerById.get(id); return asciiName(p?.shortAscii || p?.short || p?.name || '?'); };
+/**
+ * Release a player of the user's club (contracts.js releasePlayer): the settlement is booked
+ * ({ k: 'release' }), the world rebuilt from `data` and the condition records (c.cond, by shirt
+ * number) moved to the new numbers by player id. → { ok, cost, months, world, oldTeam, newTeam } | { ok:false, reason }
+ */
+export function releaseUserPlayer(c, world, data, id) {
+  if (isSacked(c)) return { ok: false, cost: 0, reason: 'over' };
+  const oldTeam = clubTeam(c, world, c.user.club), name = pName(world, id);
+  const r = releasePlayer(c, world, id);
+  if (!r.ok) return r;
+  if (c.fin && r.cost) book(c, [{ k: 'release', amt: -r.cost }]);
+  const w2 = worldFor(c, data), newTeam = clubTeam(c, w2, c.user.club);
+  c.cond = remapByNumber(c.cond, oldTeam, newTeam);
+  pushNews(c, `${name} RELEASED - SETTLEMENT ${fmtMoney(r.cost)}`);
+  return { ...r, world: w2, oldTeam, newTeam };
+}
+/**
+ * A saved lineup (11 shirt numbers of `oldTeam`) moved to `newTeam`'s numbers by player id (numbers
+ * follow the squad order, so they change when the squad does). A player no longer in the squad is
+ * replaced by the first free player of the same line in the new team's order (XI, then bench);
+ * a keeper only by a keeper. null when it cannot be rebuilt.
+ */
+export function remapLineup(lineup, oldTeam, newTeam) {
+  if (!Array.isArray(lineup) || lineup.length !== 11) return null;
+  const oldBy = new Map(oldTeam.players.map((p) => [p.num, p]));
+  const numOf = new Map(newTeam.players.map((p) => [p.id, p.num]));
+  const out = lineup.map((n) => numOf.get(oldBy.get(n)?.id) ?? null);
+  const used = new Set(out.filter((n) => n != null));
+  for (let i = 0; i < 11; i++) {
+    if (out[i] != null) continue;
+    const pos = oldBy.get(lineup[i])?.pos;
+    const free = newTeam.players.filter((p) => !used.has(p.num));
+    const q = free.find((p) => p.pos === pos) || (pos === 'GK' ? null : free.find((p) => p.pos !== 'GK'));
+    if (!q) return null;
+    out[i] = q.num; used.add(q.num);
+  }
+  return out;
+}
+
+/** A renewal offer (contracts.js offerRenewal); an accepted one rebuilds the world (the new wage counts at once). */
+export function renewUserPlayer(c, world, data, id, offer) {
+  if (isSacked(c)) return { ok: false, reason: 'over' };
+  const r = offerRenewal(c, world, id, offer);
+  if (!r.ok) return r;
+  const w2 = worldFor(c, data);
+  pushNews(c, `${pName(world, id)} SIGNS UNTIL ${r.until} - ${fmtMoney(r.wage)} A MONTH`);
+  return { ...r, world: w2 };
 }
 
 // ---------------------------------------------------------------------------
 // Save
 // ---------------------------------------------------------------------------
 export function serializeCareer(c) { return JSON.stringify(c); }
+/**
+ * A saved career, or null. v1 (U18 M2) saves are upgraded: v 2, an empty player overlay, minutes
+ * tracked from now; c.fin / c.board need the world — prepareCareer(c, data) finishes the upgrade.
+ */
 export function loadCareer(src) {
   try {
     const c = typeof src === 'string' ? JSON.parse(src) : src;
-    if (!c || c.kind !== CAREER_KIND || c.v !== CAREER_VERSION || !Array.isArray(c.leagues) || !c.user?.club || !c.codes) return null;
+    if (!c || c.kind !== CAREER_KIND || (c.v !== CAREER_VERSION && c.v !== 1) || !Array.isArray(c.leagues) || !c.user?.club || !c.codes) return null;
+    if (c.v === 1) {
+      c.v = CAREER_VERSION;
+      if (!c.people) c.people = emptyPeople();
+      if (!c.min) { c.min = {}; c.minFrom = userFixtures(c).filter((f) => f.res).length; }
+    }
     return c;
   } catch { return null; }
 }

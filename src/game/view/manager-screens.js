@@ -2,7 +2,9 @@
 // here, as it does the 'cup*' screens to cup-screens.js): entry (continue / new / import), league
 // pick, club pick (kit figures, rating), the season hub (next fixture: PLAY / SIMULATE), league
 // table (paged), matchday results, top scorers, squad status (form / fitness / injuries), news,
-// season summary. Pixel UI on the 320×256 HUD layer. The season is game/manager/season.js (pure);
+// season summary. U19 M3: CONTRACTS (renew / release), FINANCES, BOARD, the PRE-SEASON REPORT after
+// NEXT SEASON and the SACKED screen; the hub shows the balance and the board's confidence.
+// Pixel UI on the 320×256 HUD layer. The season is game/manager/season.js (pure);
 // this module owns UI state, the lazy data load and the saves (manager/store.js, IndexedDB).
 //
 //   const ms = createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, U, playMatch, editTactic });
@@ -16,20 +18,36 @@ import { drawText, drawTextC, drawTextR, fillRect, strokeRect, panel } from '../
 import { condLabel } from '../conditions.js';
 import { IDX } from '../hud.js';
 import { asciiName } from '../cup.js';
-import { indexWorld, buildTeam, clubCodes, teamOvr } from '../manager/squad.js';
+import { indexWorld, buildTeam, clubCodes, teamOvr, ageOn } from '../manager/squad.js';
 import { strengthOf, TACTICS, TACTIC_NAMES } from '../manager/quicksim.js';
 import {
   createCareer, nextUserFixture, recordUserResult, simulateUserMatch, leagueTable, topScorers, roundOf, playedRounds,
-  userTeam, clubTeam, clubName, leagueOf, nextSeason, setTactic, goalText, ordinal, serializeCareer, loadCareer,
+  userTeam, clubTeam, clubName, leagueOf, setTactic, goalText, ordinal, serializeCareer, loadCareer,
+  advanceSeason, prepareCareer, isSacked, releaseUserPlayer, renewUserPlayer, remapLineup,
 } from '../manager/season.js';
+import { contractStatus, releaseCost, preferredYears, MAX_TALKS } from '../manager/contracts.js';
+import { fmtMoney, wageBill, stadium } from '../manager/finance.js';
+import { goalLine, VERDICT_TEXT } from '../manager/board.js';
 import { loadManagerData, createStore, exportName, pickFile } from '../manager/store.js';
 import { loadSavedTactic } from './squad.js';
 
-const SCREENS = new Set(['mgr', 'mgrleague', 'mgrclub', 'mgrhub', 'mgrtable', 'mgrresults', 'mgrscorers', 'mgrsquad', 'mgrnews', 'mgrend']);
+const SCREENS = new Set(['mgr', 'mgrleague', 'mgrclub', 'mgrhub', 'mgrtable', 'mgrresults', 'mgrscorers', 'mgrsquad', 'mgrnews', 'mgrend',
+  'mgrcontracts', 'mgrplayer', 'mgrfin', 'mgrboard', 'mgrreport', 'mgrsacked']);   // U19 M3
 const W = IDX.WHITE, G = IDX.GREY, R = IDX.RED;
 const COUNTRY = { ENG: 'ENGLAND', ESP: 'SPAIN', ITA: 'ITALY', GER: 'WEST GERMANY', FRA: 'FRANCE' };
 const TABLE_ROWS = 12, CLUB_ROWS = 10, SQUAD_ROWS = 20, NEWS_ROWS = 17;
 const FORM_ARW = { '-2': '▼▼', '-1': '▼', 0: '-', 1: '▲', 2: '▲▲' };
+// U19 M3
+const HUB_ROWS = 8, CON_ROWS = 18, LINE_ORDER = { GK: 0, DF: 1, MF: 2, FW: 3 };
+const KIND = { gate: 'GATE', tv: 'TV', comm: 'COMMERCIAL', wages: 'WAGES', costs: 'RUNNING COSTS', release: 'RELEASE', prize: 'PRIZE MONEY', bonus: 'PROMO BONUS', parachute: 'PARACHUTE' };
+/** A monthly wage with one decimal under 100K ('12.4K'); fmtMoney above. */
+export function fmtWage(x) {
+  const v = Math.round(x || 0);
+  if (Math.abs(v) >= 100000 || Math.abs(v) < 1000) return fmtMoney(v);
+  return `${(v / 1000).toFixed(1).replace(/\.0$/, '')}K`;
+}
+const signed = (x) => `${x > 0 ? '+' : ''}${fmtMoney(x)}`;
+const pShort = (p) => asciiName(p?.shortAscii || p?.short || p?.name || '?');
 
 export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, U, playMatch, editTactic }) {
   const ms = {
@@ -40,12 +58,15 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
     rRound: 0, rNext: 'mgrhub',                  // results: round shown, where CONTINUE goes
     sLeague: 0, sqPage: 0, nPage: 0,
     note: null, noteT: -1e9, busy: false,
+    baseWorld: null,                             // U19 M3: the data world (club pick); ms.world = the career's
+    cSel: 0, offer: null,                        // CONTRACTS: selected row; the player panel's offer state
   };
   const has = (sc) => SCREENS.has(sc);
   const c = () => ms.career;
   const world = () => ms.world;
   function note(s) { ms.note = s; ms.noteT = m.t; }
   function to(screen) { go(screen, { replace: true }); m.prev.length = 0; m.prev.push('play'); }
+  function to0(screen) { to(screen); m.sel = 0; }   // U19 M3: a screen whose only item is BACK / CONTINUE
   const store = () => ms.store || (ms.store = env.mgrStore?.() || createStore());
   const reserved = () => (env.nationalCodes?.() || []);
 
@@ -55,7 +76,7 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
     if (!ms.loading) {
       ms.loadErr = '';
       ms.loading = (env.mgrData?.() || loadManagerData(1990)).then((d) => {
-        ms.data = d; ms.world = indexWorld(d); return ms.world;
+        ms.data = d; ms.baseWorld = ms.world = indexWorld(d); return ms.world;
       }).catch((e) => { ms.loadErr = 'COULD NOT LOAD THE DATA'; ms.loading = null; console.warn('manager data', e); throw e; });
     }
     return ms.loading;
@@ -78,13 +99,44 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
   function hub() {
     if (!c()) { to('mgr'); return; }
     env.actions('figures', []);
+    if (isSacked(c())) { to0('mgrsacked'); return; }   // U19 M3: the career is over
     to('mgrhub');
+  }
+  /** U19 M3: take a career (new, loaded, imported) and build its world (player overlay; v1 saves upgraded). */
+  function useCareer(cr) {
+    ms.career = cr;
+    if (cr && ms.data) ms.world = prepareCareer(cr, ms.data);
+    ms.cSel = 0; ms.offer = null; ms.endShown = false; ms.note = null;
   }
   function startCareer(clubId) {
     const seed = (env.mgrSeed?.() ?? (Math.imul(m.t + 77, 2654435761) >>> 0)) >>> 0;
-    ms.career = createCareer(world(), { clubId, seed, reserved: reserved() });
+    ms.world = ms.baseWorld || ms.world;
+    useCareer(createCareer(world(), { clubId, seed, reserved: reserved() }));
     save();
     hub();
+  }
+  /** U19 M3: NEXT SEASON — the player pass, the new season's world, then the pre-season report. */
+  function goNextSeason() {
+    const cr = c();
+    if (!cr || !cr.finished || isSacked(cr)) return;
+    const oldTeam = clubTeam(cr, world(), cr.user.club);
+    const r = advanceSeason(cr, world(), ms.data);
+    if (!r) return;
+    ms.career = r.career; ms.world = r.world; ms.endShown = false; ms.cSel = 0; ms.note = null;
+    remapSavedTactic(oldTeam, clubTeam(r.career, r.world, r.career.user.club));
+    save();
+    env.actions('figures', []);
+    to0(r.career.report ? 'mgrreport' : 'mgrhub');
+  }
+  /** U19 M3: the saved tactic (localStorage su.tac.<code>, shirt numbers) follows the players by id after a squad change. */
+  function remapSavedTactic(oldTeam, newTeam) {
+    const st = env.tacticStorage?.() ?? globalThis.localStorage;
+    try {
+      const key = `su.tac.${newTeam.code}`, s = JSON.parse(st?.getItem(key) || 'null');
+      if (!s || !Array.isArray(s.lineup)) return;
+      const lu = remapLineup(s.lineup, oldTeam, newTeam);
+      if (lu) st.setItem(key, JSON.stringify({ ...s, lineup: lu }));
+    } catch { /* private mode */ }
   }
   async function importSave() {
     const txt = await (env.mgrPickFile?.() || pickFile());
@@ -92,7 +144,7 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
     await ensureData().catch(() => null);
     const cr = loadCareer(txt);
     if (!cr || !ms.world?.clubById.has(cr.user.club)) { note('NOT A MANAGER SAVE'); return; }
-    ms.career = cr; save(); hub();
+    useCareer(cr); save(); hub();
   }
   function exportSave() {
     const cr = c();
@@ -188,6 +240,95 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
     to('mgrtable');
   }
 
+  // ---- U19 M3: contracts ----
+  /** The user's squad for CONTRACTS: by line (GK, DF, MF, FW), then overall. */
+  function conList() {
+    const cr = c(), w = world();
+    return w.squadOf(cr.user.club).slice().sort((a, b) => LINE_ORDER[a.pos] - LINE_ORDER[b.pos] || b.ovr - a.ovr || (a.id < b.id ? -1 : 1));
+  }
+  function contractsInput(ev) {
+    const t = ev.type, list = conList(), n = list.length, pages = Math.max(1, Math.ceil(n / CON_ROWS));
+    ms.cSel = Math.max(0, Math.min(n - 1, ms.cSel));
+    if (t === 'up') ms.cSel = (ms.cSel - 1 + n) % n;
+    else if (t === 'down') ms.cSel = (ms.cSel + 1) % n;
+    else if (t === 'left' || t === 'right') {
+      const pg = (Math.floor(ms.cSel / CON_ROWS) + (t === 'left' ? -1 : 1) + pages) % pages;
+      ms.cSel = Math.min(n - 1, pg * CON_ROWS + (ms.cSel % CON_ROWS));
+    } else if (t === 'fire' || t === 'pause') { if (list[ms.cSel]) openPlayer(list[ms.cSel].id); }
+    else if (t === 'tap') {
+      if (ev.y >= 224) { hub(); return; }
+      const r = Math.floor((ev.y - 45 + 2) / 9), k = Math.floor(ms.cSel / CON_ROWS) * CON_ROWS + r;
+      if (r >= 0 && r < CON_ROWS && k < n) { if (k === ms.cSel) openPlayer(list[k].id); else ms.cSel = k; }
+    }
+  }
+  function openPlayer(id) {
+    const cr = c(), w = world(), p = w.playerById.get(id), st = contractStatus(cr, w, id);
+    if (!p || !st) return;
+    const age = ageOn(p.birth, cr.year) ?? 25;
+    const years = Math.max(1, Math.min(5, preferredYears(p, age)));
+    ms.offer = { id, wage: Math.ceil(st.demand / 10) * 10, years, msg: '', ink: W, confirm: false };
+    go('mgrplayer', { replace: true }); m.prev.length = 0; m.prev.push('play');
+    m.sel = 0;
+  }
+  function closePlayer() { ms.offer = null; to0('mgrcontracts'); }
+  function wageStep() { const st = contractStatus(c(), world(), ms.offer.id); return Math.max(100, Math.round((st?.demand || 1000) * 0.05 / 10) * 10); }
+  function stepWage(d) {
+    const o = ms.offer, st = contractStatus(c(), world(), o.id), step = wageStep();
+    o.wage = Math.max(step, Math.min(Math.round(3 * st.demand / 10) * 10, o.wage + d * step));
+  }
+  function makeOffer() {
+    const cr = c(), o = ms.offer, w = world(), p = w.playerById.get(o.id);
+    const r = renewUserPlayer(cr, w, ms.data, o.id, { wage: o.wage, years: o.years });
+    if (r.ok) {
+      ms.world = r.world;
+      o.msg = `ACCEPTED: ${pShort(p)} SIGNS UNTIL ${r.until}`; o.ink = U()[0];
+      save();
+      return;
+    }
+    o.ink = R;
+    o.msg = r.reason === 'talks' ? "HE WON'T TALK AGAIN UNTIL THE SUMMER"
+      : r.reason === 'shorter' ? 'THAT WOULD SHORTEN HIS CONTRACT'
+      : r.reason === 'counter' ? `CLOSE - HE WANTS ${fmtWage(r.counter.wage)} FOR ${r.counter.years} YEAR${r.counter.years > 1 ? 'S' : ''}`
+      : r.reason === 'low' ? `REFUSED - HE ASKS ${fmtWage(r.counter.wage)} FOR ${r.counter.years} YEAR${r.counter.years > 1 ? 'S' : ''}`
+      : 'NOT POSSIBLE';
+    save();
+  }
+  function doRelease() {
+    const cr = c(), o = ms.offer, w = world(), p = w.playerById.get(o.id);
+    const r = releaseUserPlayer(cr, w, ms.data, o.id);
+    o.confirm = false;
+    if (!r.ok) {
+      o.ink = R; o.msg = r.reason === 'squad' ? 'THE SQUAD CANNOT DROP BELOW 16' : r.reason === 'gk' ? 'YOU NEED TWO GOALKEEPERS' : 'NOT POSSIBLE';
+      m.sel = 3;
+      return;
+    }
+    ms.world = r.world;
+    remapSavedTactic(r.oldTeam, r.newTeam);
+    save();
+    ms.offer = null;
+    note(`${pShort(p)} RELEASED - ${fmtMoney(r.cost)} PAID`);
+    to('mgrcontracts');
+  }
+  function playerItems() {
+    const o = ms.offer;
+    if (!o) return [{ label: 'BACK', x: 56, y: 176, fire: () => closePlayer() }];
+    const yr = (d) => () => { o.years = Math.max(1, Math.min(5, o.years + d)); };
+    const out = [
+      { label: 'WAGE OFFER', fire: () => stepWage(1), left: () => stepWage(-1), right: () => stepWage(1) },
+      { label: 'CONTRACT LENGTH', fire: yr(1), left: yr(-1), right: yr(1) },
+      { label: 'MAKE THE OFFER', fire: () => makeOffer() },
+    ];
+    if (o.confirm) {
+      out.push({ label: 'CONFIRM RELEASE', fire: () => doRelease() });
+      out.push({ label: 'CANCEL', fire: () => { o.confirm = false; m.sel = 3; } });
+    } else {
+      out.push({ label: 'RELEASE PLAYER', fire: () => { o.confirm = true; o.msg = ''; m.sel = 3; } });
+      out.push({ label: 'BACK', fire: () => closePlayer() });
+    }
+    out.forEach((it, i) => { it.x = 40; it.y = 116 + 12 * i; });
+    return out;
+  }
+
   // ---- items ----
   function items(screen) {
     const cr = c();
@@ -195,8 +336,8 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
       case 'mgr': {
         if (!ms.world) return [{ label: 'BACK', x: 140, y: 200, fire: () => to('play') }];
         const out = [];
-        if (ms.saved) out.push({ label: 'CONTINUE CAREER', fire: () => { ms.career = ms.saved; hub(); } });
-        out.push({ label: 'NEW CAREER', fire: () => { to('mgrleague'); } });
+        if (ms.saved) out.push({ label: 'CONTINUE CAREER', fire: () => { useCareer(ms.saved); hub(); } });
+        out.push({ label: 'NEW CAREER', fire: () => { ms.world = ms.baseWorld || ms.world; to('mgrleague'); } });
         out.push({ label: 'IMPORT SAVE', fire: () => { importSave(); } });
         out.push({ label: 'BACK', fire: () => to('play') });
         out.forEach((it, i) => { it.x = 104; it.y = 140 + 14 * i; });
@@ -221,25 +362,46 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
           if (editTactic) out.push({ label: 'SQUAD + TACTIC', fire: () => tactics() });
         } else {
           out.push({ label: 'SEASON SUMMARY', fire: () => to('mgrend') });
-          out.push({ label: 'NEXT SEASON', fire: () => { ms.career = nextSeason(cr, world()); save(); hub(); } });
+          out.push({ label: 'NEXT SEASON', fire: () => goNextSeason() });
         }
         out.push({ label: 'SQUAD STATUS', fire: () => { ms.sqPage = 0; to('mgrsquad'); } });
+        // U19 M3: contracts, money, the board (and the pre-season report until the first match)
+        out.push({ label: 'CONTRACTS', fire: () => { ms.offer = null; to0('mgrcontracts'); } });
+        out.push({ label: 'FINANCES', fire: () => to0('mgrfin') });
+        out.push({ label: 'THE BOARD', fire: () => to0('mgrboard') });
+        if (cr.report && !cr.md && !cr.finished) out.push({ label: 'PRE-SEASON REPORT', fire: () => to0('mgrreport') });
         out.push({ label: 'LEAGUE TABLE', fire: () => openTable() });
         out.push({ label: 'RESULTS', disabled: playedRounds(cr) === 0, fire: () => { ms.rRound = Math.max(0, playedRounds(cr) - 1); ms.rNext = 'mgrhub'; to('mgrresults'); } });
         out.push({ label: 'TOP SCORERS', fire: () => { ms.sLeague = Math.max(0, cr.leagues.findIndex((l) => l.id === cr.user.league)); to('mgrscorers'); } });
         out.push({ label: 'NEWS', fire: () => { ms.nPage = 0; to('mgrnews'); } });
         out.push({ label: 'EXPORT SAVE', fire: () => exportSave() });
         out.push({ label: 'SAVE AND QUIT', fire: () => { save(); env.actions('mainMenu'); } });
-        out.forEach((it, i) => { it.x = 56; it.y = 92 + 10 * i; });
+        // U19 M3: two columns of HUB_ROWS (left / right jump between them)
+        out.forEach((it, i) => { it.x = i < HUB_ROWS ? 24 : 172; it.y = 117 + 10 * (i % HUB_ROWS); });
         return out;
       }
-      case 'mgrtable': case 'mgrscorers': case 'mgrsquad': case 'mgrnews':
+      case 'mgrtable': case 'mgrscorers': case 'mgrsquad': case 'mgrnews': case 'mgrfin': case 'mgrboard':
         return [{ label: 'BACK', x: 140, y: 228, fire: () => hub() }];
-      case 'mgrresults':
-        return [{ label: 'CONTINUE', x: 136, y: 228, fire: () => (ms.rNext === 'mgrhub' && cr?.finished && !ms.endShown ? (ms.endShown = true, to('mgrend')) : to(ms.rNext)) }];
-      case 'mgrend':
+      case 'mgrcontracts':
+        return [{ label: 'BACK', x: 140, y: 228, fire: () => hub() }];
+      case 'mgrplayer': return playerItems();
+      case 'mgrreport':
+        return [{ label: 'CONTINUE', x: 136, y: 228, fire: () => hub() }];
+      case 'mgrsacked':
         return [
-          { label: 'NEXT SEASON', x: 60, y: 228, fire: () => { ms.career = nextSeason(cr, world()); ms.endShown = false; save(); hub(); } },
+          { label: 'NEW CAREER', x: 60, y: 228, fire: () => { ms.world = ms.baseWorld || ms.world; to('mgrleague'); } },
+          { label: 'MAIN MENU', x: 190, y: 228, fire: () => { env.actions('mainMenu'); } },
+        ];
+      case 'mgrresults':
+        return [{ label: 'CONTINUE', x: 136, y: 228, fire: () => {
+          if (ms.rNext !== 'mgrhub') { to(ms.rNext); return; }
+          if (cr?.board?.sacked?.reason === 'results') { hub(); return; }   // U19 M3: sacked mid-season
+          if (cr?.finished && !ms.endShown) { ms.endShown = true; to('mgrend'); return; }
+          hub();
+        } }];
+      case 'mgrend':
+        return isSacked(cr) ? [{ label: 'CONTINUE', x: 136, y: 228, fire: () => hub() }] : [
+          { label: 'NEXT SEASON', x: 60, y: 228, fire: () => goNextSeason() },
           { label: 'HUB', x: 190, y: 228, fire: () => hub() },
         ];
       case 'mgrclub': return [];
@@ -271,10 +433,37 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
       else if (s === 'mgrleague') to('mgr');
       else if (s === 'mgrhub') { save(); to('play'); }
       else if (s === 'mgrresults') items('mgrresults')[0].fire();
+      else if (s === 'mgrplayer') { if (ms.offer?.confirm) { ms.offer.confirm = false; m.sel = 3; } else closePlayer(); }
+      else if (s === 'mgrsacked') to('play');
+      else if (s === 'mgrend' && isSacked(cr)) hub();
       else hub();
       return true;
     }
     if (!cr && s !== 'mgr' && s !== 'mgrleague') return false;
+    // U19 M3: the hub's two columns (left / right jump; SIM STYLE keeps its own left / right), taps by column
+    if (s === 'mgrhub' && (t === 'left' || t === 'right' || t === 'tap')) {
+      const its = items('mgrhub');
+      if (t === 'tap') {
+        const i = its.findIndex((it) => ev.x >= it.x - 12 && ev.x < it.x + 136 && ev.y >= it.y - 2 && ev.y < it.y + 9);
+        if (i < 0 || its[i].disabled) return true;
+        if (m.sel === i) its[i].fire?.(); else m.sel = i;
+        return true;
+      }
+      const it = its[m.sel];
+      if (it?.left && it?.right) { (t === 'left' ? it.left : it.right)(); return true; }
+      const j = m.sel + (t === 'left' ? -HUB_ROWS : HUB_ROWS);
+      if (j >= 0 && j < its.length && !its[j].disabled) m.sel = j;
+      else if (t === 'right' && m.sel < HUB_ROWS && its.length > HUB_ROWS) m.sel = its.length - 1;
+      return true;
+    }
+    if (s === 'mgrcontracts') { contractsInput(ev); return true; }
+    if (s === 'mgrplayer' && t === 'tap') {
+      const its = playerItems(), i = its.findIndex((it) => ev.y >= it.y - 2 && ev.y < it.y + 10 && ev.x >= 20 && ev.x <= 299);
+      if (i < 0 || its[i].disabled) return true;
+      if (its[i].left && ev.x >= 190) { m.sel = i; (ev.x < 240 ? its[i].left : its[i].right)(); return true; }
+      if (m.sel === i) its[i].fire?.(); else m.sel = i;
+      return true;
+    }
     const lr = t === 'left' ? -1 : t === 'right' ? 1 : 0, ud = t === 'up' ? -1 : t === 'down' ? 1 : 0;
     if (s === 'mgrtable' && (lr || ud)) {
       const nL = cr.leagues.length;
@@ -300,6 +489,13 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
   function bar(L, x, y, v, w = 50) {
     fillRect(L, x, y + 1, x + w, y + 5, IDX.BLACK);
     fillRect(L, x, y + 1, x + Math.round(Math.max(0, Math.min(10, v)) * w / 10), y + 5, v >= 7 ? U()[0] : W);
+  }
+  const textW = (str) => 6 * str.length;
+  /** U19 M3: board confidence 0..100 as a bar (red under 25, grey under 40, the user colour above). */
+  function confBar(L, x, y, v, w = 50, h = 4) {
+    fillRect(L, x, y + 1, x + w, y + 1 + h, IDX.BLACK);
+    const ink = v < 25 ? R : v < 40 ? G : U()[0];
+    if (v > 0) fillRect(L, x, y + 1, x + Math.max(1, Math.round(Math.min(100, v) * w / 100)), y + 1 + h, ink);
   }
   /**
    * Home / away kit figures: the scene renders them at its source patches (game.js FIG_SRC, frame
@@ -333,7 +529,7 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
       drawTextC(L, 'SAVED CAREER', 82, W);
       drawTextC(L, clubName(world(), s.user.club).slice(0, 30), 94, U()[0]);
       const f = nextUserFixture(s);
-      drawTextC(L, `${s.season}  ${s.finished ? 'SEASON OVER' : f ? `MATCHDAY ${f.round + 1}/${f.rounds}` : ''}`, 106, G);
+      drawTextC(L, `${s.season}  ${isSacked(s) ? 'SACKED' : s.finished ? 'SEASON OVER' : f ? `MATCHDAY ${f.round + 1}/${f.rounds}` : ''}`, 106, isSacked(s) ? R : G);
       drawTextC(L, leagueTitle(s.user.league).slice(0, 40), 116, G);
     }
     drawItems(L, items('mgr'));
@@ -423,22 +619,22 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
     } else {
       const s = cr.summary?.user;
       drawTextC(L, s ? `FINAL POSITION: ${ordinal(s.pos)} - ${s.pts} PTS` : 'SEASON OVER', 52, W);
-      drawTextC(L, s ? `BOARD: ${goalText(s.goal)} - ${s.goalMet ? 'TARGET MET' : 'TARGET MISSED'}` : '', 66, s?.goalMet ? U()[0] : R);
+      drawTextC(L, s ? `TARGET ${s.goalMet ? 'MET' : 'MISSED'}${s.verdict ? ` - ${VERDICT_TEXT[s.verdict]}` : ''}`.slice(0, 50) : '', 66, s?.goalMet ? U()[0] : R);
     }
-    panel(L, 40, 87, 206, 198);
-    panel(L, 210, 87, 311, 198);
+    // U19 M3: money + board strip, then the menu in two columns
+    panel(L, 8, 87, 311, 108);
+    const bal = cr.fin?.bal ?? 0, bill = wageBill(cr, w), bud = cr.fin?.budget?.wage || 0;
+    drawText(L, 'BALANCE', 16, 91, G, { shadow: -1 });
+    drawText(L, fmtMoney(bal), 64, 91, bal < 0 ? R : W);
+    drawTextR(L, `${fmtMoney(bill)} / ${fmtMoney(bud)}`, 304, 91, bill > bud ? R : W);
+    drawTextR(L, 'WAGES', 304 - textW(`${fmtMoney(bill)} / ${fmtMoney(bud)}`) - 6, 91, G, { shadow: -1 });
+    const conf = Math.round(cr.board?.conf ?? 0);
+    drawText(L, 'BOARD', 16, 100, G, { shadow: -1 });
+    confBar(L, 50, 100, conf, 40);
+    drawText(L, `${conf}%`, 94, 100, conf < 25 ? R : W);
+    drawTextR(L, goalText(cr.user.goal, w.leagueById.get(cr.user.league)).slice(0, 28), 304, 100, U()[0]);
+    panel(L, 8, 112, 311, 198);
     drawItems(L, items('mgrhub'));
-    // right column: board target + mini table around the user
-    const x0 = 216;
-    drawText(L, 'TARGET', x0, 92, G, { shadow: -1 });
-    drawText(L, goalText(cr.user.goal).slice(0, 17), x0, 101, W);
-    const from = Math.max(0, Math.min(t.length - 7, pos - 3));
-    t.slice(from, from + 7).forEach((r, i) => {
-      const y = 116 + 10 * i, ink = r.club === cr.user.club ? U()[0] : G;
-      drawTextR(L, String(from + i + 1), x0 + 10, y, ink);
-      drawText(L, r.code, x0 + 16, y, ink);
-      drawTextR(L, String(r.pts), x0 + 70, y, ink);
-    });
     // news ticker
     panel(L, 8, 201, 311, 228);
     const news = cr.news.slice(0, 2);
@@ -565,15 +761,21 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
   function drawEnd(L) {
     const cr = c(), w = world(), s = cr.summary;
     if (!s) return;
-    const me = s.user;
+    const me = s.user, ld = w.leagueById.get(cr.user.league);
     drawTextC(L, `SEASON ${cr.season} OVER`, 4, W, { scale: 2 });
-    drawTextC(L, `${clubName(w, cr.user.club)}: ${ordinal(me.pos)} - ${me.pts} PTS (${me.row.w}-${me.row.d}-${me.row.l})`, 24, U()[0]);
+    drawTextC(L, `${clubName(w, cr.user.club)}: ${ordinal(me.pos)} - ${me.pts} PTS (${me.row.w}-${me.row.d}-${me.row.l})`, 22, U()[0]);
     const verdict = me.champion ? 'CHAMPIONS!' : me.promoted ? 'PROMOTED!' : me.relegated ? 'RELEGATED' : '';
-    drawTextC(L, `${verdict ? `${verdict}  ` : ''}BOARD: ${goalText(me.goal)} - ${me.goalMet ? 'MET' : 'MISSED'}`.slice(0, 52), 34, me.goalMet ? W : R);
-    if (me.top) drawTextC(L, `YOUR TOP SCORER: ${me.top.name} ${me.top.goals}`, 44, G);
+    drawTextC(L, `${verdict ? `${verdict}  ` : ''}TARGET: ${goalText(me.goal, ld)} - ${me.goalMet ? 'MET' : 'MISSED'}`.slice(0, 52), 31, me.goalMet ? W : R);
+    // U19 M3: the board's verdict and the season's money
+    if (me.verdict) {
+      const bad = me.verdict === 'sacked' || me.verdict === 'disappointed';
+      drawTextC(L, `${VERDICT_TEXT[me.verdict]}  CONFIDENCE ${Math.round(me.conf ?? cr.board?.conf ?? 0)}%`, 40, bad ? R : U()[0]);
+    }
+    if (s.fin) drawTextC(L, `IN ${fmtMoney(s.fin.in)}  OUT ${fmtMoney(s.fin.out)}  NET ${signed(s.fin.net)}  BALANCE ${fmtMoney(s.fin.bal)}`.slice(0, 52), 49, s.fin.net < 0 ? R : W);
+    if (me.top) drawTextC(L, `YOUR TOP SCORER: ${me.top.name} ${me.top.goals}`.slice(0, 52), 58, G);
     const names = (ids) => ids.map((id) => cr.codes[id]).join(' ');
-    let y = 58;
-    panel(L, 2, 53, 317, 216);
+    let y = 71;
+    panel(L, 2, 66, 317, 218);
     for (const cc of ['ENG', 'ESP', 'ITA', 'GER', 'FRA']) {
       const l1 = s.leagues.find((x) => x.country === cc && x.tier === 1), l2 = s.leagues.find((x) => x.country === cc && x.tier === 2);
       if (!l1) continue;
@@ -584,9 +786,234 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
       drawText(L, dn, 22, y + 9, G);
       drawText(L, `UP ${names(l2?.up || [])}`, 22 + 6 * dn.length + 12, y + 9, G);
       if (l1.top) drawText(L, `TOP SCORER ${l1.top.name} ${l1.top.goals}`.slice(0, 30), 22, y + 18, G);
-      y += 31;
+      y += 29;
     }
     drawItems(L, items('mgrend'));
+  }
+
+  // ---- U19 M3 screens ----
+  function drawContracts(L) {
+    const cr = c(), w = world(), list = conList(), n = list.length, pages = Math.max(1, Math.ceil(n / CON_ROWS));
+    ms.cSel = Math.max(0, Math.min(n - 1, ms.cSel));
+    const pg = Math.floor(ms.cSel / CON_ROWS);
+    drawTextC(L, 'CONTRACTS', 4, W, { scale: 2 });
+    drawTextC(L, `${n} PLAYERS  WAGES ${fmtMoney(wageBill(cr, w))} / ${fmtMoney(cr.fin?.budget?.wage || 0)} A MONTH${pages > 1 ? `  PAGE ${pg + 1}/${pages}` : ''}`, 22, U()[1]);
+    const y0 = 35;
+    panel(L, 2, y0 - 5, 317, y0 + 12 + 9 * CON_ROWS);
+    [['NAME', 12], ['POS', 112]].forEach(([h, x]) => drawText(L, h, x, y0, G, { shadow: -1 }));
+    [['AGE', 152], ['OVR', 180], ['WAGE', 222], ['UNTIL', 258], ['VALUE', 310]].forEach(([h, x]) => drawTextR(L, h, x, y0, G, { shadow: -1 }));
+    list.slice(pg * CON_ROWS, (pg + 1) * CON_ROWS).forEach((p, i) => {
+      const k = pg * CON_ROWS + i, y = y0 + 10 + 9 * i, sel = k === ms.cSel, st = contractStatus(cr, w, p.id);
+      if (sel) strokeRect(L, 5, y - 2, 314, y + 7, (m.t % 30) < 20 ? R : W);
+      const ink = sel ? W : G;
+      drawText(L, pShort(p).slice(0, 16), 12, y, ink);
+      drawText(L, p.pos, 112, y, G);
+      const age = ageOn(p.birth, cr.year);
+      drawTextR(L, age != null ? String(age) : '-', 152, y, ink);
+      drawTextR(L, p.ovr.toFixed(1), 180, y, p.ovr >= 7 ? U()[0] : ink);
+      drawTextR(L, fmtWage(st.wage), 222, y, ink);
+      drawTextR(L, st.until != null ? String(st.until) : '-', 258, y, st.expiring ? R : ink);
+      drawTextR(L, fmtMoney(st.value), 310, y, ink);
+    });
+    // the list owns the cursor: BACK is a plain label (tap it, or the back key)
+    drawText(L, 'BACK', 140, 228, G);
+    if (ms.note && m.t - ms.noteT < 180) drawTextC(L, ms.note, 214, U()[0]);
+    else drawTextC(L, `RED: THE CONTRACT ENDS IN JUNE ${cr.year + 1}`, 214, G);
+    hintLine(L, `▲▼ PLAYER  ◀▶ PAGE  ${keysOf()[0]}:TALK  ${keysOf()[1]}:BACK`);
+  }
+
+  function drawPlayer(L) {
+    const cr = c(), w = world(), o = ms.offer, p = o && w.playerById.get(o.id);
+    if (!p) return;
+    const st = contractStatus(cr, w, p.id), age = ageOn(p.birth, cr.year) ?? 25;
+    drawTextC(L, pShort(p).slice(0, 24), 4, W, { scale: 2 });
+    drawTextC(L, `${p.pos}  AGE ${age}  OVR ${p.ovr.toFixed(1)}  POTENTIAL ${Math.max(p.potential ?? 0, Math.round(p.ovr))}  VALUE ${fmtMoney(st.value)}`.slice(0, 52), 22, U()[1]);
+    panel(L, 8, 32, 311, 100);
+    drawText(L, 'CONTRACT', 16, 38, G, { shadow: -1 });
+    drawText(L, st.until != null ? `30 JUNE ${st.until}` : 'NONE', 90, 38, st.expiring ? R : W);
+    if (st.expiring) drawTextR(L, 'EXPIRES THIS SUMMER', 304, 38, R);
+    drawText(L, 'WAGE', 16, 48, G, { shadow: -1 });
+    drawText(L, `${fmtWage(st.wage)} A MONTH`, 90, 48, W);
+    drawText(L, 'HE ASKS', 16, 58, G, { shadow: -1 });
+    const pref = preferredYears(p, age);
+    drawText(L, `${fmtWage(st.demand)} A MONTH - ${pref} YEAR${pref > 1 ? 'S' : ''} PREFERRED`, 90, 58, W);
+    drawText(L, 'TALKS', 16, 68, G, { shadow: -1 });
+    drawText(L, `${st.talksLeft} OF ${MAX_TALKS} OFFERS LEFT THIS SEASON`, 90, 68, st.talksLeft ? W : R);
+    const rc = releaseCost(cr, p);
+    drawText(L, 'RELEASE', 16, 78, G, { shadow: -1 });
+    drawText(L, `COSTS ${fmtMoney(rc.cost)} (${rc.months} MONTHS AT HALF PAY)`, 90, 78, W);
+    drawText(L, 'BALANCE', 16, 88, G, { shadow: -1 });
+    drawText(L, fmtMoney(cr.fin?.bal ?? 0), 90, 88, (cr.fin?.bal ?? 0) < 0 ? R : W);
+    panel(L, 20, 106, 299, 182);
+    const its = playerItems();
+    drawItems(L, its);
+    // values of the two option rows (◀ value ▶ centred on x 236)
+    const val = (i, txt, on) => { drawTextC(L, `◀ ${txt} ▶`, its[i].y, on ? U()[0] : G, undefined, 240); };
+    val(0, fmtWage(o.wage), m.sel === 0);
+    val(1, `${o.years} YR - ${cr.year + 1 + o.years}`, m.sel === 1);
+    if (o.confirm) drawText(L, `PAY ${fmtMoney(rc.cost)}?`, 160, its[3].y, R);
+    panel(L, 8, 186, 311, 214);
+    const need = Math.round(o.wage / Math.max(1, st.demand) * 100);
+    drawTextC(L, o.confirm ? `RELEASE: ${fmtMoney(rc.cost)} IS PAID NOW` : o.msg || `OFFER = ${need}% OF WHAT HE ASKS`, 191, o.confirm ? R : o.msg ? o.ink : G);
+    drawTextC(L, o.confirm ? 'HE LEAVES AS A FREE AGENT' : `WAGE BILL ${fmtMoney(wageBill(cr, w))} - BUDGET ${fmtMoney(cr.fin?.budget?.wage || 0)}`, 202, G);
+    hintLine(L, `▲▼ CHOOSE  ◀▶ CHANGE  ${keysOf()[0]}:OK  ${keysOf()[1]}:BACK`);
+  }
+
+  function drawFin(L) {
+    const cr = c(), w = world(), f = cr.fin;
+    if (!f) return;
+    const S = f.season;
+    drawTextC(L, 'FINANCES', 4, W, { scale: 2 });
+    drawTextC(L, `${clubName(w, cr.user.club)}  ${cr.season}`, 22, U()[1]);
+    // this season
+    panel(L, 2, 30, 158, 140);
+    drawText(L, 'THIS SEASON', 8, 35, G, { shadow: -1 });
+    const row = (lab, v, y, ink = W) => { drawText(L, lab, 8, y, G); drawTextR(L, v, 152, y, ink); };
+    row('GATE', fmtMoney(S.gate), 45); row('TV', fmtMoney(S.tv), 54); row('COMMERCIAL', fmtMoney(S.comm), 63); row('PRIZES', fmtMoney(S.prize), 72);
+    row('INCOME', fmtMoney(S.in), 83, U()[0]);
+    row('WAGES', fmtMoney(-S.wages), 95); row('COSTS + OTHER', fmtMoney(-S.other), 104);
+    row('EXPENSES', fmtMoney(S.out), 115, R);
+    fillRect(L, 8, 124, 152, 124, G);
+    row('NET', signed(S.in - S.out), 128, S.in - S.out < 0 ? R : U()[0]);
+    // the club
+    panel(L, 162, 30, 317, 140);
+    drawText(L, 'BALANCE', 168, 35, G, { shadow: -1 });
+    drawTextR(L, fmtMoney(f.bal), 311, 35, f.bal < 0 ? R : U()[0]);
+    const bill = wageBill(cr, w), bud = f.budget?.wage || 0;
+    const row2 = (lab, v, y, ink = W) => { drawText(L, lab, 168, y, G); drawTextR(L, v, 311, y, ink); };
+    row2('WAGE BILL', `${fmtMoney(bill)}/MONTH`, 47, bill > bud ? R : W);
+    row2('WAGE BUDGET', `${fmtMoney(bud)}/MONTH`, 56);
+    row2('TRANSFERS', fmtMoney(f.budget?.transfer || 0), 65);
+    const cap = stadium(w.clubById.get(cr.user.club), w).cap;
+    row2('STADIUM', `${cap}`, 83);
+    const la = f.lastAtt;
+    row2('LAST CROWD', la ? `${la.att} (${Math.round(100 * la.att / cap)}%)` : '-', 92);
+    if (la) row2('', `MD${la.md} V ${cr.codes[la.opp] || '?'}`, 101, G);
+    const h = f.hist?.[f.hist.length - 1];
+    if (h) { row2(`${h.season} NET`, signed(h.in - h.out), 115, h.in - h.out < 0 ? R : W); }
+    if (bill > bud) drawTextC(L, 'OVER THE BUDGET', 128, R, undefined, 240);
+    // the ledger
+    panel(L, 2, 146, 317, 222);
+    drawText(L, 'LATEST ENTRIES', 8, 151, G, { shadow: -1 });
+    f.log.slice(0, 12).forEach((e, i) => {
+      const x = i < 6 ? 0 : 158, y = 162 + 9 * (i % 6);
+      drawTextR(L, `MD${e.md}`, x + 32, y, G);
+      drawText(L, KIND[e.k] || e.k.toUpperCase(), x + 38, y, W);
+      drawTextR(L, signed(e.amt), x + 152, y, e.amt < 0 ? R : U()[0]);
+    });
+    if (!f.log.length) drawTextC(L, 'NO MATCHES PLAYED YET', 170, G);
+    drawItems(L, items('mgrfin'));
+    hintLine(L, `${keysOf()[1]}:BACK`);
+  }
+
+  function drawBoard(L) {
+    const cr = c(), w = world(), b = cr.board;
+    if (!b) return;
+    const ld = w.leagueById.get(cr.user.league), n = leagueOf(cr, cr.user.league).clubs.length;
+    drawTextC(L, 'THE BOARD', 4, W, { scale: 2 });
+    drawTextC(L, `${clubName(w, cr.user.club)}  ${cr.season}`, 22, U()[1]);
+    panel(L, 8, 30, 311, 96);
+    drawTextC(L, "THIS SEASON'S TARGET", 35, G, { shadow: -1 });
+    drawTextC(L, goalText(b.goal, ld), 45, U()[0]);
+    const conf = Math.round(b.conf);
+    drawText(L, 'CONFIDENCE', 16, 58, G, { shadow: -1 });
+    confBar(L, 80, 57, conf, 180, 6);
+    drawTextR(L, `${conf}%`, 304, 58, conf < 25 ? R : W);
+    const mood = b.warn >= 2 ? ['FINAL WARNING: RESULTS MUST IMPROVE', R] : b.warn === 1 || conf < 40 ? ['THE BOARD IS CONCERNED', R]
+      : conf >= 65 ? ['YOU HAVE THE FULL BACKING OF THE BOARD', U()[0]] : ['THE BOARD IS WATCHING CLOSELY', W];
+    drawTextC(L, mood[0], 70, mood[1]);
+    const pos = leagueTable(cr, w, cr.user.league).findIndex((r) => r.club === cr.user.club) + 1;
+    const line = goalLine(b.goal, n, ld);
+    drawTextC(L, b.goal === 'up' ? `NOW ${ordinal(pos)} - THE TOP ${ld.promote || 3} GO UP` : line === 1 ? `NOW ${ordinal(pos)} - ONLY 1ST WILL DO`
+      : `NOW ${ordinal(pos)} - THE TARGET IS ${ordinal(line)} OR BETTER`, 82, pos <= line ? W : R);
+    panel(L, 8, 100, 311, 184);
+    drawText(L, 'MESSAGES', 16, 105, G, { shadow: -1 });
+    const msgs = b.msgs || [];
+    if (!msgs.length) drawTextC(L, 'NO MESSAGES FROM THE BOARD', 125, G);
+    msgs.slice(0, 7).forEach((x, i) => {
+      const y = 115 + 10 * i;
+      drawText(L, `${x.season.slice(2)} MD${x.md}`, 16, y, G);
+      drawText(L, x.t.slice(0, 36), 82, y, i ? G : W);
+    });
+    panel(L, 8, 188, 311, 218);
+    const last = b.last;
+    drawTextC(L, last ? `${last.season}: ${VERDICT_TEXT[last.verdict]}` : 'YOUR FIRST SEASON IN CHARGE', 193, last ? W : G);
+    drawTextC(L, `WAGE BUDGET ${fmtMoney(cr.fin?.budget?.wage || 0)}/MONTH  MATCHES IN CHARGE ${b.games | 0}`, 205, G);
+    drawItems(L, items('mgrboard'));
+    hintLine(L, `${keysOf()[1]}:BACK`);
+  }
+
+  function drawReport(L) {
+    const cr = c(), w = world(), r = cr.report;
+    if (!r) return;
+    drawTextC(L, 'PRE-SEASON REPORT', 4, W, { scale: 2 });
+    drawTextC(L, `${clubName(w, cr.user.club)}  ${cr.season}`, 22, U()[1]);
+    const P = (id) => w.playerById.get(id);
+    const ROWS = 9;
+    const list = (ids, x, y0, fmt) => {
+      ids.slice(0, ROWS).forEach((id, i) => fmt(P(id), id, x, y0 + 9 * i, i));
+      if (ids.length > ROWS) drawText(L, `+${ids.length - ROWS} MORE`, x, y0 + 9 * ROWS, G);
+    };
+    panel(L, 2, 30, 158, 140);
+    const leaving = [...r.retired.map((id) => [id, 'RETIRED']), ...r.left.map((id) => [id, 'FREE'])];
+    drawText(L, `LEAVING (${leaving.length})`, 8, 35, G, { shadow: -1 });
+    if (!leaving.length) drawText(L, 'NOBODY', 8, 46, G);
+    list(leaving.map((x) => x[0]), 8, 46, (p, id, x, y, i) => {
+      drawText(L, pShort(p).slice(0, 14), x, y, W);
+      drawTextR(L, leaving[i][1], 152, y, leaving[i][1] === 'FREE' ? R : G);
+    });
+    panel(L, 162, 30, 317, 140);
+    drawText(L, `YOUTH ARRIVALS (${r.youth.length})`, 168, 35, G, { shadow: -1 });
+    if (!r.youth.length) drawText(L, 'NONE NEEDED', 168, 46, G);
+    list(r.youth, 168, 46, (p, id, x, y) => {
+      drawText(L, pShort(p).slice(0, 13), x, y, W);
+      drawText(L, p?.pos || '', x + 84, y, G);
+      drawTextR(L, String(ageOn(p?.birth, cr.year) ?? '-'), x + 114, y, G);
+      drawTextR(L, (p?.ovr ?? 0).toFixed(1), x + 142, y, U()[0]);
+    });
+    panel(L, 2, 144, 158, 218);
+    panel(L, 162, 144, 317, 218);
+    drawText(L, 'BIGGEST RISERS', 8, 149, G, { shadow: -1 });
+    drawText(L, 'BIGGEST FALLERS', 168, 149, G, { shadow: -1 });
+    const dl = (arr, x, ink) => {
+      if (!arr.length) drawText(L, 'NONE', x, 160, G);
+      arr.slice(0, 5).forEach((e, i) => {
+        const p = P(e.id), y = 160 + 9 * i;
+        drawText(L, pShort(p).slice(0, 14), x, y, W);
+        drawTextR(L, `${e.d > 0 ? '+' : ''}${e.d.toFixed(1)}`, x + 144, y, ink);
+      });
+    };
+    dl(r.risers, 8, U()[0]); dl(r.fallers, 168, R);
+    drawText(L, `RENEWED: ${r.renewed.length}`, 8, 207, G);
+    drawText(L, `SQUAD NOW: ${w.squadOf(cr.user.club).length}`, 168, 207, G);
+    drawItems(L, items('mgrreport'));
+    hintLine(L, `${keysOf()[0]}:CONTINUE`);
+  }
+
+  function drawSacked(L) {
+    const cr = c(), w = world(), b = cr.board, sk = b?.sacked;
+    if (!sk) return;
+    drawTextC(L, 'SACKED', 6, R, { scale: 3 });
+    drawTextC(L, `${clubName(w, cr.user.club)} - ${sk.season}`, 34, U()[0]);
+    drawTextC(L, sk.reason === 'results' ? `AFTER MATCHDAY ${sk.md} THE BOARD HAS LOST PATIENCE` : 'THE SEASON FELL FAR SHORT OF THE TARGET', 46, W);
+    drawTextC(L, `TARGET: ${goalText(b.goal, w.leagueById.get(cr.user.league))} - CONFIDENCE ${Math.round(b.conf)}%`.slice(0, 52), 56, G);
+    panel(L, 8, 66, 311, 218);
+    drawText(L, 'CAREER', 16, 71, G, { shadow: -1 });
+    [['SEASON', 16], ['LEAGUE', 64]].forEach(([h, x]) => drawText(L, h, x, 82, G, { shadow: -1 }));
+    [['POS', 222], ['PTS', 250]].forEach(([h, x]) => drawTextR(L, h, x, 82, G, { shadow: -1 }));
+    const at = cr.sackedAt || (cr.summary ? { pos: cr.summary.user.pos, pts: cr.summary.user.pts } : {});
+    const rows = [...(cr.history || []).map((h) => ({ ...h })), { season: cr.season, league: cr.user.league, pos: at.pos, pts: at.pts, verdict: 'sacked' }];
+    rows.slice(-9).forEach((h, i) => {
+      const y = 93 + 10 * i, ld = w.leagueById.get(h.league), last = h.verdict === 'sacked';
+      drawText(L, h.season, 16, y, last ? R : W);
+      drawText(L, asciiName(ld?.name || h.league).slice(0, 22), 64, y, G);
+      drawTextR(L, h.pos ? ordinal(h.pos) : '-', 222, y, W);
+      drawTextR(L, h.pts != null ? String(h.pts) : '-', 250, y, W);
+      drawText(L, (h.verdict || '').toUpperCase().slice(0, 9), 256, y, last || h.verdict === 'disappointed' ? R : G);
+    });
+    drawTextC(L, `MATCHES IN CHARGE ${b.games | 0}  -  BALANCE LEFT ${fmtMoney(cr.fin?.bal ?? 0)}`, 194, W);
+    drawTextC(L, 'THE CAREER IS OVER - START A NEW ONE', 206, G);
+    drawItems(L, items('mgrsacked'));
   }
 
   function draw(L) {
@@ -603,13 +1030,20 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
       case 'mgrsquad': drawSquad(L); break;
       case 'mgrnews': drawNews(L); break;
       case 'mgrend': drawEnd(L); break;
+      case 'mgrcontracts': drawContracts(L); break;
+      case 'mgrplayer': drawPlayer(L); break;
+      case 'mgrfin': drawFin(L); break;
+      case 'mgrboard': drawBoard(L); break;
+      case 'mgrreport': drawReport(L); break;
+      case 'mgrsacked': drawSacked(L); break;
       default: break;
     }
   }
 
   return Object.assign(ms, {
     has, items, handle, draw, open, hub, record, continueAfterMatch, ensureData, startCareer, simulate, openTable,
-    /** QA: a career without the screens (headless scripts). */
-    setCareer(cr) { ms.career = cr; },
+    nextSeason: goNextSeason, openPlayer, makeOffer, doRelease,   // U19 M3 (QA)
+    /** QA: a career without the screens (headless scripts); U19 M3: its world is rebuilt too. */
+    setCareer(cr) { useCareer(cr); },
   });
 }

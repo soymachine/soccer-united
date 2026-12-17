@@ -1,0 +1,117 @@
+{
+  "shots": [
+    "docs/tracking/rounds/U19/M3/u19_m3_hub.png",
+    "docs/tracking/rounds/U19/M3/u19_m3_contracts.png",
+    "docs/tracking/rounds/U19/M3/u19_m3_contracts_cursor.png",
+    "docs/tracking/rounds/U19/M3/u19_m3_player.png",
+    "docs/tracking/rounds/U19/M3/u19_m3_offer_refused.png",
+    "docs/tracking/rounds/U19/M3/u19_m3_offer_accepted.png",
+    "docs/tracking/rounds/U19/M3/u19_m3_release_confirm.png",
+    "docs/tracking/rounds/U19/M3/u19_m3_contracts_after_release.png",
+    "docs/tracking/rounds/U19/M3/u19_m3_hub_md5.png",
+    "docs/tracking/rounds/U19/M3/u19_m3_finances.png",
+    "docs/tracking/rounds/U19/M3/u19_m3_board.png",
+    "docs/tracking/rounds/U19/M3/u19_m3_hub_season_over.png",
+    "docs/tracking/rounds/U19/M3/u19_m3_season_summary.png",
+    "docs/tracking/rounds/U19/M3/u19_m3_preseason_report.png",
+    "docs/tracking/rounds/U19/M3/u19_m3_hub_season2.png",
+    "docs/tracking/rounds/U19/M3/u19_m3_contracts_season2.png",
+    "docs/tracking/rounds/U19/M3/u19_m3_entry_saved.png",
+    "docs/tracking/rounds/U19/M3/u19_m3_results_sacked.png",
+    "docs/tracking/rounds/U19/M3/u19_m3_sacked.png"
+  ],
+  "checks": {
+    "seed": 581681195,
+    "pick": {
+      "i": 3,
+      "id": "p1990-2097",
+      "j": 33,
+      "rid": "p1990-2127",
+      "n": 34
+    },
+    "lowOffer": "REFUSED - HE ASKS 35.8K FOR 3 YEARS",
+    "accepted": {
+      "msg": "ACCEPTED: BARESY SIGNS UNTIL 1994",
+      "k": {
+        "until": 1994,
+        "wage": 35790
+      },
+      "w": {
+        "until": 1994,
+        "wage": 35790
+      }
+    },
+    "release": {
+      "before": {
+        "n": 34,
+        "bal": 3040000
+      },
+      "after": {
+        "n": 33,
+        "bal": 2812520,
+        "free": true,
+        "log": {
+          "md": 0,
+          "k": "release",
+          "amt": -227480
+        }
+      }
+    },
+    "season1": {
+      "id": "p1990-2094",
+      "birth": "1960-01-18",
+      "year": 1990,
+      "fin": {
+        "in": 12610777,
+        "out": 10353258,
+        "net": 2257519,
+        "bal": 5297519,
+        "prize": 1196000
+      },
+      "verdict": "satisfied"
+    },
+    "season2": {
+      "year": 1991,
+      "season": "1991-92",
+      "worldYear": 1991,
+      "report": {
+        "retired": 0,
+        "left": 12,
+        "youth": 2,
+        "risers": 5,
+        "renewed": 1
+      },
+      "hist": [
+        {
+          "season": "1990-91",
+          "in": 12610777,
+          "out": 10353258,
+          "bal": 5297519
+        }
+      ],
+      "squad": 23
+    },
+    "reload": {
+      "same": true,
+      "size": 315592,
+      "worldYear": 1991,
+      "squad": 23
+    },
+    "sacking": {
+      "sacked": {
+        "md": 13,
+        "season": "1990-91",
+        "reason": "results"
+      },
+      "md": 13,
+      "finished": true,
+      "games": 13,
+      "next": 1
+    },
+    "sackedRefuses": {
+      "sim": null,
+      "next": null
+    },
+    "errors": []
+  }
+}

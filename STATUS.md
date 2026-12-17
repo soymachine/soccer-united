@@ -1,6 +1,6 @@
 # STATUS — Soccer United (owned by orchestrator)
 
-_Last updated: 2026-12-17 — U18 (M2, J3, R3) v0.4.0 — U17 — U16 (R1 dribbling, J1 single-player, M0 manager data probe; not deployed, next deploy 0.2.0) — previous: v0.1.2 (U15): CPU winger runs and short support, 2 v 1 and basculación, low keeper dive, cup fatigue/injuries/form, 23-man squads, pass power, HUGE ×1.3 (see CHANGELOG)_
+_Last updated: 2026-12-17 — U19 (manager M3, on branch) — U18 (M2, J3, R3) v0.4.0 — U17 — U16 (R1 dribbling, J1 single-player, M0 manager data probe; not deployed, next deploy 0.2.0) — previous: v0.1.2 (U15): CPU winger runs and short support, 2 v 1 and basculación, low keeper dive, cup fatigue/injuries/form, 23-man squads, pass power, HUGE ×1.3 (see CHANGELOG)_
 
 ## Goal
 Browser 90s-style top-down pixel soccer, own WebGL engine (no libraries),
@@ -81,6 +81,15 @@ online multiplayer by room code on a free backend.
 - fun100 auto PASS on 3 seed sets (2.06–2.34 goals, 20.4–21.6 s/shot) but partly via a curled-shot stat fix: real shot volume 10.5/match vs U4 14.2.
 - All presets 30–70 % pts vs BALANCED on seeds 1–80 (LOW BLOCK 26 % on seeds 1001+). 7/9 presets still fail ≥1 fine identity check (MID BLOCK compactness, POSSESSION share, DIRECT pass length, PA/ASF PPDA).
 - node --test 430: 427 pass / 0 fail / 3 todo. Ref scene byte-identical. Report docs/tracking/rounds/U5/U5.md.
+
+## U19 result (manager M3; on branch, not deployed) — 2026-12-17
+- Contract: docs/design/MANAGER-M3.md. New pure modules src/game/manager/{people,contracts,names,finance,board}.js; season.js career v2 (v1 saves migrated).
+- Players: career overlay (attrs in tenths, contracts, free/retired, generated youth); NEXT SEASON runs expiry (CPU renews 80–84 %, the user's unrenewed leave), retirements (mean 6.5 %/season over 5), ageing/progression by age, potential and minutes, youth fill to 22 (≥ 2 GK, 7/7/4); values recomputed. PRE-SEASON REPORT screen.
+- Contracts: wage demand (±30 % of the data wage for 99.6 %), RENEW (wage / years, counter, 3 talks a season), RELEASE (half the rest of the contract; ≥ 16 players, ≥ 2 GK). News reminders at 2/3 and 5 matches from the end.
+- Finances: one neutral currency, monthly wages; gate (stadium by reputation, crowd by form / table / visitor / tension), TV, commercial, prizes, promotion bonus / parachute, wages, running costs; board's wage and transfer budgets. Mid-table first division median +7 % net, big clubs +25 %. FINANCES screen.
+- Board: confidence 0–100 from results vs expectation, table vs goal, debt, wage budget; warnings at 40 / 25; sacked mid-season (conf < 15, ≥ 1/3 played, > 6 career games, > 2 places under the goal line) or at season end; SACKED screen ends the career. THE BOARD screen; hub shows balance + confidence.
+- Tests: non-browser 746: 741 pass / 2 fail (pre-existing knockout "winner after 90", match-view "22 figures") / 3 todo; browser 40/40. QA tools/qa/u19-manager-shots.mjs → docs/tracking/rounds/U19/M3/.
+- Open: 5 impossible birth dates in players.json (data tool fix); saves ~250 kB/season (compaction in M4); free agents only re-signed with M4; no job offers after a sacking (M6).
 
 ## U18 result (M2 + J3 + R3; on branch, not deployed) — 2026-12-17
 - M2 manager: MANAGER menu → league → club; 1990–91 season of all 10 leagues (double round-robin, shared 46-week calendar), quick Poisson engine (2.45 goals, 45.6 % home wins, 24.8 % draws), 2 pts a win (England 3), play your fixture with the real engine or simulate it, tables / scorers / squad status / news, promotion & relegation, NEXT SEASON (no ageing/transfers yet). IndexedDB save + export/import; data loaded only on entering MANAGER. A season of all leagues simulates in ~0.1 s.

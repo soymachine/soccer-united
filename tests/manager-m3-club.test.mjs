@@ -28,10 +28,15 @@ function newCareer(clubId, seed) {
 /** One user matchday: play (sim or forced result), then finance + board as the integration will. */
 function step(c, force = null) {
   const f = S.nextUserFixture(c);
+  // U19 M3-I: season.js now books the ledger and moves the board itself (career v2); these tests
+  // keep driving finance.js / board.js by hand, so the integration is kept out of this matchday
+  const fin = c.fin, board = c.board;
+  delete c.fin; delete c.board;
   if (force) {
     const mine = force === 'L' ? 0 : force === 'W' ? 3 : 1, theirs = force === 'L' ? 3 : force === 'W' ? 0 : 1;
     S.recordUserResult(c, W, { score: f.userSide ? [theirs, mine] : [mine, theirs], scorers: [] });
   } else S.simulateUserMatch(c, W);
+  c.fin = fin; c.board = board;
   const res = S.leagueOf(c, f.league).res[f.round][f.k];
   F.book(c, F.matchdayLedger(c, W, f, res));
   return { f, res, board: B.boardAfterMatch(c, W, { fixture: f, res }) };
@@ -161,7 +166,9 @@ test('budgets and starting balance', () => {
   }
   // carry-over: the balance and the history continue
   const c = playSeason('esp-valladolid', 2);
-  const n = S.nextSeason(c, W);
+  // U19 M3-I: nextSeason refuses a sacked career (this one is, by the hand-driven board); the
+  // carry-over is about the money only
+  const n = S.nextSeason({ ...c, board: null }, W);
   F.initFinance(n, W, { carryFrom: c.fin });
   assert.equal(n.fin.bal, c.fin.bal);
   assert.deepEqual(n.fin.hist.at(-1), { season: c.season, in: c.fin.season.in, out: c.fin.season.out, bal: c.fin.bal });

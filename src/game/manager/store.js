@@ -10,6 +10,9 @@
 //
 // Saves are the career JSON (manager/season.js serializeCareer, ~350 KB at the end of a season:
 // too big to keep several in localStorage's ~5 MB, so IndexedDB first).
+// U19 M3: careers are v2 (player overlay, money, board; ~310 KB after one season, ~550 KB after two);
+// load() returns v1 saves upgraded in shape — season.js prepareCareer(c, data) builds the career
+// world from the cached data (loadManagerData) and finishes the upgrade.
 
 import { serializeCareer, loadCareer, playedRounds } from './season.js';
 

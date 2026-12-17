@@ -28,6 +28,7 @@ export const BOARD = Object.freeze({
   debt: 0.5, overBudget: 0.5,    // per match while the balance is negative / the wage bill is over budget
   warn1: 40, warn2: 25, warnReset: 50,   // news thresholds; warnings re-arm once conf is back to 50
   sackConf: 15, sackFrom: 1 / 3, firstGames: 6,
+  sackSlack: 2,                  // mid-season: kept while within 2 places of the goal line (not for 'safe'; D-U19-O-1)
   // season end
   endMet: 8, endDelight: 15, endNear: 0, endMiss: -10, endBad: -20,
   sackEndConf: 35, sackEndPlaces: 6, nearPlaces: 3,
@@ -159,8 +160,9 @@ export function boardAfterMatch(c, world, { fixture, res }) {
   if (warn > b.warn) { const t = warn === 2 ? 'FINAL WARNING FROM THE BOARD' : 'THE BOARD IS CONCERNED'; news.push(t); msg(c, t); b.warn = warn; }
   else if (b.conf >= K.warnReset) b.warn = 0;
   // sacked mid-season: confidence under 15, at least 1/3 of the season played, not in the first
-  // 6 matches of the career, and the club is not on target (a club meeting its goal is kept)
-  if (b.conf < K.sackConf && played >= Math.ceil(R * K.sackFrom) && b.games > K.firstGames && pos > line) {
+  // 6 matches of the career, and the club is more than sackSlack places under its goal line
+  // (a title challenger 2nd or 3rd is kept; 'safe' has no slack)
+  if (b.conf < K.sackConf && played >= Math.ceil(R * K.sackFrom) && b.games > K.firstGames && pos > line + (b.goal === 'safe' ? 0 : K.sackSlack)) {
     b.sacked = { md: c.md | 0, season: c.season, reason: 'results' };
     news.push('YOU HAVE BEEN SACKED'); msg(c, 'YOU HAVE BEEN SACKED');
   }
