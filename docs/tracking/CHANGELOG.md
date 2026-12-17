@@ -4126,3 +4126,6 @@
 ## U20/orchestrator — retention merge and release 0.6.0 (2026-12-17)
 - **What changed**: owner approved pre-Bosman retention (M4-R) and the release. `cpu-market.js` returns `mine` (the user's own "PAY" lines) and `season.js` always shows them, capping only the other CPU news (M4-R open issue 1); MANAGER-M4.md §6 retention; `src/version.js` 0.6.0.
 - **How verified**: lint + manager 135/135; non-browser 739: 735 pass / 2 fail (pre-existing knockout "winner after 90", match-view "22 figures") / 2 todo; browser front files 52/52; u20-manager-shots no fails / no page errors; retained market card looked at.
+
+## U20/orchestrator — 0.6.0 hosting deploy (2026-12-17)
+- **Hosting**: deployed `main` (9d7a338) with the owner's approval through the Firebase MCP deploy (owner signed in to the Firebase CLI in this session) as Hosting version e98b9957e33691d4. Checked live: version.js serves 0.6.0, the title shows V0.6.0 with no console errors; market.js, pack.js and data/manager/1990/players.json are served; .env, tools/, docs/ return 404.
