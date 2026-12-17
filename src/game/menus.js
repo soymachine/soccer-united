@@ -31,6 +31,7 @@ import { createBallScreen, loadBallOpts, saveBallOpts } from './view/ball-physic
 import { createTeamEditor } from './view/team-editor.js';
 import { createCupScreens } from './view/cup-screens.js';
 import { applyCupCondition, setCupSquad } from './cup.js';
+import { createManagerScreens } from './view/manager-screens.js';   // U18 M2: MANAGER mode
 import { DEFAULT_BINDINGS, KEY_ACTIONS, RESERVED_KEYS, keyLabel, rebind } from '../engine/input/index.js';
 import { GAME_VERSION } from '../version.js';
 
@@ -212,10 +213,11 @@ export function createMenus({ teams, options, env }) {
   const sqEnv = { ui: () => U(), lastDevice: () => env.lastDevice?.(), ink: (rgb) => env.ink?.(rgb) ?? -1 };
   function squadScreen() { if (!squad && api()) squad = createSquad({ T: env.T?.() || {}, api: api(), env: sqEnv }); return squad; }
   /** Pre-match: queue of human sides still to pick; picks[side] = { form, lineup, duty, rec }. */
-  const pre = { sel: null, queue: [], picks: [null, null], cpu: null, human: 0, cup: null };
+  const pre = { sel: null, queue: [], picks: [null, null], cpu: null, human: 0, cup: null, mgr: null };   // U18 M2: mgr = { teams:[home, away], fixture, edit? }
   // U15: in a cup match the user's nation carries its cup condition (form, fatigue, injuries; cup.applyCupCondition)
   let condMemo = null;
   function teamOf(side) {
+    if (pre.mgr) return pre.mgr.teams[side];   // U18 M2: MANAGER fixtures bring their own club teams (not in the list)
     const t = list[ts.idx[side]], c = pre.cup && cup?.cup;
     if (!t || !c || t.code !== c.user) return t;
     if (!condMemo || condMemo.src !== t || condMemo.cup !== c || condMemo.cur !== c.cur) {
@@ -237,7 +239,7 @@ export function createMenus({ teams, options, env }) {
     if (!a || !sq || !team) return false;
     let saved = loadSavedTactic(a, team);
     // U15: a saved lineup with a player now injured in the cup falls back to the fit XI (the team's starters)
-    if (pre.cup && saved?.lineup && saved.lineup.some((n) => team.players.find((p) => p.num === n)?.cupInj > 0)) saved = { ...saved, lineup: null };
+    if ((pre.cup || pre.mgr) && saved?.lineup && saved.lineup.some((n) => team.players.find((p) => p.num === n)?.cupInj > 0)) saved = { ...saved, lineup: null };
     const rec = saved?.rec || a.makeTacRec(0);
     sq.open({
       team, side, mode: 'pre', label: ts.mode === 'local2' ? (side ? 'P2' : 'P1') : 'YOU',
@@ -245,10 +247,15 @@ export function createMenus({ teams, options, env }) {
       offside: !!options.offside, kit: team.kits?.[ts.kit[side]] || team.kits?.home,
       cpu: ts.mode === 'cpu' ? { refresh: (res) => cpuTactic(res) } : null,
       // U15: injured cup players cannot be picked (the screen locks them like a subbed-off player)
-      ...(pre.cup ? { lock: (num) => (team.players.find((p) => p.num === num)?.cupInj > 0 ? 'INJ' : null), cupCond: true } : {}),
-      onDone: (res) => { saveTactic(a, team, res); pre.picks[side] = res; nextSquad(); },
+      ...(pre.cup || pre.mgr ? { lock: (num) => (team.players.find((p) => p.num === num)?.cupInj > 0 ? 'INJ' : null), cupCond: true } : {}),
+      onDone: (res) => {
+        saveTactic(a, team, res);
+        if (pre.mgr?.edit) { const ex = pre.mgr.onExit; pre.mgr = null; pre.human = 0; ex?.(); return; }   // U18 M2: SQUAD + TACTIC from the hub
+        pre.picks[side] = res; nextSquad();
+      },
       onBack: () => {
         if (pre.cup) { pre.cup = null; pre.human = 0; cup.hub(); return; }   // cup: back to the hub
+        if (pre.mgr) { const ex = pre.mgr.onExit; pre.mgr = null; pre.human = 0; if (ex) ex(); else mgr.hub(); return; }   // U18 M2: back to the manager hub
         ts.locked = [false, false]; ts.focus = 0; ts.cpuAnim = 0; m.screen = 'teams'; m.sel = 0;
       },
     });
@@ -272,6 +279,7 @@ export function createMenus({ teams, options, env }) {
     const data = {
       ...sel,
       ...(ov ? { teamOverride: ov } : {}),
+      ...(pre.mgr ? { extraTeams: pre.mgr.teams.slice() } : {}),   // U18 M2: both club teams join the match's team list
       tactics: picks.map((p) => p?.rec || null), duties: picks.map((p) => p?.duty || null),
       insts: picks.map((p) => p?.inst || null),
       lineups: picks.map((p) => p?.lineup || null), formations: picks.map((p, s) => p?.form || teamOf(s)?.formation || '4-4-2'),
@@ -280,7 +288,7 @@ export function createMenus({ teams, options, env }) {
     // U16 J1 (D-U16-J1-5): PLAYER MODE — pick the footballer from the XI before the match starts
     if (ts.solo && !pre.cup && !sel.online) { openPick(data); return; }
     env.actions('start', data);
-    pre.cup = null; pre.human = 0;
+    pre.cup = null; pre.human = 0; pre.mgr = null;
   }
 
   // ---- U16 J1: PLAYER MODE — CHOOSE YOUR PLAYER (the XI of the human side, by formation slot) ----
@@ -354,6 +362,32 @@ export function createMenus({ teams, options, env }) {
     if (!api()) { launch(); return; }
     nextSquad();
   }
+  // ---- U18 M2: MANAGER — play the user's fixture (club teams built by view/manager-screens.js) ----
+  /** mt = nextUserFixture(career) + teams [home, away] (teams.json shape; the user's with its condition). */
+  function playMgrMatch(mt) {
+    const [th, ta] = mt.teams;
+    ts.mode = 'cpu'; ts.online = null; ts.solo = false; ts.cpuAnim = 0;
+    ts.kit = resolveKits(th, ta, ['home', 'home']).kits.slice();
+    pre.human = mt.userSide | 0; pre.cup = null;
+    pre.mgr = { teams: [th, ta], fixture: mt.id };
+    pre.sel = { mode: 'cpu', home: th.code, away: ta.code, kits: ts.kit.slice(), online: null, humanSide: mt.userSide | 0,
+      mgr: { id: mt.id, userSide: mt.userSide | 0, ...(mt.cond ? { cond: mt.cond } : {}) } };
+    pre.picks = [null, null];
+    pre.seed = (Math.imul(m.t + 29, 2654435761) >>> 0);
+    pre.queue = [mt.userSide | 0];
+    if (!api()) { launch(); return; }
+    nextSquad();
+  }
+  /** Hub → SQUAD + TACTIC: the pre-match screen without a match (the pick is saved, then back to the hub). */
+  function editMgrTactic({ team, opp, userSide = 0, onExit }) {
+    const teamsLR = userSide ? [opp, team] : [team, opp];
+    ts.mode = 'cpu'; ts.online = null; ts.solo = false;
+    ts.kit = resolveKits(teamsLR[0], teamsLR[1], ['home', 'home']).kits.slice();
+    pre.human = userSide | 0; pre.cup = null; pre.sel = null;
+    pre.mgr = { teams: teamsLR, edit: true, onExit };
+    if (!openSquad(userSide | 0)) { pre.mgr = null; onExit?.(); }
+  }
+
   /** Pause → TACTICS for one local human team h = { team (0/1), label, side }. */
   function openPauseTactics(h) {
     const a = api(), sq = squadScreen(), st = env.state?.();
@@ -453,6 +487,7 @@ export function createMenus({ teams, options, env }) {
           // U16 J1 (D-U16-J1-5): single-player mode — you are ONE footballer of your team for the whole match
           { label: 'PLAYER MODE', fire: () => openTeams('cpu', null, true) },
           { label: 'INTERNATIONAL CUP', fire: () => cup.open() },
+          { label: 'MANAGER', fire: () => mgr.open() },   // U18 M2: 1990-91 club seasons (view/manager-screens.js)
           { label: 'LOCAL 2 PLAYERS', disabled: !!touch, hint: hint2, fire: () => openTeams('local2') },
           { label: 'ONLINE: CREATE ROOM', fire: () => createRoom() },
           // U8 (owner: online with both players on the same team): co-op vs the CPU
@@ -464,7 +499,8 @@ export function createMenus({ teams, options, env }) {
           { label: 'BACK', fire: () => go('title') },
         ];
         let y = 64;
-        out.forEach((it) => { it.x = 88; it.y = y; y += 14 + (it.hint ? 8 : 0); });
+        const dy = out.length > 11 ? 13 : 14;   // U18 M2: MANAGER row added (12 rows; 13 with ?debug)
+        out.forEach((it) => { it.x = 88; it.y = y; y += dy + (it.hint ? 8 : 0); });
         return out;
       }
       case 'options': {
@@ -517,8 +553,8 @@ export function createMenus({ teams, options, env }) {
         return [{ label: 'MAIN MENU', x: 116, y: 160, fire: () => env.actions('mainMenu') }];
       case 'full':
         // INTERNATIONAL CUP match: CONTINUE (→ round results → hub) instead of REMATCH / NEW TEAMS
-        if (env.cupMatch?.()) return [
-          { label: 'CONTINUE', x: 56, y: 200, fire: () => env.actions('cupContinue') },
+        if (env.cupMatch?.() || env.mgrMatch?.()) return [
+          { label: 'CONTINUE', x: 56, y: 200, fire: () => env.actions(env.mgrMatch?.() ? 'mgrContinue' : 'cupContinue') },   // U18 M2: manager too
           { label: 'MAIN MENU', x: 176, y: 200, fire: () => env.actions('mainMenu') },
         ];
         return [
@@ -526,7 +562,7 @@ export function createMenus({ teams, options, env }) {
           { label: 'NEW TEAMS', x: 176, y: 200, fire: () => env.actions('newTeams') },
           { label: 'MAIN MENU', x: 56, y: 212, fire: () => env.actions('mainMenu') },
         ];
-      default: return cup.items(m.screen) || [];
+      default: return cup.items(m.screen) || mgr.items(m.screen) || [];   // U18 M2: + manager screens
     }
   }
 
@@ -786,6 +822,7 @@ export function createMenus({ teams, options, env }) {
     if (s === 'squad') { squad?.handle(ev); return; }
     if (s === 'pickplayer' && ev.type === 'back') { pickBack(); return; }   // U16 J1: back to the team select
     if (cup.has(s) && cup.handle(ev)) return;
+    if (mgr.has(s) && mgr.handle(ev)) return;   // U18 M2
     if (s === 'controls') { controlsInput(ev); return; }
     if (s === 'howto') { if (ev.type === 'fire' || ev.type === 'back' || ev.type === 'tap') back(); return; }
     if (s === 'ball') { ballScreen().handle(ev); return; }
@@ -1132,7 +1169,7 @@ export function createMenus({ teams, options, env }) {
       case 'editor': teamEditor().draw(L); break;
       case 'board': L.dim = true; drawBoardScreen(L); break;
       case 'cup': case 'cupmode': case 'cupwait': case 'cupteam': case 'cupdraw': case 'cuphub': case 'cupgroups':
-      case 'cupbracket': case 'cupresults': case 'cupscorers': case 'cupchamp':
+      case 'cupbracket': case 'cupresults': case 'cupscorers': case 'cupchamp': case 'cupsquad':   // U18 M2: + cupsquad (was missing: blank screen)
         L.dim = true; cup.draw(L); break;
       case 'left': L.dim = true; drawLeft(L); break;
       case 'half': {
@@ -1149,16 +1186,19 @@ export function createMenus({ teams, options, env }) {
         drawItems(L, items());
         break;
       }
-      default: break;
+      default: if (mgr.has(m.screen)) { L.dim = true; mgr.draw(L); } break;   // U18 M2: MANAGER screens
     }
   }
 
   // ---- INTERNATIONAL CUP (view/cup-screens.js) ----
   const cup = createCupScreens({ m, env, list: () => list, go, drawItems, hintLine, keysOf, U, playMatch: (mt) => playCupMatch(mt),
     createRoom: () => createRoom(true, true) });
+  // ---- U18 M2: MANAGER (view/manager-screens.js) ----
+  const mgr = createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, U, playMatch: (mt) => playMgrMatch(mt), editTactic: (o) => editMgrTactic(o) });
 
   Object.assign(m, {
     go, back, handle, tick, draw, items, cup, playCupMatch,
+    mgr, playMgrMatch,   // U18 M2
     /** Pre-fill the join screen from a #join=CODE link and join at once. */
     joinFromLink(code) { go('play'); go('join'); room.entry = codeSymbols(code).slice(0, CODE_LEN); if (room.entry.length === CODE_LEN) joinRoom(); },
     openTeams,
@@ -1171,7 +1211,7 @@ export function createMenus({ teams, options, env }) {
   });
   Object.defineProperty(m, 'squad', { get: () => squad });   // U5: the SQUAD / TACTIC screen (QA, tests)
   /** Team-select kit figures are drawn on this screen (the scene renders them under it). */
-  Object.defineProperty(m, 'figScreen', { get: () => m.screen === 'teams' || m.screen === 'cupteam' });
+  Object.defineProperty(m, 'figScreen', { get: () => m.screen === 'teams' || m.screen === 'cupteam' || m.screen === 'mgrclub' });   // U18 M2: + club pick
   Object.defineProperty(m, 'editor', { get: () => editor });        // U6 (QA, tests)
   Object.defineProperty(m, 'list', { get: () => list });           // U7: the team list (QA, tests; a peer's custom team is appended)
   Object.defineProperty(m, 'ballScreen', { get: () => ballScr });
