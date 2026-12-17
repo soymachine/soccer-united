@@ -31,7 +31,9 @@
     "docs/tracking/rounds/U20/M4/u20_m4_next_season_confirm.png",
     "docs/tracking/rounds/U20/M4/u20_m4_preseason_report.png",
     "docs/tracking/rounds/U20/M4/u20_m4_hub_season2.png",
-    "docs/tracking/rounds/U20/M4/u20_m4_transfers_season2.png"
+    "docs/tracking/rounds/U20/M4/u20_m4_transfers_season2.png",
+    "docs/tracking/rounds/U20/M4/u20_m4_market_retained.png",
+    "docs/tracking/rounds/U20/M4/u20_m4_card_retained.png"
   ],
   "checks": {
     "career": {
@@ -68,6 +70,7 @@
         "free": false,
         "listed": 0,
         "loan": false,
+        "retained": false,
         "asking": 1830000,
         "forSale": false,
         "loanable": false,
@@ -90,6 +93,7 @@
       "free": false,
       "listed": 0,
       "loan": false,
+      "retained": false,
       "asking": 195000,
       "forSale": true,
       "loanable": true,
@@ -115,6 +119,7 @@
         "free": false,
         "listed": 0,
         "loan": false,
+        "retained": false,
         "asking": 600000,
         "forSale": true,
         "loanable": false,
@@ -240,6 +245,7 @@
         "free": true,
         "listed": 0,
         "loan": false,
+        "retained": false,
         "asking": 0,
         "forSale": true,
         "loanable": false,
@@ -270,16 +276,43 @@
       "retired": [
         "p1990-0118"
       ],
-      "opening": 277,
+      "opening": 272,
       "last": 0,
       "inbox": 2
+    },
+    "retained": {
+      "total": 22,
+      "retained": 14,
+      "row": {
+        "id": "p1990-3752",
+        "pos": "DF",
+        "age": 30,
+        "ovr": 4.7,
+        "pot": 5,
+        "value": 35000,
+        "wage": 0,
+        "club": null,
+        "league": "free",
+        "nat": "GER",
+        "foreign": true,
+        "free": true,
+        "listed": 0,
+        "loan": false,
+        "retained": true,
+        "owner": "ger-meppen",
+        "asking": 20000,
+        "forSale": true,
+        "loanable": false,
+        "block": null,
+        "name": "KESSLER"
+      }
     },
     "reload": {
       "same": true,
       "v": 3,
       "packed": true,
-      "size": 98026,
-      "raw": 357751,
+      "size": 99609,
+      "raw": 358730,
       "data": true
     },
     "errors": []

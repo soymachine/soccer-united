@@ -298,14 +298,15 @@ export function marketTick(c, world) {
   const out = { weeks: [], moves: [], bids: [], news: [] };
   if (!hasMarket(c, world) || c.finished) return out;
   const m = marketState(c), now = c.week | 0;
-  const cpuNews = [];
+  const cpuNews = [], mine = [];
   for (let w = m.last + 1; w <= now; w++) {
     if (!windowAt({ ...c, week: w }).open) continue;
     const r = cpuMarketWeek(c, world, { week: w });
     out.weeks.push(w);
     if (r.moves.length || r.released.length) refreshWorld(world, c.people, c.year);
     out.moves.push(...r.moves);
-    cpuNews.push(...r.news);
+    mine.push(...(r.mine || []));
+    cpuNews.push(...r.news.slice((r.mine || []).length));
   }
   m.last = Math.max(m.last, now);
   marketHousekeeping(c);
@@ -315,7 +316,7 @@ export function marketTick(c, world) {
     out.bids.push(...b.bids);
     out.news.push(...b.news);
   }
-  out.news.unshift(...cpuNews.slice(0, MKT_NEWS));
+  out.news.unshift(...mine, ...cpuNews.slice(0, MKT_NEWS));
   for (const n of [...out.news].reverse()) pushNews(c, n);   // bids end on top
   return out;
 }
@@ -658,7 +659,7 @@ export function advanceSeason(c, world, data = null, { market = true } = {}) {
     const o = cpuSummerOpening(n, w2);
     if (o.moves.length || o.released.length) refreshWorld(w2, n.people, n.year);
     const b = cpuBidsForUser(n, w2);
-    for (const t of o.news.slice(0, MKT_NEWS)) pushNews(n, t);
+    for (const t of [...(o.mine || []), ...o.news.slice((o.mine || []).length, (o.mine || []).length + MKT_NEWS)]) pushNews(n, t);
     for (const t of b.news) pushNews(n, t);
   }
   if (report) {

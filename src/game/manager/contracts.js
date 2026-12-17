@@ -22,6 +22,8 @@ import { ATTRS, attrMean } from './names.js';
 export const MAX_TALKS = 3;
 export const MIN_SQUAD = 16;
 export const MIN_GK = 2;
+/** U20 M4-R: the first season of the Bosman ruling (1995–96); before it, clubs keep out-of-contract players' registration (transfer.js MKT.bosmanYear). */
+export const BOSMAN_YEAR = 1995;
 /** Release settlement: the rest of the contract × this share. */
 export const RELEASE_SHARE = 0.5;
 
@@ -151,7 +153,7 @@ export function releasePlayer(c, world, id) {
   c.people = c.people || { p: {}, add: [] };
   const e = entry(c.people, id);
   e.club = null; e.fa = c.year; e.lc = p.club;
-  delete e.k;
+  delete e.k; delete e.rt;   // U20 M4-R: a released player is free for anyone (the club gave up his registration)
   return { ok: true, cost, months };
 }
 
@@ -171,10 +173,13 @@ export function renewChance(age, ovr, xiMean) {
  * Season end (year y → y+1): every contract with until <= y + 1 ends. The user's club: players
  * the user did not renew leave (free agents, fa = y + 1). CPU clubs renew by renewChance, new
  * until y+2..y+5, wage = demand. Mutates `people` (the new overlay).
+ * U20 M4-R: before the Bosman ruling (y + 1 < BOSMAN_YEAR) the leavers are RETAINED (`rt: 1`): their
+ * last club keeps the registration for season y + 1 and is owed a fee (transfer.js retentionFee).
  * `xiMean` = { [clubId]: mean ovr of the club's best XI }.
  */
-export function expireContracts(people, world, { year, userClub, seed = 1, xiMean = {} }) {
+export function expireContracts(people, world, { year, userClub, seed = 1, xiMean = {}, bosmanYear = BOSMAN_YEAR }) {
   const out = { left: [], renewed: [], userLeft: [], userRenewed: [] };
+  const retain = year + 1 < bosmanYear;
   for (const p of world.playerById.values()) {
     if (p.free || p.retired || !p.club || !p.contract) continue;
     const e0 = people.p[p.id];
@@ -192,6 +197,7 @@ export function expireContracts(people, world, { year, userClub, seed = 1, xiMea
     } else {
       e.club = null; e.fa = year + 1; e.lc = p.club;
       delete e.k;
+      if (retain) e.rt = 1; else delete e.rt;
       out.left.push(p.id);
       if (p.club === userClub) out.userLeft.push(p.id);
     }

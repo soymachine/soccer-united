@@ -25,7 +25,7 @@ import { book, fmtMoney } from './finance.js';
 import { asciiName } from '../cup.js';
 import {
   MKT, MAX_SQUAD, windowAt, canRegister, canLeave, sellerStance, termsNeed, marketState, kittyOf, debitKitty,
-  creditSale, executeTransfer, executeLoan, leagueOfClub,
+  creditSale, executeTransfer, executeLoan, leagueOfClub, retentionFee,
 } from './transfer.js';
 
 export const CPU = Object.freeze({
@@ -67,6 +67,9 @@ export const CPU = Object.freeze({
   inboxMax: 8, bidsPerWeek: 2,
   newsMin: 1000000,          // any CPU fee this big is news; in the user's league from newsLeague
   newsLeague: 250000, newsMax: 4,
+  // U20 M4-R: a retained free agent (pre-Bosman) costs his last club's tribunal fee
+  tribBonus: 0.2,            // score bonus (a free agent gets +0.4): a tribunal fee is a bargain, but still a fee
+  tribShare: 0.5,            // at most this share of the kitty on one tribunal fee (a fee: feeShare)
 });
 
 const LINES = ['GK', 'DF', 'MF', 'FW'];
@@ -257,9 +260,12 @@ function findDeal(c, v, pool, ev, need, key, { freeOnly, kitty }) {
     const free = !q.club;
     if (free && age >= 34) continue;
     if (freeOnly && !free) continue;
+    const rf = free ? retentionFee(c, v, q, ev.id) : 0;   // U20 M4-R: a retained free agent's compensation
+    if (rf > CPU.tribShare * kitty) continue;
     let s = (q.ovr - need.min) + 0.08 * clamp(29 - age, -5, 8);
     if (q.nat === country) s += 0.3;
-    if (free) s += 0.4;
+    if (rf) s += CPU.tribBonus - 0.6 * rf / Math.max(1, kitty);
+    else if (free) s += 0.4;
     else {
       const listed = !!c.mkt?.listed?.[q.id];
       const sr = repOf(v, q.club), role = rolesOf(c, v, q.club).get(q.id);
@@ -273,12 +279,12 @@ function findDeal(c, v, pool, ev, need, key, { freeOnly, kitty }) {
       s -= 0.6 * (q.value || 0) / Math.max(1, kitty);
     }
     s += 0.25 * noise(kh, q.id);
-    cands.push([s, q, age, free]);
+    cands.push([s, q, age, free, rf]);
   }
   cands.sort((a, b) => b[0] - a[0] || (a[1].id < b[1].id ? -1 : 1));
-  for (const [, q, age, free] of cands) {
+  for (const [, q, age, free, rf] of cands) {
     if (!canRegister(c, v, ev.id, q).ok) continue;
-    let fee = 0, kind = free ? 'free' : 'buy';
+    let fee = rf, kind = free ? (rf ? 'trib' : 'free') : 'buy';
     if (!free) {
       const sr = repOf(v, q.club);
       if (sr > ev.rep && !c.mkt?.listed?.[q.id] && rolesOf(c, v, q.club).get(q.id) !== 'surplus') {
@@ -319,9 +325,20 @@ function doDeal(c, v, pool, buyer, deal, out) {
   } else {
     tx = executeTransfer(c, v, { id: p.id, to: buyer, fee: deal.fee, wage: deal.wage, years: deal.years, kind: deal.kind });
     rec = { ...p, club: buyer, contract: { until: c.year + clamp(deal.years, 1, 5), wage: Math.round(deal.wage) } };
-    delete rec.free; delete rec.fa;
+    delete rec.free; delete rec.fa; delete rec.retained;
     if (from) rec.lc = from;
-    if (deal.fee) { debitKitty(c, v, buyer, deal.fee); creditSale(c, v, from, deal.fee); }
+    if (deal.kind === 'trib') {
+      // U20 M4-R: the retained player's last club gets the tribunal fee (the user's club: money + news)
+      const lc = tx.from;
+      rec.lc = lc;
+      debitKitty(c, v, buyer, deal.fee);
+      if (lc === c.user?.club) {
+        if (c.fin) book(c, [{ k: 'transfer', amt: +deal.fee }]);
+        creditSale(c, v, lc, deal.fee);
+        out.userNews = out.userNews || [];
+        out.userNews.push(`${clubShort(v, buyer)} PAY ${fmtMoney(deal.fee)} FOR ${nameOf(p)}`.slice(0, 52));
+      } else creditSale(c, v, lc, deal.fee);
+    } else if (deal.fee) { debitKitty(c, v, buyer, deal.fee); creditSale(c, v, from, deal.fee); }
   }
   if (c.mkt.listed?.[p.id]) delete c.mkt.listed[p.id];
   pool.taken.add(p.id);
@@ -346,7 +363,7 @@ function trimSquad(c, v, clubId, out, { release }) {
     if (release && size > CPU.releaseAbove) {
       const { cost } = releaseCost(c, p);
       const e = c.people.p[p.id] || (c.people.p[p.id] = {});
-      e.club = null; e.fa = c.year; e.lc = clubId; delete e.k; delete e.ln;
+      e.club = null; e.fa = c.year; e.lc = clubId; delete e.k; delete e.ln; delete e.rt;
       if (c.mkt.listed?.[p.id]) delete c.mkt.listed[p.id];
       debitKitty(c, v, clubId, cost);
       const rec = { ...p, club: null, free: true, fa: c.year, lc: clubId };
@@ -419,7 +436,9 @@ export function cpuMarketWeek(c, world, { week = null } = {}) {
   const v = makeView(c, world), pool = makePool(c, v), key = `${c.seed}:${c.year}:cpu:w${w}`;
   pass(c, v, pool, key, out, { active: win.kind === 'winter' ? CPU.winterActive : CPU.weekActive });
   for (const id of clubOrder(c, v, key)) trimSquad(c, v, id, out, { release: win.weeksLeft <= 1 });
-  out.news = newsOf(c, v, out);
+  out.mine = out.userNews || [];   // the user's own sales: always shown (season.js caps the rest)
+  out.news = [...out.mine, ...newsOf(c, v, out)];
+  delete out.userNews;
   return out;
 }
 
@@ -437,7 +456,9 @@ export function cpuSummerOpening(c, world) {
   for (let i = 1; i < CPU.summerPasses; i++) pass(c, v, pool, `${key}:p${i}`, out, { active: 0.7 });
   pass(c, v, pool, `${key}:f1`, out, { freeOnly: true });
   for (const id of clubOrder(c, v, key)) trimSquad(c, v, id, out, { release: true });
-  out.news = newsOf(c, v, out);
+  out.mine = out.userNews || [];   // the user's own sales: always shown (season.js caps the rest)
+  out.news = [...out.mine, ...newsOf(c, v, out)];
+  delete out.userNews;
   return out;
 }
 

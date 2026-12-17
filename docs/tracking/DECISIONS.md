@@ -1597,3 +1597,26 @@ FRONT codes against this; GAME owns every file named here. Everything is pure an
 ### D-U20-I-8: hub layout 2 × 10
 - The hub has up to 19 entries plus the warning. Two columns of 10 rows keep everything on one screen at 320×256 without scrolling.
 - The window/budget strip sits above the menu.
+### D-U20-R-1: one rule for every league, fixed formula fee, one season
+- A retained player costs value × an age factor: ≤ 23 1.0, ≤ 27 0.8, ≤ 30 0.55, else 0.3. The fee is rounded to 5K, with a 5K minimum. It is not negotiable: the stance has min = asking.
+- The age factors stand in for an English transfer tribunal, which weighed age and career stage. A fixed number is easy to read on the card and in the list.
+- The rule is one switch for all 5 leagues: `MKT.bosmanYear` = 1995, the first Bosman season. Modelling each country's pre-1995 system is not worth it for a game.
+- Retention lasts the player's first free season (`fa === c.year`). After that he is a plain free agent, so a player nobody wants is not stuck forever.
+
+### D-U20-R-2: who is retained
+- **Retained:** contracts that end unrenewed at a season end before 1995 (`expireContracts`), for both user and CPU clubs.
+- **Not retained:** players released by the user (`releasePlayer`) or by a CPU club (`trimSquad`), because the club gave up the registration and paid the release cost.
+- **The last club itself** re-signs the player for nothing: `retentionFee(…, buyer === lc)` = 0, and the user sees his own former player as FREE.
+- **Where the mark lives:** the overlay `rt: 1`; the world flag `retained` is derived from it. The marks are cleared at every season end before the new ones are set, so a save carries only the current season's marks.
+
+### D-U20-R-3: a retained signing is a fee move
+- It is only possible in a window. Plain free agents stay signable at any time.
+- The fee counts against the board's transfer budget together with the sign-on fee, and it is paid on completion. There is no phase-1 talk: the fee is fixed, so the card goes straight to terms.
+- The tx kind is `'trib'` with `from` = the last club, so the TRANSFERS list, `joinedThisSeason`, the measure tool and the save treat it as a move from that club.
+- `BOSMAN_YEAR` lives in `contracts.js`, which `transfer.js` already imports. This avoids an import cycle.
+
+### D-U20-R-4: the CPU's willingness to pay tribunal fees
+- **Score:** a retained candidate scores `+0.2` (a plain free agent `+0.4`) and `−0.6 × fee / kitty`, the same penalty a bought player's value gets.
+- **Cap:** a club pays at most 50 % of its kitty for one tribunal fee (65 % for a transfer).
+- **Effect:** a cheap tribunal fee works like a bargain transfer. Measured fees are 0.55–0.65 × value, and summer absorption of good free agents stays at 99 %.
+- A stricter rule (no `fill` signings with fees, or a lower cap) was not needed: the targets hold, and before Bosman most out-of-contract players did move for a fee.

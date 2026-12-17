@@ -20,6 +20,13 @@
 //   talks (fee bids), tt (terms offers), lt (loan bids), w }. `per` is the market period the talks
 // belong to ('summer', 'winter', or 'gap:<next window>' between windows): talks — and their counts
 // (MAX_TALKS per phase) — last for one period; a closed window drops every talk but a free agent's.
+//
+// U20 M4-R, pre-Bosman retention: a RETAINED free agent (transfer.js retentionFee > 0) goes straight to
+// terms like any free agent, but his last club's fixed compensation is paid on completion ({ k:
+// 'transfer', amt: −fee }, the transfer budget, creditSale to the last club; tx kind 'trib'), the fee
+// + sign-on fee must fit the transfer budget before an offer is used ('budget'), and it is a fee move:
+// only in a window ('window'). Search rows / talkState expose `retained` and `owner` (the last club);
+// the row's `asking` / the stance is the fee.
 
 import { asciiName } from '../cup.js';
 import { ageOn } from './squad.js';
@@ -27,7 +34,7 @@ import { MAX_TALKS, preferredYears } from './contracts.js';
 import { wageBill, book } from './finance.js';
 import {
   MKT, windowAt, isForeign, foreignCount, foreignLimitOf, canRegister, sellerStance, termsNeed, signOnAsk,
-  termsAnswer, marketState, creditSale, executeTransfer, executeLoan,
+  termsAnswer, marketState, creditSale, executeTransfer, executeLoan, retentionFee,
 } from './transfer.js';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -74,11 +81,14 @@ function negOf(c, world, id, create = false) {
 }
 const left = (n, k) => Math.max(0, MAX_TALKS - ((n && n[k]) | 0));
 
+/** U20 M4-R: the compensation the user owes a retained free agent's last club (0 = a plain free agent). */
+const retFeeOf = (c, world, p) => retentionFee(c, world, p, userClub(c));
+
 /** Why the user cannot buy / sign `p` now (null = nothing in the way; the seller may still refuse). */
 function blockOf(c, world, p, { win = windowAt(c), fee = 0, reg = null } = {}) {
   if (!p || p.retired) return 'gone';
   if (mine(c, p)) return 'own';
-  if (!isFree(p) && !win.open) return 'window';
+  if ((!isFree(p) || retFeeOf(c, world, p) > 0) && !win.open) return 'window';   // a retained free agent is a fee move
   if (fee > (c.fin?.budget?.transfer ?? Infinity)) return 'budget';
   const r = reg || canRegister(c, world, userClub(c), p);
   if (!r.ok) return r.reason;
@@ -138,8 +148,10 @@ export function searchPlayers(c, world, filters = {}) {
     const age = ageOn(p.birth, year) ?? 25;
     if (age < ageMin || age > ageMax) continue;
     if (q && !nameOf(p).includes(q)) continue;
+    const rf = pf ? retFeeOf(c, world, p) : 0;
     all.push({ p, id: p.id, pos: p.pos, age, ovr, pot, value: p.value || 0, wage: p.contract?.wage || 0, club: p.club || null,
-      league: pf ? 'free' : lg.get(p.club) || null, nat: p.nat, foreign: fo, free: pf, listed, loan: !!p.loan });
+      league: pf ? 'free' : lg.get(p.club) || null, nat: p.nat, foreign: fo, free: pf, listed, loan: !!p.loan,
+      retained: rf > 0, ...(rf > 0 ? { owner: p.lc } : {}) });
   }
   const win = windowAt(c);
   const reg = { foreign: foreignCount(world, me) >= foreignLimitOf(c, world, me), full: world.squadOf(me).length >= 35 };
@@ -155,7 +167,7 @@ export function searchPlayers(c, world, filters = {}) {
   if (needStance) {
     // the cheapest an asking price can be (surplus, last year, listed): skip the stance above priceMax
     const kMin = Math.min(...Object.values(MKT.role)) * Math.min(...MKT.contract) * MKT.listed;
-    if (priceMax < Infinity) rows = rows.filter((r) => r.free || r.value * kMin - MKT.priceRound / 2 <= priceMax);
+    if (priceMax < Infinity) rows = rows.filter((r) => r.free || r.value * kMin - MKT.priceRound / 2 <= priceMax);   // retained: asking = the fee, filtered below
     rows.forEach(fill);
     rows = rows.filter((r) => r.asking <= priceMax && (!f.forSaleOnly || r.forSale));
   }
@@ -236,7 +248,7 @@ export function offerTerms(c, world, id, { wage, years, bonus = 0 } = {}) {
   years = years | 0; wage = Math.round(+wage || 0); bonus = Math.max(0, Math.round(+bonus || 0));
   if (years < 1 || years > 5) return { ok: false, reason: 'years', talksLeft: left(n, 'tt') };
   if (wage <= 0) return { ok: false, reason: 'wage', talksLeft: left(n, 'tt') };
-  const fee = free ? 0 : n.fee;
+  const fee = free ? retFeeOf(c, world, p) : n.fee;   // U20 M4-R: a retained free agent's compensation, fixed
   const b = blockOf(c, world, p, { fee: fee + bonus });
   if (b) return { ok: false, reason: b, talksLeft: left(n, 'tt') };
   if (!free) {
@@ -254,8 +266,8 @@ export function offerTerms(c, world, id, { wage, years, bonus = 0 } = {}) {
     return { ok: false, reason, counter: a.counter || { wage: a.need, years, bonus: a.ask }, talksLeft };
   }
   // the deal
-  const from = p.club ?? null;
-  const tx = executeTransfer(c, world, { id, to: me, fee, wage, years, kind: free ? 'free' : 'buy' });
+  const from = free ? (fee ? p.lc : null) : p.club ?? null;
+  const tx = executeTransfer(c, world, { id, to: me, fee, wage, years, kind: free ? (fee ? 'trib' : 'free') : 'buy' });
   const m = marketState(c);
   delete m.neg[id];
   delete m.listed[id];
@@ -357,7 +369,8 @@ export function talkState(c, world, id) {
   const stance = sellerStance(c, world, id, n?.phase === 'terms' ? { bid: n.fee } : {});
   const age = ageOn(p.birth, c.year) ?? 25, years = clamp(preferredYears(p, age), 1, 5);
   const terms = { wage: termsNeed(c, world, id, me, years), years, bonus: signOnAsk(c, world, id, me, years) };
-  const fee = free ? 0 : n?.phase === 'terms' ? n.fee : null;
+  const rf = free ? retFeeOf(c, world, p) : 0;
+  const fee = free ? rf : n?.phase === 'terms' ? n.fee : null;
   const reg = canRegister(c, world, me, p);
   const block = {
     buy: free ? 'free' : n?.phase === 'terms' ? 'agreed' : blockOf(c, world, p, { win, fee: n?.counter ?? stance.min, reg }) || (stance.forSale ? null : 'nfs') || (left(n, 'talks') ? null : 'talks'),
@@ -365,7 +378,7 @@ export function talkState(c, world, id) {
     terms: fee == null ? 'fee' : blockOf(c, world, p, { win, fee, reg }) || (left(n, 'tt') ? null : 'talks'),
   };
   return {
-    id, own: false, free, window: win, phase: free || n?.phase === 'terms' ? 'terms' : 'fee',
+    id, own: false, free, retained: rf > 0, owner: rf > 0 ? p.lc : null, window: win, phase: free || n?.phase === 'terms' ? 'terms' : 'fee',
     fee, counter: n?.counter ?? null, feeLeft: left(n, 'talks'), termsLeft: left(n, 'tt'), loanLeft: left(n, 'lt'),
     stance, loanFee: loanFeeOf(p), budget, terms, block,
   };

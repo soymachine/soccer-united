@@ -4,7 +4,8 @@
 //   c.people = {
 //     y?:     int,   // the season year the overlay is for (absent = the data year)
 //     p:      { [playerId]: { a?:[10 ints, tenths 10..100], pot?:int, club?:clubId|null, k?:{ until, wage },
-//                             ret?:1, fa?:year, lc?:clubId, ln?:{ from, y } } },   // lc = last club of a free agent / retired player
+//                             ret?:1, fa?:year, lc?:clubId, ln?:{ from, y }, rt?:1 } },   // lc = last club of a free agent / retired player
+//                                                                        // rt = U20 M4-R pre-Bosman retention (lc is owed a fee in season fa)
 //                                                                        // ln = U20 M4 loan: club = the borrower, from = the parent club
 //     add:    [ generated players: players.json record shape (attrs ints 1..10), id `y<year>-<clubId>-<n>`, src:'gen', youth:1 ],
 //     talks?: { [playerId]: n },   // renewal offers this season (contracts.js), cleared at the season end
@@ -73,7 +74,10 @@ export function applyPeople(data, people, year = null) {
       if (o.k) rec.contract = { until: o.k.until, wage: o.k.wage };
       if (o.ln && !o.ret && o.club) rec.loan = { from: o.ln.from, y: o.ln.y };   // U20 M4: on loan at rec.club
       if (o.ret) { rec.club = null; rec.retired = true; rec.lc = o.lc ?? base.club; delete rec.contract; }
-      else if (o.club === null) { rec.club = null; rec.free = true; rec.fa = o.fa ?? y; rec.lc = o.lc ?? base.club; delete rec.contract; }
+      else if (o.club === null) {
+        rec.club = null; rec.free = true; rec.fa = o.fa ?? y; rec.lc = o.lc ?? base.club; delete rec.contract;
+        if (o.rt && rec.fa === y) rec.retained = true;   // U20 M4-R: pre-Bosman, his last club keeps the registration this season
+      }
       else if (o.club) rec.club = o.club;
     }
     if (later || o?.a || o?.pot != null || rec.value == null) rec.value = valueOf(rec, y);
@@ -199,6 +203,8 @@ export function seasonEndPeople(c, world, { minutes = null } = {}) {
   const people = { y: ny, p: {}, add: old.add.slice() };
   for (const [id, e] of Object.entries(old.p)) people.p[id] = { ...e };
   if (old.talks) people.talks = old.talks;   // read by expireContracts (user renewals report), removed below
+  // U20 M4-R: last season's retention marks lapse (expireContracts marks this summer's leavers again)
+  for (const e of Object.values(people.p)) delete e.rt;
   const key = (s) => `${seed}:${y}:people:${s}`;
 
   // 0. U20 M4: this season's loans go back to the parent clubs first (the player renews, ages and

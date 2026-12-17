@@ -84,3 +84,9 @@ A, B and C run in parallel. Each writes `docs/tracking/rounds/U20/M4-<X>.md` (ch
 - Expiring contracts (owner question, M3 leftover): hub warning row (red) "N CONTRACTS EXPIRE" from 2/3 of the season, and NEXT SEASON asks for confirmation when unrenewed players would leave (list + RENEW / LET THEM GO). Pre-Bosman retention is an owner decision (not in M4).
 - Screens (320×256, existing style): **TRANSFER MARKET** (filters row: POS, AGE, OVR, PRICE, LEAGUE/FREE; sortable paged list; a player → PLAYER CARD with BID (fee ◀▶), LOAN, and after the fee the TERMS panel: WAGE ◀▶, YEARS ◀▶, SIGN-ON FEE ◀▶, OFFER; answers: agreed / counter / refused / won't talk), **OFFERS** (inbox: ACCEPT / REJECT / ASK FOR MORE), **TRANSFERS** (this season's moves: the user's league first), LIST / LOAN OUT from the CONTRACTS player panel; hub: window strip (OPEN / CLOSED, weeks left, transfer budget), rows MARKET / OFFERS (count) / TRANSFERS.
 - QA script `tools/qa/u20-manager-shots.mjs` → `docs/tracking/rounds/U20/M4/`.
+
+## 6. Pre-Bosman retention (owner-approved follow-up, stream R)
+
+- Before the 1995–96 season (`BOSMAN_YEAR` 1995), a contract that ends unrenewed (user or CPU club; not a release) leaves the player a free agent **retained** by his last club for his first free season: any other club pays a fixed compensation (value × 1.0 ≤ 23, 0.8 ≤ 27, 0.55 ≤ 30, else 0.3; rounded to 5K, ≥ 5K) to the last club, only in a window. His old club re-signs him for nothing. After that season, or from 1995, free agents are free.
+- The user receives the compensation when a CPU club signs one of his out-of-contract players (news "<CLUB> PAY <fee> FOR <PLAYER>", always shown); CONTRACTS ENDING says "OUT OF CONTRACT - CLUBS MUST PAY YOU A FEE".
+

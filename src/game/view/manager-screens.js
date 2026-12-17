@@ -31,7 +31,7 @@ import {
   bidUserFee, signUserTerms, loanUserIn, answerUserBid, listUserPlayer, userLoanedOut, expiringPlayers, hasMarket,   // U20 M4
 } from '../manager/season.js';
 import { searchPlayers, talkState } from '../manager/market.js';
-import { MKT, windowAt, termsNeed, signOnAsk, foreignLimitOf, sellerStance } from '../manager/transfer.js';
+import { MKT, windowAt, termsNeed, signOnAsk, foreignLimitOf, sellerStance, preBosman } from '../manager/transfer.js';
 import { contractStatus, releaseCost, preferredYears, MAX_TALKS } from '../manager/contracts.js';
 import { fmtMoney, wageBill, stadium } from '../manager/finance.js';
 import { goalLine, VERDICT_TEXT } from '../manager/board.js';
@@ -59,7 +59,7 @@ const MK_KEYS = ['pos', 'age', 'league', 'ovr', 'price', 'sort'];   // cell orde
 const MK_CELL = { x: [8, 104, 200], y: [33, 42] };
 const MK_ROWS = 15, MK_Y = 66, OFF_ROWS = 8, TRF_ROWS = 17, LEAVE_ROWS = 13;
 const MK_FLAG = { window: 'SHUT', budget: 'BUDG', foreign: 'FRGN', full: 'FULL', nfs: 'NFS', gone: '-', own: '-' };
-const TX_WORD = { buy: 'BUY', free: 'FREE', loan: 'LOAN', sell: 'SALE', ret: 'BACK' };
+const TX_WORD = { buy: 'BUY', free: 'FREE', loan: 'LOAN', sell: 'SALE', ret: 'BACK', trib: 'TRIB' };   // trib: U20 M4-R pre-Bosman compensation
 const round5k = (x) => Math.max(MKT.priceMin, Math.round(x / MKT.priceRound) * MKT.priceRound);
 /** A monthly wage with one decimal under 100K ('12.4K'); fmtMoney above. */
 export function fmtWage(x) {
@@ -1364,12 +1364,14 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
       if (ids.length > ROWS) drawText(L, `+${ids.length - ROWS} MORE`, x, y0 + 9 * ROWS, G);
     };
     panel(L, 2, 30, 158, 140);
-    const leaving = [...r.retired.map((id) => [id, 'RETIRED']), ...r.left.map((id) => [id, 'FREE'])];
+    // U20 M4-R: a leaver already signed elsewhere shows his club; pre-Bosman one still free is RETAINED (a fee is due)
+    const leftWord = (id) => { const p = P(id); return p?.club ? `TO ${cr.codes[p.club] || '?'}` : p?.retained ? 'RETAINED' : 'FREE'; };
+    const leaving = [...r.retired.map((id) => [id, 'RETIRED']), ...r.left.map((id) => [id, leftWord(id)])];
     drawText(L, `LEAVING (${leaving.length})`, 8, 35, G, { shadow: -1 });
     if (!leaving.length) drawText(L, 'NOBODY', 8, 46, G);
     list(leaving.map((x) => x[0]), 8, 46, (p, id, x, y, i) => {
       drawText(L, pShort(p).slice(0, 14), x, y, W);
-      drawTextR(L, leaving[i][1], 152, y, leaving[i][1] === 'FREE' ? R : G);
+      drawTextR(L, leaving[i][1], 152, y, leaving[i][1] === 'FREE' ? R : leaving[i][1] === 'RETIRED' ? G : U()[0]);
     });
     panel(L, 162, 30, 317, 140);
     drawText(L, `YOUTH ARRIVALS (${r.youth.length})`, 168, 35, G, { shadow: -1 });
@@ -1458,10 +1460,10 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
       drawText(L, row.pos, 98, y, G);
       drawTextR(L, String(row.age), 140, y, ink);
       drawTextR(L, row.ovr.toFixed(1), 166, y, row.ovr >= 7 ? U()[0] : ink);
-      drawText(L, row.free ? '---' : cr.codes[row.club] || '?', 172, y, ink);
-      drawTextR(L, row.free ? 'FREE' : fmtMoney(row.asking), 236, y, row.free ? U()[0] : ink);
+      drawText(L, row.retained ? cr.codes[row.owner] || '?' : row.free ? '---' : cr.codes[row.club] || '?', 172, y, row.retained ? G : ink);
+      drawTextR(L, row.free && !row.retained ? 'FREE' : fmtMoney(row.asking), 236, y, row.free && !row.retained ? U()[0] : ink);
       drawTextR(L, fmtMoney(row.value), 276, y, G);
-      const flag = row.block ? MK_FLAG[row.block] || '' : row.listed === 1 ? 'LIST' : row.loanable ? 'LOAN' : '';
+      const flag = row.block ? MK_FLAG[row.block] || '' : row.retained ? 'TRIB' : row.listed === 1 ? 'LIST' : row.loanable ? 'LOAN' : '';
       if (flag) drawText(L, flag, 284, y, row.block ? R : U()[0]);
     });
     drawTextC(L, `◀ PAGE ${r.page + 1}/${r.pages} ▶   ${r.total} PLAYERS`, 207, G);
@@ -1470,6 +1472,7 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
     const cur = mk.sel >= NF ? r.rows[mk.sel - NF] : null;
     if (ms.note && m.t - ms.noteT < 180) drawTextC(L, ms.note, 217, R);
     else if (cur?.block) drawTextC(L, reasonText({ reason: cur.block, why: cur.block === 'nfs' ? sellerStance(cr, world(), cur.id).reason : null }).slice(0, 52), 217, R);
+    else if (cur?.retained) drawTextC(L, `OUT OF CONTRACT: COMPENSATION ${fmtMoney(cur.asking)} TO ${cr.codes[cur.owner] || '?'}`.slice(0, 52), 217, U()[0]);
     else drawTextC(L, 'RED FLAG: CANNOT BUY NOW   LOAN: CAN BE BORROWED', 217, G);
     hintLine(L, mk.sel < NF ? `▲▼ MOVE  ◀▶ CHANGE FILTER  ${keysOf()[1]}:BACK` : `▲▼ PLAYER  ◀▶ PAGE  ${keysOf()[0]}:TALK  ${keysOf()[1]}:BACK`);
   }
@@ -1488,7 +1491,8 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
     else fact('CLUB', free ? `FREE AGENT${p.lc ? ` - LAST ${clubName(w, p.lc)}` : ''}` : `${clubName(w, p.club)} (${cr.codes[p.club] || ''})${p.loan ? ' ON LOAN' : ''}`, 35, free ? U()[0] : W);
     fact('CONTRACT', p.contract ? `TO JUNE ${p.contract.until} - ${fmtWage(p.contract.wage)} A MONTH` : 'NONE', 44);
     const stc = ts.stance || {};
-    if (free) fact('FEE', 'NONE - TERMS WITH THE PLAYER ONLY', 53, U()[0]);
+    if (free && ts.retained) fact('FEE', `COMPENSATION ${fmtMoney(stc.asking)} TO ${clubName(w, ts.owner)}`, 53, W);   // U20 M4-R
+    else if (free) fact('FEE', 'NONE - TERMS WITH THE PLAYER ONLY', 53, U()[0]);
     else if (ts.phase === 'gone' || ts.own) fact('FEE', '-', 53, G);
     else if (!stc.forSale) fact('ASKING', reasonText({ reason: 'nfs', why: stc.reason }), 53, R);
     else fact('ASKING', `${fmtMoney(stc.asking)}${stc.listed ? ' - TRANSFER LISTED' : ''}${ts.counter ? ` - THEY SAID ${fmtMoney(ts.counter)}` : ''}`, 53);
@@ -1502,7 +1506,8 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
     panel(L, 20, 96, 299, 170);
     const its = cardItems();
     const head = o.done ? 'THE DEAL IS DONE' : ts.own ? 'HE IS IN YOUR SQUAD' : ts.phase === 'gone' ? 'NO LONGER AVAILABLE'
-      : ts.phase === 'fee' ? `PHASE 1: THE FEE WITH ${cr.codes[p.club] || 'HIS CLUB'}` : free ? 'A FREE AGENT: TERMS ONLY' : `PHASE 2: TERMS - FEE AGREED ${fmtMoney(ts.fee)}`;
+      : ts.phase === 'fee' ? `PHASE 1: THE FEE WITH ${cr.codes[p.club] || 'HIS CLUB'}` : free && ts.retained ? `OUT OF CONTRACT: TERMS + ${fmtMoney(ts.fee)} TO ${cr.codes[ts.owner] || 'HIS CLUB'}`
+        : free ? 'A FREE AGENT: TERMS ONLY' : `PHASE 2: TERMS - FEE AGREED ${fmtMoney(ts.fee)}`;
     drawTextC(L, head, 100, o.done ? U()[0] : G, { shadow: -1 });
     drawItems(L, its);
     const val = (i, txt) => { if (its[i]?.left) drawTextC(L, `◀ ${txt} ▶`, its[i].y, m.sel === i ? U()[0] : G, undefined, 240); };
@@ -1510,11 +1515,12 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
     else if (!o.done && ts.phase === 'terms') { val(0, fmtWage(o.wage)); val(1, `${o.years} - JUNE ${cr.year + o.years}`); val(2, fmtMoney(o.bonus)); }
     // the answer / what he asks
     panel(L, 8, 174, 311, 214);
-    let l2 = '', l3 = '';
+    let l2 = '', l3 = '', l3red = false;
     if (!o.done && ts.phase === 'terms') {
       const nd = cardNeed(o.years);
       l2 = o.msg?.startsWith?.('REFUSED') ? `YOUR OFFER: ${fmtWage(o.wage)} A MONTH + ${fmtMoney(o.bonus)} TO SIGN` : `HE ASKS ${fmtWage(nd.wage)} A MONTH + ${fmtMoney(nd.bonus)} TO SIGN`;
       l3 = `UNTIL JUNE ${cr.year + o.years} - WAGES ${fmtMoney((b.bill || 0) + o.wage)}/${fmtMoney(b.wage || 0)}`;
+      if (ts.retained && ts.block?.terms) { l3 = reasonText({ reason: ts.block.terms }); l3red = true; }   // U20 M4-R: shut window / budget
     } else if (!o.done && ts.phase === 'fee') {
       const blk = ts.block?.buy;
       l2 = blk && blk !== 'agreed' ? reasonText({ reason: blk, why: stc.reason }) : `A BID BETWEEN ${fmtMoney(stc.min)} AND ${fmtMoney(stc.asking)} GETS A COUNTER`;
@@ -1522,7 +1528,7 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
     }
     drawTextC(L, (o.msg || (o.done ? '' : 'MAKE YOUR OFFER')).slice(0, 52), 179, o.msg ? o.ink : G);
     if (l2) drawTextC(L, l2.slice(0, 52), 190, ts.block?.buy && ts.phase === 'fee' && ts.block.buy !== 'agreed' ? R : W);
-    if (l3) drawTextC(L, l3.slice(0, 52), 201, G);
+    if (l3) drawTextC(L, l3.slice(0, 52), 201, l3red ? R : G);
     hintLine(L, `▲▼ CHOOSE  ◀▶ CHANGE  ${keysOf()[0]}:OK  ${keysOf()[1]}:BACK`);
   }
 
@@ -1587,7 +1593,9 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
   function drawLeave(L) {
     const cr = c(), w = world(), list = expiringPlayers(cr, w);
     drawTextC(L, 'CONTRACTS ENDING', 4, W, { scale: 2 });
-    drawTextC(L, `${list.length} PLAYER${list.length === 1 ? '' : 'S'} LEAVE AS FREE AGENTS IF NOT RENEWED`, 20, R);
+    // U20 M4-R: before the Bosman ruling the club keeps their registration: a buyer pays a fee
+    drawTextC(L, preBosman(cr.year + 1) ? `${list.length} OUT OF CONTRACT - CLUBS MUST PAY YOU A FEE`
+      : `${list.length} PLAYER${list.length === 1 ? '' : 'S'} LEAVE AS FREE AGENTS IF NOT RENEWED`, 20, R);
     panel(L, 2, 31, 317, 42 + 10 * LEAVE_ROWS + 6);
     [['PLAYER', 12], ['POS', 112]].forEach(([h, x]) => drawText(L, h, x, 36, G, { shadow: -1 }));
     [['AGE', 158], ['OVR', 190], ['WAGE', 236], ['VALUE', 300]].forEach(([h, x]) => drawTextR(L, h, x, 36, G, { shadow: -1 }));

@@ -83,8 +83,9 @@ test('summer opening: runs once a season (before any window week), free agents f
   assert.ok(free0 > 50);
   const r = M.cpuSummerOpening(c, w);
   assert.equal(c.mkt.last, 0);
-  assert.ok(r.moves.filter((t) => t.t === 'free').length > 0.5 * free0, 'free agents signed');
-  assert.equal(r.moves[0].t, 'free');
+  // U20 M4-R: before 1995 most of them are retained free agents: signed for a tribunal fee ('trib')
+  assert.ok(r.moves.filter((t) => t.t === 'free' || t.t === 'trib').length > 0.5 * free0, 'free agents signed');
+  assert.ok(['free', 'trib'].includes(r.moves[0].t));
   assert.deepEqual(M.cpuSummerOpening(c, w).moves, [], 'second call is a no-op');
   refreshWorld(w, c.people, c.year);
   assert.ok([...w.playerById.values()].filter((p) => p.free).length < 0.4 * free0);

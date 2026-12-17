@@ -283,6 +283,23 @@ try {
   await snap('transfers_season2', 4);
   await toHub();
 
+  // ---- U20 M4-R: pre-Bosman retention — out-of-contract players cost their last club's fee ----
+  await fireItem('TRANSFER MARKET');
+  await page.evaluate(() => { const ms = __SU.game.menus.mgr; ms.mkMemo = null; Object.assign(ms.mk, { pos: 0, age: 0, league: 1, ovr: 0, price: 0, sort: 0, page: 0 }); });
+  const ret = await page.evaluate(() => {
+    const ms = __SU.game.menus.mgr, r = ms.mkSearch(), i = r.rows.findIndex((x) => x.retained);
+    if (i >= 0) ms.mk.sel = 6 + i;   // the selected row's line names the fee and the club
+    return { total: r.total, retained: r.rows.filter((x) => x.retained).length, row: r.rows[i] || null };
+  });
+  report.checks.retained = ret;
+  if (!ret.row) fail(`no retained free agent on the first page ${JSON.stringify(ret)}`);
+  await snap('market_retained', 4);
+  if (ret.row) {
+    await page.evaluate((id) => __SU.game.menus.mgr.openCard(id), ret.row.id); await step(4);
+    await snap('card_retained', 4);
+  }
+  await toHub();
+
   // ---- the save reloads (IndexedDB, v3 packed) ----
   await page.waitForTimeout(400);
   const live = await page.evaluate(async () => { const S = await import('/src/game/manager/season.js'); const s = S.serializeCareer(__SU.game.menus.mgr.career); return { s, raw: JSON.stringify(__SU.game.menus.mgr.career).length }; });

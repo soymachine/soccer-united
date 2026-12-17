@@ -92,9 +92,11 @@ export function measure({ seasons = 5, club = 'eng-luton', seed = 7, data = DATA
     }
     checkClubs(`${c.year} end`);
     const tx = T.marketState(c).tx;
-    const inc = tx.filter((t) => t.t === 'buy' || t.t === 'free' || t.t === 'sell');
+    const inc = tx.filter((t) => t.t === 'buy' || t.t === 'free' || t.t === 'sell' || t.t === 'trib');
     const fees = tx.filter((t) => t.fee > 0 && t.t !== 'loan');
-    st.moves = { buy: tx.filter((t) => t.t === 'buy').length, free: tx.filter((t) => t.t === 'free').length, loan: tx.filter((t) => t.t === 'loan').length, sell: tx.filter((t) => t.t === 'sell').length };
+    st.moves = { buy: tx.filter((t) => t.t === 'buy').length, free: tx.filter((t) => t.t === 'free').length, loan: tx.filter((t) => t.t === 'loan').length, sell: tx.filter((t) => t.t === 'sell').length, trib: tx.filter((t) => t.t === 'trib').length };
+    const tribs = fees.filter((t) => t.t === 'trib');
+    st.trib = { n: tribs.length, total: tribs.reduce((a, t) => a + t.fee, 0), feeK: tribs.length ? tribs.reduce((a, t) => a + t.fee / Math.max(1, world.playerById.get(t.id)?.value || 1), 0) / tribs.length : null };
     st.incPerClub = inc.length / (world.clubById.size - 1);
     st.feeK = fees.length ? fees.reduce((a, t) => a + t.fee / Math.max(1, world.playerById.get(t.id)?.value || 1), 0) / fees.length : null;
     st.feeTotal = fees.reduce((a, t) => a + t.fee, 0);

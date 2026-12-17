@@ -4043,3 +4043,86 @@
 - **What changed**: build contract `docs/design/MANAGER-M4.md` (streams A user market, B CPU market, C save packing + data fix, I integration); new `src/game/manager/transfer.js` (windows, foreign-player registration limit with British/Irish exempt in England, squad bounds, seller stance / asking price, personal terms, kitties, transfer / loan / loan-return overlay moves) + `tests/manager-m4-transfer.test.mjs` (6); `people.js` `careerWorld` keeps `world.data`, new `refreshWorld` (in-place rebuild). After A: `sellerStance` discounts only `listed === 1` (loan-listed players are not cheaper). After I: CONTRACTS ENDING subtitle no longer touches its panel; `manager-m4-market` search-speed limits relaxed for parallel runs (warm < 45 ms, cold < 90 ms; measured 2–20 ms alone).
 - **How verified**: lint + manager tests 125/125; all 91 non-browser files: 729 tests, 725 pass / 2 fail (pre-existing knockout "winner after 90", match-view "22 figures") / 2 todo; browser-boot pass; `node tools/qa/u20-manager-shots.mjs` no fails, no page errors; screenshots looked at (market, terms, hub, offers, transfers, contracts ending).
 - **Open issues**: pre-Bosman rights retention is an owner decision (not in M4); clubs at 35 players in the data (e.g. eng-manchester, eng-nottingham) can only buy after selling; `c.mkt.tx` is stored verbatim in saves (20–48 kB a season, could be packed); a data rebuild with the cache would shift a few ids (C open issue) — make ids stable before the next rebuild; two of the fixed birth records also carry heights/ratings from the wrong article (owner call); no job offers after a sacking (M6).
+
+
+## U20/M4-R — 2026-12-17
+
+- **What changed.** Before the Bosman ruling, a player whose contract runs out unrenewed is now *retained*. Until the 1995–96 season, his last club keeps his registration for one season, and whoever signs him pays that club a fixed compensation fee.
+  - `src/game/manager/contracts.js`:
+    - New `BOSMAN_YEAR = 1995`.
+    - `expireContracts` marks each leaver `rt: 1` when the new season (year + 1) is before `bosmanYear`. This covers both the user's and the CPU's players. `bosmanYear` is an option that defaults to `BOSMAN_YEAR`.
+    - `releasePlayer` deletes `rt`: a released player is free for anyone.
+  - `src/game/manager/transfer.js`:
+    - `MKT.bosmanYear` (= `BOSMAN_YEAR`) and the age factors `MKT.tribunal` (≤ 23 → 1.0, ≤ 27 → 0.8, ≤ 30 → 0.55, else 0.3).
+    - New `preBosman(year)`.
+    - New `retentionFee(c, world, p, buyer?)`. It returns value × the age factor, rounded to 5K with a 5K minimum. The fee applies only to a free agent with the `rt` mark (or world `retained`), only when `fa === c.year` and `c.year < bosmanYear`, and only if his last club `lc` exists and is not the buyer. In every other case it returns 0.
+    - `sellerStance(c, world, id, { bid, buyer = c.user.club })` gives a retained free agent the stance `{ forSale: true, asking: fee, min: fee, loanable: false, role: null, free: true, retained: true, owner: lc }`. The fee is fixed.
+    - `executeTransfer` has a new kind `'trib'`: the tx `from` is the last club. Every signing deletes `rt`.
+  - `src/game/manager/people.js`:
+    - `applyPeople` sets `rec.retained = true` for a free agent with `rt` in his free season (`fa === y`).
+    - `seasonEndPeople` drops last season's marks before `expireContracts` re-marks this summer's leavers. The marks therefore last one season, and the save carries only the current ones.
+  - `src/game/manager/market.js`:
+    - A retained free agent goes straight to the terms phase, like any free agent. `bidFee` still answers `'free'`.
+    - `offerTerms` uses fee = `retentionFee`. The fee plus the sign-on fee must fit `c.fin.budget.transfer` before an offer is used (`'budget'`).
+    - On completion: `{ k: 'transfer', amt: −fee }` is booked, the transfer budget goes down, `creditSale` pays the last club's kitty, and the tx is `'trib'` with `from` = lc.
+    - `blockOf` returns `'window'` for a retained free agent outside a window. Unretained free agents can still be signed at any time.
+    - Search rows and `talkState` expose `retained` and `owner`. The row's `asking` is the fee, so the price filter and price sort work.
+  - `src/game/manager/cpu-market.js`:
+    - `findDeal` prices a retained free agent at his fee. The score gets `+CPU.tribBonus` (0.2) instead of the free agent's +0.4, and `−0.6 × fee / kitty`. A club skips the player when the fee is over `CPU.tribShare` (0.5) × its kitty.
+    - `doDeal` (kind `'trib'`) debits the buyer's kitty and credits the last club. When the last club is the user's, it books `+fee` (`k: 'transfer'`) into `c.fin`, adds `creditSale` to the board's budget (75 %), and posts the news "`<CLUB> PAY <fee> FOR <SHORT>`" (≤ 52 chars). These news lines come first in `out.news`.
+    - CPU releases (`trimSquad`) delete `rt`.
+  - `src/game/view/manager-screens.js`:
+    - CONTRACTS ENDING before 1995 reads "`N OUT OF CONTRACT - CLUBS MUST PAY YOU A FEE`". From 1995 the old free-agent wording stays.
+    - Market list: a retained row shows the last club's code (grey), the fee as PRICE and a yellow `TRIB` flag. The selected row's line reads "`OUT OF CONTRACT: COMPENSATION 20K TO MEP`".
+    - Player card: FEE reads "`COMPENSATION 20K TO MEPPEN`". The header reads "`OUT OF CONTRACT: TERMS + 20K TO MEP`". A shut window or a short budget shows in red on the third answer line.
+    - Pre-season report: each leaver shows `TO <code>` (already signed by a CPU club, yellow), `RETAINED` (yellow) or `FREE` (red).
+    - The TRANSFERS list shows `TRIB` for this kind of move.
+  - `tools/qa/u20-cpu-measure.mjs` counts `'trib'` moves (incoming moves, a `trib` stat per season). `tools/qa/u20-manager-shots.mjs` adds the season-2 market of free agents with retained rows (`u20_m4_market_retained.png`) and a retained player's card (`u20_m4_card_retained.png`), with a `retained` check.
+  - New `tests/manager-m4-retention.test.mjs`, with 10 tests:
+    - the constants;
+    - marking pre-1995 and not from 1995, including the cut-off option;
+    - the `applyPeople` flag;
+    - the fee formula at each age boundary, plus rounding, the 5K minimum and every zero case;
+    - the retained stance;
+    - the user signs a retained free agent: the fee is paid, the last club's kitty is credited, `'window'` and `'budget'` blocks apply, and the mark goes;
+    - a CPU club signs the user's out-of-contract players: the user's balance and budget rise, and the news is ≤ 52 chars and comes first;
+    - released players are not retained;
+    - the mark lapses after the season, and new marks only have `fa` = the new year;
+    - a pack round trip.
+  - I adjusted 4 existing tests because their expectations changed with the new rule. None of them were bugs:
+    - `manager-m3-season`: the new balance = old balance + tribunal fees received in the summer.
+    - `manager-m4-cpu`: summer free-agent signings count `'free'` or `'trib'`.
+    - `manager-m4-market` end-to-end: it searches 1000 rows, because outside a window the first 5 free agents are now retained and blocked.
+    - `manager-m4-pack` prune test: board confidence is floored, because Liverpool seed 7 was now sacked in 1995. It plays 6 seasons instead of 5, because 5 left only 1 prunable id and the test needs 2.
+- **Why.** The owner approved pre-Bosman retention. Before this change, nobody had to pay for an unrenewed player in 1990–95: the user lost every player he did not renew for nothing, and he could sign any out-of-contract player for nothing.
+- **How verified**
+  - `node --test tests/lint.test.mjs tests/manager-*.test.mjs` passes 135/135. `node --test tests/browser-boot.test.mjs` passes 1/1. The new file passes 10/10 in about 1.4 s.
+  - `node tools/qa/u20-cpu-measure.mjs 5` (Luton, seed 7), before → after:
+    - Free-agent pool before → after the summer: 1991 174→23 / 174→25; 1992 239→43 / 245→48; 1993 297→69 / 299→66; 1994 360→101 / 360→101.
+    - Pool share still unsigned after the summer: 0.221 → 0.223 (target < 0.4).
+    - Good free agents (≤ 30, ovr ≥ 5) signed in the summer: 99.7 % → 98.9 % (355/356 → 362/366).
+    - Moves per season (buy / free+trib / loan): 1991 189/152/31 → 175/150/33; 1992 183/196/34 → 171/197/36; 1993 174/228/50 → 205/233/56; 1994 200/259/54 → 221/259/64.
+    - Tribunal moves per season: 117, 180, 207 and 225. Totals were 8.8M, 12.7M, 14.6M and 13.4M, at a mean fee / value of 0.65, 0.63, 0.57 and 0.55. In other words they are cheaper than a buy, whose minimum is ≥ 0.64 × value and whose asking price is ≥ 0.75 × value.
+    - Total fees per season: 49–60M → 55–77M.
+    - Mean fee / value across all fee moves: 1.00 → 0.84 (target 0.6–1.5).
+    - Incoming moves per club: 1.71 → 1.74.
+    - Wage bill max: 1.32 → 1.26.
+    - Violations: 0 before and 0 after.
+  - A 7-season run (to 1996) shows the switch: 1995 has 0 `trib` and 226 free moves, 1996 has 0 and 254. Fee / value is back to 1.04 / 1.02, with 0 violations.
+  - `node tools/qa/u20-manager-shots.mjs` (Leeds) has no failures, no page errors, and the save reloads identically (v3 packed, 99.6 kB). The 1991 summer market lists 22 free agents, 14 of them retained on page 1. I looked at the changed PNGs:
+    - `u20_m4_next_season_confirm.png`: the new red line fits under the title.
+    - `u20_m4_preseason_report.png`: 4 leavers already show `TO BIR/BRU/WTF/CAM` and fit beside the 14-char names.
+    - `u20_m4_market_retained.png`: the TRIB flags, the club codes and the compensation line all fit, with no overlap.
+    - `u20_m4_card_retained.png`: the FEE fact and the header fit.
+    - `u20_m4_transfers_season2.png`: the `TRIB` word fits.
+  - In a Liverpool seed 7 career, the 1991 pre-season news shows "BLACKBURN PAY 105K FOR HOOPPER", "KARLSRUHE PAY 240K FOR MLBEY" and similar lines.
+- **Open issues**
+  - `season.js` (not mine) shows at most `MKT_NEWS` = 3 market news lines per tick or summer. When more than 3 of the user's out-of-contract players are signed in the summer, only 3 `PAY` lines appear. The money is booked for all of them, and the TRANSFERS list shows them all. A combined line ("4 CLUBS PAID 600K FOR YOUR OUT-OF-CONTRACT PLAYERS") would need a change in `season.js`.
+  - `pack.js` (stream C) stores `rt` through the per-entry extras `x[id]` (verbatim JSON, about 22 bytes a mark). Measured on Leeds seed 7 after the 1991 summer: only 20 marks are left, because signing a player removes his mark. They cost 440 bytes of a 102 kB save, and nothing from 1996. Adding `rt` to the entry mask (one bit) is not worth it now. The round trip is tested.
+  - `docs/design/MANAGER-M4.md` does not describe retention yet. The orchestrator should add it (§1 rules / §2 user market / §3 CPU).
+  - Retained players unsigned all season lapse to plain free agents. The retirement rule is unchanged: free for 2 seasons, or 33+. No tribunal *appeal* or negotiation exists: the fee is fixed by formula.
+  - The same rule applies to all 5 leagues (one switch year, 1995). Historical practice differed by country before Bosman. See D-U20-R-1.
+
+## U20/orchestrator — retention merge and release 0.6.0 (2026-12-17)
+- **What changed**: owner approved pre-Bosman retention (M4-R) and the release. `cpu-market.js` returns `mine` (the user's own "PAY" lines) and `season.js` always shows them, capping only the other CPU news (M4-R open issue 1); MANAGER-M4.md §6 retention; `src/version.js` 0.6.0.
+- **How verified**: lint + manager 135/135; non-browser 739: 735 pass / 2 fail (pre-existing knockout "winner after 90", match-view "22 figures") / 2 todo; browser front files 52/52; u20-manager-shots no fails / no page errors; retained market card looked at.

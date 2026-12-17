@@ -122,7 +122,9 @@ test('two seasons chained through NEXT SEASON: the player pass applies (ages +1,
   // nobody left with a contract that ended
   for (const p of w2.squadOf('ita-milano')) assert.ok(p.contract.until > 1991, `${p.id} ${p.contract.until}`);
   // money and board carry over
-  assert.equal(n.fin.bal, oldBal);
+  // U20 M4-R: + the tribunal fees CPU clubs paid in the summer for the user's out-of-contract players
+  const tribIn = (n.mkt?.tx || []).filter((t) => t.t === 'trib' && t.from === 'ita-milano').reduce((a, t) => a + t.fee, 0);
+  assert.equal(n.fin.bal, oldBal + tribIn);
   assert.deepEqual(n.fin.hist.at(-1), { season: '1990-91', in: c.fin.season.in, out: c.fin.season.out, bal: oldBal });
   assert.equal(n.board.conf, carryConf({ conf: oldConf, last: { met } }));
   assert.equal(n.history[0].verdict, c.summary.user.verdict);

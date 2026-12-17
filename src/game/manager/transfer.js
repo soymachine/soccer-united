@@ -9,13 +9,14 @@
 //   canRegister(c, world, clubId, p)      → { ok, reason? }   ('foreign' | 'full')
 //   canLeave(world, clubId, p)            → { ok, reason? }   ('squad' | 'gk')
 //   roleOf(world, clubId, id)             → 'key' | 'xi' | 'bench' | 'surplus'
-//   sellerStance(c, world, id, { bid? })  → { forSale, asking, min, loanable, role, reason? }
+//   sellerStance(c, world, id, { bid?, buyer? }) → { forSale, asking, min, loanable, role, reason? }
+//   retentionFee(c, world, p, buyer?)     → pre-Bosman compensation owed to a free agent's last club (0 = none)
 //   termsNeed(c, world, id, toClub, years) / signOnAsk(c, world, id, toClub, years) / termsValue(offer) / termsAnswer(...)
 //   marketState(c) / kittyOf(c, world, clubId) / creditSale(c, clubId, fee)
 //   executeTransfer(c, world, deal) / executeLoan(c, world, deal) / returnLoans(people, year)
 
 import { ageOn, bestXI } from './squad.js';
-import { wageDemand, yearsFactor, MIN_SQUAD, MIN_GK } from './contracts.js';
+import { wageDemand, yearsFactor, MIN_SQUAD, MIN_GK, BOSMAN_YEAR } from './contracts.js';
 
 export const MAX_SQUAD = 35;
 
@@ -44,6 +45,10 @@ export const MKT = Object.freeze({
   kitty: { t1: 100000, t1sq: 50000, t2: 40000, t2sq: 20000, round: 10000 },
   // nationalities that do not count as foreign, by club country (1990: British and Irish players in England)
   exempt: { ENG: ['SCO', 'WAL', 'NIR', 'IRL'] },
+  // U20 M4-R: before the Bosman ruling (season 1995–96) an out-of-contract player's last club keeps his
+  // registration for one season: whoever signs him pays it a fixed compensation (a tribunal's fee)
+  bosmanYear: BOSMAN_YEAR,   // 1995 (contracts.js)
+  tribunal: [[23, 1.0], [27, 0.8], [30, 0.55], [Infinity, 0.3]],   // [age ≤, × value]
 });
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -119,14 +124,41 @@ export function joinedThisSeason(c, id, clubId) {
   return !!c.mkt?.tx?.some((t) => t.id === id && t.to === clubId);
 }
 
+/** True before the Bosman ruling: out-of-contract players stay registered with their last club. */
+export const preBosman = (year) => (year | 0) < MKT.bosmanYear;
+/**
+ * U20 M4-R: the compensation (a tribunal's fixed fee) owed to the last club of a RETAINED free agent:
+ * one whose contract ran out unrenewed at a season end before the Bosman ruling (overlay `rt`, world
+ * `retained`), in his first free season (fa === c.year), while c.year < MKT.bosmanYear and his last
+ * club (lc) still exists. fee = value × MKT.tribunal age factor (≤ 23 1.0, ≤ 27 0.8, ≤ 30 0.55, else
+ * 0.3), rounded to 5K, ≥ 5K. 0 for anyone else, and for the last club itself (`buyer` === lc).
+ */
+export function retentionFee(c, world, p, buyer = null) {
+  if (!p || p.retired || p.club || !preBosman(c.year)) return 0;
+  const e = c.people?.p?.[p.id];
+  const rt = e ? !!e.rt : !!p.retained;
+  const fa = e && 'fa' in e ? e.fa : p.fa;
+  const lc = (e && e.lc) ?? p.lc;
+  if (!rt || fa !== c.year || !lc || !world.clubById.has(lc) || buyer === lc) return 0;
+  const age = ageOn(p.birth, c.year) ?? 25;
+  const k = MKT.tribunal.find(([a]) => age <= a)[1];
+  return Math.max(MKT.priceMin, round((p.value || 0) * k, MKT.priceRound));
+}
+
 /**
  * What the player's club asks. `bid` (optional) lets a CPU club's key player go for ≥ 2 × value.
- * Free agents: for sale at 0.
+ * Free agents: for sale at 0 — but a RETAINED free agent (pre-Bosman, retentionFee) at his fixed
+ * compensation, owed to his last club (`owner`), not negotiable; `buyer` (default the user's club)
+ * pays nothing to re-sign his own former player.
  */
-export function sellerStance(c, world, id, { bid = null } = {}) {
+export function sellerStance(c, world, id, { bid = null, buyer = c.user?.club ?? null } = {}) {
   const p = world.playerById.get(id);
   if (!p || p.retired) return { forSale: false, asking: 0, min: 0, loanable: false, role: null, reason: 'gone' };
-  if (p.free || !p.club) return { forSale: true, asking: 0, min: 0, loanable: false, role: null, free: true };
+  if (p.free || !p.club) {
+    const fee = retentionFee(c, world, p, buyer);
+    if (fee) return { forSale: true, asking: fee, min: fee, loanable: false, role: null, free: true, retained: true, owner: p.lc ?? c.people?.p?.[id]?.lc };
+    return { forSale: true, asking: 0, min: 0, loanable: false, role: null, free: true };
+  }
   const club = p.club, role = roleOf(world, club, id);
   const left = p.contract ? p.contract.until - (c.year + 1) : 0;
   const listed = c.mkt?.listed?.[id] === 1;   // 2 = available for loan only (no discount)
@@ -210,12 +242,16 @@ export function debitKitty(c, world, clubId, amt) { kittyOf(c, world, clubId); c
 // ---------------------------------------------------------------------------
 const entry = (c, id) => { c.people = c.people || { p: {}, add: [] }; return c.people.p[id] || (c.people.p[id] = {}); };
 
-/** Transfer / free signing: club = to, a new contract until c.year + years (1 = this season only). */
+/**
+ * Transfer / free signing: club = to, a new contract until c.year + years (1 = this season only).
+ * U20 M4-R: kind 'trib' = a retained free agent (the tx `from` is his last club, who got the fee).
+ */
 export function executeTransfer(c, world, { id, to, fee = 0, wage, years, kind = null }) {
   const p = world.playerById.get(id);
-  const from = p.club ?? null, t = kind || (from ? 'buy' : 'free');
+  const from = p.club ?? (kind === 'trib' ? (c.people?.p?.[id]?.lc ?? p.lc ?? null) : null), t = kind || (from ? 'buy' : 'free');
   const e = entry(c, id);
   if (e.ln) { delete e.ln; }
+  delete e.rt;
   e.club = to;
   e.k = { until: c.year + clamp(years | 0, 1, 5), wage: Math.round(wage) };
   delete e.fa;

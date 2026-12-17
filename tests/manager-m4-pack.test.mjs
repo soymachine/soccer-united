@@ -127,11 +127,15 @@ test('an unpacked career builds the same world and keeps playing identically (mi
 
 test('prune: retired youth go unless referenced; the rest of a long career still plays identically', () => {
   // Liverpool seed 7 reaches retired youth from the 6th season (free agents for two seasons)
+  // U20 M4-R: the manager is kept in the job (board confidence floored) so every season is played whatever
+  // the results: the trajectory changes with every market rule (Liverpool were sacked in 1995 with retention)
+  const play = (c, w) => { while (!c.finished) { S.simulateUserMatch(c, w); if (c.board && c.board.conf < 50) c.board.conf = 50; } return c; };
   let w = careerWorld(DATA, emptyPeople());
   let c = S.createCareer(w, { clubId: 'eng-liverpool', seed: 7 });
-  for (let s = 0; s < 5; s++) { play(c, w); ({ career: c, world: w } = S.advanceSeason(c, w, DATA)); }
+  // (U20 M4-R: 6 seasons — with retention the 5-season career left a single prunable id, the test needs two)
+  for (let s = 0; s < 6; s++) { play(c, w); ({ career: c, world: w } = S.advanceSeason(c, w, DATA)); }
   const ids = prunableIds(c);
-  assert.ok(ids.size > 0, 'some retired youth');
+  assert.ok(ids.size >= 2, 'some retired youth');
   for (const id of ids) assert.ok(c.people.p[id].ret && c.people.add.some((r) => r.id === id));
   const u = roundTrip(c);
   assert.deepStrictEqual(u, pruned(c));

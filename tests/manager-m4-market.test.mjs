@@ -383,7 +383,7 @@ test('end to end: free agents after a real season end can be found and signed; d
     const { w, c } = fresh();
     while (!c.finished) S.simulateUserMatch(c, w);
     const { career: n, world: w2 } = S.advanceSeason(c, w, DATA, { market: false });   // U20 M4-I: before the CPU summer
-    const fr = M.searchPlayers(n, w2, { league: 'free', sort: 'ovr', per: 5 });
+    const fr = M.searchPlayers(n, w2, { league: 'free', sort: 'ovr', per: 1000 });   // U20 M4-R: retained ones are blocked outside a window
     assert.ok(fr.total > 50, `free agents ${fr.total}`);
     n.fin.budget.wage = 2e6;
     n.fin.budget.transfer = 0;   // no transfer budget: no sign-on fee, the wage makes up for it
