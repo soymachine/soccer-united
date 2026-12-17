@@ -1,0 +1,406 @@
+// manager/season.js — U18 M2: the manager season loop (MANAGER mode). Pure and deterministic:
+// no DOM, no Math.random, no clock. A career is plain JSON (serializeCareer / loadCareer);
+// the player data is NOT copied in (players.json is 2 MB): fixtures, results and scorers refer
+// to club and player ids, and the runtime `world` (manager/squad.js indexWorld) is rebuilt
+// from the data files when a career is loaded.
+//
+//   const c = createCareer(world, { clubId, seed, reserved? })   // reserved: codes to avoid (national teams)
+//   nextUserFixture(c)              → { id, league, round, k, home, away, homeCode, awayCode, userSide, week, cond } | null
+//   userTeam(c, world) / clubTeam(c, world, clubId) → teams.json-shaped team (user's with its condition applied)
+//   recordUserResult(c, world, { score:[h,a], scorers:[{ team, num, minute, own? }], played? })
+//                                   → the user's fixture in; the rest of the week simulated; news; maybe season end
+//   simulateUserMatch(c, world, { lineup? })  → the quick engine plays the user's fixture too
+//   leagueTable(c, world, leagueId) → rows sorted [{ club, code, name, p, w, d, l, gf, ga, gd, pts }]
+//   topScorers(c, world, leagueId, n) → [{ id, name, club, code, goals }]
+//   roundOf(c, leagueId, r)         → [{ home, away, res }]
+//   seasonSummary(c, world)         → (after the last week) champions, promoted, relegated, the user's finish
+//   nextSeason(c, world)            → a new career for the next season (promotion / relegation applied)
+//   serializeCareer(c) / loadCareer(jsonOrObj) → string / career | null
+//
+// Points: 2 for a win in 1990–91 everywhere except England (3), from leagues.json winPoints.
+// Table order: points, goal difference, goals for, wins, then name (D-U18-M2-3).
+
+import { rand, seedFrom } from '../../engine/math/prng.js';
+import { clamp } from '../../engine/math/dmath.js';
+import { pickConditions } from '../conditions.js';
+import { asciiName, applyCupCondition, ensureCond } from '../cup.js';
+import { buildTeam, clubCodes, bestXI, playerOvr } from './squad.js';
+import { doubleRoundRobin, calendarWeeks } from './fixtures.js';
+import { strengthOf, leagueNorm, tacticFor, simMatch, TACTICS } from './quicksim.js';
+
+export const CAREER_VERSION = 1;
+export const CAREER_KIND = 'su-manager';
+
+// ---------------------------------------------------------------------------
+// Creation
+// ---------------------------------------------------------------------------
+/**
+ * New career. `comp` (optional) = { [leagueId]: [clubIds] } for a later season (promotion /
+ * relegation applied); default = the data's leagues. `year` defaults to the data year.
+ */
+export function createCareer(world, { clubId, seed = 1, reserved = [], comp = null, year = null, codes = null, history = null }) {
+  seed >>>= 0;
+  const y = year ?? world.year;
+  const h = { rngState: seedFrom(`${seed}:${y}:fixtures`) };
+  const leagues = world.leagues.map((l) => {
+    const clubs = (comp?.[l.id] || l.clubs).slice();
+    const rounds = doubleRoundRobin(clubs.length, h);
+    return { id: l.id, clubs, rounds, res: rounds.map((r) => r.map(() => null)) };
+  });
+  const G = Math.max(...leagues.map((l) => l.rounds.length));
+  for (const l of leagues) l.weeks = calendarWeeks(l.rounds.length, G);
+  const ul = leagues.find((l) => l.clubs.includes(clubId));
+  if (!ul) throw new Error(`club ${clubId} is in no league`);
+  const c = {
+    kind: CAREER_KIND, v: CAREER_VERSION, dataYear: world.year, year: y, seed,
+    season: `${y}-${String((y + 1) % 100).padStart(2, '0')}`,
+    user: { club: clubId, league: ul.id, tactic: 'BAL' },
+    codes: codes || clubCodes(world, reserved),
+    G, week: 0, md: 0, leagues, cond: {}, news: [], finished: false,
+    ...(history ? { history } : {}),
+  };
+  c.user.goal = boardGoal(c, world);
+  pushNews(c, `WELCOME TO ${clubName(world, clubId)} - ${c.season} SEASON`);
+  pushNews(c, `THE BOARD EXPECTS: ${GOAL_TEXT[c.user.goal]}`);
+  return c;
+}
+
+const GOAL_TEXT = { title: 'WIN THE LEAGUE', top: 'A TOP-FOUR FINISH', mid: 'A TOP-HALF FINISH', safe: 'AVOID RELEGATION', up: 'PROMOTION' };
+/** The board's target from the club's strength rank in its league. */
+function boardGoal(c, world) {
+  const l = leagueOf(c, c.user.league), ld = world.leagueById.get(l.id);
+  if (ld.tier > 1) {
+    const rank = rankByStrength(c, world, l).indexOf(c.user.club);
+    return rank < Math.max(3, ld.promote || 3) ? 'up' : 'mid';
+  }
+  const rank = rankByStrength(c, world, l).indexOf(c.user.club), n = l.clubs.length;
+  return rank < 2 ? 'title' : rank < 5 ? 'top' : rank < n / 2 ? 'mid' : 'safe';
+}
+function rankByStrength(c, world, l) {
+  return l.clubs.slice().sort((x, y) => strength(c, world, y).ovr - strength(c, world, x).ovr || (x < y ? -1 : 1));
+}
+export function goalText(goal) { return GOAL_TEXT[goal] || ''; }
+
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
+export const leagueOf = (c, id) => c.leagues.find((l) => l.id === id);
+export const clubName = (world, id) => asciiName(world.clubById.get(id)?.name || id);
+const fixtureId = (lid, r, k) => `${lid}:${r}:${k}`;
+function pushNews(c, text) {
+  c.news.unshift({ md: c.md | 0, t: String(text).slice(0, 52) });
+  if (c.news.length > 60) c.news.length = 60;
+}
+export function clubTeam(c, world, clubId) { return buildTeam(world, clubId, c.codes[clubId]); }
+/** Runtime strength cache (not serialized): CPU clubs field their best XI every week. */
+function strength(c, world, clubId) {
+  const key = `${clubId}:${c.codes[clubId]}`;
+  let s = world.cache.str?.get(key);
+  if (!s) { world.cache.str = world.cache.str || new Map(); s = strengthOf(clubTeam(c, world, clubId)); world.cache.str.set(key, s); }
+  return s;
+}
+function norm(c, world, l) {
+  world.cache.norm = world.cache.norm || new Map();
+  const key = `${l.id}:${l.clubs.join(',')}`;
+  let n = world.cache.norm.get(key);
+  if (!n) { n = leagueNorm(l.clubs.map((id) => strength(c, world, id))); world.cache.norm.set(key, n); }
+  return n;
+}
+
+/** The condition adapter: the cup's form / fatigue / injury code keyed by shirt number (cup.js U15). */
+function condCup(c, world) {
+  const team = clubTeam(c, world, c.user.club);
+  const cup = { seed: c.seed, user: team.code, cond: c.cond, squadNames: {}, teams: { [team.code]: { xi: [] } } };
+  for (const p of team.players) cup.squadNames[p.num] = asciiName(p.shortAscii || p.short || p.name);
+  ensureCond(cup, team.players.map((p) => p.num));
+  return { cup, team };
+}
+/**
+ * The user's club with its condition (form ±1, fatigue, injured players out of the XI: cup.applyCupCondition).
+ * Players carry cupForm / cupFat / cupInj like a cup nation's.
+ */
+export function userTeam(c, world) {
+  const { cup, team } = condCup(c, world);
+  return applyCupCondition(cup, team);
+}
+
+// ---------------------------------------------------------------------------
+// Calendar
+// ---------------------------------------------------------------------------
+/** The user's next fixture (null when the user's league is over). */
+export function nextUserFixture(c) {
+  const l = leagueOf(c, c.user.league);
+  for (let r = 0; r < l.rounds.length; r++) {
+    const k = l.rounds[r].findIndex(([x, y]) => l.clubs[x] === c.user.club || l.clubs[y] === c.user.club);
+    if (k < 0 || l.res[r][k]) continue;
+    const [x, y] = l.rounds[r][k], home = l.clubs[x], away = l.clubs[y];
+    const id = fixtureId(l.id, r, k);
+    return {
+      id, league: l.id, round: r, rounds: l.rounds.length, k, home, away, homeCode: c.codes[home], awayCode: c.codes[away],
+      userSide: home === c.user.club ? 0 : 1, week: l.weeks[r],
+      cond: pickConditions(`${c.seed}:${c.year}:${id}:cond`),
+    };
+  }
+  return null;
+}
+/** Rounds of the user's league already played (complete). */
+export function playedRounds(c, lid = c.user.league) {
+  const l = leagueOf(c, lid);
+  let n = 0;
+  for (const r of l.res) if (r.every(Boolean)) n++; else break;
+  return n;
+}
+
+function simFixture(c, world, l, r, k, override = null) {
+  const [x, y] = l.rounds[r][k], hid = l.clubs[x], aid = l.clubs[y];
+  const sh = override?.[hid] || strength(c, world, hid), sa = override?.[aid] || strength(c, world, aid);
+  const user = c.user.club;
+  const tH = hid === user ? c.user.tactic : tacticFor(sh, sa, true), tA = aid === user ? c.user.tactic : tacticFor(sa, sh, false);
+  return simMatch(`${c.seed}:${c.year}:${fixtureId(l.id, r, k)}`, sh, sa, norm(c, world, l), tH, tA);
+}
+
+/** Simulate every unplayed fixture of every league up to week `w` (the user's fixture excluded). */
+function playWeeksTo(c, world, w) {
+  for (const l of c.leagues) {
+    for (let r = 0; r < l.rounds.length && l.weeks[r] <= w; r++) {
+      for (let k = 0; k < l.rounds[r].length; k++) {
+        if (l.res[r][k]) continue;
+        const [x, y] = l.rounds[r][k];
+        if (l.clubs[x] === c.user.club || l.clubs[y] === c.user.club) continue;
+        l.res[r][k] = simFixture(c, world, l, r, k);
+      }
+    }
+  }
+}
+
+/** The user's XI for a simulated match (a valid fit `lineup` of 11 numbers, else the best fit XI). */
+function userStrength(c, world, lineup) {
+  const t = userTeam(c, world);
+  let players = t.players;
+  const fit = (p) => !(p.cupInj > 0);
+  if (Array.isArray(lineup) && lineup.length === 11) {
+    const byNum = new Map(players.map((p) => [p.num, p]));
+    const xi = lineup.map((n) => byNum.get(n));
+    if (xi.every((p) => p && fit(p))) {
+      const set = new Set(lineup);
+      players = [...xi.map((p) => ({ ...p, starter: true })), ...players.filter((p) => !set.has(p.num)).map((p) => ({ ...p, starter: false }))];
+      return { str: strengthOf({ ...t, players }), xi: lineup.slice() };
+    }
+  }
+  const xi = bestXI(players.filter(fit), null, playerOvr);
+  const nums = new Set(xi.map((p) => p.num));
+  players = [...xi.map((p) => ({ ...p, starter: true })), ...players.filter((p) => !nums.has(p.num)).map((p) => ({ ...p, starter: false }))];
+  return { str: strengthOf({ ...t, players }), xi: xi.map((p) => p.num) };
+}
+
+/**
+ * Store the user's fixture result (res = { s, g, u? }), update the squad condition, simulate the
+ * rest of the week, write the news; when the user's league is over, simulate everything left and
+ * finish the season.
+ */
+function finishUserFixture(c, world, f, res, played) {
+  const l = leagueOf(c, f.league);
+  l.res[f.round][f.k] = res;
+  // condition (fatigue, injuries, form) on shirt numbers, the cup's record shape (applyCupCondition reads it)
+  const { cup, team } = condCup(c, world);
+  const byId = new Map(team.players.map((p) => [p.id, p.num]));
+  const goals = new Map();
+  for (const g of res.g) if (g[0] === f.userSide && !g[3] && byId.has(g[1])) goals.set(byId.get(g[1]), (goals.get(byId.get(g[1])) || 0) + 1);
+  const gf0 = res.s[f.userSide], ga0 = res.s[1 - f.userSide];
+  cup.news = leagueCondition(c, team, cup.squadNames, `${c.year}:${f.id}`, played, goals, gf0 > ga0 ? 1 : gf0 < ga0 ? -1 : 0);
+  playWeeksTo(c, world, f.week);
+  c.week = f.week + 1;
+  c.md = (c.md | 0) + 1;
+  // news: the result, the condition lines, the table position
+  const opp = f.userSide ? f.home : f.away, gf = res.s[f.userSide], ga = res.s[1 - f.userSide];
+  const word = gf > ga ? 'WIN' : gf < ga ? 'DEFEAT' : 'DRAW';
+  pushNews(c, `MD ${f.round + 1}: ${word} ${gf}-${ga} ${f.userSide ? 'AT' : 'V'} ${clubName(world, opp)}`);
+  for (const n of cup.news || []) pushNews(c, n);
+  const pos = leagueTable(c, world, f.league).findIndex((r) => r.club === c.user.club) + 1;
+  c.lastPos = pos;
+  if (!nextUserFixture(c)) finishSeason(c, world);
+  else if (pos === 1) pushNews(c, `TOP OF THE TABLE AFTER ${f.round + 1} MATCHES`);
+  return res;
+}
+
+/**
+ * Weekly condition of the user's squad (D-U18-M2-5). The cup's model (cup.js updateCondition) is
+ * tuned for a tournament (a match every few days, 7 matches at most); a league plays weekly for
+ * 34–46 rounds, so the manager uses its own rates on the same { fat, inj, form } records:
+ * fatigue kept after a week ×0.3 (played) / ×0.1 (rested); injury chance per match played
+ * 0.008 + 0.03·fatigue (≈ 0.25 injuries a match for an XI), out 1 (55 %), 2 (30 %) or 3–4 matches;
+ * form as the cup (up after wins and goals, down after defeats or sitting out, drift to normal).
+ */
+export const LEAGUE_COND = Object.freeze({
+  restPlayed: 0.3, restIdle: 0.1, fatBase: 0.2, fatTired: 0.5, injBase: 0.008, injFat: 0.03,
+  formWin: 0.12, formGoal: 0.3, formLoss: 0.12, formIdle: 0.08, formDrift: 0.15,
+});
+function leagueCondition(c, team, names, key, played, goals, outcome) {
+  const K = LEAGUE_COND, news = [];
+  const r = (k) => rand({ rngState: seedFrom(`${c.seed}:cond:${key}:${k}`) });
+  const pl = new Map((played || []).map((p) => [p.num, p]));
+  for (const p of team.players) {
+    const n = p.num, cd = c.cond[n] || (c.cond[n] = { fat: 0, inj: 0, form: 0 });
+    const was = cd.inj;
+    if (cd.inj > 0) cd.inj--;
+    const q = pl.get(n), on = q && q.frac > 0;
+    if (on) {
+      const fat = clamp(cd.fat + q.frac * (K.fatBase + K.fatTired * (1 - clamp(q.sta ?? 0.75, 0, 1))), 0, 1);
+      if (was === 0 && r(`inj:${n}`) < (K.injBase + K.injFat * fat) * q.frac) {
+        const x = r(`injn:${n}`);
+        cd.inj = x < 0.55 ? 1 : x < 0.85 ? 2 : x < 0.95 ? 3 : 4;
+        news.push(`${names[n] || `NO ${n}`} INJURED - OUT ${cd.inj} MATCH${cd.inj > 1 ? 'ES' : ''}`);
+      }
+      cd.fat = Math.round(100 * fat * K.restPlayed) / 100;
+    } else cd.fat = Math.round(100 * cd.fat * K.restIdle) / 100;
+    const g = goals.get(n) || 0, rf = r(`form:${n}`);
+    let up = 0, down = 0;
+    if (on) { up = K.formWin * (outcome > 0 ? 1 : 0) + K.formGoal * Math.min(2, g); down = K.formLoss * (outcome < 0 ? 1 : 0); } else down = K.formIdle;
+    if (cd.form > 0) down += K.formDrift; else if (cd.form < 0) up += K.formDrift;
+    const old = cd.form;
+    if (rf < up) cd.form = Math.min(2, cd.form + 1);
+    else if (rf < up + down) cd.form = Math.max(-2, cd.form - 1);
+    if (cd.form !== old && Math.abs(cd.form) === 2) news.push(`${names[n] || `NO ${n}`} ${cd.form > 0 ? 'IN TOP FORM' : 'OUT OF FORM'}`);
+  }
+  return news;
+}
+
+/** The match engine's result for the user's fixture: score + scorers by side and shirt number. */
+export function recordUserResult(c, world, result) {
+  const f = nextUserFixture(c);
+  if (!f || c.finished) return null;
+  const th = clubTeam(c, world, f.home), ta = clubTeam(c, world, f.away);
+  const idOf = (side, num) => (side ? ta : th).players.find((p) => p.num === num)?.id || null;
+  const g = [];
+  for (const s of result.scorers || []) {
+    const side = s.team ? 1 : 0;
+    // an own goal counts for the side that got it (`team`), no scorer credit
+    if (s.own) g.push([side, null, s.minute | 0, 1]);
+    else g.push([side, idOf(side, s.num), Math.max(1, s.minute | 0)]);
+  }
+  g.sort((x, y) => x[2] - y[2] || x[0] - y[0]);
+  const res = { s: [result.score[0] | 0, result.score[1] | 0], g, u: 1 };
+  const played = Array.isArray(result.played) && result.played.length ? result.played : null;
+  return finishUserFixture(c, world, f, res, played || defaultPlayed(c, world));
+}
+function defaultPlayed(c, world, xi = null) {
+  const nums = xi || userStrength(c, world, null).xi;
+  return nums.map((num) => ({ num, frac: 1, sta: 0.75 }));
+}
+
+/** SIMULATE: the quick engine plays the user's fixture (with the user's XI and condition). */
+export function simulateUserMatch(c, world, { lineup = null } = {}) {
+  const f = nextUserFixture(c);
+  if (!f || c.finished) return null;
+  const l = leagueOf(c, f.league), us = userStrength(c, world, lineup);
+  const res = simFixture(c, world, l, f.round, f.k, { [c.user.club]: us.str });
+  return finishUserFixture(c, world, f, res, defaultPlayed(c, world, us.xi));
+}
+
+export function setTactic(c, t) { if (TACTICS.includes(t)) c.user.tactic = t; return c.user.tactic; }
+
+// ---------------------------------------------------------------------------
+// Tables, scorers, results
+// ---------------------------------------------------------------------------
+export function leagueTable(c, world, lid) {
+  const l = leagueOf(c, lid), ld = world.leagueById.get(lid), wp = ld?.winPoints ?? 2;
+  const rows = l.clubs.map((id) => ({ club: id, code: c.codes[id], name: clubName(world, id), p: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0, gd: 0, pts: 0 }));
+  for (let r = 0; r < l.rounds.length; r++) for (let k = 0; k < l.rounds[r].length; k++) {
+    const res = l.res[r][k];
+    if (!res) continue;
+    const [x, y] = l.rounds[r][k], a = rows[x], b = rows[y], [hg, ag] = res.s;
+    a.p++; b.p++; a.gf += hg; a.ga += ag; b.gf += ag; b.ga += hg;
+    if (hg > ag) { a.w++; b.l++; a.pts += wp; } else if (hg < ag) { b.w++; a.l++; b.pts += wp; } else { a.d++; b.d++; a.pts++; b.pts++; }
+  }
+  for (const r of rows) r.gd = r.gf - r.ga;
+  return rows.sort(compareRows);
+}
+export function compareRows(a, b) {
+  return b.pts - a.pts || b.gd - a.gd || b.gf - a.gf || b.w - a.w || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
+}
+
+export function topScorers(c, world, lid, n = 10) {
+  const l = leagueOf(c, lid), goals = new Map();
+  for (let r = 0; r < l.rounds.length; r++) for (let k = 0; k < l.rounds[r].length; k++) {
+    const res = l.res[r][k];
+    if (res) for (const g of res.g) if (g[1] && !g[3]) goals.set(g[1], (goals.get(g[1]) || 0) + 1);
+  }
+  return [...goals].map(([id, n2]) => {
+    const p = world.playerById.get(id);
+    return { id, name: asciiName(p?.shortAscii || p?.short || p?.name || '?'), club: p?.club, code: c.codes[p?.club] || '', goals: n2 };
+  }).sort((x, y) => y.goals - x.goals || (x.name < y.name ? -1 : 1)).slice(0, n);
+}
+
+export function roundOf(c, lid, r) {
+  const l = leagueOf(c, lid);
+  return (l.rounds[r] || []).map(([x, y], k) => ({ home: l.clubs[x], away: l.clubs[y], res: l.res[r][k], id: fixtureId(lid, r, k) }));
+}
+
+// ---------------------------------------------------------------------------
+// Season end
+// ---------------------------------------------------------------------------
+function finishSeason(c, world) {
+  playWeeksTo(c, world, c.G);
+  c.week = c.G;
+  c.finished = true;
+  c.summary = seasonSummary(c, world);
+  const s = c.summary, me = s.user;
+  pushNews(c, `SEASON OVER: ${clubName(world, c.user.club)} FINISH ${ordinal(me.pos)}`);
+  if (me.champion) pushNews(c, 'CHAMPIONS! THE TITLE IS YOURS');
+  if (me.promoted) pushNews(c, 'PROMOTED TO THE FIRST DIVISION!');
+  if (me.relegated) pushNews(c, 'RELEGATED - A SAD DAY FOR THE CLUB');
+  pushNews(c, me.goalMet ? 'THE BOARD IS PLEASED WITH YOUR SEASON' : 'THE BOARD IS DISAPPOINTED');
+}
+export function ordinal(n) { const s = n % 100 >= 11 && n % 100 <= 13 ? 'TH' : ['TH', 'ST', 'ND', 'RD'][n % 10] || 'TH'; return `${n}${s}`; }
+
+/**
+ * Season summary: per league champion, the clubs going up and down, top scorer; the user's
+ * finish; the next season's league compositions (`comp`).
+ */
+export function seasonSummary(c, world) {
+  const leagues = c.leagues.map((l) => {
+    const ld = world.leagueById.get(l.id), t = leagueTable(c, world, l.id);
+    const down = ld.tier === 1 ? t.slice(t.length - (ld.relegate || 0)).map((r) => r.club) : [];
+    const up = ld.tier > 1 ? t.slice(0, ld.promote || 0).map((r) => r.club) : [];
+    return { id: l.id, country: ld.country, tier: ld.tier, name: ld.name, champion: t[0]?.club, up, down, top: topScorers(c, world, l.id, 1)[0] || null };
+  });
+  const comp = {};
+  for (const l of c.leagues) comp[l.id] = l.clubs.slice();
+  for (const s of leagues) {
+    const other = leagues.find((o) => o.country === s.country && o.tier !== s.tier);
+    if (!other) continue;
+    if (s.tier === 1) comp[s.id] = comp[s.id].filter((id) => !s.down.includes(id)).concat(other.up);
+    else comp[s.id] = comp[s.id].filter((id) => !s.up.includes(id)).concat(other.down);
+  }
+  const ul = leagues.find((s) => s.id === c.user.league), t = leagueTable(c, world, c.user.league);
+  const pos = t.findIndex((r) => r.club === c.user.club) + 1, row = t[pos - 1];
+  const goal = c.user.goal, n = t.length;
+  const goalMet = goal === 'title' ? pos === 1 : goal === 'top' ? pos <= 4 : goal === 'mid' ? pos <= n / 2
+    : goal === 'up' ? ul.up.includes(c.user.club) : !ul.down.includes(c.user.club);
+  return {
+    season: c.season, leagues, comp,
+    user: { pos, pts: row?.pts ?? 0, row, champion: pos === 1, promoted: ul.up.includes(c.user.club), relegated: ul.down.includes(c.user.club),
+      goal, goalMet, top: topScorers(c, world, c.user.league, 50).find((s) => s.club === c.user.club) || null },
+  };
+}
+
+/** The next season: the same players (no ageing or transfers in M2), new fixtures, promotion / relegation applied. */
+export function nextSeason(c, world) {
+  const s = c.summary || seasonSummary(c, world);
+  const history = [...(c.history || []), { season: c.season, league: c.user.league, pos: s.user.pos, pts: s.user.pts }];
+  const n = createCareer(world, { clubId: c.user.club, seed: (c.seed + 0x9e3779b9) >>> 0, comp: s.comp, year: c.year + 1, codes: c.codes, history });
+  n.user.tactic = c.user.tactic;
+  return n;
+}
+
+// ---------------------------------------------------------------------------
+// Save
+// ---------------------------------------------------------------------------
+export function serializeCareer(c) { return JSON.stringify(c); }
+export function loadCareer(src) {
+  try {
+    const c = typeof src === 'string' ? JSON.parse(src) : src;
+    if (!c || c.kind !== CAREER_KIND || c.v !== CAREER_VERSION || !Array.isArray(c.leagues) || !c.user?.club || !c.codes) return null;
+    return c;
+  } catch { return null; }
+}

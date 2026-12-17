@@ -1,0 +1,69 @@
+{
+  "shots": [
+    "docs/tracking/rounds/U18/M2/u18_m2_play_menu.png",
+    "docs/tracking/rounds/U18/M2/u18_m2_entry.png",
+    "docs/tracking/rounds/U18/M2/u18_m2_leagues.png",
+    "docs/tracking/rounds/U18/M2/u18_m2_club_pick.png",
+    "docs/tracking/rounds/U18/M2/u18_m2_hub.png",
+    "docs/tracking/rounds/U18/M2/u18_m2_results_md1.png",
+    "docs/tracking/rounds/U18/M2/u18_m2_hub_md7.png",
+    "docs/tracking/rounds/U18/M2/u18_m2_table_p1.png",
+    "docs/tracking/rounds/U18/M2/u18_m2_table_p2.png",
+    "docs/tracking/rounds/U18/M2/u18_m2_table_other_league.png",
+    "docs/tracking/rounds/U18/M2/u18_m2_scorers.png",
+    "docs/tracking/rounds/U18/M2/u18_m2_squad_status.png",
+    "docs/tracking/rounds/U18/M2/u18_m2_news.png",
+    "docs/tracking/rounds/U18/M2/u18_m2_prematch_squad.png",
+    "docs/tracking/rounds/U18/M2/u18_m2_match_kickoff.png",
+    "docs/tracking/rounds/U18/M2/u18_m2_match_play.png",
+    "docs/tracking/rounds/U18/M2/u18_m2_match_full.png",
+    "docs/tracking/rounds/U18/M2/u18_m2_results_after_match.png",
+    "docs/tracking/rounds/U18/M2/u18_m2_entry_saved.png",
+    "docs/tracking/rounds/U18/M2/u18_m2_hub_season_over.png",
+    "docs/tracking/rounds/U18/M2/u18_m2_season_summary.png"
+  ],
+  "checks": {
+    "fetchedBefore": [],
+    "fetchedAfter": [
+      "data/manager/1990/leagues.json",
+      "data/manager/1990/clubs.json",
+      "data/manager/1990/players.json"
+    ],
+    "kickoff": {
+      "codes": [
+        "MIL",
+        "GRA"
+      ],
+      "mgr": true,
+      "phase": "kickoff",
+      "n": [
+        34,
+        29
+      ],
+      "fixture": {
+        "id": "ita1:7:0",
+        "home": "MIL",
+        "away": "GRA",
+        "userSide": 0,
+        "round": 7
+      }
+    },
+    "recorded": {
+      "res": {
+        "s": [
+          0,
+          0
+        ],
+        "g": [],
+        "u": 1
+      },
+      "score": [
+        0,
+        0
+      ]
+    },
+    "reloaded": true,
+    "restOfSeasonMs": 75,
+    "errors": []
+  }
+}

@@ -250,6 +250,7 @@ export async function create(ctx) {
    */
   function condFor(sel) {
     if (sel?.cup?.cond) return normalizeConditions(sel.cup.cond);
+    if (sel?.mgr?.cond) return normalizeConditions(sel.mgr.cond);   // U18 M2: the manager fixture's own
     const pt = options.pitchType, wt = options.weather || 'clear';
     const needSeed = pt === 'random' || wt === 'random' || wt === 'wind' || wt === 'storm';
     return conditionsFromOptions(pt, wt, needSeed ? nextSeed() : 1);
@@ -267,6 +268,8 @@ export async function create(ctx) {
       knockout: !!sel.knockout,                      // cup knockouts: extra time + shoot-out (rules.js)
       ...(sel.cup ? { cup: { ...sel.cup } } : {}),
       ...(sel.teamOverride ? { teamOverride: sel.teamOverride } : {}),   // U15: cup condition of the user's nation
+      ...(sel.mgr ? { mgr: { ...sel.mgr } } : {}),                       // U18 M2: MANAGER fixture (full time → season)
+      ...(sel.extraTeams ? { extraTeams: sel.extraTeams } : {}),         // U18 M2: club teams (not in teams.json)
       halfLength_s: options.halfLength, seed: nextSeed(), cond,   // U11: pitch + weather
       pitchScale: pitchPreset(options.pitchSize).pitchScale,   // U2
       // U5: SQUAD / TACTIC picks (menus) and the offside option; CPU sides adjust by the score
@@ -292,9 +295,16 @@ export async function create(ctx) {
     matchR = mkR();
     squadQ.length = 0; squadSentT = -1e9;   // U6-fix: no queued sub carries into a new match
     // U15: a cup match plays the user's nation with its cup condition (form, fatigue, injured players out)
-    const ov = cfg.teamOverride, tj = ov ? { ...teams, teams: (teams.teams || []).map((t) => (t.code === ov.code ? ov : t)) } : teams;
+    const ov = cfg.teamOverride;
+    let tj = ov ? { ...teams, teams: (teams.teams || []).map((t) => (t.code === ov.code ? ov : t)) } : teams;
+    // U18 M2: MANAGER club teams replace a same-code team or join the list (codes avoid national ones)
+    if (cfg.extraTeams?.length) {
+      const ex = new Map(cfg.extraTeams.map((t) => [t.code, t]));
+      tj = { ...tj, teams: [...(tj.teams || []).filter((t) => !ex.has(t.code)), ...cfg.extraTeams] };
+    }
     match = await createPlay({ T, teams: tj, renderer: matchR, input, lib, cfg, session, audio, layout });
-    cupStartNums = match.state.players.filter((p) => cfg.cup && p.team === (cfg.cup.userSide | 0)).map((p) => p.num);
+    const comp = cfg.cup || cfg.mgr;   // U18 M2: manager matches record like cup matches
+    cupStartNums = match.state.players.filter((p) => comp && p.team === (comp.userSide | 0)).map((p) => p.num);
     flow = 'match'; overlay = null; halfShown = 0; overlayT = 0;
     cupGoals.length = 0; cupDone = false;
     input.setMode('play');
@@ -320,6 +330,7 @@ export async function create(ctx) {
   const cupGoals = [];
   let cupDone = false, cupStartNums = [];
   const isCupMatch = () => !!(lastCfg?.cup && match);
+  const isMgrMatch = () => !!(lastCfg?.mgr && match && !match.online);   // U18 M2: offline only
   /** The side that records the cup result: offline, or the host of a CUP co-op room (the guest mirrors). */
   const cupRecorder = () => !match?.online || match.session?.role === 'host';
   function cupCollect(ev, st) {
@@ -339,10 +350,13 @@ export async function create(ctx) {
     try {
       // U15: who played and how tired they ended (cup fatigue, injuries, form): the starters and every
       // player on the pitch at the end (a sub who came on counts half a match)
-      const us = lastCfg.cup.userSide | 0, played = [];
+      const comp = lastCfg.cup || lastCfg.mgr;
+      const us = comp.userSide | 0, played = [];
       for (const p of st.players) if (p.team === us && !p.sentOff) played.push({ num: p.num, frac: cupStartNums.includes(p.num) ? 1 : 0.5, sta: p.stamina ?? 1 });
       for (const n of cupStartNums) if (!played.some((q) => q.num === n)) played.push({ num: n, frac: 0.6, sta: 0.6 });
-      menus.cup.record({ score: r.score.slice(), pens: r.pens ? r.pens.slice() : null, extraTime: !!r.extraTime, scorers: cupGoals.slice(), played }, lastCfg.cup.id);
+      const res = { score: r.score.slice(), pens: r.pens ? r.pens.slice() : null, extraTime: !!r.extraTime, scorers: cupGoals.slice(), played };
+      if (lastCfg.mgr) menus.mgr.record(res, lastCfg.mgr.id);   // U18 M2: the season takes the result
+      else menus.cup.record(res, lastCfg.cup.id);
     } catch (e) { console.warn('cup result', e); }
   }
 
@@ -408,8 +422,10 @@ export async function create(ctx) {
           closeRoom();
           // a cup match quit from the pause records nothing (the user can replay it): back to the hub
           if (isCupMatch() && !cupDone && cupRecorder()) { toMenus('title').then(() => menus.cup.hub()); break; }
+          if (isMgrMatch() && !cupDone) { toMenus('title').then(() => menus.mgr.hub()); break; }   // U18 M2: same for the manager
           toMenus('title'); break;
         case 'cupContinue': toMenus('title').then(() => menus.cup.continueAfterMatch()); break;
+        case 'mgrContinue': toMenus('title').then(() => menus.mgr.continueAfterMatch()); break;   // U18 M2
         case 'rematch': if (lastCfg && !lastCfg.online) startMatch({ ...lastCfg, seed: nextSeed() }); else { closeRoom(); toMenus('play'); } break;
         case 'newTeams': {
           const mode = lastCfg?.mode || 'cpu';
@@ -473,6 +489,9 @@ export async function create(ctx) {
     pausedBy: () => null,
     // INTERNATIONAL CUP
     cupMatch: () => isCupMatch(),
+    mgrMatch: () => isMgrMatch(),                                   // U18 M2
+    mgrSeed: () => (Date.now() ^ nextSeed()) >>> 0,
+    nationalCodes: () => (shipped?.teams || []).map((t) => t.code),   // U18 M2: club codes avoid them
     cupSeed: () => (Date.now() ^ nextSeed()) >>> 0,
     // U5: SQUAD / TACTIC
     tactics: () => tacApi,
@@ -665,7 +684,7 @@ export async function create(ctx) {
         emit(ev, match.state, 'match');
         haptics(ev, match.state);
         const st = match.state;
-        if (isCupMatch() && cupRecorder()) { cupCollect(ev, st); if (st.phase === 'end') cupFinish(st); }
+        if ((isCupMatch() && cupRecorder()) || isMgrMatch()) { cupCollect(ev, st); if (st.phase === 'end') cupFinish(st); }   // U18 M2: + manager
         if (st.phase === 'halftime' && halfShown < 1 && !overlay) {
           halfShown = 1; overlay = 'half'; overlayT = 0; menus.go('half', { replace: true }); input.setMode('menu');
         }

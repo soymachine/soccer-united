@@ -351,7 +351,7 @@ test('room: OFFERs with a wrong / missing protocol version are rejected before a
     const hostId = hostIdFor(room.code);
     assert.ok(b.clients.has(hostId), 'host registered sutd1-<CODE>-h');
     const g = await rawClient(b.port, { id: 'sutd1-g-test000001' });
-    const versions = [8, 6, 5, 4, 3, 2, 1, 0, '7', null, undefined];   // U7: PROTO 2; U9: PROTO 3; U10: PROTO 4; U11: PROTO 5; U13: PROTO 6; U16/R1: PROTO 7
+    const versions = [9, 7, 6, 5, 4, 3, 2, 1, 0, '8', null, undefined];   // U7: PROTO 2; U9: PROTO 3; U10: PROTO 4; U11: PROTO 5; U13: PROTO 6; U16/R1: PROTO 7; U18 J3: PROTO 8 (7 = the previous release)
     for (const [i, v] of versions.entries()) {
       g.send({ type: 'OFFER', dst: hostId, payload: { sdp: { type: 'offer', sdp: 'v=0' }, type: 'data', connectionId: `dc_${i}`, metadata: v === undefined ? {} : { v } } });
     }
