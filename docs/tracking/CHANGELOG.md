@@ -3592,3 +3592,22 @@
   - The pause-menu substitution can take off the solo player; the substitute then becomes the controlled player (not blocked).
   - On one probe seed the player was off screen ~7 ticks right after the kick-off intro pan (he ran during the pan).
   - Rule 5 (position aid / look-at-ball hints) not in J1.
+
+## U16/M0 — 2026-12-17
+- **What changed** (tools and docs only; no `src/` or game tests touched):
+  - New `tools/data/manager/`: `fetch.mjs` (slow cached fetcher: wikitext via `index.php?action=raw`, Wikidata SPARQL, ≥ 1.1 s between requests, generic UA, 429 backoff), `wikitext.mjs` (templates, links, sections, wikitables), `parse-league.mjs` (Module:Sports table in both layouts, top scorers), `parse-club.mjs` (squad from fs/Extended squad templates, position lists and stats tables; transfers; reserves/academy sections skipped), `parse-player.mjs` (infobox birth date, height, position, career table, senior caps; "at club X in season Y" check), `wikidata.mjs` (P569/P2048/P552/P413/P1532 facts by sitelink, P54 squad candidates), `probe.mjs` (league probe CLI, `--sample`, `--offline`), `probe-sitelinks.mjs`, `season-pages.mjs`, `report.mjs` (Spanish coverage tables).
+  - `.gitignore`: `data/manager-cache/` (raw wikitext/JSON and probe outputs with real names).
+  - New `docs/research/manager-M0-data.md` (Spanish, for the owner): coverage per league and club, method check, 1990–91 vs 1992–93, worst gaps, cost, proposed `data/manager/<year>/*.json` schema.
+  - Tests: `tests/manager-m0-parsers.test.mjs` (10), `tests/manager-m0-wikidata.test.mjs` (4), invented fixtures, no network.
+  - DECISIONS D-U16-M0-1..4.
+- **Why**: PLAN-U16 §3 step M0; the owner decides the start year after this probe (D-U16-0).
+- **How verified**:
+  - Live probes: England 1990–91 (20 clubs) 615 players, 31/club, birth date 99 %, position 100 %, season apps 22 % (apps or club-spell apps 98 %), height 85 %, nationality 91 %, foot 0 %; 0 clubs < 18 players or < 2 GK; 900 requests / 16.5 min first run. France 1990–91 (20 clubs) 353 players, 17.6/club, birth 99 %, position 100 %, season apps 0 % (spell 86 %), height 92 %; 12 clubs < 18, 10 clubs < 2 GK; 3/20 season pages (2 without squad); 561 requests / 10.3 min. 1992–93 samples (8 clubs each): England 31.1/club, France 18.3/club, same field coverage. 0 × 429 over ~2,000 requests.
+  - Method check on England: career tables confirm 90 % of season-page players (9 % edge, 1 % missed); Wikidata P54 lists 96 %.
+  - `node --test tests/manager-m0-*.test.mjs`: 14/14 pass; lint.test 2/2.
+- **Open issues**:
+  - Owner: confirm start year (recommended 1990–91) and the club-naming rule for cities with several clubs (district / city + colour).
+  - Spain, Italy and Germany are configured in `probe.mjs` but not probed.
+  - A pass over each country's own Wikipedia (fr/de/it/es articles: infobox names differ) is needed to close the French gaps; not built yet.
+  - Edge spells are judged by years only (a January 1991 signing is "edge"); lineups inside Marseille/Auxerre match reports are not read.
+  - The action API at en.wikipedia answers 429 to this environment; if `action=raw` gets throttled later, the cache keeps finished work.

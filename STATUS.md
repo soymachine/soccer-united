@@ -1,6 +1,6 @@
 # STATUS — Soccer United (owned by orchestrator)
 
-_Last updated: 2026-12-17 — v0.1.2 (U15): CPU winger runs and short support, 2 v 1 and basculación, low keeper dive, cup fatigue/injuries/form, 23-man squads, pass power, HUGE ×1.3 (see CHANGELOG)_
+_Last updated: 2026-12-17 — U16 (R1 dribbling, J1 single-player, M0 manager data probe; not deployed, next deploy 0.2.0) — previous: v0.1.2 (U15): CPU winger runs and short support, 2 v 1 and basculación, low keeper dive, cup fatigue/injuries/form, 23-man squads, pass power, HUGE ×1.3 (see CHANGELOG)_
 
 ## Goal
 Browser 90s-style top-down pixel soccer, own WebGL engine (no libraries),
@@ -81,6 +81,13 @@ online multiplayer by room code on a free backend.
 - fun100 auto PASS on 3 seed sets (2.06–2.34 goals, 20.4–21.6 s/shot) but partly via a curled-shot stat fix: real shot volume 10.5/match vs U4 14.2.
 - All presets 30–70 % pts vs BALANCED on seeds 1–80 (LOW BLOCK 26 % on seeds 1001+). 7/9 presets still fail ≥1 fine identity check (MID BLOCK compactness, POSSESSION share, DIRECT pass length, PA/ASF PPDA).
 - node --test 430: 427 pass / 0 fail / 3 todo. Ref scene byte-identical. Report docs/tracking/rounds/U5/U5.md.
+
+## U16 result (owner answers D-U16-0; R1 + J1 + M0) — 2026-12-17
+- R1 dribbling (humans): double tap of SPRINT (0.25 s) + stick vs the run at the first tap: forward = knock-on (5.6–7.7 m by pace), 60–120° = cut (1.7 m), back = drag-back (180°). Act 'skill' (subtypes 4–5 reserved for stepover/roulette, R2). Risk/advantage windows, cooldown 0.8 s. PROTO 7, FULL v11. Clips skill_cut/knockon/dragback.
+- J1 single-player mode: PLAYER MODE → team → CHOOSE YOUR PLAYER. No switching; B/LB/RB = CALL (to feet), Y = CALL INTO SPACE; sent off = watch. Solo camera: player always framed, ball arrow with distance off screen, radar on, eased with hysteresis. Offline only (online = J3); keeper polish J2.
+- M0 data probe (tools/data/manager, report docs/research/manager-M0-data.md): England 1990–91 20/20 clubs, 30.8 players/club, 99 % birth dates; France 17.6/club (no English articles; fr-wiki pass needed). Recommends 1990–91 (1992–93 no better). Cache git-ignored.
+- Tests: u16-skills 9/9, u16-solo 14/14, manager-m0 14/14; merged core + browser files pass. Known pre-existing fails: knockout "winner after 90", match-view "22 figures"; sim-cold-alloc flaky at the 38 MB gate (38.6 under load, 35.8 alone).
+- Owner to decide: confirm 1990–91; naming rule for cities with several clubs (district name, else city + kit colour); touch DRIBBLE button (now double tap of S).
 
 ## U15b (after v0.1.2) — 2026-12-17
 - v0.1.2 merged into main. CPU wingers sprint on their runs (not deployed; the next deploy is 0.1.3).

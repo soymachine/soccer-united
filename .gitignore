@@ -9,3 +9,6 @@ data/teams-custom/
 
 # Firebase CLI deploy cache
 .firebase/
+
+# U16/M0: manager-mode probe cache (raw Wikipedia/Wikidata with real names) — never committed
+data/manager-cache/
