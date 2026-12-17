@@ -22,7 +22,8 @@
 import {
   drawText, drawTextC, drawTextR, textWidth, fillRect, strokeRect, panel, INK,
 } from '../engine/render/font.js';
-import { IDX, BAND_NAMES } from './hud.js';
+import { IDX, BAND_NAMES, hudName } from './hud.js';
+import { matchXI } from './state.js';
 import { resolveKits } from './view/match.js';
 import { PITCH_PRESETS, DEFAULT_PITCH_PRESET, pitchPreset } from './pitch.js';
 import { createSquad, loadSavedTactic, saveTactic } from './view/squad.js';
@@ -161,7 +162,7 @@ export function createMenus({ teams, options, env }) {
   // ---- per-screen state ----
   const room = { obj: null, code: '', status: '', statusInk: W, copiedT: -1e9, entry: '', joining: false, connected: false };
   const ts = {                     // team select
-    idx: [0, 1], kit: ['home', 'home'], locked: [false, false], focus: 0, mode: 'cpu',
+    idx: [0, 1], kit: ['home', 'home'], locked: [false, false], focus: 0, mode: 'cpu', solo: false,   // U16 J1: PLAYER MODE
     cpuAnim: 0, clashT: -1e9, online: null, remoteSel: null,   // U7: remoteSel = the peer's last team-select cursor { room, sel }
   };
   let lastTapItem = -1;
@@ -261,15 +262,72 @@ export function createMenus({ teams, options, env }) {
     }
     // U15: the cup user's nation with its condition goes into the match (offline and to the co-op guest)
     const ov = pre.cup ? [0, 1].map((sd) => teamOf(sd)).find((t) => t && cup?.cup && t.code === cup.cup.user) : null;
-    env.actions('start', {
+    const data = {
       ...sel,
       ...(ov ? { teamOverride: ov } : {}),
       tactics: picks.map((p) => p?.rec || null), duties: picks.map((p) => p?.duty || null),
       insts: picks.map((p) => p?.inst || null),
       lineups: picks.map((p) => p?.lineup || null), formations: picks.map((p, s) => p?.form || teamOf(s)?.formation || '4-4-2'),
       offside: !!options.offside,
-    });
+    };
+    // U16 J1 (D-U16-J1-5): PLAYER MODE — pick the footballer from the XI before the match starts
+    if (ts.solo && !pre.cup && !sel.online) { openPick(data); return; }
+    env.actions('start', data);
     pre.cup = null; pre.human = 0;
+  }
+
+  // ---- U16 J1: PLAYER MODE — CHOOSE YOUR PLAYER (the XI of the human side, by formation slot) ----
+  const pick = { data: null, xi: [], team: null, ovr: [] };
+  function openPick(data) {
+    const team = teamOf(0), a = api();
+    pick.data = data; pick.team = team;
+    pick.xi = matchXI(team, data.lineups?.[0] || null) || [];
+    pick.ovr = pick.xi.map((p) => playerOvr(a, p));
+    go('pickplayer', { replace: true });
+    m.sel = Math.min(9, Math.max(0, pick.xi.length - 2));   // a forward by default
+  }
+  /** OVR as the SQUAD screen shows it (best role suitability in his position group), else a plain mean. */
+  function playerOvr(a, p) {
+    if (a?.dutiesForRole && a?.roleSuitability) {
+      let best = 0;
+      try { for (const i of a.dutiesForRole(p.pos === 'GK' ? 'GK' : p.pos)) best = Math.max(best, a.roleSuitability(p, i) | 0); } catch { best = 0; }
+      if (best > 0) return Math.min(99, best);
+    }
+    const ks = p.pos === 'GK' ? ['keeping'] : ['speed', 'shooting', 'passing', 'tackling', 'dribbling'];
+    return Math.round(10 * ks.reduce((t, k) => t + (p[k] ?? 5), 0) / ks.length);
+  }
+  function pickItems() {
+    return pick.xi.map((p, k) => ({ label: `${p.pos.padEnd(3)}${String(p.num).padStart(2)}  ${hudName(p)}`, x: 64, y: 52 + 13 * k, fire: () => startSolo(k) }));
+  }
+  function startSolo(k) {
+    const data = pick.data;
+    if (!data) return;
+    pick.data = null;
+    env.actions('start', { ...data, solo: { player: k } });
+    pre.cup = null; pre.human = 0;
+  }
+  function pickBack() {
+    pick.data = null;
+    ts.locked = [false, false]; ts.focus = 0; ts.cpuAnim = 0;
+    go('teams', { replace: true });
+    updateFigures();
+  }
+  function drawPick(L) {
+    drawTextC(L, 'CHOOSE YOUR PLAYER', 8, W, { scale: 2 });
+    drawTextC(L, `${(pick.team?.name || pick.team?.code || '').toUpperCase()}  YOU PLAY ONE FOOTBALLER`, 30, G);
+    drawText(L, 'POS NO  NAME', 64, 41, G); drawTextR(L, 'OVR', 262, 41, G);
+    const its = pickItems();
+    drawItems(L, its);
+    its.forEach((it, k) => { const v = pick.ovr[k] ?? 0; drawTextR(L, String(v), 262, it.y, k === m.sel ? U()[0] : v >= 75 ? W : G); });
+    const p = pick.xi[m.sel];
+    if (p) {
+      const a = (k) => String(p[k] ?? 5);
+      const line = p.pos === 'GK' ? `KEEPING ${a('keeping')}  SPEED ${a('speed')}  PASSING ${a('passing')}`
+        : `SPD ${a('speed')} SHO ${a('shooting')} PAS ${a('passing')} TAC ${a('tackling')} DRI ${a('dribbling')}`;
+      drawTextC(L, line, 202, W);
+      drawTextC(L, p.pos === 'GK' ? 'A LOW DIVE  B MID DIVE  SHOOT RUSH' : 'NO SWITCHING   B: CALL   Y: CALL INTO SPACE', 216, G);
+    }
+    { const k = keysOf(); hintLine(L, `▲▼ PLAYER  ${k[0]}:PLAY  ${k[1]}:BACK`); }
   }
   /** INTERNATIONAL CUP: PLAY MATCH → the user's SQUAD / TACTIC screen, then the match (user home or away). */
   function playCupMatch(mt) {
@@ -382,6 +440,8 @@ export function createMenus({ teams, options, env }) {
         const hint2 = touch ? 'NEEDS 2 PADS OR KEYBOARD' : env.hasSecondDevice?.() ? null : defaultKeys() ? 'P2: WASD+F' : 'P2 KEYS: SEE CONTROLS';
         const out = [
           { label: 'VS CPU', fire: () => openTeams('cpu') },
+          // U16 J1 (D-U16-J1-5): single-player mode — you are ONE footballer of your team for the whole match
+          { label: 'PLAYER MODE', fire: () => openTeams('cpu', null, true) },
           { label: 'INTERNATIONAL CUP', fire: () => cup.open() },
           { label: 'LOCAL 2 PLAYERS', disabled: !!touch, hint: hint2, fire: () => openTeams('local2') },
           { label: 'ONLINE: CREATE ROOM', fire: () => createRoom() },
@@ -442,6 +502,7 @@ export function createMenus({ teams, options, env }) {
         out.forEach((it, i) => { it.y = 112 + dy * i; });
         return out;
       }
+      case 'pickplayer': return pickItems();   // U16 J1
       case 'left':
         return [{ label: 'MAIN MENU', x: 116, y: 160, fire: () => env.actions('mainMenu') }];
       case 'full':
@@ -503,8 +564,9 @@ export function createMenus({ teams, options, env }) {
   }
 
   // ---- team select ----
-  function openTeams(mode, online = null) {
+  function openTeams(mode, online = null, solo = false) {
     ts.mode = mode; ts.locked = [false, false]; ts.focus = 0; ts.online = online;
+    ts.solo = !!solo && mode === 'cpu' && !online;   // U16 J1: PLAYER MODE (offline vs CPU only in v1)
     if (ts.idx[0] === ts.idx[1]) ts.idx[1] = (ts.idx[0] + 1) % list.length;
     ts.kit = ['home', 'home'];
     go('teams');
@@ -712,6 +774,7 @@ export function createMenus({ teams, options, env }) {
       teamsInput(ev); return;
     }
     if (s === 'squad') { squad?.handle(ev); return; }
+    if (s === 'pickplayer' && ev.type === 'back') { pickBack(); return; }   // U16 J1: back to the team select
     if (cup.has(s) && cup.handle(ev)) return;
     if (s === 'controls') { controlsInput(ev); return; }
     if (s === 'howto') { if (ev.type === 'fire' || ev.type === 'back' || ev.type === 'tap') back(); return; }
@@ -863,7 +926,7 @@ export function createMenus({ teams, options, env }) {
   }
 
   function drawTeams(L) {
-    drawTextC(L, ts.online?.coop ? 'CO-OP: CHOOSE TEAMS' : 'CHOOSE TEAMS', 8, W, { scale: 2 });
+    drawTextC(L, ts.online?.coop ? 'CO-OP: CHOOSE TEAMS' : ts.solo ? 'PLAYER MODE' : 'CHOOSE TEAMS', 8, W, { scale: 2 });
     const zoom = L.zoom;
     L.zoomN = 0;
     for (let side = 0; side < 2; side++) {
@@ -1047,6 +1110,7 @@ export function createMenus({ teams, options, env }) {
       case 'create': L.dim = true; drawCreate(L); break;
       case 'join': L.dim = true; drawJoin(L); break;
       case 'teams': L.dim = true; drawTeams(L); break;
+      case 'pickplayer': L.dim = true; drawPick(L); break;   // U16 J1
       case 'pause': L.dim = true; drawPause(L); break;
       case 'squad': squad?.draw(L); break;
       case 'ball': ballScreen().draw(L); break;

@@ -3567,3 +3567,28 @@
   - Allocation of the skill path itself was not probed (it runs only during a human move; the CPU-only alloc tests are unchanged). `skillMove` uses `atan2` / `Math.round` returning doubles (may box).
   - Clips are derived from existing keys: the cut's contact key has a 49° hip twist; no lean into the cut. A fal reference for the moves could replace them.
   - Merge with J1 (single player): both touch `control.js` (my blocks are marked `U16/R1`) and PROTO (J1 may also bump it: take the higher number and list both changes).
+
+## U16/J1 — 2026-12-17
+- **What changed**:
+  - Single-player mode ("PLAYER MODE"): the human controls one footballer of the XI for the whole match.
+  - `src/game/state.js`: `setup.humans[s] = { team, solo: true, player: k }` gives formation slot k to that human slot (ctl.solo 1, ctl.gk 1 if k is the keeper). ctl gets `solo`, `call`, `callT` (hashed only when used, so goldens are unchanged; copied in copyInto). New export `matchXI(team, lineup)`.
+  - `src/game/common.js` setControl refuses to move a solo slot's control (set-piece takers, keeper catches, pass hand-overs, send-off switch). `src/game/actions.js` handOver skips solo slots (the passer keeps control and aftertouch; dribble code not touched).
+  - `src/game/control.js`: solo slots skip auto/assisted switching and the KEEPER button. Without the ball: the switch button (B/LB/RB) and a FIRE tap with no tackle = CALL (ask for the ball to feet); Y = CALL INTO SPACE (ask for a through ball into the run). FIRE still tackles/slides. Calls last `controls.soloCall_s` 1.6 s and end on a pass to him, a stoppage, loss of the ball or a send-off. A sent-off solo player watches (no input, no switch).
+  - `src/game/ai/carrier.js`: exported `humanCaller`; a call forces a fresh decision. Call to feet: pass to the caller gets +`humanCallBonus` (0.15 xG) when lane p ≥ `humanCallMinP` (0.45). Call into space: new through-ball option to a spot `humanCallLead_m` (9 m) ahead of the run (race vs opponents, lane p, edge clamp). `data/tuning/ai.json` new keys; `data/tuning/gameplay.json` soloCall_s.
+  - `src/game/camera.js` + `data/tuning/camera.json` `solo` block: solo framing (PLAN-U16 rules 1–4). Player always inside the central 80 % safe box; together → weighted midpoint (ball weight falls with distance to wFar 0.5); split (enter 1.0 / leave 0.85 of the half-screen, hysteresis) → player 25 % from the edge opposite the ball. Target is prefiltered and followed with a critically damped spring (ω 12, ≈0.5 s ease, capped by maxSpeed); a ratchet keeps the player inside the box without jumps on entry; integer snap/deadzone unchanged. Goals, replays, penalties and pan-only phases keep the normal camera; restart pans end on the solo framing.
+  - `src/game/hud.js`: off-screen ball arrow at the screen edge with distance ("90M") avoiding the radar; raised hand over the solo player while calling; no marker when sent off. Radar is ON by default in this mode (`src/scenes/game.js`).
+  - `src/game/menus.js`: PLAYER MODE item after VS CPU → team select (title PLAYER MODE) → squad/quick start → new "CHOOSE YOUR PLAYER" screen (XI with position, number, name, OVR; attribute line; control hint) → match. Back returns to teams. Offline only. `src/scenes/game.js`/`src/scenes/play.js`: match cfg `solo`, cam.setSolo, NEW TEAMS reopens PLAYER MODE, QA hooks `?go=teams&solo=1`, `?go=match&player=k`.
+  - `src/net/codec.js`: FULL keyframe ctl flag bit 6 = solo, bit 7 = call present (+u8 call, f64 callT). No version/PROTO bump (spare bits; old keyframes decode the same).
+  - New `tests/u16-solo.test.mjs` (14 tests), `tools/qa/u16-solo-shots.mjs`, screenshots in `docs/tracking/rounds/U16/J1/`.
+- **Why**: PLAN-U16 phase J1 with the owner answers D-U16-0 (player chosen before each match, no co-op, no keeper zoom).
+- **How verified**:
+  - `node --test tests/u16-solo.test.mjs`: 14/14 (no switch with buttons hammered for 180 s on slots 7 and 0; own pass keeps control; calls raise passes to the caller (scratch sim: next kick to him 14 % → 51 % to feet, 32 % into space); sent-off watch; determinism + FULL codec round trip; camera: keeper with the ball 90 m away never off screen with an up/down arrow ≈ 90 m, full-back arrow, striker defending, split hysteresis ≤ 1 toggle and 0 blips, eased transition (peak at tick ≥ 5, settle 0.4–0.75 s), 60 s of AI play at 60/144/50 Hz on slots 0/4/6/9 with 0 ticks off screen and 0 one-pixel blips).
+  - Targeted: camera, camera-view, u9-controls, u10-controls, controls-u1, ai, u15-ai, u6-game, sim, determinism, hud, lint, sim-cold-alloc all pass.
+  - Full non-browser suite: 622 tests, 617 pass, 2 fail, 3 todo; the only failures (knockout "winner after 90 has no extra time", match-view "22 figures…") also fail on a clean copy of 7976e6b.
+  - Playwright `node tools/qa/u16-solo-shots.mjs`: 11 rows on the pick screen; keeper match 144 framed ticks, 0 off screen, arrows shown; striker 0 off screen. Screenshots looked at (pick screen, keeper far with "100M" arrow + radar, striker far with "29M" arrow, near views, menu).
+- **Open issues**:
+  - No PROTO bump (codec uses spare flag bits). R1 bumps PROTO for dribbling; online solo is J3 and would need the menu path.
+  - A keeper's CALL does nothing useful (the GK is never a pass target); keeper polish is J2.
+  - The pause-menu substitution can take off the solo player; the substitute then becomes the controlled player (not blocked).
+  - On one probe seed the player was off screen ~7 ticks right after the kick-off intro pan (he ran during the pan).
+  - Rule 5 (position aid / look-at-ball hints) not in J1.

@@ -260,7 +260,10 @@ export async function create(ctx) {
     return {
       mode: sel.mode, home: sel.home, away: sel.away, kits: sel.kits,
       // CUP co-op (sel.coop): P1 and P2 both on the user's nation
-      humans: sel.mode === 'local2' ? [{ team: 0 }, { team: 1 }] : sel.coop ? [{ team: hs }, { team: hs }] : [{ team: hs }, null],
+      humans: sel.mode === 'local2' ? [{ team: 0 }, { team: 1 }] : sel.coop ? [{ team: hs }, { team: hs }]
+        : sel.solo ? [{ team: hs, solo: true, player: sel.solo.player | 0 }, null]   // U16 J1: single-player mode (one human, offline)
+          : [{ team: hs }, null],
+      ...(sel.solo ? { solo: { player: sel.solo.player | 0 } } : {}),
       knockout: !!sel.knockout,                      // cup knockouts: extra time + shoot-out (rules.js)
       ...(sel.cup ? { cup: { ...sel.cup } } : {}),
       ...(sel.teamOverride ? { teamOverride: sel.teamOverride } : {}),   // U15: cup condition of the user's nation
@@ -411,7 +414,7 @@ export async function create(ctx) {
         case 'newTeams': {
           const mode = lastCfg?.mode || 'cpu';
           closeRoom();
-          toMenus('play').then(() => { if (mode !== 'online') menus.openTeams(mode); });
+          toMenus('play').then(() => { if (mode !== 'online') menus.openTeams(mode, null, !!lastCfg?.solo); });   // U16 J1: PLAYER MODE again
           break;
         }
         case 'mainMenu': closeRoom(); toMenus('title'); break;
@@ -582,9 +585,10 @@ export async function create(ctx) {
   const hashCode = /#join=([A-Za-z0-9-]+)/.exec(location.hash || '');
   if (hashCode) menus.joinFromLink(hashCode[1]);
   else if (q.go === 'match') {
-    await startMatch(matchCfg({ mode: q.p2 === '1' ? 'local2' : 'cpu', home: q.home || 'BRA', away: q.away || 'ARG', kits: undefined }));
+    await startMatch(matchCfg({ mode: q.p2 === '1' ? 'local2' : 'cpu', home: q.home || 'BRA', away: q.away || 'ARG', kits: undefined,
+      ...(q.player != null && q.p2 !== '1' ? { solo: { player: Number(q.player) | 0 } } : {}) }));   // U16 J1 QA: &player=k = PLAYER MODE on slot k
     if (Number(q.half) > 0) match.state.aux.halfLen = Number(q.half);
-  } else if (q.go === 'teams') { menus.go('play'); menus.openTeams(q.p2 === '1' ? 'local2' : 'cpu'); }
+  } else if (q.go === 'teams') { menus.go('play'); menus.openTeams(q.p2 === '1' ? 'local2' : 'cpu', null, q.solo === '1'); }   // U16 J1: &solo=1
   else if (q.go) { menus.go('play'); if (q.go !== 'play') menus.go(q.go); }
 
   // ---- per tick ----
@@ -693,7 +697,7 @@ export async function create(ctx) {
     if (flow === 'match' && match) {
       const frozen = overlay !== null;
       hudOpts.paused = overlay === 'pause';
-      hudOpts.radar = !!options.radar;
+      hudOpts.radar = !!options.radar || !!match.solo;   // U16 J1: the radar is always on in single-player mode
       hudOpts.quickRestarts = options.quickRestarts;
       if (match.online && match.session) {
         netInfo.rtt = room?.rtt || 0; netInfo.stalledMs = match.session.link === 'ok' ? 0 : 1000;

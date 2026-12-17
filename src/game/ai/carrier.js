@@ -36,11 +36,37 @@ import { FX, dutyRow } from '../tactics.js';
 
 const _o = new Float64Array(4);
 
+/**
+ * U16 J1 (D-U16-J1-2): the single-player human of `team` calling for the ball: returns the player index and
+ * writes the call kind (1 PIDE to feet, 2 PIDE AL HUECO) to HC[0]; −1 when nobody calls.
+ */
+const HC = new Int32Array(1);
+export function humanCaller(state, team) {
+  for (let s = 0; s < 2; s++) {
+    const c = state.ctl[s], j = state.ctrlOf[s];
+    if (!c.solo || c.call === 0 || j < 0) continue;
+    const q = state.players[j];
+    if (q.team !== team || q.sentOff) continue;
+    HC[0] = c.call;
+    return j;
+  }
+  HC[0] = 0;
+  return -1;
+}
+function humanCallFresh(state, team) {
+  for (let s = 0; s < 2; s++) {
+    const c = state.ctl[s], j = state.ctrlOf[s];
+    if (c.solo && c.call !== 0 && c.callT === 0 && j >= 0 && state.players[j].team === team) return true;
+  }
+  return false;
+}
+
 /** Carrier intents for AI player i (owns the ball, not HELD). */
 export function carrier(ctx, state, i) {
   const p = state.players[i];
   const interval = Math.max(1, Math.round(levelOf(ctx, state, p.team).decisionInterval_s * ctx.AIt[p.team].carrier.tempoMul / ctx.dt));   // U5 tempo
-  if (p.act !== 'dribble' || p.actT < ctx.dt * 1.5 || (state.tick + i * 7) % interval === 0) decide(ctx, state, i);
+  // U16 J1: a fresh call of the single-player human (ctl.callT 0) is read at once, not at the next decision tick
+  if (p.act !== 'dribble' || p.actT < ctx.dt * 1.5 || (state.tick + i * 7) % interval === 0 || humanCallFresh(state, p.team)) decide(ctx, state, i);
   if (ctx.req[i] !== REQ.NONE) return;
   // run along the committed dribble direction (p.actDir), steering off the lines
   // (planSpeed and sin/cos/atan2 inline / through the _o register: no double crosses a call per tick)
@@ -87,6 +113,11 @@ function decide(ctx, state, i) {
   // pressure 0..1: an opponent within passIfPressed_m makes holding the ball costly, passing cheaper
   const pf = (Cr.passIfPressed_m - pressD) / Cr.passIfPressed_m, press = pf < 0 ? 0 : pf > 1 ? 1 : pf;
 
+  // U16 J1 (D-U16-J1-2): the single-player human's call: PIDE (1) = + humanCallBonus on a pass to him whose
+  // lane chance is ≥ humanCallMinP (never a suicidal pass); PIDE AL HUECO (2) = a through ball into the space
+  // ahead of his run (humanCallThrough below)
+  const hc = humanCaller(state, team), hck = HC[0];
+
   // ---- shoot ----
   let bestU = -1e9, bestK = 0, bestArg = 0;
   const gdx = CX - bx, gdy = gy - by, dGoal = sqrt(gdx * gdx + gdy * gdy);
@@ -129,6 +160,7 @@ function decide(ctx, state, i) {
     if (fwd > 0) gain += fwdB * fwd * 0.1;
     if (depth < LENGTH / 2) gain += fx[dutyRow(state, j) + FX.regBonus];
     if (ctx.aiw.call[j] !== 0) gain += U.callBonus;            // U15: a winger calling for it
+    if (j === hc && hck === 1 && p0 >= (U.humanCallMinP ?? 0.45)) gain += U.humanCallBonus ?? 0.15;   // U16 J1: PIDE
     gaussR(state, R, 10);
     const u = p0 * gain - (1 - p0) * vOppHere * U.lossMul - U.passCost * (1 - U.pressPassRelief * press) + R[10] * noise;
     if (u > bestU) { bestU = u; bestK = 2; bestArg = j; }
@@ -187,6 +219,12 @@ function decide(ctx, state, i) {
         if (u > bestU) { bestU = u; bestK = 7; bestArg = j; R[22] = tx; R[23] = ty; }
       }
     }
+  }
+
+  // ---- U16 J1: PIDE AL HUECO — a through ball into the space ahead of the calling human's run ----
+  if (hc >= 0 && hck === 2 && hc !== i) {
+    const u = humanCallThrough(ctx, state, i, hc, vOppHere, press, noise);
+    if (u > bestU) { bestU = u; bestK = 7; bestArg = hc; R[22] = R[0]; R[23] = R[1]; }
   }
 
   // ---- dribble ----
@@ -313,6 +351,53 @@ function decide(ctx, state, i) {
   }
 }
 
+
+/**
+ * U16 J1 (D-U16-J1-2) PIDE AL HUECO: utility of a ground through ball from carrier i into the space
+ * humanCallLead_m ahead of the calling human j (along his run when he moves faster than 1.5 m/s, else toward
+ * the attacked goal), kept humanCallEdge_m inside the lines. p = min(race: j vs the quickest opponent to the
+ * spot, the lane chance); below humanCallMinP the option is not offered (−1e9). Value = p·(V(spot) +
+ * humanCallBonus) − (1 − p)·Vopp(here)·lossMul − passCost. Writes the spot to R[0], R[1].
+ */
+function humanCallThrough(ctx, state, i, j, vOppHere, press, noise) {
+  const U = ctx.AIt[state.players[i].team].utility, L = ctx.AI.lanes, Cr = ctx.AIt[state.players[i].team].carrier;
+  const p = state.players[i], q = state.players[j], b = state.ball, team = p.team, half = state.half, sgn = attackSign(team, half);
+  const plT = ctx.T.gameplay.player, lead = U.humanCallLead_m ?? 9, edge = U.humanCallEdge_m ?? 3;
+  const sp = sqrt(q.vx * q.vx + q.vy * q.vy);
+  let ux = 0, uy = sgn;
+  if (sp > 1.5) { ux = q.vx / sp; uy = q.vy / sp; }
+  let tx = q.x + ux * lead, ty = q.y + uy * lead;
+  tx = tx < edge ? edge : tx > WIDTH - edge ? WIDTH - edge : tx;
+  ty = ty < edge ? edge : ty > LENGTH - edge ? LENGTH - edge : ty;
+  const ddx = tx - b.x, ddy = ty - b.y, d = sqrt(ddx * ddx + ddy * ddy);
+  if (d < Cr.passMin_m || d > Cr.passMax_m * 1.3) return -1e9;
+  const K = ctx.T.gameplay.kicks.pass, gv = K.v0PerM * d + K.v0Base_mps;
+  const v0 = (gv < K.v0Min_mps ? K.v0Min_mps : gv > K.v0Max_mps ? K.v0Max_mps : gv) * U.throughSpeedMul;
+  const tb = d / (0.75 * v0);
+  const rdx = tx - q.x, rdy = ty - q.y;
+  let tA = sqrt(rdx * rdx + rdy * rdy) / (plT.topSpeed_mps * (plT.speedAttrBase + plT.speedAttrPerPoint * q.attr.speed));
+  if (tb > tA) tA = tb;
+  let tD = 1e9;
+  for (let k = (1 - team) * 11; k < (1 - team) * 11 + 11; k++) {
+    const o2 = state.players[k];
+    if (o2.sentOff) continue;
+    const ex = tx - o2.x, ey = ty - o2.y;
+    const tt = sqrt(ex * ex + ey * ey) / (plT.topSpeed_mps * (plT.speedAttrBase + plT.speedAttrPerPoint * o2.attr.speed)) + (k === (1 - team) * 11 ? 0 : U.throughTurn_s);
+    if (tt < tD) tD = tt;
+  }
+  const pc = U.throughPClamp, pr = 0.5 + (tD - tA) * U.throughPerS;
+  let p0 = pr < pc[0] ? pc[0] : pr > pc[1] ? pc[1] : pr;
+  R[5] = b.x; R[6] = b.y; R[7] = tx; R[8] = ty; R[9] = v0 * L.ballSpeedFrac;
+  const pp = L.pBase + laneMarginR(ctx, state, team, R, 5) * 0.001 * L.pPerS;
+  if (pp < p0) p0 = pp < pc[0] ? pc[0] : pp;
+  if (p0 < (U.humanCallMinP ?? 0.45)) return -1e9;
+  R[0] = tx; R[1] = ty; posValueR(ctx, team, half, R, 0);
+  const val = R[2];
+  gaussR(state, R, 10);
+  const u = p0 * (val + (U.humanCallBonus ?? 0.15)) - (1 - p0) * vOppHere * U.lossMul - U.passCost * (1 - U.pressPassRelief * press) + R[10] * noise;
+  R[0] = tx; R[1] = ty;
+  return u;
+}
 
 /** R[o] = shot urgency f ∈ [0, 1] after ai.carrier.dryAfter_s without a shot (B3-fix-game). */
 function dryR(state, team, Cr, R, o) {

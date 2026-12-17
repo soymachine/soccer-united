@@ -23,6 +23,10 @@
     "top": 42,
     "bottom": 24
   },
+  "solo": {
+    "_doc": "U16 J1 (D-U16-J1-3): single-player mode framing (camera.js header). safe = the central fraction of the view the player is kept in (rule 1, minus bodyPad_px); split when the ball is beyond safe·view from him (s > splitEnter, back at s < splitLeave: hysteresis); together: the ball weight wb falls 1 → wFar (midpoint) as s goes nearFrac → 1; split: the player edgeFrac of the view from the edge opposite the ball; the view follows the target through a first-order lag and a critically damped spring, both at rate omega (1/s): three equal poles, an S-shaped move peaking at 2/omega and ~95 % done at 6.3/omega (0.53 s at 12), capped at maxSpeed_pxps.",
+    "safe": 0.8, "edgeFrac": 0.25, "splitEnter": 1.0, "splitLeave": 0.85, "nearFrac": 0.35, "wFar": 0.5, "omega": 12, "bodyPad_px": 6
+  },
   "snapHysteresis_px": 0.6,
   "snapReverse_px": 1.6,
   "scriptedPan_s": 0.7,

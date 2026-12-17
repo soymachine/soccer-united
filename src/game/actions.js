@@ -599,6 +599,7 @@ function handOver(ctx, state, i) {
   if (r < 0 || r === i || !(ctx.T.gameplay.controls.passSwitchAtKick ?? true) || ctx.AI.switching.auto) return;
   const q = state.players[r], s = p.ctrl;
   if (q.team !== p.team || q.sentOff || (q.ctrl >= 0 && q.ctrl !== s)) return;
+  if (state.ctl[s].solo) return;   // U16 J1: single-player mode — the kicker keeps control (and his aftertouch)
   setControl(state, s, r);
   const c = state.ctl[s];
   c.atKicker = -1; c.nbT = -2;
