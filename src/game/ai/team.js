@@ -31,6 +31,7 @@ import { approachStep, offSpot } from './approach.js';
 import { ROLE, assignRoles, initAI } from './roles.js';
 import { prepareShape, formationTarget, supportTarget } from './shape.js';
 import { request, moveToT, levelOf, nearestOppR } from './util.js';
+import { laneMarginR } from './lanes.js';
 import { FX, dutyRow } from '../tactics.js';
 import { diveHeadTarget } from '../actions.js';
 
@@ -118,6 +119,22 @@ function offBall(ctx, state, i, poss, sposs) {
       maybeSlide(ctx, state, i, poss);
       return;
     }
+    case ROLE.RUN: {
+      // U15: winger run (roles.attackRoles); calling for it first (markOf 0), then sprinting (1)
+      runTarget(ctx, state, i, _t);
+      moveToT(ctx, state, i, _t, w.markOf[i] === 1, -1);
+      return;
+    }
+    case ROLE.OFFER: {
+      // U15: come short to offer the carrier a passing line
+      offerTarget(ctx, state, i, _t);
+      moveToT(ctx, state, i, _t, false, -1);
+      return;
+    }
+    case ROLE.DOUBLE:
+      // U15: 2 v 1 (own function: keeps this switch small enough for V8 to optimize without boxing)
+      doubleMove(ctx, state, i, poss);
+      return;
     case ROLE.SCREEN: {
       // U5 (§3.4.2): the carrier is beyond our engage depth: block the way to goal at that depth
       const o = state.players[b.owner];
@@ -203,6 +220,87 @@ function jockey(ctx, state, i) {
   _t[0] = o.x + (dx / l) * jm; _t[1] = o.y + (dy / l) * jm;
   moveToT(ctx, state, i, _t, true, 0);
   return true;
+}
+
+
+/** U15 DOUBLE: close the carrier from the side away from the first defender (markOf), and challenge. */
+function doubleMove(ctx, state, i, poss) {
+  const p = state.players[i], b = state.ball, A = ctx.AIt[p.team], w = ctx.aiw;
+  const o = state.players[b.owner], f = state.players[w.markOf[i]];
+  let ux = o.x - f.x, uy = o.y - f.y;
+  const ul = sqrt(ux * ux + uy * uy) || 1; ux /= ul; uy /= ul;
+  let vx = -uy, vy = ux;
+  if (vx * (p.x - o.x) + vy * (p.y - o.y) < 0) { vx = -vx; vy = -vy; }
+  const sd = A.roles.doubleSide_m;
+  const ex = o.x - p.x, ey = o.y - p.y;
+  if (ex * ex + ey * ey < 2.2 * 2.2 && jockeyCommit(ctx, state, i)) { _t[0] = b.x; _t[1] = b.y; }
+  else { _t[0] = o.x + vx * sd + ux * 0.6; _t[1] = o.y + vy * sd + uy * 0.6; }
+  moveToT(ctx, state, i, _t, true, 0);
+  maybeSlide(ctx, state, i, poss);
+}
+
+/** U15: the doubler commits to the ball in the same difficulty-scaled challenge windows as a jockeying chaser. */
+function jockeyCommit(ctx, state, i) {
+  const A = ctx.AIt[state.players[i].team], lv = levelOf(ctx, state, state.players[i].team);
+  const W = Math.max(1, Math.round(A.roles.challengeWindow_s / ctx.dt));
+  return windowHash(((state.tick + i * 11) / W) | 0, i, state.aux.firstKick + state.aux.ref * 2) < lv.challengeCommit * A.roles.commitMul;
+}
+
+// U15 offer spots around the carrier: (lateral, forward) unit offsets, forward = the attack direction
+const OFFER_DIR = new Float64Array([-0.77, 0.64, 0.77, 0.64, -1, 0.09, 1, 0.09, -0.64, -0.77, 0.64, -0.77]);
+const _or = new Float64Array(5);
+
+/**
+ * U15 OFFER spot of player i into out: of six points offerDist_m from the carrier (diagonal ahead,
+ * square, diagonal behind) the one with the best lane from the ball, minus the run to it
+ * (offerMoveW per 10 m) and minus crowding (another team-mate within offerSpace_m), plus a little
+ * for forward spots. Forwards stay onside.
+ */
+function offerTarget(ctx, state, i, out) {
+  const p = state.players[i], b = state.ball, t = p.team, A = ctx.AIt[t].roles, w = ctx.aiw;
+  const o = state.players[b.owner], sgn = attackSign(t, state.half), og = ownGoalY(t, state.half);
+  const D = A.offerDist_m, sp2 = A.offerSpace_m * A.offerSpace_m;
+  const lim = state.aux.offRule ? w.offLine[t] - 1 : 1e9;
+  let bs = -1e9, bx = p.x, by = p.y;
+  for (let k = 0; k < 6; k++) {
+    const lx = OFFER_DIR[k * 2], fy = OFFER_DIR[k * 2 + 1];
+    let x = o.x + lx * D, y = o.y + sgn * fy * D;
+    if (x < 3 || x > WIDTH - 3 || y < 3 || y > LENGTH - 3) continue;
+    if ((y - og) * sgn > lim) y = og + sgn * lim;
+    _or[0] = b.x; _or[1] = b.y; _or[2] = x; _or[3] = y; _or[4] = ctx.AI.lanes.supportSpeed_mps;
+    let sc = laneMarginR(ctx, state, t, _or, 0) * 0.001;
+    if (sc > 0.6) sc = 0.6;
+    const mx = x - p.x, my = y - p.y;
+    sc -= A.offerMoveW * sqrt(mx * mx + my * my) * 0.1 - 0.15 * fy;
+    for (let j = t * 11 + 1; j < t * 11 + 11; j++) {
+      if (j === i || j === b.owner) continue;
+      const q = state.players[j], qx = q.x - x, qy = q.y - y;
+      if (qx * qx + qy * qy < sp2) { sc -= 0.3; break; }
+    }
+    if (sc > bs) { bs = sc; bx = x; by = y; }
+  }
+  out[0] = bx; out[1] = by;
+}
+
+/**
+ * U15 RUN target of winger i into out: down his flank (wingWide_m from the touchline) when the ball
+ * is central or on the far side, a diagonal inside (to CX ± 0.12·W) when the ball is out on his wing;
+ * depth: wingAhead_m ahead of himself while calling, the run's end beyond that while running, held
+ * onside (offside line − 0.8 m) with the offside rule on (the through ball is led into the space).
+ */
+function runTarget(ctx, state, i, out) {
+  const p = state.players[i], b = state.ball, t = p.team, A = ctx.AIt[t].roles, w = ctx.aiw;
+  const sgn = attackSign(t, state.half), og = ownGoalY(t, state.half);
+  formationTarget(ctx, state, i, t, out);
+  const side = out[0] < CX ? -1 : 1;
+  const ballOut = (b.x - CX) * side > 0.2 * WIDTH;
+  let tx = ballOut ? CX + side * 0.12 * WIDTH : CX + side * (WIDTH * 0.5 - A.wingWide_m);
+  let d = (p.y - og) * sgn + (w.markOf[i] === 1 ? A.wingRunDepth_m : A.wingAhead_m);
+  const lim = state.aux.offRule ? w.offLine[t] - 0.8 : LENGTH - 8;
+  if (d > lim) d = lim;
+  if (d > LENGTH - 8) d = LENGTH - 8;
+  if (w.markOf[i] === 0) tx = p.x + (tx - p.x) * 0.3;            // calling: a step toward the lane, arm up
+  out[0] = tx < 2 ? 2 : tx > WIDTH - 2 ? WIDTH - 2 : tx; out[1] = og + sgn * d;
 }
 
 /** Stateless hash of (window, player, salt) → [0, 1). */

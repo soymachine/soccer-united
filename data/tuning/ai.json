@@ -33,10 +33,15 @@
       "formations.dropOff_m": 1,
       "formations.stepUp_m": 1,
       "formations.mfGapOut_m": 1,
-      "utility.throughMinSpace_m": 1
+      "utility.throughMinSpace_m": 1,
+      "roles.offerRange_m": 0.5,
+      "roles.wingRunRange_m": 1,
+      "roles.wingRunDepth_m": 1
     }
   },
   "formations": {
+    "_U15_doc": "U15 basculación (ai/shape.js formationTarget): against the ball tx = ax + (tx + (ball.x − CX)·bascula − ax)·basculaNarrow, ax = CX + (ball.x − CX)·(follow[0] + bascula): the block slides to the ball side and closes up there.",
+    "bascula": 0.08, "basculaNarrow": 0.95,
     "_doc": "Formation tables live in data/formations.json. ai/shape.js: x = home.x + (ball.x − CX)·follow[0] (× attackWidthMul / defendWidthMul about the centre); depth = home.d + (ballDepth − 55)·follow[1] ± attackShift/defendShift. Defenders share one line (home DF depth moved the same way, × lineAttackMul of attackShift in possession, ≥ minLineDepth, ≤ lineMax, lineBehindBall_m goal-side of the ball when not in possession); MF/FW stay within line + minGap … line + maxSpan.",
     "available": ["4-4-2", "4-3-3", "5-3-2", "3-5-2", "4-5-1", "4-2-3-1"],
     "default": "4-4-2",
@@ -76,6 +81,10 @@
     "markSlack_m": 2
   },
   "roles": {
+    "_U15_doc": "U15 (owner): RUN = winger runs (wingers: slot ≥ wingSlotX from the centre, MF/FW; every wingRunEvery_s per player, wingCall_s calling for the ball then wingRun_s sprinting, ball beyond wingRunFrom·L, carrier within wingRunRange_m; down the flank wingWide_m in from the touchline or diagonal inside when the ball is on his wing, onside), OFFER = offerN nearest mates within offerRange_m come short (offerDist_m from the carrier, best lane − offerMoveW per 10 m run − crowding within offerSpace_m), DOUBLE = 2 v 1 on a carrier with (dribbling + speed)/2 ≥ doubleMinAttr in some doubleWindow_s windows (chance doubleChance, + 12 % per point above), the nearest AI mate within doubleRange_m closes him doubleSide_m to the side of the first defender (within doubleFirst_m).",
+    "offerN": 1, "offerMaxDepth": 0.68, "offerPress_m": 12, "offerRange_m": 26, "offerDist_m": 11, "offerMoveW": 0.25, "offerSpace_m": 7,
+    "wingRunEvery_s": 6, "wingCall_s": 0.7, "wingRun_s": 2.4, "wingRunFrom": 0.35, "wingRunRange_m": 55, "wingSlotX": 18, "wingWide_m": 7, "wingAhead_m": 4, "wingRunDepth_m": 18,
+    "doubleChance": 0.35, "doubleMinAttr": 6.5, "doubleWindow_s": 2.5, "doubleFirst_m": 7, "doubleRange_m": 16, "doubleSide_m": 1.6,
     "_doc": "Roles are recomputed every tick (ai/roles.js). CHASE = min time-to-ball (intercept solver step/horizon). PRESS second quickest within pressRange, pressGoalSide_m goal-side of the carrier. MARK: formation spot within markRange of the ball, nearest free opponent within markPick_m, markGoalSide_m goal-side and markBallSide of the way toward the ball (lane cut). SUPPORT: formation spot ± supportShift_m sideways for the most open lane (a side step must win by supportStay_s), one forward run of runDepth_m for runTime_s every supportRunEvery_s. CPU headers/volleys only once the ball has been in flight headerGap_s since the last kick. Challenge timing (B2-fix-game): a CHASE player within jockeyRange_m of the opposing carrier stands level.jockey_m goal-side of him and commits only in challengeWindow_s windows whose stateless hash < level.challengeCommit.",
     "repick_s": 0.2,
     "interceptStep_s": 0.05,
@@ -167,6 +176,8 @@
     "counter_s": 0
   },
   "utility": {
+    "_U15_doc": "U15: callBonus on a pass to a team-mate calling for the ball (winger run), callThroughBonus on a through ball to him.",
+    "callBonus": 0.04, "callThroughBonus": 0.04,
     "_doc": "Carrier utility in expected-goal units (ai/util.js). V = vBase + vProg·progress + vMax·near²·(0.5 + 0.5·angF), near = 1 − dGoal/valueRange_m, angF = mouth angle / mouthRef_rad. Shot = xG·shootMul − shotCost, xG = clamp(xgAt0 − d/xgFalloff_m)·angF·(xgBlockedW + (1 − xgBlockedW)·open). Pass = p·(V(target) + openBonus·free) − (1 − p)·Vopp(here)·lossMul − passCost·(1 − pressPassRelief·press), press = (passIfPressed_m − nearest opponent)/passIfPressed_m clamped 0..1, free = (nearest opp − 1)/freeRange_m. Dribble = keep·V(ahead) − (1 − keep)·max(Vopp(here), Vopp(ahead))·lossMul, keep = (keepBase + margin·keepPerS, clamped)·(1 − pressKeepLoss·press); current direction + dribbleStick·(1 − pressStickRelief·press), a > 126° turn − turnCost. Cross = crossBase + crossPerMate·mates in the box (≤ 4). Clear = clearValue (own third only). Beyond xgLongFrom_m the xG base is also × (1 − (d − xgLongFrom_m)/xgLongFade_m) (B3-fix-game: long shots were over-rated).",
     "vBase": 0.02,
     "vProg": 0.067,

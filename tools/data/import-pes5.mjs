@@ -3,9 +3,11 @@
 // PES-5-era (2005/06) national squads in tools/data/pes5-squads.json.
 //
 // Source format (one record per nation): { id, name (es), region EUR|SAM|NCA|AFR|ASI,
-// formation, kit: { home|away: { shirt, shorts, socks, trim } }, players: 16 ×
+// formation, kit: { home|away: { shirt, shorts, socks, trim } }, players: 23 ×
 // [name, pos, num, spd, sht, pas, dri, def, sta, gk] } on a 40..99 scale; the first 11
-// are the starters in slot order LEFT → RIGHT per line (GK, back line, midfield, attack).
+// are the starters in slot order LEFT → RIGHT per line (GK, back line, midfield, attack),
+// then 12 subs (the original 5 + 7 more from the real 2004–08 squads, appended so the
+// first 16 and their looks stay as they were).
 // Player names are deliberately altered spellings of the real 2005/06 players
 // (user decision, see DECISIONS.md D-CUP-1); ratings follow their real level.
 //

@@ -218,3 +218,29 @@ test('U1 team-mate edge pips: off-screen mates within range, tap target ringed i
   hud.draw(L, { state: st, prev: null, alpha: 1, camPx: cam, pips: false });
   assert.equal(count(L, shirt), 0);
 });
+
+test('U15: a CPU mate calling for the ball gets a white ring on his edge pip and a raised hand on screen', () => {
+  const pal = createPalette(render.palette);
+  const T = { gameplay, render, camera: { matePips: { enabled: true, range_m: 45 } } };
+  const hud = createHud({ T, setup: { teams: [teams.teams[1], teams.teams[0]], kits: ['home', 'home'] }, palette: pal });
+  const px = CX, py = LENGTH * 0.6;
+  const players = Array.from({ length: 22 }, (_, i) => ({ x: CX, y: 2, vx: 0, vy: 0, face: 0, team: i < 11 ? 0 : 1, num: i + 1, act: 'run', sentOff: false, ctrl: -1 }));
+  for (let i = 11; i < 22; i++) players[i].y = LENGTH - 2;
+  Object.assign(players[9], { x: px, y: py, face: Math.PI, ctrl: 0 });   // facing away from the caller: no tap-target ring on him
+  Object.assign(players[3], { x: px + 20, y: py });      // off-screen right, calling
+  Object.assign(players[4], { x: px + 4, y: py + 3 });   // on screen, calling
+  const st = { tick: 100, phase: 'play', phaseT: 5, clock: 30, half: 1, score: [0, 0], aux: { halfLen: 150 },
+    ball: { owner: 9, flags: 0, x: px, y: py - 0.4, z: 0 }, ctrlOf: [9, -1], players };
+  const cam = [Math.round(px * SX) - 160, Math.round(py * SY) - 128];
+  const call = new Int8Array(22);
+  const white = (L) => L.px.reduce((n, v, i) => n + (i >= 17 * 320 && v === 5 ? 1 : 0), 0);   // IDX.WHITE = 4 (+1 in the layer)
+  let L = createLayer(); hud.draw(L, { state: st, prev: null, alpha: 1, camPx: cam, call });
+  const w0 = white(L);
+  call[3] = 1; call[4] = 1;
+  L = createLayer(); hud.draw(L, { state: st, prev: null, alpha: 1, camPx: cam, call });
+  assert.equal(L.px[121 * 320 + 318], 5, 'white ring around the right-edge pip');
+  assert.ok(white(L) > w0 + 20, `pip ring + hand drawn (${w0} → ${white(L)})`);
+  st.tick = 115;   // blink: off 14..19 of 20
+  L = createLayer(); hud.draw(L, { state: st, prev: null, alpha: 1, camPx: cam, call });
+  assert.equal(white(L), w0);
+});

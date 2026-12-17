@@ -28,6 +28,7 @@ import { SX, SY, SZ, PX, WORLD_SCALE, PLAYER_SCALE, LENGTH, WIDTH, defendedEnd }
 import { gameMinute, matchResult } from './rules.js';
 import { tapTarget } from './actions.js';
 import { barFrac } from './kickplan.js';
+import { humanSlotOf } from './common.js';
 
 /** UI palette slots (hud.md §0): P1 yellow, P2 cyan. */
 export const UI_COLOURS = Object.freeze({ U1: [240, 224, 64], U2: [64, 192, 240] });
@@ -39,6 +40,8 @@ export const MARK_HOLLOW = shape(['#######', '.#...#.', '..#.#..', '...#...']);
 /** U9 (D-U9-2): NEXT-switch marker (the mate a switch gives now): a small 5×3 triangle, P1 solid / P2 hollow. */
 export const NEXT_SOLID = shape(['#####', '.###.', '..#..']);
 export const NEXT_HOLLOW = shape(['#####', '.#.#.', '..#..']);
+// U15: raised hand over a CPU team-mate calling for the ball (winger run, sim ctx.aiw.call)
+export const CALL_HAND = shape(['#.#.#', '#####', '#####', '.###.', '..#..']);
 /** U9 (D-U9-1): charge bar under the kicker's feet: 27×5 box (1-px black frame, 25×3 fill), zone ticks above / below. */
 export const BAR = Object.freeze({ w: 25, h: 3, dy: 3 });
 /** U10 (D-U10-2): sprint-energy gauge under the controlled player: 17×3 box (1-px black frame, 15×1 fill). */
@@ -426,6 +429,21 @@ export function createHud({ T, setup, palette = null }) {
     drawShape(L, k ? NEXT_HOLLOW : NEXT_SOLID, x - 2, gy - markerUp + 1, U[k] >= 0 ? U[k] : IDX.WHITE);
   }
 
+  /** U15: a raised hand over the CPU team-mates of a human who call for the ball (o.call = sim ctx.aiw.call). */
+  function drawCalls(L, state, prev, alpha, cam, call, tick) {
+    if (!call || state.phase !== 'play' || (tick % 20) >= 14) return;
+    for (let j = 0; j < state.players.length; j++) {
+      if (call[j] === 0) continue;
+      const q = state.players[j];
+      if (q.sentOff || q.ctrl >= 0 || humanSlotOf(state, q.team) < 0) continue;
+      const sp = screenOf(state, prev, alpha, j, cam), x = sp[0], gy0 = sp[1];
+      if (x < 3 || x > FW - 4 || gy0 < 10 + markerUp || gy0 > FH - 1) continue;
+      const gy = gy0 - Math.round(((heights[j] ?? 1) - 1) * WORLD_SCALE * PLAYER_SCALE) - markerUp - 1;
+      drawShape(L, CALL_HAND, x - 1, gy + 1, IDX.BLACK);
+      drawShape(L, CALL_HAND, x - 2, gy, IDX.WHITE);
+    }
+  }
+
   /** Edge arrow + digit (hud.md §2, D-DL3): the 12×8 (or 8×14) box is clamped inside ARROW_CLAMP. */
   function drawArrow(L, x, y, k, ink, tick) {
     if ((tick % 45) >= 30) return;                      // 30 on / 15 off
@@ -472,6 +490,7 @@ export function createHud({ T, setup, palette = null }) {
   const pipOn = T.camera?.matePips?.enabled !== false;
   const PIP = { x0: 4, x1: 315, y0: 21, y1: 251 };   // pip centres: clear of the top text row (4..15); x1/y1 follow the frame (U2)
   const bodyUp = Math.round(6 * WORLD_SCALE);                       // aim the ray at the figure's body, not its feet
+  let callArr = null;   // U15: o.call of the frame being drawn (sim ctx.aiw.call)
   function drawMates(L, state, prev, alpha, cam, k, radar) {
     const id = state.ctrlOf[k];
     if (id < 0) return;
@@ -499,6 +518,7 @@ export function createHud({ T, setup, palette = null }) {
         if (cy >= PIP.y1) cx = RB.x0 - 4; else cy = RB.y0 - 4;
       }
       if (j === tgt) fillRect(L, cx - 3, cy - 3, cx + 3, cy + 3, ring);   // tap target: 7x7, slot-colour outer ring
+      else if (callArr && callArr[j] !== 0 && (state.tick % 20) < 14) fillRect(L, cx - 3, cy - 3, cx + 3, cy + 3, IDX.WHITE);   // U15: calling for the ball
       fillRect(L, cx - 2, cy - 2, cx + 2, cy + 2, IDX.BLACK);
       fillRect(L, cx - 1, cy - 1, cx + 1, cy + 1, shirt[q.team]);
     }
@@ -854,6 +874,7 @@ export function createHud({ T, setup, palette = null }) {
     const state = o.state, tick = state.tick, cam = o.camPx;
     frameSize(L.w, L.h);
     roots = o.roots || null;
+    callArr = o.calls !== false ? o.call || null : null;
     quickRestarts = o.quickRestarts !== false;
     if (o.replay) {
       if ((tick % 60) < 30) drawText(L, 'REPLAY', 6, 6, IDX.WHITE);
@@ -864,6 +885,7 @@ export function createHud({ T, setup, palette = null }) {
         for (let k = 0; k < 2; k++) drawMarker(L, state, o.prev, o.alpha ?? 1, cam, k, tick);
         // U9: NEXT-switch markers and the charge bars
         if (o.swNext && o.next !== false) for (let k = 0; k < 2; k++) drawNext(L, state, o.prev, o.alpha ?? 1, cam, k, o.swNext[k], tick);
+        if (o.call && o.calls !== false) drawCalls(L, state, o.prev, o.alpha ?? 1, cam, o.call, tick);   // U15
         for (let k = 0; k < 2; k++) drawCharge(L, state, o.prev, o.alpha ?? 1, cam, k);
         for (let k = 0; k < 2; k++) drawSprint(L, state, o.prev, o.alpha ?? 1, cam, k, tick);   // U10
       }

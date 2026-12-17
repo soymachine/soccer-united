@@ -1,6 +1,6 @@
 # STATUS — Soccer United (owned by orchestrator)
 
-_Last updated: 2026-12-13 — v0.1.1 (U14): subtler puddles and rain, stronger through ball (U9–U14 control, weather and animation rounds merged and deployed; see CHANGELOG)_
+_Last updated: 2026-12-17 — v0.1.2 (U15): CPU winger runs and short support, 2 v 1 and basculación, low keeper dive, cup fatigue/injuries/form, 23-man squads, pass power, HUGE ×1.3 (see CHANGELOG)_
 
 ## Goal
 Browser 90s-style top-down pixel soccer, own WebGL engine (no libraries),
@@ -17,7 +17,7 @@ online multiplayer by room code on a free backend.
 | 4. Polish, deploy notes, final report | pending |
 
 ## Key facts
-- Release version: `src/version.js` GAME_VERSION (title screen). Bump it on every website deploy (D-U14-3). Current: 0.1.1.
+- Release version: `src/version.js` GAME_VERSION (title screen). Bump it on every website deploy (D-U14-3). Current: 0.1.2 (not deployed yet).
 - Reference: `ref/soccer_ref.png` 320x256, indexed, 11 colours:
   grass (112,144,0) (144,144,0) (96,144,0); white (240,240,240);
   dark green shadow (0,48,0); grey (144,144,144); black (0,0,0);
@@ -81,6 +81,13 @@ online multiplayer by room code on a free backend.
 - fun100 auto PASS on 3 seed sets (2.06–2.34 goals, 20.4–21.6 s/shot) but partly via a curled-shot stat fix: real shot volume 10.5/match vs U4 14.2.
 - All presets 30–70 % pts vs BALANCED on seeds 1–80 (LOW BLOCK 26 % on seeds 1001+). 7/9 presets still fail ≥1 fine identity check (MID BLOCK compactness, POSSESSION share, DIRECT pass length, PA/ASF PPDA).
 - node --test 430: 427 pass / 0 fail / 3 todo. Ref scene byte-identical. Report docs/tracking/rounds/U5/U5.md.
+
+## U15 result (owner round 15, v0.1.2) — 2026-12-17
+- CPU attack: wingers call for the ball, then run down the flank or inside (RUN, raised-hand HUD over a calling mate); the nearest mate comes short when the carrier is pressed (OFFER); a pass to a calling mate is favoured.
+- CPU defence: 2 v 1 on skilled carriers (DOUBLE); basculación to the ball side, far flank left more open. Kept mild: fun 2.17 / 2.33 goals (all new AI off: 2.53).
+- Low keeper dive clip (dive_low) chosen by predicted ball height; fewer low shots go in under the dive.
+- Cup: form (±1 stats), fatigue, injuries (1–3 matches) for the user's team; SQUAD STATUS screen and news line. Squads 16 → 23 players (Wikipedia, altered names).
+- Through pass stronger (×1.15, higher range), human lofted pass shorter (45 m max). HUGE pitch 1.95 (×1.3), net grid 1/128 m.
 
 ## U11 result (radar, reception, keeper, pitch types + weather) — 2026-12-12
 - Radar: pitch inset inside the 40×52 box, 1-px dots, controlled player as a slot-colour plus; dithers out when the ball or a controlled player is under it (hysteresis).

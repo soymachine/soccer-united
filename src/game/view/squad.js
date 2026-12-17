@@ -36,6 +36,7 @@ import { BOARD, slotPos, drawBoardPitch, drawToken, tokenAt, nameRoom, ringShirt
 const W = 4, G = 8, R = 9, BLACK = 3, PANEL = 7;
 // ---- SQUAD tab geometry (list on the left, board on the right) ----
 const LS = { x0: 2, x1: 170, num: 15, name: 19, nameCh: 11, role: 91, ovr: 131, fit: 156, head: 18, row0: 28, rowH: 9, benchHead: 129, bench0: 139, benchVis: 5 };
+const BENCH_ORD = { GK: 0, DF: 1, MF: 2, FW: 3 };
 const PANEL_Y = 188;          // detail panel (stats / orders) under the separator at PANEL_Y - 2
 // ---- TACTIC tab geometry ----
 const TC = { label: 6, la: 68, val: 76, ra: 140, raPreset: 166, pips: 148 };
@@ -156,7 +157,8 @@ export function createSquad({ T, api, env = {} }) {
   }
   /** Lock of a player in the pause: the sim's (RED / OFF) or subbed off earlier in this visit. */
   function lockOf(p) {
-    if (!p || !pause()) return null;
+    if (!p) return null;
+    if (!pause()) return o.cupCond ? o.lock?.(p.num) || null : null;   // U15: cup injuries (INJ) before the match
     return o.lock?.(p.num) || (o.offLocal?.has(p.num) ? 'OFF' : null);
   }
   function result() {
@@ -168,7 +170,8 @@ export function createSquad({ T, api, env = {} }) {
   function refresh() {
     xi = playersOf(o.team, o.lineup);
     const inXI = new Set(o.lineup);
-    bench = (o.team?.players || []).filter((p) => !inXI.has(p.num));
+    // 23-man squads: the 12 on the bench grouped GK, DF, MF, FW, then by shirt number (teams.js benchOf's order)
+    bench = (o.team?.players || []).filter((p) => !inXI.has(p.num)).sort((a, b) => (BENCH_ORD[a.pos] ?? 4) - (BENCH_ORD[b.pos] ?? 4) || a.num - b.num);
     prof = api.teamProfile(o.team, o.lineup, o.form);
     fit = api.tacticFit(prof, o.rec);
     suit = xi.map((p, k) => (p ? api.roleSuitability(p, o.duty[k]) : 0));
@@ -237,6 +240,8 @@ export function createSquad({ T, api, env = {} }) {
     if (a >= 11 && b >= 11) return 'DROP ON A STARTER';
     const pa = playerAtRow(a), pb = playerAtRow(b);
     if (!pa || !pb) return 'NO PLAYER';
+    // U15: an injured cup player cannot go into the XI
+    if ((a < 11 && lockOf(pb) === 'INJ') || (b < 11 && lockOf(pa) === 'INJ')) return `${upName(lockOf(pa) === 'INJ' ? pa : pb)} IS INJURED`;
     if (pause()) {
       for (const p of [pa, pb]) { const l = lockOf(p); if (l === 'RED') return `${upName(p)} WAS SENT OFF`; if (l === 'OFF') return `${upName(p)} ALREADY SUBBED OFF`; }
       if ((a >= 11 || b >= 11) && o.subsLeft <= 0) return 'NO SUBSTITUTIONS LEFT';

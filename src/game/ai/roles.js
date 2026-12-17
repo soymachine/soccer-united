@@ -22,14 +22,14 @@
 // ctx.AIt[t].roles; the duty effects (ctx.dutyFx) shift the pressing pick
 // (BWM / PF bonus, noPress, pressRangeMul) and the marking (noMark).
 
-import { dist, isGK, humanSlotOf, attackSign, ownGoalY, sincosAt } from '../common.js';
+import { dist, isGK, isScripted, humanSlotOf, attackSign, ownGoalY, sincosAt } from '../common.js';
 import { WIDTH, LENGTH } from '../pitch.js';
 import { formationTarget } from './shape.js';
 import { FX, dutyRow } from '../tactics.js';
 import { slotOf } from '../state.js';
 import { formationOf } from '../teams.js';
 
-export const ROLE = Object.freeze({ NONE: 0, CHASE: 1, PRESS: 2, MARK: 3, RECEIVE: 4, SCREEN: 5, COVER: 6 });
+export const ROLE = Object.freeze({ NONE: 0, CHASE: 1, PRESS: 2, MARK: 3, RECEIVE: 4, SCREEN: 5, COVER: 6, OFFER: 7, RUN: 8, DOUBLE: 9 });
 const _t = new Float64Array(2);
 const _sc = new Float64Array(2);
 const KMAX = 5;
@@ -50,6 +50,7 @@ export function initAI(ctx) {
     shadowRcv: new Int16Array(2),   // U5: opponent whose pass line the presser shadows (−1 none)
     engage: new Float64Array(2),    // U5: engage depth this tick (m from own goal)
     early: new Int8Array(22),       // U5: 1 = this support run is mistimed (shape.supportTarget; sprinted)
+    call: new Int8Array(22),        // U15: 1 = this player calls for the ball (winger run; HUD hand, carrier bonus)
     tmp: new Float64Array(8),
   };
 }
@@ -71,7 +72,7 @@ function triggers(ctx, state, t, mask, poss) {
 
 export function assignRoles(ctx, state, poss) {
   const b = state.ball, w = ctx.aiw, role = w.role, markOf = w.markOf, aux = state.aux, fx = ctx.dutyFx;
-  role.fill(0); markOf.fill(-1);
+  role.fill(0); markOf.fill(-1); w.call.fill(0);
   const rcv = aux.passTo;
   for (let t = 0; t < 2; t++) {
     const A = ctx.AIt[t].roles;
@@ -81,7 +82,7 @@ export function assignRoles(ctx, state, poss) {
     const humanChasing = hp && !hp.sentOff && hp.act !== 'down' && hp.act !== 'getup' && hp.act !== 'roll' && hp.act !== 'slide' && !isGK(hp.id);
     const rcvMine = rcv >= 0 && state.players[rcv].team === t;
     if (rcvMine && state.players[rcv].ctrl < 0 && b.owner < 0) role[rcv] = ROLE.RECEIVE;
-    if (poss === t) continue;
+    if (poss === t) { attackRoles(ctx, state, t, role, markOf, w); continue; }
     const sgn = attackSign(t, state.half), og = ownGoalY(t, state.half);
     const o = poss === 1 - t ? state.players[b.owner] : null;
     const cd = o ? (o.y - og) * sgn : 0;                    // carrier depth from our goal
@@ -135,6 +136,8 @@ export function assignRoles(ctx, state, poss) {
     if (hp && o && c1 >= 0 && role[c1] === 0) {
       if (dist(state.players[c1].x, state.players[c1].y, o.x, o.y) < A.pressRange_m * 1.5) role[c1] = ROLE.PRESS;
     }
+    // U15: 2 v 1 on a good carrier (doubleTeam)
+    if (o && engaged && A.doubleChance > 0) doubleTeam(ctx, state, t, o, hp, c1, role, markOf);
     // cover shadow target: the opponent (≠ carrier) within 25 m of the carrier nearest our goal line
     if (o && A.pressShadow > 0) {
       let best = -1, bd = 1e9;
@@ -201,4 +204,103 @@ function spareOf(ctx, state, t) {
     if (d < bd) { bd = d; best = j; }
   }
   return best;
+}
+
+/**
+ * U15 (owner: "in ocasiones hacer trap 2 defensas vs 1 rival, si el rival tiene cierto nivel"): when
+ * the opposing carrier is good on the ball ((dribbling + speed) / 2 ≥ doubleMinAttr) and one of ours
+ * is already on him (the chaser or the human's player within doubleFirst_m), the nearest other AI
+ * outfield player within doubleRange_m closes him from the other side (ROLE.DOUBLE, markOf = the first
+ * defender). It happens in some doubleWindow_s windows only: stateless hash < doubleChance, a bit more
+ * often the better the carrier, so it is a sometimes thing and replays/rollback stay exact.
+ */
+function doubleTeam(ctx, state, t, o, hp, c1, role, markOf) {
+  const A = ctx.AIt[t].roles, b = state.ball;
+  const qa = (o.attr.dribbling + o.attr.speed) * 0.5;
+  if (qa < A.doubleMinAttr) return;
+  const W = Math.max(1, Math.round(A.doubleWindow_s / ctx.dt));
+  if (hash3((state.tick / W) | 0, b.owner, state.aux.firstKick) >= A.doubleChance * (1 + (qa - A.doubleMinAttr) * 0.12)) return;
+  let f = -1;
+  const fr2 = A.doubleFirst_m * A.doubleFirst_m;
+  if (hp && !hp.sentOff && !isGK(hp.id) && (hp.x - o.x) * (hp.x - o.x) + (hp.y - o.y) * (hp.y - o.y) < fr2) f = hp.id;
+  else if (c1 >= 0 && (role[c1] === ROLE.CHASE || role[c1] === ROLE.PRESS)) {
+    const c = state.players[c1];
+    if ((c.x - o.x) * (c.x - o.x) + (c.y - o.y) * (c.y - o.y) < fr2) f = c1;
+  }
+  if (f < 0) return;
+  let best = -1, bd = A.doubleRange_m * A.doubleRange_m;
+  for (let j = t * 11 + 1; j < t * 11 + 11; j++) {
+    const q = state.players[j];
+    if (j === f || q.ctrl >= 0 || q.sentOff || isScripted(q.act)) continue;
+    const r = role[j];
+    if (r !== 0 && r !== ROLE.MARK && r !== ROLE.PRESS && r !== ROLE.COVER) continue;
+    const d2 = (q.x - o.x) * (q.x - o.x) + (q.y - o.y) * (q.y - o.y);
+    if (d2 < bd) { bd = d2; best = j; }
+  }
+  if (best >= 0) { role[best] = ROLE.DOUBLE; markOf[best] = f; }
+}
+
+/** Stateless hash of (a, b, salt) → [0, 1). */
+function hash3(a, b, salt) {
+  let h = Math.imul(a ^ Math.imul(b + 1, 0x9e3779b1) ^ Math.imul(salt + 13, 0x7feb352d), 0x85ebca6b);
+  h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); h ^= h >>> 16;
+  return (h >>> 0) / 4294967296;
+}
+
+/**
+ * U15 attacking roles of team t (in possession; the carrier may be a human):
+ *   RUN    a winger (MF / FW whose slot is ≥ wingSlotX from the centre) in his run window (every
+ *          wingRunEvery_s, phase by player, at most 2 at once) when the ball is beyond wingRunFrom·L
+ *          and the carrier within wingRunRange_m: he calls for the ball (aiw.call) for wingCall_s,
+ *          then makes the run (markOf 0 = calling, 1 = running; target in ai/team.js runTarget)
+ *   OFFER  the offerN nearest other AI team-mates within offerRange_m come short to offer a line
+ *          (target in ai/team.js offerTarget) while the ball is short of offerMaxDepth·L; rest-defenders stay
+ *          home once the ball is past 0.45·L, forwards once it is past halfway
+ */
+function attackRoles(ctx, state, t, role, markOf, w) {
+  const A = ctx.AIt[t].roles, b = state.ball, fx = ctx.dutyFx;
+  if (b.owner < 0) return;
+  const o = state.players[b.owner];
+  const sgn = attackSign(t, state.half), og = ownGoalY(t, state.half);
+  const ballD = (b.y - og) * sgn;
+  if (A.wingRunEvery_s > 0 && ballD > A.wingRunFrom * LENGTH) {
+    const slots = formationOf(ctx.T, state.form?.[t]).slots;
+    const P = Math.max(1, Math.round(A.wingRunEvery_s / ctx.dt)), Lc = Math.round(A.wingCall_s / ctx.dt), Rn = Math.round(A.wingRun_s / ctx.dt);
+    const rr2 = A.wingRunRange_m * A.wingRunRange_m;
+    let n = 0;
+    for (let j = t * 11 + 1; j < t * 11 + 11 && n < 2; j++) {
+      const q = state.players[j];
+      if (j === b.owner || q.ctrl >= 0 || q.sentOff || role[j] !== 0 || q.role === 'DF' || isScripted(q.act)) continue;
+      const sx = slots[slotOf(state, j)].x - 34;
+      if (sx < A.wingSlotX && sx > -A.wingSlotX) continue;
+      const ph = (state.tick + j * 131) % P;
+      if (ph >= Lc + Rn) continue;
+      if ((q.y - og) * sgn < ballD - 20) continue;                  // not far behind the play
+      if ((q.x - o.x) * (q.x - o.x) + (q.y - o.y) * (q.y - o.y) > rr2) continue;
+      role[j] = ROLE.RUN; markOf[j] = ph < Lc ? 0 : 1; w.call[j] = 1; n++;
+    }
+  }
+  let pressed = A.offerPress_m <= 0;
+  if (!pressed) {                                           // offerPress_m > 0: only a carrier with an opponent that close
+    const pr2 = A.offerPress_m * A.offerPress_m;
+    for (let k = (1 - t) * 11; k < (1 - t) * 11 + 11 && !pressed; k++) {
+      const q = state.players[k];
+      if (!q.sentOff && (q.x - o.x) * (q.x - o.x) + (q.y - o.y) * (q.y - o.y) < pr2) pressed = true;
+    }
+  }
+  if (A.offerN > 0 && pressed && ballD < A.offerMaxDepth * LENGTH) {   // build-up and midfield only: in the last third they attack the box
+    const or2 = A.offerRange_m * A.offerRange_m, restHome = ballD > 0.45 * LENGTH, fwUp = ballD > 0.5 * LENGTH;
+    for (let k = 0; k < A.offerN; k++) {
+      let best = -1, bd = or2;
+      for (let j = t * 11 + 1; j < t * 11 + 11; j++) {
+        const q = state.players[j];
+        if (j === b.owner || q.ctrl >= 0 || q.sentOff || role[j] !== 0 || isScripted(q.act)) continue;
+        if ((restHome && fx[dutyRow(state, j) + FX.isRest] > 0) || (fwUp && q.role === 'FW')) continue;
+        const d2 = (q.x - o.x) * (q.x - o.x) + (q.y - o.y) * (q.y - o.y);
+        if (d2 < bd) { bd = d2; best = j; }
+      }
+      if (best < 0) break;
+      role[best] = ROLE.OFFER; markOf[best] = k;
+    }
+  }
 }

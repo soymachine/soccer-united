@@ -44,7 +44,9 @@
         "setPieces.shortGoalKick": { "set": [0.9, 0.5, 0.1] },
         "keeper.throwChance": { "set": [0.95, 0.85, 0.5] },
         "utility.longCost": { "add": [0.02, 0, -0.02] },
-        "carrier.longMaxDepth_m": { "mul": [0.8, 1, 1.2] } } },
+        "carrier.longMaxDepth_m": { "mul": [0.8, 1, 1.2] },
+        "roles.offerN": { "set": [2, 1, 1] },
+        "roles.offerPress_m": { "set": [0, 12, 12] } } },
     "directness": { "label": "DIRECTNESS", "levels": ["0", "1", "2", "3", "4"], "default": 2, "editor": 2,
       "map": {
         "utility.fwdBonus": { "set": [-0.006, -0.0015, 0, 0.004, 0.008] },

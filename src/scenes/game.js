@@ -263,6 +263,7 @@ export async function create(ctx) {
       humans: sel.mode === 'local2' ? [{ team: 0 }, { team: 1 }] : sel.coop ? [{ team: hs }, { team: hs }] : [{ team: hs }, null],
       knockout: !!sel.knockout,                      // cup knockouts: extra time + shoot-out (rules.js)
       ...(sel.cup ? { cup: { ...sel.cup } } : {}),
+      ...(sel.teamOverride ? { teamOverride: sel.teamOverride } : {}),   // U15: cup condition of the user's nation
       halfLength_s: options.halfLength, seed: nextSeed(), cond,   // U11: pitch + weather
       pitchScale: pitchPreset(options.pitchSize).pitchScale,   // U2
       // U5: SQUAD / TACTIC picks (menus) and the offside option; CPU sides adjust by the score
@@ -287,7 +288,10 @@ export async function create(ctx) {
     if (ps) setPitchScale(ps);
     matchR = mkR();
     squadQ.length = 0; squadSentT = -1e9;   // U6-fix: no queued sub carries into a new match
-    match = await createPlay({ T, teams, renderer: matchR, input, lib, cfg, session, audio, layout });
+    // U15: a cup match plays the user's nation with its cup condition (form, fatigue, injured players out)
+    const ov = cfg.teamOverride, tj = ov ? { ...teams, teams: (teams.teams || []).map((t) => (t.code === ov.code ? ov : t)) } : teams;
+    match = await createPlay({ T, teams: tj, renderer: matchR, input, lib, cfg, session, audio, layout });
+    cupStartNums = match.state.players.filter((p) => cfg.cup && p.team === (cfg.cup.userSide | 0)).map((p) => p.num);
     flow = 'match'; overlay = null; halfShown = 0; overlayT = 0;
     cupGoals.length = 0; cupDone = false;
     input.setMode('play');
@@ -311,7 +315,7 @@ export async function create(ctx) {
 
   // ---- INTERNATIONAL CUP: goals of the cup match in play (scene side), result at full time ----
   const cupGoals = [];
-  let cupDone = false;
+  let cupDone = false, cupStartNums = [];
   const isCupMatch = () => !!(lastCfg?.cup && match);
   /** The side that records the cup result: offline, or the host of a CUP co-op room (the guest mirrors). */
   const cupRecorder = () => !match?.online || match.session?.role === 'host';
@@ -330,7 +334,12 @@ export async function create(ctx) {
     cupDone = true;
     const r = typeof RULES.matchResult === 'function' ? RULES.matchResult(st) : { score: st.score.slice(), pens: null, extraTime: false };
     try {
-      menus.cup.record({ score: r.score.slice(), pens: r.pens ? r.pens.slice() : null, extraTime: !!r.extraTime, scorers: cupGoals.slice() }, lastCfg.cup.id);
+      // U15: who played and how tired they ended (cup fatigue, injuries, form): the starters and every
+      // player on the pitch at the end (a sub who came on counts half a match)
+      const us = lastCfg.cup.userSide | 0, played = [];
+      for (const p of st.players) if (p.team === us && !p.sentOff) played.push({ num: p.num, frac: cupStartNums.includes(p.num) ? 1 : 0.5, sta: p.stamina ?? 1 });
+      for (const n of cupStartNums) if (!played.some((q) => q.num === n)) played.push({ num: n, frac: 0.6, sta: 0.6 });
+      menus.cup.record({ score: r.score.slice(), pens: r.pens ? r.pens.slice() : null, extraTime: !!r.extraTime, scorers: cupGoals.slice(), played }, lastCfg.cup.id);
     } catch (e) { console.warn('cup result', e); }
   }
 
@@ -344,7 +353,8 @@ export async function create(ctx) {
           if (data.online) {
             if (data.online.role === 'host') {
               // U6: custom teams travel in the room setup (room.js packs them with GAME's packTeam)
-              const cust = [data.home, data.away].map((c) => { const t = (teams.teams || []).find((x) => x.code === c); return t?.custom ? t : null; });
+              const cust = [data.home, data.away].map((c) => { if (data.teamOverride?.code === c) return data.teamOverride;   // U15: cup condition
+                const t = (teams.teams || []).find((x) => x.code === c); return t?.custom ? t : null; });
               data.online.start({ home: data.home, away: data.away, halfLength_s: options.halfLength, difficulty: options.difficulty, seed: nextSeed(),
                 ...(cust[0] || cust[1] ? { custom: cust } : {}),
                 pitchScale: pitchPreset(options.pitchSize).pitchScale,   // U2: the host's pitch size applies to both

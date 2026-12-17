@@ -258,7 +258,7 @@ test('menus: Play → INTERNATIONAL CUP → pick → draw → hub → PLAY MATCH
     assert.equal(m.screen, 'cuphub');
     const hub = m.items().map((i) => i.label);
     // co-op round: + the PLAYERS toggle and ONLINE CO-OP (offline hub)
-    assert.deepEqual(hub, ['PLAY MATCH', 'SIMULATE MATCH', 'PLAYERS: 1', 'ONLINE CO-OP', 'GROUPS', 'BRACKET', 'RESULTS', 'TOP SCORERS', 'SAVE AND QUIT']);
+    assert.deepEqual(hub, ['PLAY MATCH', 'SIMULATE MATCH', 'PLAYERS: 1', 'ONLINE CO-OP', 'SQUAD STATUS', 'GROUPS', 'BRACKET', 'RESULTS', 'TOP SCORERS', 'SAVE AND QUIT']);
     // SIMULATE MATCH → results of the matchday → CONTINUE → hub at matchday 2
     m.sel = 1; m.handle({ type: 'fire' });
     assert.equal(m.screen, 'cupresults');

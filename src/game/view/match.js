@@ -136,6 +136,8 @@ export function createMatchView({ T, palette, lib, setup, cv = null }) {
   const faceSteps = (T.render && T.render.characters && T.render.characters.facingSteps) || 8;
   const Kp = G.keeper || {}, Tk = G.tackle || {};
   const diveTotal = (Kp.diveTime_s ?? 0.5) + (Kp.diveGround_s ?? 0.6);
+  const LOW_DIVE_Z = 0.55;   // U15: ball height (m) where it meets the keeper below which he dives flat ('dive_low')
+  let curState = null;       // U15: the state being drawn (a human keeper's chosen dive height, ctl.gkH)
   const slideTotal = (Tk.slideDuration_s ?? 0.5) + (Tk.downTime_s ?? 0.45);
   const clipDur = (n) => { const c = lib.get(n); return c ? c.duration_s : 1; };
   // U4 (D-U4-front-1, contract D-U4-game-0): every knock-down is 'down' (fall + lie) then
@@ -291,7 +293,7 @@ export function createMatchView({ T, palette, lib, setup, cv = null }) {
         break;
       }
       case 'down': {
-        if ((cur === 'dive' || cur === 'dive_R') && r.wasDive) break;   // keeps going (no get-up keys)
+        if ((cur === 'dive' || cur === 'dive_R' || cur === 'dive_low' || cur === 'dive_low_R') && r.wasDive) break;   // keeps going (no get-up keys)
         if ((cur === 'slide' || cur === 'slide_R') && r.wasSlide) {
           // the slide's own ground keys, held until 'getup'
           if (SLIDEK && SLIDEK.getup > 0) { an.holdAt(holdOf(SLIDEK)); r.downHold = true; }
@@ -305,7 +307,7 @@ export function createMatchView({ T, palette, lib, setup, cv = null }) {
       case 'getup':
         if (keysOfFloor(cur)) { fitGetup(an, cur); break; }   // no ground hold (a short 'down')
         // reached without a held 'down' (a guest view that skipped it, a reset): rise from the floor
-        if (cur !== 'dive' && cur !== 'dive_R' && cur !== 'header' && FALLK && FALLK.getup > 0) play(an, 'fall', { at: FALLK.getup / FALLK.fps, rate: getupRateOf(FALLK) });
+        if (cur !== 'dive' && cur !== 'dive_R' && cur !== 'dive_low' && cur !== 'dive_low_R' && cur !== 'header' && FALLK && FALLK.getup > 0) play(an, 'fall', { at: FALLK.getup / FALLK.fps, rate: getupRateOf(FALLK) });
         break;
       case 'header':
         // the sim heads / volleys the ball on (or right after) the header start tick:
@@ -325,7 +327,19 @@ export function createMatchView({ T, palette, lib, setup, cv = null }) {
       case 'dive': {
         // left of the facing (kicker's-left normal (sin f, −cos f)) → 'dive' (to HIS left), else the mirror
         const side = Math.sin(p.face - p.actDir);   // lint-allow: presentation (view only, never feeds the sim)
-        play(an, side >= 0 ? 'dive' : 'dive_R', { rate: clampRate(clipDur('dive') / diveTotal) });
+        // U15 (owner: a low shot went under a mid-height dive): a ball that reaches him low (its height
+        // where it meets him, gravity only) or a human LOW dive (ctl.gkH 1) plays the flat 'dive_low'
+        let low = false;
+        const hk = p.ctrl >= 0 && curState && curState.ctl ? curState.ctl[p.ctrl]?.gkH ?? 0 : 0;
+        if (hk === 1) low = true;
+        else if (hk !== 2) {
+          const dx = ball.x - p.x, dy = ball.y - p.y, v = Math.hypot(ball.vx, ball.vy);   // lint-allow: presentation (view only)
+          const t = v > 1 ? Math.min(1.2, Math.hypot(dx, dy) / v) : 0;                   // lint-allow: presentation (view only)
+          const z = ball.z + ball.vz * t - 0.5 * (G.ball?.gravity_mps2 ?? 13) * t * t;
+          low = (z < 0 ? 0 : z) < LOW_DIVE_Z;
+        }
+        const nm = low && lib.get('dive_low') ? 'dive_low' : 'dive';
+        play(an, side >= 0 ? nm : nm + '_R', { rate: clampRate(clipDur(nm) / diveTotal) });
         r.wasDive = true;
         break;
       }
@@ -387,6 +401,7 @@ export function createMatchView({ T, palette, lib, setup, cv = null }) {
   function update(view, state, prev, alpha = 1) {
     stats.frames++;
     const a = alpha < 0 ? 0 : alpha > 1 ? 1 : alpha;
+    curState = state;
     const b = state.ball, pb = prev ? prev.ball : b;
     // ball: rolling view + interpolated centre for IK / look-at
     // U3 (D-U3-front-1): roll by the elapsed sim time (was dt 0: the pattern never moved)

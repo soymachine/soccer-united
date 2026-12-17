@@ -97,7 +97,7 @@ test('default pitch is HUGE 3/2 (102 × 165 m), presets kept; stored LARGE (old 
   assert.ok(P.WIDTH > 101.9 && LENGTH > 164.9 && P.LENGTH > 164.9, `${P.WIDTH} × ${P.LENGTH}`);
   const st = createMatch(SET());
   assert.equal(st.aux.pitch, 1.5);
-  assert.ok(P.PITCH_SCALE_MAX === 1.5, 'HUGE is the net codec bound (D-U2-game-1)');
+  assert.ok(P.PITCH_SCALE_MAX === 1.95 && P.pitchPreset('huge').pitchScale === 1.95, 'U15: HUGE 1.95 is the bound');
   const mem = (v) => ({ getItem: () => JSON.stringify(v), setItem() {} });
   assert.equal(loadOptions(mem({ pitchSize: 'large', ov: 3 })).pitchSize, 'huge', 'the old default is dropped once');
   assert.equal(loadOptions(mem({ pitchSize: 'classic', ov: 3 })).pitchSize, 'classic', 'a real choice is kept');

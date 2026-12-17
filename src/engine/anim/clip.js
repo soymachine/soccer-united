@@ -188,7 +188,7 @@ export function compileClip(json, opts = {}) {
  * validation are reported in `lib.errors` and left out (a bad file must not
  * take the whole game down).
  */
-export function createClipLibrary(jsons, { mirrors = { dive: 'dive_R', gk_shuffle: 'gk_shuffle_R', slide: 'slide_R' }, cycles = {} } = {}) {
+export function createClipLibrary(jsons, { mirrors = { dive: 'dive_R', dive_low: 'dive_low_R', gk_shuffle: 'gk_shuffle_R', slide: 'slide_R' }, cycles = {} } = {}) {
   const clips = {}, errors = {};
   for (const [name, json] of Object.entries(jsons)) {
     if (!json || name.startsWith('_')) continue;
@@ -203,7 +203,7 @@ export function createClipLibrary(jsons, { mirrors = { dive: 'dive_R', gk_shuffl
 /** Every clip shipped in data/anim/ (the clip viewer and loaders use this list). */
 export const CLIP_NAMES = Object.freeze(['idle', 'jog', 'run', 'sprint', 'shot', 'pass', 'slide', 'header', 'fall', 'dive',
   'gk_catch', 'gk_throw', 'gk_shuffle', 'throwin', 'celeb_run', 'celeb_kneeslide',
-  'divehead', 'roll']);   // U13: diving header, tumble after a hard foul
+  'divehead', 'roll', 'dive_low']);   // U13: diving header, tumble after a hard foul; U15: low keeper dive
 
 /** Fetch + compile the clips (browser). `getJson(url)` defaults to fetch. */
 export async function loadClipLibrary({ base = 'data/anim/', names = CLIP_NAMES, getJson = null, ...opts } = {}) {

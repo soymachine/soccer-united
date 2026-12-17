@@ -200,6 +200,7 @@ export async function createPlay({ T, teams, renderer, input = null, lib = null,
         hudOpts.refCard = mv ? mv.referee.card : null;   // U3: card in the referee's hand
         // U9 (D-U9-2): the NEXT-switch markers come from the sim context that stepped this state
         hudOpts.swNext = (online ? (session.host?.sim ?? session.guest?.sim) : sim)?.swNext ?? null;
+        hudOpts.call = (online ? (session.host?.sim ?? session.guest?.sim) : sim)?.aiw?.call ?? null;   // U15: team-mates calling for the ball
         if (r3d) { hudOpts.markers = false; hudOpts.refCard = null; }   // 3D view: markers are drawn in 3D
         hud.draw(layer, hudOpts);
         wv.drawHud(layer, (layer.w || 320) - 16, 20);   // U11: wind arrow (only with wind)

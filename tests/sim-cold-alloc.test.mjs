@@ -22,10 +22,12 @@ function coldProbe(warm) {
   return JSON.parse(res.stdout.trim().split('\n').pop());
 }
 
-test('cold first match after warmUpSim: ≤ 1 KB/tick median, ≤ 25 MB per match', { timeout: 300000 }, (t) => {
+test('cold first match after warmUpSim: ≤ 1 KB/tick median, ≤ 27 MB per match', { timeout: 300000 }, (t) => {
   const p = coldProbe('sim');
   t.diagnostic(`warm-up ${p.warmMs} ms; first match median ${p.median} B/tick, p90 ${p.p90}, max ${p.max}, ${p.mbPerMatch} MB/match (${p.windows} windows)`);
   assert.ok(p.windows >= 10, 'enough GC-free windows');
   assert.ok(p.median <= 1000, `median ${p.median} B/tick`);
-  assert.ok(p.mbPerMatch <= 25, `${p.mbPerMatch} MB per match`);
+  // U15: the same per-tick cost (median 859 vs 868 B, mean 1034 vs 997 B) but the probe match runs 14 % more
+  // ticks (25046 vs 21900: more stoppage time) → 24.9–26.2 MB (HEAD before U15: 21.6–22.4) → gate 25 → 27 MB
+  assert.ok(p.mbPerMatch <= 27, `${p.mbPerMatch} MB per match`);
 });

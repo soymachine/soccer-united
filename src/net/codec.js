@@ -92,8 +92,9 @@ const AT_BIT = 8;
 // Scalar quantizers (shared by encode and snapshotQuantize so both agree)
 // ---------------------------------------------------------------------------
 const clampI = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
-export const qPos = (v) => clampI(Math.round((v + 32) * 256), 0, 65535);
-export const dPos = (q) => q / 256 - 32;
+// U15: HUGE grew 3/2 → 1.95 (215 × 133 m): positions −48..464 m at 1/128 m (was −32..224 at 1/256)
+export const qPos = (v) => clampI(Math.round((v + 48) * 128), 0, 65535);
+export const dPos = (q) => q / 128 - 48;
 export const qZ = (v) => clampI(Math.round(v * 256), 0, 65535);
 export const dZ = (q) => q / 256;
 export const qVel = (v) => clampI(Math.round(v * 64), -32768, 32767) | 0;   // | 0: no -0

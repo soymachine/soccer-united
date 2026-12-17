@@ -3488,3 +3488,33 @@
 - **Version**: new `src/version.js` GAME_VERSION 0.1.1, shown on the title screen (was a fixed "V0.1"); `tests/version.test.mjs`. From now on every deploy bumps it (D-U14-3).
 - **Hosting**: `firebase.json` ignore now excludes `.git/**` and the other dot folders explicitly. Every earlier deploy had uploaded the 963 MB `.git` folder: 12 versions, 11.6 GB, over the 10 GB quota, so the 0.1.1 deploy failed with 429 (D-U14-4). The 12 old versions were deleted with the owner's approval, and 0.1.1 is deployed as version ab9ba15f6ceb959a (0.8 MB, 153 files, no .git).
 - **Open issues**: a full bar can roll past a standing receiver (accepted: the owner asked for more power).
+
+## U15/orchestrator — v0.1.2: CPU runs and support, 2 v 1 and basculación, low keeper dive, cup condition, 23-man squads, pass power, HUGE ×1.3 (2026-12-17)
+- **What changed**:
+  - AI attack: `src/game/ai/roles.js` adds roles RUN, OFFER and DOUBLE (stateless, recomputed every tick) and `aiw.call`. `src/game/ai/team.js` adds runTarget, offerTarget, doubleMove and jockeyCommit. `src/game/ai/carrier.js` gives a pass or through ball to a calling mate +0.04 (callBonus / callThroughBonus).
+  - AI defence: DOUBLE (2 v 1 on a skilled carrier). `src/game/ai/shape.js` basculación: out of possession the block slides to the ball side and narrows.
+  - `data/tuning/ai.json`: roles offer* / wingRun* / double* (with _U15_doc), formations bascula 0.08 / basculaNarrow 0.95, utility callBonus / callThroughBonus, pitchScaling keys for offerRange_m, wingRunRange_m and wingRunDepth_m.
+  - HUD: `src/game/hud.js` shows a raised hand over a calling CPU team-mate of a human, and a white ring on his off-screen pip; `src/scenes/play.js` passes `aiw.call`.
+  - Passes: `data/tuning/gameplay.json` thruPass to a runner v_mps [14, 38], vFloor_mps [8, 25], vMul 1.15 (`src/game/actions.js`); free_mps (nobody in the cone) kept at [16, 28]; loftPass dist_m [12, 45], vz [6.5, 10.5].
+  - Tactics: `data/tactics.json` BUILD-UP SHORT → roles.offerN 2, offerPress_m 0 (POSESION keeps more of the ball).
+  - Keeper: new clip `data/anim/dive_low.json` (+ mirror), generator `tools/anim/specs/gen/u15_dive_low.mjs`, `src/engine/anim/clip.js`. `src/game/view/match.js` picks it by the predicted ball height at the keeper (< 0.55 m) or a human low dive. `actions.js` keeperSaves: low-ball fingertip-edge miss ×0.75 (keeper.lowEdgeZ_m / lowEdgeMul).
+  - Pitch: `src/game/pitch.js` HUGE 3/2 → 1.95 (PITCH_SCALE_MAX). `src/net/codec.js` positions at 1/128 m over −48..464 m.
+  - Cup condition: `src/game/cup.js` adds form, fatigue, injuries, applyCupCondition, updateCondition and setCupSquad. `src/game/menus.js` and `src/scenes/game.js` pass the condition team as teamOverride and report minutes played. `src/game/view/squad.js` stops an injured player entering the XI and sorts the bench GK/DF/MF/FW. `src/game/view/cup-screens.js` adds a SQUAD STATUS screen and a news line in the hub.
+  - Squads: `tools/data/pes5-squads.json` +7 players per team (23, 3 GK), `data/teams.json` regenerated, `tools/data/import-pes5.mjs` header, note in `docs/research/teams.md`.
+  - `src/engine/math/prng.js`: `rand` computes the step inline (same bits) so no u32 return is boxed; the aiThink allocation test was at 201 B on its frozen state with the new roles.
+  - `src/version.js` 0.1.2.
+  - Tests: new `u15-ai`, `u15-cup-condition`; hud call indicator; pitch-presets, critic-b2-net, u10-setpieces, net, profile (HUGE 1.95, codec grid 1/128); cup / cup-coop hub lists; anim (+ dive_low_R); cup-coop KO states search the first seed reaching extra time; u3-game red-card seed 6 → 7; u13-anims roll setup without the new roles; browser-u9-controls waits for the kick act to end before LB; net 300 ms RTT p95 bound 0.45 → 0.5 m (seeds 1–8 median 0.34 → 0.445 m). sim-cold-alloc per-match gate 25 → 27 MB (same per-tick cost; the probe match runs 14 % more ticks). GOLDEN_HASH_600 2653980026, GOLDEN_AI_3600 1597184191.
+- **Why**: owner round U15 asked for wingers who make runs and call for the ball, some players coming short, 2 v 1s, basculación, keepers who don't let low shots in under a mid-height dive, cup fatigue / injuries / form, bigger squads from Wikipedia, a stronger through pass, a weaker long pass, and a HUGE pitch 30 % bigger.
+- **How verified**:
+  - Fun, 40 matches × seeds 1 / 41 at pitch 1.5, final config: 2.28 / 2.38 goals, 13.2 / 14.2 shots, save 0.51 / 0.53, ~144 passes, aiP99 0.16–0.17 ms (PASS). With all new AI off: 2.53 / 2.55. First values (bascula 0.15, double 0.5, offerN 2): 1.9 / 1.98 (fail), so the new defence was made milder (D-U15-2).
+  - ai.test 18/18 (fun acceptance, difficulty, allocation, goldens); tactics 11/11 + the POSESION todo now passing.
+  - Full per-file suite (97 files): every failure fixed or re-baselined as listed under Tests; re-run of those files passes. The only remaining 'not ok' is the long-standing critic-b2-net TODO (247 B/tick, HEAD 387).
+  - Screenshots: HUGE 1.95 match, dive vs dive_low side by side. validate.mjs passes for dive_low (warnings only).
+- **Open issues**:
+  - The new roles cut goals by ~0.3 a match and add ~15 passes.
+  - The call hand was only checked in the HUD unit test (in the browser capture the caller was off screen).
+  - Online co-op cup with condition (teamOverride) is not tested on two machines.
+  - SCO/WAL/NIR/FIN/SVK extra players were picked without a fetched Wikipedia page.
+  - The bench shows 5 rows at a time and scrolls.
+  - Online prediction error at 300 ms RTT went up (p95 median 0.34 → 0.445 m over seeds 1–8): faster through balls and sprinting runs.
+  - The tactics test TODO 'POSESION plays more, shorter passes' now passes (left as todo).

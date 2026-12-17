@@ -129,6 +129,8 @@ function chargeFoul(o = {}) {
   const T = o.T || loadData().T, Tk = T.gameplay.tackle;
   Tk.chBase = 1; Tk.autoStealClamp = [0, 0]; T.gameplay.cards.dogsoDist_m = 0; T.gameplay.cards.spaP = 0;
   Tk.yellowSeverity = o.card ? -20 : 99; Tk.redSeverity = 99;
+  // U15: the new roles (2 v 1, a mate coming short, winger runs, basculación) move players into the staged foul
+  T.ai.roles.doubleChance = 0; T.ai.roles.offerN = 0; T.ai.roles.wingRunEvery_s = 0; T.ai.formations.bascula = 0;
   const st = createMatch(matchSetup(D.teams, { seed: o.seed ?? 5, home: 'ENG', away: 'FRA', halfLength_s: 150, humans: [null, { team: 1 }] }));
   const ctx = createSim(T);
   ctx.step(st, [null, null]);

@@ -511,7 +511,7 @@ export function thruPass(ctx, state, i, ang, f) {
   const tr = (R.react_s ?? 0.2) + dist(q.x, q.y, tx, ty) / planSpeed(ctx.T, q);
   // U14: the bar also sets a speed floor (vFloor_mps over f², so it only bites near a full bar): a full bar is always a firm ball
   const lo = R.vFloor_mps ? lerp2(R.vFloor_mps, f * f) : R.v_mps[0];
-  const v0 = clamp(rollV0ForTime(BP, dist(b.x, b.y, tx, ty), tr), lo > R.v_mps[0] ? lo : R.v_mps[0], R.v_mps[1]) / BP.speedMul;
+  const v0 = clamp(rollV0ForTime(BP, dist(b.x, b.y, tx, ty), tr) * (R.vMul ?? 1), lo > R.v_mps[0] ? lo : R.v_mps[0], R.v_mps[1]) / BP.speedMul;
   kickAlong(ctx, state, i, atan2(ty - b.y, tx - b.x), v0, 0, 'pass', -1);
   state.aux.passTo = best;
   state.aux.noOwnId = i; state.aux.noOwnT = R.kickerIgnore_s ?? 0.25;
@@ -1125,7 +1125,10 @@ export function keeperSaves(ctx, state) {
     // a shot he has watched for longer than edgeSeen_s is met with firmer hands (B3-fix-game):
     // the fingertip chance falls as edgeSeen_s / kickT, so 20 m+ shots slip past less often
     const seenF = shot && aux.kickT > K.edgeSeen_s ? K.edgeSeen_s / aux.kickT : 1;
-    if (edge > 0 && v >= 6 && K.edgeMiss > 0 && rand(state) < edge * K.edgeMiss * seenF * clamp(v / K.edgeRefSpeed_mps, 0, 1.5)) {
+    // U15 (owner: low shots slipped under a diving keeper): a diving keeper's body lies along the
+    // grass, so a ball below lowEdgeZ_m squeezes past his fingertips less often (× lowEdgeMul)
+    const lowF = diving && b.z < (K.lowEdgeZ_m ?? 0) ? K.lowEdgeMul ?? 1 : 1;
+    if (edge > 0 && v >= 6 && K.edgeMiss > 0 && rand(state) < edge * K.edgeMiss * seenF * lowF * clamp(v / K.edgeRefSpeed_mps, 0, 1.5)) {
       aux.noOwnId = i; aux.noOwnT = 0.2;
       return;
     }

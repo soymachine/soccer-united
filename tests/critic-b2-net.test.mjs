@@ -145,12 +145,12 @@ test('codec boundaries: grid edges, clamping, negative zero, saturating timers, 
   const s = createMatch(SETUP), b = s.ball;
   const enc = (st) => { const f = createMatch(SETUP); decodeSnapshot(encodeSnapshot(st, {}, 1), f, 1); return f; };
   // exact grid extremes survive
-  b.x = -32; b.y = 65535 / 256 - 32; b.z = 65535 / 256; b.vx = -512; b.vy = 32767 / 64; b.vz = -0; b.spin = -1;
-  s.players[0].x = -32; s.players[0].face = Math.PI; s.players[1].face = -Math.PI; s.players[2].face = -0;
+  b.x = -48; b.y = 65535 / 128 - 48; b.z = 65535 / 256; b.vx = -512; b.vy = 32767 / 64; b.vz = -0; b.spin = -1;
+  s.players[0].x = -48; s.players[0].face = Math.PI; s.players[1].face = -Math.PI; s.players[2].face = -0;
   let f = enc(s);
-  assert.deepEqual([f.ball.x, f.ball.y, f.ball.z, f.ball.vx, f.ball.vy, f.ball.spin], [-32, 65535 / 256 - 32, 65535 / 256, -512, 32767 / 64, -1]);
+  assert.deepEqual([f.ball.x, f.ball.y, f.ball.z, f.ball.vx, f.ball.vy, f.ball.spin], [-48, 65535 / 128 - 48, 65535 / 256, -512, 32767 / 64, -1]);
   assert.ok(Object.is(f.ball.vz, 0), 'no -0 from the codec');
-  assert.equal(f.players[0].x, -32);
+  assert.equal(f.players[0].x, -48);
   assert.equal(f.players[1].face, f.players[0].face, '−π and +π encode alike');
   assert.ok(Object.is(f.players[2].face, 0));
   // out of range clamps (and snapshotQuantize agrees with the decoder)
@@ -158,7 +158,7 @@ test('codec boundaries: grid edges, clamping, negative zero, saturating timers, 
   f = enc(s);
   const q = snapshotQuantize(clone(s));
   assert.deepEqual([f.ball.x, f.ball.y, f.ball.z, f.ball.vx, f.ball.vy, f.ball.spin], [q.ball.x, q.ball.y, q.ball.z, q.ball.vx, q.ball.vy, q.ball.spin]);
-  assert.deepEqual([f.ball.x, f.ball.z, f.ball.spin], [-32, 0, 1]);
+  assert.deepEqual([f.ball.x, f.ball.z, f.ball.spin], [-48, 0, 1]);
   assert.equal(f.players[3].actT, 255 / 60, 'actT saturates at 255 ticks');
   // u32 tick wrap and u8 score clamp
   s.tick = 2 ** 32 + 5; s.score = [300, 0];

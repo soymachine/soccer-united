@@ -50,11 +50,11 @@ test('legacy profile restores the locked table exactly; switching back is idempo
   assert.equal(P.profileFromTuning({}, true), P.PROFILES.legacy);
 });
 
-test('codec covers the bigger pitch at the same 215 B snapshot (1/256 m grid, exact round trip)', () => {
+test('codec covers the bigger pitch at the same 215 B snapshot (1/128 m grid since U15, exact round trip)', () => {
   P.setProfile('default');
   for (const v of [-5, 0, P.WIDTH, P.WIDTH + 5, P.LENGTH, P.LENGTH + 5, P.LENGTH + 2.3]) {
     const q = dPos(qPos(v));
-    assert.ok(Math.abs(q - v) <= 1 / 512 + 1e-12, `${v} → ${q}`);
+    assert.ok(Math.abs(q - v) <= 1 / 256 + 1e-12, `${v} → ${q}`);
     assert.equal(dPos(qPos(q)), q);
   }
   const st = createMatch({ seed: 3 });

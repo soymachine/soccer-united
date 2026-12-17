@@ -187,6 +187,7 @@ export function createCup({ teams, userCode = 'RANDOM', seed = 1, players = 1 })
     rounds: [], cur: 0, status: 'playing', out: null, champion: null, finished: false,
   };
   if (players === 2) cup.players = 2;     // co-op cup (local 2 players); absent = 1 player (old saves)
+  setCupSquad(cup, list.find((t) => t.code === user));   // U15: squad condition (fatigue, injuries, form)
   GROUP_FIXTURES.forEach((md, m) => {
     const fixtures = [];
     groups.forEach((g, gi) => md.forEach(([a, b], k) => fixtures.push({ id: `G${m + 1}${GROUP_LETTERS[gi]}${k}`, group: gi, home: g[a], away: g[b], res: null })));
@@ -363,6 +364,7 @@ export function recordUserResult(cup, result) {
   if (!f) throw new Error('cup: no user match to record');
   const r = currentRound(cup);
   f.res = cleanResult(cup, f, result || {}, r.ko);
+  updateCondition(cup, f, f.res, Array.isArray(result?.played) ? result.played : null);   // U15
   completeRound(cup);
   return cup;
 }
@@ -372,6 +374,7 @@ export function simulateUserMatch(cup) {
   const f = userFixture(cup);
   if (!f) throw new Error('cup: no user match to simulate');
   completeRound(cup);
+  updateCondition(cup, f, f.res, null);   // U15: the starters played it
   return cup;
 }
 
@@ -484,3 +487,129 @@ export function loadCup(src) {
 }
 /** Short checksum of a cup (tests / QA). */
 export function cupHash(cup) { return fnv1aString(serializeCup(cup)); }
+
+// ---------------------------------------------------------------------------
+// U15 (owner): squad condition of the user's nation through the cup — accumulated
+// fatigue, injuries and form. Pure and deterministic (hash streams of the cup seed,
+// the fixture id and the shirt number). Stored in cup.cond = { [num]: { fat, inj, form } }
+// (fat 0..1 accumulated fatigue, inj = matches still out, form −2..+2); created lazily
+// (old saves have none). cup.news = lines about the last match (injuries, form).
+// ---------------------------------------------------------------------------
+export const FORM_LABELS = Object.freeze({ '-2': 'VERY POOR', '-1': 'POOR', 0: 'NORMAL', 1: 'GOOD', 2: 'EXCELLENT' });
+/** Stats moved by form (±1 on every one at |form| 2, on every other one at |form| 1). */
+const FORM_STATS = ['speed', 'shooting', 'passing', 'tackling', 'keeping', 'endurance', 'positioning', 'vision', 'heading', 'dribbling'];
+const COND = Object.freeze({
+  restPlayed: 0.45, restIdle: 0.3,       // fatigue kept after a match: played / did not play
+  fatBase: 0.22, fatTired: 0.55,          // fatigue added by a full match: base + tired × (1 − stamina at the end)
+  injBase: 0.025, injFat: 0.09,           // injury chance per match played: base + fatigue × injFat
+  injMax: 3,                              // matches out: 1..injMax
+  formWin: 0.12, formGoal: 0.3, formLoss: 0.12, formIdle: 0.1, formDrift: 0.15,
+});
+
+function condRand(cup, key) { const h = { rngState: seedFrom(`${cup.seed}:cond:${key}`) }; return rand(h); }
+
+/** The user's condition table, created on first use from the squad numbers `nums` (initial form by seed). */
+export function ensureCond(cup, nums) {
+  if (!cup.cond) cup.cond = {};
+  for (const n of nums || []) {
+    if (cup.cond[n]) continue;
+    const r = condRand(cup, `form0:${n}`);
+    const form = r < 0.08 ? -2 : r < 0.27 ? -1 : r < 0.73 ? 0 : r < 0.92 ? 1 : 2;
+    cup.cond[n] = { fat: 0, inj: 0, form };
+  }
+  return cup.cond;
+}
+
+/** Condition of shirt number `num` of the user's nation ({ fat, inj, form }; fit and normal if unknown). */
+export function cupCondition(cup, num) { return cup?.cond?.[num] || { fat: 0, inj: 0, form: 0 }; }
+
+/**
+ * A copy of teams.json team `team` with the cup condition applied (only the user's nation; other
+ * teams are returned as they are): form ±1 on the stats (FORM_STATS: all at |form| 2, every other one
+ * at |form| 1), fatigue −round(3·fat) endurance and −1 speed above 0.5, clamped 1..10. Every player
+ * gets cupForm / cupFat / cupInj (injured players cannot be picked: the SQUAD screen locks them).
+ */
+export function applyCupCondition(cup, team) {
+  if (!cup || !team || team.code !== cup.user) return team;
+  ensureCond(cup, (team.players || []).map((p) => p.num));
+  const players = team.players.map((p) => {
+    const c = cupCondition(cup, p.num), q = { ...p, cupForm: c.form, cupFat: r2(c.fat), cupInj: c.inj };
+    if (c.form !== 0) {
+      const s = c.form > 0 ? 1 : -1, every = Math.abs(c.form) >= 2 ? 1 : 2;
+      FORM_STATS.forEach((k, i) => { if (typeof q[k] === 'number' && i % every === 0) q[k] = clamp(q[k] + s, 1, 10); });
+    }
+    if (c.fat > 0) {
+      if (typeof q.endurance === 'number') q.endurance = clamp(q.endurance - Math.round(3 * c.fat), 1, 10);
+      if (typeof q.speed === 'number' && c.fat > 0.5) q.speed = clamp(q.speed - 1, 1, 10);
+    }
+    return q;
+  });
+  // injured starters drop to the bench: the fittest bench player of the same position takes the place
+  const out = players.filter((p) => p.starter && p.cupInj > 0);
+  for (const p of out) {
+    const sub = players.filter((q) => !q.starter && !(q.cupInj > 0) && q.pos === p.pos)
+      .sort((a, b) => (a.cupFat - b.cupFat) || (a.num - b.num))[0]
+      || players.filter((q) => !q.starter && !(q.cupInj > 0) && q.pos !== 'GK' && p.pos !== 'GK').sort((a, b) => a.cupFat - b.cupFat || a.num - b.num)[0];
+    if (!sub) continue;
+    sub.starter = true; p.starter = false;
+    if (p.role) sub.role = p.role;
+    // keep the slot order: the sub takes the injured player's place in the list
+    const i = players.indexOf(p), j = players.indexOf(sub);
+    players[i] = sub; players[j] = p;
+  }
+  return { ...team, players };
+}
+
+/**
+ * After a user match (fixture f, the user's side `side`, result r): fatigue, injuries, form.
+ * played = [{ num, frac (0..1 of the match), sta (stamina at the end 0..1) }]; null = a simulated match
+ * (the starters play it all and end at 0.75).
+ */
+export function updateCondition(cup, f, r, played, squadNums) {
+  const nums = squadNums && squadNums.length ? squadNums : Object.keys(cup.cond || {}).map(Number);
+  ensureCond(cup, nums);
+  const side = f.home === cup.user ? 0 : 1;
+  const goals = new Map();
+  for (const s of r?.scorers || []) if (s.team === side && !s.own) goals.set(s.num, (goals.get(s.num) || 0) + 1);
+  const gf = r?.score?.[side] ?? 0, ga = r?.score?.[1 - side] ?? 0;
+  const win = gf > ga || (gf === ga && r?.pens && r.pens[side] > r.pens[1 - side]), loss = !win && gf < ga;
+  const pl = new Map();
+  if (played) for (const p of played) pl.set(p.num, p);
+  else for (const p of cup.teams[cup.user]?.xi || []) if (!(cup.cond[p.num]?.inj > 0)) pl.set(p.num, { num: p.num, frac: 1, sta: 0.75 });
+  const news = [];
+  const nameOf = (n) => cup.squadNames?.[n] || `NO ${n}`;
+  for (const n of nums) {
+    const c = cup.cond[n];
+    const was = c.inj;
+    if (c.inj > 0) c.inj--;
+    const p = pl.get(n), k = `${f.id}:${n}`;
+    if (p && p.frac > 0) {
+      c.fat = clamp(c.fat * COND.restPlayed + p.frac * (COND.fatBase + COND.fatTired * (1 - clamp(p.sta ?? 0.75, 0, 1))), 0, 1);
+      if (was === 0 && condRand(cup, `inj:${k}`) < (COND.injBase + COND.injFat * c.fat) * p.frac) {
+        c.inj = 1 + Math.floor(condRand(cup, `injn:${k}`) * COND.injMax);
+        news.push(`${nameOf(n)} INJURED - OUT ${c.inj} MATCH${c.inj > 1 ? 'ES' : ''}`);
+      }
+    } else c.fat = r2(c.fat * COND.restIdle);
+    c.fat = r2(c.fat);
+    // form: up after a goal / a win, down after a loss / sitting out; a pull back toward normal
+    const g = goals.get(n) || 0, rf = condRand(cup, `form:${k}`);
+    let up = 0, down = 0;
+    if (p && p.frac > 0) { up = COND.formWin * (win ? 1 : 0) + COND.formGoal * Math.min(2, g); down = COND.formLoss * (loss ? 1 : 0); }
+    else down = COND.formIdle;
+    if (c.form > 0) down += COND.formDrift; else if (c.form < 0) up += COND.formDrift;
+    const old = c.form;
+    if (rf < up) c.form = Math.min(2, c.form + 1);
+    else if (rf < up + down) c.form = Math.max(-2, c.form - 1);
+    if (c.form !== old && Math.abs(c.form) === 2) news.push(`${nameOf(n)} ${c.form > 0 ? 'IN TOP FORM' : 'OUT OF FORM'}`);
+  }
+  cup.news = news;
+  return cup.cond;
+}
+
+/** Remember the user's squad (numbers and names) for the condition table and its news lines. */
+export function setCupSquad(cup, team) {
+  if (!cup || !team || team.code !== cup.user) return;
+  cup.squadNames = {};
+  for (const p of team.players || []) cup.squadNames[p.num] = asciiName(p.shortAscii || p.short || p.name) || `NO ${p.num}`;
+  ensureCond(cup, (team.players || []).map((p) => p.num));
+}

@@ -316,9 +316,9 @@ test('codec: snapshot stays 215 B and carries the referee exactly; FULL v3 carri
 test('loopback host + guest with a red card: guest gets the card event, the sent-off flag and the referee; keyframes match', () => {
   const T = loadData().T;
   T.gameplay.tackle.chBase = 0.9; T.gameplay.tackle.yellowSeverity = 0.2; T.gameplay.tackle.redSeverity = 1.0;
-  const setup = matchSetup(D.teams, { seed: 6,   /* U9: seed 5 draws none with the SHOOT-bar test bot; U4-fix-game: seed 3 drew no red after the tap/hold and foul-sequence tuning; U5b-game: seed 4 draws none after the U5b AI tuning (seeds 5–8 do) */ home: 'BRA', away: 'SCO', humans: [{ team: 0 }, { team: 1 }], halfLength_s: 150 });
+  const setup = matchSetup(D.teams, { seed: 7,   /* U15: seed 6 draws none after the U15 AI roles (5, 7–11 do); U9: seed 5 draws none with the SHOOT-bar test bot; U4-fix-game: seed 3 drew no red after the tap/hold and foul-sequence tuning; U5b-game: seed 4 draws none after the U5b AI tuning (seeds 5–8 do) */ home: 'BRA', away: 'SCO', humans: [{ team: 0 }, { team: 1 }], halfLength_s: 150 });
   const hostState = createMatch(setup);
-  const link = createLoopback({ latencyMs: 60, jitterMs: 10, loss: 0.03, seed: 6 });
+  const link = createLoopback({ latencyMs: 60, jitterMs: 10, loss: 0.03, seed: 7 });
   const { host, guest } = wireLoopback(link, { T, state: hostState, sim: createSim(T) },
     { T, state: createMatch(setup), sim: createSim(T), now: () => link.now });
   const scratch = createMatch(setup), hostHash = new Map(), recv = link.b.onmessage;

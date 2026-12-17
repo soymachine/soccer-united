@@ -26,10 +26,11 @@ import {
   createCup, cupPlayers, setCupPlayers, cupStage, nextUserMatch, recordUserResult, simulateUserMatch, simulateToEnd,
   groupTable, bracket, topScorers, cupStatus, serializeCup, loadCup, roundFixtures, winnerOf,
   groupOf, teamRating, asciiName, GROUP_LETTERS, ROUND_TITLES, ROUND_SHORT,
+  applyCupCondition, setCupSquad,
 } from '../cup.js';
 
 export const CUP_KEY = 'su.cup.v1';
-const SCREENS = new Set(['cup', 'cupmode', 'cupwait', 'cupteam', 'cupdraw', 'cuphub', 'cupgroups', 'cupbracket', 'cupresults', 'cupscorers', 'cupchamp']);
+const SCREENS = new Set(['cup', 'cupmode', 'cupwait', 'cupteam', 'cupdraw', 'cuphub', 'cupgroups', 'cupbracket', 'cupresults', 'cupscorers', 'cupchamp', 'cupsquad']);
 const W = IDX.WHITE, G = IDX.GREY, R = IDX.RED;
 const REGION_NAMES = { EUR: 'EUROPE', SAM: 'SOUTH AMERICA', NCA: 'NORTH + CENTRAL AMERICA', AFR: 'AFRICA', ASI: 'ASIA + OCEANIA' };
 /** Team pick grid: 6 columns × 9 visible rows (scrolls when the list is longer). */
@@ -257,6 +258,7 @@ export function createCupScreens({ m, env, list, go, drawItems, hintLine, keysOf
         } else if (!cup.finished) {
           out.push({ label: 'SIMULATE TO END', fire: () => { simulateToEnd(cup); save(); showResults('cuphub'); } });
         }
+        if (status === 'playing') out.push({ label: 'SQUAD STATUS', fire: () => to('cupsquad') });   // U15: form, fatigue, injuries
         out.push({ label: 'GROUPS', fire: () => { cs.page = Math.max(0, Math.floor(groupOf(cup, cup.user) / 4)); to('cupgroups'); } });
         out.push({ label: 'BRACKET', fire: () => to('cupbracket') });
         out.push({ label: 'RESULTS', disabled: cup.cur === 0 && !cup.finished, fire: () => showResults('cuphub') });
@@ -267,11 +269,11 @@ export function createCupScreens({ m, env, list, go, drawItems, hintLine, keysOf
           out.push({ label: 'MAIN MENU', fire: () => { save(); leaveOnline(); env.actions('mainMenu'); } });
         }
         // offline: up to 9 rows from 86 (10 px apart); online: the status line, then the rows
-        const y0 = cs.net ? HUB_NET_Y + 12 : out.length > 7 ? 86 : 88, dy = out.length > 7 ? 10 : cs.net ? 11 : 12;
+        const y0 = cs.net ? HUB_NET_Y + 12 : out.length > 7 ? 84 : 88, dy = out.length > 9 ? 9 : out.length > 7 ? 10 : cs.net ? 11 : 12;
         out.forEach((it, i) => { it.x = 104; it.y = y0 + dy * i; });
         return out;
       }
-      case 'cupgroups': case 'cupbracket': case 'cupscorers':
+      case 'cupgroups': case 'cupbracket': case 'cupscorers': case 'cupsquad':
         return [{ label: 'BACK', x: 140, y: 226, fire: () => hub() }];
       case 'cupresults':
         return [{ label: 'CONTINUE', x: 136, y: 226, fire: () => to(cs.resultsNext) }];
@@ -298,7 +300,7 @@ export function createCupScreens({ m, env, list, go, drawItems, hintLine, keysOf
       else if (s === 'cupmode') { if (cs.saved) go('cup', { replace: true }); else to('play'); }
       else if (s === 'cupwait') { leaveOnline(); to('play'); }
       else if (s === 'cuphub') { save(); leaveOnline(); to('play'); }
-      else if (s === 'cupdraw' || s === 'cupgroups' || s === 'cupbracket' || s === 'cupscorers') hub();
+      else if (s === 'cupdraw' || s === 'cupgroups' || s === 'cupbracket' || s === 'cupscorers' || s === 'cupsquad') hub();
       else if (s === 'cupresults') to(cs.resultsNext);
       else if (s === 'cupchamp') { leaveOnline(); env.actions('mainMenu'); }
       return true;
@@ -467,6 +469,32 @@ export function createCupScreens({ m, env, list, go, drawItems, hintLine, keysOf
     hintLine(L, `${keysOf()[1]}:BACK`);
   }
 
+  /** U15: SQUAD STATUS — the user's squad with form (arrows), fitness (100 − fatigue %) and injuries. */
+  function drawSquad(L) {
+    const cup = cs.cup, team = list().find((t) => t.code === cup.user);
+    drawTextC(L, 'SQUAD STATUS', 6, W, { scale: 2 });
+    if (!team) { drawItems(L, items('cupsquad')); return; }
+    setCupSquad(cup, team);
+    const ct = applyCupCondition(cup, team), ps = ct.players.slice().sort((a, b) => a.num - b.num);
+    const ARW = { '-2': '▼▼', '-1': '▼', 0: '-', 1: '▲', 2: '▲▲' };
+    const n = ps.length, dy = n > 20 ? 8 : 9, y0 = 26;
+    drawText(L, 'NO', 14, y0, G, { shadow: -1 }); drawText(L, 'NAME', 34, y0, G, { shadow: -1 }); drawText(L, 'POS', 150, y0, G, { shadow: -1 });
+    drawText(L, 'FORM', 178, y0, G, { shadow: -1 }); drawText(L, 'FIT', 226, y0, G, { shadow: -1 }); drawText(L, 'STATUS', 258, y0, G, { shadow: -1 });
+    ps.forEach((p, i) => {
+      const y = y0 + 10 + dy * i, inj = p.cupInj > 0, fit = Math.round(100 * (1 - (p.cupFat || 0)));
+      const ink = inj ? G : p.starter ? W : G;
+      drawTextR(L, String(p.num), 26, y, ink);
+      drawText(L, asciiName(p.shortAscii || p.short || p.name).slice(0, 18), 34, y, ink);
+      drawText(L, String(p.pos || ''), 150, y, G);
+      const f = p.cupForm | 0;
+      drawText(L, ARW[f], 182, y, f > 0 ? U()[0] : f < 0 ? R : G);
+      drawTextR(L, `${fit}%`, 248, y, fit < 70 ? R : fit < 85 ? U()[0] : W);
+      if (inj) drawText(L, `INJ ${p.cupInj}`, 258, y, R);
+    });
+    drawItems(L, items('cupsquad'));
+    hintLine(L, `${keysOf()[1]}:BACK  FORM ▲ GOOD ▼ POOR  FIT = FRESHNESS`);
+  }
+
   function drawHub(L) {
     const cup = cs.cup;
     if (!cup) return;
@@ -483,7 +511,10 @@ export function createCupScreens({ m, env, list, go, drawItems, hintLine, keysOf
         // U11: the fixture's pitch + weather (random per fixture, conditions.cupConditions)
         const cl = mt.cond ? condLabel(mt.cond) : '';
         const base = mt.knockout ? (cl ? 'KO: EXTRA TIME + PENS' : 'KNOCKOUT: EXTRA TIME + PENALTIES') : `GROUP ${GROUP_LETTERS[mt.group]}`;
-        drawTextC(L, cl ? `${base} - ${cl}`.slice(0, 52) : base, 74, G);
+        // U15: news of the last match (injuries, form) take the line every other 2 s
+        const news = cup.news || [];
+        if (news.length && (m.t % 240) >= 120) drawTextC(L, news[((m.t / 240) | 0) % news.length].slice(0, 52), 74, R);
+        else drawTextC(L, cl ? `${base} - ${cl}`.slice(0, 52) : base, 74, G);
       }
     } else {
       drawTextC(L, 'ELIMINATED', 28, R, { scale: 2 });
@@ -646,6 +677,7 @@ export function createCupScreens({ m, env, list, go, drawItems, hintLine, keysOf
       case 'cupbracket': if (cs.cup) drawBracket(L); break;
       case 'cupresults': if (cs.cup) drawResults(L); break;
       case 'cupscorers': if (cs.cup) drawScorers(L); break;
+      case 'cupsquad': if (cs.cup) drawSquad(L); break;
       case 'cupchamp': if (cs.cup) drawChamp(L); break;
       default: break;
     }

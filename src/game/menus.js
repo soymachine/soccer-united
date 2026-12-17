@@ -29,6 +29,7 @@ import { createSquad, loadSavedTactic, saveTactic } from './view/squad.js';
 import { createBallScreen, loadBallOpts, saveBallOpts } from './view/ball-physics.js';
 import { createTeamEditor } from './view/team-editor.js';
 import { createCupScreens } from './view/cup-screens.js';
+import { applyCupCondition, setCupSquad } from './cup.js';
 import { DEFAULT_BINDINGS, KEY_ACTIONS, RESERVED_KEYS, keyLabel, rebind } from '../engine/input/index.js';
 import { GAME_VERSION } from '../version.js';
 
@@ -204,7 +205,17 @@ export function createMenus({ teams, options, env }) {
   function squadScreen() { if (!squad && api()) squad = createSquad({ T: env.T?.() || {}, api: api(), env: sqEnv }); return squad; }
   /** Pre-match: queue of human sides still to pick; picks[side] = { form, lineup, duty, rec }. */
   const pre = { sel: null, queue: [], picks: [null, null], cpu: null, human: 0, cup: null };
-  function teamOf(side) { return list[ts.idx[side]]; }
+  // U15: in a cup match the user's nation carries its cup condition (form, fatigue, injuries; cup.applyCupCondition)
+  let condMemo = null;
+  function teamOf(side) {
+    const t = list[ts.idx[side]], c = pre.cup && cup?.cup;
+    if (!t || !c || t.code !== c.user) return t;
+    if (!condMemo || condMemo.src !== t || condMemo.cup !== c || condMemo.cur !== c.cur) {
+      setCupSquad(c, t);
+      condMemo = { src: t, cup: c, cur: c.cur, team: applyCupCondition(c, t) };
+    }
+    return condMemo.team;
+  }
   /** CPU side's tactic (tactics.md §6): autoTactic vs the human's current choice (hard reads it). */
   function cpuTactic(humanRes) {
     const a = api(); if (!a || ts.mode !== 'cpu') return null;
@@ -216,13 +227,17 @@ export function createMenus({ teams, options, env }) {
   function openSquad(side) {
     const a = api(), sq = squadScreen(), team = teamOf(side);
     if (!a || !sq || !team) return false;
-    const saved = loadSavedTactic(a, team);
+    let saved = loadSavedTactic(a, team);
+    // U15: a saved lineup with a player now injured in the cup falls back to the fit XI (the team's starters)
+    if (pre.cup && saved?.lineup && saved.lineup.some((n) => team.players.find((p) => p.num === n)?.cupInj > 0)) saved = { ...saved, lineup: null };
     const rec = saved?.rec || a.makeTacRec(0);
     sq.open({
       team, side, mode: 'pre', label: ts.mode === 'local2' ? (side ? 'P2' : 'P1') : 'YOU',
       form: saved?.form || team.formation, lineup: saved?.lineup, duty: saved?.duty, inst: saved?.inst, rec,
       offside: !!options.offside, kit: team.kits?.[ts.kit[side]] || team.kits?.home,
       cpu: ts.mode === 'cpu' ? { refresh: (res) => cpuTactic(res) } : null,
+      // U15: injured cup players cannot be picked (the screen locks them like a subbed-off player)
+      ...(pre.cup ? { lock: (num) => (team.players.find((p) => p.num === num)?.cupInj > 0 ? 'INJ' : null), cupCond: true } : {}),
       onDone: (res) => { saveTactic(a, team, res); pre.picks[side] = res; nextSquad(); },
       onBack: () => {
         if (pre.cup) { pre.cup = null; pre.human = 0; cup.hub(); return; }   // cup: back to the hub
@@ -244,8 +259,11 @@ export function createMenus({ teams, options, env }) {
       const hs = pre.human | 0, c = cpuTactic(picks[hs]);
       if (c) picks[1 - hs] = { form: c.formation, rec: c.rec, duty: c.duty, lineup: c.lineup || null };
     }
+    // U15: the cup user's nation with its condition goes into the match (offline and to the co-op guest)
+    const ov = pre.cup ? [0, 1].map((sd) => teamOf(sd)).find((t) => t && cup?.cup && t.code === cup.cup.user) : null;
     env.actions('start', {
       ...sel,
+      ...(ov ? { teamOverride: ov } : {}),
       tactics: picks.map((p) => p?.rec || null), duties: picks.map((p) => p?.duty || null),
       insts: picks.map((p) => p?.inst || null),
       lineups: picks.map((p) => p?.lineup || null), formations: picks.map((p, s) => p?.form || teamOf(s)?.formation || '4-4-2'),

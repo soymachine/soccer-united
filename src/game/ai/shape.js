@@ -187,6 +187,13 @@ export function formationTarget(ctx, state, i, poss, out) {
   let tx = _h[0] + (b.x - CX) * F.follow[0];
   if (poss === t) tx = CX + (tx - CX) * F.attackWidthMul;
   else tx = CX + (tx - CX) * F.defendWidthMul;
+  // U15 basculación (owner): against the ball the whole block slides further to the ball's side
+  // (bascula × the ball's offset on top of follow[0]) and closes up around that side (basculaNarrow):
+  // short spaces near the ball shrink, the far flank is left more open
+  if (poss === 1 - t && F.bascula > 0) {
+    const ox = (b.x - CX) * F.bascula, ax = CX + (b.x - CX) * (F.follow[0] + F.bascula);
+    tx = ax + (tx + ox - ax) * F.basculaNarrow;
+  }
   const line = w.line[t];
   // U5 rest defence (§3.4.4): in possession a rest-defender holds back, the others push up
   const rest = fx[row + FX.isRest] > 0, mine = poss === t;

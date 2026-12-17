@@ -21,12 +21,12 @@ const REF = loadData().T.ai.pitchScaling.ref;
 test('presets: ids, order, default = huge 3/2 (U10; was large 4/3), clamp and lookup', () => {
   P.setProfile('default');
   assert.deepEqual(P.PITCH_PRESETS.map((p) => p.id), ['classic', 'medium', 'large', 'huge']);
-  assert.deepEqual(P.PITCH_PRESETS.map((p) => p.pitchScale), [1, 7 / 6, 4 / 3, 1.5]);
+  assert.deepEqual(P.PITCH_PRESETS.map((p) => p.pitchScale), [1, 7 / 6, 4 / 3, 1.95]);
   assert.equal(P.DEFAULT_PITCH_PRESET, 'huge');
-  assert.equal(P.pitchPreset('huge').pitchScale, DEF);
+  assert.equal(P.pitchPreset('huge').pitchScale, 1.95);   // U15: HUGE 3/2 → 1.95 (the reference profile stays 3/2)
   assert.equal(P.pitchPreset('nope').id, 'huge');
   assert.equal(REF, LARGE, 'the AI is tuned on LARGE');
-  assert.equal(P.pitchPreset(1.4).id, 'large'); assert.equal(P.pitchPreset(1.45).id, 'huge');
+  assert.equal(P.pitchPreset(1.4).id, 'large'); assert.equal(P.pitchPreset(1.45).id, 'large'); assert.equal(P.pitchPreset(1.7).id, 'huge');
   assert.equal(P.clampPitchScale(9), P.PITCH_SCALE_MAX); assert.equal(P.clampPitchScale(0.2), P.PITCH_SCALE_MIN);
   assert.equal(P.clampPitchScale('x'), DEF); assert.equal(P.clampPitchScale(NaN), DEF);
   for (const p of P.PITCH_PRESETS) assert.ok(p.pitchScale >= P.PITCH_SCALE_MIN && p.pitchScale <= P.PITCH_SCALE_MAX);
@@ -43,7 +43,7 @@ test('setPitchScale keeps the render scale, recomputes the pitch, fires listener
   assert.ok(Math.abs(P.WIDTH - 68) < 0.1 && Math.abs(P.LENGTH - 110) < 0.1, `${P.WIDTH} × ${P.LENGTH}`);
   assert.equal(P.pxCol(P.WIDTH), P.PX.width); assert.equal(P.pxRow(P.LENGTH), P.PX.length);
   P.setPitchScale(HUGE);
-  assert.ok(Math.abs(P.WIDTH - 102) < 0.1 && Math.abs(P.LENGTH - 165) < 0.1, `${P.WIDTH} × ${P.LENGTH}`);
+  assert.ok(Math.abs(P.WIDTH - 132.6) < 0.1 && Math.abs(P.LENGTH - 214.5) < 0.1, `${P.WIDTH} × ${P.LENGTH}`);
   P.setPitchScale(DEF);
   assert.equal(P.PROFILE.name, 'default', 'back to the named default profile');
   off();
@@ -117,10 +117,10 @@ test('scaledAi: listed keys × k^e, unlisted keys and levels untouched, identity
 test('codec: the largest preset round-trips exactly at the far corners (same 215 B snapshots; INPUT 33 B since U10, was 25)', () => {
   P.setProfile('default');
   const st = createMatch({ seed: 3, pitchScale: P.PITCH_SCALE_MAX });
-  assert.ok(P.LENGTH + 32 < 224 - 20, 'room beyond the far goal line inside the u16 range');
-  for (const v of [-31.9, -10, 0, P.WIDTH, P.WIDTH + 20, P.LENGTH, P.LENGTH + 30, P.LENGTH + 55]) {
+  assert.ok(P.LENGTH + 48 < 464 - 20, 'room beyond the far goal line inside the u16 range');
+  for (const v of [-47.9, -31.9, -10, 0, P.WIDTH, P.WIDTH + 20, P.LENGTH, P.LENGTH + 30, P.LENGTH + 55]) {
     const q = dPos(qPos(v));
-    assert.ok(Math.abs(q - v) <= 1 / 512 + 1e-12, `${v} → ${q}`);
+    assert.ok(Math.abs(q - v) <= 1 / 256 + 1e-12, `${v} → ${q}`);
   }
   const spots = [[0, 0], [P.WIDTH, 0], [0, P.LENGTH], [P.WIDTH, P.LENGTH], [-3, -2], [P.WIDTH + 3, P.LENGTH + 2.5]];
   spots.forEach(([x, y], k) => { st.players[k * 3].x = x; st.players[k * 3].y = y; });

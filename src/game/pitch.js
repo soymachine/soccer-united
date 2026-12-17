@@ -186,15 +186,15 @@ export function setProfile(p = 'default') {
 // ---------------------------------------------------------------------------
 // Pitch-size presets (U2, D-U2-game-0/1): the pitch in metres is 68 × 110 ×
 // pitchScale; players, ball, goals and markings keep their size. The upper
-// bound comes from the net codec (positions −32..224 m at 1/256 m, codec.js
-// qPos): LENGTH ≤ 165 m leaves ≥ 59 m beyond the far goal line.
+// bound comes from the net codec (U15: positions −48..464 m at 1/128 m, codec.js
+// qPos; was −32..224 at 1/256): LENGTH ≤ 215 m leaves ≥ 200 m beyond the far goal line.
 // ---------------------------------------------------------------------------
-export const PITCH_SCALE_MIN = 1, PITCH_SCALE_MAX = 1.5;
+export const PITCH_SCALE_MIN = 1, PITCH_SCALE_MAX = 1.95;
 export const PITCH_PRESETS = Object.freeze([
   Object.freeze({ id: 'classic', label: 'CLASSIC', pitchScale: 1 }),
   Object.freeze({ id: 'medium', label: 'MEDIUM', pitchScale: 7 / 6 }),
   Object.freeze({ id: 'large', label: 'LARGE', pitchScale: 4 / 3 }),
-  Object.freeze({ id: 'huge', label: 'HUGE', pitchScale: 3 / 2 }),
+  Object.freeze({ id: 'huge', label: 'HUGE', pitchScale: 1.95 }),   // U15 (owner: HUGE 30 % bigger): 3/2 → 1.95
 ]);
 export const DEFAULT_PITCH_PRESET = 'huge';   // U10 (owner: "make the pitch bigger"): was 'large' 4/3; 3/2 is the codec bound
 /** Clamp a requested pitch scale to [PITCH_SCALE_MIN, PITCH_SCALE_MAX]; non-numbers → the default preset's. */

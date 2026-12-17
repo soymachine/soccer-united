@@ -116,7 +116,16 @@ test('cup save: players round-trips; 1-player cups keep their JSON (no players k
 // ---------------------------------------------------------------------------
 /** States of a knockout match (CPU only) at ET halves 3, 4 and two shootout moments. */
 function koStates() {
-  const st = createMatch(matchSetup(teams, { seed: 1, home: 'ENG', away: 'FRA', humans: [null, null], halfLength_s: 12, knockout: true }));
+  // U15: the first seed whose short match reaches extra time and a usable shootout (seed 1 was decided
+  // in normal time after the U15 AI changes)
+  for (let seed = 1; seed < 40; seed++) {
+    const out = koStatesSeed(seed);
+    if (out.et3 && out.et4 && out.so && out.so2) return out;
+  }
+  return {};
+}
+function koStatesSeed(seed) {
+  const st = createMatch(matchSetup(teams, { seed, home: 'ENG', away: 'FRA', humans: [null, null], halfLength_s: 12, knockout: true }));
   const out = {};
   runTo(st, (s) => {
     if (s.half === 3 && !out.et3 && s.clock > 1) out.et3 = clone(s);
@@ -241,7 +250,7 @@ test('menus: online cup — the host pushes the cup on every save, the guest mir
     assert.ok(hr.sent.length >= 1, 'cup pushed when the friend joined');
     assert.equal(C.loadCup(hr.sent.at(-1)).user, hm.cup.cup.user);
     const hub = hm.items().map((i) => i.label);
-    assert.deepEqual(hub, ['PLAY MATCH', 'SIMULATE MATCH', 'GROUPS', 'BRACKET', 'RESULTS', 'TOP SCORERS', 'SAVE AND QUIT']);
+    assert.deepEqual(hub, ['PLAY MATCH', 'SIMULATE MATCH', 'SQUAD STATUS', 'GROUPS', 'BRACKET', 'RESULTS', 'TOP SCORERS', 'SAVE AND QUIT']);
     for (const it of hm.items()) assert.ok(it.y >= 95 && it.y + 8 <= 180, `${it.label} y ${it.y}`);
     // the guest's own saved cup must survive
     const own = C.serializeCup(C.createCup({ teams, userCode: 'BRA', seed: 1 }));

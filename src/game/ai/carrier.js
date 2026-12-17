@@ -128,6 +128,7 @@ function decide(ctx, state, i) {
     // U5: directness (forward progress), the playmaker in our half
     if (fwd > 0) gain += fwdB * fwd * 0.1;
     if (depth < LENGTH / 2) gain += fx[dutyRow(state, j) + FX.regBonus];
+    if (ctx.aiw.call[j] !== 0) gain += U.callBonus;            // U15: a winger calling for it
     gaussR(state, R, 10);
     const u = p0 * gain - (1 - p0) * vOppHere * U.lossMul - U.passCost * (1 - U.pressPassRelief * press) + R[10] * noise;
     if (u > bestU) { bestU = u; bestK = 2; bestArg = j; }
@@ -179,7 +180,8 @@ function decide(ctx, state, i) {
         // the runner carries it on unopposed: value where he gets to (throughCarry_m on, ≤ throughKeeper_m from goal)
         const vd = td + U.throughCarry_m > LENGTH - U.throughKeeper_m ? LENGTH - U.throughKeeper_m : td + U.throughCarry_m;
         R[0] = tx + (CX - tx) * 0.3; R[1] = og + sgn * vd; posValueR(ctx, team, half, R, 0);
-        const gain = R[2] * (1 + U.throughSpaceMul * (space - U.throughMinSpace_m) / U.throughMinSpace_m) + U.throughBonus + fwdB * (ty - by) * sgn * 0.1;
+        const gain = R[2] * (1 + U.throughSpaceMul * (space - U.throughMinSpace_m) / U.throughMinSpace_m) + U.throughBonus + fwdB * (ty - by) * sgn * 0.1 +
+          (ctx.aiw.call[j] !== 0 ? U.callThroughBonus : 0);       // U15: the runner asked for it
         gaussR(state, R, 10);
         const u = p0 * gain - (1 - p0) * vOppHere * U.lossMul - U.passCost * (1 - U.pressPassRelief * press) + R[10] * noise;
         if (u > bestU) { bestU = u; bestK = 7; bestArg = j; R[22] = tx; R[23] = ty; }

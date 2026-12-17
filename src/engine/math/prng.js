@@ -31,7 +31,15 @@ export function randU32(holder) {
   return outputOf(a);
 }
 /** Float in [0, 1) from holder.rngState (advances it). */
-export function rand(holder) { return randU32(holder) * INV_2_32; }
+export function rand(holder) {
+  // = randU32(holder) * INV_2_32, written out so no u32 above 2^31 crosses a call (V8 boxes it
+  // when randU32 is not inlined; U15 allocation test). Same bits.
+  const a = (holder.rngState + INC) >>> 0;
+  holder.rngState = a;
+  let t = Math.imul(a ^ (a >>> 15), 1 | a);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) * INV_2_32;
+}
 /** Float in [lo, hi) from holder.rngState. */
 export function randRange(holder, lo, hi) { return lo + (hi - lo) * rand(holder); }
 /** Integer in [0, n) from holder.rngState (n ≤ 2^32). */

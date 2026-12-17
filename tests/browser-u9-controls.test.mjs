@@ -166,6 +166,8 @@ test('gamepad: A instant pass, B lofted, Y through; NEXT marker without the ball
       return st.ctrlOf[0];
     });
     await step(page, 2);
+    // U15: the faster through ball above can leave the kicker in control, still in his kick act (no switch then)
+    for (let k = 0; k < 60 && await page.evaluate(() => { const st = __SU.game.match().state; return st.players[st.ctrlOf[0]].act === 'kick'; }); k++) await step(page, 1);
     while (await page.evaluate(() => __SU.game.match().state.tick % 40 >= 24)) await step(page, 1);   // NEXT blinks 30 on / 10 off
     const before = await ball(page);
     assert.ok(before.next >= 0 && before.next !== ns, `NEXT marker target ${before.next}`);
