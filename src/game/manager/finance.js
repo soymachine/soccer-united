@@ -18,7 +18,7 @@
 //   seasonBudget(c, world)                  → { wage, transfer } the board's budgets (board.js uses it)
 //   fmtMoney(x)                             → '850K' | '1.25M' | '-40K'
 //
-// c.fin = { bal, budget:{ wage, transfer }, season:{ start, gate, tv, prize, comm, wages, other, in, out },
+// c.fin = { bal, budget:{ wage, transfer }, season:{ start, gate, tv, prize, comm, wages, trf, other, in, out },
 //           log:[{ md, k, amt }] (last 60, newest first), hist:[{ season, in, out, bal }] }
 // season fields are SIGNED sums (wages and costs negative); in / out are the positive totals, so
 // bal = season.start + season.in − season.out at any time.
@@ -207,7 +207,7 @@ export function startBalance(c, world, clubId = c.user.club) {
 // ---------------------------------------------------------------------------
 // State + ledgers
 // ---------------------------------------------------------------------------
-const zeroSeason = (start) => ({ start, gate: 0, tv: 0, prize: 0, comm: 0, wages: 0, other: 0, in: 0, out: 0 });
+const zeroSeason = (start) => ({ start, gate: 0, tv: 0, prize: 0, comm: 0, wages: 0, trf: 0, other: 0, in: 0, out: 0 });
 /**
  * New c.fin for the career's current season. `carryFrom` = the previous season's c.fin (the
  * balance carries over; its season closes into hist).
@@ -253,7 +253,8 @@ export function seasonEndLedger(c, world, summary) {
   return out;
 }
 
-const FIELD = { gate: 'gate', tv: 'tv', prize: 'prize', bonus: 'prize', parachute: 'prize', comm: 'comm', wages: 'wages' };
+// U20 M4: transfer fees (in / out), signing-on fees and loan fees → season.trf
+const FIELD = { gate: 'gate', tv: 'tv', prize: 'prize', bonus: 'prize', parachute: 'prize', comm: 'comm', wages: 'wages', transfer: 'trf', signon: 'trf', loanfee: 'trf' };
 /** Apply ledger entries ({ k, amt } signed; md defaults to c.md) to c.fin. */
 export function book(c, entries) {
   const f = c.fin;
@@ -261,7 +262,9 @@ export function book(c, entries) {
     const amt = Math.round(e.amt) || 0;
     if (!amt) continue;
     f.bal += amt;
-    f.season[FIELD[e.k] || 'other'] += amt;
+    const fd = FIELD[e.k] || 'other';
+    f.season[fd] = (f.season[fd] || 0) + amt;   // a pre-M4 season has no trf
+
     if (amt > 0) f.season.in += amt; else f.season.out -= amt;
     f.log.unshift({ md: e.md ?? (c.md | 0), k: e.k, amt });
   }

@@ -4,7 +4,8 @@
 //   c.people = {
 //     y?:     int,   // the season year the overlay is for (absent = the data year)
 //     p:      { [playerId]: { a?:[10 ints, tenths 10..100], pot?:int, club?:clubId|null, k?:{ until, wage },
-//                             ret?:1, fa?:year, lc?:clubId } },   // lc = last club of a free agent / retired player
+//                             ret?:1, fa?:year, lc?:clubId, ln?:{ from, y } } },   // lc = last club of a free agent / retired player
+//                                                                        // ln = U20 M4 loan: club = the borrower, from = the parent club
 //     add:    [ generated players: players.json record shape (attrs ints 1..10), id `y<year>-<clubId>-<n>`, src:'gen', youth:1 ],
 //     talks?: { [playerId]: n },   // renewal offers this season (contracts.js), cleared at the season end
 //   }
@@ -12,7 +13,8 @@
 //   emptyPeople()                         → { p:{}, add:[] }
 //   applyPeople(data, people, year?)      → { leagues, clubs, players } with the overlay applied
 //   careerWorld(data, people, year?)      → indexWorld(applyPeople(...)); free agents / retired out of squads,
-//                                           still in playerById (club null, free / retired flags, lc)
+//                                           still in playerById (club null, free / retired flags, lc); world.data = data
+//   refreshWorld(world, people, year?)    → U20: the same world object rebuilt in place (M4 deals, CPU market)
 //   seasonEndPeople(c, world, { minutes }) → { people, report }   (new overlay for c.year + 1; c is not mutated)
 //   valueOf(p, year)                      → transfer value (build.mjs formula + a potential term for young players)
 //   remapByNumber(rec, oldTeam, newTeam)  → shirt-number-keyed record (c.cond) moved to the new numbers by player id
@@ -24,6 +26,7 @@ import { pow } from '../../engine/math/dmath.js';
 import { indexWorld, ageOn, bestXI, playerOvr } from './squad.js';
 import { ATTRS, TARGET, genPlayer, fillPlan } from './names.js';
 import { expireContracts, wageDemand, levelOf, ovrOf, tenthsOf } from './contracts.js';
+import { returnLoans } from './transfer.js';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const r01 = (key) => rand({ rngState: seedFrom(key) });
@@ -68,6 +71,7 @@ export function applyPeople(data, people, year = null) {
       if (o.a) { rec.a10 = o.a.slice(); rec.attrs = o.a.map((t) => clamp(Math.round(t / 10), 1, 10)); }
       if (o.pot != null) rec.potential = o.pot;
       if (o.k) rec.contract = { until: o.k.until, wage: o.k.wage };
+      if (o.ln && !o.ret && o.club) rec.loan = { from: o.ln.from, y: o.ln.y };   // U20 M4: on loan at rec.club
       if (o.ret) { rec.club = null; rec.retired = true; rec.lc = o.lc ?? base.club; delete rec.contract; }
       else if (o.club === null) { rec.club = null; rec.free = true; rec.fa = o.fa ?? y; rec.lc = o.lc ?? base.club; delete rec.contract; }
       else if (o.club) rec.club = o.club;
@@ -81,10 +85,25 @@ export function applyPeople(data, people, year = null) {
   return { leagues, clubs: C, players: { ...P, players: out } };
 }
 
-/** The career's world: indexWorld of the data with the overlay applied (`people` may be a career with .people). */
+/**
+ * The career's world: indexWorld of the data with the overlay applied (`people` may be a career with .people).
+ * U20 M4: the world keeps `world.data` (runtime only) so it can be rebuilt in place (refreshWorld).
+ */
 export function careerWorld(data, people, year = null) {
   const pp = people && people.p ? people : people?.people || null;
-  return indexWorld(applyPeople(data, pp, year ?? (people && !people.p ? people.year : null)));
+  const w = indexWorld(applyPeople(data, pp, year ?? (people && !people.p ? people.year : null)));
+  w.data = data;
+  return w;
+}
+/**
+ * U20 M4: rebuild `world` IN PLACE from its data and the overlay (`people` or a career): same object,
+ * new maps / squads / cache, so every holder of the reference sees the change. → world
+ */
+export function refreshWorld(world, people, year = null) {
+  if (!world?.data) throw new Error('refreshWorld: the world has no data (build it with careerWorld)');
+  const w = careerWorld(world.data, people, year);
+  for (const k of Object.keys(world)) if (!(k in w)) delete world[k];
+  return Object.assign(world, w);
 }
 
 /** A shirt-number-keyed record (e.g. c.cond) moved to the numbers of `newTeam` by player id; dropped players vanish. */
@@ -182,6 +201,12 @@ export function seasonEndPeople(c, world, { minutes = null } = {}) {
   if (old.talks) people.talks = old.talks;   // read by expireContracts (user renewals report), removed below
   const key = (s) => `${seed}:${y}:people:${s}`;
 
+  // 0. U20 M4: this season's loans go back to the parent clubs first (the player renews, ages and
+  // is counted with his parent club); `wv` = the world with them back home, for the contract pass
+  const borrower = new Map();
+  for (const id of returnLoans(people, y)) { const p = world.playerById.get(id); if (p) borrower.set(id, p.club); }
+  const wv = borrower.size ? loanView(world, people, borrower) : world;
+
   // club XIs (before the pass): CPU minutes and the level references
   const xiMean = {}, cpuMin = new Map();
   for (const id of world.clubById.keys()) {
@@ -197,7 +222,7 @@ export function seasonEndPeople(c, world, { minutes = null } = {}) {
   for (const p of world.playerById.values()) if (!p.retired) ovr0.set(p.id, ovrOf(p));
 
   // 1. contracts
-  const k = expireContracts(people, world, { year: y, userClub: user, seed, xiMean });
+  const k = expireContracts(people, wv, { year: y, userClub: user, seed, xiMean });
   delete people.talks;
 
   // 2. retirements, 3. ageing / progression
@@ -219,7 +244,9 @@ export function seasonEndPeople(c, world, { minutes = null } = {}) {
       continue;
     }
     // minutes: the user's from `minutes`, CPU by rank, free agents none
-    const m = club === null ? 0 : club === user && minutes ? +minutes[p.id] || 0 : cpuMin.get(p.id) ?? CPU_MINUTES.rest;
+    // (a returning loan: the minutes he had at the borrower)
+    const mc = borrower.get(p.id) ?? club;
+    const m = club === null ? 0 : mc === user && minutes ? +minutes[p.id] || 0 : cpuMin.get(p.id) ?? CPU_MINUTES.rest;
     const ageNow = ageOn(p.birth, y) ?? 25;
     const t = developPlayer(p, clamp(ageNow, 16, 45), m, key(`dev:${p.id}`));
     const cur = tenthsOf(p);
@@ -273,7 +300,7 @@ export function seasonEndPeople(c, world, { minutes = null } = {}) {
   }
   risers.sort((a, b) => b.d - a.d || (a.id < b.id ? -1 : 1));
   fallers.sort((a, b) => a.d - b.d || (a.id < b.id ? -1 : 1));
-  const was = (id) => world.playerById.get(id)?.club;
+  const was = (id) => wv.playerById.get(id)?.club;
   const report = {
     year: y, next: ny,
     retired: retired.filter((r) => r.lc === user && was(r.id) === user).map((r) => r.id),
@@ -288,6 +315,33 @@ export function seasonEndPeople(c, world, { minutes = null } = {}) {
     },
   };
   return { people, report };
+}
+
+/**
+ * U20 M4: `world` seen with the returning loans (`borrower` = Map id → borrowing club) back at their
+ * parent clubs (overlay `people` after returnLoans): new playerById / squadOf, everything else shared.
+ */
+function loanView(world, people, borrower) {
+  const moved = new Map();
+  for (const id of borrower.keys()) {
+    const p = world.playerById.get(id);
+    if (!p) continue;
+    const q = { ...p, club: people.p[id].club };
+    delete q.loan;
+    moved.set(id, q);
+  }
+  const playerById = new Map(world.playerById);
+  for (const [id, q] of moved) playerById.set(id, q);
+  const squads = new Map();
+  const squadOf = (cid) => {
+    if (!squads.has(cid)) {
+      const sq = world.squadOf(cid).filter((p) => !moved.has(p.id));
+      for (const q of moved.values()) if (q.club === cid) sq.push(q);
+      squads.set(cid, sq);
+    }
+    return squads.get(cid);
+  };
+  return { ...world, playerById, squadOf };
 }
 
 /** Youth intake tuning (D-U19-P-4). */

@@ -129,7 +129,7 @@ export function sellerStance(c, world, id, { bid = null } = {}) {
   if (p.free || !p.club) return { forSale: true, asking: 0, min: 0, loanable: false, role: null, free: true };
   const club = p.club, role = roleOf(world, club, id);
   const left = p.contract ? p.contract.until - (c.year + 1) : 0;
-  const listed = !!c.mkt?.listed?.[id];
+  const listed = c.mkt?.listed?.[id] === 1;   // 2 = available for loan only (no discount)
   const asking = Math.max(MKT.priceMin, round((p.value || 0) * MKT.role[role] * MKT.contract[clamp(left, 0, 2)] * (listed ? MKT.listed : 1), MKT.priceRound));
   const min = round(asking * MKT.minK, MKT.priceRound);
   const age = ageOn(p.birth, c.year) ?? 25;

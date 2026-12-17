@@ -4,12 +4,14 @@
 //   node tools/data/manager/build.mjs [--year 1990] [--check]
 //
 // Reads (git-ignored, real names): data/manager-cache/probe/<league>-<year>.json, data/manager-cache/native/<league>-<year>.json
-// Reads (tool tables): club-names.json (D-U16-2 names + kits), second-division.json, rating-overrides.json
+// Reads (tool tables): club-names.json (D-U16-2 names + kits), second-division.json, rating-overrides.json,
+//   birth-overrides.json (U20 M4-C: wrong-article birth dates, applied before the age-dependent ratings)
 // Writes (shipped, no real names, no article titles, no Wikidata ids):
 //   data/manager/<year>/leagues.json, clubs.json, players.json
 // Writes (git-ignored): data/manager-cache/build/<year>-report.json (gap report per club, source mix) and
 //   <year>-audit.json (name audit: every shipped real-player name vs the real name and every real name in the cache).
 // --check: rebuild in memory and exit 1 if the shipped files differ (determinism / up-to-date check).
+// Both modes fail (exit 1) when a shipped player's age in the data year is outside AGE_RANGE (validateAges).
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -38,6 +40,23 @@ const args = () => {
   const get = (k, d) => { const i = a.indexOf(`--${k}`); return i >= 0 ? a[i + 1] : d; };
   return { year: +get('year', '1990'), check: a.includes('--check') };
 };
+
+/** U20 M4-C: every shipped player's age in the data year (year − birth year, the build's age) must be in this range. */
+export const AGE_RANGE = Object.freeze({ min: 15, max: 42 });
+/** Shipped players whose data-year age is outside AGE_RANGE (or whose birth is not YYYY-MM-DD): [{ id, club, birth, age }]. */
+export function validateAges(players, year) {
+  const bad = [];
+  for (const p of players) {
+    const ok = typeof p.birth === 'string' && /^\d{4}-\d\d-\d\d$/.test(p.birth);
+    const age = ok ? year - parseInt(p.birth.slice(0, 4), 10) : null;
+    if (!ok || age < AGE_RANGE.min || age > AGE_RANGE.max) bad.push({ id: p.id, club: p.club, birth: p.birth, age });
+  }
+  return bad;
+}
+/** Birth override for a cache record: by Wikidata id, else by '<clubId>:<shipped name>'. */
+export function birthOverrideFor(table, qid, clubId, shippedName) {
+  return (qid && table[qid]) || table[`${clubId}:${shippedName}`] || null;
+}
 
 const yearOf = (d) => (d ? parseInt(String(d).slice(0, 4), 10) || null : null);
 const pad = (n, w = 4) => String(n).padStart(w, '0');
@@ -107,6 +126,7 @@ export function build({ year = 1990 } = {}) {
   const names = readJson(path.join(HERE, 'club-names.json'));
   const d2cfg = readJson(path.join(HERE, 'second-division.json'));
   const overrides = readJson(path.join(HERE, 'rating-overrides.json'));
+  const births = readJson(path.join(HERE, 'birth-overrides.json'));
   const idsUsed = new Set();
   const leagues = [];
   // every real name in the caches (also players we do not ship) → avoid list for generated names + audit
@@ -135,7 +155,7 @@ export function build({ year = 1990 } = {}) {
   }
   dedupe(leagues);
 
-  const outLeagues = [], outClubs = [], outPlayers = [], report = [], audit = { checked: 0, failures: [], overrides: [] };
+  const outLeagues = [], outClubs = [], outPlayers = [], report = [], audit = { checked: 0, failures: [], overrides: [], births: [], ages: [] };
   let pid = 0;
   const nextId = () => `p${year}-${pad(++pid)}`;
 
@@ -165,7 +185,10 @@ export function build({ year = 1990 } = {}) {
         const nm = alterName(real, seed, nat);
         audit.checked++;
         if (!alterIsDifferent(real, nm.name) || realFull.has(fold(nm.name)) || realInit.has(fold(nm.name))) audit.failures.push({ club: c.id, real, shipped: nm.name });
-        const birthY = yearOf(r.birthDate);
+        const bo = birthOverrideFor(births, r.qid, c.id, nm.name);
+        if (bo) audit.births.push({ key: r.qid && births[r.qid] ? r.qid : `${c.id}:${nm.name}`, shipped: nm.name, club: c.id, from: r.birthDate ?? null, to: bo.birth });
+        const birthDate = bo ? bo.birth : r.birthDate;
+        const birthY = yearOf(birthDate);
         const age = birthY ? year - birthY : null;
         const pos = r.pos ?? null;
         const hr = rng32(fnv1a(`fill:${seed}`));
@@ -178,13 +201,13 @@ export function build({ year = 1990 } = {}) {
         const opts = { goalsPerGame: gpg, heightCm, age };
         const p = {
           name: nm.name, short: nm.short, shortAscii: nm.shortAscii, nat,
-          birth: r.birthDate && /^\d{4}-\d\d-\d\d$/.test(r.birthDate) ? r.birthDate : birthY ? `${birthY}-07-01` : `${year - 25}-07-01`,
+          birth: birthDate && /^\d{4}-\d\d-\d\d$/.test(birthDate) ? birthDate : birthY ? `${birthY}-07-01` : `${year - 25}-07-01`,
           pos: finalPos, foot: r.foot ?? genFoot(hr), heightCm,
           attrs: attrsFrom(O, finalPos, seed, opts), potential: potentialOf(O, age, caps),
           look: lookOf(nat, seed, heightCm),
           src: {
             member: r.sure ? r.member : `${r.member}-edge`,
-            birth: r.birthDate ? (r.src?.birthDate ?? 'article') : 'gen',
+            birth: bo ? 'override' : r.birthDate ? (r.src?.birthDate ?? 'article') : 'gen',
             pos: pos ? (r.src?.pos ?? 'article') : 'gen',
             height: r.heightCm ? (r.src?.height ?? 'article') : 'gen',
             apps: r.apps != null ? 'season' : r.spell?.caps != null ? 'spell' : 'none',
@@ -249,6 +272,7 @@ export function build({ year = 1990 } = {}) {
     }
     outLeagues.push({ id: meta.d2, country: meta.country, tier: 2, name: meta.d2name, clubs: d2clubs.map((c) => c.id), promote: meta.relegate, relegate: 0, winPoints: meta.winPoints, foreignLimit: meta.foreignLimit, synthetic: true });
   }
+  audit.ages = validateAges(outPlayers, year);
   return {
     leagues: { year, season: `${year}–${String((year + 1) % 100).padStart(2, '0')}`, generated: 'tools/data/manager/build.mjs', leagues: outLeagues },
     clubs: { year, clubs: outClubs },
@@ -271,12 +295,14 @@ export function shipPlayer(id, clubId, p) {
   return Object.fromEntries(order.filter((k) => out[k] !== undefined).map((k) => [k, out[k]]));
 }
 
-function contractOf(p, clubId) {
+/** Contract of a shipped player (named attrs); exported for birth-patch.mjs. */
+export function contractOf(p, clubId) {
   const r = rng32(fnv1a(`contract:${clubId}:${p.name}:${p.birth}`));
   const lvl = attrMean(p.attrs, p.pos);
   return { until: 1991 + Math.floor(r() * 4), wage: Math.round(lvl * lvl * 40 + r() * 100) * 10 };
 }
-function valueOf(p) {
+/** Value of a shipped player (named attrs, data year 1990); exported for birth-patch.mjs. */
+export function valueOf(p) {
   const lvl = attrMean(p.attrs, p.pos);
   const age = 1990 - parseInt(p.birth.slice(0, 4), 10);
   const ageK = age < 24 ? 1.2 : age < 29 ? 1 : age < 32 ? 0.7 : 0.4;
@@ -318,7 +344,8 @@ async function main() {
       if (!fs.existsSync(p) || fs.readFileSync(p, 'utf8') !== t) { console.log(`${f} differs`); same = false; }
     }
     console.log(same ? 'manager data up to date' : 'manager data differs');
-    process.exit(same && !leaks.length && !out.audit.failures.length ? 0 : 1);
+    if (out.audit.ages.length) console.log(`ages outside ${AGE_RANGE.min}..${AGE_RANGE.max}: ${out.audit.ages.map((a) => `${a.id} ${a.birth}`).join(', ')}`);
+    process.exit(same && !leaks.length && !out.audit.failures.length && !out.audit.ages.length ? 0 : 1);
   }
   fs.mkdirSync(dir, { recursive: true });
   for (const [f, t] of Object.entries(files)) fs.writeFileSync(path.join(dir, f), t);
@@ -339,8 +366,12 @@ async function main() {
   const unused = Object.keys(readJson(path.join(HERE, 'rating-overrides.json'))).filter((k) => k !== '_doc' && !used.has(k));
   const badNote = out.audit.overrides.filter((o) => o.note && !o.note.startsWith(o.shipped));
   console.log(`rating overrides: ${used.size} applied, ${unused.length} unused${unused.length ? ` (${unused.join(' ')})` : ''}, ${badNote.length} notes out of date`);
+  const bUsed = new Set(out.audit.births.map((b) => b.key));
+  const bUnused = Object.keys(readJson(path.join(HERE, 'birth-overrides.json'))).filter((k) => k !== '_doc' && !bUsed.has(k));
+  console.log(`birth overrides: ${bUsed.size} applied, ${bUnused.length} unused${bUnused.length ? ` (${bUnused.join(' ')})` : ''}`);
+  console.log(`ages in ${year}: ${out.audit.ages.length ? out.audit.ages.map((a) => `${a.id} ${a.birth} (${a.age})`).join(', ') : `all in ${AGE_RANGE.min}..${AGE_RANGE.max}`}`);
   console.log(`name audit: ${out.audit.checked} real names checked, ${out.audit.failures.length} failures; leaks: ${leaks.length ? leaks.join('; ') : 'none'}`);
-  if (out.audit.failures.length || leaks.length) process.exit(1);
+  if (out.audit.failures.length || leaks.length || out.audit.ages.length) process.exit(1);
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {

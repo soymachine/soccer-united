@@ -1,0 +1,43 @@
+{
+ "_doc": "U20/M4-C birth-date overrides (tool-side; read by build.mjs, applied before the age-dependent ratings). Key = Wikidata id of the article the probe matched (cache records), or '<clubId>:<shipped name>' when the id is not known. Value: { note: '<shipped altered name> (club)', birth: 'YYYY-MM-DD' (year-only knowledge: YYYY-07-01, the build's convention), why, source, id: shipped player id (for birth-patch.mjs), recon?: { caps, goals?, apps? } (national caps; spell goals / apps for the goals-per-game shooting term) = the cache facts birth-patch.mjs needs to redo the age-dependent ratings without the cache }. When the matched article is the wrong person and the real 1990 birth date is unknown, birth = the build's own no-date default (<year − 25>-07-01).",
+ "Q776310": {
+  "note": "Sanchys (esp-madrid)",
+  "birth": "1965-05-23",
+  "why": "the 1990-91 squad's sweeper was linked to his father's article (born 1938); the real squad player's birth date",
+  "source": "en.wikipedia + Wikidata (the son's article / item), 2026-12-17",
+  "id": "p1990-1203",
+  "recon": { "caps": 11 }
+ },
+ "Q122054": {
+  "note": "R. Meyar (ger-dortmund)",
+  "birth": "1955-10-03",
+  "why": "the season page links the third goalkeeper to a 1910-born film director of the same name; the Dortmund goalkeeper 1983-91 is the 1955-born one",
+  "source": "de.wikipedia (the footballer's article) + Wikidata, 2026-12-17",
+  "id": "p1990-3239",
+  "recon": { "caps": 0 }
+ },
+ "Q6388418": {
+  "note": "K. Rowlei (eng-coventry)",
+  "birth": "1965-07-01",
+  "why": "a 1950s player whose career table reads 1954-1995 (typo for 1955) and so looked like a 1990 member; the real 1990 squad has no such player: no real date, the build's no-date default",
+  "source": "en.wikipedia career table checked 2026-12-17; plausible date",
+  "id": "p1990-0492",
+  "recon": { "caps": 0, "goals": 0, "apps": 3 }
+ },
+ "Q1901553": {
+  "note": "M. Hauswailar (ger-monchengladbach)",
+  "birth": "1965-07-01",
+  "why": "his career table counts a youth spell from 1988 (he was born in 1976, a schoolboy in 1990): wrong era for the 1990 squad; the build's no-date default",
+  "source": "en.wikipedia career table checked 2026-12-17; plausible date",
+  "id": "p1990-3232",
+  "recon": { "caps": 0, "goals": 6, "apps": 141 }
+ },
+ "eng-everton:D. Teamm": {
+  "note": "D. Teamm (eng-everton)",
+  "birth": "1965-07-01",
+  "why": "a Wikidata-only member with a year-only 1997 birth (a modern player); the Wikidata item could not be identified again without the cache: the build's no-date default",
+  "source": "Wikidata Everton members searched 2026-12-17 (no match); plausible date",
+  "id": "p1990-0264",
+  "recon": { "caps": 0 }
+ }
+}
