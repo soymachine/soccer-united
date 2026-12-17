@@ -1,0 +1,294 @@
+// manager/people.js — U19 M3 stream P: the career's player overlay (docs/design/MANAGER-M3.md §2–3).
+// The data files never change; a career keeps what changed since the data year in `c.people`:
+//
+//   c.people = {
+//     y?:     int,   // the season year the overlay is for (absent = the data year)
+//     p:      { [playerId]: { a?:[10 ints, tenths 10..100], pot?:int, club?:clubId|null, k?:{ until, wage },
+//                             ret?:1, fa?:year, lc?:clubId } },   // lc = last club of a free agent / retired player
+//     add:    [ generated players: players.json record shape (attrs ints 1..10), id `y<year>-<clubId>-<n>`, src:'gen', youth:1 ],
+//     talks?: { [playerId]: n },   // renewal offers this season (contracts.js), cleared at the season end
+//   }
+//
+//   emptyPeople()                         → { p:{}, add:[] }
+//   applyPeople(data, people, year?)      → { leagues, clubs, players } with the overlay applied
+//   careerWorld(data, people, year?)      → indexWorld(applyPeople(...)); free agents / retired out of squads,
+//                                           still in playerById (club null, free / retired flags, lc)
+//   seasonEndPeople(c, world, { minutes }) → { people, report }   (new overlay for c.year + 1; c is not mutated)
+//   valueOf(p, year)                      → transfer value (build.mjs formula + a potential term for young players)
+//   remapByNumber(rec, oldTeam, newTeam)  → shirt-number-keyed record (c.cond) moved to the new numbers by player id
+//
+// Pure and deterministic (prng.js rand / seedFrom on string keys); no DOM, no Math.random, no clock.
+
+import { rand, seedFrom } from '../../engine/math/prng.js';
+import { pow } from '../../engine/math/dmath.js';
+import { indexWorld, ageOn, bestXI, playerOvr } from './squad.js';
+import { ATTRS, TARGET, genPlayer, fillPlan } from './names.js';
+import { expireContracts, wageDemand, levelOf, ovrOf, tenthsOf } from './contracts.js';
+
+const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+const r01 = (key) => rand({ rngState: seedFrom(key) });
+
+export function emptyPeople() { return { p: {}, add: [] }; }
+
+// ---------------------------------------------------------------------------
+// Value
+// ---------------------------------------------------------------------------
+/**
+ * Transfer value (rounded to 1K): build.mjs valueOf (level^3.2 · 900 · ageK, ageK 1.2 < 24, 1 < 29,
+ * 0.7 < 32, else 0.4) × (1 + 0.12 · (potential − overall)) for players under 24.
+ */
+export function valueOf(p, year) {
+  const lvl = levelOf(p);
+  const age = ageOn(p.birth, year) ?? 25;
+  const ageK = age < 24 ? 1.2 : age < 29 ? 1 : age < 32 ? 0.7 : 0.4;
+  const potK = age < 24 ? 1 + 0.12 * Math.max(0, (p.potential ?? 0) - ovrOf(p)) : 1;
+  return Math.round((pow(lvl, 3.2) * 900 * ageK * potK) / 1000) * 1000;
+}
+
+// ---------------------------------------------------------------------------
+// Overlay → data
+// ---------------------------------------------------------------------------
+/**
+ * The three data objects with the overlay applied. Players without an overlay entry are passed
+ * through unchanged while the overlay is still in the data year (so an empty overlay gives the
+ * data's world exactly). From the next season on, every player's value is recomputed.
+ */
+export function applyPeople(data, people, year = null) {
+  const L = data.leagues, C = data.clubs, P = data.players;
+  const dataYear = L.year ?? P.year ?? 1990;
+  const y = year ?? people?.y ?? dataYear;
+  const ov = people?.p || {};
+  const later = y !== dataYear;
+  const out = [];
+  const one = (base) => {
+    const o = ov[base.id];
+    if (!o && !later) { out.push(base); return; }
+    const rec = { ...base };
+    if (o) {
+      if (o.a) { rec.a10 = o.a.slice(); rec.attrs = o.a.map((t) => clamp(Math.round(t / 10), 1, 10)); }
+      if (o.pot != null) rec.potential = o.pot;
+      if (o.k) rec.contract = { until: o.k.until, wage: o.k.wage };
+      if (o.ret) { rec.club = null; rec.retired = true; rec.lc = o.lc ?? base.club; delete rec.contract; }
+      else if (o.club === null) { rec.club = null; rec.free = true; rec.fa = o.fa ?? y; rec.lc = o.lc ?? base.club; delete rec.contract; }
+      else if (o.club) rec.club = o.club;
+    }
+    if (later || o?.a || o?.pot != null || rec.value == null) rec.value = valueOf(rec, y);
+    out.push(rec);
+  };
+  for (const base of P.players || []) one(base);
+  for (const base of people?.add || []) one(base);
+  const leagues = later ? { ...L, year: y, season: `${y}-${String((y + 1) % 100).padStart(2, '0')}` } : L;
+  return { leagues, clubs: C, players: { ...P, players: out } };
+}
+
+/** The career's world: indexWorld of the data with the overlay applied (`people` may be a career with .people). */
+export function careerWorld(data, people, year = null) {
+  const pp = people && people.p ? people : people?.people || null;
+  return indexWorld(applyPeople(data, pp, year ?? (people && !people.p ? people.year : null)));
+}
+
+/** A shirt-number-keyed record (e.g. c.cond) moved to the numbers of `newTeam` by player id; dropped players vanish. */
+export function remapByNumber(rec, oldTeam, newTeam) {
+  const idOf = new Map(oldTeam.players.map((p) => [p.num, p.id]));
+  const numOf = new Map(newTeam.players.map((p) => [p.id, p.num]));
+  const out = {};
+  for (const [n, v] of Object.entries(rec || {})) {
+    const m = numOf.get(idOf.get(+n));
+    if (m != null) out[m] = v;
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------------------
+// Season end (§3)
+// ---------------------------------------------------------------------------
+/** Retirement chance at age `age` (1 Sep of the new season): 0 below 32 (keepers 34), 0.25 at 32 rising to 1 at 38 (40). Better players later. */
+export function retireChance(age, ovr, pos) {
+  const shift = clamp((ovr - 5.5) * 0.5, -1, 1.5);         // ovr 7.5 → a year later; ovr 4 → 0.75 earlier
+  const ae = age - (pos === 'GK' ? 2 : 0) - shift;
+  if (age - (pos === 'GK' ? 2 : 0) < 32) return 0;
+  return clamp((ae - 30) / 8, 0, 1);
+}
+
+/** Yearly growth rate (share of the gap to potential closed in a full season) by age during the season. */
+export function growthRate(age) {
+  const T = [0.42, 0.42, 0.40, 0.36, 0.32, 0.27, 0.22, 0.17, 0.12, 0.08, 0.04];   // ≤18 … 27
+  if (age >= 28) return 0;
+  return T[clamp(age - 17, 0, T.length - 1)];
+}
+/** Yearly decline in tenths before the per-attribute weight, by age (keepers use age − 2). */
+export function declineBase(age) {
+  const D = { 29: 0.5, 30: 1.5, 31: 3, 32: 4, 33: 5.5, 34: 7 };
+  return age < 29 ? 0 : D[age] ?? 8;
+}
+/** Physical attributes first and fastest; keeping / positioning / vision / passing slowest. */
+export const DECLINE_W = Object.freeze({ speed: 1.6, shooting: 0.7, passing: 0.4, tackling: 0.8, keeping: 0.5, endurance: 1.4, positioning: 0.3, vision: 0.3, heading: 0.8, dribbling: 1.0 });
+const GROW_KEYS = {
+  GK: new Set(['keeping', 'positioning', 'speed', 'endurance', 'passing', 'vision']),
+  OUT: new Set(ATTRS.filter((k) => k !== 'keeping')),
+};
+/** Minutes of a CPU player by squad rank: XI 1.0, the next 7 (bench) 0.35, the rest 0.15. */
+export const CPU_MINUTES = Object.freeze({ xi: 1, bench: 0.35, rest: 0.15 });
+
+/** Stochastic rounding of a tenths delta (seeded). */
+const sround = (x, u) => { const f = Math.floor(x); return f + (u < x - f ? 1 : 0); };
+
+/**
+ * One player's attributes after a season: growth toward potential (scaled by minutes `m` 0..1),
+ * decline from ~31 (keepers 2 years later). Returns new tenths.
+ */
+export function developPlayer(p, age, m, key) {
+  const t = tenthsOf(p).slice();
+  const named = {};
+  ATTRS.forEach((k, i) => { named[k] = t[i] / 10; });
+  named.pos = p.pos;
+  const ovr = playerOvr(named);
+  const luck = 0.7 + 0.6 * r01(`${key}:luck`);
+  const g = Math.max(0, (p.potential ?? 0) - ovr) * growthRate(age) * (0.4 + 0.6 * clamp(m, 0, 1)) * luck;   // overall units
+  const dAge = p.pos === 'GK' ? age - 2 : age;
+  const db = declineBase(dAge);
+  const grow = p.pos === 'GK' ? GROW_KEYS.GK : GROW_KEYS.OUT;
+  ATTRS.forEach((k, i) => {
+    if (p.pos !== 'GK' && k === 'keeping') return;
+    let d = 0;
+    if (g > 0 && grow.has(k)) d += g * 10 * (0.6 + 0.8 * r01(`${key}:g:${k}`));
+    if (db > 0) d -= db * DECLINE_W[k] * (0.7 + 0.6 * r01(`${key}:d:${k}`));
+    if (d) t[i] = clamp(t[i] + sround(d, r01(`${key}:r:${k}`)), 10, 100);
+  });
+  return t;
+}
+
+/** Mean ovr of a club's best XI (world players). */
+function xiOf(squad) {
+  const xi = bestXI(squad);
+  let s = 0;
+  for (const p of xi) s += p.ovr;
+  return { xi, mean: xi.length ? s / xi.length : 4 };
+}
+
+const FOREIGN = { ENG: ['SCO', 'IRL', 'WAL'], FRA: ['CMR', 'SEN', 'ALG'], ESP: ['ARG', 'URU', 'POR'], ITA: ['BRA', 'ARG', 'YUG'], GER: ['AUT', 'YUG', 'DEN'] };
+
+/**
+ * Season-end player pass, season c.year → c.year + 1 (§3): contracts, retirements, ageing /
+ * progression, youth fill, values. `world` = the career world of the season that ended
+ * (careerWorld(data, c.people)); `minutes` = { playerId: fraction of the user's league minutes 0..1 }
+ * for the user's club (absent → the CPU rule). Returns the new overlay (c is not mutated) and a report.
+ */
+export function seasonEndPeople(c, world, { minutes = null } = {}) {
+  const y = c.year ?? world.year, ny = y + 1, seed = c.seed >>> 0, user = c.user?.club;
+  const old = c.people || emptyPeople();
+  const people = { y: ny, p: {}, add: old.add.slice() };
+  for (const [id, e] of Object.entries(old.p)) people.p[id] = { ...e };
+  if (old.talks) people.talks = old.talks;   // read by expireContracts (user renewals report), removed below
+  const key = (s) => `${seed}:${y}:people:${s}`;
+
+  // club XIs (before the pass): CPU minutes and the level references
+  const xiMean = {}, cpuMin = new Map();
+  for (const id of world.clubById.keys()) {
+    const squad = world.squadOf(id);
+    const { xi, mean } = xiOf(squad);
+    xiMean[id] = mean;
+    const inXI = new Set(xi.map((p) => p.id));
+    const rest = squad.filter((p) => !inXI.has(p.id)).sort((a, b) => b.ovr - a.ovr || (a.id < b.id ? -1 : 1));
+    for (const p of xi) cpuMin.set(p.id, CPU_MINUTES.xi);
+    rest.forEach((p, i) => cpuMin.set(p.id, i < 7 ? CPU_MINUTES.bench : CPU_MINUTES.rest));
+  }
+  const ovr0 = new Map();
+  for (const p of world.playerById.values()) if (!p.retired) ovr0.set(p.id, ovrOf(p));
+
+  // 1. contracts
+  const k = expireContracts(people, world, { year: y, userClub: user, seed, xiMean });
+  delete people.talks;
+
+  // 2. retirements, 3. ageing / progression
+  const retired = [], active = [];
+  const clubNow = (p) => { const e = people.p[p.id]; return e && 'club' in e ? e.club : p.club; };
+  for (const p of world.playerById.values()) {
+    if (p.retired) continue;
+    const e = people.p[p.id];
+    const club = clubNow(p);
+    const age = ageOn(p.birth, ny) ?? 25;
+    let ret = false;
+    if (club === null) {
+      const fa = e?.fa ?? p.fa ?? ny;
+      ret = age >= 33 || ny - fa >= 2;
+    } else ret = r01(key(`ret:${p.id}`)) < retireChance(age, ovr0.get(p.id), p.pos);
+    if (ret) {
+      people.p[p.id] = { ret: 1, lc: club ?? e?.lc ?? p.lc ?? p.club };
+      retired.push({ id: p.id, club: club ?? null, lc: people.p[p.id].lc });
+      continue;
+    }
+    // minutes: the user's from `minutes`, CPU by rank, free agents none
+    const m = club === null ? 0 : club === user && minutes ? +minutes[p.id] || 0 : cpuMin.get(p.id) ?? CPU_MINUTES.rest;
+    const ageNow = ageOn(p.birth, y) ?? 25;
+    const t = developPlayer(p, clamp(ageNow, 16, 45), m, key(`dev:${p.id}`));
+    const cur = tenthsOf(p);
+    const ne = people.p[p.id] || {};
+    if (ne.a || t.some((v, i) => v !== cur[i])) ne.a = t;
+    const named = { pos: p.pos };
+    ATTRS.forEach((kk, i) => { named[kk] = t[i] / 10; });
+    const ovr1 = playerOvr(named);
+    const pot = Math.max(p.potential ?? 1, Math.round(ovr1));
+    if (ne.pot != null || pot !== p.potential) ne.pot = pot;
+    if (Object.keys(ne).length) people.p[p.id] = ne;
+    active.push({ p, club, ovr0: ovr0.get(p.id), ovr1 });
+  }
+
+  // 4. youth fill (the M1 rule), per club in data order
+  const squads = new Map();
+  for (const a of active) if (a.club) { if (!squads.has(a.club)) squads.set(a.club, []); squads.get(a.club).push({ pos: a.p.pos, ovr: a.ovr1 }); }
+  const youth = [];
+  for (const [id, club] of world.clubById) {
+    const sq = squads.get(id) || [];
+    if (sq.length >= 35) continue;
+    const plan = fillPlan(sq, TARGET);
+    if (!plan.length) continue;
+    const top = sq.map((q) => q.ovr).sort((a, b) => b - a).slice(0, 11);
+    const xm = top.length ? top.reduce((s, v) => s + v, 0) / top.length : xiMean[id] ?? 4;
+    const rep = club.reputation ?? 4;
+    plan.forEach((pos, n) => {
+      const pid = `y${ny}-${id}-${n}`;
+      const sk = `${seed}:${pid}`;
+      const age = 17 + Math.floor(r01(`${sk}:age`) * 3);
+      const level = clamp(xm - YOUTH.below + (r01(`${sk}:lvl`) - 0.5) * YOUTH.spread, 2, 8);
+      const potF = level + YOUTH.potAge * (24 - age) + YOUTH.potRep * (rep - 5) + (r01(`${sk}:pot`) - 0.5) * YOUTH.potSpread;
+      const xn = r01(`${sk}:nat`);
+      const F = FOREIGN[club.country] || ['ENG'];
+      const nat = xn < 0.92 ? club.country : F[Math.floor(((xn - 0.92) / 0.08) * F.length) % F.length];
+      const g = genPlayer({ seedKey: sk, pos, nat, level, age, year: ny });
+      const rec = { id: pid, club: id, ...g };
+      rec.potential = clamp(Math.round(potF), Math.max(1, Math.round(ovrOf(rec))), 10);
+      rec.contract = { until: ny + 2 + Math.floor(r01(`${sk}:k`) * 2), wage: wageDemand(rec, { age, year: ny, clubRep: rep }) };
+      people.add.push(rec);
+      youth.push({ id: pid, club: id });
+    });
+  }
+
+  // report (user club) + league-wide counts
+  const risers = [], fallers = [];
+  for (const a of active) {
+    if (a.club !== user) continue;
+    const d = Math.round((a.ovr1 - a.ovr0) * 10) / 10;
+    if (d > 0) risers.push({ id: a.p.id, d }); else if (d < 0) fallers.push({ id: a.p.id, d });
+  }
+  risers.sort((a, b) => b.d - a.d || (a.id < b.id ? -1 : 1));
+  fallers.sort((a, b) => a.d - b.d || (a.id < b.id ? -1 : 1));
+  const was = (id) => world.playerById.get(id)?.club;
+  const report = {
+    year: y, next: ny,
+    retired: retired.filter((r) => r.lc === user && was(r.id) === user).map((r) => r.id),
+    left: k.userLeft.filter((id) => !retired.some((r) => r.id === id)),
+    renewed: k.userRenewed,
+    youth: youth.filter((x) => x.club === user).map((x) => x.id),
+    risers: risers.slice(0, 5), fallers: fallers.slice(0, 5),
+    counts: {
+      players: ovr0.size, retired: retired.length, retiredContracted: retired.filter((r) => r.club !== null).length,
+      expired: k.left.length + k.renewed.length, left: k.left.length, renewed: k.renewed.length, youth: youth.length,
+      free: active.filter((a) => a.club === null).length,
+    },
+  };
+  return { people, report };
+}
+
+/** Youth intake tuning (D-U19-P-4). */
+export const YOUTH = Object.freeze({ below: 1.6, spread: 1.0, potAge: 0.35, potRep: 0.15, potSpread: 1.2 });
