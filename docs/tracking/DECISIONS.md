@@ -1305,3 +1305,7 @@ FRONT codes against this; GAME owns every file named here. Everything is pure an
 - `data/manager/<year>/leagues.json`, `clubs.json`, `players.json` as in `docs/research/manager-M0-data.md` §9. Shipped files hold no real names, no article titles and no Wikidata QIDs; the real↔altered mapping stays in the git-ignored cache. Club names from the place (city, or district when a city has several first-division clubs, else city + kit colour word), with a manual override table; needs owner approval. Foot is generated (Wikidata has no P552 for these players: 0 % in all probes). Per-field `src` (season/article/wikidata/generated) is kept so the game and tests can tell real data from invented.
 ### D-U16-1: manager start year 1990–91 (owner confirmed)
 - Owner confirmed 1990–91 after the M0 probe (2026-12-17). Release 0.2.0 (minor bump: new single-player mode and dribbling moves, D-U14-3). Hosting ignores data/manager-cache/** (raw real-name cache, ~39 MB).
+### D-U16-2: club names for cities with several clubs; touch DRIBBLE button (owner, 2026-12-17)
+- Owner approved: a city with several first-division clubs uses the district name (Tottenham, Chelsea, Croydon for Crystal Palace); if none fits, city + kit colour ("Milano Rossonera"). Single-club cities keep the plain city name.
+- Touch: a small DRIBBLE button (as D-U16-0 asked), kept alongside the double tap of S.
+- Next: R2 (stepover, roulette, CPU dribbling, touch button) ‖ J2 (single-player keeper, look-at-ball, position aid, sub guard) ‖ M1 (native-wiki pass + 5-league data pipeline).
