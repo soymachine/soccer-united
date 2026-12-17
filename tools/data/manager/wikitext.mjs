@@ -47,7 +47,7 @@ export function parseTemplate(raw) {
     const eq = p.indexOf('=');
     // a '=' inside a nested template/link does not make a named param
     const head = eq >= 0 ? p.slice(0, eq) : '';
-    if (eq >= 0 && !/[{[\]}]/.test(head) && /^[\s\w\-. ]+$/u.test(head)) {
+    if (eq >= 0 && !/[{[\]}]/.test(head) && /^[\s\p{L}\p{N}_\-.() ]+$/u.test(head)) {
       named[head.trim().toLowerCase().replace(/\s+/g, '_')] = p.slice(eq + 1).trim();
     } else positional.push(p.trim());
   }

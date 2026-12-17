@@ -4,13 +4,13 @@
 // P552 (handedness/footedness), P413 (position), P1532 (country for sport), and P54 (member of sports team) to list
 // candidate players of a club in a season.
 
-const lit = (t) => `"${String(t).replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"@en`;
+const lit = (t, lang = 'en') => `"${String(t).replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"@${lang}`;
 
 /** Facts for enwiki article titles. One row per (title, value) combination; merge with parseFacts. */
-export function factsQuery(titles) {
+export function factsQuery(titles, lang = 'en') {
   return `SELECT ?t ?item ?dob ?hAmt ?hUnit ?footLabel ?posLabel ?natLabel WHERE {
-  VALUES ?t { ${titles.map(lit).join(' ')} }
-  ?a schema:name ?t ; schema:isPartOf <https://en.wikipedia.org/> ; schema:about ?item .
+  VALUES ?t { ${titles.map((t) => lit(t, lang)).join(' ')} }
+  ?a schema:name ?t ; schema:isPartOf <https://${lang}.wikipedia.org/> ; schema:about ?item .
   OPTIONAL { ?item wdt:P569 ?dob }
   OPTIONAL { ?item p:P2048/psv:P2048 [ wikibase:quantityAmount ?hAmt ; wikibase:quantityUnit ?hUnit ] }
   OPTIONAL { ?item wdt:P552 ?foot . ?foot rdfs:label ?footLabel FILTER(lang(?footLabel)="en") }

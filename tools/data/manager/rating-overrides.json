@@ -1,0 +1,327 @@
+{
+ "_doc": "U17/M1 manual rating overrides (tool-side; never shipped as such). Key = Wikidata item id of the real player (cache only). Value: { note: '<shipped altered name>', overall?: 1..10 float, potential?: 1..10, attrs?: { attribute: 1..10 } }. Applied after the heuristic (tools/data/manager/ratings.mjs applyOverride).",
+ "Q189984": {
+  "note": "F. Baresy (ita-milano-rossonera)",
+  "overall": 8.8
+ },
+ "Q483027": {
+  "note": "P. Maldinni (ita-milano-rossonera)",
+  "overall": 8.3
+ },
+ "Q483629": {
+  "note": "M. van Vasten (ita-milano-rossonera)",
+  "overall": 9
+ },
+ "Q173972": {
+  "note": "R. Gullitt (ita-milano-rossonera)",
+  "overall": 8.7
+ },
+ "Q169098": {
+  "note": "F. Rijcaarde (ita-milano-rossonera)",
+  "overall": 8.6
+ },
+ "Q36386": {
+  "note": "L. Matteus (ita-milano-nerazzurra)",
+  "overall": 9
+ },
+ "Q159045": {
+  "note": "A. Brehm (ita-milano-nerazzurra)",
+  "overall": 8.4
+ },
+ "Q57079": {
+  "note": "J. Clinsman (ita-milano-nerazzurra)",
+  "overall": 8.5
+ },
+ "Q294302": {
+  "note": "W. Senga (ita-milano-nerazzurra)",
+  "overall": 8.6
+ },
+ "Q239688": {
+  "note": "G. Bialli (ita-genova-blucerchiata)",
+  "overall": 8.6
+ },
+ "Q48330": {
+  "note": "R. Manciny (ita-genova-blucerchiata)",
+  "overall": 8.4
+ },
+ "Q67964": {
+  "note": "R. Vaggio (ita-torino-bianconera)",
+  "overall": 8.8
+ },
+ "Q17515": {
+  "note": "D. Marradonna (ita-napoli)",
+  "overall": 9
+ },
+ "Q342489": {
+  "note": "Kareca (ita-napoli)",
+  "overall": 8.5
+ },
+ "Q44464": {
+  "note": "R. Böller (ita-roma-giallorossa)",
+  "overall": 8.4
+ },
+ "Q445694": {
+  "note": "G. Gianiny (ita-roma-giallorossa)",
+  "overall": 8
+ },
+ "Q295307": {
+  "note": "S. Shillacy (ita-torino-bianconera)",
+  "overall": 8
+ },
+ "Q155911": {
+  "note": "T. Häßlar (ita-torino-bianconera)",
+  "overall": 8.2
+ },
+ "Q313480": {
+  "note": "G. Pagliukah (ita-genova-blucerchiata)",
+  "overall": 8.2
+ },
+ "Q235159": {
+  "note": "G. Bergomy (ita-milano-nerazzurra)",
+  "overall": 8
+ },
+ "Q221793": {
+  "note": "R. Ferry (ita-milano-nerazzurra)",
+  "overall": 7.9
+ },
+ "Q314078": {
+  "note": "C. Ferara (ita-napoli)",
+  "overall": 8
+ },
+ "Q375012": {
+  "note": "S. Tacconni (ita-torino-bianconera)",
+  "overall": 8
+ },
+ "Q552917": {
+  "note": "T. Cereso (ita-genova-blucerchiata)",
+  "overall": 7.8
+ },
+ "Q366258": {
+  "note": "T. Dolle (ger-hamburg-rothosen)",
+  "overall": 7.9
+ },
+ "Q159951": {
+  "note": "K.-H. Riedl (ita-roma-biancoceleste)",
+  "overall": 8.2
+ },
+ "Q41235": {
+  "note": "E. Vutragueño (esp-chamartin)",
+  "overall": 8.4
+ },
+ "Q487155": {
+  "note": "H. Sánches (esp-chamartin)",
+  "overall": 8.7
+ },
+ "Q558689": {
+  "note": "Míchelo (esp-chamartin)",
+  "overall": 8.3
+ },
+ "Q215963": {
+  "note": "A. Zuvizarretta (esp-les-corts)",
+  "overall": 8.4
+ },
+ "Q192635": {
+  "note": "R. Koemen (esp-les-corts)",
+  "overall": 8.5
+ },
+ "Q188720": {
+  "note": "M. Lauddrup (esp-les-corts)",
+  "overall": 8.6
+ },
+ "Q187125": {
+  "note": "H. Stoichcob (esp-les-corts)",
+  "overall": 8.6
+ },
+ "Q205499": {
+  "note": "F. Hiero (esp-chamartin)",
+  "overall": 8
+ },
+ "Q325950": {
+  "note": "J. M. Bakerro (esp-les-corts)",
+  "overall": 8
+ },
+ "Q317201": {
+  "note": "T. Vegiristayn (esp-les-corts)",
+  "overall": 7.9
+ },
+ "Q318956": {
+  "note": "M. Sanchys (esp-chamartin)",
+  "overall": 8
+ },
+ "Q189892": {
+  "note": "G. Hagy (esp-chamartin)",
+  "overall": 8.3
+ },
+ "Q363829": {
+  "note": "P. Futr (esp-arganzuela)",
+  "overall": 8.4
+ },
+ "Q47778": {
+  "note": "G. Linneker (eng-tottenham)",
+  "overall": 8.5
+ },
+ "Q13002": {
+  "note": "P. Gaskoign (eng-tottenham)",
+  "overall": 8.6
+ },
+ "Q10536": {
+  "note": "J. Varnes (eng-anfield)",
+  "overall": 8.5
+ },
+ "Q312143": {
+  "note": "D. Platte (eng-birmingham)",
+  "overall": 8.2
+ },
+ "Q214498": {
+  "note": "D. Seamen (eng-highbury)",
+  "overall": 8.3
+ },
+ "Q244799": {
+  "note": "P. Shilten (eng-derby)",
+  "overall": 8
+ },
+ "Q356418": {
+  "note": "S. Pearc (eng-nottingham)",
+  "overall": 8
+ },
+ "Q219354": {
+  "note": "I. Russh (eng-anfield)",
+  "overall": 8.2
+ },
+ "Q296583": {
+  "note": "B. Robsen (eng-trafford)",
+  "overall": 8
+ },
+ "Q214513": {
+  "note": "M. Hughez (eng-trafford)",
+  "overall": 8
+ },
+ "Q709059": {
+  "note": "D. Walkar (eng-nottingham)",
+  "overall": 8.1
+ },
+ "Q299391": {
+  "note": "T. Addams (eng-highbury)",
+  "overall": 8
+ },
+ "Q703932": {
+  "note": "A. Smyth (eng-highbury)",
+  "overall": 7.9
+ },
+ "Q344989": {
+  "note": "P. Veardsleey (eng-anfield)",
+  "overall": 8
+ },
+ "Q436650": {
+  "note": "N. Suthal (eng-everton)",
+  "overall": 8.2
+ },
+ "Q13494": {
+  "note": "J.-P. Pappin (fra-marseille)",
+  "overall": 8.9
+ },
+ "Q352878": {
+  "note": "C. Waddl (fra-marseille)",
+  "overall": 8.5
+ },
+ "Q170328": {
+  "note": "E. Cantonna (fra-marseille)",
+  "overall": 8.2
+ },
+ "Q336916": {
+  "note": "A. Pelle (fra-marseille)",
+  "overall": 8.5
+ },
+ "Q173139": {
+  "note": "G. Veah (fra-monaco)",
+  "overall": 8.3
+ },
+ "Q927507": {
+  "note": "C. Mozero (fra-marseille)",
+  "overall": 8
+ },
+ "Q508711": {
+  "note": "D. Deshamps (fra-bordeaux)",
+  "overall": 7.8
+ },
+ "Q210083": {
+  "note": "E. Franceskoly (ita-cagliari)",
+  "overall": 8.3
+ },
+ "Q257548": {
+  "note": "D. Stojkobyć (fra-marseille)",
+  "overall": 8.3
+ },
+ "Q1839": {
+  "note": "L. Blannc (fra-montpellier)",
+  "overall": 8
+ },
+ "Q361953": {
+  "note": "M. Amorros (fra-marseille)",
+  "overall": 8
+ },
+ "Q524390": {
+  "note": "B. Boly (fra-marseille)",
+  "overall": 8
+ },
+ "Q938700": {
+  "note": "B. Martiny (fra-auxerre)",
+  "overall": 7.8
+ },
+ "Q44522": {
+  "note": "S. Efenverg (ger-munchen)",
+  "overall": 8
+ },
+ "Q327285": {
+  "note": "S. Reutter (ger-munchen)",
+  "overall": 7.9
+ },
+ "Q308925": {
+  "note": "J. Kohlar (ger-munchen)",
+  "overall": 8.2
+ },
+ "Q155919": {
+  "note": "A. Möllar (ger-frankfurt)",
+  "overall": 8.3
+ },
+ "Q455161": {
+  "note": "U. Beyn (ger-frankfurt)",
+  "overall": 8
+ },
+ "Q57183": {
+  "note": "M. Sammar (ger-stuttgart)",
+  "overall": 8.2
+ },
+ "Q833002": {
+  "note": "B. Ilgner (ger-koln)",
+  "overall": 8.3
+ },
+ "Q366493": {
+  "note": "O. Ton (ger-munchen)",
+  "overall": 7.8
+ },
+ "Q159948": {
+  "note": "K. Augenthallar (ger-munchen)",
+  "overall": 7.9
+ },
+ "Q437241": {
+  "note": "S. Cuntz (ger-kaiserslautern)",
+  "overall": 7.7
+ },
+ "Q380629": {
+  "note": "R. Auman (ger-munchen)",
+  "overall": 7.9
+ },
+ "Q77305": {
+  "note": "G. Buchvalt (ger-stuttgart)",
+  "overall": 8
+ },
+ "Q47516": {
+  "note": "P. Littvarsci (ger-koln)",
+  "overall": 8
+ },
+ "Q212854": {
+  "note": "B. Lauddrup (ger-munchen)",
+  "overall": 8.2
+ }
+}

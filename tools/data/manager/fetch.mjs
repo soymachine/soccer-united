@@ -75,18 +75,19 @@ export class Fetcher {
     return val;
   }
 
-  /** Raw wikitext of an enwiki article, following up to 3 redirects. → { title, text } | null (missing). */
-  async wikitext(title, hops = 0) {
+  /** Raw wikitext of a Wikipedia article (default enwiki), following up to 3 redirects. → { title, text } | null (missing). */
+  async wikitext(title, hops = 0, lang = 'en') {
     const t = title.replace(/ /g, '_');
-    const url = `https://en.wikipedia.org/w/index.php?title=${encodeURIComponent(t)}&action=raw`;
+    const url = `https://${lang}.wikipedia.org/w/index.php?title=${encodeURIComponent(t)}&action=raw`;
     const got = await this.cached(url, 'json', async () => {
       const r = await this.request(url);
       return r.status === 200 ? { title, text: r.body } : { title, missing: true, status: r.status };
     });
     if (!got || got.missing) return null;
-    const red = got.text.match(/^\s*#REDIRECT\s*\[\[([^\]|#]+)/i);
+    // #REDIRECT (en) and its local spellings (fr #REDIRECTION, de #WEITERLEITUNG, it #RINVIA, es #REDIRECCIÓN)
+    const red = got.text.match(/^\s*#(?:REDIRECT|REDIRECTION|WEITERLEITUNG|RINVIA|RIMANDO|REDIRECCI[OÓ]N)\s*:?\s*\[\[([^\]|#]+)/i);
     if (red && hops < 3) {
-      const res = await this.wikitext(red[1].trim(), hops + 1);
+      const res = await this.wikitext(red[1].trim(), hops + 1, lang);
       return res ? { ...res, redirectedFrom: title } : null;
     }
     return { title: got.title, text: got.text };

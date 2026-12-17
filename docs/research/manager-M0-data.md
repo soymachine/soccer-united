@@ -1,5 +1,7 @@
 # Modo manager — M0: prueba de datos (Wikipedia + Wikidata)
 
+> **Actualización U17/M1:** las 5 ligas ya están procesadas y publicadas en `data/manager/1990/`. Cobertura final, valoraciones y nombres: [`manager-M1-data.md`](manager-M1-data.md).
+
 _U16/M0, 2026-12-17. Solo herramientas: nada de esto se distribuye con el juego. Los nombres reales se quedan en la caché local `data/manager-cache/` (ignorada por git). Este informe solo da recuentos y nombres de club._
 
 ## 1. Resumen
