@@ -25,7 +25,7 @@ import {
   REQ, cos, sin, atan2, wrapAngle, DEG, sqrt, abs, clamp, lerp, lerp2, dist, distToSeg, isScripted, isBusy, isFloored,
   attackGoalY, attackAngle, isGK, setControl, slotFor, planSpeed, sincosAt,
 } from './common.js';
-import { skillDribble, stepSkill, coolSkill, skillStealMul } from './skills.js';   // U16/R1 dribbling moves
+import { skillDribble, stepSkill, coolSkill, skillStealMul, skillAdvantage } from './skills.js';   // U16/R1 dribbling moves
 
 const HELD = BALL_FLAGS.HELD;
 const TAN12 = 0.21255656167002213;          // tan(12°), shot goal-assist cone
@@ -1385,7 +1385,7 @@ function autoSteal(ctx, state) {
   const ST = ctx.T.gameplay.player.stamina, SM = ST && ST.enabled ? ST.tackleTiredMul ?? 0 : 0;
   for (let j = 0; j < state.players.length; j++) {
     const q = state.players[j];
-    if (q.team === o.team || q.sentOff || isBusy(q)) continue;
+    if (q.team === o.team || q.sentOff || isBusy(q) || q.act === 'skill') continue;   // U17/R2: a bitten defender (stepover) cannot steal
     const cx = q.x - o.x, cy = q.y - o.y, c2 = cx * cx + cy * cy;
     if (c2 <= CR2) near++;
     const qx = b.x - q.x, qy = b.y - q.y;
@@ -1477,7 +1477,7 @@ function challengeFoul(ctx, state, o) {
   const fx = _sc[1], fy = _sc[0];
   for (let j = (1 - o.team) * 11; j < (1 - o.team) * 11 + 11; j++) {
     const q = state.players[j];
-    if (q.sentOff || isBusy(q) || isGK(j)) continue;
+    if (q.sentOff || isBusy(q) || isGK(j) || q.act === 'skill') continue;   // U17/R2: a bitten defender lunges away
     const dx = q.x - o.x, dy = q.y - o.y, d2 = dx * dx + dy * dy;
     if (d2 > R2 || d2 < 1e-9) continue;
     const d = sqrt(d2), c = (dx * fx + dy * fy) / d;
@@ -1491,7 +1491,10 @@ function challengeFoul(ctx, state, o) {
       if (q.ctrl < 0) pf *= levelOf(ctx, state, q.team).chFoulMul ?? 1;
     } else if (q.ctrl < 0 && (behind || side)) {
       const end = defendedEnd(q.team, state.half);
-      if (end === 1 ? o.y > LENGTH * 0.5 : o.y < LENGTH * 0.5) { pf = levelOf(ctx, state, q.team).tugP ?? 0; tug = 1; }
+      if (end === 1 ? o.y > LENGTH * 0.5 : o.y < LENGTH * 0.5) {
+        pf = levelOf(ctx, state, q.team).tugP ?? 0; tug = 1;
+        if (o.skCd > 0 && skillAdvantage(ctx, o)) pf *= G.skill.advTugMul ?? 1;   // U17/R2: wrong-footed by a move, he gets no hand on him
+      }
     }
     // U4-fix-game (D-U4-fix-game-5): a CPU defender at a HUMAN carrier who stands / shields (speed
     // < chStill_mps) plays for the ball (autoSteal); he neither keeps charging nor pulls him back

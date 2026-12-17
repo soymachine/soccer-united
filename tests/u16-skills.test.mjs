@@ -51,17 +51,18 @@ function play(ctx, n, sx, sy, o = {}) {
   return start;
 }
 
-test('skillPick: ahead = knock-on, side (60–120°) = cut to that side, back = drag-back, neutral = none', () => {
+test('skillPick: ahead = knock-on, side (60–120°) = cut to that side, back = drag-back (U17/R2: 120–150° roulette, neutral stepover)', () => {
   const f = 0.3, D = Math.PI / 180;
   assert.equal(skillPick(S, f, f, 1), SK.KNOCKON);
   assert.equal(skillPick(S, f, f + 55 * D, 1), SK.KNOCKON);
   assert.equal(skillPick(S, f, f + 65 * D, 1), SK.CUT);
   assert.equal(skillPick(S, f, f - 90 * D, 1), SK.CUT | SK_MIRROR);
   assert.equal(skillPick(S, f, f + 115 * D, 1), SK.CUT);
-  assert.equal(skillPick(S, f, f + 125 * D, 1), SK.DRAGBACK);
+  assert.equal(skillPick(S, f, f + 125 * D, 1), SK.ROULETTE, 'U17/R2: the back diagonal is the roulette');
+  assert.equal(skillPick(S, f, f + 155 * D, 1), SK.DRAGBACK);
   assert.equal(skillPick(S, f, f - 180 * D, 1), SK.DRAGBACK);
-  assert.equal(skillPick(S, f, f, 0), SK.NONE);
-  assert.deepEqual([...SKILLS], ['none', 'cut', 'knockon', 'dragback', 'stepover', 'roulette'], '5 moves + none fit the 3-bit kind');
+  assert.equal(skillPick(S, f, f, 0), SK.STEPOVER, 'U17/R2: neutral stick = stepover');
+  assert.deepEqual([...SKILLS], ['none', 'cut', 'knockon', 'dragback', 'stepover', 'roulette', 'bite'], '5 moves + none + the bitten defender fit the 3-bit kind');
   assert.equal(ACTS[ACTS.length - 1], 'skill');
 });
 
@@ -206,8 +207,10 @@ test('risk / advantage windows: autoSteal multipliers and the CPU late read', ()
   o.skCd = 0; assert.ok(!skillAdvantage(ctx, o));
 });
 
-test('a CPU-only match never starts a move (CPU dribbling moves are R2)', () => {
-  const st = createMatch(matchSetup(teams, { seed: 11, home: 'ENG', away: 'FRA', humans: [null, null] })), sim = createSim(T);
+test('a CPU-only match never starts a move with the CPU moves off (U17/R2: ai.levels.*.skillRate 0)', () => {
+  const T0 = structuredClone(T); for (const k of Object.keys(T0.ai.levels)) if (T0.ai.levels[k] && typeof T0.ai.levels[k] === 'object') T0.ai.levels[k].skillRate = 0;
+  T0.ai.level.skillRate = 0;
+  const st = createMatch(matchSetup(teams, { seed: 11, home: 'ENG', away: 'FRA', humans: [null, null] })), sim = createSim(T0);
   let n = 0;
   for (let t = 0; t < 3000; t++) { sim.step(st, [null, null]); for (const p of st.players) if (p.act === 'skill' || p.skCd) n++; }
   assert.equal(n, 0);

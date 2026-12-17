@@ -1014,7 +1014,10 @@ export function createMenus({ teams, options, env }) {
     ['', 'B: LOFTED PASS  Y: THROUGH (HOLD = BAR)'],
     ['', 'SHOOT: HOLD, BAR = POWER, RED = HIGH'],
     ['', 'AFTER A KICK: STICK BACK LOB, SIDE CURL'],
-    ['', 'SPRINT X2: SIDE CUT FWD PUSH BACK DRAG'],   // U16/R1 (D-U16-R1-2): double tap SPRINT = dribbling move by the stick
+    // U16/R1 (D-U16-R1-2): double tap SPRINT = dribbling move by the stick; U17/R2 (D-U17-R2-1): + no stick =
+    // stepover, back diagonal = roulette (spin), touch D button = the double tap
+    ['', 'SPRINT X2 (TOUCH D): SIDE CUT FWD PUSH'],
+    ['', 'BACK DRAG BACK-DIAG SPIN NONE STEPOVER'],
     ['WITHOUT THE BALL', 'TAP FIRE: SWITCH, THE STICK PICKS WHO'],
     ['', 'HOLD FIRE OR SHOOT: SLIDE TACKLE'],
     ['', 'B Y LB RB: SWITCH  AIR BALL: FIRE=HEAD'],
@@ -1030,8 +1033,9 @@ export function createMenus({ teams, options, env }) {
     panel(L, 16, 32, 303, 216, { border: G });
     let y = 32;
     for (const [sec, line] of HOW) {
-      // U16/R1: 5 → 3 px before a section so the dribbling-move line fits the panel
-      if (sec) { y += 3; drawText(L, sec, 26, y, U()[0]); fillRect(L, 26, y + 9, 293, y + 9, G); y += 13; }
+      // U16/R1: 5 → 3 px before a section so the dribbling-move line fits the panel; U17/R2: 3 → 2 and the
+      // header 13 → 12 px for the second dribbling line
+      if (sec) { y += 2; drawText(L, sec, 26, y, U()[0]); fillRect(L, 26, y + 9, 293, y + 9, G); y += 12; }
       drawText(L, line, 36, y, W); y += HOW_DY;
     }
     drawItems(L, items());

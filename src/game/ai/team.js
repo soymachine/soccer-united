@@ -20,7 +20,7 @@
 // decisionNoise, aimSigma_deg, passSigma_deg, stealMul, slideRate_perS,
 // cpuSpeedMul and keeperReaction_s.
 
-import { skillAdvantage } from '../skills.js';   // U16/R1: a dribbling move's advantage window
+import { skillAdvantage, skillIntent } from '../skills.js';   // U16/R1: a dribbling move's advantage window; U17/R2: CPU moves
 import { rand } from '../../engine/math/prng.js';
 import { CX, LENGTH, WIDTH, defendedEnd, objInPenaltyBox } from '../pitch.js';
 import { REQ, atan2, atan2R, sincosAt, sqrt, abs, isScripted, isGK, isBusy, attackGoalY, attackAngle, ownGoalY, attackSign } from '../common.js';
@@ -71,6 +71,7 @@ export function aiThink(ctx, state) {
     if (p.ctrl >= 0 || p.sentOff) continue;
     ctx.ivx[i] = 0; ctx.ivy[i] = 0;
     if (isScripted(p.act)) continue;
+    if (p.act === 'skill') { skillIntent(ctx, state, i); continue; }   // U17/R2: a CPU dribbling move / a bitten defender runs its script
     if (isGK(i)) { keeperThink(ctx, state, i); continue; }
     if (b.owner === i) { carrier(ctx, state, i); continue; }
     offBall(ctx, state, i, poss, sposs);

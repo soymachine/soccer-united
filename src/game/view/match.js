@@ -56,7 +56,9 @@
 //   throwin            'throwin' held at its windup key, ball above the head
 //   celebrate          pickCelebration(seed): 'celeb_run' (loop) or 'celeb_kneeslide'
 //   skill              U16/R1: 'skill_cut' (to his left; 'skill_cut_R' to his right) / 'skill_knockon' /
-//                      'skill_dragback' by p.skill (skills.js), fitted to gameplay.skill.<kind>.dur_s
+//                      'skill_dragback' by p.skill (skills.js), fitted to gameplay.skill.<kind>.dur_s;
+//                      U17/R2: 'skill_stepover(_R)', 'skill_roulette(_R)'; kind 6 (bitten defender) = the cut clip
+//                      as a lunge, fitted to stepover.bite_s
 //
 // Presentation only: never writes the MatchState. Allocation-free per frame
 // after creation (reused input objects, draws and arrays).
@@ -355,9 +357,14 @@ export function createMatchView({ T, palette, lib, setup, cv = null }) {
         play(an, 'throwin', {});                      // held at its windup key (ball over the head)
         break;
       case 'skill': {                                 // U16/R1: a dribbling move, fitted to its sim length (skills.js)
-        const k = (p.skill ?? 0) & 7;
-        const nm = k === 1 ? ((p.skill & 8) ? 'skill_cut' : 'skill_cut_R') : k === 2 ? 'skill_knockon' : k === 3 ? 'skill_dragback' : '';
-        const dur = k === 1 ? Sk.cut?.dur_s : k === 2 ? Sk.knockon?.dur_s : k === 3 ? Sk.dragback?.dur_s : 0;
+        const k = (p.skill ?? 0) & 7, L = (p.skill & 8) !== 0;
+        // U17/R2: 4 stepover / 5 roulette (bit 3 = to his left = the unmirrored clip); 6 = a defender biting on a
+        // stepover: the cut clip as a lunge (facing the carrier, the carrier's left is his right)
+        const nm = k === 1 ? (L ? 'skill_cut' : 'skill_cut_R') : k === 2 ? 'skill_knockon' : k === 3 ? 'skill_dragback'
+          : k === 4 ? (L ? 'skill_stepover' : 'skill_stepover_R') : k === 5 ? (L ? 'skill_roulette' : 'skill_roulette_R')
+          : k === 6 ? (L ? 'skill_cut_R' : 'skill_cut') : '';
+        const dur = k === 1 ? Sk.cut?.dur_s : k === 2 ? Sk.knockon?.dur_s : k === 3 ? Sk.dragback?.dur_s
+          : k === 4 ? Sk.stepover?.dur_s : k === 5 ? Sk.roulette?.dur_s : k === 6 ? Sk.stepover?.bite_s : 0;
         if (nm && lib.get(nm)) play(an, nm, { rate: clampRate(clipDur(nm) / (dur || clipDur(nm))) });
         break;
       }

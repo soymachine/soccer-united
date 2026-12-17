@@ -82,7 +82,7 @@ import {
   attackAngle, attackGoalY, planSpeed, otherSlot,
 } from './common.js';
 import { barFrac } from './kickplan.js';
-import { canSkill, skillPick, startSkill, skillControl } from './skills.js';   // U16/R1 dribbling moves
+import { canSkill, skillPick, startSkill, skillControl, stepoverSide, SK } from './skills.js';   // U16/R1 dribbling moves; U17/R2 stepover side
 
 // 16-direction stick LUT (dmath, built once at load: deterministic)
 const DIRS = 16;
@@ -324,7 +324,8 @@ export function controlHumans(ctx, state, inputs) {
       const aim = mag > 0 ? ctx.stickAng[s] : p.face;
       // U16/R1 (D-U16-R1-2): SPRINT double tap → a dribbling move picked by the stick vs the run
       if (dbl && c.shootT < 0 && c.loftT < 0 && c.thruT < 0 && canSkill(ctx, state, i)) {
-        const sub = skillPick(SKT, c.sprA, ctx.stickAng[s], mag);
+        let sub = skillPick(SKT, c.sprA, ctx.stickAng[s], mag);
+        if (sub === SK.STEPOVER) sub |= stepoverSide(ctx, state, i, c.sprA);   // U17/R2: neutral stick = stepover
         if (sub) {
           c.fireT = -1; ctx.sprint[i] = 0;
           startSkill(ctx, state, i, sub, c.sprA, ctx.stickAng[s]);

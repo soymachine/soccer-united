@@ -33,6 +33,7 @@ import { REQ, atan2, abs, clamp, sqrt, DEG, attackSign, attackAngle, attackGoalY
 import { request, aimNoise, gauss, levelOf, posValueR, shotXGR, nearestOppR, gaussR, curlAimR } from './util.js';
 import { laneMarginR, leadTargetR } from './lanes.js';
 import { FX, dutyRow } from '../tactics.js';
+import { canSkill, startSkill, skillIntent, SK, SK_MIRROR } from '../skills.js';   // U17/R2: CPU dribbling moves
 
 const _o = new Float64Array(4);
 
@@ -68,6 +69,7 @@ export function carrier(ctx, state, i) {
   // U16 J1: a fresh call of the single-player human (ctl.callT 0) is read at once, not at the next decision tick
   if (p.act !== 'dribble' || p.actT < ctx.dt * 1.5 || (state.tick + i * 7) % interval === 0 || humanCallFresh(state, p.team)) decide(ctx, state, i);
   if (ctx.req[i] !== REQ.NONE) return;
+  if (p.act === 'skill') { skillIntent(ctx, state, i); return; }   // U17/R2: decide just started a dribbling move
   // run along the committed dribble direction (p.actDir), steering off the lines
   // (planSpeed and sin/cos/atan2 inline / through the _o register: no double crosses a call per tick)
   const pl = ctx.T.gameplay.player, top = pl.topSpeed_mps * (pl.speedAttrBase + pl.speedAttrPerPoint * p.attr.speed) * 1.2;
@@ -312,6 +314,11 @@ function decide(ctx, state, i) {
   // ---- clear (own third only) ----
   if (depth < LENGTH / 3) { gaussR(state, R, 10); if (U.clearValue + R[10] * noise > bestU) { bestU = U.clearValue; bestK = 5; } }
 
+  // U17/R2 (D-U17-R2-4): take the defender on with a dribbling move instead of the pass / dribble when
+  // that option is not clearly better (within skill.cpu.uGap of the plain dribble)
+  // (the doubles go through the register R[21]: no boxed double crosses the call)
+  if ((bestK === 3 || bestK === 2) && lvl.skillRate > 0) { R[21] = bestU - dribU; if (cpuSkill(ctx, state, i, lvl, Cr)) return; }
+
   switch (bestK) {
     case 1: {
       const pw = clamp(Cr.shotPowerBase + dGoal * Cr.shotPowerPerM + 0.2 * rand(state), 0.5, 1);
@@ -347,8 +354,84 @@ function decide(ctx, state, i) {
       request(ctx, i, REQ.CLEAR, att + side * (20 + 25 * rand(state)) * DEG * (sgn > 0 ? -1 : 1), 1, -1);
       return;
     }
-    default: p.actDir = dribA;
+    default:
+      p.actDir = dribA;
   }
+}
+
+/**
+ * U17/R2 (D-U17-R2-4, gameplay.skill.cpu): the CPU carrier i, having chosen to dribble, takes on the
+ * defender 2–4 m ahead of him with a dribbling move. Geometry first (no PRNG draw unless there is a
+ * duel), then one roll with chance rate × (1 + perDribble·(dribbling − 5)). The move is picked to punish
+ * the defender's stance: committing (closing fast / very near) → CUT past him to the open side; standing
+ * → STEPOVER (feint to the other side, a CPU defender may bite) or CUT; a slower defender with space
+ * behind him → KNOCK-ON; a defender coming from the side → ROULETTE away from him; boxed in → DRAG-BACK.
+ * Own function: rare path (a duel at a decision tick), the decide loop keeps its shape.
+ */
+function cpuSkill(ctx, state, i, lvl, Cr) {
+  const S = ctx.T.gameplay.skill, C = S && S.cpu, p = state.players[i];
+  if (!C || R[21] >= C.uGap || p.attr.dribbling < C.minDribble || !canSkill(ctx, state, i)) return false;
+  const og = ownGoalY(p.team, state.half), sgn = attackSign(p.team, state.half);
+  if ((p.y - og) * sgn < C.minDepth * LENGTH) return false;
+  R[13] = C.cone_deg * DEG; sincosAt(R, 13);
+  const cc = R[14];
+  R[11] = p.face; sincosAt(R, 11);
+  const ux = R[12], uy = R[11];
+  // the defender: the nearest opponent minD..maxD ahead within the cone
+  let j = -1, dj = 1e9, latj = 0;
+  for (let k = (1 - p.team) * 11; k < (1 - p.team) * 11 + 11; k++) {
+    const q = state.players[k];
+    if (q.sentOff) continue;
+    const dx = q.x - p.x, dy = q.y - p.y, d = sqrt(dx * dx + dy * dy);
+    if (d < C.minD_m || d > C.maxD_m || d >= dj) continue;
+    if ((dx * ux + dy * uy) < cc * d || dy * sgn < C.goalSide * d) continue;   // ahead of his run and goal-side of him
+    j = k; dj = d; latj = -dx * uy + dy * ux;                  // + = on his right ((−sin f, cos f))
+  }
+  if (j < 0) return false;
+  const r0 = lvl.skillRate * (Cr.skillMul ?? 1) * (1 + C.perDribble * (p.attr.dribbling - 5));
+  if (rand(state) >= r0) return false;
+  const q = state.players[j];
+  // open sides: the point side_m to that side and sideAhead_m on, in the pitch, no opponent within space_m
+  let open = 0;                                                    // bit 0 = his right (+), bit 1 = his left (−)
+  for (let sd = 0; sd < 2; sd++) {
+    const sg = sd === 0 ? 1 : -1;
+    const tx = p.x - uy * sg * C.side_m + ux * C.sideAhead_m, ty = p.y + ux * sg * C.side_m + uy * C.sideAhead_m;
+    if (tx < 1.5 || tx > WIDTH - 1.5 || ty < 1.5 || ty > LENGTH - 1.5) continue;
+    R[0] = tx; R[1] = ty; nearestOppR(state, p.team, R, 0);
+    if (R[2] >= C.space_m) open |= 1 << sd;
+  }
+  let sub = 0, stick = p.face;
+  if (open === 0) {
+    if ((p.y - og) * sgn > LENGTH * 0.5) { sub = SK.DRAGBACK; stick = p.face + PI; }
+    else return false;
+  } else {
+    // the open side; both open: away from the side the defender leans to
+    const sd = open === 3 ? (latj > 0 ? 1 : 0) : open === 1 ? 0 : 1, sg = sd === 0 ? 1 : -1, mir = sd === 1 ? SK_MIRROR : 0;
+    const dx = p.x - q.x, dy = p.y - q.y;
+    const closing = (q.vx * dx + q.vy * dy) / dj;
+    const qs2 = q.vx * q.vx + q.vy * q.vy;
+    // space behind him for a knock-on: no other opponent within knockSpace_m of the point knockLook_m on
+    let behind = 1e9;
+    const kx = p.x + ux * C.knockLook_m, ky = p.y + uy * C.knockLook_m;
+    if (kx > 3 && kx < WIDTH - 3 && ky > 3 && ky < LENGTH - 3) {
+      for (let k = (1 - p.team) * 11; k < (1 - p.team) * 11 + 11; k++) {
+        const o2 = state.players[k];
+        if (k === j || o2.sentOff) continue;
+        const ex = o2.x - kx, ey = o2.y - ky, e2 = ex * ex + ey * ey;
+        if (e2 < behind) behind = e2;
+      }
+    } else behind = 0;
+    if (closing > C.commit_mps || dj < C.cutD_m) {
+      // he commits: past him on the open side, or spin away from a man coming from the other side
+      sub = (latj > 0.5 * dj || latj < -0.5 * dj) && (latj > 0) === (sg < 0) && rand(state) < C.rouletteP ? SK.ROULETTE | mir : SK.CUT | mir;
+    } else if ((qs2 < C.still_mps * C.still_mps || closing < 0) && rand(state) < C.stepoverP) {
+      sub = SK.STEPOVER | (mir ^ SK_MIRROR);                                          // he waits: feint the other way
+    } else if (dj >= C.knockMinD_m && behind >= C.knockSpace_m * C.knockSpace_m && p.attr.speed >= q.attr.speed + C.knockPace && rand(state) < C.knockP) {
+      sub = SK.KNOCKON; stick = p.face + sg * C.knockAng_deg * DEG;                  // past him into the space behind
+    } else sub = SK.CUT | mir;
+  }
+  startSkill(ctx, state, i, sub, p.face, stick, true);
+  return true;
 }
 
 

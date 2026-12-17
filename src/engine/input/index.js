@@ -230,6 +230,7 @@ export function createInput({ getFrameRect, bindings = DEFAULT_BINDINGS, leftHan
         if (touch.stick.mag > 0) { dx = touch.stick.dx; dy = touch.stick.dy; }
         fire = fire || touch.fire; fire2 = fire2 || touch.fire2; shoot = shoot || touch.shoot; thru = thru || touch.thru;   // U9: touch X / Y
         sprint = sprint || touch.sprint;   // U10: touch S
+        if (touch.dribActive) sprint = touch.dribSpr;   // U17/R2: the D button plays a SPRINT double tap (overrides S for 3 ticks)
         keeper = keeper || touch.keeper;   // U11: touch GK
       }
       out.dx = dx; out.dy = dy; out.fire = fire; out.fire2 = fire2; out.shoot = shoot; out.thru = thru; out.sprint = sprint; out.keeper = keeper;

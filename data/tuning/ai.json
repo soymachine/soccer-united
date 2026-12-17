@@ -173,7 +173,9 @@
     "switchBack_m": 5,
     "_U5_doc": "U5: tempoMul × level.decisionInterval_s; counter_s = window after the opponent's loss with utility.counterBonus added to the forward bonus.",
     "tempoMul": 1,
-    "counter_s": 0
+    "counter_s": 0,
+    "_U17_R2_doc": "U17/R2 (D-U17-R2-4): skillMul x ai.levels.<level>.skillRate = the chance per decision that a CPU carrier who chose to dribble tries a dribbling move on a defender 2-4 m ahead (gameplay.skill.cpu); set by the tactic's directness (data/tactics.json).",
+    "skillMul": 1
   },
   "utility": {
     "_U15_doc": "U15: callBonus on a pass to a team-mate calling for the ball (winger run), callThroughBonus on a through ball to him.",
@@ -375,7 +377,8 @@
       "keeperRead": 0,
       "jockey_m": 2.5,
       "challengeCommit": 0.25,
-      "tugP": 0.6
+      "tugP": 0.6,
+      "skillRate": 0.12
     },
     "normal": {
       "decisionInterval_s": 0.25,
@@ -389,7 +392,8 @@
       "keeperRead": 0.3,
       "jockey_m": 1.8,
       "challengeCommit": 0.5,
-      "tugP": 0.9
+      "tugP": 0.9,
+      "skillRate": 0.5
     },
     "hard": {
       "decisionInterval_s": 0.15,
@@ -403,7 +407,8 @@
       "keeperRead": 0.5,
       "jockey_m": 0.9,
       "challengeCommit": 0.6,
-      "tugP": 1.0
+      "tugP": 1.0,
+      "skillRate": 0.7
     }
   }
 }
