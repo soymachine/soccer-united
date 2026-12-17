@@ -64,6 +64,7 @@ room.on('start', ({ session }) => scene.play(session));     // after the host ca
 | `start(matchConfig)` | **host only**: sends the config to the guest and starts the match on both sides. `matchConfig` = `matchSetup` options: `{ home, away, seed?, halfLength_s?, formations?, difficulty? }`. Humans are fixed: host = slot 0 / team 0 (home), guest = slot 1 / team 1 (away) |
 | `pause(on)` | host only: hold / resume the match (menu pause); the guest sees `status 'paused'` |
 | `sendCup(json)` | **CUP co-op host only** (`createRoom({ coop: true, cup: true })`): push the whole cup (`serializeCup` JSON, ≤ 256 KB) to the guest; kept and re-sent when a guest (re)joins. A cup room may `start` the next match once the previous one reached `'end'`; its config may carry `knockout`, `cup {id, round, knockout, userSide}` and `coopTeam` (1 = both humans on team 1) |
+| `solo` / `setSolo(on)` / `playerPick(p)` | **U18 J3 online PLAYER MODE** (PROTO 8). `solo`: the room plays PLAYER MODE (host: `setSolo(on)` before the match, not in a CUP room; the guest learns it from the welcome / `{t:'mode'}` → `mode` event). `playerPick({ player: formation slot 0..10, gkAssist, locked })` sends our pick (`{t:'ppick'}`, both ways → `playerpick` event); in a co-op room the host refuses a slot he has locked (`{t:'ppickNo'}` → the guest's `playerpickNo`). `start` then puts `config.solo = [{ player, gkAssist }, { … }]` (host, guest) and both sides build `setup.humans[s] = { team, solo: true, player, gkAssist }` (`roomHumans(config)`; co-op needs two different players); `start` throws `bad-solo` without both picks. Host: `playerPicks` = [host, guest] |
 | `cupRoom` / `lastCup` | CUP co-op room (both sides, from the welcome); guest: the last cup JSON received |
 | `close()` | clean close: sends `bye`, closes the DataChannels, the peer connection and the broker socket. The guest then gets `closed` `'host-left'`; the host gets `closed` `'peer-left'` during a match, or `peer {state:'left'}` in the lobby |
 
@@ -76,6 +77,8 @@ room.on('start', ({ session }) => scene.play(session));     // after the host ca
 | `ready` | `{ peer: { name }, rejoin: false }` | the handshake (protocol version) passed; host may call `start` |
 | `start` | `{ session, config, rejoin }` | the match session exists (both sides). **On the guest it fires again after a rejoin with a NEW session object** (`rejoin: true`): re-bind the scene to it. joinRoom resolves before `setup` arrives, so subscribe right after the await (or check `room.session`) |
 | `closed` | `{ reason }` | `'closed'` (local close), `'peer-left'` (bye), `'host-left'`, `'peer-timeout'` (no rejoin in 30 s), `'rejected'` |
+| `mode` | `{ solo }` | guest: the host switched PLAYER MODE (U18 J3) |
+| `playerpick` / `playerpickNo` | `{ player, gkAssist, locked }` / `{ reason, player }` | the other side's PLAYER MODE pick; the host refused our co-op pick (taken) (U18 J3) |
 | `cup` | cup JSON string | guest of a CUP co-op room: the host pushed its cup (also kept in `room.lastCup`) |
 | `error` | `{ code, message }` | non-fatal problems (broker reconnecting, ICE retry); fatal ones reject the promise or close |
 

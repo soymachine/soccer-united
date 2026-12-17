@@ -32,6 +32,12 @@
 //    owns the cup and pushes it whole ({t:'cup', cup: serializeCup JSON} → the guest's 'cup'
 //    event) whenever it changes; matches are started one after another on the same room
 //    (start() again once the previous match reached 'end'); config.knockout / cup / coopTeam.
+//  - U18 J3 online PLAYER MODE (room.solo, set by the host with setSolo before the match; the
+//    guest learns it from the welcome / {t:'mode'}): each side picks ONE footballer of its team
+//    ({t:'ppick', player: formation slot 0..10, gk: keeper assist, locked} both ways, event
+//    'playerpick'); in a co-op room the two picks must differ (the host refuses a taken slot with
+//    {t:'ppickNo'} → the guest's 'playerpickNo'). start() puts config.solo = [{player, gkAssist}, …]
+//    (host, guest) and buildMatch turns it into setup.humans[s] = {team, solo, player, gkAssist}.
 // Randomness: crypto.getRandomValues via platform.js (codes, ids, tokens,
 // seeds) — never Math.random; this layer is outside the deterministic sim.
 // Times come from opts.now (default platform.monoNow).
@@ -51,7 +57,7 @@ import { normalizeBallOpts, isDefaultBall } from '../game/tuning.js';
 import { mergeTeams, packTeam, unpackTeam, makeCode } from '../game/teamimport/index.js';
 import { monoNow, epochNow, fillRandom } from './platform.js';
 
-export const PROTO = 7;   // 7 (U16/R1): new player act 'skill' (ACTS 16; SNAPSHOT anim codes 48..63 = 'skill' + subtype), FULL v11 (skill, skCd, ctl prevSpr/sprT); 6 (U13): new player acts 'divehead' and 'roll' (ACTS 14/15; an older client would decode them as undefined); 5 (U11): match conditions in the config (config.cond: surface, weather, wind; FULL conditions tail); KEEPER input bit (buttons2 bit 1: select / leave the keeper), FULL v10 (ctl keeper bits); 4 (U10): SPRINT input bit (3-byte input frames, 33 B INPUT packets), FULL v9 (+ player sprint energy); 3 (U9): THRU input bit (B = lofted pass, Y = through pass, LB/RB = FIRE2+THRU switch), FULL v8, switchAssist in the config; 2 (U7): SHOOT input bit, FULL v7, pause menus ('menu', hold.menu), team select ('tsel')
+export const PROTO = 8;   // 8 (U18 J3): online PLAYER MODE — config.solo [{player, gkAssist}, …] → setup.humans[s].solo (the hash), welcome/'mode' solo flag, 'ppick' / 'ppickNo' player picks; 7 (U16/R1): new player act 'skill' (ACTS 16; SNAPSHOT anim codes 48..63 = 'skill' + subtype), FULL v11 (skill, skCd, ctl prevSpr/sprT); 6 (U13): new player acts 'divehead' and 'roll' (ACTS 14/15; an older client would decode them as undefined); 5 (U11): match conditions in the config (config.cond: surface, weather, wind; FULL conditions tail); KEEPER input bit (buttons2 bit 1: select / leave the keeper), FULL v10 (ctl keeper bits); 4 (U10): SPRINT input bit (3-byte input frames, 33 B INPUT packets), FULL v9 (+ player sprint energy); 3 (U9): THRU input bit (B = lofted pass, Y = through pass, LB/RB = FIRE2+THRU switch), FULL v8, switchAssist in the config; 2 (U7): SHOOT input bit, FULL v7, pause menus ('menu', hold.menu), team select ('tsel')
 const MENU_GRACE_S = 0.75; // U7: a pause request this soon after a restart still holds the match
 export const BUILD = 'b3';
 export const ROOM_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -142,7 +148,7 @@ function tuningHash(T) {
 function createCore(role, opts) {
   const now = opts.now ?? monoNow;
   const timing = { ...TIMING, ...(opts.timing ?? {}) };
-  const handlers = { status: new Set(), peer: new Set(), ready: new Set(), start: new Set(), closed: new Set(), error: new Set(), squad: new Set(), pick: new Set(), tactic: new Set(), teamsel: new Set(), menu: new Set(), cup: new Set() };   // U6-fix: + pick/tactic (U5 emitted them with no Set → TypeError in onmessage); U7: + teamsel, menu
+  const handlers = { status: new Set(), peer: new Set(), ready: new Set(), start: new Set(), closed: new Set(), error: new Set(), squad: new Set(), pick: new Set(), tactic: new Set(), teamsel: new Set(), menu: new Set(), cup: new Set(), mode: new Set(), playerpick: new Set(), playerpickNo: new Set() };   // U18 J3: + mode, playerpick, playerpickNo; U6-fix: + pick/tactic (U5 emitted them with no Set → TypeError in onmessage); U7: + teamsel, menu
   const emit = (k, v) => { const h = handlers[k]; if (!h) return; for (const f of [...h]) { try { f(v); } catch (e) { console.error(e); } } };
   const pingBuf = new Uint8Array(PING_BYTES), pongBuf = new Uint8Array(PONG_BYTES), pp = { type: 0, t0: 0, tRemote: 0 };
 
@@ -222,6 +228,35 @@ function readTsel(msg) {
 
 /** Co-op: the team both humans play for (0, or config.coopTeam = 1 for a cup match away). */
 export const coopTeamOf = (config) => (config?.coop && config.coopTeam === 1 ? 1 : 0);
+/**
+ * U18 J3 (D-U18-J3-1): online PLAYER MODE picks in the config: config.solo = [{ player, gkAssist }, { … }]
+ * (slot 0 host, slot 1 guest; player = formation slot 0..10). Returns the normalised pair, or null when
+ * absent or invalid (both slots needed; a co-op room needs two different players).
+ */
+export function soloOf(config) {
+  const a = config?.solo;
+  if (!Array.isArray(a) || a.length !== 2) return null;
+  const out = [];
+  for (const x of a) {
+    if (!x || !Number.isInteger(x.player) || x.player < 0 || x.player > 10) return null;
+    out.push({ player: x.player, gkAssist: x.gkAssist !== false });
+  }
+  if (config.coop && out[0].player === out[1].player) return null;
+  return out;
+}
+/** U18 J3: setup.humans of a room config (co-op: both on the shared team; PLAYER MODE: each on his footballer). */
+export function roomHumans(config) {
+  const so = soloOf(config);
+  const team = (s) => (config?.coop ? coopTeamOf(config) : s);
+  return [0, 1].map((s) => (so ? { team: team(s), solo: true, player: so[s].player, gkAssist: so[s].gkAssist } : { team: team(s) }));
+}
+/** U18 J3: a peer's player pick message → { player, gkAssist, locked } or null. */
+function readPpick(msg) {
+  if (!Number.isInteger(msg.player) || msg.player < 0 || msg.player > 10) return null;
+  return { player: msg.player, gkAssist: msg.gk !== false, locked: !!msg.locked };
+}
+const ppickMsg = (p) => ({ t: 'ppick', player: p?.player | 0, gk: p?.gkAssist !== false, locked: !!p?.locked });
+
 /** CUP: the cup JSON a host may push (a string; bounded so a bad peer cannot flood the menus). */
 export const CUP_MSG_MAX = 262144;
 
@@ -238,7 +273,7 @@ export function buildMatch(opts, config) {   // exported for tests (U6)
     halfLength_s: config.halfLength_s, formations: config.formations,
     // U8 (D-U8-4): co-op = host and guest both on team 0 against the CPU (team 1)
     // CUP co-op: config.coopTeam = the user's nation side (1 when it plays away)
-    humans: config.coop ? [{ team: coopTeamOf(config) }, { team: coopTeamOf(config) }] : [{ team: 0 }, { team: 1 }],
+    humans: roomHumans(config),        // U18 J3: + PLAYER MODE (config.solo → humans[s].solo / player / gkAssist)
     knockout: !!config.knockout,       // CUP knockout: extra time + penalty shootout (aux.ko; codec knockout tail)
     pitchScale: config.pitchScale,     // U2: the host's pitch (both sides; absent in old configs → active pitch)
     // U5 (D-U5-game-contract): each human's tactic (number[24] TAC_KEYS), duties, lineup; offside on by default
@@ -454,6 +489,8 @@ export async function createRoom(opts = {}) {
   let session = null;
   let guestPick = null;               // U5: the guest's validated pre-match tactic
   let guestSel = null;                // U7: the guest's team-select cursor { code, kit, locked, team }
+  let guestPlayer = null, hostPlayer = null;   // U18 J3: PLAYER MODE picks { player, gkAssist, locked }
+  room.solo = !!opts.solo && !cupRoom;          // U18 J3: online PLAYER MODE (host's choice, setSolo)
   const lastTac = [-1e9, -1e9];       // U5: last accepted mid-match change per team (core.now ms)
 
   core.broker.on('error', (e) => core.emit('error', e));
@@ -523,6 +560,7 @@ export async function createRoom(opts = {}) {
         if (msg.t === 'squad') { onSquad(msg); return; }
         if (msg.t === 'menu') { guestMenu = !!msg.on; menuSync(); return; }
         if (msg.t === 'tsel') { if (session) return; const t = readTsel(msg); if (t) { guestSel = t; core.emit('teamsel', { side: 1, ...t }); } return; }
+        if (msg.t === 'ppick') { onPpick(msg); return; }   // U18 J3
         session?.host.receive(ch, data);
         return;
       }
@@ -538,7 +576,8 @@ export async function createRoom(opts = {}) {
     if (rejoin && msg.rejoin !== sessionToken) { core.sendJson({ t: 'reject', reason: 'room-full' }); return; }
     guestOk = true;
     room.peer = { name: String(msg.name ?? 'Guest').slice(0, 16), rtt: room.rtt };
-    core.sendJson({ t: 'welcome', proto: PROTO, build: BUILD, name, rejoin, coop, ...(cupRoom ? { cup: true } : {}) });
+    core.sendJson({ t: 'welcome', proto: PROTO, build: BUILD, name, rejoin, coop, ...(cupRoom ? { cup: true } : {}), ...(room.solo ? { solo: true } : {}) });   // U18 J3: + solo
+    if (!rejoin) guestPlayer = null;
     if (cupRoom && lastCup) core.sendJson({ t: 'cup', cup: lastCup });
     if (lostTimer) { core.clear(lostTimer); lostTimer = null; }
     if (!rejoin) {
@@ -572,6 +611,21 @@ export async function createRoom(opts = {}) {
     lastTac[1] = t;
     session.applyTactic(1, p);
     core.emit('tactic', { team: 1, tac: p.tac });
+  }
+
+  // U18 J3: the guest's PLAYER MODE pick (co-op: a slot the host has locked is refused)
+  function onPpick(msg) {
+    if (session && session.state.phase !== 'end') return;
+    const p = readPpick(msg);
+    if (!p || !room.solo) return;
+    if (p.locked && coop && hostPlayer?.locked && hostPlayer.player === p.player) {
+      guestPlayer = { ...p, locked: false };
+      core.sendJson({ t: 'ppickNo', reason: 'taken', player: p.player });
+      core.emit('playerpick', { side: 1, ...guestPlayer });
+      return;
+    }
+    guestPlayer = p;
+    core.emit('playerpick', { side: 1, ...p });
   }
 
   // U6: guest swap / substitution (≤ 1 per squadEvery ms; validated against the live state)
@@ -695,6 +749,12 @@ export async function createRoom(opts = {}) {
       config.offside = cfg.offside ?? true;
       if (cfg.switchAssist) config.switchAssist = true;   // U9 (D-U9-3): host's SWITCH ASSIST option
       if (cfg.cond && !isDefaultConditions(cfg.cond)) config.cond = normalizeConditions(cfg.cond);   // U11: host's pitch + weather
+      // U18 J3: online PLAYER MODE — the host's pick (cfg.solo[0] or playerPick) and the guest's ('ppick')
+      if (room.solo) {
+        const hp = cfg.solo?.[0] ?? hostPlayer, gpk = cfg.solo?.[1] ?? guestPlayer;
+        config.solo = [hp, gpk].map((x) => (x ? { player: x.player, gkAssist: x.gkAssist !== false } : null));
+        if (!soloOf(config)) throw new RoomError('bad-solo', 'room: PLAYER MODE needs a valid player pick from both sides (co-op: two different players)');
+      }
       // U6: per-player instructions (host's + guest's pick), the host's ball physics, custom teams (packed)
       const insts = [cfg.insts?.[0] ?? null, cfg.insts?.[1] ?? gp?.inst ?? null];
       if (insts[0] || insts[1]) config.insts = insts;
@@ -719,6 +779,7 @@ export async function createRoom(opts = {}) {
       try { built = buildMatch(opts, config); } finally { starting = false; }
       const { setup, state } = built;
       room.config = config;
+      hostPlayer = null; guestPlayer = null;   // U18 J3: picks are per match
       core.sendJson({ t: 'setup', config, token: sessionToken, tune: tuningHash(opts.T), rejoin: false });
       session = makeHostSession(core, config, setup, state);
       session.preUpdate = menuPending;
@@ -748,6 +809,20 @@ export async function createRoom(opts = {}) {
     },
     /** U7: our team-select cursor { code, kit, locked, team } (the guest shows it on the left). */
     teamSel(sel) { return core.sendJson(tselMsg(sel)); },
+    /** U18 J3: PLAYER MODE on / off for the coming match (host; not in a CUP room; the guest gets {t:'mode'}). */
+    setSolo(on) {
+      if (cupRoom || (session && session.state.phase !== 'end')) return false;
+      room.solo = !!on; hostPlayer = null; guestPlayer = null;
+      if (guestOk) core.sendJson({ t: 'mode', solo: room.solo });
+      return true;
+    },
+    /** U18 J3: our PLAYER MODE pick { player, gkAssist, locked } (co-op: refused when the guest has locked it). */
+    playerPick(p) {
+      if (!room.solo || !p || !Number.isInteger(p.player) || p.player < 0 || p.player > 10) return false;
+      if (p.locked && coop && guestPlayer?.locked && guestPlayer.player === p.player) return false;
+      hostPlayer = { player: p.player, gkAssist: p.gkAssist !== false, locked: !!p.locked };
+      return core.sendJson(ppickMsg(hostPlayer));
+    },
     /** CUP co-op: push the cup (serializeCup JSON) to the guest; kept and re-sent when a guest (re)joins. */
     sendCup(json) {
       if (!cupRoom || typeof json !== 'string' || json.length > CUP_MSG_MAX) return false;
@@ -761,6 +836,8 @@ export async function createRoom(opts = {}) {
     },
     close() { core.sendJson({ t: 'bye' }); core.shutdown('closed'); },
   });
+  /** U18 J3: the picks as the host sees them [host, guest] ({ player, gkAssist, locked } | null). */
+  Object.defineProperty(room, 'playerPicks', { get: () => [hostPlayer, guestPlayer] });
   core.setStatus('waiting');
   return room;
 }
@@ -862,6 +939,7 @@ export async function joinRoom(codeIn, opts = {}) {
             room.peer = { name: String(msg.name ?? 'Host').slice(0, 16), rtt: room.rtt };
             room.coop = !!msg.coop;     // U8: co-op room (set by the host)
             room.cupRoom = !!(msg.coop && msg.cup);   // CUP co-op: the host's cup (arrives as 'cup')
+            room.solo = !!msg.solo;     // U18 J3: online PLAYER MODE (the host's choice)
             if (!msg.rejoin) { core.setStatus('lobby'); }
             a.ok();
             if (!msg.rejoin) core.emit('ready', { peer: { name: room.peer.name }, rejoin: false });
@@ -877,6 +955,9 @@ export async function joinRoom(codeIn, opts = {}) {
             core.setStatus(msg.countdown ? 'countdown' : msg.on ? 'paused' : 'playing', msg.countdown ? { countdown: msg.countdown } : undefined);
             return;
           case 'tsel': { if (session) return; const t = readTsel(msg); if (t) core.emit('teamsel', { side: 0, ...t }); return; }
+          case 'mode': room.solo = !!msg.solo; core.emit('mode', { solo: room.solo }); return;   // U18 J3
+          case 'ppick': { const p = readPpick(msg); if (p) core.emit('playerpick', { side: 0, ...p }); return; }   // U18 J3: the host's pick
+          case 'ppickNo': core.emit('playerpickNo', { reason: String(msg.reason || 'taken'), player: msg.player | 0 }); return;   // U18 J3
           case 'cup': if (room.cupRoom && typeof msg.cup === 'string' && msg.cup.length <= CUP_MSG_MAX) { room.lastCup = msg.cup; core.emit('cup', msg.cup); } return;
           case 'bye': clearToken(code); core.shutdown('host-left'); return;
           default: session?.receive(ch, data);
@@ -942,6 +1023,11 @@ export async function joinRoom(codeIn, opts = {}) {
     squad(c) { const m = checkSquadMsg(c); return m ? core.sendJson({ t: 'squad', ...m }) : false; },
     /** U7: our team-select cursor { code, kit, locked, team } (the host shows it on the right). */
     teamSel(sel) { return core.sendJson(tselMsg(sel)); },
+    /** U18 J3: our PLAYER MODE pick { player, gkAssist, locked } (the host may refuse a taken co-op slot: 'playerpickNo'). */
+    playerPick(p) {
+      if (!room.solo || !p || !Number.isInteger(p.player) || p.player < 0 || p.player > 10) return false;
+      return core.sendJson(ppickMsg(p));
+    },
     /** U7: our pause menu opened / closed; the host holds the match (from a dead ball) while either side is in it. */
     pause(on) { room.menu.guest = !!on; core.sendJson({ t: 'menu', on: !!on }); },
     close() { core.sendJson({ t: 'bye' }); clearToken(code); core.shutdown('closed'); },
