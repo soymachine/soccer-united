@@ -20,7 +20,7 @@
 // decisionNoise, aimSigma_deg, passSigma_deg, stealMul, slideRate_perS,
 // cpuSpeedMul and keeperReaction_s.
 
-import { skillAdvantage, skillIntent } from '../skills.js';   // U16/R1: a dribbling move's advantage window; U17/R2: CPU moves
+import { skillAdvantage, skillIntent, skillDuel, knockChase, SK } from '../skills.js';   // U16/R1: a dribbling move's advantage window; U17/R2: CPU moves
 import { rand } from '../../engine/math/prng.js';
 import { CX, LENGTH, WIDTH, defendedEnd, objInPenaltyBox } from '../pitch.js';
 import { REQ, atan2, atan2R, sincosAt, sqrt, abs, isScripted, isGK, isBusy, attackGoalY, attackAngle, ownGoalY, attackSign } from '../common.js';
@@ -74,6 +74,8 @@ export function aiThink(ctx, state) {
     if (isScripted(p.act)) continue;
     if (p.act === 'skill') { skillIntent(ctx, state, i); continue; }   // U17/R2: a CPU dribbling move / a bitten defender runs its script
     if (isGK(i)) { keeperThink(ctx, state, i); continue; }
+    // U18/R3 (D-U18-R3-2): his knock-on push still loose: race onto it (sprint), as a human holding SPRINT
+    if (p.skCd > 0 && b.owner < 0 && (p.skill & 7) === SK.KNOCKON && b.lastTouch === i && state.phase === 'play') { knockChase(ctx, state, i); continue; }
     if (b.owner === i) { if (!(state.ctl[0].call === 3 || state.ctl[1].call === 3) || !keeperCallPass(ctx, state, i)) carrier(ctx, state, i); continue; }   // U17 J2
     offBall(ctx, state, i, poss, sposs);
   }
@@ -397,7 +399,9 @@ function maybeSlide(ctx, state, i, poss) {
   const sx = b.x + b.vx * 0.12 - p.x, sy = b.y + b.vy * 0.12 - p.y, sl = sqrt(sx * sx + sy * sy), k = sl > 1e-6 ? run / sl : 0;
   const ex = p.x + sx * k, ey = p.y + sy * k, om = RA.slideOut_m ?? 1e9;
   const off = ex < -om || ex > WIDTH + om || ey < -om || ey > LENGTH + om;
-  if (rand(state) >= levelOf(ctx, state, p.team).slideRate_perS * RA.slideMul * box * still * ctx.dt) return;
+  // U18/R3 (D-U18-R3-1): a carrier in a dribbling move (or its advantage window) is read, not slid into
+  const duel = o.skCd > 0 && skillDuel(ctx, o) ? ctx.T.gameplay.skill.duelSlideMul ?? 1 : 1;
+  if (rand(state) >= levelOf(ctx, state, p.team).slideRate_perS * RA.slideMul * box * still * duel * ctx.dt) return;
   if (off) return;
   _t[0] = b.y + b.vy * 0.12 - p.y; _t[1] = b.x + b.vx * 0.12 - p.x; atan2R(_t, 0);
   request(ctx, i, REQ.SLIDE, _t[0], 1, -1);

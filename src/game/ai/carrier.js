@@ -29,7 +29,7 @@ import { rand } from '../../engine/math/prng.js';
 import { CX, CY, WIDTH, LENGTH } from '../pitch.js';
 import { PI, TAU } from '../../engine/math/dmath.js';
 import { REQ, atan2, abs, clamp, sqrt, DEG, attackSign, attackAngle, attackGoalY, ownGoalY,
-  openGoalR, isScripted, atan2R, sincosAt } from '../common.js';
+  openGoalR, isScripted, atan2R, sincosAt, planSpeed } from '../common.js';
 import { request, aimNoise, gauss, levelOf, posValueR, shotXGR, nearestOppR, gaussR, curlAimR } from './util.js';
 import { laneMarginR, leadTargetR } from './lanes.js';
 import { FX, dutyRow } from '../tactics.js';
@@ -377,20 +377,29 @@ function cpuSkill(ctx, state, i, lvl, Cr) {
   const cc = R[14];
   R[11] = p.face; sincosAt(R, 11);
   const ux = R[12], uy = R[11];
-  // the defender: the nearest opponent minD..maxD ahead within the cone
+  // the defender: the nearest opponent minD..maxD ahead within the cone (U18/R3: up to knockMaxD_m for a
+  // knock-on only: a fast man with a defender standing off him pushes it past and races)
+  const kmax = C.knockMaxD_m ?? C.maxD_m, dmax = kmax > C.maxD_m ? kmax : C.maxD_m;
   let j = -1, dj = 1e9, latj = 0;
   for (let k = (1 - p.team) * 11; k < (1 - p.team) * 11 + 11; k++) {
     const q = state.players[k];
     if (q.sentOff) continue;
     const dx = q.x - p.x, dy = q.y - p.y, d = sqrt(dx * dx + dy * dy);
-    if (d < C.minD_m || d > C.maxD_m || d >= dj) continue;
+    if (d < C.minD_m || d > dmax || d >= dj) continue;
     if ((dx * ux + dy * uy) < cc * d || dy * sgn < C.goalSide * d) continue;   // ahead of his run and goal-side of him
     j = k; dj = d; latj = -dx * uy + dy * ux;                  // + = on his right ((−sin f, cos f))
   }
   if (j < 0) return false;
+  const q = state.players[j];
+  // U18/R3: no move at a man already sliding in / on the floor / in a move (nothing to read; the slide
+  // decides the duel, and a foul it draws was not the move's)
+  if (isScripted(q.act) || q.act === 'skill') return false;
+  // a knock-on needs pace: the faster man, already running at ≥ knockMinRun of his top speed along his facing
+  const far = dj > C.maxD_m, fast = p.attr.speed >= (C.knockMinSpeed ?? 0) && p.attr.speed >= q.attr.speed + C.knockPace &&
+    p.vx * ux + p.vy * uy >= (C.knockMinRun ?? 0) * planSpeed(ctx.T, p);
+  if (far && !fast) return false;                                  // beyond maxD_m: a knock-on or nothing
   const r0 = lvl.skillRate * (Cr.skillMul ?? 1) * (1 + C.perDribble * (p.attr.dribbling - 5));
   if (rand(state) >= r0) return false;
-  const q = state.players[j];
   // open sides: the point side_m to that side and sideAhead_m on, in the pitch, no opponent within space_m
   let open = 0;                                                    // bit 0 = his right (+), bit 1 = his left (−)
   for (let sd = 0; sd < 2; sd++) {
@@ -402,6 +411,7 @@ function cpuSkill(ctx, state, i, lvl, Cr) {
   }
   let sub = 0, stick = p.face;
   if (open === 0) {
+    if (far) return false;
     if ((p.y - og) * sgn > LENGTH * 0.5) { sub = SK.DRAGBACK; stick = p.face + PI; }
     else return false;
   } else {
@@ -410,23 +420,34 @@ function cpuSkill(ctx, state, i, lvl, Cr) {
     const dx = p.x - q.x, dy = p.y - q.y;
     const closing = (q.vx * dx + q.vy * dy) / dj;
     const qs2 = q.vx * q.vx + q.vy * q.vy;
-    // space behind him for a knock-on: no other opponent within knockSpace_m of the point knockLook_m on
-    let behind = 1e9;
-    const kx = p.x + ux * C.knockLook_m, ky = p.y + uy * C.knockLook_m;
-    if (kx > 3 && kx < WIDTH - 3 && ky > 3 && ky < LENGTH - 3) {
-      for (let k = (1 - p.team) * 11; k < (1 - p.team) * 11 + 11; k++) {
-        const o2 = state.players[k];
-        if (k === j || o2.sentOff) continue;
-        const ex = o2.x - kx, ey = o2.y - ky, e2 = ex * ex + ey * ey;
-        if (e2 < behind) behind = e2;
+    // U18/R3: space for a knock-on where the push goes (knockLook_m on along the knock, knockAng_deg to the
+    // open side): no other opponent within knockSpace_m of it, the defender himself ≥ knockSpaceJ_m from it
+    let behind = 0;
+    if (fast && dj >= C.knockMinD_m) {
+      R[13] = p.face + sg * C.knockAng_deg * DEG; sincosAt(R, 13);
+      const kx = p.x + R[14] * C.knockLook_m, ky = p.y + R[13] * C.knockLook_m;
+      if (kx > 3 && kx < WIDTH - 3 && ky > 3 && ky < LENGTH - 3) {
+        behind = 1e9;
+        for (let k = (1 - p.team) * 11; k < (1 - p.team) * 11 + 11; k++) {
+          const o2 = state.players[k];
+          if (o2.sentOff) continue;
+          const ex = o2.x - kx, ey = o2.y - ky, e2 = (ex * ex + ey * ey) * (k === j ? C.knockSpace_m * C.knockSpace_m / (C.knockSpaceJ_m * C.knockSpaceJ_m) : 1);
+          if (e2 < behind) behind = e2;
+        }
       }
-    } else behind = 0;
-    if (closing > C.commit_mps || dj < C.cutD_m) {
+    }
+    // ... and not running back along his run faster than knockAway_mps (a recovering man just races him)
+    const knock = behind >= C.knockSpace_m * C.knockSpace_m && q.vx * ux + q.vy * uy < (C.knockAway_mps ?? 1e9);
+    if (far) {
+      if (!knock || rand(state) >= C.knockFarP) return false;
+      sub = SK.KNOCKON; stick = p.face + sg * C.knockAng_deg * DEG;                  // stands off: push it past him and race
+    } else if (closing > C.commit_mps || dj < C.cutD_m) {
       // he commits: past him on the open side, or spin away from a man coming from the other side
-      sub = (latj > 0.5 * dj || latj < -0.5 * dj) && (latj > 0) === (sg < 0) && rand(state) < C.rouletteP ? SK.ROULETTE | mir : SK.CUT | mir;
+      const rl = (C.rouletteLat ?? 0.5) * dj;
+      sub = (latj > rl || latj < -rl) && (latj > 0) === (sg < 0) && rand(state) < C.rouletteP ? SK.ROULETTE | mir : SK.CUT | mir;
     } else if ((qs2 < C.still_mps * C.still_mps || closing < 0) && rand(state) < C.stepoverP) {
       sub = SK.STEPOVER | (mir ^ SK_MIRROR);                                          // he waits: feint the other way
-    } else if (dj >= C.knockMinD_m && behind >= C.knockSpace_m * C.knockSpace_m && p.attr.speed >= q.attr.speed + C.knockPace && rand(state) < C.knockP) {
+    } else if (knock && rand(state) < C.knockP) {
       sub = SK.KNOCKON; stick = p.face + sg * C.knockAng_deg * DEG;                  // past him into the space behind
     } else sub = SK.CUT | mir;
   }

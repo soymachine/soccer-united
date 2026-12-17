@@ -25,7 +25,7 @@ import {
   REQ, cos, sin, atan2, wrapAngle, DEG, sqrt, abs, clamp, lerp, lerp2, dist, distToSeg, isScripted, isBusy, isFloored,
   attackGoalY, attackAngle, isGK, setControl, slotFor, planSpeed, sincosAt,
 } from './common.js';
-import { skillDribble, stepSkill, coolSkill, skillStealMul, skillAdvantage } from './skills.js';   // U16/R1 dribbling moves
+import { skillDribble, stepSkill, coolSkill, skillStealMul, skillDuel } from './skills.js';   // U16/R1 dribbling moves
 
 const HELD = BALL_FLAGS.HELD;
 const TAN12 = 0.21255656167002213;          // tan(12°), shot goal-assist cone
@@ -1496,11 +1496,12 @@ function challengeFoul(ctx, state, o) {
       const ch = closing >= Tk.chChargeRef_mps ? 1 : (closing - c0) / (Tk.chChargeRef_mps - c0);
       pf = ((Tk.chBase + Tk.chBehind * behind + Tk.chSide * side + Tk.chCharge) * ch - Tk.foulPerTackling * q.attr.tackling) * ref;
       if (q.ctrl < 0) pf *= levelOf(ctx, state, q.team).chFoulMul ?? 1;
+      if (q.ctrl < 0 && o.skCd > 0 && skillDuel(ctx, o)) pf *= G.skill.duelChargeFoulMul ?? 1;   // U18/R3: he reads the move, stays on his feet
     } else if (q.ctrl < 0 && (behind || side)) {
       const end = defendedEnd(q.team, state.half);
       if (end === 1 ? o.y > LENGTH * 0.5 : o.y < LENGTH * 0.5) {
         pf = levelOf(ctx, state, q.team).tugP ?? 0; tug = 1;
-        if (o.skCd > 0 && skillAdvantage(ctx, o)) pf *= G.skill.advTugMul ?? 1;   // U17/R2: wrong-footed by a move, he gets no hand on him
+        if (o.skCd > 0 && skillDuel(ctx, o)) pf *= G.skill.advTugMul ?? 1;   // U17/R2: wrong-footed by a move, he gets no hand on him (U18/R3: the whole move, not only its advantage window)
       }
     }
     // U4-fix-game (D-U4-fix-game-5): a CPU defender at a HUMAN carrier who stands / shields (speed

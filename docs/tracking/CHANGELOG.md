@@ -3693,3 +3693,47 @@
 ## U17/orchestrator — release 0.3.0 (2026-12-17)
 - **What changed**: D-U17-1 club names (big club keeps the city name) in `tools/data/manager/club-names.json`, `data/manager/1990/*` rebuilt (name audit 0 failures, 200 unique club names, `build.mjs --check` up to date, manager tests 39/39). `src/version.js` 0.3.0. Merged into `main`.
 - **Hosting**: deployed with the owner's approval via `npx firebase-tools deploy --only hosting` (163 files; live 2026-12-17 18:33). Checked live: version.js serves 0.3.0, title shows V0.3.0, no console errors; .git/HEAD, .env, docs/, tools/ and data/manager-cache/ return 404; data/manager/1990/clubs.json (altered names only) is served for the future manager mode.
+
+## U18/R3 — 2026-12-17
+- **What changed** (dribbling tuning, owner-approved; D-U18-R3-1..4):
+  - `src/game/skills.js`: `skillDuel` (a move of kind 1..5 or its advantage window); `knockChase` (a CPU player sprints onto his loose knock-on push); `rouletteOverrun` (at roulette.biteAt a CPU defender charging in may overrun: act 'skill' kind 6, as the stepover bite); roulette displacement blended with x² (`roulette.exit`) so he leaves moving.
+  - `src/game/ai/team.js`: maybeSlide × `skill.duelSlideMul` against a carrier in a duel; the knock-on chase before the carrier / off-ball branches.
+  - `src/game/actions.js` challengeFoul: charge fouls × `skill.duelChargeFoulMul`; tugs × `advTugMul` for the whole duel (was the advantage window only).
+  - `src/game/ai/carrier.js` cpuSkill: no move at a man sliding / floored / in a move; knock-on reach to `knockMaxD_m` 8 m (knock-on only), at pace only (`knockMinSpeed`, `knockMinRun`), push point checked along the knock line, not at a man running back (`knockAway_mps`), tried after the stepover; roulette only at a man from the side (`rouletteLat`).
+  - `data/tuning/gameplay.json` skill: duelSlideMul 0.1, duelChargeFoulMul 0.1, advTugMul 0.4 → 0.15, knockon.chaseLead_s 0.25, roulette side_m 1.3 → 1.8, drift_deg 30 → 20, exit 0.7, biteAt 0.3, biteRange_m 3.5, overrun_mps 3, biteBase 0.45, bitePerPoint 0.08, biteClamp [0.1, 0.7]; cpu knockP 0.5 → 0.8, knockMinD_m 3.5 → 3, knockSpace_m 5 → 4, + knockMaxD_m 8, knockMinSpeed 6, knockSpaceJ_m 3, knockFarP 0.9, rouletteLat 0.7, knockAway_mps 6, knockMinRun 0.45 (+ `_U18_R3_doc`). `data/tuning/ai.json` levels.hard.skillRate 0.7 → 0.85 (+ `_U18_R3_doc`).
+  - `tools/qa/u17-dribble.mjs`: `--tactics`, `--jobs N` (child processes, same totals), fouls by kind (slide / challenge / aerial / box steal) for the match and for the fouls drawn in move windows, fouls drawn per move kind, save rate and s/shot in the summary.
+  - Tests: new `tests/u18-skills.test.mjs` (4: duel window; roulette exit + overrun, never by a human, deterministic; CPU knock-on chase and retake; far knock-on / pace / recovering-man / sliding-man rules). `tests/u17-skills.test.mjs` knock-on deferral test sets knockMinSpeed / knockMinRun 0 (its carrier stands). `tests/ai.test.mjs` GOLDEN_AI_3600 re-recorded 1902623718 → 2442463927. Sim GOLDEN_HASH_600 unchanged.
+- **Why**: owner-approved tuning of U17/R2's open issues: fouls +4–16 % from CPU dribbling, CPU knock-on unused, weak roulette.
+- **How verified** (CPU v CPU, `u17-dribble` on the fun runner; normal = 16 × 40 matches per tactic (seeds 1..1501), easy / hard = 4 × 40, auto tactics; "pre-R2" = this code with every skillRate 0, which is the pre-R2 sim; "U17" = HEAD ba93be8 in a scratch worktree):
+
+  | | pre-R2 | U17 (HEAD) | U18/R3 |
+  |---|---|---|---|
+  | normal auto: goals / fouls / Y / R | 2.24 / 5.16 / 1.49 / 0.14 | 2.28 / 5.53 / 1.56 / 0.15 | 2.22 / 5.15 / 1.42 / 0.14 |
+  | normal auto: save rate; moves; success | 0.53; –; – | 0.54; 3.46; 0.435 | 0.55; 3.04; 0.426 |
+  | normal EQUILIBRADO: goals / fouls / Y / R | 2.08 / 6.31 / 1.53 / 0.12 | 2.09 / 6.81 / 1.65 / 0.13 | 2.00 / 6.36 / 1.53 / 0.13 |
+  | normal EQUILIBRADO: save; moves; success | 0.55; –; – | 0.56; 4.66; 0.480 | 0.58; 4.19; 0.436 |
+  | easy: goals / fouls; moves; success | 1.33 / 5.87; –; – | 1.26 / 6.03; 1.44; 0.387 | 1.45 / 5.90; 1.32; 0.434 |
+  | hard: goals / fouls; moves; success | 2.25 / 4.41; –; – | 2.20 / 4.85; 4.01; 0.466 | 2.13 / 4.50; 3.28; 0.461 |
+
+  - Per move, normal auto / EQUILIBRADO, per match / success, U17 → U18:
+    - cut: 2.13 / 0.45, 2.94 / 0.50 → 1.83 / 0.40, 2.67 / 0.42
+    - knock-on: 0.14 / 0.15, 0.22 / 0.15 → 0.44 / 0.35, 0.59 / 0.30
+    - drag-back: 0.30 / 0.59, 0.32 / 0.62 → 0.26 / 0.70, 0.24 / 0.76
+    - stepover: 0.37 / 0.46, 0.51 / 0.46 → 0.20 / 0.40, 0.28 / 0.51
+    - roulette: 0.52 / 0.36, 0.67 / 0.45 → 0.31 / 0.50, 0.42 / 0.51
+  - Fouls vs pre-R2: auto −0.2 %, EQUILIBRADO +0.8 % (U17: +7 %, +8 %). Over 160 matches the foul mean moves ±3 % between seed blocks, so 640 per tactic were needed to see this.
+  - fun.mjs 40 matches, seeds 1 / 101:
+    - auto: goals 2.42 / 2.08, PASS / PASS.
+    - EQUILIBRADO: goals 2.05 / 1.98; seed 101 fails the goals check by 0.02 and reds (0.23). Pre-R2 on the same seeds: 1.98 / 2.00. U17: 2.13 / 2.25.
+  - Tests:
+    - Non-browser suite, 86 files without sim-cold-alloc: 690 tests, 684 pass, 3 todo, 3 fail. The fails are GOLDEN_AI_3600 before its re-record (ai.test is 18/18 after), plus knockout "winner after 90" and match-view "22 figures". Those two also fail on HEAD.
+    - u16 / u17 / u18 skills: 21/21.
+    - sim-cold-alloc: 1/1. Seed 5 median is 788 B/tick and 23.9 MB (HEAD: 1240 B, 35.7 MB). Seeds 6–8: 702 / 874 / 755 B. Three probes run in parallel all read 788 B.
+    - Browser anim / u10-controls / determinism / match / boot / poses: 10/10.
+- **Open issues**:
+  - EQUILIBRADO goals: 2.00 over 640 matches (pre-R2 2.08, U17 2.09; the gap is about 1 SE). Seed 101 is 1.98 in fun.mjs, and pre-R2 seed 1 was 1.98 too. Penalties and free kicks are not lower.
+  - Knock-on use is 0.44 a match with auto tactics, just under the 0.5 target (0.59 with EQUILIBRADO). Its success is only 0.30–0.35: a defender running back at full pace keeps level (the speed gap between attribute points is small).
+  - Stepover use dropped from 0.37 to 0.20 a match, because knock-ons now take some of its situations.
+  - Cut success fell from 0.45 to 0.40: fewer fouls are drawn now, and a drawn foul is "kept" but not "beat".
+  - Cold alloc: two warm-up variants that rolled the CPU moves more often did not help (D-U18-R3-4), so createWarmUp is unchanged. Seed 7's cold match is 39 MB (HEAD: 36.3 MB; gate 38; the test uses seed 5), from one 600-tick window at 14.6 KB/tick. Its cause was not looked into.
+  - The roulette overrun reuses the stepover bite's timing (stepover.bite_s, lunge). A human defender only sees the spin.

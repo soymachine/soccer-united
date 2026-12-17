@@ -175,6 +175,7 @@
     "tempoMul": 1,
     "counter_s": 0,
     "_U17_R2_doc": "U17/R2 (D-U17-R2-4): skillMul x ai.levels.<level>.skillRate = the chance per decision that a CPU carrier who chose to dribble tries a dribbling move on a defender 2-4 m ahead (gameplay.skill.cpu); set by the tactic's directness (data/tactics.json).",
+    "_U18_R3_doc": "U18/R3 (D-U18-R3-4): ai.levels.hard.skillRate 0.7 -> 0.85: with the U18 knock-on / slide filters hard took on no more men than normal (3.0 v 3.0 per match).",
     "skillMul": 1
   },
   "utility": {
@@ -408,7 +409,7 @@
       "jockey_m": 0.9,
       "challengeCommit": 0.6,
       "tugP": 1.0,
-      "skillRate": 0.7
+      "skillRate": 0.85
     }
   }
 }

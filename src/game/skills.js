@@ -204,7 +204,8 @@ export function skillMove(ctx, state, i) {
  * U17/R2 kinematics (own function: R1's skillMove keeps its shape). Tick t of an n-tick move, x = (t + ½)/n:
  *   STEPOVER  along the run, braking at brake_mps2 down to fwd × top with the ball (never faster than he came)
  *   ROULETTE  exact displacement side_m along the run turned drift_deg to the spin side, smoothstep
- *             e(x) = 3x² − 2x³ per tick; face = run + sg·360°·e(x) (sg + = to his right)
+ *             e(x) = 3x² − 2x³ per tick (U18/R3: blended with x² by roulette.exit, so he leaves moving);
+ *             face = run + sg·360°·smoothstep (sg + = to his right)
  *   BITE      (a CPU defender who bit on a stepover) lunges along actDir at lunge × his top speed,
  *             fading linearly to 0 over the bite (≈ lunge · top · bite_s / 2 m)
  */
@@ -222,10 +223,12 @@ function moveR2(ctx, state, i, k) {
     p.vx = ux * along; p.vy = uy * along;
     p.face = p.actDir;
   } else if (k === SK.ROULETTE) {
-    const K = S.roulette, sg = p.skill & SK_MIRROR ? -1 : 1;
+    const K = S.roulette, sg = p.skill & SK_MIRROR ? -1 : 1, a = K.exit ?? 0;
     _s[0] = p.actDir + sg * K.drift_deg * DEG; sincosAt(_s, 0);
     const x0 = t / n, x1 = (t + 1) / n;
-    const e0 = t >= n ? 1 : x0 * x0 * (3 - 2 * x0), e1 = t + 1 >= n ? 1 : x1 * x1 * (3 - 2 * x1);
+    // U18/R3: e(x) = (1 − exit)·smoothstep + exit·x² (same side_m, but he leaves at 2·exit·side_m / dur_s
+    // instead of standing still, so the spin carries him on past the man)
+    const e0 = t >= n ? 1 : (1 - a) * x0 * x0 * (3 - 2 * x0) + a * x0 * x0, e1 = t + 1 >= n ? 1 : (1 - a) * x1 * x1 * (3 - 2 * x1) + a * x1 * x1;
     const v = (K.side_m * (e1 - e0)) / dt;
     p.vx = _s[1] * v; p.vy = _s[0] * v;
     const xm = (t + 0.5) / n, em = xm >= 1 ? 1 : xm * xm * (3 - 2 * xm);
@@ -257,6 +260,29 @@ function stepoverBite(ctx, state, i) {
     const pr = pr0 < K.biteClamp[0] ? K.biteClamp[0] : pr0 > K.biteClamp[1] ? K.biteClamp[1] : pr0;
     if (rand(state) >= pr) continue;
     q.act = 'skill'; q.actT = 0; q.actDir = lunge; q.skill = SK.BITE | (p.skill & SK_MIRROR); q.skCd = K.bite_s;
+  }
+}
+
+/**
+ * U18/R3 (D-U18-R3-3): at roulette.biteAt of a roulette by carrier i, every CPU outfield defender within
+ * roulette.biteRange_m of him who is charging in (closing faster than overrun_mps), standing on his feet and
+ * not in a move, rolls the match PRNG with the stepover's formula on the roulette's numbers:
+ *   p = clamp(biteBase + bitePerPoint · (dribbling − (tackling + positioning) / 2), biteClamp)
+ * A bitten one overruns: act 'skill' kind 6 (BITE) along his own run for stepover.bite_s (moveR2), unable to
+ * steal / charge / slide meanwhile. A human defender never overruns (as the stepover's bite).
+ */
+function rouletteOverrun(ctx, state, i) {
+  const p = state.players[i], K = ctx.T.gameplay.skill.roulette, R2 = K.biteRange_m * K.biteRange_m;
+  for (let j = (1 - p.team) * 11; j < (1 - p.team) * 11 + 11; j++) {
+    const q = state.players[j];
+    if (q.ctrl >= 0 || q.sentOff || isGK(j) || isBusy(q) || q.act === 'skill') continue;
+    const dx = p.x - q.x, dy = p.y - q.y, d2 = dx * dx + dy * dy;
+    if (d2 > R2 || d2 < 1e-6) continue;
+    if ((q.vx * dx + q.vy * dy) < K.overrun_mps * sqrt(d2)) continue;       // closing speed toward him
+    const a = q.attr, pr0 = K.biteBase + K.bitePerPoint * (p.attr.dribbling - (a.tackling + a.positioning) * 0.5);
+    const pr = pr0 < K.biteClamp[0] ? K.biteClamp[0] : pr0 > K.biteClamp[1] ? K.biteClamp[1] : pr0;
+    if (rand(state) >= pr) continue;
+    q.act = 'skill'; q.actT = 0; q.actDir = atan2(q.vy, q.vx); q.skill = SK.BITE | (dx * q.vy - dy * q.vx > 0 ? SK_MIRROR : 0); q.skCd = ctx.T.gameplay.skill.stepover.bite_s;
   }
 }
 
@@ -309,12 +335,15 @@ export function skillDribble(ctx, state, i) {
  * it into 'dribble' with the ball) with the velocity the move left him.
  */
 export function stepSkill(ctx, state, i) {
-  const p = state.players[i], k = p.skill & 7;
+  const p = state.players[i], k = p.skill & 7, S = ctx.T.gameplay.skill;
   const n = skillTicks(ctx, k);
   if (k === SK.KNOCKON && state.ball.owner === i && p.actT < 1.5 * ctx.dt) knockPush(ctx, state, i);   // U17/R2: deferred CPU push
   // U17/R2: the stepover's bite roll, once, at the tick its feint shows (biteAt of the move)
   if (k === SK.STEPOVER && state.ball.owner === i && state.phase === 'play' &&
       Math.round(p.actT / ctx.dt) === Math.round(n * ctx.T.gameplay.skill.stepover.biteAt)) stepoverBite(ctx, state, i);
+  // U18/R3: a man charging in at a roulette is carried past by his own run (the roulette's "bite")
+  if (k === SK.ROULETTE && S.roulette.biteAt != null && state.ball.owner === i && state.phase === 'play' &&
+      Math.round(p.actT / ctx.dt) === Math.round(n * S.roulette.biteAt)) rouletteOverrun(ctx, state, i);
   if (p.actT >= (n - 0.5) * ctx.dt || state.phase !== 'play' || (k !== SK.KNOCKON && k !== SK.BITE && state.ball.owner !== i)) {
     p.act = 'run'; p.actT = 0; p.actDir = p.face;
   }
@@ -356,6 +385,26 @@ export function skillIntent(ctx, state, i) {
   skillControl(ctx, state, i, m);
 }
 
+/**
+ * U18/R3 (D-U18-R3-2): a CPU player whose knock-on push is still loose (ai/team.js: p.skill kind KNOCKON
+ * kept through the cooldown, ball loose, he touched it last) keeps racing onto it at sprint speed, as a human
+ * holding SPRINT does after the move (the move itself lasts knockon.dur_s only). Aims knockon.chaseLead_s
+ * ahead of the ball. Rare path (own function).
+ */
+export function knockChase(ctx, state, i) {
+  const p = state.players[i], b = state.ball, SP = ctx.T.gameplay.player.sprint;
+  let top = planSpeed(ctx.T, p) * 1.2;
+  if (SP && SP.enabled !== false && p.spr > 0) {
+    const m = SP.speedMul + SP.speedMulPerPoint * (p.attr.speed - 5);
+    if (m > 1) top *= m;
+    ctx.sprint[i] = 2;
+  }
+  const lead = ctx.T.gameplay.skill.knockon.chaseLead_s ?? 0.25;
+  const tx = b.x + b.vx * lead - p.x, ty = b.y + b.vy * lead - p.y, d = sqrt(tx * tx + ty * ty);
+  if (d < 1e-6) return;
+  ctx.ivx[i] = (tx / d) * top; ctx.ivy[i] = (ty / d) * top;
+}
+
 /** autoSteal multiplier against carrier o (actions.autoSteal, only when o.skCd > 0). */
 export function skillStealMul(ctx, o) {
   const ph = skillPhase(ctx, o), S = ctx.T.gameplay.skill;
@@ -364,3 +413,17 @@ export function skillStealMul(ctx, o) {
 
 /** The CPU defender reads carrier o late (ai/team.js jockey): advantage window on. */
 export function skillAdvantage(ctx, o) { return o.skCd > 0 && skillPhase(ctx, o) > 0; }
+
+/**
+ * U18/R3 (D-U18-R3-1): carrier o is "in a duel move": during a move of kind 1..5 (risk window included)
+ * or its advantage window after it. A CPU defender who reads a move stays on his feet: slides × skill.duelSlideMul
+ * (ai/team.js maybeSlide) and charge fouls × skill.duelChargeFoulMul (actions.challengeFoul); clean steals keep
+ * the risk / advantage multipliers (skillStealMul), so the foul risk window is shorter than the steal one.
+ * Only meaningful while o.skCd > 0 (callers test it first).
+ */
+export function skillDuel(ctx, o) {
+  const k = o.skill & 7;
+  if (k < SK.CUT || k > SK.ROULETTE) return false;
+  if (o.act === 'skill') return true;
+  return skillPhase(ctx, o) > 0;
+}

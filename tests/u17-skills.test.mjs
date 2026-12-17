@@ -229,7 +229,7 @@ test('CPU: takes on a defender 2–4.5 m goal-side; a charging defender is cut p
 });
 
 test('CPU knock-on is pushed after the AI pass (the other AI players still see their carrier that tick)', () => {
-  const c = cpuScene({ dist: 4.0, closing: -1, cpu: { stepoverP: 0, knockP: 1, knockMinD_m: 3.5, knockPace: -10 } });
+  const c = cpuScene({ dist: 4.0, closing: -1, cpu: { stepoverP: 0, knockP: 1, knockMinD_m: 3.5, knockPace: -10, knockMinSpeed: 0, knockMinRun: 0 } });   // U18/R3: standing carrier, any pace
   let k = -1, loose = false;
   for (let t = 0; t < 30 && !loose; t++) { c.sim.step(c.st, [null, null]); if (c.p.act === 'skill') { k = c.p.skill; loose = c.st.ball.owner < 0; } }
   assert.equal(k & 7, SK.KNOCKON, `knock-on (${k})`);
