@@ -2,9 +2,9 @@
  "_doc": "U17/M1 manual club table (tool-side; D-U16-2): key = league id + the English league page display name. name/short ship; the key does not. Kits are classic early-90s colours (home: shirt, shirt2, shorts, socks, pattern; away: shirt, shorts, socks).",
  "eng1": {
   "Arsenal": {
-   "name": "Highbury",
-   "short": "HIGHBURY",
-   "nameSource": "district",
+   "name": "London",
+   "short": "LONDON",
+   "nameSource": "city",
    "home": {
     "shirt": "#F00000",
     "shirt2": "#FFFFFF",
@@ -19,9 +19,9 @@
    }
   },
   "Liverpool": {
-   "name": "Anfield",
-   "short": "ANFIELD",
-   "nameSource": "district",
+   "name": "Liverpool",
+   "short": "LIVERPOOL",
+   "nameSource": "city",
    "home": {
     "shirt": "#F00000",
     "shirt2": "#FFFFFF",
@@ -87,9 +87,9 @@
    }
   },
   "Manchester United": {
-   "name": "Trafford",
-   "short": "TRAFFORD",
-   "nameSource": "district",
+   "name": "Manchester",
+   "short": "MANCHESTER",
+   "nameSource": "city",
    "home": {
     "shirt": "#F00000",
     "shirt2": "#FFFFFF",
@@ -686,9 +686,9 @@
  },
  "esp1": {
   "Barcelona": {
-   "name": "Les Corts",
-   "short": "LES CORTS",
-   "nameSource": "district",
+   "name": "Barcelona",
+   "short": "BARCELONA",
+   "nameSource": "city",
    "home": {
     "shirt": "#2050C0",
     "shirt2": "#901020",
@@ -720,9 +720,9 @@
    }
   },
   "Real Madrid": {
-   "name": "Chamartín",
-   "short": "CHAMARTIN",
-   "nameSource": "district",
+   "name": "Madrid",
+   "short": "MADRID",
+   "nameSource": "city",
    "home": {
     "shirt": "#FFFFFF",
     "shirt2": "#6030A0",
@@ -805,9 +805,9 @@
    }
   },
   "Sevilla": {
-   "name": "Nervión",
-   "short": "NERVION",
-   "nameSource": "district",
+   "name": "Sevilla",
+   "short": "SEVILLA",
+   "nameSource": "city",
    "home": {
     "shirt": "#FFFFFF",
     "shirt2": "#F00000",
@@ -1028,9 +1028,9 @@
  },
  "ita1": {
   "Sampdoria": {
-   "name": "Genova Blucerchiata",
-   "short": "GENOVA BC",
-   "nameSource": "colour",
+   "name": "Genova",
+   "short": "GENOVA",
+   "nameSource": "city",
    "home": {
     "shirt": "#2050C0",
     "shirt2": "#FFFFFF",
@@ -1045,9 +1045,9 @@
    }
   },
   "Milan": {
-   "name": "Milano Rossonera",
-   "short": "ROSSONERA",
-   "nameSource": "colour",
+   "name": "Milano",
+   "short": "MILANO",
+   "nameSource": "city",
    "home": {
     "shirt": "#F00000",
     "shirt2": "#000000",
@@ -1147,9 +1147,9 @@
    }
   },
   "Roma": {
-   "name": "Roma Giallorossa",
-   "short": "ROMA GR",
-   "nameSource": "colour",
+   "name": "Roma",
+   "short": "ROMA",
+   "nameSource": "city",
    "home": {
     "shirt": "#B01828",
     "shirt2": "#F0B000",
@@ -1164,9 +1164,9 @@
    }
   },
   "Juventus": {
-   "name": "Torino Bianconera",
-   "short": "BIANCONERA",
-   "nameSource": "colour",
+   "name": "Torino",
+   "short": "TORINO",
+   "nameSource": "city",
    "home": {
     "shirt": "#FFFFFF",
     "shirt2": "#000000",
@@ -1404,9 +1404,9 @@
    }
   },
   "Hamburger SV": {
-   "name": "Hamburg Rothosen",
+   "name": "Hamburg",
    "short": "HAMBURG",
-   "nameSource": "colour",
+   "nameSource": "city",
    "home": {
     "shirt": "#FFFFFF",
     "shirt2": "#2050C0",
@@ -1557,9 +1557,9 @@
    }
   },
   "VfL Bochum": {
-   "name": "Bochum Blau",
+   "name": "Bochum",
    "short": "BOCHUM",
-   "nameSource": "colour",
+   "nameSource": "city",
    "home": {
     "shirt": "#2050C0",
     "shirt2": "#FFFFFF",

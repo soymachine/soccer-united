@@ -17,7 +17,7 @@ online multiplayer by room code on a free backend.
 | 4. Polish, deploy notes, final report | pending |
 
 ## Key facts
-- Release version: `src/version.js` GAME_VERSION (title screen). Bump it on every website deploy (D-U14-3). Current: 0.2.0 (deployed 2026-12-17, Hosting version d9ccab507bee53ef).
+- Release version: `src/version.js` GAME_VERSION (title screen). Bump it on every website deploy (D-U14-3). Current: 0.3.0 (U17, deploy pending).
 - Reference: `ref/soccer_ref.png` 320x256, indexed, 11 colours:
   grass (112,144,0) (144,144,0) (96,144,0); white (240,240,240);
   dark green shadow (0,48,0); grey (144,144,144); black (0,0,0);
@@ -87,7 +87,7 @@ online multiplayer by room code on a free backend.
 - J2 single-player keeper: continuous control, assisted repositioning (option, default on), sweeper to 28.5 m when the ball is in the opponent half, distributions with the bars, CALL = safe back pass. LOOK (P1 B / P2 U / pad L3) pans to the ball while held. POSITION AID ring + arrow (option). Solo player can't be subbed; kick-off pan keeps him on screen.
 - M1 manager data 1990–91: data/manager/1990/{leagues,clubs,players}.json (2.0 MB, 4,832 players; 96 real clubs 90–100 % real players, 104 generated second-division clubs); altered names audited (0 equal to a real name). Spain weakest (90 % real). Report docs/research/manager-M1-data.md.
 - Tests: merged core + browser 213/214 then u10 "CPU never sprints" fixed (stale since U15b) → 15/15; manager 38/38; sim-cold-alloc passes alone (1240 B/tick, gate 1.3 KB) but flaky under parallel load.
-- Owner to decide: club names in multi-club cities (now both clubs get a district / colour name, e.g. Barcelona → Les Corts, Milan → Milano Rossonera); deploy as 0.3.0.
+- Owner: the big club keeps the city name (D-U17-1); released as 0.3.0.
 
 ## U16 result (owner answers D-U16-0; R1 + J1 + M0) — 2026-12-17
 - R1 dribbling (humans): double tap of SPRINT (0.25 s) + stick vs the run at the first tap: forward = knock-on (5.6–7.7 m by pace), 60–120° = cut (1.7 m), back = drag-back (180°). Act 'skill' (subtypes 4–5 reserved for stepover/roulette, R2). Risk/advantage windows, cooldown 0.8 s. PROTO 7, FULL v11. Clips skill_cut/knockon/dragback.
