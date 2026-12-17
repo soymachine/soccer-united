@@ -17,6 +17,9 @@
 //                                                 without the ball: slide tackle at once
 //   SPRINT (U10)    held while moving in open play: top speed × sprintMul (pace) while the player's
 //                   sprint energy (player.spr) lasts (sprintEnergy); nothing else changes (D-U10-2)
+//   SPRINT ×2 (U16/R1, D-U16-R1-2) double tap (two presses within skill.tapWindow_s) with the ball at
+//                   his feet in open play = a dribbling move (skills.js); the stick at the second press vs
+//                   the run at the first press: ahead = KNOCK-ON (along the stick), side = CUT, back = DRAG-BACK
 //   keeper holding  tap → throw, hold → punt; auto-release after keeper.holdAutoRelease_s
 //   KEEPER (U11)    press: control of the team's goalkeeper (ctl.gk = 1); press again, B+Y / LB / RB or Y:
 //                   back to the outfielder a switch would give. While selected and without the ball:
@@ -71,6 +74,7 @@ import {
   attackAngle, attackGoalY, planSpeed, otherSlot,
 } from './common.js';
 import { barFrac } from './kickplan.js';
+import { canSkill, skillPick, startSkill, skillControl } from './skills.js';   // U16/R1 dribbling moves
 
 // 16-direction stick LUT (dmath, built once at load: deterministic)
 const DIRS = 16;
@@ -202,7 +206,7 @@ function gesture(ctx, state, s, A) {
 
 /** §4.8 step 1b — switching and intents for every human-controlled player. */
 export function controlHumans(ctx, state, inputs) {
-  const C = ctx.T.gameplay.controls, dt = ctx.dt, b = state.ball, SPR = ctx.T.gameplay.player.sprint;
+  const C = ctx.T.gameplay.controls, dt = ctx.dt, b = state.ball, SPR = ctx.T.gameplay.player.sprint, SKT = ctx.T.gameplay.skill;
   ctx.sprint.fill(0);
   for (let s = 0; s < 2; s++) {
     const c = state.ctl[s], inp = inputs ? inputs[s] : null;
@@ -219,6 +223,19 @@ export function controlHumans(ctx, state, inputs) {
     c.prevThru = thru;
     const pressLoft = press2 && !thru, pressThru = pressT && !fire2, pressSw = press2 || pressT;
     c.switchT += dt;
+    // U16/R1 (D-U16-R1-2): SPRINT double tap = a dribbling move. sprT = s since the first press (−1 none),
+    // sprA = his facing at that press (the run the move is judged against). Deterministic from the
+    // per-tick SPRINT bit (no new input bit: works the same online / under rollback).
+    let dbl = false;
+    if (SKT && SKT.enabled !== false) {
+      const spr = !!inp?.sprint, pressSpr = spr && !c.prevSpr;
+      c.prevSpr = spr;
+      if (c.sprT >= 0) { c.sprT += dt; if (c.sprT > SKT.tapWindow_s) c.sprT = -1; }
+      if (pressSpr) {
+        if (c.sprT >= 0) { dbl = true; c.sprT = -1; }
+        else { c.sprT = 0; c.sprA = state.ctrlOf[s] >= 0 ? state.players[state.ctrlOf[s]].face : 0; }
+      }
+    }
     // U11 (D-U11-3): KEEPER button = select the goalkeeper / back to the outfield (ctl.gk)
     if (inp?.keeper || c.prevGk || c.gk || c.gkH) keeperSel(ctx, state, s, !!inp?.keeper);   // (own function: rare path)
 
@@ -267,6 +284,12 @@ export function controlHumans(ctx, state, inputs) {
     if (isScripted(p.act)) { c.fireT = -1; c.nbT = fire ? -2 : -1; c.shootT = -1; c.loftT = -1; c.thruT = -1; continue; }
     // U4-fix-game (D-U4-fix-game-2): a press made during his own 'kick' is armed (nbT 0) but only
     // starts counting once the kick ends, so a hold right after a pass can still slide
+    // U16/R1: during a dribbling move the move drives him (skills.skillControl); buttons are not read
+    if (p.act === 'skill') {
+      c.fireT = -1; c.shootT = -1; c.loftT = -1; c.thruT = -1; c.nbT = fire ? -2 : -1; ctx.sprint[i] = 0;
+      skillControl(ctx, state, i, SPR && SPR.enabled !== false ? sprintMul(SPR, p.attr.speed) : 1);
+      continue;
+    }
     if (p.act === 'kick') { c.fireT = -1; c.shootT = -1; c.loftT = -1; c.thruT = -1; if (press) c.nbT = 0; else if (!fire) c.nbT = -1; continue; }
     const owns = b.owner === i;
     if (owns) c.nbT = fire ? -2 : -1;     // a press made with the ball never becomes a no-ball tap/hold
@@ -287,6 +310,16 @@ export function controlHumans(ctx, state, inputs) {
     // ---- outfield with the ball ----
     if (owns) {
       const aim = mag > 0 ? ctx.stickAng[s] : p.face;
+      // U16/R1 (D-U16-R1-2): SPRINT double tap → a dribbling move picked by the stick vs the run
+      if (dbl && c.shootT < 0 && c.loftT < 0 && c.thruT < 0 && canSkill(ctx, state, i)) {
+        const sub = skillPick(SKT, c.sprA, ctx.stickAng[s], mag);
+        if (sub) {
+          c.fireT = -1; ctx.sprint[i] = 0;
+          startSkill(ctx, state, i, sub, c.sprA, ctx.stickAng[s]);
+          skillControl(ctx, state, i, SPR && SPR.enabled !== false ? sprintMul(SPR, p.attr.speed) : 1);
+          continue;
+        }
+      }
       if (C.passOnPress === false) { legacyWithBall(ctx, state, s, i, p, c, C, dt, aim, mag, fire, press, release, press2, pressS, releaseS, shoot); continue; }
       // U9 (D-U9-1, owner round 9): one charge at a time. SHOOT / B / Y: hold = charge bar
       // (controls.barTime_s), release (or barHoldFull_s at full) = the kick with the bar fraction f:

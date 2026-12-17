@@ -29,7 +29,8 @@ export const PHASES = Object.freeze(['kickoff', 'play', 'goal', 'throw', 'corner
   'shootout']);                    // knockout: penalty shootout pause (before / between kicks; rules.js)
 export const ACTS = Object.freeze(['idle', 'run', 'dribble', 'windup', 'kick', 'slide', 'down', 'header', 'dive', 'catch', 'hold', 'throwin', 'celebrate',
   'getup',     // U4 (D-U4-game-0): every 'down' ends with 'getup' (foulSeq.getup_s) before 'idle'
-  'divehead', 'roll']);   // U13 (D-U13-2/3): diving header (then 'down'), tumble after a hard foul (then 'down')
+  'divehead', 'roll',     // U13 (D-U13-2/3): diving header (then 'down'), tumble after a hard foul (then 'down')
+  'skill']);              // U16/R1 (D-U16-R1-1): a dribbling move (cut / knock-on / drag-back …; subtype p.skill, src/game/skills.js)
 export const ROLES = Object.freeze(['GK', 'DF', 'MF', 'FW']);
 export const EVENT_KINDS = Object.freeze(['kick', 'bounce', 'post', 'goal', 'out', 'foul', 'card', 'whistle', 'save', 'tackle', 'phase',
   'net', 'deflect',      // B2/S6a: + net (ball hits a net panel), deflect (ball off a player body)
@@ -137,7 +138,8 @@ export const CTL_KEYS = Object.freeze(['fireT', 'prevFire', 'prevFire2', 'atKick
 // U11 (D-U11-3): gk = 1 while this slot has selected its keeper (KEEPER button), prevGk = that button held last
 // tick, gkH = the height of the controlled keeper's current dive (0 none / AI, 1 low, 2 mid)
 export function makeCtl() { return stabilizeShape({ fireT: -1, prevFire: false, prevFire2: false, atKicker: -1, switchT: 0, aim: 0, nbT: -1, prevShoot: false, shootT: -1, lockK: -2,
-  prevThru: false, loftT: -1, thruT: -1, assist: 0, asOwn: -2, tx: -1, ty: -1, gk: 0, prevGk: false, gkH: 0 }); }
+  prevThru: false, loftT: -1, thruT: -1, assist: 0, asOwn: -2, tx: -1, ty: -1, gk: 0, prevGk: false, gkH: 0,
+  prevSpr: false, sprT: -1, sprA: 0 }); }   // U16/R1 (D-U16-R1-2): SPRINT held last tick; s since the first tap of a possible double tap (−1 none); his facing at that tap
 
 /**
  * Match bookkeeping (src/game/rules.js, actions.js, ai/*). All numbers.
@@ -294,6 +296,8 @@ function makePlayer(id) {
     act: 'idle', actT: 0, actDir: 0, stamina: 1, card: 0, sentOff: false,
     ctrl: -1,
     spr: 1,          // U10: sprint energy 0..1 (control.js / sim.js sprintEnergy; gameplay.player.sprint)
+    skill: 0,        // U16/R1: dribbling-move subtype byte (skills.js: kind = skill & 7, bit 3 = mirrored side); kept until skCd runs out
+    skCd: 0,         // U16/R1: s left of the dribbling-move cooldown (0 = ready)
     attr: { ...DEFAULT_ATTR },
   };
   stabilizeShape(p); stabilizeShape(p.attr);
@@ -558,7 +562,7 @@ function copyMatch(d, s) {
     q.id = p.id; q.team = p.team; q.num = p.num; q.role = p.role;
     q.x = p.x; q.y = p.y; q.vx = p.vx; q.vy = p.vy; q.face = p.face;
     q.act = p.act; q.actT = p.actT; q.actDir = p.actDir; q.stamina = p.stamina; q.card = p.card; q.sentOff = p.sentOff;
-    q.ctrl = p.ctrl; q.spr = p.spr;
+    q.ctrl = p.ctrl; q.spr = p.spr; q.skill = p.skill ?? 0; q.skCd = p.skCd ?? 0;   // U16/R1
     const pa = p.attr, qa = q.attr;
     qa.speed = pa.speed; qa.shooting = pa.shooting; qa.passing = pa.passing; qa.tackling = pa.tackling; qa.keeping = pa.keeping;
     qa.endurance = pa.endurance; qa.positioning = pa.positioning; qa.vision = pa.vision; qa.heading = pa.heading; qa.dribbling = pa.dribbling;
@@ -571,6 +575,7 @@ function copyMatch(d, s) {
     e.prevShoot = c.prevShoot ?? false; e.shootT = c.shootT ?? -1; e.lockK = c.lockK ?? -2;
     e.prevThru = c.prevThru ?? false; e.loftT = c.loftT ?? -1; e.thruT = c.thruT ?? -1; e.assist = c.assist ?? 0; e.asOwn = c.asOwn ?? -2; e.tx = c.tx ?? -1; e.ty = c.ty ?? -1;
     e.gk = c.gk ?? 0; e.prevGk = c.prevGk ?? false; e.gkH = c.gkH ?? 0;   // U11
+    e.prevSpr = c.prevSpr ?? false; e.sprT = c.sprT ?? -1; e.sprA = c.sprA ?? 0;   // U16/R1
   }
   const x = s.aux, y = d.aux;
   y.started = x.started; y.ref = x.ref; y.halfLen = x.halfLen; y.firstKick = x.firstKick; y.kickId = x.kickId; y.kickT = x.kickT;
@@ -678,6 +683,7 @@ export function hashState(state) {
       .q(p.x, Q.POS).q(p.y, Q.POS).q(p.vx, Q.VEL).q(p.vy, Q.VEL).q(p.face, Q.TIME)
       .u32(actIndex(p.act)).q(p.actT, Q.TIME).q(p.actDir, Q.TIME).q(p.stamina, Q.TIME)
       .u32(p.card).bool(p.sentOff).i32(p.ctrl).q(p.spr, Q.TIME);   // U10: sprint energy
+    if (p.skill || p.skCd) h.u32(16).u32(p.skill & 255).q(p.skCd, Q.TIME);   // U16/R1: only when used (CPU-only goldens unchanged)
     const a = p.attr;
     h.q(a.speed, 16).q(a.shooting, 16).q(a.passing, 16).q(a.tackling, 16).q(a.keeping, 16);
     if (a.endurance !== undefined) h.q(a.endurance, 16).q(a.positioning, 16).q(a.vision, 16).q(a.heading, 16).q(a.dribbling, 16);   // U5
@@ -706,6 +712,7 @@ export function hashState(state) {
         h.u32(4).q(c.loftT ?? -1, Q.TIME).q(c.thruT ?? -1, Q.TIME).bool(!!c.prevThru).i32(c.assist | 0).i32(c.asOwn ?? -2).q(c.tx ?? -1, Q.POS).q(c.ty ?? -1, Q.POS);
       }
       if (c.gk || c.prevGk || c.gkH) h.u32(5).i32(c.gk | 0).bool(!!c.prevGk).i32(c.gkH | 0);   // U11: only when used
+      if (c.prevSpr || (c.sprT ?? -1) >= 0) h.u32(6).bool(!!c.prevSpr).q(c.sprT ?? -1, Q.TIME).q(c.sprA ?? 0, Q.TIME);   // U16/R1: only when used
     }
   } else h.u32(0);
   if (state.aux) { const a = state.aux; for (let i = 0; i < AUX_KEYS.length; i++) h.q(a[AUX_KEYS[i]], Q.TIME); } else h.u32(0);

@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import * as S from '../src/game/state.js';
 import teamsJson from '../data/teams.json' with { type: 'json' };
 
-const PLAYER_KEYS = ['id', 'team', 'num', 'role', 'x', 'y', 'vx', 'vy', 'face', 'act', 'actT', 'actDir', 'stamina', 'card', 'sentOff', 'ctrl', 'spr', 'attr'];   // U10: + spr (sprint energy)
+const PLAYER_KEYS = ['id', 'team', 'num', 'role', 'x', 'y', 'vx', 'vy', 'face', 'act', 'actT', 'actDir', 'stamina', 'card', 'sentOff', 'ctrl', 'spr', 'skill', 'skCd', 'attr'];   // U10: + spr (sprint energy); U16/R1: + skill, skCd (dribbling move)
 
 test('createMatch returns exactly the §4.3 shape', () => {
   const s = S.createMatch({ seed: 7 });

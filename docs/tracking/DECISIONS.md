@@ -1264,3 +1264,20 @@ FRONT codes against this; GAME owns every file named here. Everything is pure an
 - Single-player mode: the player is chosen before each match (no fixed career player yet). No local co-op in this mode in the first version. No far-zoom step for the keeper for now.
 - Manager mode: start year decided after the M0 data probe. Club names derived from the city ("Barcelona", "Milano"), no crests, kit colours only. Second division generated (synthetic clubs and squads) in the first version. wikidata.org may be used (this environment's network is unrestricted; checked reachable). Your own fixture each matchday: play it or simulate it, your choice.
 - Order: the plan's proposal: dribbling R1 + single-player J1 first, manager M0 (data probe, tools only) in parallel.
+
+### D-U16-R1-1: dribbling moves are an act with a subtype byte, scripted, no extra physics
+- Act `'skill'` (ACTS index 16) + `p.skill` (kind & 7, bit 3 = cut to his left) + `p.skCd` cooldown. The 3-bit kind fits the owner's five moves (cut 1, knock-on 2, drag-back 3, stepover 4, roulette 5). A cut / drag-back moves the player along a script counted in ticks (exact geometry: the cut's lateral offset is side_m · x²), and steers the ball through the normal dribble spring with a scripted target; the knock-on pushes the ball loose and runs after it with the normal mover. Not a scripted act in `isScripted` terms, so possession, the spring and tackles keep working.
+- Why: deterministic and rollback-safe with dmath only (no PRNG), cheap, and readable on 16-px sprites.
+
+### D-U16-R1-2: entry = SPRINT double tap read from the per-tick SPRINT bit
+- Two presses within 0.25 s (from the first press). The stick at the second press is compared with his facing at the FIRST press (`ctl.sprA`): the player turns toward the stick in the ticks between, so comparing with the current facing would turn a cut into a knock-on. While a first tap is pending, a stick reverse does not lose the ball (`loseOnReverse`), so the stick can be flicked back for a drag-back. Needs ≥ sprCost sprint energy; costs it. No new input bit (online / replay inputs unchanged).
+- The knock-on goes along the stick (within 60° of the run), not along the run.
+
+### D-U16-R1-3: risk and advantage windows
+- Risk: early in a cut the ball is off the foot (+0.25 m lead); autoSteal × 1.6. Advantage: from 50 % of a cut (30 % of a knock-on, 60 % of a drag-back) until 0.25 s after it, autoSteal × 0.45 and a jockeying CPU defender aims at where the carrier was 0.3 s ago and does not commit. The CPU-only goldens are unchanged because only a carrier with `skCd > 0` changes anything.
+
+### D-U16-R1-4: net contract
+- PROTO 7, FULL v11 (skill, skCd per player; ctl prevSpr bit, sprT, sprA). The SNAPSHOT keeps 215 B: act `'skill'` is sent as anim code 48 + subtype (codes 48..63 are reserved for it; real act indexes must stay < 48).
+
+### D-U16-R1-5: clips derived from existing keys
+- `skill_cut` (+ mirror `skill_cut_R`), `skill_knockon`, `skill_dragback` from run / sprint / pass / shot / idle keys (`tools/anim/specs/gen/u16_skills.mjs`), as U15's dive_low. The view fits each to the move's dur_s. No fal spend; a video-derived version can replace them later.

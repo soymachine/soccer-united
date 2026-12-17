@@ -75,6 +75,8 @@ import {
 import { TAU } from '../engine/math/dmath.js';
 
 export const MSG = Object.freeze({ SNAPSHOT: 1, INPUT: 2, PING: 3, PONG: 4, FULL: 5 });
+/** U16/R1: SNAPSHOT anim code of act 'skill' with subtype 0 (codes SKILL_CODE..63 = 'skill' + p.skill & 15). */
+export const SKILL_CODE = 48;
 export const SNAPSHOT_BYTES = 215;
 /** Knockout snapshot: the 215 bytes + a 16-byte tail (half, shootout aux); see the layout. */
 export const SNAPSHOT_KO_BYTES = 231;
@@ -229,7 +231,8 @@ export function encodeSnapshot(state, meta, guestSlot = 1, out = null) {
     v.setUint16(o, qPos(p.x), true);
     v.setUint16(o + 2, qPos(p.y), true);
     v.setUint8(o + 4, qAng(p.face));
-    v.setUint8(o + 5, ACTS.indexOf(p.act) & 63);
+    // U16/R1 (D-U16-R1-4): a dribbling move rides as anim code SKILL_CODE + subtype (48..63; acts stay < 48)
+    v.setUint8(o + 5, p.act === 'skill' ? SKILL_CODE + ((p.skill ?? 0) & 15) : ACTS.indexOf(p.act) & 63);
     v.setUint8(o + 6, qTicks(p.actT, ACT_T_MAX));
     v.setUint8(o + 7, (p.card & 3) | (p.sentOff ? 4 : 0) | (((p.ctrl + 1) & 3) << 3) | (b.owner === i ? 32 : 0)
       | (i < 7 ? ((hbits >> (2 * i)) & 3) << 6 : 0));
@@ -324,7 +327,9 @@ export function decodeSnapshot(bytes, state, guestSlot = 1, meta = createSnapMet
     p.x = dPos(v.getUint16(o, true));
     p.y = dPos(v.getUint16(o + 2, true));
     p.face = dAng(v.getUint8(o + 4));
-    p.act = ACTS[v.getUint8(o + 5) & 63] ?? 'idle';
+    const ac = v.getUint8(o + 5) & 63;
+    if (ac >= SKILL_CODE) { p.act = 'skill'; p.skill = ac - SKILL_CODE; }   // U16/R1: the move's subtype for the guest's animation
+    else p.act = ACTS[ac] ?? 'idle';
     const at = v.getUint8(o + 6);
     if (!(at === ACT_T_MAX && p.actT >= ACT_T_MAX / TICK_HZ)) p.actT = at / TICK_HZ;
     const f = v.getUint8(o + 7);
@@ -399,7 +404,7 @@ export function decodePingPong(bytes, out = { type: 0, t0: 0, tRemote: 0 }) {
 // FULL keyframe — every MatchState field, exact (f64 for continuous values).
 // Carries form/ctl/aux (D-S6-2). Sent on the reliable channel.
 // ---------------------------------------------------------------------------
-const FULL_VERSION = 10;   // 10 (U11): ctl flag byte (after asOwn) + bit 2 gk (keeper selected), bit 3 prevGk, bits 4–5 gkH (dive height); 9 (U10): + f64 spr (sprint energy) per player after stamina; 8 (U9): + ctl.loftT f64, thruT f64, i16 asOwn, u8 (bit 0 prevThru, bit 1 assist), f64 tx, ty after lockK; knockout (no version bump): + u8 n, f64 × KO_AUX_KEYS appended after the insts (a decoder reads them if present); 7 (U7): + ctl.shootT f64, lockK i16 after nbT, ctl byte bit 1 = prevShoot; 6 (U6, D-U6-game-0): + inst u8 × 11 per team after the duties, U6 AUX_KEYS (bp*, subs*); 5 (U5, D-U5-game-contract): attrs u8 × ATTRS (10), U5 AUX_KEYS, then tac u8 × TAC_KEYS + duty u8 × 11 per team after the referee; 4 (U4): + ctl.nbT, AUX_KEYS + fs*; 2 (U2): + f64 aux.pitch after the AUX_KEYS block; 3 (U3): + the referee after it
+const FULL_VERSION = 11;   // 11 (U16/R1): + u8 skill, f64 skCd per player after spr; ctl flag byte bit 6 prevSpr, + f64 sprT, sprA after ty; 10 (U11): ctl flag byte (after asOwn) + bit 2 gk (keeper selected), bit 3 prevGk, bits 4–5 gkH (dive height); 9 (U10): + f64 spr (sprint energy) per player after stamina; 8 (U9): + ctl.loftT f64, thruT f64, i16 asOwn, u8 (bit 0 prevThru, bit 1 assist), f64 tx, ty after lockK; knockout (no version bump): + u8 n, f64 × KO_AUX_KEYS appended after the insts (a decoder reads them if present); 7 (U7): + ctl.shootT f64, lockK i16 after nbT, ctl byte bit 1 = prevShoot; 6 (U6, D-U6-game-0): + inst u8 × 11 per team after the duties, U6 AUX_KEYS (bp*, subs*); 5 (U5, D-U5-game-contract): attrs u8 × ATTRS (10), U5 AUX_KEYS, then tac u8 × TAC_KEYS + duty u8 × 11 per team after the referee; 4 (U4): + ctl.nbT, AUX_KEYS + fs*; 2 (U2): + f64 aux.pitch after the AUX_KEYS block; 3 (U3): + the referee after it
 
 function writer(cap) {
   const w = { buf: new Uint8Array(cap), v: null, o: 0 };
@@ -454,6 +459,7 @@ function writeFull(w, s) {
     W.u8(w, p.id); W.u8(w, p.team); W.u8(w, p.num); W.u8(w, enumW(ROLES, p.role));
     W.f64(w, p.x); W.f64(w, p.y); W.f64(w, p.vx); W.f64(w, p.vy); W.f64(w, p.face);
     W.u8(w, enumW(ACTS, p.act)); W.f64(w, p.actT); W.f64(w, p.actDir); W.f64(w, p.stamina); W.f64(w, p.spr);
+    W.u8(w, (p.skill ?? 0) & 255); W.f64(w, p.skCd ?? 0);   // U16/R1
     W.u8(w, p.card); W.u8(w, p.sentOff ? 1 : 0); W.i8(w, p.ctrl);
     const a = p.attr; for (let k = 0; k < ATTRS.length; k++) W.u8(w, a[ATTRS[k]] | 0);   // integers 0..10 (createMatch)
   }
@@ -466,8 +472,8 @@ function writeFull(w, s) {
     W.f64(w, c.fireT); W.u8(w, (c.prevFire ? 1 : 0) | (c.prevShoot ? 2 : 0)); W.u8(w, c.prevFire2 ? 1 : 0);   // U7: bit 1 = prevShoot
     W.i16(w, c.atKicker); W.f64(w, c.switchT); W.f64(w, c.aim); W.f64(w, c.nbT ?? -1); W.f64(w, c.shootT ?? -1); W.i16(w, c.lockK ?? -2);
     W.f64(w, c.loftT ?? -1); W.f64(w, c.thruT ?? -1); W.i16(w, c.asOwn ?? -2);
-    W.u8(w, (c.prevThru ? 1 : 0) | (c.assist ? 2 : 0) | (c.gk ? 4 : 0) | (c.prevGk ? 8 : 0) | (((c.gkH ?? 0) & 3) << 4));   // U9; U11: bit 2 gk, bit 3 prevGk, bits 4–5 gkH
-    W.f64(w, c.tx ?? -1); W.f64(w, c.ty ?? -1);
+    W.u8(w, (c.prevThru ? 1 : 0) | (c.assist ? 2 : 0) | (c.gk ? 4 : 0) | (c.prevGk ? 8 : 0) | (((c.gkH ?? 0) & 3) << 4) | (c.prevSpr ? 64 : 0));   // U9; U11: bit 2 gk, bit 3 prevGk, bits 4–5 gkH; U16/R1: bit 6 prevSpr
+    W.f64(w, c.tx ?? -1); W.f64(w, c.ty ?? -1); W.f64(w, c.sprT ?? -1); W.f64(w, c.sprA ?? 0);   // U16/R1: sprT, sprA
   }
   const aux = s.aux ?? makeAux({}, s.rngState);
   W.u8(w, AUX_KEYS.length);
@@ -528,6 +534,7 @@ export function decodeFull(bytes, state) {
     p.id = R.u8(r); p.team = R.u8(r); p.num = R.u8(r); p.role = ROLES[R.u8(r)] ?? 'MF';
     p.x = R.f64(r); p.y = R.f64(r); p.vx = R.f64(r); p.vy = R.f64(r); p.face = R.f64(r);
     p.act = ACTS[R.u8(r)] ?? 'idle'; p.actT = R.f64(r); p.actDir = R.f64(r); p.stamina = R.f64(r); p.spr = R.f64(r);
+    p.skill = R.u8(r); p.skCd = R.f64(r);   // U16/R1
     p.card = R.u8(r); p.sentOff = R.u8(r) === 1; p.ctrl = R.i8(r);
     if (!p.attr) p.attr = {};
     const a = p.attr; for (let k = 0; k < ATTRS.length; k++) a[ATTRS[k]] = R.u8(r);
@@ -542,8 +549,8 @@ export function decodeFull(bytes, state) {
     const c = state.ctl[k];
     c.fireT = R.f64(r); { const f = R.u8(r); c.prevFire = (f & 1) !== 0; c.prevShoot = (f & 2) !== 0; } c.prevFire2 = R.u8(r) === 1;
     c.atKicker = R.i16(r); c.switchT = R.f64(r); c.aim = R.f64(r); c.nbT = R.f64(r); c.shootT = R.f64(r); c.lockK = R.i16(r);
-    c.loftT = R.f64(r); c.thruT = R.f64(r); c.asOwn = R.i16(r); { const f = R.u8(r); c.prevThru = (f & 1) !== 0; c.assist = (f & 2) ? 1 : 0; c.gk = (f & 4) ? 1 : 0; c.prevGk = (f & 8) !== 0; c.gkH = (f >> 4) & 3; }   // U9; U11 keeper bits
-    c.tx = R.f64(r); c.ty = R.f64(r);
+    c.loftT = R.f64(r); c.thruT = R.f64(r); c.asOwn = R.i16(r); { const f = R.u8(r); c.prevThru = (f & 1) !== 0; c.assist = (f & 2) ? 1 : 0; c.gk = (f & 4) ? 1 : 0; c.prevGk = (f & 8) !== 0; c.gkH = (f >> 4) & 3; c.prevSpr = (f & 64) !== 0; }   // U9; U11 keeper bits; U16/R1 prevSpr
+    c.tx = R.f64(r); c.ty = R.f64(r); c.sprT = R.f64(r); c.sprA = R.f64(r);
   }
   if (!state.aux) state.aux = makeAux({}, state.rngState);
   const na = R.u8(r);

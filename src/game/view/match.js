@@ -55,6 +55,8 @@
 //   catch / hold       'gk_catch' held on its last key; the ball is drawn in the hands
 //   throwin            'throwin' held at its windup key, ball above the head
 //   celebrate          pickCelebration(seed): 'celeb_run' (loop) or 'celeb_kneeslide'
+//   skill              U16/R1: 'skill_cut' (to his left; 'skill_cut_R' to his right) / 'skill_knockon' /
+//                      'skill_dragback' by p.skill (skills.js), fitted to gameplay.skill.<kind>.dur_s
 //
 // Presentation only: never writes the MatchState. Allocation-free per frame
 // after creation (reused input objects, draws and arrays).
@@ -134,7 +136,7 @@ export function createMatchView({ T, palette, lib, setup, cv = null }) {
   // drawn-facing filter (B3-fix-render, motion critic: A→B→A facing flicker)
   const faceHold = MV.facingHoldTicks ?? 3, faceInstant = MV.facingInstantSpeed_mps ?? 1.5;
   const faceSteps = (T.render && T.render.characters && T.render.characters.facingSteps) || 8;
-  const Kp = G.keeper || {}, Tk = G.tackle || {};
+  const Kp = G.keeper || {}, Tk = G.tackle || {}, Sk = G.skill || {};   // U16/R1: dribbling-move lengths
   const diveTotal = (Kp.diveTime_s ?? 0.5) + (Kp.diveGround_s ?? 0.6);
   const LOW_DIVE_Z = 0.55;   // U15: ball height (m) where it meets the keeper below which he dives flat ('dive_low')
   let curState = null;       // U15: the state being drawn (a human keeper's chosen dive height, ctl.gkH)
@@ -352,6 +354,13 @@ export function createMatchView({ T, palette, lib, setup, cv = null }) {
       case 'throwin':
         play(an, 'throwin', {});                      // held at its windup key (ball over the head)
         break;
+      case 'skill': {                                 // U16/R1: a dribbling move, fitted to its sim length (skills.js)
+        const k = (p.skill ?? 0) & 7;
+        const nm = k === 1 ? ((p.skill & 8) ? 'skill_cut' : 'skill_cut_R') : k === 2 ? 'skill_knockon' : k === 3 ? 'skill_dragback' : '';
+        const dur = k === 1 ? Sk.cut?.dur_s : k === 2 ? Sk.knockon?.dur_s : k === 3 ? Sk.dragback?.dur_s : 0;
+        if (nm && lib.get(nm)) play(an, nm, { rate: clampRate(clipDur(nm) / (dur || clipDur(nm))) });
+        break;
+      }
       case 'celebrate': {
         const c = pickCelebration(((setup.seed >>> 0) ^ Math.imul(p.num + 1, 0x9e3779b1) ^ r.lastTick) >>> 0);
         play(an, c, c === 'celeb_kneeslide' ? { holdEnd: true } : {});

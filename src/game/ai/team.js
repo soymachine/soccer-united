@@ -20,6 +20,7 @@
 // decisionNoise, aimSigma_deg, passSigma_deg, stealMul, slideRate_perS,
 // cpuSpeedMul and keeperReaction_s.
 
+import { skillAdvantage } from '../skills.js';   // U16/R1: a dribbling move's advantage window
 import { rand } from '../../engine/math/prng.js';
 import { CX, LENGTH, WIDTH, defendedEnd, objInPenaltyBox } from '../pitch.js';
 import { REQ, atan2, atan2R, sincosAt, sqrt, abs, isScripted, isGK, isBusy, attackGoalY, attackAngle, ownGoalY, attackSign } from '../common.js';
@@ -215,6 +216,9 @@ function jockey(ctx, state, i) {
   if (qx * qx + qy * qy > A.roles.jockeyRange_m * A.roles.jockeyRange_m) return false;
   const lv = levelOf(ctx, state, p.team);
   const W = Math.max(1, Math.round(A.roles.challengeWindow_s / ctx.dt));
+  // U16/R1 (D-U16-R1-3): wrong-footed by a dribbling move (its advantage window): no commit, and he
+  // reads the carrier skill.advReadLag_s late (jockeys off where the carrier was)
+  if (o.skCd > 0 && skillAdvantage(ctx, o)) return jockeyLate(ctx, state, i, o);
   if (windowHash(((state.tick + i * 11) / W) | 0, i, state.aux.firstKick + state.aux.ref * 2) < lv.challengeCommit * A.roles.commitMul) return false;
   const ogy = ownGoalY(p.team, state.half), dx = CX - o.x, dy = ogy - o.y, l = sqrt(dx * dx + dy * dy) || 1;
   const jm = lv.jockey_m * A.roles.jockeyMul;
@@ -258,8 +262,21 @@ function doubleMove(ctx, state, i, poss) {
   maybeSlide(ctx, state, i, poss);
 }
 
+/** U16/R1: jockey off the carrier's position skill.advReadLag_s ago (a late read; rare path, own function). */
+function jockeyLate(ctx, state, i, o) {
+  const p = state.players[i], lag = ctx.T.gameplay.skill.advReadLag_s, lv = levelOf(ctx, state, p.team), A = ctx.AIt[p.team];
+  const ox = o.x - o.vx * lag, oy = o.y - o.vy * lag;
+  const ogy = ownGoalY(p.team, state.half), dx = CX - ox, dy = ogy - oy, l = sqrt(dx * dx + dy * dy) || 1;
+  const jm = lv.jockey_m * A.roles.jockeyMul;
+  _t[0] = ox + (dx / l) * jm; _t[1] = oy + (dy / l) * jm;
+  moveToT(ctx, state, i, _t, true, 0);
+  return true;
+}
+
 /** U15: the doubler commits to the ball in the same difficulty-scaled challenge windows as a jockeying chaser. */
 function jockeyCommit(ctx, state, i) {
+  const o = state.players[state.ball.owner];
+  if (o && o.skCd > 0 && skillAdvantage(ctx, o)) return false;   // U16/R1: wrong-footed by a dribbling move
   const A = ctx.AIt[state.players[i].team], lv = levelOf(ctx, state, state.players[i].team);
   const W = Math.max(1, Math.round(A.roles.challengeWindow_s / ctx.dt));
   return windowHash(((state.tick + i * 11) / W) | 0, i, state.aux.firstKick + state.aux.ref * 2) < lv.challengeCommit * A.roles.commitMul;

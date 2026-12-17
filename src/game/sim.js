@@ -44,6 +44,7 @@ import { rules, initMatch, halfLength } from './rules.js';
 import { buildAiView, compileDuties, tacSig, adjBand, adjMods, NF } from './tactics.js';
 import { REQ, isScripted, isGK, clamp, humanSlotOf, attackGoalY, sqrt, atan2 } from './common.js';
 import { SURFACES } from './conditions.js';
+import { skillMove } from './skills.js';   // U16/R1 dribbling moves (scripted kinematics of a cut / drag-back)
 
 const HELD = BALL_FLAGS.HELD;
 
@@ -618,7 +619,8 @@ function movePlayers(ctx, state) {
     if (ctx.mpKey[i] !== key || ctx.mpSpd[i] !== spd) { ctx.mpKey[i] = key; ctx.mpSpd[i] = spd; moverParams(ctx, p, withBall, (cpu ? lvl.cpuSpeedMul : 1) * (spr ? sprintMul(T.gameplay.player.sprint, spd) : 1), bucket, i); }
     if (p.act === 'kick' || p.act === 'catch' || p.act === 'throwin') { ctx.ivx[i] = 0; ctx.ivy[i] = 0; }
     if (withBall && state.phase === 'play') loseOnReverse(ctx, state, i);
-    stepMoverV(p, ctx.ivx, ctx.ivy, i, ctx.MP[i]);
+    // U16/R1 (D-U16-R1-1): a cut / drag-back moves him along its script instead of the mover
+    if (p.act !== 'skill' || !skillMove(ctx, state, i)) stepMoverV(p, ctx.ivx, ctx.ivy, i, ctx.MP[i]);
     if (ctx.stamBucket > 0 && !isGK(i)) fatigue(ctx, state, p);
     // locomotion act from motion / possession
     if (p.act === 'idle' || p.act === 'run' || p.act === 'dribble') {

@@ -25,6 +25,7 @@ import {
   REQ, cos, sin, atan2, wrapAngle, DEG, sqrt, abs, clamp, lerp, lerp2, dist, distToSeg, isScripted, isBusy, isFloored,
   attackGoalY, attackAngle, isGK, setControl, slotFor, planSpeed, sincosAt,
 } from './common.js';
+import { skillDribble, stepSkill, coolSkill, skillStealMul } from './skills.js';   // U16/R1 dribbling moves
 
 const HELD = BALL_FLAGS.HELD;
 const TAN12 = 0.21255656167002213;          // tan(12°), shot goal-assist cone
@@ -818,8 +819,10 @@ export function stepActs(ctx, state) {
     const p = state.players[i];
     if (p.sentOff) continue;
     p.actT += dt;
+    if (p.skCd > 0) coolSkill(p, dt);             // U16/R1: dribbling-move cooldown
     switch (p.act) {
       case 'kick': if (p.actT >= KICK_ACT_S) p.act = 'idle'; break;
+      case 'skill': stepSkill(ctx, state, i); break;   // U16/R1: end of a dribbling move (skills.js)
       case 'slide': {
         const s = sqrt(p.vx * p.vx + p.vy * p.vy), ns = s - Tk.slideDecel_mps2 * dt;
         const k = ns > 0 && s > 1e-9 ? ns / s : 0;
@@ -1255,6 +1258,7 @@ export function dribble(ctx, state) {
   if (b.owner < 0 || (b.flags & HELD)) return;
   const D = ctx.T.gameplay.dribble, p = state.players[b.owner];
   if (isScripted(p.act)) return;
+  if (p.act === 'skill') { skillDribble(ctx, state, b.owner); return; }   // U16/R1: the move's scripted target
   // planSpeed, clamp and sin/cos written inline / through _sc: no double crosses a call (per-tick path)
   const pl = ctx.T.gameplay.player, top = pl.topSpeed_mps * (pl.speedAttrBase + pl.speedAttrPerPoint * p.attr.speed);
   const s = sqrt(p.vx * p.vx + p.vy * p.vy), f = s / top;
@@ -1274,6 +1278,9 @@ export function loseOnReverse(ctx, state, i) {
   const s = sqrt(p.vx * p.vx + p.vy * p.vy), ds = sqrt(dvx * dvx + dvy * dvy);
   const pl = ctx.T.gameplay.player, top = pl.topSpeed_mps * (pl.speedAttrBase + pl.speedAttrPerPoint * p.attr.speed);
   if (ds < 1e-6 || s < D.loseSpeedFrac * top * pl.withBallMul) return;
+  // U16/R1 (D-U16-R1-2): a human who has just tapped SPRINT may be flicking the stick back for a
+  // drag-back (the second tap comes within skill.tapWindow_s): the reverse does not lose the ball then
+  if (p.ctrl >= 0 && state.ctl[p.ctrl].sprT >= 0) return;
   const c = (p.vx * dvx + p.vy * dvy) / (s * ds);
   _sc[0] = D.loseReverse_deg * DEG; sincosAt(_sc, 0);
   if (c > _sc[1]) return;
@@ -1388,6 +1395,7 @@ function autoSteal(ctx, state) {
     }
     let pr = clamp(Tk.autoStealBase + Tk.autoStealPerPoint * (q.attr.tackling - o.attr.dribbling), Tk.autoStealClamp[0], Tk.autoStealClamp[1]) * mul;
     if (q.ctrl < 0) pr *= levelOf(ctx, state, q.team).stealMul;
+    if (o.skCd > 0) pr *= skillStealMul(ctx, o);   // U16/R1: a dribbling move's risk / advantage window
     if (SM > 0) pr *= (1 - SM * (1 - q.stamina)) * (1 + SM * (1 - o.stamina));   // U5-fix-game: tired legs (D-U5-fix-game-4)
     if (rand(state) < pr) { stealWin(ctx, state, j); return; }
   }
