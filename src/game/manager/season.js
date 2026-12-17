@@ -28,6 +28,26 @@
 //   releaseUserPlayer(c, world, data, id) / renewUserPlayer(c, world, data, id, { wage, years })
 //                                   → contracts.js result + { world } (the rebuilt world when it changed)
 //
+// U20 M4 (career v3, docs/design/MANAGER-M4.md §5): the transfer market runs inside the season when
+// the world carries its data (people.js careerWorld; refreshWorld rebuilds that SAME object in place).
+// c.mkt (transfer.js marketState) is fresh every season. advanceSeason runs the CPU's summer opening
+// (not in the first career season); every user fixture runs the CPU's window weeks passed since
+// c.mkt.last (cpu-market.js), the CPU bids for the user's players and the market housekeeping.
+// The user's deals go through these wrappers (they rebuild the world in place, move c.cond to the new
+// shirt numbers and return { oldTeam, newTeam } so the UI can move its saved lineup — remapLineup):
+//   hasMarket(c, world)                     → true when the market runs (world.data, not sacked)
+//   { market: false } on simulateUserMatch / recordUserResult / advanceSeason: no CPU market (tools that
+//                                             drive cpu-market.js by hand, e.g. tools/qa/u20-cpu-measure.mjs)
+//   marketTick(c, world)                    → { weeks, moves, bids, news } (finishUserFixture calls it)
+//   bidUserFee(c, world, id, fee)           → market.js bidFee
+//   signUserTerms(c, world, id, offer)      → market.js offerTerms (+ world refreshed, cond remapped, news)
+//   loanUserIn(c, world, id, fee)           → market.js bidLoan (same)
+//   answerUserBid(c, world, index, action)  → cpu-market.js answerBid (same on a sale)
+//   listUserPlayer(c, world, id, mode)      → mode 0 off, 1 transfer list, 2 loan list
+//   userLoanedOut(c, world) / expiringPlayers(c, world) → player records
+//   refreshUserSquad(c, world, oldTeam)     → { oldTeam, newTeam } (the shared squad-change helper)
+// Saves are v3: JSON of pack.js packCareer (v1 / v2 still load).
+//
 // Points: 2 for a win in 1990–91 everywhere except England (3), from leagues.json winPoints.
 // Table order: points, goal difference, goals for, wins, then name (D-U18-M2-3).
 
@@ -38,12 +58,16 @@ import { asciiName, applyCupCondition, ensureCond } from '../cup.js';
 import { buildTeam, clubCodes, bestXI, playerOvr } from './squad.js';
 import { doubleRoundRobin, calendarWeeks } from './fixtures.js';
 import { strengthOf, leagueNorm, tacticFor, simMatch, TACTICS } from './quicksim.js';
-import { emptyPeople, careerWorld, seasonEndPeople, remapByNumber } from './people.js';
-import { releasePlayer, offerRenewal, contractStatus } from './contracts.js';
+import { emptyPeople, careerWorld, refreshWorld, seasonEndPeople, remapByNumber } from './people.js';
+import { releasePlayer, offerRenewal } from './contracts.js';
 import { initFinance, matchdayLedger, seasonEndLedger, book, fmtMoney } from './finance.js';
+import { windowAt, marketState } from './transfer.js';
+import { bidFee, offerTerms, bidLoan, listPlayer, loanOut, marketHousekeeping } from './market.js';
+import { cpuMarketWeek, cpuSummerOpening, cpuBidsForUser, answerBid, pruneInbox } from './cpu-market.js';
+import { packCareer, unpackCareer, isPacked } from './pack.js';
 import { initBoard, boardAfterMatch, boardSeasonEnd, goalLine, goalTextFor, GOAL_TEXT, VERDICT_TEXT } from './board.js';
 
-export const CAREER_VERSION = 2;
+export const CAREER_VERSION = 3;   // U20 M4: packed saves (pack.js)
 export const CAREER_KIND = 'su-manager';
 
 // ---------------------------------------------------------------------------
@@ -80,9 +104,11 @@ export function createCareer(world, { clubId, seed = 1, reserved = [], comp = nu
   initFinance(c, world, { carryFrom: finFrom });
   initBoard(c, world, { carryFrom: boardFrom });
   c.user.goal = c.board.goal;
+  marketState(c);   // U20 M4: a fresh market every season (c.mkt.y = c.year)
   pushNews(c, `WELCOME TO ${clubName(world, clubId)} - ${c.season} SEASON`);
   pushNews(c, `THE BOARD EXPECTS: ${goalTextFor(c.user.goal, world.leagueById.get(c.user.league))}`);
   pushNews(c, `WAGE BUDGET ${fmtMoney(c.fin.budget.wage)} A MONTH - BALANCE ${fmtMoney(c.fin.bal)}`);
+  if (world.data) pushNews(c, `TRANSFER WINDOW OPEN - BUDGET ${fmtMoney(c.fin.budget.transfer)}`);
   return c;
 }
 
@@ -208,7 +234,7 @@ function userStrength(c, world, lineup) {
  * rest of the week, write the news; when the user's league is over, simulate everything left and
  * finish the season.
  */
-function finishUserFixture(c, world, f, res, played) {
+function finishUserFixture(c, world, f, res, played, market = true) {
   const l = leagueOf(c, f.league);
   l.res[f.round][f.k] = res;
   // condition (fatigue, injuries, form) on shirt numbers, the cup's record shape (applyCupCondition reads it)
@@ -218,6 +244,7 @@ function finishUserFixture(c, world, f, res, played) {
   for (const g of res.g) if (g[0] === f.userSide && !g[3] && byId.has(g[1])) goals.set(byId.get(g[1]), (goals.get(byId.get(g[1])) || 0) + 1);
   const gf0 = res.s[f.userSide], ga0 = res.s[1 - f.userSide];
   cup.news = leagueCondition(c, team, cup.squadNames, `${c.year}:${f.id}`, played, goals, gf0 > ga0 ? 1 : gf0 < ga0 ? -1 : 0);
+  const win0 = windowAt(c);
   playWeeksTo(c, world, f.week);
   c.week = f.week + 1;
   c.md = (c.md | 0) + 1;
@@ -242,8 +269,137 @@ function finishUserFixture(c, world, f, res, played) {
   else {
     if (pos === 1) pushNews(c, `TOP OF THE TABLE AFTER ${f.round + 1} MATCHES`);
     expiryReminder(c, world, f);
+    // U20 M4: the CPU market of the weeks passed, the window news
+    if (market && hasMarket(c, world)) {
+      const win1 = windowAt(c);
+      if (win0.open && !win1.open) pushNews(c, 'THE TRANSFER WINDOW IS CLOSED');
+      if (!win0.open && win1.open) pushNews(c, `THE ${win1.kind === 'winter' ? 'WINTER ' : ''}TRANSFER WINDOW IS OPEN`);
+      marketTick(c, world);
+    }
   }
   return res;
+}
+
+// ---------------------------------------------------------------------------
+// U20 M4: the transfer market in the season
+// ---------------------------------------------------------------------------
+/** The market runs with a career world (world.data: careerWorld) for a manager still in the job. */
+export const hasMarket = (c, world) => !!(world?.data && c && !isSacked(c));
+/** At most this many CPU transfer lines a tick in the news (cpu-market.js already keeps the notable ones). */
+const MKT_NEWS = 3;
+
+/**
+ * The CPU market up to the career's current week: cpuMarketWeek for every open window week since
+ * c.mkt.last (the world rebuilt in place after a week with moves, so the next week sees them),
+ * then the CPU bids for the user's players (on the refreshed world) and the housekeeping (talks of
+ * a closed window, expired bids). CPU moves never touch the user's squad. → { weeks, moves, bids, news }
+ */
+export function marketTick(c, world) {
+  const out = { weeks: [], moves: [], bids: [], news: [] };
+  if (!hasMarket(c, world) || c.finished) return out;
+  const m = marketState(c), now = c.week | 0;
+  const cpuNews = [];
+  for (let w = m.last + 1; w <= now; w++) {
+    if (!windowAt({ ...c, week: w }).open) continue;
+    const r = cpuMarketWeek(c, world, { week: w });
+    out.weeks.push(w);
+    if (r.moves.length || r.released.length) refreshWorld(world, c.people, c.year);
+    out.moves.push(...r.moves);
+    cpuNews.push(...r.news);
+  }
+  m.last = Math.max(m.last, now);
+  marketHousekeeping(c);
+  pruneInbox(c);
+  if (windowAt(c).open) {
+    const b = cpuBidsForUser(c, world);
+    out.bids.push(...b.bids);
+    out.news.push(...b.news);
+  }
+  out.news.unshift(...cpuNews.slice(0, MKT_NEWS));
+  for (const n of [...out.news].reverse()) pushNews(c, n);   // bids end on top
+  return out;
+}
+
+/**
+ * The shared squad-change step: after a deal / release / sale changed the user's squad in c.people,
+ * rebuild the world in place (or from `data` for a world without it) and move the condition records
+ * (c.cond, by shirt number) to the new numbers by player id. The UI moves its saved lineup with
+ * remapLineup(lineup, oldTeam, newTeam). → { world, oldTeam, newTeam }
+ */
+export function refreshUserSquad(c, world, oldTeam, data = null) {
+  const w2 = world.data ? refreshWorld(world, c.people, c.year) : worldFor(c, data || world.data);
+  const newTeam = clubTeam(c, w2, c.user.club);
+  c.cond = remapByNumber(c.cond, oldTeam, newTeam);
+  return { world: w2, oldTeam, newTeam };
+}
+
+const noMarket = (c, world) => (isSacked(c) ? 'over' : !world?.data ? 'nodata' : null);
+/** Phase 1: a fee bid for another club's player (market.js bidFee; nothing moves yet). */
+export function bidUserFee(c, world, id, fee) {
+  const bad = noMarket(c, world);
+  return bad ? { ok: false, reason: bad, talksLeft: 0 } : bidFee(c, world, id, fee);
+}
+/** Phase 2 (or a free agent): personal terms; a signing rebuilds the world and remaps the squad records. */
+export function signUserTerms(c, world, id, offer) {
+  const bad = noMarket(c, world);
+  if (bad) return { ok: false, reason: bad, talksLeft: 0 };
+  const oldTeam = clubTeam(c, world, c.user.club), p = world.playerById.get(id);
+  const from = p?.club ?? null;
+  const r = offerTerms(c, world, id, offer);
+  if (!r.ok) return r;
+  const sq = refreshUserSquad(c, world, oldTeam);
+  pushNews(c, from ? `${pName(world, id)} SIGNS FROM ${clubName(world, from)} FOR ${fmtMoney(r.fee)}` : `${pName(world, id)} SIGNS ON A FREE TRANSFER`);
+  return { ...r, ...sq };
+}
+/** A loan in (market.js bidLoan); an agreed loan rebuilds the world and remaps the squad records. */
+export function loanUserIn(c, world, id, fee = null) {
+  const bad = noMarket(c, world);
+  if (bad) return { ok: false, reason: bad, talksLeft: 0 };
+  const oldTeam = clubTeam(c, world, c.user.club), from = world.playerById.get(id)?.club;
+  const r = bidLoan(c, world, id, { fee });
+  if (!r.ok) return r;
+  const sq = refreshUserSquad(c, world, oldTeam);
+  pushNews(c, `${pName(world, id)} JOINS ON LOAN FROM ${clubName(world, from)}`);
+  return { ...r, ...sq };
+}
+/** The user's answer to a CPU bid (cpu-market.js answerBid); a sale / loan out rebuilds the world. */
+export function answerUserBid(c, world, index, action) {
+  const bad = noMarket(c, world);
+  if (bad) return { ok: false, reason: bad };
+  const oldTeam = clubTeam(c, world, c.user.club);
+  const r = answerBid(c, world, index, action);
+  if (!r.ok || action !== 'accept') return r;
+  const b = r.bid, name = pName(world, b.id);
+  const sq = refreshUserSquad(c, world, oldTeam);
+  pushNews(c, b.loan ? `${name} GOES ON LOAN TO ${clubName(world, b.from)}` : `${name} SOLD TO ${clubName(world, b.from)} FOR ${fmtMoney(r.fee)}`);
+  return { ...r, ...sq };
+}
+/** The user's player on the transfer list (mode 1), the loan list (2) or neither (0). */
+export function listUserPlayer(c, world, id, mode) {
+  const bad = noMarket(c, world);
+  if (bad) return { ok: false, reason: bad, listed: 0 };
+  if (mode === 1) return listPlayer(c, world, id, true);
+  if (mode === 2) return loanOut(c, world, id, true);
+  return listPlayer(c, world, id, false);
+}
+/** The user's players out on loan at other clubs (records of the world, loan.from = the user's club). */
+export function userLoanedOut(c, world) {
+  const out = [];
+  for (const [id, e] of Object.entries(c.people?.p || {})) {
+    if (e?.ln?.from !== c.user.club) continue;
+    const p = world.playerById.get(id);
+    if (p && !p.retired && p.loan?.from === c.user.club) out.push(p);
+  }
+  return out.sort((a, b) => b.ovr - a.ovr || (a.id < b.id ? -1 : 1));
+}
+/**
+ * The user's players whose contract ends this summer and who will leave at NEXT SEASON unless
+ * renewed: the squad (players borrowed from other clubs aside) and the players out on loan.
+ */
+export function expiringPlayers(c, world) {
+  if (!c || !world) return [];
+  const mine = [...world.squadOf(c.user.club).filter((p) => !(p.loan && p.loan.from !== c.user.club)), ...userLoanedOut(c, world)];
+  return mine.filter((p) => p.contract && p.contract.until <= c.year + 1);
 }
 
 /**
@@ -253,7 +409,7 @@ function finishUserFixture(c, world, f, res, played) {
 function expiryReminder(c, world, f) {
   const R = f.rounds, left = R - (f.round + 1);
   if (left !== 5 && f.round + 1 !== Math.ceil((2 * R) / 3)) return;
-  const n = world.squadOf(c.user.club).filter((p) => contractStatus(c, world, p.id)?.expiring).length;
+  const n = expiringPlayers(c, world).length;
   if (n > 0) pushNews(c, `${n} CONTRACT${n > 1 ? 'S' : ''} END IN THE SUMMER - SEE CONTRACTS`);
 }
 
@@ -342,7 +498,7 @@ function leagueCondition(c, team, names, key, played, goals, outcome) {
 }
 
 /** The match engine's result for the user's fixture: score + scorers by side and shirt number. */
-export function recordUserResult(c, world, result) {
+export function recordUserResult(c, world, result, { market = true } = {}) {
   const f = nextUserFixture(c);
   if (!f || c.finished || isSacked(c)) return null;
   const th = clubTeam(c, world, f.home), ta = clubTeam(c, world, f.away);
@@ -357,7 +513,7 @@ export function recordUserResult(c, world, result) {
   g.sort((x, y) => x[2] - y[2] || x[0] - y[0]);
   const res = { s: [result.score[0] | 0, result.score[1] | 0], g, u: 1 };
   const played = Array.isArray(result.played) && result.played.length ? result.played : null;
-  return finishUserFixture(c, world, f, res, played || defaultPlayed(c, world));
+  return finishUserFixture(c, world, f, res, played || defaultPlayed(c, world), market);
 }
 function defaultPlayed(c, world, xi = null) {
   const nums = xi || userStrength(c, world, null).xi;
@@ -365,12 +521,12 @@ function defaultPlayed(c, world, xi = null) {
 }
 
 /** SIMULATE: the quick engine plays the user's fixture (with the user's XI and condition). */
-export function simulateUserMatch(c, world, { lineup = null } = {}) {
+export function simulateUserMatch(c, world, { lineup = null, market = true } = {}) {
   const f = nextUserFixture(c);
   if (!f || c.finished || isSacked(c)) return null;
   const l = leagueOf(c, f.league), us = userStrength(c, world, lineup);
   const res = simFixture(c, world, l, f.round, f.k, { [c.user.club]: us.str });
-  return finishUserFixture(c, world, f, res, defaultPlayed(c, world, us.xi));
+  return finishUserFixture(c, world, f, res, defaultPlayed(c, world, us.xi), market);
 }
 
 export function setTactic(c, t) { if (TACTICS.includes(t)) c.user.tactic = t; return c.user.tactic; }
@@ -439,7 +595,7 @@ function finishSeason(c, world) {
     if (v.sacked) me.sacked = true;
     pushNews(c, VERDICT_TEXT[v.verdict]);
     // contracts that end this summer (people.js lets them go at NEXT SEASON unless renewed)
-    const exp = world.squadOf(c.user.club).filter((p) => p.contract && p.contract.until <= c.year + 1).length;
+    const exp = expiringPlayers(c, world).length;
     if (exp && !v.sacked) pushNews(c, `${exp} CONTRACT${exp > 1 ? 'S END' : ' ENDS'} - RENEW BEFORE NEXT SEASON`);
   } else pushNews(c, me.goalMet ? 'THE BOARD IS PLEASED WITH YOUR SEASON' : 'THE BOARD IS DISAPPOINTED');
 }
@@ -482,7 +638,7 @@ export function seasonSummary(c, world) {
  * seasonEndPeople on this season's world: contracts, retirements, ageing, youth) and the new
  * season is built on the new career world, returned too. null when the manager was sacked.
  */
-export function advanceSeason(c, world, data = null) {
+export function advanceSeason(c, world, data = null, { market = true } = {}) {
   if (isSacked(c)) return null;
   const s = c.summary || seasonSummary(c, world);
   const verdict = c.board?.last?.season === c.season ? c.board.last.verdict : null;
@@ -497,6 +653,14 @@ export function advanceSeason(c, world, data = null) {
     people, finFrom: c.fin || null, boardFrom: c.board || null,
   });
   n.user.tactic = c.user.tactic;
+  // U20 M4: the CPU's summer business on the new world (the user's squad is not touched), then bids
+  if (market && w2.data) {
+    const o = cpuSummerOpening(n, w2);
+    if (o.moves.length || o.released.length) refreshWorld(w2, n.people, n.year);
+    const b = cpuBidsForUser(n, w2);
+    for (const t of o.news.slice(0, MKT_NEWS)) pushNews(n, t);
+    for (const t of b.news) pushNews(n, t);
+  }
   if (report) {
     const { counts, ...mine } = report;
     n.report = mine;
@@ -568,10 +732,9 @@ export function releaseUserPlayer(c, world, data, id) {
   const r = releasePlayer(c, world, id);
   if (!r.ok) return r;
   if (c.fin && r.cost) book(c, [{ k: 'release', amt: -r.cost }]);
-  const w2 = worldFor(c, data), newTeam = clubTeam(c, w2, c.user.club);
-  c.cond = remapByNumber(c.cond, oldTeam, newTeam);
+  const sq = refreshUserSquad(c, world, oldTeam, data);   // U20 M4: in place when the world has its data
   pushNews(c, `${name} RELEASED - SETTLEMENT ${fmtMoney(r.cost)}`);
-  return { ...r, world: w2, oldTeam, newTeam };
+  return { ...r, ...sq };
 }
 /**
  * A saved lineup (11 shirt numbers of `oldTeam`) moved to `newTeam`'s numbers by player id (numbers
@@ -601,7 +764,7 @@ export function renewUserPlayer(c, world, data, id, offer) {
   if (isSacked(c)) return { ok: false, reason: 'over' };
   const r = offerRenewal(c, world, id, offer);
   if (!r.ok) return r;
-  const w2 = worldFor(c, data);
+  const w2 = world.data ? refreshWorld(world, c.people, c.year) : worldFor(c, data);   // U20 M4: in place
   pushNews(c, `${pName(world, id)} SIGNS UNTIL ${r.until} - ${fmtMoney(r.wage)} A MONTH`);
   return { ...r, world: w2 };
 }
@@ -609,19 +772,26 @@ export function renewUserPlayer(c, world, data, id, offer) {
 // ---------------------------------------------------------------------------
 // Save
 // ---------------------------------------------------------------------------
-export function serializeCareer(c) { return JSON.stringify(c); }
+/** U20 M4: the save is the JSON of pack.js packCareer (v 3); stringified at once (it shares objects with c). */
+export function serializeCareer(c) { return JSON.stringify({ ...packCareer(c), v: CAREER_VERSION }); }
 /**
- * A saved career, or null. v1 (U18 M2) saves are upgraded: v 2, an empty player overlay, minutes
- * tracked from now; c.fin / c.board need the world — prepareCareer(c, data) finishes the upgrade.
+ * A saved career, or null. v3 saves are packed (pack.js unpackCareer). v1 (U18 M2) saves are
+ * upgraded: an empty player overlay, minutes tracked from now; c.fin / c.board need the world —
+ * prepareCareer(c, data) finishes the upgrade. v1 / v2 saves get a market (c.mkt) whose CPU weeks
+ * start at the current week (the weeks already played are not run late).
  */
 export function loadCareer(src) {
   try {
-    const c = typeof src === 'string' ? JSON.parse(src) : src;
-    if (!c || c.kind !== CAREER_KIND || (c.v !== CAREER_VERSION && c.v !== 1) || !Array.isArray(c.leagues) || !c.user?.club || !c.codes) return null;
+    let c = typeof src === 'string' ? JSON.parse(src) : src;
+    if (isPacked(c)) c = unpackCareer(c);
+    if (!c || c.kind !== CAREER_KIND || ![1, 2, CAREER_VERSION].includes(c.v) || !Array.isArray(c.leagues) || !c.user?.club || !c.codes) return null;
     if (c.v === 1) {
-      c.v = CAREER_VERSION;
       if (!c.people) c.people = emptyPeople();
       if (!c.min) { c.min = {}; c.minFrom = userFixtures(c).filter((f) => f.res).length; }
+    }
+    if (c.v < CAREER_VERSION) {
+      c.v = CAREER_VERSION;
+      if (!c.mkt) { marketState(c); c.mkt.last = (c.week | 0) - 1; }
     }
     return c;
   } catch { return null; }

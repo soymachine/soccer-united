@@ -26,7 +26,7 @@ test('a full season with the ledger and the board wired in: consistent money, ne
   for (const [id, seed] of [['ita-milano', 3], ['eng-luton', 7], ['ger-meppen', 2]]) {
     const w = fresh();
     const c = S.createCareer(w, { clubId: id, seed });
-    assert.equal(c.v, 2);
+    assert.equal(c.v, S.CAREER_VERSION);   // U20 M4-I: v3 (packed saves)
     assert.ok(c.fin && c.board && c.people && c.min, 'v2 fields');
     assert.equal(c.user.goal, c.board.goal);
     assert.ok(c.news.some((n) => /^WAGE BUDGET/.test(n.t)) && c.news.some((n) => /^THE BOARD EXPECTS/.test(n.t)));
@@ -35,7 +35,7 @@ test('a full season with the ledger and the board wired in: consistent money, ne
     const f = c.fin, s = f.season, l = S.leagueOf(c, c.user.league), R = l.rounds.length;
     assert.ok(ledgerOk(f), `${id}: bal = start + in − out`);
     assert.equal(s.start, start);
-    assert.equal(s.in - s.out, s.gate + s.tv + s.prize + s.comm + s.wages + s.other);
+    assert.equal(s.in - s.out, s.gate + s.tv + s.prize + s.comm + s.wages + (s.trf || 0) + s.other);   // U20 M4-I: + transfers
     assert.ok(s.gate > 0 && s.tv > 0 && s.comm > 0 && s.wages < 0, id);
     if (!S.isSacked(c)) {
       assert.ok(s.prize > 0, `${id} prize`);
@@ -147,12 +147,12 @@ test('v1 saves load: overlay added, money and board initialised from the season 
   const w = fresh();
   const c = S.createCareer(w, { clubId: 'esp-burgos', seed: 4 });
   for (let i = 0; i < 5; i++) S.simulateUserMatch(c, w);
-  const v1 = JSON.parse(S.serializeCareer(c));
-  v1.v = 1; delete v1.people; delete v1.min; delete v1.fin; delete v1.board;
+  const v1 = JSON.parse(JSON.stringify(c));   // U20 M4-I: v1 saves were plain JSON (serializeCareer packs now)
+  v1.v = 1; delete v1.people; delete v1.min; delete v1.fin; delete v1.board; delete v1.mkt;
   v1.user.goal = 'mid';   // the M2 goal the save was given (kept by the upgrade)
   const back = S.loadCareer(JSON.stringify(v1));
   assert.ok(back, 'v1 accepted');
-  assert.equal(back.v, 2);
+  assert.equal(back.v, S.CAREER_VERSION);
   assert.deepEqual(back.people, { p: {}, add: [] });
   assert.equal(back.minFrom, 5);
   assert.equal(back.fin, undefined, 'money needs the world');

@@ -1463,3 +1463,137 @@ FRONT codes against this; GAME owns every file named here. Everything is pure an
 - `BOARD.sackSlack` 2: the mid-season sacking also needs the club more than 2 places under its goal line (none for 'safe'). The QA run sacked a title-target Milano while 2nd–3rd; a board in 1990 would not fire a manager in the race. The season-end verdict still uses the strict line.
 ### D-U19-O-2: reminders for expiring contracts
 - Unrenewed contracts of the user's club end at NEXT SEASON (no pre-Bosman retention in M3). News line with 2/3 of the league played and again with 5 matches left, besides the red years in CONTRACTS.
+
+## U20 — manager M4 (transfer market)
+
+### D-U20-O-1: foreign limit = registration, British / Irish exempt in England (U20/orchestrator)
+- `leagues.json foreignLimit` (3) caps new signings (buy, free, loan in) while the club already has ≥ limit foreign players; clubs above it in the 1990 data keep their players (grandfathered). In England SCO / WAL / NIR / IRL are not foreign (as in 1990). A matchday-XI limit would have changed `bestXI`, shirt numbers and every CPU strength; the registration rule needs only the market.
+### D-U20-O-2: windows and free agents (U20/orchestrator)
+- Summer = weeks 0–3 of the season (pre-season to ≈ end of August), winter = 4 weeks from 0.48·G (≈ January); closed after the season ends until NEXT SEASON. Free agents can be signed any time; fee transfers and loans only in a window. Transfer contract years include the current season (`until = year + years`), unlike a renewal (`year + 1 + years`); the UI shows the end year.
+### D-U20-O-3: the world is rebuilt in place (U20/orchestrator)
+- `careerWorld` attaches `world.data`; `refreshWorld(world, people, year)` replaces the world's contents keeping the object, so season.js can run the CPU market inside `finishUserFixture` and the UI keeps its reference.
+### D-U20-O-4: expiring contracts — warning and confirmation, no retention yet (U20/orchestrator)
+- Hub warning "N CONTRACTS EXPIRE" (red) from 2/3 of the season and a CONTRACTS ENDING confirmation at NEXT SEASON. Pre-Bosman retention (a fee for an out-of-contract player) is proposed to the owner, not built.
+### D-U20-A-1: talks belong to a market period
+- `c.mkt.neg[id] = { per, free, club, phase, fee?, counter?, talks, tt, lt, w }`, where `per` = `periodOf(c)`: `summer`, `winter`, or `gap:<next window>` between windows.
+- Each phase (fee bids `talks`, terms offers `tt`, loan bids `lt`) has MAX_TALKS = 3 per player per period.
+- When the window closes, every talk but a free agent's is dropped, the agreed fee too: you must redo the deal in the next window.
+- A free agent's talks also start again with the new period. Otherwise 3 offers would block him for the whole season.
+- A talk is also dropped when the player's club has changed since it started (signed by a CPU club, loaned).
+- A refusal on a precondition uses no talk: window, budget, wages, foreign, full, not for sale.
+
+### D-U20-A-2: the club's counter is binding, a bid at it is accepted
+- In `sellerStance`, `min ≤ bid < asking` → counter = max(bid, midpoint of bid and asking rounded to 5K). The counter is kept in the talk, and a later bid ≥ that counter is accepted even though it is below `asking`.
+- `≥ asking` → agreed; below `min` → `low`, with no counter (the UI shows the asking price from `talkState().stance`).
+- A CPU key player is `nfs` (`why: 'key'`) unless the bid is ≥ 2 × value (transfer.js).
+
+### D-U20-A-3: the signing-on fee comes out of the transfer budget; a wage floor
+- The transfer budget must cover fee + signing-on fee, and `c.fin.budget.transfer` decreases by both, not only by the fee as §2 says. Loan fees come out of it too.
+- A wage below 80 % of the player's need is refused (`low`) whatever the signing-on fee (`UMKT.wageFloor`).
+- Why: transfer.js values a signing-on unit at 1.25 wage units (`bonusK`). Without both rules, a large one-off sign-on fee taken from the bank balance would get round both of the board's budgets, wages and transfers.
+- With no transfer budget a free agent can still be signed with no signing-on fee, on a higher wage (wage + bonusK·ask/(12·years)), within the wage budget (tested).
+
+### D-U20-A-4: wage budget check, loans
+- Terms are refused (`wages`) when `wageBill + wage > c.fin.budget.wage` (monthly). A loan is refused when `wageBill + the player's contract wage > budget`, since the borrower pays the whole wage (transfer.js). The check uses the current world's squad, so the caller must refresh the world after every deal.
+- Loan fee asked = 5 % of value rounded to 1K (`loanFeeOf`). A bid below it is `low`; it is credited to the lender's kitty (`creditSale`) and booked as `loanfee`.
+- A loan needs `sellerStance.loanable` (bench ≤ 23 or surplus). Otherwise `noloan`, or `nfs` for squad bounds / already on loan / new signing.
+
+### D-U20-A-5: search computes prices lazily
+- Rows are filtered on cheap fields first. `sellerStance` (asking, forSale, loanable) and `block` are computed only for the returned page, unless `priceMax`, `sort:'asking'` or `forSaleOnly` needs them for every match.
+- With `priceMax`, players whose lowest possible asking price (value × 0.8 surplus × 0.75 last year × 0.85 listed − 2.5K) is above the limit are skipped before the stance.
+- `foreign` is relative to the user's club country (`isForeign`, British / Irish players exempt in England). `country` is the club's country and `nat` the player's nationality.
+- The user's own players, and the user's players out on loan, never appear. Buying them back is `own`.
+
+### D-U20-A-6: loans at the season end
+- `seasonEndPeople` returns this season's loans before the contract pass and uses a world view with those players at their parent club for `expireContracts` and the user report. The parent renews by the CPU rule or lets the player go, with `lc` = parent.
+- A user-borrowed player never counts as the user's player leaving.
+- For development minutes, the player keeps the minutes he played at the borrower: the user's league minutes if the user borrowed him, else the CPU rank at the borrower.
+
+### D-U20-B-1: a batch view instead of rebuilding the world
+- `refreshWorld` takes about 40 ms (people.js `applyPeople` + `indexWorld`), which is as much as the whole window-week budget. A batch therefore works on a light view: the world's maps, with a per-batch map of the players who moved (new records) and a copy of each changed squad.
+- `transfer.js` helpers (`sellerStance`, `canRegister`, `canLeave`, `termsNeed`, `executeTransfer`, kitties) take the view as their `world`, so every decision in the batch sees the earlier moves. The view has its own role cache, written by `evalClub` with exactly `roleOf`'s rule.
+- `xiLines` reproduces `bestXI`'s greedy takes with one sort of the squad instead of up to 13. A test checks that its XI membership matches `bestXI` for all 200 clubs.
+- The caller rebuilds the real world once per batch.
+
+### D-U20-B-2: what a CPU club wants
+- Needs are read per line of the best 4-4-2 XI:
+  - **depth:** the line is below the names.js `TARGET` count (GK 2, DF 7, MF 7, FW 4). Priority 5+. Accepts a player at most 1.2 below the line's weakest starter.
+  - **up:** an upgrade of at least 0.35 over the line's weakest starter. Priority 1 + (XI mean − weakest). Considered with 55 % chance per line per pass, so that not every club rebuilds every summer.
+  - **old:** a starter aged 31 or more is replaced by a player aged 28 or less of at least his level − 0.2.
+  - **fill** (free-agent passes only): squads under 26 take a free agent at least as good as their 20th player, in lines under TARGET + 1.
+- A club looks no higher than its XI mean + 1.5, scans at most 40 scored candidates out of 160, and takes the best one that passes the checks.
+- Scoring:
+  - level over the need's minimum;
+  - youth, at 0.08 per year under 29;
+  - +0.3 for the club's own country, +0.15 for its own league, +0.4 for a free agent;
+  - −0.6 × value / kitty;
+  - a seeded noise term worth up to 0.25.
+
+### D-U20-B-3: who sells and at what price
+- **Who can be bought:** free agents (any time, but the CPU only acts in windows and the summer opening), players of clubs of lower or equal reputation, and listed or surplus players anywhere.
+- **Bigger clubs:** a young (≤ 21) bench player of a club with reputation ≥ 6 can only be loaned, and then only with 25 % chance per candidate. A key player sells only to a club at least 3 reputation points bigger, for `MKT.keyNfsK` (2) × value.
+- **Sellers:** a seller keeps at least 19 players and the line minimums (GK 2, DF 5, MF 5, FW 3). These are stricter than `canLeave` (16 players / 2 GK), so the season targets (18 players, 5/5/3) hold.
+- **Price:** fee = a seeded point between `sellerStance` min and asking (CPU-to-CPU business has no haggling rounds). It must be ≤ 65 % of the buyer's kitty and ≤ 1.5 × value.
+- **Wages:** the buyer pays `termsNeed`. Years are 1 at 32+, 2 at 30–31, 4 at ≤ 23 and 3 otherwise.
+- **Players already moved:** no player moves twice in a season. Every player in `c.mkt.tx` is out of the pool, and `transfer.js` already forbids reselling a new signing.
+
+### D-U20-B-4: wage cap from the club's own starting bill
+- The cap is 1.2 × the club's wage bill in the data year (`startBill`, from `world.data`, cached per data object). A line below TARGET may go up to 1.15 × the cap.
+- The first version used a reference bill by tier and reputation (`refBill`, now only the fallback when there is no `world.data`). It let low-wage clubs reach 1.5 × their own bill: for Brighton, the tier average was 1.54 × its 1990 bill.
+- With the club's own bill the measured max is 1.32 and p95 1.19. Part of that comes from M3 renewals, which reach 1.13 without any market.
+
+### D-U20-B-5: bids for the user's players
+- **Who gets bids:** chance per window week of 35 % for a listed player (`listed = 1`) and 30 % for a loan-listed one (`listed = 2`). Players who are not listed: key 6 %, xi 5 %, bench 3 %, surplus 2 %. At most 2 new bids a week and 8 in the inbox, with one bid per player at a time.
+- **Who bids:** the bidder must want the player and be able to afford him.
+  - He must improve the bidder's weakest starter in his line by +0.2 (−0.3 for a loan), or fill a line below TARGET.
+  - His ovr may be at most the bidder's XI mean + 2.
+  - The bidder must be able to register him.
+  - The fee is `asking` × U(0.8, 1.1), at most 65 % of the bidder's kitty.
+  - The wage (`termsNeed`) must fit the bidder's cap.
+  - Loan bidders are clubs less than 2 reputation points above the user's club.
+- **Counter:** the bidder raises once to fee × (1.08…1.25, seeded per bid), capped by 65 % of his kitty and 2 × value. A second counter, or a raise that comes to less than 5K, makes him walk away.
+- **Accept:** the sale or loan goes through `executeTransfer` / `executeLoan`, with `book` (+fee), `creditSale` (75 % to the board's transfer budget) and `debitKitty`. All other bids for the player are dropped and the player is taken off the list.
+- **Refusals:** squad bounds (`canLeave`), the bidder can no longer register him, or the bidder's kitty is now too small.
+
+### D-U20-C-1: one packed object, verbatim by default
+- `packCareer` keeps the career's top-level shape and packs only the three heavy parts (league fixtures / results, the overlay, youth records); everything else — and any field it does not know — is kept verbatim, also inside packed parts (`x`, `ax`, verbatim `res` / `rounds`). The save stays plain JSON (debuggable, importable), M4 / future fields need no pack change, and a shape the packer does not expect costs bytes, never data. Exactness is deep equality after a JSON round trip (key order inside overlay entries is canonicalised, nothing reads it).
+### D-U20-C-2: printable base-92 strings with base-46 varints
+- One symbol stream per part instead of number arrays: JSON arrays cost 2–6 chars per number; a varint costs 1 char below 46, 2 below 2,116, 3 below 97,336 (wages). Attributes (10..100 tenths, youth 1..10) use one fixed symbol each. Space, quote and backslash are excluded so JSON never escapes. No compression library (no runtime deps) and no binary (IndexedDB / export files stay text).
+### D-U20-C-3: fixtures regenerated, verified on pack
+- `rounds` / `weeks` (≈ 45 % of an early-season save) are a pure function of the seed, the year and the league sizes (createCareer). The packer regenerates them and drops them only when they compare equal, so a future change of the generator or a hand-made comp cannot corrupt a save — it just keeps them.
+### D-U20-C-4: birth overrides re-rate the record like the build, without the cache
+- The table is keyed like rating-overrides.json (the Wikidata id the probe matched; `<club>:<shipped name>` as a fallback for an unknown id) and applied by build.mjs before the ratings, so a future rebuild gives the same ages. The cache is git-ignored and absent, so `birth-patch.mjs` recovers each record's overall O by re-rating the shipped record with the old age over a fine O grid (attribute seed = the Wikidata id) and keeping the O values that reproduce the shipped attributes and potential exactly; the new O adds only the age-dependent terms of overallReal (capsNow, ageCurve) with the caps from the article (`recon`), then attrs / potential / contract / value are recomputed with the build's own functions. A real 1990 date is used when the right player is known (Sanchys, Meyar); when the matched article is simply the wrong person (Rowlei, Hauswailar, Teamm) the build's no-date default (`year − 25`-07-01) is used rather than an invented date. Ids and squad order are kept (see open issues).
+### D-U20-C-5: data ages must be 15..42
+- `validateAges` (year − birth year, the build's own age) runs in every build and `--check`; outside 15..42 fails the build. The 1990 data's real range after the fix is 15..41.
+
+### D-U20-I-1: the market ticks after every user fixture, by weeks
+- `c.mkt.last` is the last week the CPU market ran. After each user fixture, every open-window week in `(last, c.week]` runs once.
+- So simulating, playing or skipping fixtures gives the same CPU market for the same seed, and a reload never replays a week.
+- The world is refreshed in place after each week that moved someone, because `cpuMarketWeek` reads squads from the world.
+
+### D-U20-I-2: `{ market: false }` opt-out
+- `recordUserResult`, `simulateUserMatch` and `advanceSeason` take `market` (default true).
+- Tests and tools that drive B's functions themselves, or that must keep pre-M4 outcomes, turn it off. The game never does.
+
+### D-U20-I-3: in-place world refresh for every user deal
+- Purchases, sales, loans, release and renewal call `refreshWorld` on the same world object, then remap `c.cond` and the lineup by shirt number.
+- The screens hold one `world` reference and never see a stale squad.
+
+### D-U20-I-4: v1/v2 saves get an empty market from the next fixture
+- `mkt.last = week - 1`: a save loaded mid-season does not replay this season's CPU weeks in one go.
+- The current week's window, if open, still ticks at the next fixture.
+
+### D-U20-I-5: what counts as an expiring contract
+- Contracts ending this June (`until ≤ year + 1`): your players and your players lent out, not players you borrowed (their parent club decides).
+- The hub warning starts at 2/3 of the season. NEXT SEASON asks before letting them go.
+- I did not add rights retention (pre-Bosman fees). That is a design call for the owner.
+
+### D-U20-I-6: borrowed players cannot be renewed or released
+- `offerRenewal` / `releasePlayer` refuse a player with `loan` set unless he is yours and only lent out (renewal is allowed then). This avoids the user paying off another club's contract.
+
+### D-U20-I-7: FINANCES rows are signed and add up to NET
+- GATE, TV, COMMERCIAL, PRIZES, WAGES, COSTS, TRANSFERS are signed (+ income, − cost), followed by NET and total IN / OUT. So a transfer sale shows as income.
+
+### D-U20-I-8: hub layout 2 × 10
+- The hub has up to 19 entries plus the warning. Two columns of 10 rows keep everything on one screen at 320×256 without scrolling.
+- The window/budget strip sits above the menu.

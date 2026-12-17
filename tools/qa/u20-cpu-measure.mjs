@@ -1,6 +1,6 @@
 // tools/qa/u20-cpu-measure.mjs — U20 M4 stream B: measure the CPU transfer market over N seasons
-// (docs/design/MANAGER-M4.md §3 targets). The season loop drives cpu-market.js by hand (season.js
-// does not call it yet): before each user match, every window week passed since c.mkt.last runs
+// (docs/design/MANAGER-M4.md §3 targets). The season loop drives cpu-market.js by hand (season.js's own
+// market is switched off with { market: false }, U20 M4-I): before each user match, every window week passed since c.mkt.last runs
 // cpuMarketWeek + refreshWorld; at the season end advanceSeason, then cpuSummerOpening on the new
 // world. Usage: node tools/qa/u20-cpu-measure.mjs [seasons=5] [club=eng-luton] [seed=7] [--json]
 import fs from 'node:fs';
@@ -87,7 +87,7 @@ export function measure({ seasons = 5, club = 'eng-luton', seed = 7, data = DATA
         checkClubs(`${c.year} after summer`);
         st.xi = xiMeans(c, world);
       }
-      S.simulateUserMatch(c, world);
+      S.simulateUserMatch(c, world, { market: false });   // U20 M4-I: season.js runs the market itself; here it is driven by hand
       if (c.board && c.board.conf < 50) c.board.conf = 50;   // keep the measuring manager in his job
     }
     checkClubs(`${c.year} end`);
@@ -108,7 +108,7 @@ export function measure({ seasons = 5, club = 'eng-luton', seed = 7, data = DATA
     R.seasons.push(st);
     log(st);
     if (c.board) { delete c.board.sacked; c.board.conf = Math.max(c.board.conf, 50); }
-    const r = S.advanceSeason(c, world, data);
+    const r = S.advanceSeason(c, world, data, { market: false });
     c = r.career; world = r.world;
   }
   // drift of the league XI means between consecutive seasons (after each summer)

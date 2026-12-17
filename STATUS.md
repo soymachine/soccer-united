@@ -1,6 +1,6 @@
 # STATUS — Soccer United (owned by orchestrator)
 
-_Last updated: 2026-12-17 — U19 (manager M3) v0.5.0 — U18 (M2, J3, R3) v0.4.0 — U17 — U16 (R1 dribbling, J1 single-player, M0 manager data probe; not deployed, next deploy 0.2.0) — previous: v0.1.2 (U15): CPU winger runs and short support, 2 v 1 and basculación, low keeper dive, cup fatigue/injuries/form, 23-man squads, pass power, HUGE ×1.3 (see CHANGELOG)_
+_Last updated: 2026-12-17 — U20 (manager M4, on branch) — U19 (manager M3) v0.5.0 — U18 (M2, J3, R3) v0.4.0 — U17 — U16 (R1 dribbling, J1 single-player, M0 manager data probe; not deployed, next deploy 0.2.0) — previous: v0.1.2 (U15): CPU winger runs and short support, 2 v 1 and basculación, low keeper dive, cup fatigue/injuries/form, 23-man squads, pass power, HUGE ×1.3 (see CHANGELOG)_
 
 ## Goal
 Browser 90s-style top-down pixel soccer, own WebGL engine (no libraries),
@@ -81,6 +81,16 @@ online multiplayer by room code on a free backend.
 - fun100 auto PASS on 3 seed sets (2.06–2.34 goals, 20.4–21.6 s/shot) but partly via a curled-shot stat fix: real shot volume 10.5/match vs U4 14.2.
 - All presets 30–70 % pts vs BALANCED on seeds 1–80 (LOW BLOCK 26 % on seeds 1001+). 7/9 presets still fail ≥1 fine identity check (MID BLOCK compactness, POSSESSION share, DIRECT pass length, PA/ASF PPDA).
 - node --test 430: 427 pass / 0 fail / 3 todo. Ref scene byte-identical. Report docs/tracking/rounds/U5/U5.md.
+
+## U20 result (manager M4: transfer market; on branch, not deployed) — 2026-12-17
+- Contract: docs/design/MANAGER-M4.md. New pure modules src/game/manager/{transfer,market,cpu-market,pack}.js; career v3 (packed saves; v1/v2 still load).
+- User market: search with filters (pos, age, OVR, price, league or FREE AGENTS, sort; 2–20 ms over 4,805 players), two-phase deals (fee with the club → wage / years / sign-on fee with the player), loans in, transfer list / loan list for own players, CPU bids for them (accept / reject / ask for more). Board transfer budget (fees + sign-on fees; 75 % of sales back) and wage budget enforced; foreign limit 3 (registration, British/Irish exempt in England); squad 16–35, 2 GK.
+- Windows: summer weeks 0–3, winter ≈ January (4 weeks); free agents any time. Screens TRANSFER MARKET, PLAYER CARD, OFFERS, TRANSFERS; hub window/budget strip, 2 × 10 menu; FINANCES with a TRANSFERS row.
+- CPU market (5 seasons, Luton seed 7): 355/356 decent free agents (≤ 30, ovr ≥ 5) signed in the next summer, pool after summer 22 % of before; 1.7 incoming moves per club a season; mean fee 1.00 × value; squads 19–30, ≥ 2 GK; league XI drift ≤ +0.18; foreign limit never broken. A season with the market 0.56–0.64 s in node.
+- Saves packed: 104 / 173 / 207 / 235 / 269 kB at the end of seasons 1–5 with the market (was 306 → 1,189 kB without it).
+- Expiring contracts: red hub warning from 2/3 of the season + CONTRACTS ENDING confirmation at NEXT SEASON. 5 impossible 1990 birth dates fixed (2 real dates, 3 plausible; override table + build validation 15..42).
+- Tests: non-browser 729: 725 pass / 2 fail (pre-existing knockout "winner after 90", match-view "22 figures") / 2 todo; manager 125/125; browser front files 52/52. QA tools/qa/u20-manager-shots.mjs → docs/tracking/rounds/U20/M4/ (30 shots).
+- Owner to decide: pre-Bosman retention of out-of-contract players. Open: 35-man data squads must sell before buying; no job offers after a sacking (M6).
 
 ## U19 result (manager M3; v0.5.0) — 2026-12-17
 - Contract: docs/design/MANAGER-M3.md. New pure modules src/game/manager/{people,contracts,names,finance,board}.js; season.js career v2 (v1 saves migrated).

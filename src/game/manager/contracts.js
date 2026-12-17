@@ -80,7 +80,7 @@ export function contractStatus(c, world, id) {
   const until = p.contract?.until ?? null, wage = p.contract?.wage ?? 0;
   return {
     club, until, wage,
-    demand: wageDemand(p, { year, clubRep: clubRepOf(world, club ?? p.lc) }),
+    demand: wageDemand(p, { year, clubRep: clubRepOf(world, p.loan?.from ?? club ?? p.lc) }),   // U20 M4: on loan → the parent club
     expiring: until != null && until <= year + 1,
     value: p.value ?? 0, talks, talksLeft: Math.max(0, MAX_TALKS - talks),
     free: !!p.free, retired: !!p.retired,
@@ -97,7 +97,10 @@ function entry(people, id) { return people.p[id] || (people.p[id] = {}); }
  */
 export function offerRenewal(c, world, id, { wage, years } = {}) {
   const p = world.playerById.get(id);
-  if (!p || p.club !== c.user.club || p.free || p.retired) return { ok: false, reason: 'not-yours' };
+  // U20 M4: a player the user loaned out can be renewed; one borrowed from another club cannot (his contract is theirs)
+  const out = !!p?.loan && p.loan.from === c.user.club;
+  if (!p || (p.club !== c.user.club && !out) || p.free || p.retired) return { ok: false, reason: 'not-yours' };
+  if (p.loan && !out) return { ok: false, reason: 'loan' };
   years |= 0;
   if (years < 1 || years > 5) return { ok: false, reason: 'years' };
   c.people = c.people || { p: {}, add: [] };
@@ -109,7 +112,7 @@ export function offerRenewal(c, world, id, { wage, years } = {}) {
   c.people.talks[id] = talks + 1;
   const talksLeft = MAX_TALKS - talks - 1;
   const age = ageOn(p.birth, c.year) ?? 25;
-  const need = wageDemand(p, { age, year: c.year, clubRep: clubRepOf(world, p.club) }) * yearsFactor(p, age, years);
+  const need = wageDemand(p, { age, year: c.year, clubRep: clubRepOf(world, c.user.club) }) * yearsFactor(p, age, years);
   const w = Math.round(+wage || 0);
   if (w >= need) {
     entry(c.people, id).k = { until, wage: w };
@@ -140,6 +143,7 @@ export function releaseCost(c, p) {
 export function releasePlayer(c, world, id) {
   const p = world.playerById.get(id);
   if (!p || p.club !== c.user.club || p.free || p.retired) return { ok: false, cost: 0, reason: 'not-yours' };
+  if (p.loan) return { ok: false, cost: 0, reason: 'loan' };   // U20 M4: a borrowed player is not the user's to release
   const squad = world.squadOf(c.user.club);
   if (squad.length - 1 < MIN_SQUAD) return { ok: false, cost: 0, reason: 'squad' };
   if (p.pos === 'GK' && squad.filter((q) => q.pos === 'GK').length - 1 < MIN_GK) return { ok: false, cost: 0, reason: 'gk' };

@@ -78,7 +78,7 @@ test('summer opening: runs once a season (before any window week), free agents f
   let { w, c } = fresh();
   while (!c.finished) { S.simulateUserMatch(c, w); if (c.board.conf < 50) c.board.conf = 50; }
   delete c.board.sacked;
-  ({ career: c, world: w } = S.advanceSeason(c, w, DATA));
+  ({ career: c, world: w } = S.advanceSeason(c, w, DATA, { market: false }));   // U20 M4-I: the opening by hand
   const free0 = [...w.playerById.values()].filter((p) => p.free).length;
   assert.ok(free0 > 50);
   const r = M.cpuSummerOpening(c, w);

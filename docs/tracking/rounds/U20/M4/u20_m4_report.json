@@ -1,0 +1,287 @@
+{
+  "club": "eng-leeds",
+  "shots": [
+    "docs/tracking/rounds/U20/M4/u20_m4_hub_window_open.png",
+    "docs/tracking/rounds/U20/M4/u20_m4_market.png",
+    "docs/tracking/rounds/U20/M4/u20_m4_market_filters.png",
+    "docs/tracking/rounds/U20/M4/u20_m4_card_loan.png",
+    "docs/tracking/rounds/U20/M4/u20_m4_loan_done.png",
+    "docs/tracking/rounds/U20/M4/u20_m4_market_budget.png",
+    "docs/tracking/rounds/U20/M4/u20_m4_card.png",
+    "docs/tracking/rounds/U20/M4/u20_m4_card_counter.png",
+    "docs/tracking/rounds/U20/M4/u20_m4_card_terms.png",
+    "docs/tracking/rounds/U20/M4/u20_m4_terms_refused.png",
+    "docs/tracking/rounds/U20/M4/u20_m4_deal_done.png",
+    "docs/tracking/rounds/U20/M4/u20_m4_contracts_player_listed.png",
+    "docs/tracking/rounds/U20/M4/u20_m4_contracts_tags.png",
+    "docs/tracking/rounds/U20/M4/u20_m4_hub_offers.png",
+    "docs/tracking/rounds/U20/M4/u20_m4_offers.png",
+    "docs/tracking/rounds/U20/M4/u20_m4_offers_counter.png",
+    "docs/tracking/rounds/U20/M4/u20_m4_offers_sold.png",
+    "docs/tracking/rounds/U20/M4/u20_m4_transfers.png",
+    "docs/tracking/rounds/U20/M4/u20_m4_transfers_your_league.png",
+    "docs/tracking/rounds/U20/M4/u20_m4_finances.png",
+    "docs/tracking/rounds/U20/M4/u20_m4_hub_window_closed.png",
+    "docs/tracking/rounds/U20/M4/u20_m4_market_free_agents.png",
+    "docs/tracking/rounds/U20/M4/u20_m4_card_free_agent.png",
+    "docs/tracking/rounds/U20/M4/u20_m4_card_window_closed.png",
+    "docs/tracking/rounds/U20/M4/u20_m4_hub_expiry_warning.png",
+    "docs/tracking/rounds/U20/M4/u20_m4_contracts_expiring.png",
+    "docs/tracking/rounds/U20/M4/u20_m4_hub_season_over.png",
+    "docs/tracking/rounds/U20/M4/u20_m4_next_season_confirm.png",
+    "docs/tracking/rounds/U20/M4/u20_m4_preseason_report.png",
+    "docs/tracking/rounds/U20/M4/u20_m4_hub_season2.png",
+    "docs/tracking/rounds/U20/M4/u20_m4_transfers_season2.png"
+  ],
+  "checks": {
+    "career": {
+      "seed": 581681195,
+      "club": "eng-leeds",
+      "v": 3,
+      "mkt": true,
+      "data": true
+    },
+    "filters": {
+      "mk": {
+        "pos": 3,
+        "age": 2,
+        "league": 0,
+        "ovr": 0,
+        "price": 0,
+        "sort": 1,
+        "page": 0,
+        "sel": 5
+      },
+      "total": 583,
+      "first": {
+        "id": "p1990-0297",
+        "pos": "MF",
+        "age": 23,
+        "ovr": 9.9,
+        "pot": 9,
+        "value": 1271000,
+        "wage": 33790,
+        "club": "eng-tottenham",
+        "league": "eng1",
+        "nat": "ENG",
+        "foreign": false,
+        "free": false,
+        "listed": 0,
+        "loan": false,
+        "asking": 1830000,
+        "forSale": false,
+        "loanable": false,
+        "block": "budget",
+        "name": "GASKOIGN"
+      }
+    },
+    "loanPick": {
+      "id": "p1990-0056",
+      "pos": "MF",
+      "age": 17,
+      "ovr": 6.1,
+      "pot": 9,
+      "value": 245000,
+      "wage": 12630,
+      "club": "eng-liverpool",
+      "league": "eng1",
+      "nat": "ENG",
+      "foreign": false,
+      "free": false,
+      "listed": 0,
+      "loan": false,
+      "asking": 195000,
+      "forSale": true,
+      "loanable": true,
+      "block": null,
+      "name": "REDCNAPP"
+    },
+    "loan": "LOAN AGREED: REDCNAPP JOINS UNTIL THE SUMMER",
+    "pick": {
+      "i": 12,
+      "page": 3,
+      "row": {
+        "id": "p1990-0050",
+        "pos": "MF",
+        "age": 28,
+        "ovr": 8.2,
+        "pot": 7,
+        "value": 479000,
+        "wage": 21170,
+        "club": "eng-liverpool",
+        "league": "eng1",
+        "nat": "IRL",
+        "foreign": false,
+        "free": false,
+        "listed": 0,
+        "loan": false,
+        "asking": 600000,
+        "forSale": true,
+        "loanable": false,
+        "block": null,
+        "name": "HUGHTEN"
+      },
+      "total": 4762
+    },
+    "counter": "THEY WANT 560K - BID AGAIN?",
+    "agreed": "FEE AGREED: 560K - NOW TALK TERMS WITH HIM",
+    "termsLow": "REFUSED - HE ASKS 25.6K + 51K TO SIGN",
+    "deal": {
+      "before": {
+        "n": 28,
+        "bal": 2428000
+      },
+      "done": {
+        "msg": "DEAL DONE! HUGHTEN SIGNS UNTIL JUNE 1993",
+        "club": "eng-leeds",
+        "n": 29,
+        "bal": 1817000,
+        "trf": -623000,
+        "news": "HUGHTEN SIGNS FROM LIVERPOOL FOR 560K"
+      }
+    },
+    "listed": {
+      "p1990-0105": 1,
+      "p1990-0106": 1,
+      "p1990-0107": 1,
+      "p1990-0108": 1,
+      "p1990-0109": 2
+    },
+    "inbox": [
+      {
+        "id": "p1990-0106",
+        "from": "eng-derby",
+        "fee": 160000,
+        "w": 1,
+        "until": 4
+      },
+      {
+        "id": "p1990-0108",
+        "from": "ita-perugia",
+        "fee": 130000,
+        "w": 1,
+        "until": 4
+      }
+    ],
+    "afterCounter": {
+      "n": 2,
+      "sel": 0,
+      "b": {
+        "id": "p1990-0106",
+        "from": "eng-derby",
+        "fee": 200000,
+        "w": 1,
+        "until": 4,
+        "r": 1
+      }
+    },
+    "sale": {
+      "b0": {
+        "n": 29,
+        "trf": -623000
+      },
+      "b1": {
+        "n": 28,
+        "trf": -423000,
+        "club": "eng-derby",
+        "msg": "STERLANTT SOLD TO DERBY FOR 200K"
+      },
+      "bid": {
+        "id": "p1990-0106",
+        "from": "eng-derby",
+        "fee": 200000,
+        "w": 1,
+        "until": 4,
+        "r": 1
+      }
+    },
+    "finance": {
+      "start": 2440000,
+      "gate": 0,
+      "tv": 53158,
+      "prize": 0,
+      "comm": 53368,
+      "wages": -116264,
+      "trf": -423000,
+      "other": -98897,
+      "in": 306526,
+      "out": 838161,
+      "ok": true
+    },
+    "closed": {
+      "week": 4,
+      "win": {
+        "open": false,
+        "kind": null,
+        "weeksLeft": 0,
+        "next": {
+          "kind": "winter",
+          "week": 22
+        }
+      },
+      "news": [
+        "THE TRANSFER WINDOW IS CLOSED"
+      ]
+    },
+    "free": {
+      "total": 22,
+      "first": {
+        "id": "p1990-1255",
+        "pos": "DF",
+        "age": 25,
+        "ovr": 5,
+        "pot": 4,
+        "value": 90000,
+        "wage": 0,
+        "club": null,
+        "league": "free",
+        "nat": "ESP",
+        "foreign": true,
+        "free": true,
+        "listed": 0,
+        "loan": false,
+        "asking": 0,
+        "forSale": true,
+        "loanable": false,
+        "block": null,
+        "name": "MINNER"
+      }
+    },
+    "warning": {
+      "n": 5,
+      "md": 26,
+      "item": "5 CONTRACTS EXPIRE"
+    },
+    "leaving": [
+      "p1990-0103",
+      "p1990-0107",
+      "p1990-0111",
+      "p1990-0118",
+      "p1990-0122"
+    ],
+    "season2": {
+      "year": 1991,
+      "left": [
+        "p1990-0103",
+        "p1990-0107",
+        "p1990-0111",
+        "p1990-0122"
+      ],
+      "retired": [
+        "p1990-0118"
+      ],
+      "opening": 277,
+      "last": 0,
+      "inbox": 2
+    },
+    "reload": {
+      "same": true,
+      "v": 3,
+      "packed": true,
+      "size": 98026,
+      "raw": 357751,
+      "data": true
+    },
+    "errors": []
+  }
+}

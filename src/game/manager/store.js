@@ -13,6 +13,11 @@
 // U19 M3: careers are v2 (player overlay, money, board; ~310 KB after one season, ~550 KB after two);
 // load() returns v1 saves upgraded in shape — season.js prepareCareer(c, data) builds the career
 // world from the cached data (loadManagerData) and finishes the upgrade.
+// U20 M4: careers are v3 and stored packed (manager/pack.js packCareer: columnar people, compact
+// tables; the season's market log c.mkt is kept verbatim). Measured (Luton, 5 seasons): ~100 KB after
+// one season, ~175 / 205 / 235 / 270 KB after 2-5 (c.mkt is 20-48 KB of that and is replaced each
+// season). load() still reads v1 and v2 saves (unpacked JSON); they come back as v3 with an empty
+// market for the current season.
 
 import { serializeCareer, loadCareer, playedRounds } from './season.js';
 

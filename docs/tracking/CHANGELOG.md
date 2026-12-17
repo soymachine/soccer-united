@@ -3846,3 +3846,200 @@
 ## U19/orchestrator — release 0.5.0 (2026-12-17)
 - **What changed**: `src/version.js` 0.5.0 (manager M3: contracts, finances, ageing/progression, board); merged into `main` with the owner's approval.
 - **Hosting**: deployed with the owner's approval through the Firebase MCP deploy (owner signed in to the Firebase CLI in this session) as Hosting version 99c279eff9d20890. Checked live: version.js serves 0.5.0, the title shows V0.5.0 with no console errors; manager code (board.js) and data/manager/1990 are served; .env, .git/HEAD, docs/, tools/ and data/manager-cache/ return 404.
+
+
+## U20/M4-A — 2026-12-17
+- New `src/game/manager/market.js` (MANAGER-M4 §2, the user's market). Exports:
+  - `searchPlayers(c, world, filters)` → `{ rows, total, page, pages, per }`. Filters `pos`, `ageMin/ageMax`, `ovrMin/ovrMax`, `potMin`, `priceMax` (asking), `league` (id or `'free'` = free agents only), `country` (the club's country), `nat`, `listedOnly`, `foreignOk:false` (hide players foreign to the user's club), `forSaleOnly`, `name` (substring), `sort` (`ovr`/`pot`/`value`/`wage` descending, `age`/`asking` ascending, `desc` reverses; ties by id), `page` (0-based, clamped), `per` (default 12). Rows `{ id, name, pos, age, ovr (1 decimal), pot, value, wage, club, league, nat, foreign, free, listed, loan, asking, forSale, loanable, block }`. It leaves out the user's club, the user's players out on loan and retired players. `block` is why the user cannot buy now: `window`/`budget`/`foreign`/`full`/`nfs`, or null.
+  - `bidFee(c, world, id, fee)` → `{ ok, reason?, why?, fee?, counter?, talksLeft }`: phase 1.
+  - `offerTerms(c, world, id, { wage, years, bonus })` → `{ ok, reason?, counter?, talksLeft, tx?, fee?, wage?, years?, bonus?, until? }`: phase 2, or a free agent at any time. It executes the deal and books the money.
+  - `bidLoan(c, world, id, { fee })` → `{ ok, reason?, why?, asked, talksLeft, tx?, fee? }`.
+  - `listPlayer(c, world, id, on)` / `loanOut(c, world, id, on)` → `{ ok, reason?, listed: 0|1|2 }`.
+  - `talkState(c, world, id)` gives the PLAYER CARD its data: phase, agreed fee, the club's counter, talks left per phase, stance, loan fee, budgets and wage bill, the player's suggested terms, and `block.{buy,loan,terms}`.
+  - `marketHousekeeping(c)` → `{ dropped }`, plus `periodOf(c)`, `loanFeeOf(p)` and `UMKT`.
+- `src/game/manager/people.js`:
+  - `applyPeople` passes the overlay's `ln` as `rec.loan = { from, y }`.
+  - `seasonEndPeople` calls `returnLoans(people, y)` first, on the new overlay. The contract pass runs on a `loanView` of the world (returning players back at their parent club, new `playerById`/`squadOf`, the rest shared). So the parent renews or releases them, and they are never in the user's `left`.
+  - A returning loan's development minutes are the ones from the borrower: the user's `minutes` if the user borrowed him, else the CPU rank at the borrower.
+  - The orchestrator's `careerWorld`/`refreshWorld` are untouched.
+- `src/game/manager/finance.js`:
+  - `zeroSeason` gains `trf: 0`; `FIELD` maps `transfer`, `signon` and `loanfee` to `trf`.
+  - `book` adds into `season[field] || 0`, so a pre-M4 `c.fin.season` without `trf` keeps working.
+- New `tests/manager-m4-market.test.mjs` (13 tests):
+  - search: filters, sorts, paging, the free league, retired players, listedOnly, determinism; speed.
+  - fee phase: window, budget, low → counter → agreed at the counter, 3 bids, a CPU key player not for sale unless bid ≥ 2 × value, own player.
+  - foreign limit: the user at 3 foreigners cannot add one, a Scot is fine, a foreign free agent is refused.
+  - terms + deal: `wages` refused before using an offer, below the wage floor refused even with a big sign-on fee, counter accepted. Checked after `refreshWorld`: the player is in the user's squad and match team; bal / `season.trf` / `budget.transfer` fall by fee + sign-on; ledger identity holds; the seller's kitty is credited; `contract` set; the next matchday's wage instalment includes the new wage; Liverpool cannot sell him back (`new`).
+  - free agent outside the window: terms only.
+  - 3 offers per phase; talks dropped at the window's close; a free agent's count resets; a stale talk is dropped when the player moved.
+  - loans: `nfs`/`noloan`/`window`/`wages`/`low`; the fee is booked; `loan` on the world record; the parent's contract is kept; the borrower's wage bill grows; the player is back home after `seasonEndPeople`; the career is not mutated.
+  - expiring loans: renewed or released by the parent, not reported as the user's.
+  - listing and loan list; `trf` booking and an old season without `trf`; `applyPeople` loan pass-through; the season-end pass is identical without loans.
+  - end to end: a real `advanceSeason`, a free agent found with `league:'free'`, then signed with no transfer budget (wage instead of sign-on fee), deterministic.
+- Why: M4 stream A, the user's side of the transfer market. season.js and the screens (stream I) call these functions.
+- Verified: `node --test tests/lint.test.mjs tests/manager-*.test.mjs` → 102/102 pass, twice (the cpu / pack test files did not exist yet). Search timings in node over the full 1990 world (4,802 rows), mean of 5 warm runs:
+  - no filter: 4–6 ms;
+  - position + age + sort by potential: 1.6–3 ms;
+  - `priceMax` 500K sorted by asking: 9–15 ms;
+  - `priceMax` with every row priced: 8–11 ms;
+  - freshly refreshed world (role cache empty, median of 5): 17–20 ms.
+  - The very first call of the process (JIT cold) is ~30 ms.
+- Open issues:
+  - transfer.js `sellerStance` reads `listed = !!c.mkt.listed[id]`, so a loan-listed player (`listed = 2`) also gets the ×0.85 transfer-list price. If only the transfer list should discount, it should read `=== 1` (orchestrator / stream B).
+  - `years` means different things in two places. transfer.js `executeTransfer`: `until = c.year + years`, so 1 = this season only. contracts.js `offerRenewal`: `until = c.year + 1 + years`. The UI should show the resulting `until` year (offerTerms returns it), not "N YEARS".
+  - The user cannot renew a player he has loaned out (contracts.js `offerRenewal` needs `p.club === user.club`). If that contract expires, the player leaves at the season end (`expireContracts` on the loan view: the user's player, not renewed). It is reported in `report.left`. Either allow renewing a loaned-out player (`p.loan?.from === user`) or refuse to loan out players in their last year (stream B / I).
+  - A user's player loaned out keeps the `listed` flag 2 after the loan. The integration or stream B should clear it when a CPU club borrows him.
+  - The M3 season test checks `season.in − season.out = gate + tv + prize + comm + wages + other`. Once a career makes deals, `trf` must be added there and on the FINANCES screen (stream I).
+  - The window's close (I) should call `marketHousekeeping(c)` on each week change. Stale talks are dropped lazily anyway: `negOf` checks the period and the player's club.
+  - `canRegister`'s 'gk' reason in the transfer.js header is not implemented (not needed by market.js).
+
+
+## U20/M4-B — 2026-12-17
+
+- **What changed**
+  - New `src/game/manager/cpu-market.js` (MANAGER-M4 §3): the CPU clubs' market.
+    - `cpuMarketWeek(c, world, { week })` → `{ moves, released, news }`: one transfer-window week. The clubs act in a seeded order. 30 % of them act in a summer week and 20 % in a winter week. Each tries its two most urgent needs. Squads over 26 list their surplus (`c.mkt.listed[id] = 1`). In the window's last week, squads over 30 release their worst surplus; the release cost comes from the kitty. The function returns nothing when the window is shut, and it sets `c.mkt.last = week`.
+    - `cpuSummerOpening(c, world)` → the same shape. It runs once a season, while `c.mkt.last < 0`, and counts as week 0. It makes a free-agent pass, then 3 passes of all business (70 % of the clubs active), then a second free-agent pass, then lists and releases.
+    - `cpuBidsForUser(c, world)` → `{ bids, news }`, which adds `{ id, from, fee, w, until, loan? }` to `c.mkt.inbox`. `answerBid(c, world, i, 'accept'|'reject'|'counter')` answers a bid. `pruneInbox(c)` drops bids that have run out.
+    - Exported helpers: `xiLines`, `startBill`, `wageCapOf` and `refBill`. The tuning lives in `CPU`.
+  - New `tools/qa/u20-cpu-measure.mjs`. It measures the §3 targets over N seasons with the user's club simulated: `node tools/qa/u20-cpu-measure.mjs [seasons] [club] [seed]`. The tests use its `measure()`.
+  - New `tests/manager-m4-cpu.test.mjs`: 7 tests, about 6 s.
+  - `transfer.js` `MKT.kitty` is not changed. The measured fees and moves were already on target with the orchestrator's values.
+- **Why:** this is the M4 stream B contract. The CPU clubs now sign the free agents left by the M3 season-end pass (before this, nobody signed them and they retired). They buy, sell and loan within windows, respect the foreign limit and their own squad bounds, and bid for the user's players.
+- **How verified:** `node --test tests/manager-m4-cpu.test.mjs` passes 7/7. `node --test tests/manager-*.test.mjs` passes 107/107. The run is Luton with seed 7 over 5 seasons from 1990. Before each user match, `cpuMarketWeek` runs for every window week since `c.mkt.last`, followed by `refreshWorld` and `cpuBidsForUser`. Each later season starts with `advanceSeason` and then `cpuSummerOpening`. To stay in the job, the measuring manager's board confidence is floored at 50.
+  - **Squads:** no violation at season start, after the summer, or at season end. Every club stays at 19–30 players, with ≥ 2 GK and lines of at least 5 DF / 5 MF / 3 FW. The mean squad is 23.4–24.2 players.
+  - **Free agents:** the pre-summer pool goes from 174 to 23, 239 to 43, 297 to 69 and 360 to 101. Across those summers, 22 % of the pre-summer pool is still unsigned after the summer (target < 40 %). Of the free agents aged ≤ 30 with ovr ≥ 5, 355 of 356 sign within the summer (target ≥ 60 %). Over 9 seasons the pool levels out at 300–360 before the summer and 64–101 after it.
+  - **Moves:** per season, (buy / free / loan) were 1990: 117/0/44, 1991: 189/152/31, 1992: 183/196/34, 1993: 174/228/50 and 1994: 200/259/54. Incoming fee + free moves per CPU club per season were 0.59 / 1.71 / 1.90 / 2.02 / 2.31, a mean of 1.71 (target 1–6). The data year has no free-agent pool, so 1990 is low.
+  - **Fees:** the mean fee / value is 0.93–1.05 per season, 1.00 overall (target 0.6–1.5). The largest fee is 1.1–1.7M, and the total is 40–55M a season.
+  - **League XI drift** from one summer to the next stays under ±0.3 everywhere. The largest is +0.18 (ita2 1991). Most are ±0.1.
+  - **Foreign limit:** no club that received a foreign signing ends a batch above its limit.
+  - **Wage bills:** the max ratio of a CPU club's bill to its 1990 bill is 1.19 / 1.19 / 1.20 / 1.26 / 1.32, with p95 ≤ 1.19 and a mean of 0.99–1.02. The M3 baseline without the market has a max of 1.13. The cap is 1.2 × the starting bill, and the rest comes from M3 renewals.
+  - **Time** (node, with the A/C streams running at the same time): a window week has a median of 21 ms. The max is 37–62 ms, and it is the first call while V8 is still cold. The summer opening takes 97–112 ms, and up to 169 ms when the machine is busy. `cpuBidsForUser` takes about 10 ms. The test checks the median week (≤ 40) and the fastest opening (≤ 150).
+  - Also checked: the same 5-season run for ita-milano/3, ger-munchen/21 and fra-marseille/99, and a 9-season run for Luton. None of them had a violation.
+- **Open issues**
+  - `tests/lint.test.mjs` fails on stream C's `src/game/manager/pack.js:223-225`, which uses the `**` operator. This is not my file.
+  - For integration (I): `cpuSummerOpening` must run after `advanceSeason` on the new world and before the first window week. After it and after each `cpuMarketWeek`, call `refreshWorld(world, c.people, c.year)`, then `cpuBidsForUser` (it reads the refreshed world). After `answerBid` accepts a bid, call `refreshWorld` and remap `c.cond` and the lineup.
+  - `answerBid` books `{ k: 'transfer' }` for a sale and `{ k: 'loanfee' }` for a paid loan. Without stream A's `FIELD` entries they land in `other`. CPU bids for loans have fee 0.
+  - The tx kind for a user sale is `'sell'` (`executeTransfer` with `kind: 'sell'`). CPU purchases are `'buy'`, free agents `'free'` and loans `'loan'`. CPU releases are not tx entries; they are returned in `released`.
+  - Inbox items may carry `r: 1`, which means the bidder has already raised once. `until` is the first week the window is shut, so a bid is valid while `c.week < until`.
+  - The CPU lists its own surplus in the shared `c.mkt.listed`, so the user's search sees those players at the listed price (× 0.85).
+  - When a club's wage bill is over its cap, it signs only for a line below TARGET (up to 1.15 × cap). In long careers a club whose renewals push its bill up then makes fewer signings, and youth fill covers the gap.
+
+
+## U20/M4-C — 2026-12-17
+- **What changed**:
+  - New `src/game/manager/pack.js` (MANAGER-M4 §4): `packCareer(c)` → compact JSON-able object (`pk: 1`), `unpackCareer(o)` → the runtime career (a non-packed object — v1 / v2 saves — comes back unchanged), `isPacked(o)`, `PACK_FORMAT = 1`, `prunableIds(c)`, `_codec` (tests). Format:
+    - symbol strings over a 92-char printable ASCII alphabet (no space / quote / backslash: nothing for JSON to escape); base-46 varints (0..45 end a number), zigzag for signed values, one fixed symbol per attribute; one front-coded id table `ids` (overlay ids in key order first, then youth ids, then scorer ids); club table = the leagues' clubs in order + `clx`; string table `strs` (nat / pos / foot / src / hair).
+    - `leagues[i].rounds` / `weeks` omitted when createCareer's generator gives them back (`${seed}:${year}:fixtures`, one stream over the leagues in order; weeks over the longest league) — compared on pack, kept verbatim otherwise. `res` → one string `r` per league (per fixture: 0 | 1 + u, score, goals as minute·4 + side·2 + own and scorer index); any unexpected result shape keeps the league's `res` verbatim.
+    - `people.p` → `np` + string `e` (presence mask, club / fa / lc / a / k / pot / ret; years relative to `people.y`); fields outside that shape → `x[id]`, merged back verbatim (e.g. a loan `ln`).
+    - `people.add` → `na` + string `a` (id, club, name, short — derived from the name when it is genName's surname —, string-table fields, birth, height, attrs, potential, look with facialHair as a mask bit, youth, shortAscii, contract); fields outside that shape → `ax[index]`.
+    - everything else verbatim (c.fin, c.board, c.report, c.summary, c.min, c.mkt, unknown top-level and league fields).
+    - prune: a generated player whose overlay entry has `ret` is dropped (record + entry) when its id is referenced nowhere else (every string and object key of the career outside `people.p` / `people.add`, plus `people.talks` etc. and unknown fields of overlay entries). Retired data players keep `{ ret: 1, lc }` (≈ 6 chars each in `e`).
+  - Data fix (M3 leftover): new `tools/data/manager/birth-overrides.json` (keyed by the Wikidata id the probe matched, or `<club>:<shipped name>`; note / birth / why / source / shipped id / `recon` facts); `tools/data/manager/build.mjs` reads it (`birthOverrideFor`, before the age-dependent ratings; `src.birth = 'override'`), new `AGE_RANGE` 15..42 + `validateAges` (audit.ages; build and `--check` exit 1 on a bad age; summary lines for overrides applied / unused and ages); `contractOf` / `valueOf` exported. New `tools/data/manager/birth-patch.mjs`: applies the table to the shipped players.json without the (absent) cache, re-rating exactly as the build would (see D-U20-C-4); idempotent; keeps the `shippedText` format.
+  - `data/manager/1990/players.json`: the 5 records only (birth, attrs, potential, contract, value, src.birth):
+    - p1990-1203 Sanchys (esp-madrid) 1938-03-26 → **1965-05-23** — the squad's sweeper was linked to his father's article; real date of the 1990 player (en.wikipedia + Wikidata). Attrs 1,5,6,8,1,1,7,6,6,5 → 6,5,6,8,1,7,7,6,6,5; pot 6 → 7; value 62K → 313K.
+    - p1990-3239 R. Meyar (ger-dortmund) 1910-11-12 → **1955-10-03** — the season page links the third keeper to a 1910-born film director of the same name; the Dortmund keeper 1983–91 (de.wikipedia footballer article + Wikidata). Endurance 1 → 2; value 9K → 12K.
+    - p1990-0492 K. Rowlei (eng-coventry) 1926-08-29 → 1965-07-01 (plausible) — a 1950s player whose career table reads "1954–1995" (typo) and so looked like a 1990 member; no such player in 1990 → the build's own no-date default (`year − 25`-07-01, as 97 other players). Attrs re-rated (age 64 → 25), value 7K → 52K.
+    - p1990-3232 M. Hauswailar (ger-monchengladbach) 1976-04-15 → 1965-07-01 (plausible) — a youth spell from 1988 counted (he was 14 in 1990); same default. Pot 7 → 4, value 63K → 98K.
+    - p1990-0264 D. Teamm (eng-everton) 1997-07-01 → 1965-07-01 (plausible) — a Wikidata-only member with a year-only 1997 birth; the item could not be found again without the cache (searched every Everton member on Wikidata); same default. Pot 10 → 5, value 76K → 124K.
+  - New `tests/manager-m4-pack.test.mjs` (9 tests).
+- **Why**: saves grew ~250 kB a season (1.2 MB by the 5th); c.leagues (~290 kB) is mostly regenerable fixtures and verbose result objects, the overlay / youth records are JSON-heavy. The 5 birth dates gave ages −7..80 in 1990.
+- **How verified**:
+  - `node --test tests/lint.test.mjs tests/manager-*.test.mjs` → 118/118 pass (incl. streams A / B files at the time; one earlier run had A's search-speed and B's 5-season test failing on timing while all three suites ran in parallel, both passed on the re-run).
+  - Luton seed 7, sizes at each season end (JSON.stringify length) raw → packed: 306 → **78.7 kB**, 561 → 131.3, 758 → 165.2, 952 → 194.8, 1188 → **230.0 kB** (growth 53 / 34 / 30 / 35 kB). Season starts (after NEXT SEASON, Liverpool seed 7): 65.5, 99.0, 129.1, 163.9, 186.9, 215.1, 241.7 kB (seasons 2–8). Breakdown at the 5th season end: leagues 61.7 kB (9,584 goals, 3,824 fixtures), overlay `e` 59.9, youth `a` 65.0 (1,332 records), id table 25.3, the rest verbatim (summary 5.8, fin, news, codes…).
+  - Times (node, season-5 career, median of 15): pack + stringify 20 ms, parse + unpack 5 ms (plain v2 stringify + parse: 16 ms); first calls 17–30 ms pack, 6–32 ms unpack.
+  - Exactness: unpack(JSON(pack(c))) deep-equals the JSON of c minus the pruned players for every season end and start (Luton 5 seasons); careerWorld from the unpacked career has the same player records; the unpacked career plays 10 more matchdays, the season end and NEXT SEASON exactly like the original (deep-equal careers and worlds); Liverpool seed 7 at the 6th season start has 10 prunable retired youth (35 / 58 / 123 at seasons 7–9): pruned, the worlds agree on every other record, a whole season + NEXT SEASON later the packed forms of both careers are identical strings; a reference from `c.mkt.tx` or `people.talks` keeps the record; unknown / odd fields (loan `ln`, out-of-range `a`, extra keys in `k`, `look`, bad birth strings, a hand-set `short`, non-object entries, an unknown result field, reordered rounds, new top-level / league fields, quoted / non-ASCII ids, negative years, 2^40 wages) survive. A truncated stream throws ("pack: bad stream").
+  - Data: every 1990 age (1990 − birth year) in 15..42 (`validateAges`); against `git show HEAD:data/manager/1990/players.json` only the 5 records differ, only in birth / attrs / potential / contract / value / src.birth, same key order; `rerate(old record)` reproduces the committed new record; the file keeps one record per line (diff = 5 lines changed). For the 4 records with a known Wikidata id the old attributes and potential are reproduced exactly by `attrsFrom` for an O interval (which also confirms the matched article: Q776310, Q122054, Q6388418, Q1901553 — `alterName` with those ids gives the shipped names too).
+- **Open issues**:
+  - Integration (I): season.js `serializeCareer` → `JSON.stringify({ ...packCareer(c), v: 3 })` (or set `v` on the packed object), `loadCareer` → `unpackCareer` when `isPacked`, then the v2 checks; bump `CAREER_VERSION`/save `v` as the contract says; store.js / exportName comments (sizes). The packed object shares verbatim sub-objects with `c`: stringify it at once. `loadCareer`'s try/catch already turns a damaged stream into null.
+  - A full rebuild with the cache (`build.mjs`) would sort the re-rated Sanchys and Teamm differently inside their clubs (players are ordered by attribute mean before ids are assigned): ids of a few eng-everton / esp-madrid defenders would shift. The patched file keeps every id (saves refer to them). Before any data rebuild, ids should be made stable (e.g. kept from the previous build by Wikidata id).
+  - Meyar's shipped height (184, generated) and Sanchys's (171, the father's) also come from the wrong articles (real 189 / 177); not changed (birth-only override). Sanchys is rated from the father's 11 caps; the real 1990 player was a Spain regular (48 caps) — a rating override could lift him (owner / data call).
+  - Where several O fit the old attributes, the middle of the range is used (Sanchys 4, Rowlei 8, Hauswailar 2 possible outcomes, ±1 on a few attributes). Teamm (no Wikidata id) is shifted by ΔO + the age terms (approximation).
+  - The prune rule first triggers in the 6th season (youth released twice); the main savings come from the encoding, not the prune.
+
+
+## U20/M4-I — 2026-12-17
+- `src/game/manager/season.js` (MANAGER-M4 §5, the market in the season loop):
+  - `CAREER_VERSION = 3`. `createCareer` opens a fresh `c.mkt` (`marketState`) every season. With world data it adds the news `TRANSFER WINDOW OPEN - BUDGET X`.
+  - `advanceSeason(c, world, data, { market = true })`: after `createCareer`, runs `cpuSummerOpening` (CPU buys, sales, free-agent signings at week 0) on the new world. It refreshes the world in place if anything moved, asks `cpuBidsForUser` and writes news. The first season has no opening; its window opens at matchday 1.
+  - `finishUserFixture(…, market = true)` → `marketTick(c, world)` after every user fixture:
+    - it runs `cpuMarketWeek` for each open-window week in `(mkt.last, c.week]`, with a `refreshWorld` after each week that moved someone;
+    - then `marketHousekeeping`, `pruneInbox`, and `cpuBidsForUser` while the window is open;
+    - news: window opened / closed, the winter window, up to 3 CPU moves per matchday (your league first), and the bids for your players.
+    - It returns `{ weeks, moves, bids, news }`.
+  - `hasMarket(c, world)`: world data and not sacked. A sacked manager's career gets no market ticks.
+  - User wrappers call A's / B's functions, then refresh the world in place and remap `c.cond` / the lineup by shirt number:
+    - `bidUserFee`, `signUserTerms`, `loanUserIn`, `answerUserBid`, `listUserPlayer(c, w, id, 0|1|2)`;
+    - news lines `X SIGNS FROM CLUB FOR FEE`, `… ON A FREE TRANSFER`, `X JOINS ON LOAN FROM CLUB`, `X SOLD TO CLUB FOR FEE`, `X GOES ON LOAN TO CLUB`;
+    - refusals `over` (sacked) and `nodata`.
+  - `refreshUserSquad(c, world, oldTeam)`: release and renew also refresh in place now (the screens keep their `world` reference).
+  - `userLoanedOut(c, world)`. `expiringPlayers(c, world)`: the squad minus borrowed players, plus your players out on loan, with `contract.until ≤ year + 1`. `expiryReminder` and the season-end count use it.
+  - `recordUserResult` / `simulateUserMatch` / `advanceSeason` accept `{ market: false }`. Old tests and B's measuring tool use it to keep pre-M4 outcomes.
+  - Saves: `serializeCareer` writes `packCareer(c)` (C's pack.js) with `v: 3`. `loadCareer` unpacks packed saves and reads v1/v2/v3. A v1/v2 save gets `c.mkt = marketState(c)` with `last = week - 1`: this season's CPU weeks are not replayed, and the market starts from the next fixture.
+- `src/game/manager/contracts.js` (small fix, A's open issues):
+  - `offerRenewal` accepts your players out on loan (`loan.from === user club`) and refuses borrowed ones (`loan`). The demand uses your club's reputation.
+  - `releasePlayer` refuses a player with `loan` set.
+  - `contractStatus` uses the parent club for loan players.
+- `src/game/manager/store.js`: header comment with v3 sizes (no code change; it already goes through `serializeCareer` / `loadCareer`).
+- `src/game/view/manager-screens.js`:
+  - Hub:
+    - a strip panel with `WINDOW SUMMER - N WEEKS LEFT` / `CLOSED - OPENS MD 20` / `CLOSED UNTIL SUMMER`, and `TRANSFERS <budget>` under wages and target;
+    - a two-column menu (10 rows per column) with TRANSFER MARKET, OFFERS (n) and TRANSFERS (greyed without data);
+    - a red `N CONTRACTS EXPIRE` item from 2/3 of the season until NEXT SEASON. It opens CONTRACTS with the cursor on the first expiring player.
+  - NEXT SEASON goes first to a CONTRACTS ENDING screen when anyone would leave. It lists them, then RENEW CONTRACTS / LET THEM GO - NEXT SEASON / BACK.
+  - TRANSFER MARKET:
+    - filter rows POS / AGE (ANY, 21-, 23-, 24-29, 30+) / LEAGUE (ALL, each league, FREE AGENTS) / OVR / PRICE (ANY, 100K … 2M, BUDGET) / SORT (OVR, POT, VALUE, AGE, PRICE);
+    - 15 rows a page: NAME POS AGE OVR CLUB PRICE VALUE and a flag (red `NFS` / `BUDG` / `FRGN` / `FULL` / `SHUT` when you cannot buy now, else `LIST` or `LOAN`);
+    - the footer gives the selected row's reason. The search is memoised per filter set and world.
+  - PLAYER CARD:
+    - facts: club, contract, asking or why not for sale, loan, budgets, talks left;
+    - phase 1: bid fee ◀▶, MAKE THE BID, loan fee, ASK FOR A LOAN;
+    - phase 2: wage / years / sign-on ◀▶, OFFER TERMS;
+    - a free agent gets terms only;
+    - the answer panel shows what he asks (or your refused offer), the counter range, and the wage bill after the deal.
+  - OFFERS: the CPU bids for your players. ACCEPT / REJECT / ASK FOR MORE (the club raises once; its bid is then FINAL).
+  - TRANSFERS: this season's moves, with ▲▼ scope ALL CLUBS / YOUR LEAGUE / YOUR CLUB. Your club's moves are yellow, your league white, the rest grey. Columns: fee, BUY/SALE/LOAN/FREE/BACK, and the matchday (PRE = summer opening).
+  - CONTRACTS:
+    - tags T (transfer listed), L (loan list), > (lent out), < (borrowed; UNTIL shows LOAN);
+    - the player panel adds TRANSFER LIST and LOAN LIST toggles;
+    - lent-out players are listed and can be renewed.
+  - FINANCES: a TRANSFERS row (`season.trf`). The rows are signed and add up to NET; then `IN x OUT y`. Ledger kinds: transfer fee, sign-on fee, loan fee.
+  - QA hooks on `__su.mgr`: openMarket, openCard, openOffers, openContracts, cardBid, cardTerms, cardLoan, doBid, mkSearch, expiryWarning.
+- Tests:
+  - New `tests/manager-m4-season.test.mjs` (7 tests):
+    - a full season with the market: >80 moves, none involving the user's club; winter moves; window news; bid news; the inbox is empty at the end; ledger + trf sum; under 2 s;
+    - the NEXT SEASON opening (>100 week-0 moves including free agents; `market:false` → none);
+    - user deals through the wrappers: purchase with cond/lineup remap, loan in, a borrowed player cannot be renewed or released, listing + accepted bid, a free agent outside the window, the loan returns home;
+    - lent-out renew and the expiring list; the expiring list = the leavers after `advanceSeason`;
+    - determinism; v3 save round trips (mid-season and after NEXT SEASON); a v2 save loads with `mkt.last = week - 1`;
+    - a sacked manager gets no market.
+  - Adapted existing tests. These are legitimate changes: season.js now runs the market and writes v3.
+    - `manager-m3-season`: `c.v` is compared to `CAREER_VERSION`; the ledger identity includes `trf`; the v1 test builds its v1 save from plain JSON without `mkt`.
+    - `manager-m4-cpu` (summer-opening test) and `manager-m4-market` (end-to-end free agents) call `advanceSeason(…, { market: false })`, because they run the opening themselves.
+    - `manager-m4-pack`:
+      - the Luton 5-season loop floors `board.conf` at 50 (with the market on, that seed got sacked in season 3);
+      - the "growth < 60 kB/season" check is made without `c.mkt`, because the market log is stored verbatim and replaced each season.
+  - `tools/qa/u20-cpu-measure.mjs` (B's tool) passes `{ market: false }`, so it keeps measuring its own explicit CPU calls without the built-in tick doubling them.
+- New `tools/qa/u20-manager-shots.mjs` → 30 screenshots + `u20_m4_report.json` in `docs/tracking/rounds/U20/M4/`. The flow:
+  - career as Leeds; hub with the window open; market and filters; loan in; bid → counter → terms refused → deal; list a player; offers → counter → sold; transfers;
+  - finances; window closed; free agents; a NFS card in a closed window; the expiry warning; contracts; season over; the CONTRACTS ENDING confirmation; pre-season report; season-2 hub and transfers; save reload.
+  - I looked at every PNG and fixed overlaps and overflow (market header columns, card TALKS line, contracts and market footers, transfers page line, hub strip).
+- Why: M4 stream I, integration of A (user market), B (CPU market) and C (pack) into the season loop, saves and screens.
+- Verified:
+  - `node --test tests/lint.test.mjs tests/manager-*.test.mjs` → 125/125 pass.
+  - Browser: `browser-boot`, `u3-front`, `u4-front`, `u5-front`, `u6-front`, `u8-front`, `browser-hud` → 52/52 pass.
+  - `u18-manager-shots` and `u19-manager-shots` run with `errors: []` (output to a scratch dir); `u20-manager-shots`: fails 0, errors [].
+  - Timings in node (Luton, seed 7, board floored): a season with the market 0.56–0.64 s; `advanceSeason` with the opening 0.24–0.29 s.
+  - Packed save sizes at season end: 104 / 173 / 207 / 235 / 269 kB for seasons 1–5. Without the market they are 79 / 131 / 165 / 195 / 230 kB. `c.mkt` is 20–48 kB (161–513 moves a season).
+- Open issues:
+  - pack.js stores `c.mkt` verbatim. Packing `c.mkt.tx` as columns would save ~30–40 kB a save (stream C's area).
+  - Some 1990 clubs start at 35 players (eng-manchester, eng-nottingham). Their managers cannot sign anyone until they sell (`YOUR SQUAD IS FULL`). The QA script uses Leeds for that reason.
+  - The market UI has no NATIVE-only or name filter (A's `searchPlayers` supports `foreignOk:false`, `nat`, `name`).
+  - Small figures from the menu background scene show at the screen edges behind some manager screens. This was already the case on the U19 screens.
+  - The terms "refused" line shows only his demand; counter-offers for terms are not modelled beyond A's `counter`.
+
+
+## U20/orchestrator — M4 contract, shared rules, merge (2026-12-17)
+- **What changed**: build contract `docs/design/MANAGER-M4.md` (streams A user market, B CPU market, C save packing + data fix, I integration); new `src/game/manager/transfer.js` (windows, foreign-player registration limit with British/Irish exempt in England, squad bounds, seller stance / asking price, personal terms, kitties, transfer / loan / loan-return overlay moves) + `tests/manager-m4-transfer.test.mjs` (6); `people.js` `careerWorld` keeps `world.data`, new `refreshWorld` (in-place rebuild). After A: `sellerStance` discounts only `listed === 1` (loan-listed players are not cheaper). After I: CONTRACTS ENDING subtitle no longer touches its panel; `manager-m4-market` search-speed limits relaxed for parallel runs (warm < 45 ms, cold < 90 ms; measured 2–20 ms alone).
+- **How verified**: lint + manager tests 125/125; all 91 non-browser files: 729 tests, 725 pass / 2 fail (pre-existing knockout "winner after 90", match-view "22 figures") / 2 todo; browser-boot pass; `node tools/qa/u20-manager-shots.mjs` no fails, no page errors; screenshots looked at (market, terms, hub, offers, transfers, contracts ending).
+- **Open issues**: pre-Bosman rights retention is an owner decision (not in M4); clubs at 35 players in the data (e.g. eng-manchester, eng-nottingham) can only buy after selling; `c.mkt.tx` is stored verbatim in saves (20–48 kB a season, could be packed); a data rebuild with the cache would shift a few ids (C open issue) — make ids stable before the next rebuild; two of the fixed birth records also carry heights/ratings from the wrong article (owner call); no job offers after a sacking (M6).

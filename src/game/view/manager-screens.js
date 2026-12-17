@@ -4,6 +4,10 @@
 // table (paged), matchday results, top scorers, squad status (form / fitness / injuries), news,
 // season summary. U19 M3: CONTRACTS (renew / release), FINANCES, BOARD, the PRE-SEASON REPORT after
 // NEXT SEASON and the SACKED screen; the hub shows the balance and the board's confidence.
+// U20 M4: TRANSFER MARKET (filters, paged list), the market PLAYER CARD (fee → personal terms, loan),
+// OFFERS (CPU bids for the user's players), TRANSFERS (this season's moves), TRANSFER / LOAN LIST in
+// the CONTRACTS player panel, the window strip and the expiring-contracts warning on the hub, and the
+// NEXT SEASON confirmation (CONTRACTS ENDING) when unrenewed players would leave.
 // Pixel UI on the 320×256 HUD layer. The season is game/manager/season.js (pure);
 // this module owns UI state, the lazy data load and the saves (manager/store.js, IndexedDB).
 //
@@ -24,7 +28,10 @@ import {
   createCareer, nextUserFixture, recordUserResult, simulateUserMatch, leagueTable, topScorers, roundOf, playedRounds,
   userTeam, clubTeam, clubName, leagueOf, setTactic, goalText, ordinal, serializeCareer, loadCareer,
   advanceSeason, prepareCareer, isSacked, releaseUserPlayer, renewUserPlayer, remapLineup,
+  bidUserFee, signUserTerms, loanUserIn, answerUserBid, listUserPlayer, userLoanedOut, expiringPlayers, hasMarket,   // U20 M4
 } from '../manager/season.js';
+import { searchPlayers, talkState } from '../manager/market.js';
+import { MKT, windowAt, termsNeed, signOnAsk, foreignLimitOf, sellerStance } from '../manager/transfer.js';
 import { contractStatus, releaseCost, preferredYears, MAX_TALKS } from '../manager/contracts.js';
 import { fmtMoney, wageBill, stadium } from '../manager/finance.js';
 import { goalLine, VERDICT_TEXT } from '../manager/board.js';
@@ -32,14 +39,28 @@ import { loadManagerData, createStore, exportName, pickFile } from '../manager/s
 import { loadSavedTactic } from './squad.js';
 
 const SCREENS = new Set(['mgr', 'mgrleague', 'mgrclub', 'mgrhub', 'mgrtable', 'mgrresults', 'mgrscorers', 'mgrsquad', 'mgrnews', 'mgrend',
-  'mgrcontracts', 'mgrplayer', 'mgrfin', 'mgrboard', 'mgrreport', 'mgrsacked']);   // U19 M3
+  'mgrcontracts', 'mgrplayer', 'mgrfin', 'mgrboard', 'mgrreport', 'mgrsacked',   // U19 M3
+  'mgrmarket', 'mgrcard', 'mgroffers', 'mgrtrf', 'mgrleave']);   // U20 M4
 const W = IDX.WHITE, G = IDX.GREY, R = IDX.RED;
 const COUNTRY = { ENG: 'ENGLAND', ESP: 'SPAIN', ITA: 'ITALY', GER: 'WEST GERMANY', FRA: 'FRANCE' };
 const TABLE_ROWS = 12, CLUB_ROWS = 10, SQUAD_ROWS = 20, NEWS_ROWS = 17;
 const FORM_ARW = { '-2': '▼▼', '-1': '▼', 0: '-', 1: '▲', 2: '▲▲' };
 // U19 M3
-const HUB_ROWS = 8, CON_ROWS = 18, LINE_ORDER = { GK: 0, DF: 1, MF: 2, FW: 3 };
-const KIND = { gate: 'GATE', tv: 'TV', comm: 'COMMERCIAL', wages: 'WAGES', costs: 'RUNNING COSTS', release: 'RELEASE', prize: 'PRIZE MONEY', bonus: 'PROMO BONUS', parachute: 'PARACHUTE' };
+const HUB_ROWS = 10, CON_ROWS = 18, LINE_ORDER = { GK: 0, DF: 1, MF: 2, FW: 3 };   // U20 M4: the hub has two columns of 10
+const KIND = { gate: 'GATE', tv: 'TV', comm: 'COMMERCIAL', wages: 'WAGES', costs: 'RUNNING COSTS', release: 'RELEASE', prize: 'PRIZE MONEY', bonus: 'PROMO BONUS', parachute: 'PARACHUTE',
+  transfer: 'TRANSFER FEE', signon: 'SIGN-ON FEE', loanfee: 'LOAN FEE' };   // U20 M4
+// U20 M4: TRANSFER MARKET filters (label, values) and list size
+const MK_POS = ['ALL', 'GK', 'DF', 'MF', 'FW'];
+const MK_AGE = [['ANY'], ['21-', null, 21], ['23-', null, 23], ['24-29', 24, 29], ['30+', 30, null]];
+const MK_OVR = [['ANY'], ['5+', 5], ['6+', 6], ['7+', 7], ['8+', 8]];
+const MK_PRICE = [['ANY'], ['100K', 1e5], ['250K', 2.5e5], ['500K', 5e5], ['1M', 1e6], ['2M', 2e6], ['BUDGET', -1]];
+const MK_SORT = [['OVR', 'ovr'], ['POT', 'pot'], ['VALUE', 'value'], ['AGE', 'age'], ['PRICE', 'asking']];
+const MK_KEYS = ['pos', 'age', 'league', 'ovr', 'price', 'sort'];   // cell order: two rows of three
+const MK_CELL = { x: [8, 104, 200], y: [33, 42] };
+const MK_ROWS = 15, MK_Y = 66, OFF_ROWS = 8, TRF_ROWS = 17, LEAVE_ROWS = 13;
+const MK_FLAG = { window: 'SHUT', budget: 'BUDG', foreign: 'FRGN', full: 'FULL', nfs: 'NFS', gone: '-', own: '-' };
+const TX_WORD = { buy: 'BUY', free: 'FREE', loan: 'LOAN', sell: 'SALE', ret: 'BACK' };
+const round5k = (x) => Math.max(MKT.priceMin, Math.round(x / MKT.priceRound) * MKT.priceRound);
 /** A monthly wage with one decimal under 100K ('12.4K'); fmtMoney above. */
 export function fmtWage(x) {
   const v = Math.round(x || 0);
@@ -60,6 +81,10 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
     note: null, noteT: -1e9, busy: false,
     baseWorld: null,                             // U19 M3: the data world (club pick); ms.world = the career's
     cSel: 0, offer: null,                        // CONTRACTS: selected row; the player panel's offer state
+    // U20 M4: market filters / focus (0..5 filter cells, 6+ list rows) / page, the search memo, the
+    // market PLAYER CARD state, OFFERS row, TRANSFERS page / scope
+    mk: { pos: 0, age: 0, league: 0, ovr: 0, price: 0, sort: 0, page: 0, sel: 6 }, mkMemo: null,
+    card: null, oSel: 0, oMsg: null, tPageT: 0, tScope: 0,
   };
   const has = (sc) => SCREENS.has(sc);
   const c = () => ms.career;
@@ -107,6 +132,7 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
     ms.career = cr;
     if (cr && ms.data) ms.world = prepareCareer(cr, ms.data);
     ms.cSel = 0; ms.offer = null; ms.endShown = false; ms.note = null;
+    ms.card = null; ms.mkMemo = null; ms.oSel = 0; ms.oMsg = null; ms.tPageT = 0; ms.mk.page = 0;   // U20 M4
   }
   function startCareer(clubId) {
     const seed = (env.mgrSeed?.() ?? (Math.imul(m.t + 77, 2654435761) >>> 0)) >>> 0;
@@ -115,10 +141,14 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
     save();
     hub();
   }
-  /** U19 M3: NEXT SEASON — the player pass, the new season's world, then the pre-season report. */
-  function goNextSeason() {
+  /**
+   * U19 M3: NEXT SEASON — the player pass, the new season's world, then the pre-season report.
+   * U20 M4: unrenewed players would leave → the CONTRACTS ENDING confirmation first (`force` = LET THEM GO).
+   */
+  function goNextSeason(force = false) {
     const cr = c();
     if (!cr || !cr.finished || isSacked(cr)) return;
+    if (!force && expiringPlayers(cr, world()).length) { to0('mgrleave'); return; }
     const oldTeam = clubTeam(cr, world(), cr.user.club);
     const r = advanceSeason(cr, world(), ms.data);
     if (!r) return;
@@ -244,7 +274,23 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
   /** The user's squad for CONTRACTS: by line (GK, DF, MF, FW), then overall. */
   function conList() {
     const cr = c(), w = world();
-    return w.squadOf(cr.user.club).slice().sort((a, b) => LINE_ORDER[a.pos] - LINE_ORDER[b.pos] || b.ovr - a.ovr || (a.id < b.id ? -1 : 1));
+    const sq = w.squadOf(cr.user.club).slice().sort((a, b) => LINE_ORDER[a.pos] - LINE_ORDER[b.pos] || b.ovr - a.ovr || (a.id < b.id ? -1 : 1));
+    return [...sq, ...userLoanedOut(cr, w)];   // U20 M4: the players out on loan last (they can be renewed)
+  }
+  /** U20 M4: the CONTRACTS list from the hub (cursor on the first expiring contract when the warning shows). */
+  function openContracts() {
+    ms.offer = null;
+    const cr = c(), exp = new Set(expiringPlayers(cr, world()).map((p) => p.id));
+    if (expiryWarning()) { const i = conList().findIndex((p) => exp.has(p.id)); if (i >= 0) ms.cSel = i; }
+    to0('mgrcontracts');
+  }
+  /** U20 M4: the hub's red warning — the number of expiring contracts from 2/3 of the league season until NEXT SEASON. */
+  function expiryWarning() {
+    const cr = c();
+    if (!cr || isSacked(cr)) return 0;
+    const R = leagueOf(cr, cr.user.league).rounds.length;
+    if (!cr.finished && playedRounds(cr) < Math.ceil((2 * R) / 3)) return 0;
+    return expiringPlayers(cr, world()).length;
   }
   function contractsInput(ev) {
     const t = ev.type, list = conList(), n = list.length, pages = Math.max(1, Math.ceil(n / CON_ROWS));
@@ -309,9 +355,16 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
     note(`${pShort(p)} RELEASED - ${fmtMoney(r.cost)} PAID`);
     to('mgrcontracts');
   }
+  /** U20 M4: how the CONTRACTS panel's player stands: 'own' (at the club), 'out' (loaned out by the user), 'in' (borrowed). */
+  function playerKind(p) {
+    const u = c().user.club;
+    if (p?.loan?.from === u) return 'out';
+    if (p?.loan) return 'in';
+    return 'own';
+  }
   function playerItems() {
-    const o = ms.offer;
-    if (!o) return [{ label: 'BACK', x: 56, y: 176, fire: () => closePlayer() }];
+    const o = ms.offer, p = o && world().playerById.get(o.id), kind = playerKind(p);
+    if (!o || kind === 'in') return [{ label: 'BACK', x: 40, y: 116, fire: () => closePlayer() }];
     const yr = (d) => () => { o.years = Math.max(1, Math.min(5, o.years + d)); };
     const out = [
       { label: 'WAGE OFFER', fire: () => stepWage(1), left: () => stepWage(-1), right: () => stepWage(1) },
@@ -321,12 +374,301 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
     if (o.confirm) {
       out.push({ label: 'CONFIRM RELEASE', fire: () => doRelease() });
       out.push({ label: 'CANCEL', fire: () => { o.confirm = false; m.sel = 3; } });
-    } else {
+    } else if (kind === 'out') out.push({ label: 'BACK', fire: () => closePlayer() });
+    else {
       out.push({ label: 'RELEASE PLAYER', fire: () => { o.confirm = true; o.msg = ''; m.sel = 3; } });
+      // U20 M4: the transfer list / the loan list (CPU clubs bid more often; a loan bid for a loan-listed player)
+      const mkt = hasMarket(c(), world());
+      out.push({ label: 'TRANSFER LIST', disabled: !mkt, fire: () => toggleList(1) });
+      out.push({ label: 'LOAN LIST', disabled: !mkt, fire: () => toggleList(2) });
       out.push({ label: 'BACK', fire: () => closePlayer() });
     }
-    out.forEach((it, i) => { it.x = 40; it.y = 116 + 12 * i; });
+    out.forEach((it, i) => { it.x = 40; it.y = 114 + 11 * i; });
     return out;
+  }
+  /** U20 M4: put the panel's player on (or off) the transfer list (1) / the loan list (2). */
+  function toggleList(mode) {
+    const cr = c(), o = ms.offer, now = cr.mkt?.listed?.[o.id] | 0;
+    const r = listUserPlayer(cr, world(), o.id, now === mode ? 0 : mode);
+    o.ink = r.ok ? U()[0] : R;
+    o.msg = !r.ok ? 'NOT POSSIBLE' : r.listed === 1 ? 'ON THE TRANSFER LIST - CLUBS WILL BID' : r.listed === 2 ? 'AVAILABLE FOR LOAN - CLUBS MAY ASK' : 'TAKEN OFF THE LIST';
+    ms.mkMemo = null;
+    save();
+  }
+
+  // ---- U20 M4: the transfer market ----
+  /** LEAGUE filter options: all, free agents, listed players, then the career's leagues. */
+  function mkLeagues() {
+    const w = world();
+    return [{ l: 'ALL', v: null }, { l: 'FREE AGENTS', v: 'free' }, { l: 'LISTED', v: 'listed' },
+      ...c().leagues.map((l) => { const ld = w.leagueById.get(l.id); return { l: `${ld.country} DIV ${ld.tier}`, v: l.id }; })];
+  }
+  const mkLen = (k) => (k === 'pos' ? MK_POS : k === 'age' ? MK_AGE : k === 'ovr' ? MK_OVR : k === 'price' ? MK_PRICE : k === 'sort' ? MK_SORT : mkLeagues()).length;
+  function mkValue(k) {
+    const f = ms.mk;
+    if (k === 'pos') return MK_POS[f.pos];
+    if (k === 'age') return MK_AGE[f.age][0];
+    if (k === 'ovr') return MK_OVR[f.ovr][0];
+    if (k === 'price') return MK_PRICE[f.price][0];
+    if (k === 'sort') return MK_SORT[f.sort][0];
+    return mkLeagues()[f.league]?.l || 'ALL';
+  }
+  /** The market.js searchPlayers filters of the screen's state. */
+  function mkFilters() {
+    const f = ms.mk, cr = c(), lo = mkLeagues()[f.league] || { v: null };
+    const out = { sort: MK_SORT[f.sort][1], page: f.page, per: MK_ROWS };
+    if (f.pos) out.pos = MK_POS[f.pos];
+    const a = MK_AGE[f.age];
+    if (a[1] != null) out.ageMin = a[1];
+    if (a[2] != null) out.ageMax = a[2];
+    if (MK_OVR[f.ovr][1] != null) out.ovrMin = MK_OVR[f.ovr][1];
+    const pr = MK_PRICE[f.price][1];
+    if (pr != null) out.priceMax = pr < 0 ? cr.fin?.budget?.transfer ?? 0 : pr;
+    if (lo.v === 'free') out.league = 'free';
+    else if (lo.v === 'listed') out.listedOnly = true;
+    else if (lo.v) out.league = lo.v;
+    return out;
+  }
+  /** The search, memoised per frame state (the filters, the week, the season's moves, the lists, the budget). */
+  function mkSearch() {
+    const cr = c(), w = world(), f = mkFilters(), m2 = cr.mkt || {};
+    const key = `${JSON.stringify(f)}|${cr.year}|${cr.week}|${cr.md}|${m2.tx?.length}|${Object.keys(m2.listed || {}).length}|${cr.fin?.budget?.transfer}`;
+    if (ms.mkMemo?.key === key && ms.mkMemo.w === w) return ms.mkMemo.r;
+    const r = searchPlayers(cr, w, f);
+    ms.mk.page = r.page;
+    ms.mkMemo = { key, w, r };
+    return r;
+  }
+  function openMarket() {
+    if (!hasMarket(c(), world())) return;
+    ms.card = null; ms.mkMemo = null;
+    to0('mgrmarket');
+  }
+  function cycleFilter(i, d) {
+    const k = MK_KEYS[i], n = mkLen(k);
+    ms.mk[k] = (ms.mk[k] + d + n) % n;
+    ms.mk.page = 0;
+  }
+  function turnPage(d) {
+    const r = mkSearch();
+    ms.mk.page = (r.page + d + r.pages) % r.pages;
+    const r2 = mkSearch();
+    if (ms.mk.sel >= 6) ms.mk.sel = 6 + Math.min(ms.mk.sel - 6, Math.max(0, r2.rows.length - 1));
+  }
+  function marketInput(ev) {
+    const t = ev.type, r = mkSearch(), mk = ms.mk, NF = MK_KEYS.length, total = NF + r.rows.length;
+    mk.sel = Math.min(mk.sel, total - 1);
+    if (t === 'up') mk.sel = (mk.sel - 1 + total) % total;
+    else if (t === 'down') mk.sel = (mk.sel + 1) % total;
+    else if (t === 'left' || t === 'right') { const d = t === 'left' ? -1 : 1; if (mk.sel < NF) cycleFilter(mk.sel, d); else turnPage(d); }
+    else if (t === 'fire' || t === 'pause') { if (mk.sel < NF) cycleFilter(mk.sel, 1); else if (r.rows[mk.sel - NF]) openCard(r.rows[mk.sel - NF].id); }
+    else if (t === 'tap') {
+      if (ev.y >= 224) { hub(); return; }
+      // filter cells: two rows of three; a tap selects the cell and steps its value
+      const row = MK_CELL.y.findIndex((y) => ev.y >= y - 2 && ev.y < y + 7);
+      if (row >= 0) {
+        const col = ev.x < MK_CELL.x[1] - 4 ? 0 : ev.x < MK_CELL.x[2] - 4 ? 1 : 2, i = 3 * row + col;
+        mk.sel = i; cycleFilter(i, 1);
+        return;
+      }
+      if (ev.y >= 205 && ev.y < 214) { turnPage(ev.x < 160 ? -1 : 1); return; }
+      const k = Math.floor((ev.y - MK_Y + 2) / 9);
+      if (k >= 0 && k < r.rows.length) { if (mk.sel === NF + k) openCard(r.rows[k].id); else mk.sel = NF + k; }
+    }
+  }
+
+  // ---- U20 M4: the market PLAYER CARD (phase 1 the fee, phase 2 the player's terms; loans) ----
+  function openCard(id, back = 'mgrmarket') {
+    const cr = c(), w = world(), p = w.playerById.get(id);
+    if (!p) return;
+    const ts = talkState(cr, w, id);
+    ms.card = {
+      id, back, done: false, msg: '', ink: W,
+      fee: ts.counter ?? ts.fee ?? round5k(p.value || 0), loanFee: ts.loanFee ?? 0,
+      wage: ts.terms?.wage ?? 0, years: ts.terms?.years ?? 3, bonus: ts.terms?.bonus ?? 0,
+    };
+    go('mgrcard', { replace: true }); m.prev.length = 0; m.prev.push('play');
+    m.sel = 0;
+  }
+  function closeCard() {
+    const back = ms.card?.back || 'mgrmarket';
+    ms.card = null; ms.mkMemo = null;
+    if (back === 'mgroffers') openOffers(); else if (back === 'hub') hub(); else { to('mgrmarket'); }
+  }
+  const cardPlayer = () => (ms.card ? world().playerById.get(ms.card.id) : null);
+  /** What the player asks for `years` at the user's club: { wage, bonus } (transfer.js). */
+  function cardNeed(years) {
+    const cr = c(), w = world(), id = ms.card.id;
+    return { wage: termsNeed(cr, w, id, cr.user.club, years), bonus: signOnAsk(cr, w, id, cr.user.club, years) };
+  }
+  function stepCard(k, d) {
+    const o = ms.card, p = cardPlayer();
+    if (k === 'fee') { const st = Math.max(MKT.priceMin, round5k(0.05 * Math.max(o.fee, p?.value || 0))); o.fee = Math.max(MKT.priceMin, o.fee + d * st); }
+    else if (k === 'loanFee') o.loanFee = Math.max(0, o.loanFee + d * Math.max(1000, Math.round((0.1 * (o.loanFee || 10000)) / 1000) * 1000));
+    else if (k === 'years') o.years = Math.max(1, Math.min(5, o.years + d));
+    else if (k === 'wage') { const nd = cardNeed(o.years).wage, st = Math.max(100, Math.round((0.05 * nd) / 10) * 10); o.wage = Math.max(st, Math.min(3 * nd, o.wage + d * st)); }
+    else if (k === 'bonus') { const ask = cardNeed(o.years).bonus, st = Math.max(1000, Math.round((0.1 * ask) / 1000) * 1000); o.bonus = Math.max(0, o.bonus + d * st); }
+  }
+  /** A refusal's reason as a short line (market.js / season.js reasons). */
+  function reasonText(r, who = 'THEY') {
+    const cr = c(), w = world();
+    switch (r.reason) {
+      case 'window': return 'THE TRANSFER WINDOW IS CLOSED';
+      case 'budget': return `OVER YOUR TRANSFER BUDGET (${fmtMoney(cr.fin?.budget?.transfer || 0)})`;
+      case 'wages': return "OVER THE BOARD'S WAGE BUDGET";
+      case 'foreign': return `FOREIGN PLAYER LIMIT REACHED (${foreignLimitOf(cr, w, cr.user.club)})`;
+      case 'full': return 'YOUR SQUAD IS FULL (35 PLAYERS)';
+      case 'talks': return `${who} WON'T TALK AGAIN THIS WINDOW`;
+      case 'nfs': return r.why === 'key' ? 'NOT FOR SALE - A KEY PLAYER' : r.why === 'new' ? 'HE ONLY JUST JOINED THEM' : r.why === 'loan' ? 'HE IS OUT ON LOAN' : r.why === 'squad' || r.why === 'gk' ? 'THEY CANNOT SPARE HIM' : 'NOT FOR SALE';
+      case 'noloan': return "THEY WON'T LOAN HIM OUT";
+      case 'fee': return 'AGREE A FEE WITH HIS CLUB FIRST';
+      case 'gone': return 'HE IS NO LONGER AVAILABLE';
+      case 'own': return 'HE IS YOUR PLAYER';
+      default: return 'NOT POSSIBLE';
+    }
+  }
+  function cardBid() {
+    const cr = c(), o = ms.card;
+    const r = bidUserFee(cr, world(), o.id, o.fee);
+    if (r.ok) {
+      const ts = talkState(cr, world(), o.id);
+      Object.assign(o, { wage: ts.terms.wage, years: ts.terms.years, bonus: ts.terms.bonus });
+      o.msg = `FEE AGREED: ${fmtMoney(r.fee)} - NOW TALK TERMS WITH HIM`; o.ink = U()[0];
+      m.sel = 0;
+    } else if (r.reason === 'counter') { o.fee = r.counter; o.msg = `THEY WANT ${fmtMoney(r.counter)} - BID AGAIN?`; o.ink = W; }
+    else if (r.reason === 'low') { o.msg = 'BID REFUSED - FAR TOO LOW'; o.ink = R; }
+    else { o.msg = reasonText(r); o.ink = R; }
+    save();
+  }
+  function cardTerms() {
+    const cr = c(), o = ms.card, p = cardPlayer(), name = pShort(p);
+    const r = signUserTerms(cr, world(), o.id, { wage: o.wage, years: o.years, bonus: o.bonus });
+    if (r.ok) {
+      remapSavedTactic(r.oldTeam, r.newTeam);
+      o.done = true; o.msg = `DEAL DONE! ${name} SIGNS UNTIL JUNE ${r.until}`; o.ink = U()[0];
+      m.sel = 0; ms.mkMemo = null;
+    } else if (r.reason === 'counter') {
+      Object.assign(o, { wage: r.counter.wage, years: r.counter.years, bonus: r.counter.bonus });
+      o.msg = `CLOSE - HE WANTS ${fmtWage(r.counter.wage)} + ${fmtMoney(r.counter.bonus)} TO SIGN`; o.ink = W;
+    } else if (r.reason === 'low') { o.msg = `REFUSED - HE ASKS ${fmtWage(r.counter.wage)} + ${fmtMoney(r.counter.bonus)} TO SIGN`; o.ink = R; }
+    else { o.msg = reasonText(r, 'HE'); o.ink = R; }
+    save();
+  }
+  function cardLoan() {
+    const cr = c(), o = ms.card, p = cardPlayer(), name = pShort(p);
+    const r = loanUserIn(cr, world(), o.id, o.loanFee);
+    if (r.ok) {
+      remapSavedTactic(r.oldTeam, r.newTeam);
+      o.done = true; o.msg = `LOAN AGREED: ${name} JOINS UNTIL THE SUMMER`; o.ink = U()[0];
+      m.sel = 0; ms.mkMemo = null;
+    } else if (r.reason === 'low') { o.loanFee = r.asked; o.msg = `THEY ASK ${fmtMoney(r.asked)} FOR THE LOAN`; o.ink = W; }
+    else { o.msg = reasonText(r); o.ink = R; }
+    save();
+  }
+  function cardItems() {
+    const o = ms.card, cr = c();
+    const back = { label: 'BACK', fire: () => closeCard() };
+    let out;
+    const ts = o && talkState(cr, world(), o.id);
+    if (!o || !ts) out = [back];
+    else if (o.done || ts.phase === 'gone' || ts.own) {
+      out = [{ label: o.back === 'mgroffers' ? 'BACK TO THE OFFERS' : 'BACK TO THE MARKET', fire: () => closeCard() }, { label: 'HUB', fire: () => { ms.card = null; hub(); } }];
+    } else if (ts.phase === 'fee') {
+      const st = (k, d) => () => stepCard(k, d);
+      out = [
+        { label: 'BID FEE', fire: st('fee', 1), left: st('fee', -1), right: st('fee', 1) },
+        { label: 'MAKE THE BID', fire: () => cardBid() },
+      ];
+      if (ts.stance?.loanable) {
+        out.push({ label: 'LOAN FEE', fire: st('loanFee', 1), left: st('loanFee', -1), right: st('loanFee', 1) });
+        out.push({ label: 'ASK FOR A LOAN', fire: () => cardLoan() });
+      }
+      out.push(back);
+    } else {
+      const st = (k, d) => () => stepCard(k, d);
+      out = [
+        { label: 'WAGE', fire: st('wage', 1), left: st('wage', -1), right: st('wage', 1) },
+        { label: 'YEARS', fire: st('years', 1), left: st('years', -1), right: st('years', 1) },
+        { label: 'SIGN-ON FEE', fire: st('bonus', 1), left: st('bonus', -1), right: st('bonus', 1) },
+        { label: 'OFFER TERMS', fire: () => cardTerms() },
+        back,
+      ];
+    }
+    out.forEach((it, i) => { it.x = 40; it.y = 112 + 11 * i; });
+    return out;
+  }
+
+  // ---- U20 M4: OFFERS (CPU bids for the user's players) ----
+  function openOffers() {
+    const n = c().mkt?.inbox?.length || 0;
+    ms.oSel = Math.max(0, Math.min(n - 1, ms.oSel));
+    ms.oMsg = null;
+    to0('mgroffers');
+  }
+  function doBid(action) {
+    const cr = c(), inbox = cr.mkt?.inbox || [], b = inbox[ms.oSel];
+    if (!b) return;
+    const name = pShort(world().playerById.get(b.id)), club = clubName(world(), b.from);
+    const r = answerUserBid(cr, world(), ms.oSel, action);
+    if (r.ok && action === 'accept') { remapSavedTactic(r.oldTeam, r.newTeam); ms.oMsg = [b.loan ? `${name} GOES ON LOAN TO ${club}` : `${name} SOLD TO ${club} FOR ${fmtMoney(r.fee)}`, U()[0]]; }
+    else if (r.ok && r.raised) ms.oMsg = [`${club} RAISE THEIR OFFER TO ${fmtMoney(r.bid.fee)}`, W];
+    else if (r.ok) ms.oMsg = [`OFFER FOR ${name} REJECTED`, G];
+    else ms.oMsg = [r.reason === 'walked' ? `${club} WALK AWAY` : r.reason === 'expired' ? 'THE OFFER HAS EXPIRED' : r.reason === 'squad' ? 'THE SQUAD CANNOT DROP BELOW 16' : r.reason === 'gk' ? 'YOU NEED TWO GOALKEEPERS' : r.reason === 'money' || r.reason === 'register' ? `${club} CAN NO LONGER DO THE DEAL` : 'NOT POSSIBLE', R];
+    const n = cr.mkt?.inbox?.length || 0;
+    ms.oSel = Math.max(0, Math.min(n - 1, ms.oSel));
+    m.sel = Math.min(m.sel, offerItems().length - 1);
+    ms.mkMemo = null;
+    save();
+  }
+  function offerItems() {
+    const cr = c(), b = (cr?.mkt?.inbox || [])[ms.oSel];
+    const out = [];
+    if (b) {
+      out.push({ label: b.loan ? 'ACCEPT THE LOAN' : 'ACCEPT THE OFFER', fire: () => doBid('accept') });
+      out.push({ label: 'REJECT', fire: () => doBid('reject') });
+      if (!b.loan && !b.r) out.push({ label: 'ASK FOR MORE', fire: () => doBid('counter') });
+    }
+    out.push({ label: 'BACK', fire: () => hub() });
+    out.forEach((it, i) => { it.x = 40; it.y = 160 + 11 * i; });
+    return out;
+  }
+  function offersInput(ev) {
+    const n = c().mkt?.inbox?.length || 0;
+    if (ev.type === 'left' || ev.type === 'right') { if (n) { ms.oSel = (ms.oSel + (ev.type === 'left' ? -1 : 1) + n) % n; ms.oMsg = null; m.sel = 0; } return; }
+    // tap: a bid row selects it; the action rows as items
+    const r = Math.floor((ev.y - 45 + 2) / 10);
+    if (ev.y >= 43 && r >= 0 && r < Math.min(n, OFF_ROWS)) { if (ms.oSel !== r) { ms.oSel = r; ms.oMsg = null; m.sel = 0; } return; }
+    const its = offerItems(), i = its.findIndex((it) => ev.y >= it.y - 2 && ev.y < it.y + 10 && ev.x >= 20 && ev.x <= 299);
+    if (i < 0) return;
+    if (m.sel === i) its[i].fire?.(); else m.sel = i;
+  }
+
+  // ---- U20 M4: TRANSFERS (this season's moves) ----
+  const TRF_SCOPE = ['ALL CLUBS', 'YOUR LEAGUE', 'YOUR CLUB'];
+  /** This season's moves (loan returns aside): the user's league first, the latest first. */
+  function trfList() {
+    const cr = c(), ul = new Set(leagueOf(cr, cr.user.league).clubs), u = cr.user.club;
+    const all = (cr.mkt?.tx || []).map((t, i) => ({ ...t, i })).filter((t) => t.t !== 'ret');
+    const mineL = (t) => ul.has(t.to) || ul.has(t.from);
+    const mineC = (t) => t.to === u || t.from === u;
+    const list = ms.tScope === 2 ? all.filter(mineC) : ms.tScope === 1 ? all.filter(mineL) : all;
+    return list.sort((a, b) => (mineL(b) - mineL(a)) || b.i - a.i);
+  }
+  function trfInput(ev) {
+    const t = ev.type, n = trfList().length, pages = Math.max(1, Math.ceil(n / TRF_ROWS));
+    if (t === 'left' || t === 'right') ms.tPageT = (ms.tPageT + (t === 'left' ? -1 : 1) + pages) % pages;
+    else if (t === 'up' || t === 'down' || t === 'fire') { ms.tScope = (ms.tScope + (t === 'up' ? -1 : 1) + 3) % 3; ms.tPageT = 0; }
+    else if (t === 'tap') {
+      if (ev.y >= 224) hub();
+      else if (ev.y >= 20 && ev.y < 30) { ms.tScope = (ms.tScope + 1) % 3; ms.tPageT = 0; }
+      else if (ev.y >= 205 && ev.y < 216) ms.tPageT = (ms.tPageT + (ev.x < 160 ? -1 : 1) + pages) % pages;
+    }
+  }
+  /** The user's matchday a calendar week falls in ('PRE' before the first match). */
+  function mdOfWeek(week) {
+    const l = leagueOf(c(), c().user.league);
+    const n = l.weeks.filter((x) => x < week).length;
+    return n ? `MD${n}` : 'PRE';
   }
 
   // ---- items ----
@@ -366,7 +708,13 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
         }
         out.push({ label: 'SQUAD STATUS', fire: () => { ms.sqPage = 0; to('mgrsquad'); } });
         // U19 M3: contracts, money, the board (and the pre-season report until the first match)
-        out.push({ label: 'CONTRACTS', fire: () => { ms.offer = null; to0('mgrcontracts'); } });
+        out.push({ label: 'CONTRACTS', fire: () => openContracts() });
+        // U20 M4: the transfer market
+        const mkt = hasMarket(cr, world());
+        out.push({ label: 'TRANSFER MARKET', disabled: !mkt, fire: () => openMarket() });
+        const nOff = cr.mkt?.inbox?.length || 0;
+        out.push({ label: nOff ? `OFFERS (${nOff})` : 'OFFERS', disabled: !mkt, fire: () => openOffers() });
+        out.push({ label: 'TRANSFERS', disabled: !mkt, fire: () => { ms.tPageT = 0; to0('mgrtrf'); } });
         out.push({ label: 'FINANCES', fire: () => to0('mgrfin') });
         out.push({ label: 'THE BOARD', fire: () => to0('mgrboard') });
         if (cr.report && !cr.md && !cr.finished) out.push({ label: 'PRE-SEASON REPORT', fire: () => to0('mgrreport') });
@@ -376,8 +724,11 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
         out.push({ label: 'NEWS', fire: () => { ms.nPage = 0; to('mgrnews'); } });
         out.push({ label: 'EXPORT SAVE', fire: () => exportSave() });
         out.push({ label: 'SAVE AND QUIT', fire: () => { save(); env.actions('mainMenu'); } });
-        // U19 M3: two columns of HUB_ROWS (left / right jump between them)
-        out.forEach((it, i) => { it.x = i < HUB_ROWS ? 24 : 172; it.y = 117 + 10 * (i % HUB_ROWS); });
+        // U20 M4: expiring contracts from 2/3 of the league season until NEXT SEASON (red, last: nothing shifts)
+        const nExp = expiryWarning();
+        if (nExp) out.push({ label: `${nExp} CONTRACT${nExp > 1 ? 'S' : ''} EXPIRE${nExp > 1 ? '' : 'S'}`, warn: true, fire: () => openContracts() });
+        // U19 M3: two columns of HUB_ROWS (left / right jump between them); U20 M4: 10 rows of 9 px
+        out.forEach((it, i) => { it.x = i < HUB_ROWS ? 24 : 172; it.y = 121 + 9 * (i % HUB_ROWS); });
         return out;
       }
       case 'mgrtable': case 'mgrscorers': case 'mgrsquad': case 'mgrnews': case 'mgrfin': case 'mgrboard':
@@ -385,6 +736,16 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
       case 'mgrcontracts':
         return [{ label: 'BACK', x: 140, y: 228, fire: () => hub() }];
       case 'mgrplayer': return playerItems();
+      // U20 M4
+      case 'mgrmarket': return [{ label: 'BACK', x: 140, y: 228, fire: () => hub() }];
+      case 'mgrcard': return cardItems();
+      case 'mgroffers': return offerItems();
+      case 'mgrtrf': return [{ label: 'BACK', x: 140, y: 228, fire: () => hub() }];
+      case 'mgrleave': return [
+        { label: 'RENEW CONTRACTS', x: 40, y: 196, fire: () => openContracts() },
+        { label: 'LET THEM GO - NEXT SEASON', x: 40, y: 207, fire: () => goNextSeason(true) },
+        { label: 'BACK', x: 40, y: 218, fire: () => hub() },
+      ];
       case 'mgrreport':
         return [{ label: 'CONTINUE', x: 136, y: 228, fire: () => hub() }];
       case 'mgrsacked':
@@ -401,7 +762,7 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
         } }];
       case 'mgrend':
         return isSacked(cr) ? [{ label: 'CONTINUE', x: 136, y: 228, fire: () => hub() }] : [
-          { label: 'NEXT SEASON', x: 60, y: 228, fire: () => goNextSeason() },
+          { label: 'NEXT SEASON', x: 60, y: 228, fire: () => goNextSeason() },   // U20 M4: may ask first (mgrleave)
           { label: 'HUB', x: 190, y: 228, fire: () => hub() },
         ];
       case 'mgrclub': return [];
@@ -434,6 +795,7 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
       else if (s === 'mgrhub') { save(); to('play'); }
       else if (s === 'mgrresults') items('mgrresults')[0].fire();
       else if (s === 'mgrplayer') { if (ms.offer?.confirm) { ms.offer.confirm = false; m.sel = 3; } else closePlayer(); }
+      else if (s === 'mgrcard') closeCard();   // U20 M4: back to the market (or the offers)
       else if (s === 'mgrsacked') to('play');
       else if (s === 'mgrend' && isSacked(cr)) hub();
       else hub();
@@ -457,6 +819,17 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
       return true;
     }
     if (s === 'mgrcontracts') { contractsInput(ev); return true; }
+    // U20 M4
+    if (s === 'mgrmarket') { marketInput(ev); return true; }
+    if (s === 'mgrtrf') { trfInput(ev); return true; }
+    if (s === 'mgroffers' && (t === 'left' || t === 'right' || t === 'tap')) { offersInput(ev); return true; }
+    if ((s === 'mgrcard' || s === 'mgrleave') && t === 'tap') {
+      const its = items(s), i = its.findIndex((it) => ev.y >= it.y - 2 && ev.y < it.y + 10 && ev.x >= 20 && ev.x <= 299);
+      if (i < 0 || its[i].disabled) return true;
+      if (its[i].left && ev.x >= 190) { m.sel = i; (ev.x < 240 ? its[i].left : its[i].right)(); return true; }
+      if (m.sel === i) its[i].fire?.(); else m.sel = i;
+      return true;
+    }
     if (s === 'mgrplayer' && t === 'tap') {
       const its = playerItems(), i = its.findIndex((it) => ev.y >= it.y - 2 && ev.y < it.y + 10 && ev.x >= 20 && ev.x <= 299);
       if (i < 0 || its[i].disabled) return true;
@@ -491,6 +864,15 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
     fillRect(L, x, y + 1, x + Math.round(Math.max(0, Math.min(10, v)) * w / 10), y + 5, v >= 7 ? U()[0] : W);
   }
   const textW = (str) => 6 * str.length;
+  /** U20 M4: the transfer window in a few words (hub strip, market header). */
+  function windowText(win) {
+    if (win.open) return `${win.kind === 'winter' ? 'WINTER' : 'SUMMER'} - ${win.weeksLeft} WEEK${win.weeksLeft > 1 ? 'S' : ''} LEFT`;
+    if (win.next?.kind === 'winter') {
+      const l = leagueOf(c(), c().user.league), r = l.weeks.findIndex((x) => x >= win.next.week);
+      return r >= 0 ? `CLOSED - OPENS MD ${r + 1}` : 'CLOSED';
+    }
+    return 'CLOSED UNTIL SUMMER';
+  }
   /** U19 M3: board confidence 0..100 as a bar (red under 25, grey under 40, the user colour above). */
   function confBar(L, x, y, v, w = 50, h = 4) {
     fillRect(L, x, y + 1, x + w, y + 1 + h, IDX.BLACK);
@@ -605,41 +987,49 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
     const f = nextUserFixture(cr), l = leagueOf(cr, cr.user.league);
     drawTextC(L, `${cr.season}  ${leagueTitle(cr.user.league)}`.slice(0, 52), 22, G);
     drawTextC(L, `${cr.finished ? 'SEASON OVER' : `MATCHDAY ${f.round + 1}/${l.rounds.length}`}   ${ordinal(pos + 1)}  ${row.pts} PTS  ${row.w}-${row.d}-${row.l}`, 32, W);
-    // next fixture
-    panel(L, 8, 42, 311, 84);
+    // next fixture (U20 M4: 4 px shorter, room for the window strip)
+    panel(L, 8, 41, 311, 81);
     if (f) {
       const hc = cr.codes[f.home], ac = cr.codes[f.away];
-      drawText(L, hc, 160 - 30 - 36, 48, userInk(f.home), { scale: 2 });
-      drawTextC(L, 'VS', 52, R);
-      drawText(L, ac, 160 + 30, 48, userInk(f.away), { scale: 2 });
+      drawText(L, hc, 160 - 30 - 36, 46, userInk(f.home), { scale: 2 });
+      drawTextC(L, 'VS', 50, R);
+      drawText(L, ac, 160 + 30, 46, userInk(f.away), { scale: 2 });
       const ph = t.findIndex((r) => r.club === f.home) + 1, pa = t.findIndex((r) => r.club === f.away) + 1;
-      drawTextC(L, `${clubName(w, f.home)} (${ordinal(ph)}) - ${clubName(w, f.away)} (${ordinal(pa)})`.slice(0, 50), 64, G);
+      drawTextC(L, `${clubName(w, f.home)} (${ordinal(ph)}) - ${clubName(w, f.away)} (${ordinal(pa)})`.slice(0, 50), 62, G);
       const cl = condLabel(f.cond);
-      drawTextC(L, cl ? cl.slice(0, 50) : f.userSide ? 'AWAY MATCH' : 'HOME MATCH', 74, cl ? G : W);
+      drawTextC(L, cl ? cl.slice(0, 50) : f.userSide ? 'AWAY MATCH' : 'HOME MATCH', 71, cl ? G : W);
     } else {
       const s = cr.summary?.user;
-      drawTextC(L, s ? `FINAL POSITION: ${ordinal(s.pos)} - ${s.pts} PTS` : 'SEASON OVER', 52, W);
-      drawTextC(L, s ? `TARGET ${s.goalMet ? 'MET' : 'MISSED'}${s.verdict ? ` - ${VERDICT_TEXT[s.verdict]}` : ''}`.slice(0, 50) : '', 66, s?.goalMet ? U()[0] : R);
+      drawTextC(L, s ? `FINAL POSITION: ${ordinal(s.pos)} - ${s.pts} PTS` : 'SEASON OVER', 50, W);
+      drawTextC(L, s ? `TARGET ${s.goalMet ? 'MET' : 'MISSED'}${s.verdict ? ` - ${VERDICT_TEXT[s.verdict]}` : ''}`.slice(0, 50) : '', 64, s?.goalMet ? U()[0] : R);
     }
-    // U19 M3: money + board strip, then the menu in two columns
-    panel(L, 8, 87, 311, 108);
+    // U19 M3: money + board strip (U20 M4: + the transfer window), then the menu in two columns
+    panel(L, 8, 84, 311, 114);
     const bal = cr.fin?.bal ?? 0, bill = wageBill(cr, w), bud = cr.fin?.budget?.wage || 0;
-    drawText(L, 'BALANCE', 16, 91, G, { shadow: -1 });
-    drawText(L, fmtMoney(bal), 64, 91, bal < 0 ? R : W);
-    drawTextR(L, `${fmtMoney(bill)} / ${fmtMoney(bud)}`, 304, 91, bill > bud ? R : W);
-    drawTextR(L, 'WAGES', 304 - textW(`${fmtMoney(bill)} / ${fmtMoney(bud)}`) - 6, 91, G, { shadow: -1 });
+    drawText(L, 'BALANCE', 16, 87, G, { shadow: -1 });
+    drawText(L, fmtMoney(bal), 64, 87, bal < 0 ? R : W);
+    drawTextR(L, `${fmtMoney(bill)} / ${fmtMoney(bud)}`, 304, 87, bill > bud ? R : W);
+    drawTextR(L, 'WAGES', 304 - textW(`${fmtMoney(bill)} / ${fmtMoney(bud)}`) - 6, 87, G, { shadow: -1 });
     const conf = Math.round(cr.board?.conf ?? 0);
-    drawText(L, 'BOARD', 16, 100, G, { shadow: -1 });
-    confBar(L, 50, 100, conf, 40);
-    drawText(L, `${conf}%`, 94, 100, conf < 25 ? R : W);
-    drawTextR(L, goalText(cr.user.goal, w.leagueById.get(cr.user.league)).slice(0, 28), 304, 100, U()[0]);
-    panel(L, 8, 112, 311, 198);
-    drawItems(L, items('mgrhub'));
+    drawText(L, 'BOARD', 16, 96, G, { shadow: -1 });
+    confBar(L, 50, 96, conf, 40);
+    drawText(L, `${conf}%`, 94, 96, conf < 25 ? R : W);
+    drawTextR(L, goalText(cr.user.goal, w.leagueById.get(cr.user.league)).slice(0, 28), 304, 96, U()[0]);
+    const win = windowAt(cr);
+    drawText(L, 'WINDOW', 16, 105, G, { shadow: -1 });
+    drawText(L, windowText(win), 64, 105, win.open ? U()[0] : G);
+    const tb = fmtMoney(cr.fin?.budget?.transfer || 0);
+    drawTextR(L, tb, 304, 105, W);
+    drawTextR(L, 'TRANSFERS', 304 - textW(tb) - 6, 105, G, { shadow: -1 });
+    panel(L, 8, 117, 311, 211);
+    const its = items('mgrhub');
+    drawItems(L, its);
+    its.forEach((it, i) => { if (it.warn && i !== m.sel) drawText(L, it.label, it.x, it.y, R); });   // U20 M4: the red warning
     // news ticker
-    panel(L, 8, 201, 311, 228);
+    panel(L, 8, 214, 311, 237);
     const news = cr.news.slice(0, 2);
-    news.forEach((n, i) => drawTextC(L, n.t, 206 + 11 * i, i ? G : W));
-    if (ms.note && m.t - ms.noteT < 180) { fillRect(L, 10, 215, 309, 225, IDX.PANEL); drawTextC(L, ms.note, 217, R); }
+    news.forEach((n, i) => drawTextC(L, n.t, 218 + 10 * i, i ? G : W));
+    if (ms.note && m.t - ms.noteT < 180) { fillRect(L, 10, 226, 309, 236, IDX.PANEL); drawTextC(L, ms.note, 228, R); }
     const k = keysOf(); hintLine(L, `${k[0]}:OK  ${k[1]}:BACK`);
   }
 
@@ -805,20 +1195,24 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
     list.slice(pg * CON_ROWS, (pg + 1) * CON_ROWS).forEach((p, i) => {
       const k = pg * CON_ROWS + i, y = y0 + 10 + 9 * i, sel = k === ms.cSel, st = contractStatus(cr, w, p.id);
       if (sel) strokeRect(L, 5, y - 2, 314, y + 7, (m.t % 30) < 20 ? R : W);
-      const ink = sel ? W : G;
-      drawText(L, pShort(p).slice(0, 16), 12, y, ink);
+      const ink = sel ? W : G, kind = playerKind(p);
+      drawText(L, pShort(p).slice(0, 14), 12, y, ink);
+      // U20 M4: T transfer list, L loan list, > out on loan, < borrowed
+      const lst = cr.mkt?.listed?.[p.id] | 0, tag = kind === 'out' ? '>' : kind === 'in' ? '<' : lst === 1 ? 'T' : lst === 2 ? 'L' : '';
+      if (tag) drawText(L, tag, 100, y, U()[0]);
       drawText(L, p.pos, 112, y, G);
       const age = ageOn(p.birth, cr.year);
       drawTextR(L, age != null ? String(age) : '-', 152, y, ink);
       drawTextR(L, p.ovr.toFixed(1), 180, y, p.ovr >= 7 ? U()[0] : ink);
       drawTextR(L, fmtWage(st.wage), 222, y, ink);
-      drawTextR(L, st.until != null ? String(st.until) : '-', 258, y, st.expiring ? R : ink);
+      if (kind === 'in') drawTextR(L, 'LOAN', 258, y, G);
+      else drawTextR(L, st.until != null ? String(st.until) : '-', 258, y, st.expiring ? R : ink);
       drawTextR(L, fmtMoney(st.value), 310, y, ink);
     });
     // the list owns the cursor: BACK is a plain label (tap it, or the back key)
     drawText(L, 'BACK', 140, 228, G);
     if (ms.note && m.t - ms.noteT < 180) drawTextC(L, ms.note, 214, U()[0]);
-    else drawTextC(L, `RED: THE CONTRACT ENDS IN JUNE ${cr.year + 1}`, 214, G);
+    else drawTextC(L, `RED: ENDS ${cr.year + 1}   T: LISTED   L: LOAN LIST   >: LENT`, 214, G);
     hintLine(L, `▲▼ PLAYER  ◀▶ PAGE  ${keysOf()[0]}:TALK  ${keysOf()[1]}:BACK`);
   }
 
@@ -828,34 +1222,48 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
     const st = contractStatus(cr, w, p.id), age = ageOn(p.birth, cr.year) ?? 25;
     drawTextC(L, pShort(p).slice(0, 24), 4, W, { scale: 2 });
     drawTextC(L, `${p.pos}  AGE ${age}  OVR ${p.ovr.toFixed(1)}  POTENTIAL ${Math.max(p.potential ?? 0, Math.round(p.ovr))}  VALUE ${fmtMoney(st.value)}`.slice(0, 52), 22, U()[1]);
+    const kind = playerKind(p), loanClub = kind === 'out' ? p.club : kind === 'in' ? p.loan.from : null;
     panel(L, 8, 32, 311, 100);
     drawText(L, 'CONTRACT', 16, 38, G, { shadow: -1 });
-    drawText(L, st.until != null ? `30 JUNE ${st.until}` : 'NONE', 90, 38, st.expiring ? R : W);
-    if (st.expiring) drawTextR(L, 'EXPIRES THIS SUMMER', 304, 38, R);
+    drawText(L, kind === 'in' ? `HIS CLUB'S, TO JUNE ${st.until}` : st.until != null ? `30 JUNE ${st.until}` : 'NONE', 90, 38, st.expiring && kind !== 'in' ? R : W);
+    if (st.expiring && kind !== 'in') drawTextR(L, 'EXPIRES THIS SUMMER', 304, 38, R);
     drawText(L, 'WAGE', 16, 48, G, { shadow: -1 });
     drawText(L, `${fmtWage(st.wage)} A MONTH`, 90, 48, W);
     drawText(L, 'HE ASKS', 16, 58, G, { shadow: -1 });
     const pref = preferredYears(p, age);
-    drawText(L, `${fmtWage(st.demand)} A MONTH - ${pref} YEAR${pref > 1 ? 'S' : ''} PREFERRED`, 90, 58, W);
+    drawText(L, kind === 'in' ? '-' : `${fmtWage(st.demand)} A MONTH - ${pref} YEAR${pref > 1 ? 'S' : ''} PREFERRED`, 90, 58, W);
     drawText(L, 'TALKS', 16, 68, G, { shadow: -1 });
-    drawText(L, `${st.talksLeft} OF ${MAX_TALKS} OFFERS LEFT THIS SEASON`, 90, 68, st.talksLeft ? W : R);
+    drawText(L, kind === 'in' ? 'HIS OWN CLUB RENEWS HIM' : `${st.talksLeft} OF ${MAX_TALKS} OFFERS LEFT THIS SEASON`, 90, 68, st.talksLeft || kind === 'in' ? W : R);
     const rc = releaseCost(cr, p);
-    drawText(L, 'RELEASE', 16, 78, G, { shadow: -1 });
-    drawText(L, `COSTS ${fmtMoney(rc.cost)} (${rc.months} MONTHS AT HALF PAY)`, 90, 78, W);
+    if (loanClub) {   // U20 M4: on loan (out or in) instead of the release cost
+      drawText(L, 'ON LOAN', 16, 78, G, { shadow: -1 });
+      drawText(L, `${kind === 'out' ? 'AT' : 'FROM'} ${clubName(w, loanClub)}`.slice(0, 35), 90, 78, U()[0]);
+    } else {
+      drawText(L, 'RELEASE', 16, 78, G, { shadow: -1 });
+      drawText(L, `COSTS ${fmtMoney(rc.cost)} (${rc.months} MONTHS AT HALF PAY)`, 90, 78, W);
+    }
     drawText(L, 'BALANCE', 16, 88, G, { shadow: -1 });
     drawText(L, fmtMoney(cr.fin?.bal ?? 0), 90, 88, (cr.fin?.bal ?? 0) < 0 ? R : W);
-    panel(L, 20, 106, 299, 182);
+    panel(L, 20, 106, 299, 190);
     const its = playerItems();
     drawItems(L, its);
-    // values of the two option rows (◀ value ▶ centred on x 236)
+    // values of the option rows (◀ value ▶ centred on x 240); U20 M4: list toggles
     const val = (i, txt, on) => { drawTextC(L, `◀ ${txt} ▶`, its[i].y, on ? U()[0] : G, undefined, 240); };
-    val(0, fmtWage(o.wage), m.sel === 0);
-    val(1, `${o.years} YR - ${cr.year + 1 + o.years}`, m.sel === 1);
+    if (kind !== 'in') {
+      val(0, fmtWage(o.wage), m.sel === 0);
+      val(1, `${o.years} YR - ${cr.year + 1 + o.years}`, m.sel === 1);
+    }
+    const lst = cr.mkt?.listed?.[p.id] | 0;
+    its.forEach((it) => {
+      if (it.label === 'TRANSFER LIST') drawTextC(L, lst === 1 ? 'ON' : 'OFF', it.y, lst === 1 ? U()[0] : G, undefined, 240);
+      if (it.label === 'LOAN LIST') drawTextC(L, lst === 2 ? 'ON' : 'OFF', it.y, lst === 2 ? U()[0] : G, undefined, 240);
+    });
     if (o.confirm) drawText(L, `PAY ${fmtMoney(rc.cost)}?`, 160, its[3].y, R);
-    panel(L, 8, 186, 311, 214);
+    panel(L, 8, 194, 311, 222);
     const need = Math.round(o.wage / Math.max(1, st.demand) * 100);
-    drawTextC(L, o.confirm ? `RELEASE: ${fmtMoney(rc.cost)} IS PAID NOW` : o.msg || `OFFER = ${need}% OF WHAT HE ASKS`, 191, o.confirm ? R : o.msg ? o.ink : G);
-    drawTextC(L, o.confirm ? 'HE LEAVES AS A FREE AGENT' : `WAGE BILL ${fmtMoney(wageBill(cr, w))} - BUDGET ${fmtMoney(cr.fin?.budget?.wage || 0)}`, 202, G);
+    const msg = kind === 'in' ? `ON LOAN UNTIL THE SUMMER, THEN BACK TO ${pShort({ name: clubName(w, loanClub) })}`.slice(0, 52) : o.msg || `OFFER = ${need}% OF WHAT HE ASKS`;
+    drawTextC(L, o.confirm ? `RELEASE: ${fmtMoney(rc.cost)} IS PAID NOW` : msg, 199, o.confirm ? R : o.msg ? o.ink : G);
+    drawTextC(L, o.confirm ? 'HE LEAVES AS A FREE AGENT' : `WAGE BILL ${fmtMoney(wageBill(cr, w))} - BUDGET ${fmtMoney(cr.fin?.budget?.wage || 0)}`, 210, G);
     hintLine(L, `▲▼ CHOOSE  ◀▶ CHANGE  ${keysOf()[0]}:OK  ${keysOf()[1]}:BACK`);
   }
 
@@ -865,16 +1273,17 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
     const S = f.season;
     drawTextC(L, 'FINANCES', 4, W, { scale: 2 });
     drawTextC(L, `${clubName(w, cr.user.club)}  ${cr.season}`, 22, U()[1]);
-    // this season
+    // this season (U20 M4: every row signed, transfers included — the rows add up to NET)
     panel(L, 2, 30, 158, 140);
     drawText(L, 'THIS SEASON', 8, 35, G, { shadow: -1 });
     const row = (lab, v, y, ink = W) => { drawText(L, lab, 8, y, G); drawTextR(L, v, 152, y, ink); };
-    row('GATE', fmtMoney(S.gate), 45); row('TV', fmtMoney(S.tv), 54); row('COMMERCIAL', fmtMoney(S.comm), 63); row('PRIZES', fmtMoney(S.prize), 72);
-    row('INCOME', fmtMoney(S.in), 83, U()[0]);
-    row('WAGES', fmtMoney(-S.wages), 95); row('COSTS + OTHER', fmtMoney(-S.other), 104);
-    row('EXPENSES', fmtMoney(S.out), 115, R);
-    fillRect(L, 8, 124, 152, 124, G);
-    row('NET', signed(S.in - S.out), 128, S.in - S.out < 0 ? R : U()[0]);
+    const rs = (lab, v, y) => row(lab, signed(v), y, v < 0 ? R : W);
+    rs('GATE', S.gate, 45); rs('TV', S.tv, 54); rs('COMMERCIAL', S.comm, 63); rs('PRIZES', S.prize, 72);
+    rs('WAGES', S.wages, 81); rs('COSTS + OTHER', S.other, 90);
+    rs('TRANSFERS', S.trf || 0, 99);
+    fillRect(L, 8, 109, 152, 109, G);
+    row('NET', signed(S.in - S.out), 113, S.in - S.out < 0 ? R : U()[0]);
+    drawText(L, `IN ${fmtMoney(S.in)}  OUT ${fmtMoney(S.out)}`, 8, 126, G);
     // the club
     panel(L, 162, 30, 317, 140);
     drawText(L, 'BALANCE', 168, 35, G, { shadow: -1 });
@@ -1016,6 +1425,186 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
     drawItems(L, items('mgrsacked'));
   }
 
+  // ---- U20 M4 screens ----
+  /** The window + budget line under a market screen's title. */
+  function marketLine(L, y) {
+    const cr = c(), win = windowAt(cr);
+    drawTextC(L, `WINDOW ${windowText(win)}  BUDGET ${fmtMoney(cr.fin?.budget?.transfer || 0)}`.slice(0, 52), y, win.open ? U()[1] : G);
+  }
+  function drawMarket(L) {
+    const cr = c(), r = mkSearch(), mk = ms.mk, NF = MK_KEYS.length;
+    drawTextC(L, 'TRANSFER MARKET', 4, W, { scale: 2 });
+    marketLine(L, 21);
+    // filters: two rows of three cells (label, value)
+    panel(L, 2, 29, 317, 50);
+    const LAB = { pos: 'POS', age: 'AGE', league: 'LEAGUE', ovr: 'OVR', price: 'PRICE', sort: 'SORT' };
+    MK_KEYS.forEach((k, i) => {
+      const x = MK_CELL.x[i % 3], y = MK_CELL.y[Math.floor(i / 3)], sel = mk.sel === i;
+      if (sel) strokeRect(L, x - 3, y - 2, x + 97 + (i % 3 === 2 ? 14 : 0), y + 7, (m.t % 30) < 20 ? R : W);
+      drawText(L, LAB[k], x, y, G, { shadow: -1 });
+      drawText(L, mkValue(k), x + 42, y, sel ? W : U()[0]);
+    });
+    // the list
+    panel(L, 2, 53, 317, 203);
+    const y0 = 56;
+    [['NAME', 8], ['POS', 98], ['CLUB', 172]].forEach(([h, x]) => drawText(L, h, x, y0, G, { shadow: -1 }));
+    [['AGE', 140], ['OVR', 166], ['PRICE', 236], ['VALUE', 276]].forEach(([h, x]) => drawTextR(L, h, x, y0, G, { shadow: -1 }));
+    if (!r.rows.length) drawTextC(L, 'NO PLAYERS MATCH THESE FILTERS', 110, G);
+    r.rows.forEach((row, i) => {
+      const y = MK_Y + 9 * i, sel = mk.sel === NF + i, blocked = row.block != null;
+      if (sel) strokeRect(L, 5, y - 2, 314, y + 7, (m.t % 30) < 20 ? R : W);
+      const ink = sel ? W : blocked ? G : W;
+      drawText(L, row.name.slice(0, 14), 8, y, ink);
+      drawText(L, row.pos, 98, y, G);
+      drawTextR(L, String(row.age), 140, y, ink);
+      drawTextR(L, row.ovr.toFixed(1), 166, y, row.ovr >= 7 ? U()[0] : ink);
+      drawText(L, row.free ? '---' : cr.codes[row.club] || '?', 172, y, ink);
+      drawTextR(L, row.free ? 'FREE' : fmtMoney(row.asking), 236, y, row.free ? U()[0] : ink);
+      drawTextR(L, fmtMoney(row.value), 276, y, G);
+      const flag = row.block ? MK_FLAG[row.block] || '' : row.listed === 1 ? 'LIST' : row.loanable ? 'LOAN' : '';
+      if (flag) drawText(L, flag, 284, y, row.block ? R : U()[0]);
+    });
+    drawTextC(L, `◀ PAGE ${r.page + 1}/${r.pages} ▶   ${r.total} PLAYERS`, 207, G);
+    drawText(L, 'BACK', 140, 228, G);
+    // the selected row's flag in words (why he cannot be bought now, or what LIST / LOAN mean)
+    const cur = mk.sel >= NF ? r.rows[mk.sel - NF] : null;
+    if (ms.note && m.t - ms.noteT < 180) drawTextC(L, ms.note, 217, R);
+    else if (cur?.block) drawTextC(L, reasonText({ reason: cur.block, why: cur.block === 'nfs' ? sellerStance(cr, world(), cur.id).reason : null }).slice(0, 52), 217, R);
+    else drawTextC(L, 'RED FLAG: CANNOT BUY NOW   LOAN: CAN BE BORROWED', 217, G);
+    hintLine(L, mk.sel < NF ? `▲▼ MOVE  ◀▶ CHANGE FILTER  ${keysOf()[1]}:BACK` : `▲▼ PLAYER  ◀▶ PAGE  ${keysOf()[0]}:TALK  ${keysOf()[1]}:BACK`);
+  }
+
+  function drawCard(L) {
+    const cr = c(), w = world(), o = ms.card, p = cardPlayer();
+    if (!o || !p) return;
+    const ts = talkState(cr, w, o.id), age = ageOn(p.birth, cr.year) ?? 25;
+    drawTextC(L, pShort(p).slice(0, 24), 4, W, { scale: 2 });
+    drawTextC(L, `${p.pos}  AGE ${age}  OVR ${p.ovr.toFixed(1)}  POT ${Math.max(p.potential ?? 0, Math.round(p.ovr))}  ${p.nat || ''}  VALUE ${fmtMoney(p.value || 0)}`.slice(0, 52), 21, U()[1]);
+    // facts
+    panel(L, 8, 30, 311, 92);
+    const fact = (lab, txt, y, ink = W) => { drawText(L, lab, 16, y, G, { shadow: -1 }); drawText(L, String(txt).slice(0, 35), 82, y, ink); };
+    const free = !!(p.free || !p.club);
+    if (ts.own) fact('CLUB', `${clubName(w, cr.user.club)} - YOUR PLAYER`, 35, U()[0]);
+    else fact('CLUB', free ? `FREE AGENT${p.lc ? ` - LAST ${clubName(w, p.lc)}` : ''}` : `${clubName(w, p.club)} (${cr.codes[p.club] || ''})${p.loan ? ' ON LOAN' : ''}`, 35, free ? U()[0] : W);
+    fact('CONTRACT', p.contract ? `TO JUNE ${p.contract.until} - ${fmtWage(p.contract.wage)} A MONTH` : 'NONE', 44);
+    const stc = ts.stance || {};
+    if (free) fact('FEE', 'NONE - TERMS WITH THE PLAYER ONLY', 53, U()[0]);
+    else if (ts.phase === 'gone' || ts.own) fact('FEE', '-', 53, G);
+    else if (!stc.forSale) fact('ASKING', reasonText({ reason: 'nfs', why: stc.reason }), 53, R);
+    else fact('ASKING', `${fmtMoney(stc.asking)}${stc.listed ? ' - TRANSFER LISTED' : ''}${ts.counter ? ` - THEY SAID ${fmtMoney(ts.counter)}` : ''}`, 53);
+    fact('LOAN', free || ts.own ? '-' : stc.loanable ? `AVAILABLE - THEY ASK ${fmtMoney(ts.loanFee)}` : 'NOT AVAILABLE', 62, stc.loanable ? W : G);
+    const b = ts.budget || {};
+    fact('BUDGET', `TRANSFERS ${fmtMoney(b.transfer || 0)} - WAGES ${fmtMoney(b.bill || 0)}/${fmtMoney(b.wage || 0)}`, 71, (b.bill || 0) > (b.wage || 0) ? R : W);
+    const tl = ts.phase === 'fee' ? `${ts.feeLeft} BIDS${stc.loanable ? ` + ${ts.loanLeft} LOAN BIDS LEFT` : ' LEFT THIS WINDOW'}` : `${ts.termsLeft ?? 0} OFFERS LEFT${free ? '' : ' THIS WINDOW'}`;
+    const noTalks = ts.phase === 'gone' || ts.own;
+    fact('TALKS', noTalks ? '-' : tl, 80, noTalks ? G : (ts.phase === 'fee' ? ts.feeLeft : ts.termsLeft) ? W : R);
+    // the options
+    panel(L, 20, 96, 299, 170);
+    const its = cardItems();
+    const head = o.done ? 'THE DEAL IS DONE' : ts.own ? 'HE IS IN YOUR SQUAD' : ts.phase === 'gone' ? 'NO LONGER AVAILABLE'
+      : ts.phase === 'fee' ? `PHASE 1: THE FEE WITH ${cr.codes[p.club] || 'HIS CLUB'}` : free ? 'A FREE AGENT: TERMS ONLY' : `PHASE 2: TERMS - FEE AGREED ${fmtMoney(ts.fee)}`;
+    drawTextC(L, head, 100, o.done ? U()[0] : G, { shadow: -1 });
+    drawItems(L, its);
+    const val = (i, txt) => { if (its[i]?.left) drawTextC(L, `◀ ${txt} ▶`, its[i].y, m.sel === i ? U()[0] : G, undefined, 240); };
+    if (!o.done && ts.phase === 'fee') { val(0, fmtMoney(o.fee)); if (stc.loanable) val(2, fmtMoney(o.loanFee)); }
+    else if (!o.done && ts.phase === 'terms') { val(0, fmtWage(o.wage)); val(1, `${o.years} - JUNE ${cr.year + o.years}`); val(2, fmtMoney(o.bonus)); }
+    // the answer / what he asks
+    panel(L, 8, 174, 311, 214);
+    let l2 = '', l3 = '';
+    if (!o.done && ts.phase === 'terms') {
+      const nd = cardNeed(o.years);
+      l2 = o.msg?.startsWith?.('REFUSED') ? `YOUR OFFER: ${fmtWage(o.wage)} A MONTH + ${fmtMoney(o.bonus)} TO SIGN` : `HE ASKS ${fmtWage(nd.wage)} A MONTH + ${fmtMoney(nd.bonus)} TO SIGN`;
+      l3 = `UNTIL JUNE ${cr.year + o.years} - WAGES ${fmtMoney((b.bill || 0) + o.wage)}/${fmtMoney(b.wage || 0)}`;
+    } else if (!o.done && ts.phase === 'fee') {
+      const blk = ts.block?.buy;
+      l2 = blk && blk !== 'agreed' ? reasonText({ reason: blk, why: stc.reason }) : `A BID BETWEEN ${fmtMoney(stc.min)} AND ${fmtMoney(stc.asking)} GETS A COUNTER`;
+      l3 = 'THEN HIS WAGE, YEARS AND SIGN-ON FEE';
+    }
+    drawTextC(L, (o.msg || (o.done ? '' : 'MAKE YOUR OFFER')).slice(0, 52), 179, o.msg ? o.ink : G);
+    if (l2) drawTextC(L, l2.slice(0, 52), 190, ts.block?.buy && ts.phase === 'fee' && ts.block.buy !== 'agreed' ? R : W);
+    if (l3) drawTextC(L, l3.slice(0, 52), 201, G);
+    hintLine(L, `▲▼ CHOOSE  ◀▶ CHANGE  ${keysOf()[0]}:OK  ${keysOf()[1]}:BACK`);
+  }
+
+  function drawOffers(L) {
+    const cr = c(), w = world(), inbox = cr.mkt?.inbox || [], b = inbox[ms.oSel];
+    drawTextC(L, 'OFFERS', 4, W, { scale: 2 });
+    marketLine(L, 21);
+    panel(L, 2, 29, 317, 44 + 10 * OFF_ROWS);
+    [['PLAYER', 8], ['POS', 100], ['FROM', 126]].forEach(([h, x]) => drawText(L, h, x, 34, G, { shadow: -1 }));
+    [['FEE', 268], ['ENDS', 310]].forEach(([h, x]) => drawTextR(L, h, x, 34, G, { shadow: -1 }));
+    if (!inbox.length) drawTextC(L, windowAt(cr).open ? 'NO OFFERS FOR YOUR PLAYERS' : 'NO OFFERS - THE WINDOW IS CLOSED', 70, G);
+    inbox.slice(0, OFF_ROWS).forEach((x, i) => {
+      const y = 45 + 10 * i, sel = i === ms.oSel, p = w.playerById.get(x.id), ink = sel ? W : G;
+      if (sel) strokeRect(L, 5, y - 2, 314, y + 7, (m.t % 30) < 20 ? R : W);
+      drawText(L, pShort(p).slice(0, 15), 8, y, ink);
+      drawText(L, p?.pos || '', 100, y, G);
+      drawText(L, clubName(w, x.from).slice(0, 18), 126, y, ink);
+      drawTextR(L, x.loan ? 'LOAN' : fmtMoney(x.fee), 268, y, x.loan ? U()[0] : ink);
+      const wk = Math.max(0, x.until - (cr.week | 0));
+      drawTextR(L, `${wk} WK`, 310, y, wk <= 1 ? R : G);
+    });
+    // the selected offer
+    panel(L, 8, 128, 311, 152);
+    if (b) {
+      const p = w.playerById.get(b.id), st = sellerStance(cr, w, b.id);
+      drawTextC(L, (b.loan ? `${clubName(w, b.from)} WANT ${pShort(p)} ON LOAN` : `${clubName(w, b.from)} BID ${fmtMoney(b.fee)} FOR ${pShort(p)}`).slice(0, 50), 132, W);
+      drawTextC(L, `VALUE ${fmtMoney(p?.value || 0)}  ASKING ${fmtMoney(st.asking)}  WAGE ${fmtWage(p?.contract?.wage || 0)}${b.r ? '  FINAL' : ''}`.slice(0, 50), 142, G);
+    } else drawTextC(L, 'LIST PLAYERS IN CONTRACTS TO ATTRACT BIDS', 137, G);
+    drawItems(L, offerItems());
+    if (ms.oMsg) drawTextC(L, ms.oMsg[0].slice(0, 52), 216, ms.oMsg[1]);
+    hintLine(L, `◀▶ OFFER  ▲▼ CHOOSE  ${keysOf()[0]}:OK  ${keysOf()[1]}:BACK`);
+  }
+
+  function drawTrf(L) {
+    const cr = c(), w = world(), list = trfList(), pages = Math.max(1, Math.ceil(list.length / TRF_ROWS));
+    ms.tPageT = Math.min(ms.tPageT, pages - 1);
+    const ul = new Set(leagueOf(cr, cr.user.league).clubs);
+    drawTextC(L, 'TRANSFERS', 4, W, { scale: 2 });
+    drawTextC(L, `▲ ${TRF_SCOPE[ms.tScope]} ▼  ${list.length} MOVES IN ${cr.season}`, 21, U()[1]);
+    panel(L, 2, 29, 317, 44 + 9 * TRF_ROWS + 3);
+    [['PLAYER', 8], ['POS', 98], ['FROM', 122], ['TO', 152], ['', 224]].forEach(([h, x]) => drawText(L, h, x, 34, G, { shadow: -1 }));
+    [['FEE', 218], ['WHEN', 310]].forEach(([h, x]) => drawTextR(L, h, x, 34, G, { shadow: -1 }));
+    if (!list.length) drawTextC(L, 'NO MOVES YET', 80, G);
+    list.slice(ms.tPageT * TRF_ROWS, (ms.tPageT + 1) * TRF_ROWS).forEach((t, i) => {
+      const y = 44 + 9 * i, p = w.playerById.get(t.id);
+      const mine = t.to === cr.user.club || t.from === cr.user.club, inL = ul.has(t.to) || ul.has(t.from);
+      const ink = mine ? U()[0] : inL ? W : G;
+      drawText(L, pShort(p).slice(0, 15), 8, y, ink);
+      drawText(L, p?.pos || '', 98, y, G);
+      drawText(L, t.from ? cr.codes[t.from] || '?' : '---', 122, y, ink);
+      drawText(L, '>', 142, y, G);
+      drawText(L, cr.codes[t.to] || '?', 152, y, ink);
+      drawTextR(L, t.fee ? fmtMoney(t.fee) : '-', 218, y, ink);
+      drawText(L, TX_WORD[t.t] || '', 224, y, t.t === 'loan' ? U()[0] : G);
+      drawTextR(L, mdOfWeek(t.w), 310, y, G);
+    });
+    drawTextC(L, `◀ PAGE ${ms.tPageT + 1}/${pages} ▶   WHITE: YOUR LEAGUE`, 206, G);
+    drawText(L, 'BACK', 140, 228, G);
+    hintLine(L, `◀▶ PAGE  ▲▼ CLUBS  ${keysOf()[1]}:BACK`);
+  }
+
+  function drawLeave(L) {
+    const cr = c(), w = world(), list = expiringPlayers(cr, w);
+    drawTextC(L, 'CONTRACTS ENDING', 4, W, { scale: 2 });
+    drawTextC(L, `${list.length} PLAYER${list.length === 1 ? '' : 'S'} LEAVE AS FREE AGENTS IF NOT RENEWED`, 20, R);
+    panel(L, 2, 31, 317, 42 + 10 * LEAVE_ROWS + 6);
+    [['PLAYER', 12], ['POS', 112]].forEach(([h, x]) => drawText(L, h, x, 36, G, { shadow: -1 }));
+    [['AGE', 158], ['OVR', 190], ['WAGE', 236], ['VALUE', 300]].forEach(([h, x]) => drawTextR(L, h, x, 36, G, { shadow: -1 }));
+    list.slice(0, LEAVE_ROWS).forEach((p, i) => {
+      const y = 47 + 10 * i;
+      drawText(L, pShort(p).slice(0, 16), 12, y, W);
+      drawText(L, p.pos, 112, y, G);
+      drawTextR(L, String(ageOn(p.birth, cr.year) ?? '-'), 158, y, W);
+      drawTextR(L, p.ovr.toFixed(1), 190, y, p.ovr >= 7 ? U()[0] : W);
+      drawTextR(L, fmtWage(p.contract?.wage || 0), 236, y, W);
+      drawTextR(L, fmtMoney(p.value || 0), 300, y, G);
+    });
+    if (list.length > LEAVE_ROWS) drawText(L, `+${list.length - LEAVE_ROWS} MORE`, 12, 45 + 10 * LEAVE_ROWS, G);
+    drawItems(L, items('mgrleave'));
+    hintLine(L, `▲▼ CHOOSE  ${keysOf()[0]}:OK  ${keysOf()[1]}:BACK`);
+  }
+
   function draw(L) {
     if (m.screen !== 'mgr' && m.screen !== 'mgrleague' && m.screen !== 'mgrclub' && (!c() || !world())) return;
     if ((m.screen === 'mgrleague' || m.screen === 'mgrclub') && !world()) return;
@@ -1036,6 +1625,11 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
       case 'mgrboard': drawBoard(L); break;
       case 'mgrreport': drawReport(L); break;
       case 'mgrsacked': drawSacked(L); break;
+      case 'mgrmarket': drawMarket(L); break;   // U20 M4
+      case 'mgrcard': drawCard(L); break;
+      case 'mgroffers': drawOffers(L); break;
+      case 'mgrtrf': drawTrf(L); break;
+      case 'mgrleave': drawLeave(L); break;
       default: break;
     }
   }
@@ -1043,6 +1637,7 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
   return Object.assign(ms, {
     has, items, handle, draw, open, hub, record, continueAfterMatch, ensureData, startCareer, simulate, openTable,
     nextSeason: goNextSeason, openPlayer, makeOffer, doRelease,   // U19 M3 (QA)
+    openMarket, openCard, openOffers, openContracts, cardBid, cardTerms, cardLoan, doBid, mkSearch, expiryWarning,   // U20 M4 (QA)
     /** QA: a career without the screens (headless scripts); U19 M3: its world is rebuilt too. */
     setCareer(cr) { useCareer(cr); },
   });

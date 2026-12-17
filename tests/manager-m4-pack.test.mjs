@@ -17,6 +17,9 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const rd = (f) => JSON.parse(fs.readFileSync(path.join(ROOT, 'data/manager/1990', f), 'utf8'));
 const DATA = { leagues: rd('leagues.json'), clubs: rd('clubs.json'), players: rd('players.json') };
 const play = (c, w, n = Infinity) => { for (let i = 0; i < n && !c.finished; i++) S.simulateUserMatch(c, w); return c; };
+// U20 M4-I: season.js now runs the transfer market, which changes the results; the measuring manager is
+// kept in the job (board confidence floored at 50, as tools/qa/u20-cpu-measure.mjs does) so the runs last.
+const keep = (c, w, n = Infinity) => { for (let i = 0; i < n && !c.finished; i++) { S.simulateUserMatch(c, w); if (c.board && c.board.conf < 50) c.board.conf = 50; } return c; };
 const jclone = (x) => JSON.parse(JSON.stringify(x));
 const roundTrip = (c) => unpackCareer(JSON.parse(JSON.stringify(packCareer(c))));
 /** The career as JSON with the prune rule applied (what unpack(pack(c)) must equal). */
@@ -37,7 +40,7 @@ const LUTON = (() => {
   let c = S.createCareer(w, { clubId: 'eng-luton', seed: 7 });
   const ends = [], starts = [];
   for (let s = 1; s <= 5; s++) {
-    play(c, w);
+    keep(c, w);
     ends.push({ c: jclone(c), raw: JSON.stringify(c).length });
     const r = S.advanceSeason(c, w, DATA);
     if (!r) break;
@@ -82,7 +85,9 @@ test('isPacked / unpackCareer leave v1 / v2 saves alone', () => {
 });
 
 test('Luton seed 7, 5 seasons: exact round trip, sizes and times within the M4 targets', () => {
-  const sizes = [];
+  // U20 M4-I: with the market wired in, c.mkt (≈ 20–48 kB verbatim, mostly the season's moves c.mkt.tx) is
+  // replaced every season, not accumulated: the growth target is checked without it (sizes[] keep it).
+  const sizes = [], noMkt = [];
   for (const [i, { c, raw }] of LUTON.ends.entries()) {
     const t0 = performance.now();
     const txt = JSON.stringify(packCareer(c));
@@ -92,6 +97,7 @@ test('Luton seed 7, 5 seasons: exact round trip, sizes and times within the M4 t
     assert.deepStrictEqual(u, pruned(c), `season ${i + 1} end`);
     assert.ok(t2 - t0 <= 100, `pack + unpack ${Math.round(t2 - t0)} ms`);
     sizes.push(txt.length);
+    noMkt.push(txt.length - JSON.stringify(c.mkt || null).length);
     assert.ok(txt.length < raw / 3, `season ${i + 1}: ${txt.length} vs ${raw}`);
     // the fixtures are regenerated, not stored
     assert.ok(JSON.parse(txt).leagues.every((l) => !('rounds' in l) && !('weeks' in l) && typeof l.r === 'string'));
@@ -99,20 +105,20 @@ test('Luton seed 7, 5 seasons: exact round trip, sizes and times within the M4 t
   for (const c of LUTON.starts) assert.deepStrictEqual(roundTrip(c), pruned(c), `season ${c.season} start`);
   assert.equal(sizes.length, 5);
   assert.ok(sizes[0] <= 150000, `after season 1: ${sizes[0]}`);
-  for (let i = 1; i < sizes.length; i++) assert.ok(sizes[i] - sizes[i - 1] <= 60000, `growth season ${i + 1}: ${sizes[i] - sizes[i - 1]}`);
+  for (let i = 1; i < sizes.length; i++) assert.ok(noMkt[i] - noMkt[i - 1] <= 60000, `growth season ${i + 1}: ${noMkt[i] - noMkt[i - 1]}`);
   assert.ok(sizes[4] <= 450000, `after season 5: ${sizes[4]}`);
 });
 
 test('an unpacked career builds the same world and keeps playing identically (mid-season and across NEXT SEASON)', () => {
   let c0 = jclone(LUTON.starts[1]);                         // 1992-93, a real overlay and youth
   let w0 = careerWorld(DATA, c0.people, c0.year);
-  play(c0, w0, 12);
+  keep(c0, w0, 12);
   let c1 = roundTrip(c0);
   let w1 = careerWorld(DATA, c1.people, c1.year);
   assert.deepStrictEqual(records(w1), records(w0));
-  play(c0, w0, 10); play(c1, w1, 10);
+  keep(c0, w0, 10); keep(c1, w1, 10);
   assert.deepStrictEqual(jclone(c1), jclone(c0), 'ten more matchdays');
-  play(c0, w0); play(c1, w1);
+  keep(c0, w0); keep(c1, w1);
   ({ career: c0, world: w0 } = S.advanceSeason(c0, w0, DATA));
   ({ career: c1, world: w1 } = S.advanceSeason(c1, w1, DATA));
   assert.deepStrictEqual(jclone(c1), jclone(c0), 'the next season');
