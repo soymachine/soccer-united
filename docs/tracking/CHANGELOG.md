@@ -3617,3 +3617,25 @@
 - **How verified**: after the merge, 10 core files (u16-solo, u16-skills, state, u3-game, critic-b3-net, net, sim, determinism, camera, u9-controls) 119/119; browser boot/u9/u10/u11/hud/match/net/coop + ai/hud/lint 47/48 (sim-cold-alloc 38.6 MB vs 38 under parallel load; 35.8 MB alone, pass).
 - **Hosting**: deployed with the owner's approval as Firebase Hosting version d9ccab507bee53ef. Checked live: version.js serves 0.2.0, the title shows V0.2.0 with no console errors; .git/HEAD, .env, docs/, tools/ and data/manager-cache/ return 404.
 - **Open issues**: sim-cold-alloc gate is at its margin; pre-existing fails (knockout "winner after 90", match-view "22 figures"); online solo mode (J3); touch DRIBBLE button; club naming rule for multi-club cities.
+
+## U17/J2 — 2026-12-17
+- **What changed (single-player full keeper)**: `src/game/control.js` gives the solo keeper continuous control. Added `keeperLimit`, which is the U11 box clamp plus a limited sweeper when the ball is in the opponents' half (`soloSweep_m` 12, `soloSweepSide_m` 6). Assisted repositioning (`ctl.gkAuto`, OPTIONS "1P KEEPER ASSIST", default ON) walks him to the `keeperArcSpot` (new pure export in `src/game/ai/keeper.js`) when the stick is neutral and the ball is more than 22 m away; he also runs onto passes meant for him. Ball in hands (`soloHands`): the SHOOT bar punts with power from the bar (`src/game/actions.js` REQ.PUNT scales by `soloPuntMin` 0.55..1), B is a lofted pass, Y a through pass, an A tap throws, an A hold is a full punt, and he auto-throws after holding too long. The keeper CALL is now call 3, a back pass. The carrier only plays it when `backPassSafe` passes (new `src/game/ai/backpass.js`: open play, our half, 8–40 m, no opponent within 10 m of the keeper, lane P ≥ 0.8); the hook is in `src/game/ai/team.js`. New keys are in `data/tuning/gameplay.json` keeper. `ctl.gkAuto` is in the state copy and hash (tag 7) and in codec flags2 bit 2 (`src/game/state.js`, `src/net/codec.js`, no version bump).
+- **LOOK AT THE BALL**: hold P1 B / P2 U / pad L3 (`src/engine/input/index.js`, `gamepad.js`, remappable in CONTROLS). `src/game/camera.js` `cam.setLook(on)` follows the ball with no zoom, skipping solo rule 1. On release the ratchet is widened to the current offset, so the camera eases back with no jump.
+- **Position aid** (OPTIONS "1P POSITION AID", default ON): `src/game/posaid.js` gives the formationTarget (keepers use the arc spot). `src/game/hud.js` draws a rigid 12-dot ring at the target and, when you are more than 12 m out of position, a white 8-direction arrow beside the player (octant computed without trig). It is HUD-only and does not change the sim hash. Tuning is in `data/tuning/camera.json` posAid.
+- **Substitutions**: `src/game/teams.js` squadCheck refuses to sub off the solo player (why 'solo'). `src/game/view/squad.js` and `src/scenes/game.js` show "YOU PLAY THE WHOLE MATCH".
+- **Intro pan fix**: `panToBall` marks solo pans, and the pan target now follows the live solo framing. Over 6 seeds/slots the player was off screen for 17 and 39 ticks before the fix and 0 after.
+- **Menus**: `src/game/menus.js` gains the two options, the LOOK key row, keeper hints on the pick screen, a look hint and the HOW line. `src/scenes/play.js` wires look, posAid and the QA hooks (`qaLook`, `qaAid`).
+- **How verified**:
+  - `tests/u17-solo.test.mjs` 10/10: assist ON/OFF/determinism, sweeper, distributions, back pass safe/unsafe plus codec, LOOK easing, return and no blips, LOOK during 40 s of play, intro pan on 6 seeds, aid hash invariance plus ring/arrow, sub guard, options defaults.
+  - u16-solo 14/14.
+  - Batch of lint, critic-b2-net, hud, camera, determinism, sim, controls and sim-cold-alloc: 128 pass, 0 fail.
+  - Full non-browser run 647/654. The remaining fails are knockout "winner after 90" and match-view "22 figures", both pre-existing, plus u6-fix-game room, which is load-flaky and passes alone 3/3. Lint has been fixed since that run.
+  - Browser u9/u10/u11/hud/boot/match 13/13.
+  - Screenshots from `tools/qa/u17-solo-shots.mjs` are in `docs/tracking/rounds/U17/J2/` (0 FAIL).
+- **Open issues**:
+  - There is no touch LOOK button.
+  - The back-pass handball rule is not modelled.
+  - Online solo (J3) does not send look/aid; they are local only.
+  - The CONTROLS online note sits on the panel border (pre-existing y).
+  - The aid ring sits under the keeper's feet when he is on his spot.
+  - `tests/u8-front.test.mjs` was edited to expect 6 RESET KEYS rows instead of 5, because of the new LOOK row.

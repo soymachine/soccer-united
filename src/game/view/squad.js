@@ -21,7 +21,8 @@
 //   const sq = createSquad({ T, api, env });          // api = view/tactics-api.js wrapApi
 //   sq.open({ team, side, label, mode: 'pre'|'pause', form, lineup, duty, inst, rec, offside,
 //             kit, cpu, energy: (k) => 0..1 | null, subs: { max, left } | null,
-//             lock: (num) => 'OFF' | 'RED' | null, onDone(res), onBack(res|null) });  // BACK in the pause passes the pending result (applied, not dropped)
+//             lock: (num) => 'OFF' | 'RED' | null, fixed: (num) => bool (U17 J2: the single player, never subbed off),
+//             onDone(res), onBack(res|null) });  // BACK in the pause passes the pending result (applied, not dropped)
 //   res = { form, lineup, duty, rec, inst, changes: [{ kind: 'swap', a, b } | { kind: 'sub', out, in }] }  (shirt numbers, in order)
 //   sq.handle(ev) → true when taken;  sq.draw(L);  sq.tab ('squad' | 'tactic')
 //
@@ -242,6 +243,8 @@ export function createSquad({ T, api, env = {} }) {
     if (!pa || !pb) return 'NO PLAYER';
     // U15: an injured cup player cannot go into the XI
     if ((a < 11 && lockOf(pb) === 'INJ') || (b < 11 && lockOf(pa) === 'INJ')) return `${upName(lockOf(pa) === 'INJ' ? pa : pb)} IS INJURED`;
+    // U17 J2 (D-U17-J2-7): single-player mode — the human's footballer is never subbed off (o.fixed(num))
+    if (pause() && (a >= 11 || b >= 11) && o.fixed) for (const p of [pa, pb]) if (o.fixed(p.num)) return 'YOU PLAY THE WHOLE MATCH';
     if (pause()) {
       for (const p of [pa, pb]) { const l = lockOf(p); if (l === 'RED') return `${upName(p)} WAS SENT OFF`; if (l === 'OFF') return `${upName(p)} ALREADY SUBBED OFF`; }
       if ((a >= 11 || b >= 11) && o.subsLeft <= 0) return 'NO SUBSTITUTIONS LEFT';

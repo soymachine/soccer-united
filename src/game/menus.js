@@ -54,6 +54,10 @@ export const OPTION_DEFS = [
   // U9 (D-U9-3): player switching — MANUAL (only on a button) or ASSISTED (also when the opponent passes /
   // the ball comes loose, if the stick is not pushed hard); online the host's applies
   { key: 'switchAssist', label: 'SWITCH', values: ['off', 'assisted'], names: ['MANUAL', 'ASSISTED'] },
+  // U17 J2 (D-U17-J2-1 / 6): PLAYER MODE aids — the keeper walks to his spot with the stick neutral and the ball far
+  // (KEEPER ASSIST); a chalk ring at your tactical spot + an arrow when you are far from it (POSITION AID)
+  { key: 'keeperAssist', label: '1P KEEPER ASSIST', values: [true, false], names: ['ON', 'OFF'] },
+  { key: 'posAid', label: '1P POSITION AID', values: [true, false], names: ['ON', 'OFF'] },
   { key: 'sound', label: 'SOUND', values: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10], bar: true },
   { key: 'controls', label: 'CONTROLS', sub: 'controls' },
   // U6 (D-U6-front-5): ball physics sliders (view/ball-physics.js); online the host's ball applies
@@ -63,6 +67,8 @@ export const OPTION_DEFS = [
   // Clamped to the levels the screen has; also +/- keys, mouse wheel, pinch. Replaces PIXEL SCALE.
   { key: 'zoom', label: 'ZOOM', values: ZOOM_VALUES, names: ZOOM_VALUES.map(zoomName) },
 ];
+/** OPTIONS rows: first row y, row step (U17 J2: 18 rows + BACK, 10 px apart, so BACK stays above the hint line). */
+const OPT_Y0 = 44, OPT_DY = 10;
 /** Zoom names: 0 = NORMAL, −n = FAR n, +n = NEAR n. */
 export function zoomName(z) { return z === 0 ? 'NORMAL' : z < 0 ? `FAR ${-z}` : `NEAR ${z}`; }
 /** Options that can still change during an online match (hud.md §3.4). Zoom is local to each player. */
@@ -70,6 +76,7 @@ export const ONLINE_OPTIONS = new Set(['sound', 'touchLayout', 'zoom']);
 export const DEFAULT_OPTIONS = Object.freeze({
   halfLength: 150, difficulty: 'normal', aftertouch: 'normal', pitchType: 'normal', weather: 'clear', offside: true, radar: true,
   quickRestarts: true, sound: 7, touchLayout: 'right', zoom: 0, pitchSize: DEFAULT_PITCH_PRESET, switchAssist: 'off',
+  keeperAssist: true, posAid: true,   // U17 J2
 });
 
 /**
@@ -142,8 +149,8 @@ const ITEM_HIT = { x0: 40, x1: 279 };
 const VIEW_Y = 178, BOARD_EXIT = new Set(['fire', 'back', 'pause', 'tap', 'tabPrev', 'tabNext']);
 const KEY_WORDS = ['ENTER', 'ESC'], PAD_WORDS = ['FIRE', 'B'], TOUCH_WORDS = ['TAP', 'BACK'];
 /** U8 CONTROLS table: [action, label] rows and the layout (columns x, first row y, row step, menu items y). */
-const KEY_ROWS = [['up', 'UP'], ['down', 'DOWN'], ['left', 'LEFT'], ['right', 'RIGHT'], ['fire', 'FIRE / PASS'], ['shoot', 'SHOOT'], ['fire2', 'B / LOFT / SWITCH'], ['thru', 'Y / THROUGH'], ['sprint', 'SPRINT'], ['keeper', 'KEEPER']];
-const CT = { x: [36, 140, 222], y0: 56, dy: 10, items: 172 };   // U9: 8 rows (THROUGH added); U10: 9 rows (SPRINT), 10 px apart; U11: 10 rows (KEEPER)
+const KEY_ROWS = [['up', 'UP'], ['down', 'DOWN'], ['left', 'LEFT'], ['right', 'RIGHT'], ['fire', 'FIRE / PASS'], ['shoot', 'SHOOT'], ['fire2', 'B / LOFT / SWITCH'], ['thru', 'Y / THROUGH'], ['sprint', 'SPRINT'], ['keeper', 'KEEPER'], ['look', 'LOOK AT BALL']];   // U17 J2: + LOOK (held, single-player camera)
+const CT = { x: [36, 140, 222], y0: 55, dy: 9, items: 172 };   // U9: 8 rows (THROUGH added); U10: 9 rows (SPRINT), 10 px apart; U11: 10 rows (KEEPER); U17 J2: 11 rows (LOOK), 9 px apart
 
 export function createMenus({ teams, options, env }) {
   let list = teams?.teams || [];
@@ -325,7 +332,8 @@ export function createMenus({ teams, options, env }) {
       const line = p.pos === 'GK' ? `KEEPING ${a('keeping')}  SPEED ${a('speed')}  PASSING ${a('passing')}`
         : `SPD ${a('speed')} SHO ${a('shooting')} PAS ${a('passing')} TAC ${a('tackling')} DRI ${a('dribbling')}`;
       drawTextC(L, line, 202, W);
-      drawTextC(L, p.pos === 'GK' ? 'A LOW DIVE  B MID DIVE  SHOOT RUSH' : 'NO SWITCHING   B: CALL   Y: CALL INTO SPACE', 216, G);
+      drawTextC(L, p.pos === 'GK' ? 'A LOW DIVE  B MID DIVE  Y: CALL FOR A BACK PASS' : 'NO SWITCHING   B: CALL   Y: CALL INTO SPACE', 216, G);
+      drawTextC(L, `HOLD ${keyLabel(keys()[0]?.look?.[0])} OR PAD L3: LOOK AT THE BALL`, 228, G);   // U17 J2
     }
     { const k = keysOf(); hintLine(L, `▲▼ PLAYER  ${k[0]}:PLAY  ${k[1]}:BACK`); }
   }
@@ -370,6 +378,8 @@ export function createMenus({ teams, options, env }) {
       inst: a.instOf(st, h.team),
       offside: !!(st.aux?.offRule ?? options.offside), kit: teamObj?.kits?.[kitKey] || teamObj?.kits?.home,
       subs, lock: (num) => subs.lock(num),
+      // U17 J2 (D-U17-J2-7): the single player of this team is never subbed off (teams.squadCheck 'solo' too)
+      fixed: (num) => [0, 1].some((s) => st.ctl?.[s]?.solo && st.ctrlOf[s] >= 0 && st.players[st.ctrlOf[s]].team === h.team && st.players[st.ctrlOf[s]].num === num),
       energy: (k) => { const p = env.state?.()?.players[h.team * 11 + k]; return p ? p.stamina ?? 1 : 1; },
       onDone: (res) => {
         env.actions('setTactic', { team: h.team, form: res.form, rec: res.rec, duty: res.duty, inst: res.inst,
@@ -460,7 +470,7 @@ export function createMenus({ teams, options, env }) {
       case 'options': {
         const online = env.isOnline?.();
         const out = OPTION_DEFS.map((d, i) => ({
-          label: d.label, x: 40, y: 48 + 11 * i, def: d,
+          label: d.label, x: 40, y: OPT_Y0 + OPT_DY * i, def: d,
           disabled: online && !ONLINE_OPTIONS.has(d.key) && !d.sub,
           // online: PITCH SIZE shows the match's (the host's) pitch; ZOOM the level in use
           value: d.values ? () => (d.key === 'pitchSize' && online ? (env.matchPitch?.() || options.pitchSize)
@@ -470,7 +480,7 @@ export function createMenus({ teams, options, env }) {
           left: d.values ? () => cycle(d, -1) : null,
           right: d.values ? () => cycle(d, 1) : null,
         }));
-        out.push({ label: 'BACK', x: 40, y: 48 + 11 * OPTION_DEFS.length, fire: () => back() });
+        out.push({ label: 'BACK', x: 40, y: OPT_Y0 + OPT_DY * OPTION_DEFS.length, fire: () => back() });
         return out;
       }
       case 'controls': {
@@ -976,7 +986,7 @@ export function createMenus({ teams, options, env }) {
   function drawOptions(L) {
     drawTextC(L, 'OPTIONS', 16, W, { scale: 2 });
     drawItems(L, items());
-    if (env.isOnline?.()) drawTextC(L, 'ONLINE: GREY VALUES ARE LOCKED', 228, G, { shadow: -1 });   // U2-fix: why rows are greyed
+    if (env.isOnline?.()) drawTextC(L, 'ONLINE: GREY VALUES ARE LOCKED', OPT_Y0 + OPT_DY * (OPTION_DEFS.length + 1) + 2, G, { shadow: -1 });   // U2-fix: why rows are greyed
     hintLine(L, `◀▶ CHANGE  ${keysOf()[1]}:BACK`);
   }
   function drawControls(L) {
@@ -1021,7 +1031,7 @@ export function createMenus({ teams, options, env }) {
     ['KEEPER', 'KEEPER KEY OR PAD LT+RT: TAKE/LEAVE HIM'],
     ['', 'A: LOW DIVE  B: MID DIVE  X: RUSH OUT'],
     ['MORE', 'HOLD SPRINT (RT): RUN FASTER TILL EMPTY'],
-    ['', 'P1 SPC X Z C SHIFT V  P2 F H G T J K'],
+    ['', 'P1 SPC X Z C SHIFT V B P2 F H G T J K U'],   // U17 J2: + LOOK (B / U)
     ['', 'ESC/P PAUSE  PAUSE>TACTICS  +/-: ZOOM'],
   ];
   const HOW_DY = 9;

@@ -241,7 +241,7 @@ function indexOfNum(state, t, num) {
 /**
  * Can team t make `change` now? { kind: 'swap', a, b } (two on-pitch shirt numbers) or
  * { kind: 'sub', out, in } (on-pitch `out`, bench `in` from teamData.players).
- * → { ok, why } with why ∈ 'phase' (full time; a sub also while the ball is in play) | 'keeper' | 'unknown' | 'same' | 'sentoff' | 'limit' | 'reentry' | 'onpitch' | 'kind'.
+ * → { ok, why } with why ∈ 'phase' (full time; a sub also while the ball is in play) | 'keeper' | 'solo' (U17 J2) | 'unknown' | 'same' | 'sentoff' | 'limit' | 'reentry' | 'onpitch' | 'kind'.
  */
 export function squadCheck(T, state, t, change, teamData) {
   if (!change || (t !== 0 && t !== 1)) return { ok: false, why: 'kind' };
@@ -265,6 +265,8 @@ export function squadCheck(T, state, t, change, teamData) {
     if (indexOfNum(state, t, change.in) >= 0) return { ok: false, why: 'onpitch' };
     if (!teamData?.players?.some((p) => p.num === change.in)) return { ok: false, why: 'unknown' };
     if (o === gk && !isKeeper(change.in)) return { ok: false, why: 'keeper' };
+    // U17 J2 (D-U17-J2-7): single-player mode — the human's footballer plays the whole match (never subbed off)
+    for (let s = 0; s < 2; s++) if (state.ctl?.[s]?.solo && state.ctrlOf[s] === o) return { ok: false, why: 'solo' };
     // U6-fix (D-U6-fix-game-3): substitutions at a dead ball only (not while the ball is in play);
     // offline the scene retries, online the host queues the change until the next stoppage
     if (state.phase === 'play') return { ok: false, why: 'phase' };

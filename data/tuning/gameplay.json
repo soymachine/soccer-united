@@ -378,7 +378,16 @@
     "lowDiveZ_m": 0.75, "lowEdgeZ_m": 0.5, "lowEdgeMul": 0.75, "_U15_doc": "U15 (owner: low shots went under the diving keeper): view plays the flat dive_low clip for a ball meeting him below 0.55 m (or a human LOW dive); lowEdgeMul × the fingertip-miss chance for a ball below lowEdgeZ_m against a diving keeper.",
     "midDiveZ_m": [0.3, 1.9],
     "humanDiveSpeedMul": 1.0,
-    "humanMoveMul": 0.95
+    "humanMoveMul": 0.95,
+    "_U17_solo_doc": "U17 J2 (D-U17-J2-1..3): the single-player keeper. soloAssistFar_m: with ctl.gkAuto (OPTIONS KEEPER ASSIST, default on), the stick neutral and the ball farther than this from him (not his ball, no pass to him), he walks to his arc spot (ai/keeper.keeperArcSpot) at moveSpeed_mps; a pass to him with the stick neutral = he runs to its intercept point. soloSweep_m: while the ball is in the opponents' half he may leave his box up to this far beyond its edge (depth; the box width ± soloSweepSide_m), as a sweeper with outfield controls (no hands outside the box); with the ball back in our half the pushes away from the box are dropped again. soloPuntMin: the SHOOT bar's punt power at an empty bar (× punt speeds; full bar = 1). soloBackPass*: CALL (Y / LB / RB) asks the CPU carrier for a back pass, played only when safe: carrier in our half, soloBackPassMin_m..Max_m from the keeper, no opponent within soloBackPassFree_m of the keeper, lane chance >= soloBackPassMinP (ai/backpass.js).",
+    "soloAssistFar_m": 22,
+    "soloSweep_m": 12,
+    "soloSweepSide_m": 6,
+    "soloPuntMin": 0.55,
+    "soloBackPassMin_m": 8,
+    "soloBackPassMax_m": 40,
+    "soloBackPassFree_m": 10,
+    "soloBackPassMinP": 0.8
   },
   "header": {
     "jumpTime_s": 0.35,

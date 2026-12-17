@@ -261,7 +261,7 @@ export async function create(ctx) {
       mode: sel.mode, home: sel.home, away: sel.away, kits: sel.kits,
       // CUP co-op (sel.coop): P1 and P2 both on the user's nation
       humans: sel.mode === 'local2' ? [{ team: 0 }, { team: 1 }] : sel.coop ? [{ team: hs }, { team: hs }]
-        : sel.solo ? [{ team: hs, solo: true, player: sel.solo.player | 0 }, null]   // U16 J1: single-player mode (one human, offline)
+        : sel.solo ? [{ team: hs, solo: true, player: sel.solo.player | 0, gkAssist: options.keeperAssist !== false }, null]   // U16 J1: single-player mode (one human, offline); U17 J2: KEEPER ASSIST
           : [{ team: hs }, null],
       ...(sel.solo ? { solo: { player: sel.solo.player | 0 } } : {}),
       knockout: !!sel.knockout,                      // cup knockouts: extra time + shoot-out (rules.js)
@@ -554,7 +554,7 @@ export async function create(ctx) {
     if (!chk.ok) {
       // U6-fix: subs wait for the next dead ball (GAME D-U6-fix-game-3), however long the ball stays in play
       if (chk.why === 'phase' && st.phase !== 'end') { if (++q.tries === 1 && q.change.kind === 'sub') match.hud?.notice?.('SUB AT NEXT STOPPAGE'); return; }
-      squadQ.shift(); match.hud?.notice?.(`SUB REFUSED: ${String(chk.why || '').toUpperCase()}`);
+      squadQ.shift(); match.hud?.notice?.(chk.why === 'solo' ? 'YOU PLAY THE WHOLE MATCH' : `SUB REFUSED: ${String(chk.why || '').toUpperCase()}`);   // U17 J2
       return;
     }
     squadQ.shift();
@@ -698,6 +698,7 @@ export async function create(ctx) {
       const frozen = overlay !== null;
       hudOpts.paused = overlay === 'pause';
       hudOpts.radar = !!options.radar || !!match.solo;   // U16 J1: the radar is always on in single-player mode
+      hudOpts.posAidOn = !!match.solo && options.posAid !== false;   // U17 J2: POSITION AID (play.js fills hudOpts.posAid)
       hudOpts.quickRestarts = options.quickRestarts;
       if (match.online && match.session) {
         netInfo.rtt = room?.rtt || 0; netInfo.stalledMs = match.session.link === 'ok' ? 0 : 1000;

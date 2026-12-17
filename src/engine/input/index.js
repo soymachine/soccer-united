@@ -8,7 +8,7 @@
 //               tabPrev tabNext auto (U5: Q/E/Tab, Y; pad LB/RB, Y)
 //               pdown pmove pup pcancel { x, y, kind } (U6: menu pointer drag, frame px; a pup is followed by the tap)
 //   inp.textEntry(on, { full })        // U6: full = any printable char, case kept (team editor names / URLs)
-//   inp.player(slot, out)               // out = { dx, dy, fire, fire2, shoot, thru, sprint, keeper } for human slot 0 / 1
+//   inp.player(slot, out)               // out = { dx, dy, fire, fire2, shoot, thru, sprint, keeper, look } for human slot 0 / 1
 //   inp.setMode('menu' | 'play')        // touch overlay only in play
 //   inp.textEntry(on)                   // hidden <input> to raise the OS keyboard (room code, touch)
 //   inp.secondDevice()                  // a 2nd pad is connected (local 2P hint)
@@ -21,6 +21,8 @@
 // Esc/Backspace/Z/G = back, Esc/P = pause in play, P = pause/resume in menus.
 // U10: SPRINT (hold) = Left Shift (P1) / J (P2), pad RT (button 7), touch S button.
 // U11: KEEPER (press: select the goalkeeper / back to the outfield) = V (P1) / K (P2), pad LT + RT together, touch GK.
+// U17 J2: LOOK (hold: the single-player camera looks at the play) = B (P1) / U (P2), pad L3 (left stick press, button 10).
+//   Presentation only: never part of the InputFrame (scenes/play.js hands it to the camera).
 //   inp.lastDevice()                    // 'key' | 'pad' | 'touch' | null: the device used last (menu hints)
 //   inp.bindings / inp.setBindings(b)   // U8: keyboard bindings (remappable; loadBindings / saveBindings / rebind)
 //   inp.captureKey(on)                  // U8: next presses come as { type: 'keycap', code } (CONTROLS remap)
@@ -31,13 +33,13 @@ import { createGamepads } from './gamepad.js';
 import { createTouch } from './touch.js';
 
 export const DEFAULT_BINDINGS = Object.freeze([
-  { up: ['ArrowUp'], down: ['ArrowDown'], left: ['ArrowLeft'], right: ['ArrowRight'], fire: ['Space'], fire2: ['KeyZ'], shoot: ['KeyX'], thru: ['KeyC'], sprint: ['ShiftLeft'], keeper: ['KeyV'] },
-  { up: ['KeyW'], down: ['KeyS'], left: ['KeyA'], right: ['KeyD'], fire: ['KeyF'], fire2: ['KeyG'], shoot: ['KeyH'], thru: ['KeyT'], sprint: ['KeyJ'], keeper: ['KeyK'] },
+  { up: ['ArrowUp'], down: ['ArrowDown'], left: ['ArrowLeft'], right: ['ArrowRight'], fire: ['Space'], fire2: ['KeyZ'], shoot: ['KeyX'], thru: ['KeyC'], sprint: ['ShiftLeft'], keeper: ['KeyV'], look: ['KeyB'] },
+  { up: ['KeyW'], down: ['KeyS'], left: ['KeyA'], right: ['KeyD'], fire: ['KeyF'], fire2: ['KeyG'], shoot: ['KeyH'], thru: ['KeyT'], sprint: ['KeyJ'], keeper: ['KeyK'], look: ['KeyU'] },
 ]);
 
 // ---- U8 (owner: "remappable buttons, keyboard at least"): saved bindings + key names ----
 /** The remappable actions, in the CONTROLS table order. */
-export const KEY_ACTIONS = Object.freeze(['up', 'down', 'left', 'right', 'fire', 'shoot', 'fire2', 'thru', 'sprint', 'keeper']);   // U10: + sprint; U11: + keeper
+export const KEY_ACTIONS = Object.freeze(['up', 'down', 'left', 'right', 'fire', 'shoot', 'fire2', 'thru', 'sprint', 'keeper', 'look']);   // U10: + sprint; U11: + keeper; U17 J2: + look
 /** Keys that can never be bound (pause / menu / browser keys; modifiers never reach the game). */
 export const RESERVED_KEYS = new Set(['Escape', 'KeyP', 'Enter', 'NumpadEnter', 'Backspace', 'Tab', 'F5', 'F11', 'F12',
   'Minus', 'Equal', 'NumpadAdd', 'NumpadSubtract',   // zoom keys in play
@@ -219,12 +221,14 @@ export function createInput({ getFrameRect, bindings = DEFAULT_BINDINGS, leftHan
       let dx = (anyDown(B.right) ? 1 : 0) - (anyDown(B.left) ? 1 : 0), dy = (anyDown(B.down) ? 1 : 0) - (anyDown(B.up) ? 1 : 0);
       let fire = anyDown(B.fire), fire2 = anyDown(B.fire2), shoot = B.shoot ? anyDown(B.shoot) : false, thru = B.thru ? anyDown(B.thru) : false, sprint = B.sprint ? anyDown(B.sprint) : false;
       let keeper = B.keeper ? anyDown(B.keeper) : false;   // U11
+      let look = B.look ? anyDown(B.look) : false;         // U17 J2
       const p = pads.state(slot);
       if (p.connected) {
         if (p.dx || p.dy) { dx = p.dx; dy = p.dy; }
         fire = fire || p.fire; fire2 = fire2 || p.fire2 || p.sw; shoot = shoot || p.shoot; thru = thru || p.thru || p.sw;   // U9: LB/RB = FIRE2 + THRU (switch)
         sprint = sprint || p.sprint;   // U10: RT
         keeper = keeper || p.keeper;   // U11: LT + RT
+        look = look || p.look;         // U17 J2: L3
       }
       if (slot === 0 && touch.active) {
         if (touch.stick.mag > 0) { dx = touch.stick.dx; dy = touch.stick.dy; }
@@ -232,7 +236,7 @@ export function createInput({ getFrameRect, bindings = DEFAULT_BINDINGS, leftHan
         sprint = sprint || touch.sprint;   // U10: touch S
         keeper = keeper || touch.keeper;   // U11: touch GK
       }
-      out.dx = dx; out.dy = dy; out.fire = fire; out.fire2 = fire2; out.shoot = shoot; out.thru = thru; out.sprint = sprint; out.keeper = keeper;
+      out.dx = dx; out.dy = dy; out.fire = fire; out.fire2 = fire2; out.shoot = shoot; out.thru = thru; out.sprint = sprint; out.keeper = keeper; out.look = look;
       return out;
     },
     dispose() {

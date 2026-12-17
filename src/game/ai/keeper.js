@@ -577,3 +577,32 @@ export function keeperPrediction(ctx, state, i) {
   predictPath(ctx, state, i);
   return { goalX: _pg[0], goalZ: _pg[1], goalT: _pg[2], lineX: _pg[3], lineZ: _pg[4], lineT: _pg[5] };
 }
+
+/**
+ * U17 J2 (D-U17-J2-1): keeper i's arc spot with no shot and no rush (the "hold the arc" branch of keeperPosition:
+ * on the post-angle bisector, near-post bias from wide, near-post cover close in, r = min(posMax + sweeper,
+ * posPerDist·d), clamped to the goal width ± 1 m) → out[0..1] (m). Pure: no reaction clock, no PRNG, no state
+ * write (only the _s scratch). Used by the single-player keeper's assisted repositioning (control.js) and the
+ * position aid (game/posaid.js); keeperPosition keeps its own copy so the CPU keeper's arithmetic is unchanged.
+ */
+export function keeperArcSpot(ctx, state, i, out) {
+  const K = ctx.T.gameplay.keeper, KA = ctx.AIt[state.players[i].team].keeper, b = state.ball;
+  const end = defendedEnd(state.players[i].team, state.half), gy = goalLineY(end), into = intoPitch(end);
+  bisectX(b.x, b.y, gy);
+  let ax = _s[2];
+  const wide = clamp((abs(b.x - CX) - GOAL.halfWidth) / KA.nearPostWide_m, 0, 1);
+  ax += ((b.x < CX ? CX - GOAL.halfWidth + 0.5 : CX + GOAL.halfWidth - 0.5) - ax) * KA.nearPostBias * wide;
+  const dx = b.x - ax, dy = b.y - gy, d = sqrt(dx * dx + dy * dy);
+  const r = Math.min(K.posMax_m + KA.sweepPos_m + ctx.dutyFx[dutyRow(state, i) + FX.gkSweepPos_m], K.posPerDist * d);
+  const k = d > 1e-6 ? r / d : 0;
+  let tx = ax + dx * k, ty = gy + (d > 1e-6 ? dy * k : into);
+  if (d < K.nearPostRange_m) {
+    let wgt = K.nearPostCover * wide * (1 - d / K.nearPostRange_m);
+    if (wgt > 1) wgt = 1;
+    tx += ((b.x < CX ? CX - GOAL.halfWidth + 0.6 : CX + GOAL.halfWidth - 0.6) - tx) * wgt;
+  }
+  if ((ty - gy) * into < 0.5) ty = gy + into * 0.5;
+  out[0] = clamp(tx, CX - GOAL.halfWidth - 1, CX + GOAL.halfWidth + 1);
+  out[1] = ty;
+  return out;
+}

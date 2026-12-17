@@ -22,6 +22,8 @@
 //                                     // with the view (camera.json `viewScale`)
 //   cam.setSolo(slot)                 // U16 J1: single-player mode — frame human slot's player too (−1 off)
 //   cam.solo                          // { slot, on, split, wb } (read-only state, tests / HUD)
+//   cam.setLook(on)                   // U17 J2: single-player "look at the play" — while held the framing drops the
+//                                     // player and follows the ball; on release it eases back (no zoom step)
 //
 // Single-player framing (U16 J1, D-U16-J1-3, docs/design/PLAN-U16.md §2 rules 1–4; camera.json `solo`).
 // In 'follow' mode during open play ('play') and set-piece set-ups after their pan (not penalties) with a solo
@@ -40,8 +42,12 @@
 //                      inside the safe box), capped at maxSpeed;
 //   rule 1 (hard):     the player's body is then kept inside the central safe box (safe·view, minus
 //                      bodyPad_px), unless the pitch clamp forbids it (he is at the touchline).
+//   look (U17 J2, D-U17-J2-5): while cam.look is held the target is the ball follow target (rule 1 off, the same
+//                      spring and deadzone, so it pans there eased); on release the rule-1 box is widened to where
+//                      the player then is and ratcheted back (as on entering the framing): an eased return.
 // Restart and kick-off pans (director panToBall) end on this framing instead of the bare ball, so play never
-// restarts with him off screen; penalties, goals, fouls, cards and replays keep the ball camera (director
+// restarts with him off screen (U17 J2: the pan's end follows the live framing target while it runs, so a player
+// who moves during the 1.4 s intro pan is still framed when it ends); penalties, goals, fouls, cards and replays keep the ball camera (director
 // focus / pair / spot); after a pan the framing eases in from where the pan left the view.
 //
 // Follow (90s overhead style: ball-led, smooth, no zoom):
@@ -114,13 +120,17 @@ export function createCamera(T, { w = 320, h = 256 } = {}) {
     // smoothed lead / bias (world px)
     lx: 0, ly: 0, bias: 0,
     // scripted pan
-    pan: { sx: 0, sy: 0, tx: 0, ty: 0, t: 0, dur: 0 },
+    pan: { sx: 0, sy: 0, tx: 0, ty: 0, t: 0, dur: 0, solo: false },
     // snap direction memory (ping-pong guard)
     lastDx: 0, lastDy: 0,
     // U16 J1: single-player framing state (slot −1 = off; on = framing this tick; vx/vy spring velocity px/s)
     solo: { slot: -1, on: false, split: false, wb: 1, s: 0, vx: 0, vy: 0, kx: 0, ky: 0, tx: 0, ty: 0 },
+    look: false,                // U17 J2: "look at the play" held (single-player framing only)
   };
   cam.setSolo = (slot) => { const S = cam.solo; S.slot = slot >= 0 ? slot : -1; S.on = false; S.split = false; S.vx = 0; S.vy = 0; };
+  let lookWas = false;
+  /** U17 J2: hold / release "look at the play" (presentation only; never reaches the sim). */
+  cam.setLook = (on) => { cam.look = !!on; };
 
   /**
    * U16 J1: the solo player index when the framing applies now, else −1: 'follow' mode (never during a
@@ -265,7 +275,7 @@ export function createCamera(T, { w = 320, h = 256 } = {}) {
     const P = cam.pan;
     P.sx = cam.x; P.sy = cam.y;
     P.tx = clamp(x - w / 2, lim.x0, lim.x1); P.ty = clamp(y - h / 2, lim.y0, lim.y1);
-    P.t = 0; P.dur = Math.max(1e-3, dur);
+    P.t = 0; P.dur = Math.max(1e-3, dur); P.solo = false;
     cam.mode = 'pan'; cam.focusId = -1;
   };
   /** Pan to the ball's follow target (restarts / kick-offs). */
@@ -279,6 +289,7 @@ export function createCamera(T, { w = 320, h = 256 } = {}) {
     if (si >= 0) { cam.solo.split = false; soloTarget(state, si, tgt, soT); tgt[0] = soT[0]; tgt[1] = soT[1]; }
     cam.mode = saved;
     cam.panTo(tgt[0] + w / 2, tgt[1] + h / 2, dur);
+    cam.pan.solo = si >= 0;           // U17 J2: the end of the pan tracks the live solo framing (update)
   };
   /** Follow player i (goal celebration: hold on the scorer); i < 0 = back to the ball. */
   cam.focus = (i, any = false) => {
@@ -296,10 +307,17 @@ export function createCamera(T, { w = 320, h = 256 } = {}) {
     if (cam.mode === 'pan') {
       const P = cam.pan;
       P.t += dt;
+      target(state, dt, tgt);         // keep the lead filter warm during the pan
+      // U17 J2 (J1 open issue): a restart / kick-off pan that ends on the solo framing follows its live target, so a
+      // player who keeps moving during the pan (the 1.4 s intro) is framed when it ends (it used to end where he was
+      // at the start, and he could be off screen for a few ticks after the pan)
+      if (P.solo && state.phase !== 'penalty') {
+        const si = soloPlayer(state);
+        if (si >= 0) { soloTarget(state, si, tgt, soT); P.tx = clamp(soT[0], lim.x0, lim.x1); P.ty = clamp(soT[1], lim.y0, lim.y1); }
+      }
       const e = easeInOut(P.t / P.dur);
       cam.x = P.sx + (P.tx - P.sx) * e; cam.y = P.sy + (P.ty - P.sy) * e;
       if (P.t >= P.dur) cam.mode = 'follow';
-      target(state, dt, tgt);         // keep the lead filter warm during the pan
       cam.solo.on = false;            // U16 J1: the solo spring restarts at rest after a pan
       return;
     }
@@ -334,12 +352,24 @@ export function createCamera(T, { w = 320, h = 256 } = {}) {
       S.kx = Math.abs(p.x * SX - (cam.x + w / 2)); S.ky = Math.abs(p.y * SY - 0.85 * SZ - (cam.y + h / 2));
     }
     soloTarget(state, i, tgt, soT);
+    // U17 J2 (D-U17-J2-5): "look at the play" — the ball follow target instead (rule 1 off while held); on release
+    // the rule-1 box starts where he is now and is ratcheted back to the safe box (soloKeep): an eased return
+    const look = cam.look;
+    if (look) { soT[0] = tgt[0]; soT[1] = tgt[1]; S.split = false; }
+    else if (lookWas) {
+      const p = state.players[i];
+      S.kx = Math.max(S.kx, Math.abs(p.x * SX - (cam.x + w / 2))); S.ky = Math.max(S.ky, Math.abs(p.y * SY - 0.85 * SZ - (cam.y + h / 2)));
+    }
+    lookWas = look;
     // the target through a first-order lag at the spring's rate, then the spring: three equal poles, an
     // S-shaped move (speed ∝ t²·e^(−ωt): peaks at 2/ω, ~95 % there at 6.3/ω)
     const kf = 1 - Math.exp(-soOm * dt);   // lint-allow: presentation
     S.tx += (soT[0] - S.tx) * kf; S.ty += (soT[1] - S.ty) * kf;
     let ex = S.tx - cam.x, ey = S.ty - cam.y;
-    if (!S.split) {
+    if (look) {
+      ex = Math.abs(ex) <= dzx ? 0 : ex - Math.sign(ex) * dzx;
+      ey = Math.abs(ey) <= dzy ? 0 : ey - Math.sign(ey) * dzy;
+    } else if (!S.split) {
       // the deadzone (no small wobble with the ball) only on an axis where he is inside the safe box already
       const p = state.players[i];
       const hx = (soSafe * w) / 2 - soPad, hy = (soSafe * h) / 2 - soPad;
@@ -351,8 +381,8 @@ export function createCamera(T, { w = 320, h = 256 } = {}) {
     const v = Math.sqrt(S.vx * S.vx + S.vy * S.vy), cap = C.maxSpeed_pxps;
     if (v > cap) { S.vx *= cap / v; S.vy *= cap / v; }
     let nx = cam.x + S.vx * dt, ny = cam.y + S.vy * dt;
-    soloKeep(state, i, nx, ny, soT);
-    nx = clamp(soT[0], lim.x0, lim.x1); ny = clamp(soT[1], lim.y0, lim.y1);
+    if (!look) { soloKeep(state, i, nx, ny, soT); nx = soT[0]; ny = soT[1]; }
+    nx = clamp(nx, lim.x0, lim.x1); ny = clamp(ny, lim.y0, lim.y1);
     // the spring carries the view's real motion on (a push by rule 1 or a stop at the clamp included)
     if (dt > 0) { S.vx = (nx - cam.x) / dt; S.vy = (ny - cam.y) / dt; }
     cam.x = nx; cam.y = ny;

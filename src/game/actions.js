@@ -570,7 +570,14 @@ export function executeRequests(ctx, state) {
         } else kickAlong(ctx, state, i, ang, K.gkThrow.v_mps, K.gkThrow.vz_mps, 'gkthrow', -1);
         break;
       }
-      case REQ.PUNT: if (owns) kickAlong(ctx, state, i, ang, K.punt.v_mps, K.punt.vz_mps, 'punt', -1); break;
+      case REQ.PUNT: {
+        if (!owns) break;
+        // U17 J2 (D-U17-J2-3): the single-player keeper's SHOOT bar (pw < 1) = a weaker punt (keeper.soloPuntMin at an empty bar)
+        const pm = pw >= 0 && pw < 1 ? (ctx.T.gameplay.keeper.soloPuntMin ?? 1) + (1 - (ctx.T.gameplay.keeper.soloPuntMin ?? 1)) * pw : 1;
+        if (pm === 1) kickAlong(ctx, state, i, ang, K.punt.v_mps, K.punt.vz_mps, 'punt', -1);
+        else kickAlong(ctx, state, i, ang, K.punt.v_mps * pm, K.punt.vz_mps * pm, 'punt', -1);
+        break;
+      }
       case REQ.SLIDE: if (!isBusy(p) && !owns) startSlide(ctx, state, i, ang); break;
       case REQ.HEADER: if (!isBusy(p) && b.owner < 0) startHeader(ctx, state, i, ang); break;
       case REQ.RESTART:
