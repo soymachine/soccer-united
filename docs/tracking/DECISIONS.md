@@ -1258,3 +1258,9 @@ FRONT codes against this; GAME owns every file named here. Everything is pure an
 - Each national team has 23 players (3 GK). The 7 added per team are real 2004–08 national-team players with altered names, picked from Wikipedia squad pages (World Cup 2002/06/10, Euro 2000/04/08, African Cup 2006/08, Copa América 2004/07, Asian Cup 2004/07, Gold Cup 2005, Confederations Cup 2005). The first 16 per team are unchanged. The bench is sorted GK, DF, MF, FW.
 ### D-U15b-1: CPU runners sprint
 - A winger in the run phase of a U15 RUN (markOf 1) uses SPRINT exactly like a human: the same energy (p.spr, drain_s 3.5 s, recharge), the same top-speed factor by pace, and the extra stamina drain. With no energy left he keeps ctx.sprint 1 (no boost, no recharge) until the run ends. No other CPU player sprints. Toggle: ai.roles.runSprint (1/0; a number, so the AI view object holds numbers only).
+
+### D-U16-0: owner answers to PLAN-U16 (2026-12-17)
+- Dribbling: entry = double tap of SPRINT (pad RT, keyboard sprint key; touch gets a small DRIBBLE button). Repertoire = the 4 planned moves (cut, knock-on, drag-back, stepover) + roulette (5 moves). CPU dribbles on easy too, but rarely.
+- Single-player mode: the player is chosen before each match (no fixed career player yet). No local co-op in this mode in the first version. No far-zoom step for the keeper for now.
+- Manager mode: start year decided after the M0 data probe. Club names derived from the city ("Barcelona", "Milano"), no crests, kit colours only. Second division generated (synthetic clubs and squads) in the first version. wikidata.org may be used (this environment's network is unrestricted; checked reachable). Your own fixture each matchday: play it or simulate it, your choice.
+- Order: the plan's proposal: dribbling R1 + single-player J1 first, manager M0 (data probe, tools only) in parallel.
