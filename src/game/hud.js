@@ -42,6 +42,13 @@ export const MARK_HOLLOW = shape(['#######', '.#...#.', '..#.#..', '...#...']);
 export const NEXT_SOLID = shape(['#####', '.###.', '..#..']);
 export const NEXT_HOLLOW = shape(['#####', '.#.#.', '..#..']);
 // U15: raised hand over a CPU team-mate calling for the ball (winger run, sim ctx.aiw.call)
+// U17 J2 (D-U17-J2-6): position aid — a dotted chalk ring on the grass at the solo player's tactical spot (the dots
+// are part of the shape: it moves as one rigid sprite, never re-dithers) and a small arrow by his feet when he is far
+export const AID_RING = shape(['...#.#.#...', '.#.......#.', '#.........#', '.#.......#.', '...#.#.#...']);
+const AID_R = shape(['#...', '##..', '###.', '##..', '#...']);   // solid triangles: they read as arrows at 1×
+const AID_UL = shape(['####', '###.', '##..', '#...']);
+/** Position-aid arrows by octant (0 = right, counter-clockwise on screen: 1 = up-right, 2 = up, …). */
+export const AID_ARROWS = [AID_R, mirrorX(AID_UL), rotCCW(AID_R), AID_UL, mirrorX(AID_R), mirrorY(AID_UL), mirrorY(rotCCW(AID_R)), mirrorX(mirrorY(AID_UL))];
 export const CALL_HAND = shape(['#.#.#', '#####', '#####', '.###.', '..#..']);
 /** U9 (D-U9-1): charge bar under the kicker's feet: 27×5 box (1-px black frame, 25×3 fill), zone ticks above / below. */
 export const BAR = Object.freeze({ w: 25, h: 3, dy: 3 });
@@ -184,6 +191,7 @@ export function createHud({ T, setup, palette = null }) {
     halfShown: 1,
     radarUnder: false, radarFade: 0, radarTick: -1,   // U11: radar fade (RADAR_FADE)
     ballArrow: { x: 0, y: 0, dir: '', d: 0, tick: -1 }, // U16 J1: the last ball arrow drawn (centre, direction r/l/u/d, metres; tests)
+    posAid: { x: 0, y: 0, mark: false, dir: -1, tick: -1 },  // U17 J2: the last position aid drawn (mark centre on screen, arrow octant 0 = right, CCW; tests)
   };
   const offs = [0, 0];                  // U5: offsides per team (events; full-time row)
   // U5: names follow the shirt numbers in the state (a SQUAD lineup reorders the players)
@@ -499,6 +507,47 @@ export function createHud({ T, setup, palette = null }) {
     }
     const ba = s.ballArrow;
     ba.x = cx; ba.y = cy; ba.dir = horiz ? (rx > 0 ? 'r' : 'l') : (ry > 0 ? 'd' : 'u'); ba.d = dn; ba.tick = state.tick;
+  }
+
+  /**
+   * U17 J2 (D-U17-J2-6): single-player position aid (o.posAid = { on, slot, x, y, d } from game/posaid.js, world m).
+   * The ring: AID_RING centred on the spot, white dots, no shadow (faint; a rigid sprite, so nothing shimmers as the
+   * view scrolls or the spot moves). The arrow: when he is more than
+   * camera.posAid.far_m from the spot, a grey 5×5 arrow (black shadow) arrowGap_px from his feet toward it, in the
+   * nearest of 8 directions. Hidden while he is down / sent off (posaid.js hides it off open play / with the ball).
+   */
+  const PA = (T.camera && T.camera.posAid) || {};
+  function drawPosAid(L, state, prev, alpha, cam, a) {
+    const id = state.ctrlOf[a.slot | 0];
+    if (id < 0) return;
+    const p = state.players[id];
+    if (p.sentOff || p.act === 'down' || p.act === 'getup' || p.act === 'roll') return;
+    const pa = s.posAid;
+    pa.mark = false; pa.dir = -1; pa.tick = state.tick;
+    const mx = Math.round(SX * a.x) - cam[0], my = Math.round(SY * a.y) - cam[1];
+    const R = AID_RING, x0 = mx - (R.w >> 1), y0 = my - (R.h >> 1);
+    if (x0 >= 0 && x0 + R.w <= FW && y0 >= 8 && y0 + R.h <= FH) {
+      drawShape(L, R, x0, y0, IDX.WHITE, -1);
+      pa.mark = true; pa.x = mx; pa.y = my;
+    }
+    if (!(a.d > (PA.far_m ?? 12))) return;
+    const sp = screenOf(state, prev, alpha, id, cam), px = sp[0], py = sp[1];
+    const vx = mx - px, vy = my - py;
+    if (vx === 0 && vy === 0) return;
+    // octant of the screen vector (y down): 0 right, 1 up-right, 2 up, … 7 down-right
+    const avx = vx < 0 ? -vx : vx, avy = vy < 0 ? -vy : vy, T8 = 0.41421356;   // tan 22.5° (no trig: lint)
+    const oct = avy <= avx * T8 ? (vx >= 0 ? 0 : 4) : avx <= avy * T8 ? (vy <= 0 ? 2 : 6) : vx >= 0 ? (vy <= 0 ? 1 : 7) : (vy <= 0 ? 3 : 5);
+    // beside the figure, clear of his body, the head marker (markerUp above the feet) and the bars under his feet:
+    // sideways at mid-body, straight up above the marker, diagonals by the shoulders / the feet, straight down
+    const g = PA.gap_px ?? 13, d = (g * 0.7071 + 0.5) | 0;
+    const A = AID_ARROWS[oct];
+    const cx = px + [g, d, 0, -d, -g, -d, 0, d][oct];
+    const sh = -((markerUp * 0.6) | 0);   // shoulder height, beside the head
+    const cy = py + [-(markerUp >> 1), sh, -markerUp - 6, sh, -(markerUp >> 1), 2, 10, 2][oct];
+    const ax = cx - (A.w >> 1), ay = cy - (A.h >> 1);
+    if (ax < 1 || ax + A.w > FW - 1 || ay < 9 || ay + A.h > FH - 1) return;
+    drawShape(L, A, ax, ay, IDX.WHITE, IDX.BLACK);
+    pa.dir = oct;
   }
 
   /** Edge arrow + digit (hud.md §2, D-DL3): the 12×8 (or 8×14) box is clamped inside ARROW_CLAMP. */
@@ -939,6 +988,7 @@ export function createHud({ T, setup, palette = null }) {
     } else {
       if (o.markers !== false) {
         if (pipOn && o.pips !== false) for (let k = 0; k < 2; k++) drawMates(L, state, o.prev, o.alpha ?? 1, cam, k, !!o.radar);
+        if (o.posAid && o.posAid.on) drawPosAid(L, state, o.prev, o.alpha ?? 1, cam, o.posAid);   // U17 J2 (under the markers)
         for (let k = 0; k < 2; k++) drawMarker(L, state, o.prev, o.alpha ?? 1, cam, k, tick);
         for (let k = 0; k < 2; k++) drawBallArrow(L, state, o.prev, o.alpha ?? 1, cam, k, !!o.radar);   // U16 J1
         // U9: NEXT-switch markers and the charge bars

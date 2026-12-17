@@ -75,7 +75,7 @@
 import { applyAftertouch } from '../engine/physics/ball.js';
 import { TAU, sincosAt } from '../engine/math/dmath.js';
 import { BALL_FLAGS, NUM_PLAYERS } from './state.js';
-import { CX, GOAL, LENGTH, PENALTY_BOX, defendedEnd } from './pitch.js';
+import { CX, CY, GOAL, LENGTH, PENALTY_BOX, defendedEnd, objInPenaltyBox } from './pitch.js';
 import { startDive, diveHeadTarget } from './actions.js';
 import {
   REQ, cos, sin, atan2, wrapAngle, DEG, abs, clamp, dist, distToSeg, sqrt, isScripted, isGK, setControl,
@@ -83,6 +83,7 @@ import {
 } from './common.js';
 import { barFrac } from './kickplan.js';
 import { canSkill, skillPick, startSkill, skillControl, stepoverSide, SK } from './skills.js';   // U16/R1 dribbling moves; U17/R2 stepover side
+import { keeperArcSpot } from './ai/keeper.js';   // U17 J2: the single-player keeper's assisted repositioning
 
 // 16-direction stick LUT (dmath, built once at load: deterministic)
 const DIRS = 16;
@@ -264,6 +265,7 @@ export function controlHumans(ctx, state, inputs) {
       if (p.spr > 0) { ctx.sprint[i] = 2; top *= sprintMul(SPR, p.attr.speed); } else ctx.sprint[i] = 1;
     }
     ctx.ivx[i] = sx * top; ctx.ivy[i] = sy * top;
+    if (c.solo && c.gk) keeperLimit(ctx, state, i);   // U17 J2: the single-player keeper stays in his box (a limited sweeper)
 
     if (ph === 'goal' || ph === 'halftime' || ph === 'end' || ph === 'shootout') { ctx.ivx[i] = 0; ctx.ivy[i] = 0; c.fireT = -1; c.nbT = -1; c.shootT = -1; c.loftT = -1; c.thruT = -1; continue; }
     if (state.half >= 5 && ph === 'play') { ctx.ivx[i] = 0; ctx.ivy[i] = 0; c.fireT = -1; c.nbT = -1; c.shootT = -1; c.loftT = -1; c.thruT = -1; continue; }   // shootout kick in flight (aftertouch still applies)
@@ -308,6 +310,7 @@ export function controlHumans(ctx, state, inputs) {
 
     // ---- keeper holding the ball ----
     if (owns && (b.flags & BALL_FLAGS.HELD)) {
+      if (c.solo) { soloHands(ctx, state, s, i, c, C, dt, mag, fire, fire2, thru, shoot, press, release, pressS, pressLoft, pressThru); continue; }   // U17 J2
       c.loftT = -1; c.thruT = -1;
       if (press) c.fireT = 0;
       else if (fire && c.fireT >= 0) c.fireT += dt;
@@ -380,7 +383,8 @@ export function controlHumans(ctx, state, inputs) {
     }
 
     // ---- U11: the selected keeper without the ball ----
-    if (c.gk) { humanKeeper(ctx, state, s, i, press, pressLoft, pressSw && !pressLoft, shoot); continue; }
+    // U17 J2 (D-U17-J2-2): a single-player keeper out of his box (sweeping) has the outfield controls (no hands)
+    if (c.gk && !(c.solo && !objInPenaltyBox(p, defendedEnd(p.team, state.half)))) { humanKeeper(ctx, state, s, i, press, pressLoft, pressSw && !pressLoft, shoot); continue; }
 
     // ---- no ball ----
     c.shootT = -1; c.loftT = -1; c.thruT = -1;
@@ -399,6 +403,7 @@ export function controlHumans(ctx, state, inputs) {
       const ex = (thr ? c.tx : ctx.path[k]) - p.x, ey = (thr ? c.ty : ctx.path[k + 1]) - p.y, ed = sqrt(ex * ex + ey * ey);
       if (thr && ed > 0.2) { ctx.ivx[i] = (ex / ed) * top; ctx.ivy[i] = (ey / ed) * top; }
       else if (ed > 0.2) { const v = (ed * 4 < top ? ed * 4 : top) / ed; ctx.ivx[i] = ex * v; ctx.ivy[i] = ey * v; }
+      if (c.solo && c.gk) keeperLimit(ctx, state, i);
     }
     // U4 (D-U4-game-1, owner: "a short tap of space = switch player, a held press = tackle"):
     //   press   a ball in the air within reach → header / volley at once (timing matters)
@@ -474,7 +479,7 @@ function soloTick(ctx, state, s, kp) {
 /** U16 J1: slot c calls for the ball (1 = to feet, 2 = into space); open play only. ai/carrier.js reads it. */
 function startCall(state, c, kind) {
   if (state.phase !== 'play' || state.half >= 5) return;
-  c.call = kind; c.callT = 0;
+  c.call = c.gk ? 3 : kind; c.callT = 0;   // U17 J2: a keeper's call = a back pass (ai/backpass.js)
 }
 
 /**
@@ -521,23 +526,33 @@ function keeperButton(ctx, state, s) {
 function humanKeeper(ctx, state, s, i, pressA, pressB, pressOut, shoot) {
   const K = ctx.T.gameplay.keeper, p = state.players[i], b = state.ball, c = state.ctl[s];
   c.shootT = -1; c.loftT = -1; c.thruT = -1; c.nbT = -1; c.fireT = -1;
-  if (pressOut && c.solo) startCall(state, c, 1);   // U16 J1: a single-player keeper never leaves his goal; Y / LB / RB = PIDE
+  if (pressOut && c.solo) startCall(state, c, 3);   // U16 J1 / U17 J2: a single-player keeper never leaves his goal; Y / LB / RB = CALL (back pass)
   else if (pressOut) { c.gk = 0; c.gkH = 0; switchNearest(ctx, state, s, false); return; }
   if (state.phase !== 'play') { ctx.ivx[i] = 0; ctx.ivy[i] = 0; return; }   // the other team's restart: stand (no dives)
   const top = ctx.T.gameplay.player.topSpeed_mps * (K.humanMoveMul ?? 1);
   const mag = ctx.stickMag[s];
   let vx = ctx.stickX[s] * top, vy = ctx.stickY[s] * top;
+  if (c.solo && mag === 0 && !shoot) {
+    // U17 J2 (D-U17-J2-1): stick neutral — a pass to him: run to its intercept point; else (KEEPER ASSIST on) with the
+    // ball far: walk to his arc spot (the CPU keeper's position without a shot), facing the ball once there
+    if (b.owner < 0 && state.aux.passTo === i && b.lastTeam === p.team) {
+      const k = ctx.ttk[i] * 3, dx = ctx.path[k] - p.x, dy = ctx.path[k + 1] - p.y, d = sqrt(dx * dx + dy * dy);
+      if (d > 0.2) { vx = (dx / d) * top; vy = (dy / d) * top; }
+    } else if (c.gkAuto && b.owner !== i && dist(p.x, p.y, b.x, b.y) > (K.soloAssistFar_m ?? 22)) {
+      keeperArcSpot(ctx, state, i, GKT);
+      const dx = GKT[0] - p.x, dy = GKT[1] - p.y, d = sqrt(dx * dx + dy * dy);
+      if (d >= 0.15) { const v = (K.moveSpeed_mps < d * 6 ? K.moveSpeed_mps : d * 6) / d; vx = dx * v; vy = dy * v; }
+      else p.face = atan2(b.y - p.y, b.x - p.x);
+    }
+  }
   if (shoot) {   // rush at the ball's intercept point
     const k = ctx.ttk[i] * 3, dx = ctx.path[k] - p.x, dy = ctx.path[k + 1] - p.y, d = sqrt(dx * dx + dy * dy);
     if (d > 0.2) { vx = (dx / d) * top; vy = (dy / d) * top; } else { vx = 0; vy = 0; }
   }
   // inside his box: drop a push across its edge or behind his goal line (judged where he will be in
   // 0.25 s at his current velocity, so his run's inertia does not carry him out of it)
-  const end = defendedEnd(p.team, state.half), gy = end === 0 ? 0 : LENGTH, into = end === 0 ? 1 : -1;
-  const ax = p.x + p.vx * 0.25 - CX, hw = PENALTY_BOX.width / 2 - 0.3, depth = (p.y + p.vy * 0.25 - gy) * into;
-  if ((ax >= hw && vx > 0) || (ax <= -hw && vx < 0)) vx = 0;
-  if ((depth >= PENALTY_BOX.depth && vy * into > 0) || (depth <= 0.3 && vy * into < 0)) vy = 0;
   ctx.ivx[i] = vx; ctx.ivy[i] = vy;
+  keeperLimit(ctx, state, i, c.solo);
   if (pressA || pressB) {
     const a = mag > 0 ? ctx.stickAng[s] : atan2(b.y - p.y, b.x - p.x);
     p.face = a;
@@ -547,6 +562,67 @@ function humanKeeper(ctx, state, s, i, pressA, pressB, pressOut, shoot) {
     c.gkH = pressA ? 1 : 2;
     ctx.ivx[i] = 0; ctx.ivy[i] = 0;
   }
+}
+
+const GKT = new Float64Array(2);   // U17 J2: keeperArcSpot result
+
+/**
+ * U11 / U17 J2 (D-U17-J2-2): keep the human keeper i where he may go: drop a push of ctx.ivx/ivy across his box
+ * edge or behind his goal line (judged where he will be in 0.25 s at his current velocity, so his run's inertia
+ * does not carry him out). Single-player (`solo`, default: his slot's ctl.solo): while the ball is in the
+ * opponents' half the box grows by keeper.soloSweep_m in depth and soloSweepSide_m a side (a limited sweeper);
+ * with the ball back in our half the pushes away from the box are dropped again (he can always come back).
+ */
+function keeperLimit(ctx, state, i, solo = true) {
+  const K = ctx.T.gameplay.keeper, p = state.players[i];
+  const end = defendedEnd(p.team, state.half), gy = end === 0 ? 0 : LENGTH, into = end === 0 ? 1 : -1;
+  const sweep = solo && (state.ball.y - CY) * into > 0;
+  const hw = PENALTY_BOX.width / 2 - 0.3 + (sweep ? K.soloSweepSide_m ?? 0 : 0), dmax = PENALTY_BOX.depth + (sweep ? K.soloSweep_m ?? 0 : 0);
+  const ax = p.x + p.vx * 0.25 - CX, depth = (p.y + p.vy * 0.25 - gy) * into;
+  let vx = ctx.ivx[i], vy = ctx.ivy[i];
+  if ((ax >= hw && vx > 0) || (ax <= -hw && vx < 0)) vx = 0;
+  if ((depth >= dmax && vy * into > 0) || (depth <= 0.3 && vy * into < 0)) vy = 0;
+  ctx.ivx[i] = vx; ctx.ivy[i] = vy;
+}
+
+/**
+ * U17 J2 (D-U17-J2-3): the single-player keeper holding the ball (slot s, player i). The outfield charge bars:
+ * B (hold) = lofted kick from the hands to the mate in the stick direction (bar = distance, REQ.LOFTPASS),
+ * Y (hold) = rolled / thrown ground ball into the stick direction (REQ.THRUPASS), SHOOT (hold) = punt along the
+ * stick (bar = power: keeper.soloPuntMin → 1). A / FIRE as before: tap = throw to the mate in the stick cone,
+ * hold = punt at full power. No bar charging: the throw goes after keeper.holdAutoRelease_s.
+ */
+function soloHands(ctx, state, s, i, c, C, dt, mag, fire, fire2, thru, shoot, press, release, pressS, pressLoft, pressThru) {
+  const p = state.players[i];
+  const aim = mag > 0 ? ctx.stickAng[s] : attackAngle(p.team, state.half);
+  if (c.shootT < 0 && c.loftT < 0 && c.thruT < 0) {
+    if (pressS) c.shootT = 0; else if (pressLoft) c.loftT = 0; else if (pressThru) c.thruT = 0;
+  } else {
+    if (c.shootT >= 0 && shoot) c.shootT += dt;
+    if (c.loftT >= 0 && fire2 && !thru) c.loftT += dt;
+    if (c.thruT >= 0 && thru && !fire2) c.thruT += dt;
+  }
+  const max = barMax(C);
+  if (c.shootT >= 0) {
+    c.fireT = -1;
+    if (!shoot || c.shootT >= max) { request(ctx, i, REQ.PUNT, aim, barFrac(C, c.shootT)); c.shootT = -1; }
+    return;
+  }
+  if (c.loftT >= 0) {
+    c.fireT = -1;
+    if (!fire2 || thru || c.loftT >= max) { request(ctx, i, REQ.LOFTPASS, aim, barFrac(C, c.loftT)); c.loftT = -1; }
+    return;
+  }
+  if (c.thruT >= 0) {
+    c.fireT = -1;
+    if (!thru || fire2 || c.thruT >= max) { request(ctx, i, REQ.THRUPASS, aim, barFrac(C, c.thruT)); c.thruT = -1; }
+    return;
+  }
+  if (press) c.fireT = 0;
+  else if (fire && c.fireT >= 0) c.fireT += dt;
+  if (release && c.fireT >= 0) { request(ctx, i, isTap(C, c.fireT, dt) ? REQ.GKTHROW : REQ.PUNT, aim, 1); c.fireT = -1; }
+  else if (c.fireT >= C.holdMax_s) { request(ctx, i, REQ.PUNT, aim, 1); c.fireT = -1; }
+  else if (c.fireT < 0 && state.aux.holdT >= ctx.T.gameplay.keeper.holdAutoRelease_s) request(ctx, i, REQ.GKTHROW, aim, 1);
 }
 
 /** U9: the charge auto-fires this long after the press (bar full + controls.barHoldFull_s). */

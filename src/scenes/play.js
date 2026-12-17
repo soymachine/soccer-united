@@ -38,6 +38,7 @@ import { createDirector } from '../game/director.js';
 import { createReplay } from '../game/replay.js';
 import { PX } from '../game/pitch.js';
 import { createWeatherView } from '../game/view/weather.js';
+import { posAid } from '../game/posaid.js';   // U17 J2: single-player position aid
 
 export async function createPlay({ T, teams, renderer, input = null, lib = null, cfg = {}, session = null, audio = null, layout = null }) {
   const online = !!session;
@@ -113,7 +114,9 @@ export async function createPlay({ T, teams, renderer, input = null, lib = null,
   director.start(state);
 
   const frames = [createInput(), createInput()];
-  const vec = { dx: 0, dy: 0, fire: false, fire2: false, shoot: false, thru: false, sprint: false, keeper: false };
+  const vec = { dx: 0, dy: 0, fire: false, fire2: false, shoot: false, thru: false, sprint: false, keeper: false, look: false };
+  // U17 J2: single-player position aid (hud.js drawPosAid) — filled per render from the sim context that stepped
+  const aid = { on: false, slot: soloSlot, x: 0, y: 0, d: 0 }, aidOut = new Float64Array(3);
   const inputs = [null, null];
   function readInput(slot) {
     if (!input) return null;
@@ -145,6 +148,8 @@ export async function createPlay({ T, teams, renderer, input = null, lib = null,
   const pr = {
     online, setup, state, prev, cam, view, hud, mv, session, director, replay, sim,   // sim: local sim context (debug retune)
     solo: soloSlot >= 0,                            // U16 J1: single-player mode (radar forced on, ball arrow)
+    qaLook: null,                                   // U17 J2 QA: true / false forces LOOK (null = the input)
+    qaAid: false,
     weather: wv,                                    // U11: view/weather.js (conditions in use, QA)
     get ended() { return state.phase === 'end'; },
     /** One 60 Hz tick. Returns this tick's events (valid until the next step). */
@@ -164,6 +169,13 @@ export async function createPlay({ T, teams, renderer, input = null, lib = null,
         replay.record(state, inputs, ev);
       }
       if (ev) wv.onEvents(ev);                       // U11: splashes on wet / snow / mud
+      // U17 J2 (D-U17-J2-5): LOOK held (B / L / pad L3) = the single-player camera looks at the play (presentation only)
+      if (soloSlot >= 0) {
+        let look = false;
+        if (pr.qaLook != null) look = !!pr.qaLook;
+        else if (input) { input.player(online ? 0 : soloSlot, vec); look = !!vec.look; }
+        cam.setLook(look);
+      }
       cam.update(state, 1 / 60);
       hud.update(state, ev);
       director.live(state, ev || NO_EVENTS);
@@ -205,6 +217,12 @@ export async function createPlay({ T, teams, renderer, input = null, lib = null,
         // U9 (D-U9-2): the NEXT-switch markers come from the sim context that stepped this state
         hudOpts.swNext = (online ? (session.host?.sim ?? session.guest?.sim) : sim)?.swNext ?? null;
         hudOpts.call = (online ? (session.host?.sim ?? session.guest?.sim) : sim)?.aiw?.call ?? null;   // U15: team-mates calling for the ball
+        // U17 J2 (D-U17-J2-6): the position aid of the single player (OPTIONS POSITION AID: hudOpts.posAidOn)
+        if (soloSlot >= 0 && hudOpts.posAidOn !== false && (hudOpts.posAidOn || pr.qaAid)) {
+          aid.on = posAid(online ? (session.host?.sim ?? session.guest?.sim) : sim, state, soloSlot, aidOut);
+          aid.x = aidOut[0]; aid.y = aidOut[1]; aid.d = aidOut[2];
+          hudOpts.posAid = aid;
+        } else hudOpts.posAid = null;
         if (r3d) { hudOpts.markers = false; hudOpts.refCard = null; }   // 3D view: markers are drawn in 3D
         hud.draw(layer, hudOpts);
         wv.drawHud(layer, (layer.w || 320) - 16, 20);   // U11: wind arrow (only with wind)

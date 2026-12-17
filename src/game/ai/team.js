@@ -26,6 +26,7 @@ import { CX, LENGTH, WIDTH, defendedEnd, objInPenaltyBox } from '../pitch.js';
 import { REQ, atan2, atan2R, sincosAt, sqrt, abs, isScripted, isGK, isBusy, attackGoalY, attackAngle, ownGoalY, attackSign } from '../common.js';
 import { keeperThink } from './keeper.js';
 import { carrier } from './carrier.js';
+import { keeperCallPass } from './backpass.js';   // U17 J2: the single-player keeper's CALL (back pass)
 import { deadPhase } from './setpiece.js';
 import { foulSeqIntents } from './foulseq.js';
 import { approachStep, offSpot } from './approach.js';
@@ -73,7 +74,7 @@ export function aiThink(ctx, state) {
     if (isScripted(p.act)) continue;
     if (p.act === 'skill') { skillIntent(ctx, state, i); continue; }   // U17/R2: a CPU dribbling move / a bitten defender runs its script
     if (isGK(i)) { keeperThink(ctx, state, i); continue; }
-    if (b.owner === i) { carrier(ctx, state, i); continue; }
+    if (b.owner === i) { if (!(state.ctl[0].call === 3 || state.ctl[1].call === 3) || !keeperCallPass(ctx, state, i)) carrier(ctx, state, i); continue; }   // U17 J2
     offBall(ctx, state, i, poss, sposs);
   }
 }

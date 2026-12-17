@@ -1,0 +1,131 @@
+{
+  "shots": [
+    "docs/tracking/rounds/U17/J2/u17_j2_options.png",
+    "docs/tracking/rounds/U17/J2/u17_j2_controls.png",
+    "docs/tracking/rounds/U17/J2/u17_j2_pick_keeper.png",
+    "docs/tracking/rounds/U17/J2/u17_j2_keeper_far_aid.png",
+    "docs/tracking/rounds/U17/J2/u17_j2_keeper_ball_bar.png",
+    "docs/tracking/rounds/U17/J2/u17_j2_striker_aid_arrow.png",
+    "docs/tracking/rounds/U17/J2/u17_j2_striker_aid_ring.png",
+    "docs/tracking/rounds/U17/J2/u17_j2_look_before.png",
+    "docs/tracking/rounds/U17/J2/u17_j2_look_held.png",
+    "docs/tracking/rounds/U17/J2/u17_j2_look_return_10.png",
+    "docs/tracking/rounds/U17/J2/u17_j2_look_released.png"
+  ],
+  "checks": {
+    "keeperFar": {
+      "tick": 94,
+      "phase": "play",
+      "i": 0,
+      "aid": {
+        "x": 168,
+        "y": 201,
+        "mark": true,
+        "dir": -1,
+        "tick": 94
+      },
+      "look": false,
+      "pOn": true,
+      "bOn": false,
+      "dBall": 93.83940419223588,
+      "owner": -1,
+      "held": false,
+      "loftT": -1
+    },
+    "keeperBar": {
+      "tick": 154,
+      "phase": "play",
+      "i": 0,
+      "aid": {
+        "x": 168,
+        "y": 201,
+        "mark": true,
+        "dir": -1,
+        "tick": 94
+      },
+      "look": false,
+      "pOn": true,
+      "bOn": true,
+      "dBall": 0.29999999999999455,
+      "owner": 0,
+      "held": true,
+      "loftT": 0.31666666666666665
+    },
+    "strikerAid": {
+      "tick": 254,
+      "phase": "play",
+      "i": 9,
+      "aid": {
+        "x": 0,
+        "y": 0,
+        "mark": false,
+        "dir": 1,
+        "tick": 254
+      },
+      "look": false,
+      "pOn": true,
+      "bOn": true,
+      "dBall": 22.15933348934905,
+      "owner": -1,
+      "held": false,
+      "loftT": -1
+    },
+    "strikerRing": {
+      "tick": 273,
+      "phase": "play",
+      "i": 9,
+      "aid": {
+        "x": 311,
+        "y": 56,
+        "mark": true,
+        "dir": 0,
+        "tick": 273
+      },
+      "look": false,
+      "pOn": true,
+      "bOn": false,
+      "dBall": 69.35542412409471,
+      "owner": -1,
+      "held": false,
+      "loftT": -1
+    },
+    "lookHeld": {
+      "tick": 329,
+      "phase": "play",
+      "i": 9,
+      "aid": {
+        "x": 299,
+        "y": 65,
+        "mark": false,
+        "dir": -1,
+        "tick": 329
+      },
+      "look": true,
+      "pOn": false,
+      "bOn": true,
+      "dBall": 38.98165834402669,
+      "owner": -1,
+      "held": false,
+      "loftT": -1
+    },
+    "lookReleased": {
+      "tick": 399,
+      "phase": "play",
+      "i": 9,
+      "aid": {
+        "x": 299,
+        "y": 65,
+        "mark": false,
+        "dir": 7,
+        "tick": 399
+      },
+      "look": false,
+      "pOn": true,
+      "bOn": false,
+      "dBall": 33.030913421313265,
+      "owner": -1,
+      "held": false,
+      "loftT": -1
+    }
+  }
+}

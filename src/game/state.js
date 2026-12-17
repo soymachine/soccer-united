@@ -140,9 +140,11 @@ export const CTL_KEYS = Object.freeze(['fireT', 'prevFire', 'prevFire2', 'atKick
 // U16 J1 (single-player mode, D-U16-J1-1): solo = 1 when this slot controls ONE player for the whole match
 // (setup.humans[s].solo; no switching of any kind: common.setControl refuses to move it); call = the human's
 // call for the ball (0 none, 1 PIDE to feet, 2 PIDE AL HUECO into space; control.js, ai/carrier.js), callT = s
-// since the call (−1 none)
+// since the call (−1 none; U17 J2: 3 = the keeper's CALL for a back pass, ai/backpass.js)
+// U17 J2 (D-U17-J2-1): gkAuto = 1 when a single-player keeper walks to his arc spot with the stick neutral and the
+// ball far (setup.humans[s].gkAssist, OPTIONS KEEPER ASSIST, default on); 0 otherwise
 export function makeCtl() { return stabilizeShape({ fireT: -1, prevFire: false, prevFire2: false, atKicker: -1, switchT: 0, aim: 0, nbT: -1, prevShoot: false, shootT: -1, lockK: -2,
-  prevThru: false, loftT: -1, thruT: -1, assist: 0, asOwn: -2, tx: -1, ty: -1, gk: 0, prevGk: false, gkH: 0, solo: 0, call: 0, callT: -1,
+  prevThru: false, loftT: -1, thruT: -1, assist: 0, asOwn: -2, tx: -1, ty: -1, gk: 0, prevGk: false, gkH: 0, solo: 0, call: 0, callT: -1, gkAuto: 0,
   prevSpr: false, sprT: -1, sprA: 0 }); }   // U16/R1 (D-U16-R1-2): SPRINT held last tick; s since the first tap of a possible double tap (−1 none); his facing at that tap
 
 /**
@@ -454,7 +456,7 @@ export function createMatch(setup = {}) {
     const idx = h.team * TEAM_SIZE + (solo ? h.player : s === 1 && humans[0] && humans[0].team === h.team ? 10 : 9);
     state.ctrlOf[s] = idx;
     state.players[idx].ctrl = s;
-    if (solo) { state.ctl[s].solo = 1; state.ctl[s].gk = h.player === 0 ? 1 : 0; }
+    if (solo) { state.ctl[s].solo = 1; state.ctl[s].gk = h.player === 0 ? 1 : 0; state.ctl[s].gkAuto = h.player === 0 && h.gkAssist !== false ? 1 : 0; }   // U17 J2: keeper assist (default on)
     // U9 (D-U9-3): assisted auto-switch per slot (humans[s].switchAssist, else setup.switchAssist; OPTIONS)
     const as = h.switchAssist ?? setup.switchAssist;
     state.ctl[s].assist = as === true || as === 1 || as === 'assisted' ? 1 : 0;
@@ -587,7 +589,7 @@ function copyMatch(d, s) {
     e.prevThru = c.prevThru ?? false; e.loftT = c.loftT ?? -1; e.thruT = c.thruT ?? -1; e.assist = c.assist ?? 0; e.asOwn = c.asOwn ?? -2; e.tx = c.tx ?? -1; e.ty = c.ty ?? -1;
     e.gk = c.gk ?? 0; e.prevGk = c.prevGk ?? false; e.gkH = c.gkH ?? 0;   // U11
     e.prevSpr = c.prevSpr ?? false; e.sprT = c.sprT ?? -1; e.sprA = c.sprA ?? 0;   // U16/R1
-    e.solo = c.solo ?? 0; e.call = c.call ?? 0; e.callT = c.callT ?? -1;   // U16 J1
+    e.solo = c.solo ?? 0; e.call = c.call ?? 0; e.callT = c.callT ?? -1; e.gkAuto = c.gkAuto ?? 0;   // U16 J1; U17 J2
   }
   const x = s.aux, y = d.aux;
   y.started = x.started; y.ref = x.ref; y.halfLen = x.halfLen; y.firstKick = x.firstKick; y.kickId = x.kickId; y.kickT = x.kickT;
@@ -725,7 +727,7 @@ export function hashState(state) {
       }
       if (c.gk || c.prevGk || c.gkH) h.u32(5).i32(c.gk | 0).bool(!!c.prevGk).i32(c.gkH | 0);   // U11: only when used
       if (c.prevSpr || (c.sprT ?? -1) >= 0) h.u32(6).bool(!!c.prevSpr).q(c.sprT ?? -1, Q.TIME).q(c.sprA ?? 0, Q.TIME);   // U16/R1: only when used
-      if (c.solo || c.call || (c.callT ?? -1) >= 0) h.u32(7).i32(c.solo | 0).i32(c.call | 0).q(c.callT ?? -1, Q.TIME);   // U16 J1: only when used
+      if (c.solo || c.call || (c.callT ?? -1) >= 0) h.u32(7).i32((c.solo | 0) | ((c.gkAuto | 0) << 1)).i32(c.call | 0).q(c.callT ?? -1, Q.TIME);   // U16 J1: only when used
     }
   } else h.u32(0);
   if (state.aux) { const a = state.aux; for (let i = 0; i < AUX_KEYS.length; i++) h.q(a[AUX_KEYS[i]], Q.TIME); } else h.u32(0);
