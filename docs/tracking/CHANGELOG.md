@@ -3845,3 +3845,4 @@
 
 ## U19/orchestrator — release 0.5.0 (2026-12-17)
 - **What changed**: `src/version.js` 0.5.0 (manager M3: contracts, finances, ageing/progression, board); merged into `main` with the owner's approval.
+- **Hosting**: deployed with the owner's approval through the Firebase MCP deploy (owner signed in to the Firebase CLI in this session) as Hosting version 99c279eff9d20890. Checked live: version.js serves 0.5.0, the title shows V0.5.0 with no console errors; manager code (board.js) and data/manager/1990 are served; .env, .git/HEAD, docs/, tools/ and data/manager-cache/ return 404.
