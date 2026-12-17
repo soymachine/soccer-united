@@ -3689,3 +3689,7 @@
 - **What changed**: committed R2 (main tree), J2 (worktree) merged with one import conflict in `src/game/control.js` (both skills.js imports kept + keeper.js), M1 committed. `tests/u10-controls.test.mjs`: the "CPU never sprints" check now turns off ai.roles.runSprint (stale since U15b, failed on HEAD 202a0fb too).
 - **How verified**: 23 core + browser files after the merge: 213/214 (the u10 test above, now 15/15); manager m0/m1, sim-cold-alloc, u5c, cup, u15-ai, browser poses/u9/anim: 67/68 (sim-cold-alloc 1.3 KB gate under 3× parallel load; alone 1240 B/tick, 35.1 MB, pass twice).
 - **Open issues**: multi-club city names need the owner's call; fouls +4–16 % from CPU dribbling; Spain data 90 % real; sim-cold-alloc margin; not deployed.
+
+## U17/orchestrator — release 0.3.0 (2026-12-17)
+- **What changed**: D-U17-1 club names (big club keeps the city name) in `tools/data/manager/club-names.json`, `data/manager/1990/*` rebuilt (name audit 0 failures, 200 unique club names, `build.mjs --check` up to date, manager tests 39/39). `src/version.js` 0.3.0. Merged into `main`.
+- **Hosting**: deployed with the owner's approval via `npx firebase-tools deploy --only hosting` (163 files; live 2026-12-17 18:33). Checked live: version.js serves 0.3.0, title shows V0.3.0, no console errors; .git/HEAD, .env, docs/, tools/ and data/manager-cache/ return 404; data/manager/1990/clubs.json (altered names only) is served for the future manager mode.

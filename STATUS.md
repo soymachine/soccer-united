@@ -17,7 +17,7 @@ online multiplayer by room code on a free backend.
 | 4. Polish, deploy notes, final report | pending |
 
 ## Key facts
-- Release version: `src/version.js` GAME_VERSION (title screen). Bump it on every website deploy (D-U14-3). Current: 0.3.0 (U17, deploy pending).
+- Release version: `src/version.js` GAME_VERSION (title screen). Bump it on every website deploy (D-U14-3). Current: 0.3.0 (deployed 2026-12-17 18:33 UTC, firebase-tools CLI).
 - Reference: `ref/soccer_ref.png` 320x256, indexed, 11 colours:
   grass (112,144,0) (144,144,0) (96,144,0); white (240,240,240);
   dark green shadow (0,48,0); grey (144,144,144); black (0,0,0);
