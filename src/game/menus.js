@@ -279,16 +279,23 @@ export function createMenus({ teams, options, env }) {
     };
     // U16 J1 (D-U16-J1-5): PLAYER MODE — pick the footballer from the XI before the match starts
     if (ts.solo && !pre.cup && !sel.online) { openPick(data); return; }
+    if (sel.online?.solo && !pre.cup) { openPick(data, sel.online); return; }   // U18 J3: online PLAYER MODE (host)
     env.actions('start', data);
     pre.cup = null; pre.human = 0;
   }
 
   // ---- U16 J1: PLAYER MODE — CHOOSE YOUR PLAYER (the XI of the human side, by formation slot) ----
-  const pick = { data: null, xi: [], team: null, ovr: [] };
-  function openPick(data) {
-    const team = teamOf(0), a = api();
+  // U18 J3 (D-U18-J3-2): online, each side picks from its own team (co-op: the shared team 0) and sends the
+  // pick (room.playerPick); pick.locked = our sent pick, pick.remote = the other side's { player, locked }
+  const pick = { data: null, xi: [], team: null, ovr: [], online: null, locked: -1, remote: null, note: '', noteT: -1e9 };
+  function openPick(data, online = null) {
+    if (online && m.screen === 'pickplayer' && pick.online === online) { if (data) pick.data = data; return; }   // U18 J3: already open
+    const side = online && !online.coop ? mySide() : 0;
+    const team = teamOf(side), a = api();
     pick.data = data; pick.team = team;
-    pick.xi = matchXI(team, data.lineups?.[0] || null) || [];
+    pick.online = online; pick.locked = -1; pick.note = '';
+    if (!online) pick.remote = null;
+    pick.xi = matchXI(team, data?.lineups?.[side] || null) || [];   // U18 J3: the guest has no data (side = its team)
     pick.ovr = pick.xi.map((p) => playerOvr(a, p));
     go('pickplayer', { replace: true });
     m.sel = Math.min(9, Math.max(0, pick.xi.length - 2));   // a forward by default
@@ -304,9 +311,44 @@ export function createMenus({ teams, options, env }) {
     return Math.round(10 * ks.reduce((t, k) => t + (p[k] ?? 5), 0) / ks.length);
   }
   function pickItems() {
-    return pick.xi.map((p, k) => ({ label: `${p.pos.padEnd(3)}${String(p.num).padStart(2)}  ${hudName(p)}`, x: 64, y: 52 + 13 * k, fire: () => startSolo(k) }));
+    const taken = pickTaken();   // U18 J3: co-op — the friend's locked player cannot be picked
+    return pick.xi.map((p, k) => ({ label: `${p.pos.padEnd(3)}${String(p.num).padStart(2)}  ${hudName(p)}`, x: 64, y: 52 + 13 * k,
+      disabled: k === taken, fire: () => startSolo(k) }));
+  }
+  // ---- U18 J3: online PLAYER MODE pick (both sides; the host starts when both picks are locked) ----
+  function pickTaken() { return pick.online?.coop && pick.remote?.locked ? pick.remote.player : -1; }
+  function pickLock(k) {
+    const r = pick.online;
+    if (pick.locked >= 0 || k === pickTaken()) return;
+    const ok = r.playerPick?.({ player: k, gkAssist: options.keeperAssist !== false, locked: true });
+    if (ok === false) { pick.note = 'TAKEN BY YOUR FRIEND'; pick.noteT = m.t; return; }
+    pick.locked = k;
+    pickTryStart();
+  }
+  function pickUnlock() {
+    if (pick.locked < 0) return false;
+    pick.online?.playerPick?.({ player: pick.locked, gkAssist: options.keeperAssist !== false, locked: false });
+    pick.locked = -1;
+    return true;
+  }
+  function pickTryStart() {
+    const r = pick.online;
+    if (!r || r.role !== 'host' || pick.locked < 0 || !pick.remote?.locked || !pick.data) return;
+    const data = pick.data; pick.data = null;
+    env.actions('start', data);   // room.start reads both picks (net/room.js config.solo)
+  }
+  function onRemotePick(r, p) {
+    pick.remote = { player: p.player, locked: !!p.locked };   // kept also before our pick screen opens
+    if (pick.online !== r) return;
+    if (m.screen === 'pickplayer' && m.sel === pickTaken()) moveSel(1);
+    pickTryStart();
+  }
+  function onPickRefused(r) {
+    if (pick.online !== r) return;
+    pick.locked = -1; pick.note = 'TAKEN BY YOUR FRIEND'; pick.noteT = m.t;
   }
   function startSolo(k) {
+    if (pick.online) { pickLock(k); return; }   // U18 J3
     const data = pick.data;
     if (!data) return;
     pick.data = null;
@@ -314,6 +356,16 @@ export function createMenus({ teams, options, env }) {
     pre.cup = null; pre.human = 0;
   }
   function pickBack() {
+    if (pick.online) {   // U18 J3: back = unlock the pick, then back to the team select (our team unlocked)
+      if (pickUnlock()) return;
+      const r = pick.online;
+      pick.data = null; pick.online = null;
+      ts.locked[mySide()] = false; ts.focus = mySide();
+      go('teams', { replace: true }); sendSel();
+      if (ts.remoteSel?.room === r) applyRemoteSel(ts.remoteSel.sel);
+      updateFigures();
+      return;
+    }
     pick.data = null;
     ts.locked = [false, false]; ts.focus = 0; ts.cpuAnim = 0;
     go('teams', { replace: true });
@@ -321,11 +373,21 @@ export function createMenus({ teams, options, env }) {
   }
   function drawPick(L) {
     drawTextC(L, 'CHOOSE YOUR PLAYER', 8, W, { scale: 2 });
-    drawTextC(L, `${(pick.team?.name || pick.team?.code || '').toUpperCase()}  YOU PLAY ONE FOOTBALLER`, 30, G);
+    if (!pick.online) drawTextC(L, `${(pick.team?.name || pick.team?.code || '').toUpperCase()}  YOU PLAY ONE FOOTBALLER`, 30, G);
     drawText(L, 'POS NO  NAME', 64, 41, G); drawTextR(L, 'OVR', 262, 41, G);
     const its = pickItems();
     drawItems(L, its);
     its.forEach((it, k) => { const v = pick.ovr[k] ?? 0; drawTextR(L, String(v), 262, it.y, k === m.sel ? U()[0] : v >= 75 ? W : G); });
+    // U18 J3: online — our locked pick, the co-op friend's pick, the other side's state
+    if (pick.online) {
+      const me = pick.online.role === 'host' ? 0 : 1, fr = pick.online.coop;
+      if (pick.locked >= 0 && its[pick.locked]) drawText(L, 'YOU', 34, its[pick.locked].y, U()[me]);
+      if (fr && pick.remote && its[pick.remote.player]) drawText(L, 'MATE', 270, its[pick.remote.player].y, pick.remote.locked ? U()[1 - me] : G);
+      const who = fr ? 'FRIEND' : 'OPPONENT';
+      const st = pick.locked >= 0 ? (pick.remote?.locked ? 'STARTING...' : `READY - WAITING FOR ${who}`) : pick.remote?.locked ? `${who} IS READY` : `${who} IS CHOOSING`;
+      const note = m.t - pick.noteT < 150 && pick.note;   // the subtitle row: team + the pick state (the list fills 52..191)
+      drawTextC(L, `${(pick.team?.code || '').toUpperCase()}  ${note ? pick.note : st}`, 30, note ? R : U()[me]);
+    }
     const p = pick.xi[m.sel];
     if (p) {
       const a = (k) => String(p[k] ?? 5);
@@ -335,7 +397,7 @@ export function createMenus({ teams, options, env }) {
       drawTextC(L, p.pos === 'GK' ? 'A LOW DIVE  B MID DIVE  Y: CALL FOR A BACK PASS' : 'NO SWITCHING   B: CALL   Y: CALL INTO SPACE', 216, G);
       drawTextC(L, `HOLD ${keyLabel(keys()[0]?.look?.[0])} OR PAD L3: LOOK AT THE BALL`, 228, G);   // U17 J2
     }
-    { const k = keysOf(); hintLine(L, `▲▼ PLAYER  ${k[0]}:PLAY  ${k[1]}:BACK`); }
+    { const k = keysOf(); hintLine(L, pick.online ? (pick.locked >= 0 ? `${k[1]}:CHANGE` : `▲▼ PLAYER  ${k[0]}:READY  ${k[1]}:BACK`) : `▲▼ PLAYER  ${k[0]}:PLAY  ${k[1]}:BACK`); }   // U18 J3
   }
   /** INTERNATIONAL CUP: PLAY MATCH → the user's SQUAD / TACTIC screen, then the match (user home or away). */
   function playCupMatch(mt) {
@@ -494,7 +556,9 @@ export function createMenus({ teams, options, env }) {
       case 'howto':
         return [{ label: 'BACK', x: 40, y: 224, fire: () => back() }];
       case 'create':
-        return [{ label: 'COPY LINK', x: 88, y: 160, fire: () => copyLink() }];
+        // U18 J3 (D-U18-J3-2): MODE row — TEAM (the whole side, as before) or PLAYER (each human is one footballer)
+        return [{ label: 'COPY LINK', x: 88, y: room.cup ? 160 : 152, fire: () => copyLink() },
+          ...(room.cup ? [] : [{ label: `MODE: ${room.solo ? 'PLAYER' : 'TEAM'}`, x: 88, y: 165, fire: () => toggleSolo(), left: () => toggleSolo(), right: () => toggleSolo() }])];
       case 'join':
         return [{ label: 'JOIN', x: 88, y: 160, disabled: room.entry.length < CODE_LEN || room.joining, fire: () => joinRoom() }];
       case 'pause': {
@@ -597,7 +661,18 @@ export function createMenus({ teams, options, env }) {
   }
   function onRemoteSel(r, sel) {
     ts.remoteSel = { room: r, sel };
+    // U18 J3: the other side went back to the team select from the PLAYER MODE pick: so do we
+    if (m.screen === 'pickplayer' && pick.online === r && !sel.locked) {
+      pickUnlock(); pick.data = null; pick.online = null; pick.remote = null;
+      ts.locked[mySide()] = false; ts.focus = mySide(); go('teams', { replace: true }); sendSel();
+    }
     if (m.screen === 'teams' && ts.online === r) applyRemoteSel(sel);
+  }
+  /** U18 J3: both teams locked online — the host starts (PLAYER MODE: the pick first, both sides). */
+  function onlineBothLocked() {
+    if (!(ts.locked[0] && ts.locked[1])) return;
+    if (ts.online.role === 'host') startFromTeams();
+    else if (ts.online.solo) openPick(null, ts.online);
   }
   function applyRemoteSel(sel) {
     const other = 1 - mySide();
@@ -606,7 +681,7 @@ export function createMenus({ teams, options, env }) {
     if (i < 0) return;
     ts.idx[other] = i; ts.kit[other] = sel.kit; ts.locked[other] = !!sel.locked;
     updateFigures();
-    if (ts.online?.role === 'host' && ts.locked[0] && ts.locked[1]) startFromTeams();
+    if (ts.online) onlineBothLocked();   // U18 J3 (was: host only)
   }
   function onlineTeamsInput(ev) {
     const side = mySide(), t = ev.type;
@@ -623,7 +698,7 @@ export function createMenus({ teams, options, env }) {
     } else if (t === 'fire' || t === 'pause') {
       if (ts.locked[side]) return;
       ts.locked[side] = true; sendSel();
-      if (ts.online.role === 'host' && ts.locked[0] && ts.locked[1]) startFromTeams();
+      onlineBothLocked();   // U18 J3 (was: host only)
     } else if (t === 'back') {
       if (ts.locked[side]) { ts.locked[side] = false; sendSel(); return; }
       closeRoom(); go('play', { replace: true });
@@ -699,12 +774,13 @@ export function createMenus({ teams, options, env }) {
   // ---- rooms ----
   async function createRoom(coop = false, cupMode = false) {
     go('create');
-    Object.assign(room, { obj: null, code: '', status: 'WAITING FOR FRIEND', statusInk: W, connected: false, coop, cup: cupMode });
+    Object.assign(room, { obj: null, code: '', status: 'WAITING FOR FRIEND', statusInk: W, connected: false, coop, cup: cupMode, solo: false });   // U18 J3: + solo (MODE row)
     try {
       const api = await env.roomApi();
       const r = await api.createRoom({ ...(env.roomOpts?.() || {}), ...(coop ? { coop: true } : {}), ...(cupMode ? { cup: true } : {}) });
       if (m.screen !== 'create') { r.close?.(); return; }
       room.obj = r; room.code = codeSymbols(r.code).slice(0, CODE_LEN) || r.code;
+      if (room.solo) r.setSolo?.(true);   // U18 J3: MODE changed while the room was being registered
       wireRoom(r);
     } catch (e) { room.status = roomErrorText(e); room.statusInk = R; }
   }
@@ -725,6 +801,8 @@ export function createMenus({ teams, options, env }) {
     r.on?.('peer', () => { room.status = 'CONNECTED!'; room.statusInk = U()[0]; });
     r.on?.('ready', () => onReady(r));
     r.on?.('teamsel', (sel) => onRemoteSel(r, sel));   // U7: the other side's team-select cursor
+    r.on?.('playerpick', (p) => onRemotePick(r, p));      // U18 J3: PLAYER MODE picks
+    r.on?.('playerpickNo', () => onPickRefused(r));
     r.on?.('error', (e) => { room.status = roomErrorText(e); room.statusInk = R; room.joining = false; });
     r.on?.('closed', () => { if (room.obj === r && !room.connected) { room.status = 'NETWORK BLOCKED - TRY AGAIN'; room.statusInk = R; } room.joining = false; });
     r.on?.('status', (s) => { if (typeof s === 'string' && !room.connected && /connect/i.test(s)) room.status = 'CONNECTING'; });
@@ -735,6 +813,7 @@ export function createMenus({ teams, options, env }) {
     // CUP co-op rooms skip the team select: the host's cup hub (both sides; view/cup-screens.js)
     setTimeout(() => { if (room.obj === r && (m.screen === 'create' || m.screen === 'join')) { if (r.cupRoom) cup.online(r); else openTeams('online', r); } }, 600);
   }
+  function toggleSolo() { room.solo = !room.solo; room.obj?.setSolo?.(room.solo); }   // U18 J3
   function closeRoom() {
     try { room.obj?.close?.(); } catch { /* already closed */ }
     room.obj = null; room.joining = false; room.connected = false;
@@ -787,7 +866,11 @@ export function createMenus({ teams, options, env }) {
     if (s === 'pickplayer' && ev.type === 'back') { pickBack(); return; }   // U16 J1: back to the team select
     if (cup.has(s) && cup.handle(ev)) return;
     if (s === 'controls') { controlsInput(ev); return; }
-    if (s === 'howto') { if (ev.type === 'fire' || ev.type === 'back' || ev.type === 'tap') back(); return; }
+    if (s === 'howto') {
+      if (ev.type === 'left' || ev.type === 'right') { howPage = 1 - howPage; return; }   // U18 J3: page 2 = PLAYER MODE
+      if (ev.type === 'fire' || ev.type === 'back' || ev.type === 'tap') { howPage = 0; back(); }
+      return;
+    }
     if (s === 'ball') { ballScreen().handle(ev); return; }
     if (s === 'debug') { env.debugTune?.handle(ev); return; }
     if (s === 'editor') { teamEditor().handle(ev); return; }
@@ -912,7 +995,7 @@ export function createMenus({ teams, options, env }) {
       drawTextC(L, `…#join=${room.code}`, 140, W);
     } else drawTextC(L, '.....', 100, G);
     drawItems(L, items());
-    if (m.t - room.copiedT < 60) drawText(L, 'COPIED!', 88 + textWidth('COPY LINK') + 12, 160, U()[0]);
+    if (m.t - room.copiedT < 60) drawText(L, 'COPIED!', 88 + textWidth('COPY LINK') + 12, room.cup ? 160 : 152, U()[0]);   // U18 J3: y of the row
     let st = room.status;
     if (st === 'WAITING FOR FRIEND') st += '...'.slice(0, (Math.floor(m.t / 20) % 4));
     drawTextC(L, st, 182, room.statusInk);
@@ -936,7 +1019,7 @@ export function createMenus({ teams, options, env }) {
   }
 
   function drawTeams(L) {
-    drawTextC(L, ts.online?.coop ? 'CO-OP: CHOOSE TEAMS' : ts.solo ? 'PLAYER MODE' : 'CHOOSE TEAMS', 8, W, { scale: 2 });
+    drawTextC(L, ts.online?.solo ? (ts.online.coop ? 'CO-OP PLAYER MODE' : 'ONLINE PLAYER MODE') : ts.online?.coop ? 'CO-OP: CHOOSE TEAMS' : ts.solo ? 'PLAYER MODE' : 'CHOOSE TEAMS', 8, W, { scale: 2 });   // U18 J3
     const zoom = L.zoom;
     L.zoomN = 0;
     for (let side = 0; side < 2; side++) {
@@ -1037,19 +1120,34 @@ export function createMenus({ teams, options, env }) {
     ['', 'P1 SPC X Z C SHIFT V B P2 F H G T J K U'],   // U17 J2: + LOOK (B / U)
     ['', 'ESC/P PAUSE  PAUSE>TACTICS  +/-: ZOOM'],
   ];
+  // U18 J3: page 2 (◀▶) — PLAYER MODE, offline and online
+  const HOW2 = [
+    ['PLAYER MODE', 'YOU ARE ONE FOOTBALLER ALL MATCH'],
+    ['', 'B LB RB OR TAP FIRE: CALL FOR THE BALL'],
+    ['', 'Y: CALL INTO SPACE (A THROUGH BALL)'],
+    ['', 'HOLD LOOK (KEY B, PAD L3): SEE THE PLAY'],
+    ['', 'DOTTED RING: YOUR SPOT IN THE SHAPE'],
+    ['AS KEEPER', 'STICK FREE + BALL FAR: WALKS TO SPOT'],
+    ['', 'Y LB RB: CALL FOR A BACK PASS'],
+    ['ONLINE', 'CREATE ROOM > MODE: PLAYER'],
+    ['', 'VERSUS: EACH SIDE PICKS ITS PLAYER'],
+    ['', 'CO-OP: ONE TEAM, ONE PLAYER EACH'],
+    ['', 'LOOK AND THE RING: ONLY ON YOUR SCREEN'],
+  ];
+  let howPage = 0;
   const HOW_DY = 9;
   function drawHowTo(L) {
-    drawTextC(L, 'HOW TO PLAY', 10, W, { scale: 2 });
+    drawTextC(L, howPage ? 'PLAYER MODE' : 'HOW TO PLAY', 10, W, { scale: 2 });   // U18 J3: two pages
     panel(L, 16, 32, 303, 216, { border: G });
     let y = 32;
-    for (const [sec, line] of HOW) {
+    for (const [sec, line] of howPage ? HOW2 : HOW) {
       // U16/R1: 5 → 3 px before a section so the dribbling-move line fits the panel; U17/R2: 3 → 2 and the
       // header 13 → 12 px for the second dribbling line
       if (sec) { y += 2; drawText(L, sec, 26, y, U()[0]); fillRect(L, 26, y + 9, 293, y + 9, G); y += 12; }
       drawText(L, line, 36, y, W); y += HOW_DY;
     }
     drawItems(L, items());
-    hintLine(L, `${keysOf()[0]} / ${keysOf()[1]}: BACK`);
+    hintLine(L, `◀▶ PAGE ${howPage + 1}/2  ${keysOf()[0]} / ${keysOf()[1]}: BACK`);   // U18 J3
   }
 
   function drawPause(L) {

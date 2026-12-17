@@ -25,7 +25,7 @@ export function pct(arr, p) {
 export function runNet(o = {}) {
   const D = loadData({ difficulty: o.difficulty ?? 'easy' });
   const setup = matchSetup(D.teams, { seed: o.seed ?? 3, home: o.home ?? 'BRA', away: o.away ?? 'SCO',
-    humans: [{ team: 0 }, { team: 1 }], halfLength_s: o.half ?? 150, pitchScale: o.pitchScale });
+    humans: o.humans ?? [{ team: 0 }, { team: 1 }], halfLength_s: o.half ?? 150, pitchScale: o.pitchScale });   // U18 J3: o.humans (PLAYER MODE)
   const hostState = createMatch(setup);
   const link = createLoopback({ latencyMs: o.latencyMs ?? 75, jitterMs: o.jitterMs ?? 15, loss: o.loss ?? 0.05,
     reorder: o.reorder ?? 0, seed: o.linkSeed ?? 9 });
@@ -45,7 +45,7 @@ export function runNet(o = {}) {
       recv(ch, d);
     };
   }
-  const hostBot = makeBot(0), guestBot = makeBot(1);
+  const hostBot = o.hostBot ? o.hostBot(makeBot(0)) : makeBot(0), guestBot = o.guestBot ? o.guestBot(makeBot(1)) : makeBot(1);   // U18 J3: bot wrappers
   const ticks = o.ticks ?? 3600, frameMs = o.frameMs ?? TICK_MS;
   const stopAt = ticks - (o.pressStopTicks ?? 60);
   const idle = createInput();
@@ -62,6 +62,7 @@ export function runNet(o = {}) {
       hostAcc -= TICK_MS;
       link.advance(t);
       host.tick(hostBot(hostState), t);
+      if (o.onHostTick) o.onHostTick(hostState, host);   // U18 J3: per-tick probe of the authoritative state
       if (o.checkKeyframes) hostHash.set(hostState.tick, hashState(hostState));
       hostTicks++;
       if (o.trace && hostTicks % 300 === 0) console.log(hostTicks, host.stats.guestMisses, host.stats.lateInputs, guest.lead.toFixed(2), guest.rtt.toFixed(1), guest.jitter.toFixed(1), guest.tick - hostState.tick, host.snapEvery);
@@ -85,7 +86,7 @@ export function runNet(o = {}) {
   for (let k = 0; k < 60; k++) { t += TICK_MS; link.advance(t); host.tick(hostBot(hostState), t); guest.frame(t, idle); }
   const errs = guest.stats.predErr;
   return {
-    host, guest, link, D, keyCheck,
+    host, guest, link, D, keyCheck, hostState, setup,   // U18 J3: + hostState, setup
     ms: performance.now() - t0, guestMsPerFrame: guestMs / (ticks * TICK_MS / frameMs),
     n: errs.length, p50: pct(errs, 0.5), p95: pct(errs, 0.95), p99: pct(errs, 0.99), max: guest.stats.maxErr,
     presses: guest.stats.presses, applied: host.stats.guestRises, presses2: guest.stats.presses2, applied2: host.stats.guestRises2,
