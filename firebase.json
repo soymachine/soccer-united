@@ -23,7 +23,8 @@
       "server/**",
       "tests/**",
       "tools/**",
-      "data/teams-custom/**"
+      "data/teams-custom/**",
+      "data/manager-cache/**"
     ],
     "headers": [
       {

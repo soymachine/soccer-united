@@ -17,7 +17,7 @@ online multiplayer by room code on a free backend.
 | 4. Polish, deploy notes, final report | pending |
 
 ## Key facts
-- Release version: `src/version.js` GAME_VERSION (title screen). Bump it on every website deploy (D-U14-3). Current: 0.1.2 (deployed 2026-12-17, Hosting version 842f3112ef76b519).
+- Release version: `src/version.js` GAME_VERSION (title screen). Bump it on every website deploy (D-U14-3). Current: 0.2.0 (U16, deploy pending).
 - Reference: `ref/soccer_ref.png` 320x256, indexed, 11 colours:
   grass (112,144,0) (144,144,0) (96,144,0); white (240,240,240);
   dark green shadow (0,48,0); grey (144,144,144); black (0,0,0);
@@ -87,7 +87,7 @@ online multiplayer by room code on a free backend.
 - J1 single-player mode: PLAYER MODE → team → CHOOSE YOUR PLAYER. No switching; B/LB/RB = CALL (to feet), Y = CALL INTO SPACE; sent off = watch. Solo camera: player always framed, ball arrow with distance off screen, radar on, eased with hysteresis. Offline only (online = J3); keeper polish J2.
 - M0 data probe (tools/data/manager, report docs/research/manager-M0-data.md): England 1990–91 20/20 clubs, 30.8 players/club, 99 % birth dates; France 17.6/club (no English articles; fr-wiki pass needed). Recommends 1990–91 (1992–93 no better). Cache git-ignored.
 - Tests: u16-skills 9/9, u16-solo 14/14, manager-m0 14/14; merged core + browser files pass. Known pre-existing fails: knockout "winner after 90", match-view "22 figures"; sim-cold-alloc flaky at the 38 MB gate (38.6 under load, 35.8 alone).
-- Owner to decide: confirm 1990–91; naming rule for cities with several clubs (district name, else city + kit colour); touch DRIBBLE button (now double tap of S).
+- Owner confirmed 1990–91 (D-U16-1). Released as 0.2.0. Owner to decide: naming rule for cities with several clubs (district name, else city + kit colour); touch DRIBBLE button (now double tap of S).
 
 ## U15b (after v0.1.2) — 2026-12-17
 - v0.1.2 merged into main. CPU wingers sprint on their runs (not deployed; the next deploy is 0.1.3).
