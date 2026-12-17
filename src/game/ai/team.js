@@ -123,6 +123,7 @@ function offBall(ctx, state, i, poss, sposs) {
       // U15: winger run (roles.attackRoles); calling for it first (markOf 0), then sprinting (1)
       runTarget(ctx, state, i, _t);
       moveToT(ctx, state, i, _t, w.markOf[i] === 1, -1);
+      if (w.markOf[i] === 1) runSprint(ctx, state, i);
       return;
     }
     case ROLE.OFFER: {
@@ -222,6 +223,24 @@ function jockey(ctx, state, i) {
   return true;
 }
 
+
+
+/**
+ * U15b (owner: "does a runner use the turbo?"): a winger in the run phase sprints like a human
+ * holding SPRINT: ctx.sprint 2 (mover top speed × sprintMul by pace, sim.movePlayers) while his
+ * sprint energy p.spr lasts (control.sprintEnergy drains it; it recharges when he stops sprinting),
+ * and his intent is scaled by the same factor (as control.js does for a human).
+ */
+function runSprint(ctx, state, i) {
+  const SP = ctx.T.gameplay.player.sprint, p = state.players[i];
+  if (!SP || SP.enabled === false || ctx.AIt[p.team].roles.runSprint !== 1 || state.phase !== 'play') return;
+  // out of energy: like a human still holding SPRINT (1 = no boost, no recharge), so he does not flick
+  // between sprint and run every tick as the energy recharges a hair (and rebuild his mover params)
+  if (p.spr <= 0) { ctx.sprint[i] = 1; return; }
+  ctx.sprint[i] = 2;
+  const m0 = SP.speedMul + SP.speedMulPerPoint * (p.attr.speed - 5), m = m0 < 1 ? 1 : m0;
+  ctx.ivx[i] *= m; ctx.ivy[i] *= m;
+}
 
 /** U15 DOUBLE: close the carrier from the side away from the first defender (markOf), and challenge. */
 function doubleMove(ctx, state, i, poss) {

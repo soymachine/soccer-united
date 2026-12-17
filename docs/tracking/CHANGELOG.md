@@ -3519,3 +3519,22 @@
   - The bench shows 5 rows at a time and scrolls.
   - Online prediction error at 300 ms RTT went up (p95 median 0.34 → 0.445 m over seeds 1–8): faster through balls and sprinting runs.
   - The tactics test TODO 'POSESION plays more, shorter passes' now passes (left as todo).
+
+## U15b/orchestrator — CPU runners use the turbo; plan for dribbling, single-player mode and manager mode (2026-12-17)
+- **What changed**:
+  - `src/game/ai/team.js` runSprint: a winger in the run phase of a RUN role sprints like a human holding SPRINT (ctx.sprint 2: mover top speed × sprintMul by pace, intent scaled the same, sprint energy drained). With no energy left he gets ctx.sprint 1 (no boost, no recharge), like a human. Without that, he flicked between sprint and run every tick.
+  - `data/tuning/ai.json` roles.runSprint 1 (+ doc). `data/tuning/gameplay.json` sprint doc no longer says the CPU never sprints.
+  - Tests: `tests/u15-ai.test.mjs` adds a runner-sprint test and lowers the offer-count threshold 1000 → 500 (833). GOLDEN_AI_3600 3650062280. `tests/sim-cold-alloc.test.mjs` gates 1000 → 1200 B/tick and 27 → 38 MB (see open issues).
+  - New `docs/design/PLAN-U16.md` (Spanish, for the owner): plans for dribbling moves, a single-player mode (incl. keeper) with its camera rules, and a manager mode with data-availability findings for 1990–91 on English Wikipedia.
+  - Earlier in this round: branch `claude/ecstatic-sagan-dtdzxs` (v0.1.2) fast-forwarded into `main` at the owner's request.
+- **Why**: the owner asked whether team-mates making a run use the turbo, and wanted them to; the owner also asked for plans only for dribbling, single-player mode and manager mode.
+- **How verified**:
+  - Runners sprint in more than half of their run ticks and spend energy. With runSprint 0, no CPU player sprints.
+  - ai.test 18/18 (fun acceptance with 60 matches, difficulty, allocation).
+  - fun.mjs 40 matches × 4 seeds: 2.09 goals with sprint vs 2.27 without (inside the noise; save rate 0.55 vs 0.52). aiP99 0.22 ms.
+  - Goldens: sim unchanged, AI re-recorded.
+  - Re-run of the AI-sensitive files (u13-anims, u3-game, cup-coop, net, u9-controls, browser-u9-controls, u15-ai, sim, lint, tactics, sim-cold-alloc, critic-b2-net): all pass.
+- **Open issues**:
+  - Cold-match allocation (sim-cold-alloc, first match after warmUpSim) rose from 859 to ~1090 B/tick and 24.7 to ~35 MB on the probe seed. On that seed the sprint changes the match flow (3635 vs 1954 ticks stopped for fouls), and the foul / reset path (foulseq resetTarget, possession, formationTarget) runs interpreted in the cold match (the existing B3 TODO). Rewriting resetTarget without boxed calls did not help (same bits, reverted). Fix by warming up those paths in createWarmUp, or by making them allocation-free.
+  - fun goals with the sprint averaged 2.09 over 4 seeds (two seeds under 2.0 at 40 matches); the 60-match gate in ai.test passes.
+  - Data sample for the manager-mode plan: a web-fetch agent read 12 Wikipedia pages (league and club-season pages). Direct API requests hit HTTP 429, so a crawler must be slow and cached.

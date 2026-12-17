@@ -82,6 +82,10 @@ online multiplayer by room code on a free backend.
 - All presets 30–70 % pts vs BALANCED on seeds 1–80 (LOW BLOCK 26 % on seeds 1001+). 7/9 presets still fail ≥1 fine identity check (MID BLOCK compactness, POSSESSION share, DIRECT pass length, PA/ASF PPDA).
 - node --test 430: 427 pass / 0 fail / 3 todo. Ref scene byte-identical. Report docs/tracking/rounds/U5/U5.md.
 
+## U15b (after v0.1.2) — 2026-12-17
+- v0.1.2 merged into main. CPU wingers sprint on their runs (not deployed; the next deploy is 0.1.3).
+- Plans (not started): docs/design/PLAN-U16.md — dribbling moves, single-player mode (camera rules), manager mode (1990–91 data from Wikipedia: ENG good, ESP/ITA medium, GER/FRA thin for small clubs).
+
 ## U15 result (owner round 15, v0.1.2) — 2026-12-17
 - CPU attack: wingers call for the ball, then run down the flank or inside (RUN, raised-hand HUD over a calling mate); the nearest mate comes short when the carrier is pressed (OFFER); a pass to a calling mate is favoured.
 - CPU defence: 2 v 1 on skilled carriers (DOUBLE); basculación to the ball side, far flank left more open. Kept mild: fun 2.17 / 2.33 goals (all new AI off: 2.53).

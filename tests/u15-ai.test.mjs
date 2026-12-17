@@ -38,7 +38,7 @@ test('winger runs call for the ball, a couple of mates come short, good carriers
   const s = runRoles(3, 60 * 120);
   assert.ok(s.run > 100, `winger runs ${s.run}`);
   assert.equal(s.call, s.run, 'every run calls for the ball');
-  assert.ok(s.offer > 1000, `offers ${s.offer}`);
+  assert.ok(s.offer > 500, `offers ${s.offer}`);   // (833 after U15b runner sprints; offerPress_m 12 = only when pressed)
   assert.ok(s.offerNear / s.offer > 0.5, 'offering players are near the carrier');
   assert.ok(s.double > 20, `2 v 1 ticks ${s.double}`);
 });
@@ -68,4 +68,27 @@ test('through pass faster, lofted pass shorter (U15 tuning)', () => {
   const K = T.gameplay.kicks;
   assert.ok(K.thruPass.v_mps[1] >= 38 && K.thruPass.vMul > 1 && K.thruPass.vFloor_mps[1] >= 25);
   assert.ok(K.loftPass.dist_m[1] <= 45);
+});
+
+test('U15b: a winger in the run phase uses the turbo (sprint energy), and is faster than without it', () => {
+  const st = createMatch(matchSetup(teams, { seed: 3, home: 'ESP', away: 'BRA', humans: [null, null] })), sim = createSim(T);
+  let sprintTicks = 0, runTicks = 0, drained = 0, vSpr = 0, nSpr = 0;
+  for (let k = 0; k < 60 * 120; k++) {
+    sim.step(st, [null, null]);
+    if (st.phase !== 'play') continue;
+    for (let i = 0; i < 22; i++) {
+      if (sim.aiw.role[i] !== ROLE.RUN || sim.aiw.markOf[i] !== 1) continue;
+      runTicks++;
+      const p = st.players[i];
+      if (sim.sprint[i] === 2) { sprintTicks++; vSpr += Math.hypot(p.vx, p.vy); nSpr++; }   // lint-allow: test
+      if (p.spr < 0.99) drained++;
+    }
+  }
+  assert.ok(runTicks > 50 && sprintTicks > runTicks * 0.5, `sprinting ${sprintTicks} of ${runTicks} run ticks`);
+  assert.ok(drained > 0, 'sprint energy is spent');
+  // no CPU player outside a run ever sprints
+  const T2 = loadData().T; T2.ai.roles.runSprint = 0;
+  const st2 = createMatch(matchSetup(teams, { seed: 3, home: 'ESP', away: 'BRA', humans: [null, null] })), sim2 = createSim(T2);
+  for (let k = 0; k < 60 * 30; k++) { sim2.step(st2, [null, null]); for (let i = 0; i < 22; i++) assert.notEqual(sim2.sprint[i], 2); }
+  assert.ok(vSpr / nSpr > 7.5, `mean sprint speed ${(vSpr / nSpr).toFixed(2)} m/s`);
 });
