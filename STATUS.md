@@ -1,6 +1,6 @@
 # STATUS — Soccer United (owned by orchestrator)
 
-_Last updated: 2026-12-17 — U19 (manager M3, on branch) — U18 (M2, J3, R3) v0.4.0 — U17 — U16 (R1 dribbling, J1 single-player, M0 manager data probe; not deployed, next deploy 0.2.0) — previous: v0.1.2 (U15): CPU winger runs and short support, 2 v 1 and basculación, low keeper dive, cup fatigue/injuries/form, 23-man squads, pass power, HUGE ×1.3 (see CHANGELOG)_
+_Last updated: 2026-12-17 — U19 (manager M3) v0.5.0 — U18 (M2, J3, R3) v0.4.0 — U17 — U16 (R1 dribbling, J1 single-player, M0 manager data probe; not deployed, next deploy 0.2.0) — previous: v0.1.2 (U15): CPU winger runs and short support, 2 v 1 and basculación, low keeper dive, cup fatigue/injuries/form, 23-man squads, pass power, HUGE ×1.3 (see CHANGELOG)_
 
 ## Goal
 Browser 90s-style top-down pixel soccer, own WebGL engine (no libraries),
@@ -17,7 +17,7 @@ online multiplayer by room code on a free backend.
 | 4. Polish, deploy notes, final report | pending |
 
 ## Key facts
-- Release version: `src/version.js` GAME_VERSION (title screen). Bump it on every website deploy (D-U14-3). Current: 0.4.0 (deployed 2026-12-17, firebase-tools CLI).
+- Release version: `src/version.js` GAME_VERSION (title screen). Bump it on every website deploy (D-U14-3). Current: 0.5.0 (deployed 2026-12-17, firebase-tools CLI).
 - Reference: `ref/soccer_ref.png` 320x256, indexed, 11 colours:
   grass (112,144,0) (144,144,0) (96,144,0); white (240,240,240);
   dark green shadow (0,48,0); grey (144,144,144); black (0,0,0);
@@ -82,7 +82,7 @@ online multiplayer by room code on a free backend.
 - All presets 30–70 % pts vs BALANCED on seeds 1–80 (LOW BLOCK 26 % on seeds 1001+). 7/9 presets still fail ≥1 fine identity check (MID BLOCK compactness, POSSESSION share, DIRECT pass length, PA/ASF PPDA).
 - node --test 430: 427 pass / 0 fail / 3 todo. Ref scene byte-identical. Report docs/tracking/rounds/U5/U5.md.
 
-## U19 result (manager M3; on branch, not deployed) — 2026-12-17
+## U19 result (manager M3; v0.5.0) — 2026-12-17
 - Contract: docs/design/MANAGER-M3.md. New pure modules src/game/manager/{people,contracts,names,finance,board}.js; season.js career v2 (v1 saves migrated).
 - Players: career overlay (attrs in tenths, contracts, free/retired, generated youth); NEXT SEASON runs expiry (CPU renews 80–84 %, the user's unrenewed leave), retirements (mean 6.5 %/season over 5), ageing/progression by age, potential and minutes, youth fill to 22 (≥ 2 GK, 7/7/4); values recomputed. PRE-SEASON REPORT screen.
 - Contracts: wage demand (±30 % of the data wage for 99.6 %), RENEW (wage / years, counter, 3 talks a season), RELEASE (half the rest of the contract; ≥ 16 players, ≥ 2 GK). News reminders at 2/3 and 5 matches from the end.
