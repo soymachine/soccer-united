@@ -3684,3 +3684,8 @@
   - Ratings are a first pass: Marseille's best ten (8.1) sit above every other club; generated looks (skin/hair) do not follow the real players; foot is always generated; kits typed from memory (needs an in-game visual check).
   - Edge spells still judged by years only; caps are career totals (discounted by age).
   - Game code (manager mode M2) must read `players.json` `attrs` as an array in the order of the top-level `attrs` list and `src: "gen"` for generated players.
+
+## U17/orchestrator — merge R2 + J2 + M1 (2026-12-17)
+- **What changed**: committed R2 (main tree), J2 (worktree) merged with one import conflict in `src/game/control.js` (both skills.js imports kept + keeper.js), M1 committed. `tests/u10-controls.test.mjs`: the "CPU never sprints" check now turns off ai.roles.runSprint (stale since U15b, failed on HEAD 202a0fb too).
+- **How verified**: 23 core + browser files after the merge: 213/214 (the u10 test above, now 15/15); manager m0/m1, sim-cold-alloc, u5c, cup, u15-ai, browser poses/u9/anim: 67/68 (sim-cold-alloc 1.3 KB gate under 3× parallel load; alone 1240 B/tick, 35.1 MB, pass twice).
+- **Open issues**: multi-club city names need the owner's call; fouls +4–16 % from CPU dribbling; Spain data 90 % real; sim-cold-alloc margin; not deployed.

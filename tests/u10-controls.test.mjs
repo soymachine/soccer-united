@@ -242,7 +242,7 @@ test('SPRINT energy: drains in about drain_s, no boost when empty, recharges in 
   assert.ok(Math.abs(fullAt / 60 - want) < 0.25, `full after ${(fullAt / 60).toFixed(2)} s (want ≈ ${want.toFixed(2)} s)`);
 });
 
-test('SPRINT: drains the long-term stamina faster than running; no effect outside open play; the CPU never sprints', () => {
+test('SPRINT: drains the long-term stamina faster than running; no effect outside open play; the CPU never sprints (but RUN wingers, U15b)', () => {
   const a = quiet(3, 6, LENGTH * 0.9), b = quiet(3, 6, LENGTH * 0.9);
   const pa = a.st.players[a.i], pb = b.st.players[b.i];
   steps(a.st, a.sim, 150, (t, o) => inputFromVector(0, ((t / 75) | 0) % 2 ? 1 : -1, false, false, o, false, false, true));
@@ -253,8 +253,10 @@ test('SPRINT: drains the long-term stamina faster than running; no effect outsid
   steps(st, sim, 30, (t, o) => inputFromVector(0, -1, false, false, o, false, false, true));
   assert.notEqual(st.phase, 'play');
   for (const p of st.players) assert.equal(p.spr, 1);
-  // AI vs AI: every sprint energy stays full
-  const c = createMatch(matchSetup(teams, { seed: 11, home: 'ENG', away: 'FRA', humans: [null, null] })), cs = createSim(T);
+  // AI vs AI: every sprint energy stays full once the U15b winger-run sprint (ai.roles.runSprint, D-U15b-1)
+  // is off: no other CPU player sprints
+  const T0 = structuredClone(T); T0.ai.roles.runSprint = 0;
+  const c = createMatch(matchSetup(teams, { seed: 11, home: 'ENG', away: 'FRA', humans: [null, null] })), cs = createSim(T0);
   for (let t = 0; t < 1200; t++) cs.step(c, [null, null]);
   for (const p of c.players) assert.equal(p.spr, 1);
 });

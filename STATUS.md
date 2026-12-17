@@ -1,6 +1,6 @@
 # STATUS — Soccer United (owned by orchestrator)
 
-_Last updated: 2026-12-17 — U16 (R1 dribbling, J1 single-player, M0 manager data probe; not deployed, next deploy 0.2.0) — previous: v0.1.2 (U15): CPU winger runs and short support, 2 v 1 and basculación, low keeper dive, cup fatigue/injuries/form, 23-man squads, pass power, HUGE ×1.3 (see CHANGELOG)_
+_Last updated: 2026-12-17 — U17 (R2, J2, M1; not deployed) — U16 (R1 dribbling, J1 single-player, M0 manager data probe; not deployed, next deploy 0.2.0) — previous: v0.1.2 (U15): CPU winger runs and short support, 2 v 1 and basculación, low keeper dive, cup fatigue/injuries/form, 23-man squads, pass power, HUGE ×1.3 (see CHANGELOG)_
 
 ## Goal
 Browser 90s-style top-down pixel soccer, own WebGL engine (no libraries),
@@ -81,6 +81,13 @@ online multiplayer by room code on a free backend.
 - fun100 auto PASS on 3 seed sets (2.06–2.34 goals, 20.4–21.6 s/shot) but partly via a curled-shot stat fix: real shot volume 10.5/match vs U4 14.2.
 - All presets 30–70 % pts vs BALANCED on seeds 1–80 (LOW BLOCK 26 % on seeds 1001+). 7/9 presets still fail ≥1 fine identity check (MID BLOCK compactness, POSSESSION share, DIRECT pass length, PA/ASF PPDA).
 - node --test 430: 427 pass / 0 fail / 3 todo. Ref scene byte-identical. Report docs/tracking/rounds/U5/U5.md.
+
+## U17 result (R2 + J2 + M1; on branch, not deployed) — 2026-12-17
+- R2 dribbling: stepover (stick neutral; CPU defender within 4.5 m may bite, chance 0.55 + 0.08·(drib − (tack+pos)/2), clamp 0.1–0.8), roulette (stick 120–150° off the run at the 2nd tap). CPU dribbles: chance per decision easy 0.12 / normal 0.5 / hard 0.7; 3–3.4 moves a match, success 0.39–0.47 (target 35–55 %). Touch D button. GOLDEN_AI_3600 1902623718. Fouls +4–16 %.
+- J2 single-player keeper: continuous control, assisted repositioning (option, default on), sweeper to 28.5 m when the ball is in the opponent half, distributions with the bars, CALL = safe back pass. LOOK (P1 B / P2 U / pad L3) pans to the ball while held. POSITION AID ring + arrow (option). Solo player can't be subbed; kick-off pan keeps him on screen.
+- M1 manager data 1990–91: data/manager/1990/{leagues,clubs,players}.json (2.0 MB, 4,832 players; 96 real clubs 90–100 % real players, 104 generated second-division clubs); altered names audited (0 equal to a real name). Spain weakest (90 % real). Report docs/research/manager-M1-data.md.
+- Tests: merged core + browser 213/214 then u10 "CPU never sprints" fixed (stale since U15b) → 15/15; manager 38/38; sim-cold-alloc passes alone (1240 B/tick, gate 1.3 KB) but flaky under parallel load.
+- Owner to decide: club names in multi-club cities (now both clubs get a district / colour name, e.g. Barcelona → Les Corts, Milan → Milano Rossonera); deploy as 0.3.0.
 
 ## U16 result (owner answers D-U16-0; R1 + J1 + M0) — 2026-12-17
 - R1 dribbling (humans): double tap of SPRINT (0.25 s) + stick vs the run at the first tap: forward = knock-on (5.6–7.7 m by pace), 60–120° = cut (1.7 m), back = drag-back (180°). Act 'skill' (subtypes 4–5 reserved for stepover/roulette, R2). Risk/advantage windows, cooldown 0.8 s. PROTO 7, FULL v11. Clips skill_cut/knockon/dragback.
