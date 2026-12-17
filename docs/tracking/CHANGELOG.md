@@ -3611,3 +3611,9 @@
   - A pass over each country's own Wikipedia (fr/de/it/es articles: infobox names differ) is needed to close the French gaps; not built yet.
   - Edge spells are judged by years only (a January 1991 signing is "edge"); lineups inside Marseille/Auxerre match reports are not read.
   - The action API at en.wikipedia answers 429 to this environment; if `action=raw` gets throttled later, the cache keeps finished work.
+
+## U16/orchestrator — merge R1 + J1 + M0, release 0.2.0 (2026-12-17)
+- **What changed**: merged J1 (worktree) into R1; conflicts resolved in `src/game/control.js` (R1 double-tap detection before the J1 solo/no-switch branch), `src/game/state.js` (ctl keys of both; J1 hash tag 6 → 7 so it does not collide with R1's), `src/net/codec.js` (FULL v11: R1 uses ctl flag bit 6 prevSpr, so J1's solo/call move to a new u8 flags2 after sprA). M0 committed. `src/version.js` 0.2.0; `firebase.json` ignores `data/manager-cache/**`. Owner confirmed 1990–91 (D-U16-1). Fast-forwarded into `main` with the owner's approval.
+- **How verified**: after the merge, 10 core files (u16-solo, u16-skills, state, u3-game, critic-b3-net, net, sim, determinism, camera, u9-controls) 119/119; browser boot/u9/u10/u11/hud/match/net/coop + ai/hud/lint 47/48 (sim-cold-alloc 38.6 MB vs 38 under parallel load; 35.8 MB alone, pass).
+- **Hosting**: deployed with the owner's approval as Firebase Hosting version d9ccab507bee53ef. Checked live: version.js serves 0.2.0, the title shows V0.2.0 with no console errors; .git/HEAD, .env, docs/, tools/ and data/manager-cache/ return 404.
+- **Open issues**: sim-cold-alloc gate is at its margin; pre-existing fails (knockout "winner after 90", match-view "22 figures"); online solo mode (J3); touch DRIBBLE button; club naming rule for multi-club cities.
