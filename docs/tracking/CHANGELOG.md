@@ -4129,3 +4129,9 @@
 
 ## U20/orchestrator — 0.6.0 hosting deploy (2026-12-17)
 - **Hosting**: deployed `main` (9d7a338) with the owner's approval through the Firebase MCP deploy (owner signed in to the Firebase CLI in this session) as Hosting version e98b9957e33691d4. Checked live: version.js serves 0.6.0, the title shows V0.6.0 with no console errors; market.js, pack.js and data/manager/1990/players.json are served; .env, tools/, docs/ return 404.
+
+## U20/ui-proposals — UI overhaul proposals for the owner (2026-12-17)
+- **What changed**: new `tools/ui-proposals/` (mockup page drawn with the game's own pixel font and indexed layer: `index.html`, `kit.js`, `widgets.js`, `data.js`, `prop-a/b/c.js`, `main.js`, `shots.mjs`), 10 PNGs in `docs/design/ui-proposals/` (A «pantalla ancha» 640×360, B «escritorio 16 bits» windows, C «tablero y cromos» 480×270 cards; plus a widget sheet), `docs/design/UI-OVERHAUL-PROPOSALS.md` (Spanish: description, pros/cons, cost, risks, recommendation A as the base + B's context menu + C's drop zones / compact phone layout). No game code changed.
+- **Why**: owner asked for more UI space and modern elements (drag & drop, tooltips…) in the retro style, shown before building.
+- **How verified**: every PNG looked at; orchestrator replaced a real club nickname and an exact real name in the sample data and re-shot.
+- **Open issues**: owner to choose; next round U21 = interface base (UI layer with its own scale, hover/wheel, focus manager, tooltips, toasts, modal, widget kit) + historical rule events by season.
