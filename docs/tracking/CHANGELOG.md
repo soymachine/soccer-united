@@ -3778,3 +3778,8 @@
   - No mixed mode (one side TEAM, the other PLAYER); no 2 v 2 humans.
   - `tests/browser-front-online.test.mjs` uses default Chromium flags (mDNS candidates); it passed here, but the U18 E2E uses the u8-net flags for robustness.
   - Match rating (PLAN-U16 §2 "valoración") not built.
+
+## U18/orchestrator — merge M2 + J3 + R3 (2026-12-17)
+- **What changed**: M2 and J3 (separate worktrees) merged first (only CHANGELOG/DECISIONS conflicts), then into R3 (main tree). STATUS U18 block.
+- **How verified**: M2+J3 together: manager-m2, u18-online-solo, u8-front, critic-b3-net, browser u18-online-solo / boot / rooms / cup-coop 53/53; `tools/qa/u18-manager-shots.mjs` exit 0, no page errors. After the R3 merge: all 89 non-browser files 707 pass / 2 fail (pre-existing knockout "winner after 90", match-view "22 figures") / 3 todo; all browser files 40/40.
+- **Open issues**: online PLAYER MODE needs a real two-machine test; EQUILIBRADO goals 2.00 (gate edge); the two pre-existing failures; manager M3+ (contracts, finances, transfers, ageing).

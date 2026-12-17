@@ -1,6 +1,6 @@
 # STATUS — Soccer United (owned by orchestrator)
 
-_Last updated: 2026-12-17 — U17 (R2, J2, M1; not deployed) — U16 (R1 dribbling, J1 single-player, M0 manager data probe; not deployed, next deploy 0.2.0) — previous: v0.1.2 (U15): CPU winger runs and short support, 2 v 1 and basculación, low keeper dive, cup fatigue/injuries/form, 23-man squads, pass power, HUGE ×1.3 (see CHANGELOG)_
+_Last updated: 2026-12-17 — U18 (M2, J3, R3; not deployed) — U17 — U16 (R1 dribbling, J1 single-player, M0 manager data probe; not deployed, next deploy 0.2.0) — previous: v0.1.2 (U15): CPU winger runs and short support, 2 v 1 and basculación, low keeper dive, cup fatigue/injuries/form, 23-man squads, pass power, HUGE ×1.3 (see CHANGELOG)_
 
 ## Goal
 Browser 90s-style top-down pixel soccer, own WebGL engine (no libraries),
@@ -81,6 +81,12 @@ online multiplayer by room code on a free backend.
 - fun100 auto PASS on 3 seed sets (2.06–2.34 goals, 20.4–21.6 s/shot) but partly via a curled-shot stat fix: real shot volume 10.5/match vs U4 14.2.
 - All presets 30–70 % pts vs BALANCED on seeds 1–80 (LOW BLOCK 26 % on seeds 1001+). 7/9 presets still fail ≥1 fine identity check (MID BLOCK compactness, POSSESSION share, DIRECT pass length, PA/ASF PPDA).
 - node --test 430: 427 pass / 0 fail / 3 todo. Ref scene byte-identical. Report docs/tracking/rounds/U5/U5.md.
+
+## U18 result (M2 + J3 + R3; on branch, not deployed) — 2026-12-17
+- M2 manager: MANAGER menu → league → club; 1990–91 season of all 10 leagues (double round-robin, shared 46-week calendar), quick Poisson engine (2.45 goals, 45.6 % home wins, 24.8 % draws), 2 pts a win (England 3), play your fixture with the real engine or simulate it, tables / scorers / squad status / news, promotion & relegation, NEXT SEASON (no ageing/transfers yet). IndexedDB save + export/import; data loaded only on entering MANAGER. A season of all leagues simulates in ~0.1 s.
+- J3 online PLAYER MODE: MODE TEAM / PLAYER on the create-room screen (normal + co-op rooms), each side picks its player; picks in config.solo → setup (hashed). PROTO 8. LOOK / position aid local only. Needs a real two-machine test.
+- R3 dribbling tuning: fouls back to pre-R2 (auto 5.15 vs 5.16; EQUILIBRADO 6.36 vs 6.31 over 640 matches); CPU knock-on 0.44–0.59 a match (success 0.30–0.35), roulette success ~0.50; overall move success 0.43; EQUILIBRADO goals 2.00. GOLDEN_AI_3600 2442463927. Cold first-match allocation 1240 → 788 B/tick.
+- Tests after merging: non-browser 707 pass / 2 fail (pre-existing knockout "winner after 90", match-view "22 figures") / 3 todo; browser 40/40.
 
 ## U17 result (R2 + J2 + M1; on branch, not deployed) — 2026-12-17
 - R2 dribbling: stepover (stick neutral; CPU defender within 4.5 m may bite, chance 0.55 + 0.08·(drib − (tack+pos)/2), clamp 0.1–0.8), roulette (stick 120–150° off the run at the 2nd tap). CPU dribbles: chance per decision easy 0.12 / normal 0.5 / hard 0.7; 3–3.4 moves a match, success 0.39–0.47 (target 35–55 %). Touch D button. GOLDEN_AI_3600 1902623718. Fouls +4–16 %.
