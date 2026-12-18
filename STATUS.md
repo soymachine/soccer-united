@@ -1,6 +1,6 @@
 # STATUS — Soccer United (owned by orchestrator)
 
-_Last updated: 2026-12-18 — U26 (R1: SIMULATION mode with real pitch, speeds and jogging; CPU receiver brakes; on branch) — U25 (R0 realism probe + academies, CPU throw-in fix; on branch) — U24 (exact aim line, free B, score on the HUD, faster A, CPU throw-ins, pad remap, realism plan; on branch) — U23 (free through pass, through lob, aim line) v0.9.0 — U22 (match feel: shot bar, through pass, first touch) v0.8.0 — U21 (new UI layer on every screen + historical rule events) v0.7.1 — U20 (manager M4) v0.6.0 — U19 (manager M3) v0.5.0 — U18 (M2, J3, R3) v0.4.0 — U17 — U16 (R1 dribbling, J1 single-player, M0 manager data probe; not deployed, next deploy 0.2.0) — previous: v0.1.2 (U15): CPU winger runs and short support, 2 v 1 and basculación, low keeper dive, cup fatigue/injuries/form, 23-man squads, pass power, HUGE ×1.3 (see CHANGELOG)_
+_Last updated: 2026-12-18 — U27 (R2: SIMULATION tempo + dead-ball time, CPU strike error; on branch) — U26 (R1: SIMULATION mode with real pitch, speeds and jogging; CPU receiver brakes; on branch) — U25 (R0 realism probe + academies, CPU throw-in fix; on branch) — U24 (exact aim line, free B, score on the HUD, faster A, CPU throw-ins, pad remap, realism plan; on branch) — U23 (free through pass, through lob, aim line) v0.9.0 — U22 (match feel: shot bar, through pass, first touch) v0.8.0 — U21 (new UI layer on every screen + historical rule events) v0.7.1 — U20 (manager M4) v0.6.0 — U19 (manager M3) v0.5.0 — U18 (M2, J3, R3) v0.4.0 — U17 — U16 (R1 dribbling, J1 single-player, M0 manager data probe; not deployed, next deploy 0.2.0) — previous: v0.1.2 (U15): CPU winger runs and short support, 2 v 1 and basculación, low keeper dive, cup fatigue/injuries/form, 23-man squads, pass power, HUGE ×1.3 (see CHANGELOG)_
 
 ## Goal
 Browser 90s-style top-down pixel soccer, own WebGL engine (no libraries),
@@ -81,6 +81,17 @@ online multiplayer by room code on a free backend.
 - fun100 auto PASS on 3 seed sets (2.06–2.34 goals, 20.4–21.6 s/shot) but partly via a curled-shot stat fix: real shot volume 10.5/match vs U4 14.2.
 - All presets 30–70 % pts vs BALANCED on seeds 1–80 (LOW BLOCK 26 % on seeds 1001+). 7/9 presets still fail ≥1 fine identity check (MID BLOCK compactness, POSSESSION share, DIRECT pass length, PA/ASF PPDA).
 - node --test 430: 427 pass / 0 fail / 3 todo. Ref scene byte-identical. Report docs/tracking/rounds/U5/U5.md.
+
+## U27 result (R2: tempo, dead-ball time, strike error; on branch) — 2026-12-18
+- Owner chose "Lo recomendado" (P4 A, P5 A, P6 A). Decisions D-U27-1..3; report in Spanish docs/research/REALISM-U27-SIM.md.
+- All modes: the CPU shot has a strike error by distance and pressure. Arcade realism gate 4/8 → 6/8, but arcade goals 2.2 → 1.3 per match (fun floor lowered to 1.5; owner may choose SIMULATION only, P9).
+- SIMULATION per 90 real min:
+  - goals 37 → 17.6, shots 325 → 98, passes 3308 → 1254;
+  - ball in play 78 → 62 min, yellows 4, corners 14, goal kicks 19;
+  - fouls 48 (real 21–30);
+  - saves per on target 0.59; gate 0/8.
+- Tests: new u27-tempo (3); goldens re-recorded for the strike error. Non-browser and browser suites pass, except the known match-view failure.
+- Next: owner picks P7 (SIM keeper and finishing), P8 (SIM shot count) and P9 (arcade goals); merge / deploy only when asked.
 
 ## U26 result (R1: SIMULATION mode, real speeds, braking receiver; on branch) — 2026-12-18
 - Owner chose "Lo recomendado" (P1 A, P2 A, P3 A). Decisions D-U26-1..3; report in Spanish docs/research/REALISM-U26-SIM.md.

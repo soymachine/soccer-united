@@ -65,15 +65,22 @@ function humanCallFresh(state, team) {
 /** Carrier intents for AI player i (owns the ball, not HELD). */
 export function carrier(ctx, state, i) {
   const p = state.players[i];
-  const interval = Math.max(1, Math.round(levelOf(ctx, state, p.team).decisionInterval_s * ctx.AIt[p.team].carrier.tempoMul / ctx.dt));   // U5 tempo
+  const interval = Math.max(1, Math.round(levelOf(ctx, state, p.team).decisionInterval_s * ctx.AIt[p.team].carrier.tempoMul * (ctx.AI.carrier.decideMul ?? 1) / ctx.dt));   // U5 tempo; U27 P4 decideMul (SIMULATION)
   // U16 J1: a fresh call of the single-player human (ctl.callT 0) is read at once, not at the next decision tick
   // U22 (D-U22-B1): a thigh / chest control ('trap') is his dribble for the decision timing
-  if ((p.act !== 'dribble' && p.act !== 'trap') || p.actT < ctx.dt * 1.5 || (state.tick + i * 7) % interval === 0 || humanCallFresh(state, p.team)) decide(ctx, state, i);
+  // U27 P4 (D-U27-1, SIMULATION): an unpressed receiver first controls and looks up for carrier.receiveHold_s
+  // (no opponent within holdFreeR_m): no decision, he carries the ball at holdSpeedMul × his top speed, then
+  // decides at once when the hold ends (0 = off: arcade decides on the first tick as before)
+  const C = ctx.AI.carrier, H = C.receiveHold_s ?? 0;
+  let hold = false;
+  if (H > 0 && p.act === 'dribble' && p.actT < H) { R[0] = p.x; R[1] = p.y; nearestOppR(state, p.team, R, 0); hold = R[2] > C.holdFreeR_m; }
+  if (!hold && ((p.act !== 'dribble' && p.act !== 'trap') || p.actT < ctx.dt * 1.5 || (H > 0 && p.actT >= H && p.actT < H + ctx.dt * 1.5)
+    || (state.tick + i * 7) % interval === 0 || humanCallFresh(state, p.team))) decide(ctx, state, i);
   if (ctx.req[i] !== REQ.NONE) return;
   if (p.act === 'skill') { skillIntent(ctx, state, i); return; }   // U17/R2: decide just started a dribbling move
   // run along the committed dribble direction (p.actDir), steering off the lines
   // (planSpeed and sin/cos/atan2 inline / through the _o register: no double crosses a call per tick)
-  const pl = ctx.T.gameplay.player, top = pl.topSpeed_mps * (pl.speedAttrBase + pl.speedAttrPerPoint * p.attr.speed) * 1.2;
+  const pl = ctx.T.gameplay.player, top = pl.topSpeed_mps * (pl.speedAttrBase + pl.speedAttrPerPoint * p.attr.speed) * (hold ? C.holdSpeedMul : 1.2);
   _o[0] = p.actDir; sincosAt(_o, 0);
   const nx = p.x + _o[1] * 3, ny = p.y + _o[0] * 3;
   if (nx < 1.5 || nx > WIDTH - 1.5 || ny < 1.5 || ny > LENGTH - 1.5) {
@@ -328,6 +335,17 @@ function decide(ctx, state, i) {
       // outside the target and bent back in with curlSpin (the CPU's aftertouch); its own
       // function so the rare branch does not deopt decide (alloc gate)
       if (dGoal > Cr.curlMin_m && rand(state) < Cr.curlChance * p.attr.shooting * 0.2) curlShot(ctx, p, gy, shotX, pw);
+      // U27 P6 (D-U27-3): miss-hit / pressure error of the strike itself, on top of the level's aim noise:
+      // σ = (base + perM beyond fromM + press × (1 − nearest opponent / pressR)) × (attrBase − attrPerPoint·shooting)
+      const SE = Cr.shotErr;
+      if (SE) {
+        R[0] = b.x; R[1] = b.y; nearestOppR(state, team, R, 0);
+        let sg = SE.base_deg;
+        if (dGoal > SE.fromM) sg += (dGoal - SE.fromM) * SE.perM_deg;
+        if (R[2] < SE.pressR_m) sg += SE.press_deg * (1 - R[2] / SE.pressR_m);
+        gaussR(state, R, 22);
+        R[14] += R[22] * sg * (SE.attrBase - SE.attrPerPoint * p.attr.shooting) * DEG;
+      }
       request(ctx, i, REQ.SHOT, R[14] + aimNoise(ctx, state, Cr.shotNoiseBase + Cr.shotNoisePerPow * pw, team), pw, -1);
       ctx.reqErr[i] = R[15];                                  // SHOT requests: CPU spin (actions.executeRequests)
       return;

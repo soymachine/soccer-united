@@ -473,7 +473,8 @@
   },
   "acceptance": {
     "_doc": "§3.6 fun acceptance targets (read by the gameplay critic/bench).",
-    "goalsPerMatch": [2, 8],
+    "goalsPerMatch": [1.5, 8],
+    "_U27_goals_doc": "U27 (D-U27-3): floor 2 -> 1.5: the CPU strike error (ai.carrier.shotErr, owner chose realism in all modes) gives ~1.6 goals per 2x150 s arcade match (real conversion 0.107 goals per shot); tools/qa/fun.mjs gate",
     "maxStuck_s": 8,
     "medianDeadTime_s": 3,
     "shotEvery_s": 25,
@@ -525,10 +526,23 @@
   "simulation": {
     "_doc": "U26 (D-U26-2): SIMULATION match mode (setup.sim -> aux.sim). The sim runs on this tuning with `overlay` deep-merged in (sim.js retune / simTuning; keys starting with _ are skipped), on the real pitch (pitchScale 1 = 68 x 110 m) with halves of halfOptions_s (10 / 20 / 45 real minutes, the clock runs 1:1 at 45). ARCADE matches never read this block.",
     "halfOptions_s": [600, 1200, 2700],
+    "_U27_fouls_doc": "U27 P4 (D-U27-1): fouls. Every foul roll (slide body contact, charge, contest, tug) is made per contact / per 0.1 s, so real time with real speeds gave 114 fouls per 90 real minutes (real 21-30). gameplay.tackle.refereeMul x0.35 ([0.25, 0.35, 0.45], arcade [0.7, 1, 1.3]); ai.levels tugP x0.3 and slideRate_perS x0.5 (the level entries of the SIMULATION tuning; sim.js simLevel). 12 x 2x10 min: 1.26 -> 0.52 fouls per real minute, 7.9 fouls per yellow.",
+    "_U27_tempo_doc": "U27 P4 (D-U27-1): real tempo. ai.carrier: receiveHold_s 2 (an unpressed receiver, no opponent within holdFreeR_m 4, controls and carries the ball at holdSpeedMul 0.4 x his top speed for 2 s before deciding; arcade decides on the first tick), decideMul 4 (decisions every 1 s instead of 0.25 s; on top of the tactic tempoMul), dryAfter_s 90 / dryRamp_s 180 (shot urgency after 1.5 min without a shot, not 4 s: the arcade value is for its x18 clock), shootRange_m 28 (45); ai.utility.shotCost 0.04 (0). Measured (12 x 2x10 min): passes per real minute 33 -> 10.6 (real ~10), shots 3.2 -> 0.73 (real ~0.3).",
+    "_U27_overlay_doc": "U27 P5 (D-U27-2): real dead-ball time. match.restartExtra_s (throw 4, corner 10, goal kick 9, free kick 10, penalty 20, kick-off 4): extra seconds the CPU taker waits after arriving (x 0.75..1.25; rules.award / beginKickoff; the walk to the ball at jogging speed adds the rest); goalFreeze_s 15 (arcade 2.5) + kickoff 4 s after a goal; clockAlwaysRuns: the clock runs through goals, kick-offs, staged fouls and run-ins (arcade stops it); ai.keeper hold_s 4 / holdWait_s 6 (arcade 1.2 / 2.8): the keeper holds a caught ball like a real one. A human taker still takes when he presses.",
     "_overlay_doc": "U26 P1 (D-U26-1), measured with realism.mjs --sim (40 matches, 2 x 45 min): real speeds and jogging. player: topSpeed 7.7 m/s with a narrower pace spread (base 0.95 + 0.015 per point: pace 1..10 = 0.965..1.1, real sprinters differ ~10 %, arcade 0.88..1.15); a CPU player running flat out adds x1.2 (ai/util.js moveToT) -> ~31-32 km/h mean top, ~38 max; accel 10 / decel 14 m/s2 (arcade 36.4 / 54.6: full speed in ~0.8 s instead of 0.3 s). ai.roles: returnSpeedMul 0.3 (a CPU player getting back into shape jogs ~8-9 km/h; arcade 0.7), returnSprintBeyond_m 40 (he only sprints back from farther; scaled with the pitch like the arcade 20), arriveK 0.5 (nearly in place he walks; arcade 2.5).",
     "overlay": {
-      "gameplay": { "player": { "topSpeed_mps": 7.7, "speedAttrBase": 0.95, "speedAttrPerPoint": 0.015, "accel_mps2": 10, "decel_mps2": 14 } },
-      "ai": { "roles": { "returnSpeedMul": 0.3, "returnSprintBeyond_m": 40, "arriveK": 0.5 } }
+      "gameplay": {
+        "player": { "topSpeed_mps": 7.7, "speedAttrBase": 0.95, "speedAttrPerPoint": 0.015, "accel_mps2": 10, "decel_mps2": 14 },
+        "match": { "restartExtra_s": { "throw": 4, "corner": 10, "goalkick": 9, "freekick": 10, "penalty": 20, "kickoff": 4 }, "goalFreeze_s": 15, "clockAlwaysRuns": true },
+        "tackle": { "refereeMul": [0.25, 0.35, 0.45] }
+      },
+      "ai": {
+        "roles": { "returnSpeedMul": 0.3, "returnSprintBeyond_m": 40, "arriveK": 0.5 },
+        "keeper": { "hold_s": 4, "holdWait_s": 6 },
+        "carrier": { "decideMul": 4, "dryAfter_s": 90, "dryRamp_s": 180, "shootRange_m": 28, "receiveHold_s": 2, "holdFreeR_m": 4, "holdSpeedMul": 0.4 },
+        "utility": { "shotCost": 0.04 },
+        "levels": { "easy": { "tugP": 0.18, "slideRate_perS": 0.5 }, "normal": { "tugP": 0.27, "slideRate_perS": 2.0 }, "hard": { "tugP": 0.3, "slideRate_perS": 2.8 } }
+      }
     }
   }
 }

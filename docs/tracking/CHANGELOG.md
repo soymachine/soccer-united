@@ -4948,3 +4948,55 @@ Stream G2 (UI-U21 §6.1 row G2): every INTERNATIONAL CUP screen and the TEAM EDI
   - Walking share 22 % vs 40–50 % real; max top speed 40 vs ~37.
   - The debug tuning panel edits the base T: in a SIMULATION match, edits to overlaid keys do not apply until the next match.
   - Goal-kick-phase allocation (U26 P3 note) still open.
+
+## U27/realism-R2 — 2026-12-18
+- **Owner choice:** "Lo recomendado" = P4 A, P5 A, P6 A (docs/research/REALISM-U26-SIM.md). Report in Spanish: docs/research/REALISM-U27-SIM.md; data in docs/tracking/rounds/U27/.
+- **P6, CPU strike error (all modes):**
+  - src/game/ai/carrier.js (case SHOOT): gaussian σ = (base_deg 3 + perM_deg 0.4 × max(0, d − 16) + press_deg 5 × (1 − nearest opponent / 2.5 m)) × (1.3 − 0.06 × shooting). Drawn through the register R[22], so no double crosses a call.
+  - data/tuning/ai.json `carrier.shotErr`.
+  - Before: 8 % of CPU shots went out of play and 71 % of shots from 11–18 m scored.
+  - Arcade realism (40 matches):
+    - gate 4/8 → 6/8;
+    - goals per shot 0.165 → 0.107; saves per on target 0.51 → 0.69;
+    - goal kicks 0.4 → 1.3; goals per match 2.2 → 1.3.
+  - A moderate setting (2 / 0.25 / 3) gave 1.6 goals and gate 3/8.
+  - The fun floor drops from 2 to 1.5 goals (gameplay.json acceptance.goalsPerMatch, tools/qa/fun.mjs gate). The owner trade-off is in the report (P9).
+- **P5, SIMULATION dead-ball time:**
+  - src/game/rules.js: `match.restartExtra_s` per kind is added to the CPU take beat (× 0.75–1.25; no rng draw without it). The kick-off extra is in beginKickoff.
+  - `match.clockAlwaysRuns` runs the clock through foul / sendoff / reset / goal / kick-off / run-in phases.
+  - The stuck guard is max(7 s, takeT + 3).
+  - Overlay: restartExtra (throw 4, corner 10, goal kick 9, free kick 10, penalty 20, kick-off 4), goalFreeze_s 15, keeper hold_s 4 / holdWait_s 6.
+- **P4, SIMULATION tempo:**
+  - src/game/ai/carrier.js: `carrier.receiveHold_s` (an unpressed receiver carries the ball at holdSpeedMul for the hold, then decides) and `carrier.decideMul` (the decision interval × it; the tactic sets tempoMul).
+  - Overlay: hold 2 s, free radius 4 m, holdSpeedMul 0.4, decideMul 4, dryAfter_s 90 / dryRamp_s 180, shootRange_m 28, utility.shotCost 0.04.
+  - Fouls: rolls happen per contact every 0.1 s, so real time gave 114 fouls. Overlay: tackle.refereeMul [0.25, 0.35, 0.45], and ai.levels tugP × 0.3 and slideRate_perS × 0.5.
+  - src/game/sim.js `simLevel`: a SIMULATION match uses the same-named entry of the overlaid ai.levels. Before, the base level object was kept, so a levels overlay never applied.
+- **SIMULATION, 40 × 2×45 min, U26 → U27:**
+
+  | Metric | U26 | U27 | Real |
+  |---|---|---|---|
+  | Goals | 37 | 17.6 | 2.6–2.9 |
+  | Shots | 325 | 98 | 25–30 |
+  | Passes | 3308 | 1254 | 850–945 |
+  | Ball in play (min) | 78 | 62 | 55–59 |
+  | Fouls | 50 | 48 | 21–30 |
+  | Yellows | 12 | 4 | 3–5 |
+  | Corners | 44 | 14 | ~10 |
+  | Goal kicks | 26 | 19 | ~15 |
+
+  - Gate 0/8, with several bands near (goals per shot 0.17, on target 0.42, completion 0.75). Saves per on target 0.59.
+- **Tests:**
+  - New tests/u27-tempo.test.mjs (3): SIM take beat vs arcade, clock through dead phases, SIM level mapping.
+  - Golden re-recorded: ai.test GOLDEN_AI_3600 3261882464 → 948389298 (strike error).
+  - u21 pin: shotErr is off in the pre-U22 pin (unchanged). The shipped hash 2237975688 → 4180694251, and the score 0-0 → 0-1.
+- **Verified:**
+  - Non-browser: 853 + 3 tests; only the known match-view failure; 1 todo.
+  - The aiThink allocation test failed once in a parallel run and passed alone and in the full suite.
+  - Browser: 138 tests, all pass; 2 todo.
+  - Fun acceptance: 1.62 goals, the rest in band.
+  - Academies (30 seeds): 3v1 shot 0.30 / goal 0.23, counter lost 0.67, own throws out untouched 0.
+- **Open:**
+  - SIMULATION shots (98 vs 25–30), goals and keeper saves → P7 and P8.
+  - Arcade goals 1.3 → P9.
+  - SIMULATION reds 1.3 per match (real ~0.1–0.2).
+  - Max top speed 44.5 km/h in one match (knock-on dribble sprint).

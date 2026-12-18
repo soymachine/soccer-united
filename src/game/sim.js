@@ -52,7 +52,7 @@ const HELD = BALL_FLAGS.HELD;
 export function createSim(T) {
   const ctx = {
     T,
-    Tbase: T, simOn: 0, Tsim: null, TsimSrc: null,   // U26 (D-U26-2): arcade tuning, SIMULATION tuning (retuneSim)
+    Tbase: T, simOn: 0, Tsim: null, TsimSrc: null, simLvSrc: null,   // U26 (D-U26-2): arcade tuning, SIMULATION tuning (retuneSim)
     dt: 1 / (T.gameplay.sim?.rate_hz ?? 60),
     BP: makeBallParams(T),
     SP: makeSeparationParams(T),
@@ -333,7 +333,7 @@ function ensureAux(state) {
  */
 function syncPitch(ctx, state) {
   if ((state.aux.sim ? 1 : 0) !== ctx.simOn) retuneSim(ctx, state.aux.sim ? 1 : 0);
-  else if (ctx.simOn && ctx.T.ai.level !== ctx.Tbase.ai.level) ctx.T.ai.level = ctx.Tbase.ai.level;   // difficulty set on the base T
+  else if (ctx.simOn && ctx.simLvSrc !== ctx.Tbase.ai.level) simLevel(ctx);   // difficulty set on the base T
   const ps = state.aux.pitch;
   if (ps > 0 && ps !== PITCH_SCALE) setPitchScale(ps);
   const T = ctx.T;
@@ -372,13 +372,25 @@ function retuneSim(ctx, on) {
   if (on && ctx.TsimSrc !== B) { ctx.Tsim = simTuning(B); ctx.TsimSrc = B; }
   ctx.simOn = on;
   ctx.T = on ? ctx.Tsim : B;
-  if (on) ctx.T.ai.level = B.ai.level;
+  if (on) simLevel(ctx);
   const T = ctx.T, dt = ctx.dt;
   makeSeparationParams(T, ctx.SP); ctx.SP.dt = dt;
   ctx.stamBucket = T.gameplay.player?.stamina?.enabled ? (T.gameplay.player.stamina.bucket ?? 32) : 0;
   ctx.bpKey.fill(-1); ctx.cdKey[0] = -1;
   ctx.mpKey.fill(-1); ctx.mpSpd.fill(-1);
   ctx.aiSrc = null; ctx.tacDirty = 1;
+}
+
+/**
+ * U27: the SIMULATION level = the same-named entry of the SIMULATION ai.levels (the base T.ai.level is one
+ * of the base levels, set by tuning.applyOptions), so an overlay on ai.levels applies too.
+ */
+function simLevel(ctx) {
+  const B = ctx.Tbase.ai, S = ctx.T.ai;
+  ctx.simLvSrc = B.level;
+  let lv = B.level;
+  if (B.levels && S.levels) for (const k in B.levels) if (B.levels[k] === B.level && S.levels[k]) { lv = S.levels[k]; break; }
+  S.level = lv;
 }
 
 /** U26: T with gameplay.simulation.overlay deep-merged (a new object on every overlaid path). */

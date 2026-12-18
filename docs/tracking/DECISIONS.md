@@ -2038,3 +2038,18 @@ browser tests.
 ### D-U26-3: the CPU pass receiver brakes or waits when it has time (R1 P3, all modes, 2026-12-18)
 - Owner chose P3 A. He goes to the first spot on the ball path he reaches jogging with 0.25 s to spare, only if no opponent can get there 0.3 s sooner. Otherwise he attacks the ball as before.
 - Waiting unconditionally lost possession (counter lost 0.67 → 0.93); the opponent check fixed it (0.63).
+
+### D-U27-1: SIMULATION tempo: the receiver controls before deciding; fouls scaled to real time (R2 P4, 2026-12-18)
+- Owner chose P4 A. Arcade decides on the first touch, every 0.25 s; that is right for its ×18 clock and far too fast in real time (33 passes per real minute).
+- In SIMULATION an unpressed receiver holds the ball 2 s at a slow carry. Decisions come every 1 s, shot urgency starts after 90 s, the shot range is 28 m and a shot costs 0.04 xG.
+- Foul rolls are per contact every 0.1 s, so they are time-based. The referee multiplier (×0.35) and the CPU tug / slide rates scale them down in SIMULATION only.
+- The overlay can now carry ai.levels (sim.js simLevel).
+
+### D-U27-2: SIMULATION dead-ball time and a running clock (R2 P5, 2026-12-18)
+- Owner chose P5 A. The CPU taker waits a real restart time, the keeper holds a catch 4–6 s, goals pause 15 s, and the clock never stops, as in real football. Ball in play 78 → 62 of 90 min.
+- A human taker still takes when he presses.
+
+### D-U27-3: CPU strike error by distance and pressure, in all modes (R2 P6, 2026-12-18)
+- Owner chose P6 A. The CPU shot was nearly always true: 8 % went out, and 71 % from 11–18 m scored.
+- The new error is σ (3° + 0.4° per metre beyond 16 m + up to 5° when pressed), scaled by the shooting attribute.
+- Arcade becomes realistic in its proportions (gate 6/8, 0.107 goals per shot) but scores 1.3 goals per 5-min match. The fun floor drops from 2 to 1.5, and the owner can move it to SIMULATION only (P9 B).

@@ -163,6 +163,8 @@
     "shotPowerPerM": 0.02,
     "shotNoiseBase": 0.6,
     "shotNoisePerPow": 1.0,
+    "shotErr": { "base_deg": 3, "fromM": 16, "perM_deg": 0.4, "press_deg": 5, "pressR_m": 2.5, "attrBase": 1.3, "attrPerPoint": 0.06 },
+    "_U27_shotErr_doc": "U27 P6 (D-U27-3): CPU strike error on top of the level aim noise (ai/carrier.js case SHOOT): gaussian sigma_deg = (base_deg + perM_deg x max(0, dist - fromM) + press_deg x (1 - nearestOpp / pressR_m) when an opponent is within pressR_m) x (attrBase - attrPerPoint x shooting). Before, 8 % of CPU shots went out of play (real ~35-40 % off target) and 71 % of shots from 11-18 m scored. All modes. Not scaled with the pitch (goal-tied). Arcade realism, 40 matches: gate 4/8 -> 6/8, goals per shot 0.162 -> 0.107, on target 0.35, saves per on target 0.69, goal kicks 0.4 -> 1.3; goals per 2x150 s match 2.2 -> 1.3 (below acceptance.goalsPerMatch 2: owner trade-off, realism first; base 2 / perM 0.25 / press 3 gave 1.6 and gate 3/8).",
     "longMaxDepth_m": 73,
     "longMinFwd_m": 26,
     "longMax_m": 62,

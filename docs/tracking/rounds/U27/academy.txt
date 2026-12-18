@@ -1,0 +1,4 @@
+three_v_one  n 30 | restarted 1 | shot 0.3 | goal 0.23 | lost 0.37 | out 0.07 (untouched 0) | kept null | box 0.87
+counter      n 30 | restarted 1 | shot 0.07 | goal 0 | lost 0.67 | out 0.03 (untouched 0) | kept null | box 0.3
+corner       n 30 | restarted 1 | shot 0.73 | goal 0.03 | lost 0.23 | out 0.1 (untouched 0) | kept 0.07 | box 1
+throw_own    n 30 | restarted 1 | shot 0 | goal 0 | lost 0.43 | out 0.07 (untouched 0) | kept 0.87 | box 0

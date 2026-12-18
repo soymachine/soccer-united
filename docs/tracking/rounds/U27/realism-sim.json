@@ -1,0 +1,4192 @@
+{
+ "args": {
+  "matches": 40,
+  "seed0": 1,
+  "half": 2700,
+  "round": "U27",
+  "jobs": 4,
+  "quiet": true,
+  "sim": true,
+  "out": "docs/tracking/rounds/U27/realism-sim.md"
+ },
+ "summary": {
+  "matches": 40,
+  "halfLength_s": 2700,
+  "pitchScale": 1,
+  "pitch_m": [
+   68.047,
+   109.928
+  ],
+  "totals": {
+   "goals": 17.55,
+   "shots": 97.9,
+   "onTarget": 41.05,
+   "saves": 24.175,
+   "passes": 1253.575,
+   "fouls": 48.325,
+   "yellows": 4.025,
+   "reds": 1.275,
+   "offsides": 11.35,
+   "throwIns": 54.775,
+   "corners": 14,
+   "goalKicks": 19.075,
+   "freeKicks": 56.775,
+   "penalties": 2.9,
+   "ballInPlay_min": 61.764
+  },
+  "perRealMinute": {
+   "shots": 1.087,
+   "passes": 13.918,
+   "throwIns": 0.608,
+   "fouls": 0.537,
+   "compression": 1
+  },
+  "ratios": {
+   "goalsPerShot": 0.172,
+   "onTargetPerShot": 0.419,
+   "savesPerOnTarget": 0.589,
+   "passCompletion": 0.751,
+   "longBallShare": 0.064,
+   "foulsPerYellow": 12.006,
+   "setPieceGoalShare": 0.432,
+   "ballInPlayShare": 0.686
+  },
+  "shotZones": {
+   "six": {
+    "shots": 1.2,
+    "goals": 0.7,
+    "conv": 0.583,
+    "share": 0.012
+   },
+   "box": {
+    "shots": 36.15,
+    "goals": 10.9,
+    "conv": 0.302,
+    "share": 0.369
+   },
+   "out": {
+    "shots": 60.55,
+    "goals": 4.95,
+    "conv": 0.082,
+    "share": 0.618
+   }
+  },
+  "passes": {
+   "byLength_m": {
+    "<10": {
+     "n": 16461,
+     "comp": 0.737
+    },
+    "10-20": {
+     "n": 17526,
+     "comp": 0.837
+    },
+    "20-32": {
+     "n": 12941,
+     "comp": 0.695
+    },
+    ">=32": {
+     "n": 3215,
+     "comp": 0.574
+    }
+   },
+   "pressed": {
+    "n": 26523,
+    "comp": 0.656
+   },
+   "free": {
+    "n": 23620,
+    "comp": 0.856
+   }
+  },
+  "goalMinutes15": [
+   123,
+   113,
+   138,
+   107,
+   113,
+   108
+  ],
+  "results": {
+   "draws": 0.125,
+   "nilNil": 0,
+   "homeWins": 0.4,
+   "awayWins": 0.475,
+   "homeGoals": 8.4,
+   "awayGoals": 9.15
+  },
+  "physical": {
+   "metresPerRealMin": 181.215,
+   "sprintsPerRealMin": 8.816,
+   "walkShare": 0.254,
+   "over25kmhShare": 0.127,
+   "topKmhMean": 34.224,
+   "topKmhMax": 44.532
+  },
+  "notModelled": [
+   "substitutions and injuries are not played in the CPU-vs-CPU match sim (manager layer only)"
+  ],
+  "gate": {
+   "goalsPerShot": {
+    "value": 0.172,
+    "target": "0.09–0.13",
+    "pass": false
+   },
+   "onTargetPerShot": {
+    "value": 0.419,
+    "target": "0.3–0.4",
+    "pass": false
+   },
+   "savesPerOnTarget": {
+    "value": 0.589,
+    "target": "0.65–0.75",
+    "pass": false
+   },
+   "passCompletion": {
+    "value": 0.751,
+    "target": "0.78–0.86",
+    "pass": false
+   },
+   "longBallShare": {
+    "value": 0.064,
+    "target": "0.08–0.16",
+    "pass": false
+   },
+   "foulsPerYellow": {
+    "value": 12.006,
+    "target": "4.5–7.5",
+    "pass": false
+   },
+   "setPieceGoalShare": {
+    "value": 0.432,
+    "target": "0.15–0.3",
+    "pass": false
+   },
+   "lateGoals": {
+    "value": "221 in 60-90' vs 236 in 0-30'",
+    "target": "more in the last third",
+    "pass": false
+   }
+  },
+  "gatePassed": 0,
+  "pass": false,
+  "real": {
+   "goals": "2.6-2.9 (1990: ~2.1-2.5, UNVERIFIED)",
+   "shots": "25-30",
+   "onTarget": "8-10",
+   "passes": "850-945",
+   "fouls": "21-30",
+   "yellows": "3-5",
+   "offsides": "3-4",
+   "throwIns": "35-45",
+   "corners": "9.5-10.6",
+   "ballInPlay_min": "55-59",
+   "metresPerRealMin": "110-128 (10-11.5 km / 90 min)",
+   "walkShare": "~0.4-0.5 (walking / standing, < 7 km/h)",
+   "over25kmhShare": "~0.02-0.03",
+   "topKmh": "32-35 (max ~37)"
+  }
+ },
+ "matches": [
+  {
+   "seed": 1,
+   "home": "BRA",
+   "away": "ENG",
+   "score": [
+    3,
+    4
+   ],
+   "goals": 7,
+   "shots": [
+    27,
+    39
+   ],
+   "onTarget": [
+    9,
+    13
+   ],
+   "saves": [
+    9,
+    6
+   ],
+   "fouls": 73,
+   "yellows": 5,
+   "reds": 4,
+   "offsides": 1,
+   "realism": {
+    "restarts": {
+     "throw": 45,
+     "corner": 11,
+     "goalkick": 27,
+     "freekick": 69,
+     "penalty": 5,
+     "kickoff": 8
+    },
+    "shotZone": {
+     "six": [
+      2,
+      1
+     ],
+     "box": [
+      28,
+      4
+     ],
+     "out": [
+      36,
+      2
+     ]
+    },
+    "passBin": [
+     [
+      371,
+      255
+     ],
+     [
+      422,
+      384
+     ],
+     [
+      363,
+      282
+     ],
+     [
+      65,
+      48
+     ]
+    ],
+    "pressed": [
+     709,
+     518
+    ],
+    "free": [
+     512,
+     451
+    ],
+    "longAll": 65,
+    "passAll": 1221,
+    "goalMin": [
+     1,
+     2,
+     4,
+     0,
+     0,
+     0
+    ],
+    "setPieceGoals": 3,
+    "ownGoals": 0,
+    "openGoals": 4,
+    "homeGoals": 3,
+    "awayGoals": 4,
+    "liveS": 5404.233333338839,
+    "playS": 3601.450000018246,
+    "dist": 185044.7230572902,
+    "walkS": 15962.299999851866,
+    "fastS": 6764.016666652385,
+    "playerS": 63115.21667245652,
+    "sprints": 8042,
+    "topKmh": 37.83854262077925,
+    "topKmhSum": 33.84248354405719
+   }
+  },
+  {
+   "seed": 2,
+   "home": "ENG",
+   "away": "BRA",
+   "score": [
+    13,
+    11
+   ],
+   "goals": 24,
+   "shots": [
+    64,
+    51
+   ],
+   "onTarget": [
+    25,
+    19
+   ],
+   "saves": [
+    8,
+    12
+   ],
+   "fouls": 69,
+   "yellows": 8,
+   "reds": 2,
+   "offsides": 2,
+   "realism": {
+    "restarts": {
+     "throw": 47,
+     "corner": 16,
+     "goalkick": 26,
+     "freekick": 69,
+     "penalty": 2,
+     "kickoff": 25
+    },
+    "shotZone": {
+     "six": [
+      1,
+      1
+     ],
+     "box": [
+      42,
+      19
+     ],
+     "out": [
+      72,
+      4
+     ]
+    },
+    "passBin": [
+     [
+      400,
+      260
+     ],
+     [
+      384,
+      334
+     ],
+     [
+      329,
+      241
+     ],
+     [
+      71,
+      47
+     ]
+    ],
+    "pressed": [
+     728,
+     498
+    ],
+    "free": [
+     456,
+     384
+    ],
+    "longAll": 71,
+    "passAll": 1184,
+    "goalMin": [
+     2,
+     2,
+     6,
+     3,
+     6,
+     5
+    ],
+    "setPieceGoals": 11,
+    "ownGoals": 0,
+    "openGoals": 13,
+    "homeGoals": 13,
+    "awayGoals": 11,
+    "liveS": 5399.983333338901,
+    "playS": 3307.233333347833,
+    "dist": 192644.00856415782,
+    "walkS": 15840.999999853631,
+    "fastS": 7487.683333308521,
+    "playerS": 64189.18333934198,
+    "sprints": 9037,
+    "topKmh": 37.895353902573824,
+    "topKmhSum": 34.811703578194944
+   }
+  },
+  {
+   "seed": 3,
+   "home": "NED",
+   "away": "DEN",
+   "score": [
+    10,
+    4
+   ],
+   "goals": 14,
+   "shots": [
+    52,
+    30
+   ],
+   "onTarget": [
+    18,
+    13
+   ],
+   "saves": [
+    9,
+    8
+   ],
+   "fouls": 34,
+   "yellows": 1,
+   "reds": 0,
+   "offsides": 11,
+   "realism": {
+    "restarts": {
+     "throw": 64,
+     "corner": 4,
+     "goalkick": 25,
+     "freekick": 44,
+     "penalty": 1,
+     "kickoff": 15
+    },
+    "shotZone": {
+     "six": [
+      0,
+      0
+     ],
+     "box": [
+      29,
+      7
+     ],
+     "out": [
+      53,
+      7
+     ]
+    },
+    "passBin": [
+     [
+      452,
+      351
+     ],
+     [
+      441,
+      390
+     ],
+     [
+      315,
+      198
+     ],
+     [
+      101,
+      62
+     ]
+    ],
+    "pressed": [
+     625,
+     401
+    ],
+    "free": [
+     684,
+     600
+    ],
+    "longAll": 101,
+    "passAll": 1309,
+    "goalMin": [
+     1,
+     3,
+     3,
+     3,
+     1,
+     3
+    ],
+    "setPieceGoals": 5,
+    "ownGoals": 0,
+    "openGoals": 9,
+    "homeGoals": 10,
+    "awayGoals": 4,
+    "liveS": 5399.983333338901,
+    "playS": 4037.0500000237926,
+    "dist": 242351.13056438486,
+    "walkS": 22747.03333308647,
+    "fastS": 10633.816666596073,
+    "playerS": 80741.00000274283,
+    "sprints": 11438,
+    "topKmh": 39.51928614849934,
+    "topKmhSum": 34.2751656197114
+   }
+  },
+  {
+   "seed": 4,
+   "home": "DEN",
+   "away": "NED",
+   "score": [
+    6,
+    12
+   ],
+   "goals": 18,
+   "shots": [
+    39,
+    58
+   ],
+   "onTarget": [
+    13,
+    31
+   ],
+   "saves": [
+    19,
+    7
+   ],
+   "fouls": 42,
+   "yellows": 4,
+   "reds": 0,
+   "offsides": 11,
+   "realism": {
+    "restarts": {
+     "throw": 47,
+     "corner": 20,
+     "goalkick": 20,
+     "freekick": 49,
+     "penalty": 4,
+     "kickoff": 19
+    },
+    "shotZone": {
+     "six": [
+      0,
+      0
+     ],
+     "box": [
+      45,
+      13
+     ],
+     "out": [
+      52,
+      5
+     ]
+    },
+    "passBin": [
+     [
+      365,
+      266
+     ],
+     [
+      422,
+      361
+     ],
+     [
+      306,
+      202
+     ],
+     [
+      106,
+      56
+     ]
+    ],
+    "pressed": [
+     569,
+     347
+    ],
+    "free": [
+     630,
+     538
+    ],
+    "longAll": 106,
+    "passAll": 1199,
+    "goalMin": [
+     2,
+     2,
+     5,
+     1,
+     4,
+     4
+    ],
+    "setPieceGoals": 9,
+    "ownGoals": 0,
+    "openGoals": 9,
+    "homeGoals": 6,
+    "awayGoals": 12,
+    "liveS": 5404.266666672172,
+    "playS": 3736.5833333533,
+    "dist": 230412.1290545596,
+    "walkS": 20247.899999789504,
+    "fastS": 10593.516666596659,
+    "playerS": 74731.66667080866,
+    "sprints": 10877,
+    "topKmh": 39.258011412028274,
+    "topKmhSum": 33.801215726312826
+   }
+  },
+  {
+   "seed": 5,
+   "home": "NGA",
+   "away": "CIV",
+   "score": [
+    8,
+    11
+   ],
+   "goals": 19,
+   "shots": [
+    77,
+    59
+   ],
+   "onTarget": [
+    23,
+    23
+   ],
+   "saves": [
+    12,
+    15
+   ],
+   "fouls": 59,
+   "yellows": 8,
+   "reds": 1,
+   "offsides": 19,
+   "realism": {
+    "restarts": {
+     "throw": 40,
+     "corner": 14,
+     "goalkick": 19,
+     "freekick": 74,
+     "penalty": 4,
+     "kickoff": 20
+    },
+    "shotZone": {
+     "six": [
+      1,
+      1
+     ],
+     "box": [
+      41,
+      14
+     ],
+     "out": [
+      94,
+      4
+     ]
+    },
+    "passBin": [
+     [
+      416,
+      215
+     ],
+     [
+      311,
+      235
+     ],
+     [
+      427,
+      269
+     ],
+     [
+      113,
+      64
+     ]
+    ],
+    "pressed": [
+     765,
+     409
+    ],
+    "free": [
+     502,
+     374
+    ],
+    "longAll": 113,
+    "passAll": 1267,
+    "goalMin": [
+     5,
+     4,
+     1,
+     1,
+     4,
+     4
+    ],
+    "setPieceGoals": 8,
+    "ownGoals": 0,
+    "openGoals": 11,
+    "homeGoals": 8,
+    "awayGoals": 11,
+    "liveS": 5399.983333338901,
+    "playS": 3499.100000016943,
+    "dist": 236127.6976828025,
+    "walkS": 13275.916666557625,
+    "fastS": 11411.083333251428,
+    "playerS": 69807.60000528846,
+    "sprints": 12386,
+    "topKmh": 38.377231200000004,
+    "topKmhSum": 34.35231717459837
+   }
+  },
+  {
+   "seed": 6,
+   "home": "CIV",
+   "away": "NGA",
+   "score": [
+    14,
+    10
+   ],
+   "goals": 24,
+   "shots": [
+    76,
+    41
+   ],
+   "onTarget": [
+    31,
+    17
+   ],
+   "saves": [
+    7,
+    17
+   ],
+   "fouls": 45,
+   "yellows": 4,
+   "reds": 1,
+   "offsides": 15,
+   "realism": {
+    "restarts": {
+     "throw": 46,
+     "corner": 14,
+     "goalkick": 18,
+     "freekick": 57,
+     "penalty": 3,
+     "kickoff": 25
+    },
+    "shotZone": {
+     "six": [
+      3,
+      2
+     ],
+     "box": [
+      48,
+      17
+     ],
+     "out": [
+      66,
+      5
+     ]
+    },
+    "passBin": [
+     [
+      338,
+      207
+     ],
+     [
+      347,
+      265
+     ],
+     [
+      439,
+      277
+     ],
+     [
+      102,
+      64
+     ]
+    ],
+    "pressed": [
+     685,
+     393
+    ],
+    "free": [
+     541,
+     420
+    ],
+    "longAll": 102,
+    "passAll": 1226,
+    "goalMin": [
+     5,
+     7,
+     5,
+     3,
+     2,
+     2
+    ],
+    "setPieceGoals": 7,
+    "ownGoals": 0,
+    "openGoals": 17,
+    "homeGoals": 14,
+    "awayGoals": 10,
+    "liveS": 5411.6500000053975,
+    "playS": 3667.8500000190916,
+    "dist": 236648.91803797559,
+    "walkS": 14468.7499998736,
+    "fastS": 11100.716666589278,
+    "playerS": 71734.63333817312,
+    "sprints": 12229,
+    "topKmh": 38.68587408794874,
+    "topKmhSum": 34.68641248116717
+   }
+  },
+  {
+   "seed": 7,
+   "home": "COL",
+   "away": "NOR",
+   "score": [
+    5,
+    8
+   ],
+   "goals": 13,
+   "shots": [
+    53,
+    51
+   ],
+   "onTarget": [
+    19,
+    25
+   ],
+   "saves": [
+    17,
+    14
+   ],
+   "fouls": 56,
+   "yellows": 7,
+   "reds": 1,
+   "offsides": 12,
+   "realism": {
+    "restarts": {
+     "throw": 64,
+     "corner": 24,
+     "goalkick": 36,
+     "freekick": 63,
+     "penalty": 5,
+     "kickoff": 14
+    },
+    "shotZone": {
+     "six": [
+      2,
+      2
+     ],
+     "box": [
+      44,
+      10
+     ],
+     "out": [
+      58,
+      1
+     ]
+    },
+    "passBin": [
+     [
+      438,
+      351
+     ],
+     [
+      446,
+      370
+     ],
+     [
+      270,
+      194
+     ],
+     [
+      59,
+      21
+     ]
+    ],
+    "pressed": [
+     706,
+     513
+    ],
+    "free": [
+     507,
+     423
+    ],
+    "longAll": 59,
+    "passAll": 1213,
+    "goalMin": [
+     3,
+     0,
+     4,
+     4,
+     1,
+     1
+    ],
+    "setPieceGoals": 7,
+    "ownGoals": 0,
+    "openGoals": 6,
+    "homeGoals": 5,
+    "awayGoals": 8,
+    "liveS": 5399.983333338901,
+    "playS": 3398.200000015658,
+    "dist": 213647.16915476823,
+    "walkS": 15725.383333188647,
+    "fastS": 10167.59999993619,
+    "playerS": 65361.33333958078,
+    "sprints": 12468,
+    "topKmh": 40.05823421078435,
+    "topKmhSum": 34.66549176474605
+   }
+  },
+  {
+   "seed": 8,
+   "home": "NOR",
+   "away": "COL",
+   "score": [
+    3,
+    4
+   ],
+   "goals": 7,
+   "shots": [
+    31,
+    43
+   ],
+   "onTarget": [
+    13,
+    23
+   ],
+   "saves": [
+    19,
+    10
+   ],
+   "fouls": 35,
+   "yellows": 4,
+   "reds": 1,
+   "offsides": 22,
+   "realism": {
+    "restarts": {
+     "throw": 42,
+     "corner": 14,
+     "goalkick": 24,
+     "freekick": 53,
+     "penalty": 4,
+     "kickoff": 8
+    },
+    "shotZone": {
+     "six": [
+      0,
+      0
+     ],
+     "box": [
+      31,
+      5
+     ],
+     "out": [
+      43,
+      2
+     ]
+    },
+    "passBin": [
+     [
+      545,
+      463
+     ],
+     [
+      500,
+      441
+     ],
+     [
+      265,
+      191
+     ],
+     [
+      79,
+      35
+     ]
+    ],
+    "pressed": [
+     520,
+     326
+    ],
+    "free": [
+     869,
+     804
+    ],
+    "longAll": 79,
+    "passAll": 1389,
+    "goalMin": [
+     2,
+     2,
+     1,
+     0,
+     0,
+     2
+    ],
+    "setPieceGoals": 1,
+    "ownGoals": 0,
+    "openGoals": 6,
+    "homeGoals": 3,
+    "awayGoals": 4,
+    "liveS": 5399.983333338901,
+    "playS": 4042.7333333571983,
+    "dist": 222960.84459224556,
+    "walkS": 26738.433333028388,
+    "fastS": 9113.799999951525,
+    "playerS": 79408.28333638646,
+    "sprints": 10711,
+    "topKmh": 40.556938710061026,
+    "topKmhSum": 35.100935608183576
+   }
+  },
+  {
+   "seed": 9,
+   "home": "ROU",
+   "away": "KSA",
+   "score": [
+    10,
+    6
+   ],
+   "goals": 16,
+   "shots": [
+    61,
+    42
+   ],
+   "onTarget": [
+    31,
+    12
+   ],
+   "saves": [
+    7,
+    22
+   ],
+   "fouls": 35,
+   "yellows": 1,
+   "reds": 1,
+   "offsides": 16,
+   "realism": {
+    "restarts": {
+     "throw": 46,
+     "corner": 14,
+     "goalkick": 20,
+     "freekick": 49,
+     "penalty": 2,
+     "kickoff": 17
+    },
+    "shotZone": {
+     "six": [
+      2,
+      1
+     ],
+     "box": [
+      43,
+      12
+     ],
+     "out": [
+      58,
+      0
+     ]
+    },
+    "passBin": [
+     [
+      406,
+      313
+     ],
+     [
+      472,
+      408
+     ],
+     [
+      376,
+      271
+     ],
+     [
+      90,
+      53
+     ]
+    ],
+    "pressed": [
+     620,
+     398
+    ],
+    "free": [
+     724,
+     647
+    ],
+    "longAll": 90,
+    "passAll": 1344,
+    "goalMin": [
+     3,
+     2,
+     6,
+     4,
+     0,
+     1
+    ],
+    "setPieceGoals": 6,
+    "ownGoals": 1,
+    "openGoals": 10,
+    "homeGoals": 10,
+    "awayGoals": 6,
+    "liveS": 5408.916666672104,
+    "playS": 3970.4833333562783,
+    "dist": 237636.04412779608,
+    "walkS": 18562.699999814027,
+    "fastS": 9677.149999943327,
+    "playerS": 78502.05000326413,
+    "sprints": 10895,
+    "topKmh": 37.62234928030478,
+    "topKmhSum": 34.01351363684994
+   }
+  },
+  {
+   "seed": 10,
+   "home": "KSA",
+   "away": "ROU",
+   "score": [
+    4,
+    3
+   ],
+   "goals": 7,
+   "shots": [
+    51,
+    23
+   ],
+   "onTarget": [
+    30,
+    8
+   ],
+   "saves": [
+    5,
+    26
+   ],
+   "fouls": 29,
+   "yellows": 1,
+   "reds": 2,
+   "offsides": 23,
+   "realism": {
+    "restarts": {
+     "throw": 60,
+     "corner": 17,
+     "goalkick": 9,
+     "freekick": 50,
+     "penalty": 2,
+     "kickoff": 8
+    },
+    "shotZone": {
+     "six": [
+      0,
+      0
+     ],
+     "box": [
+      34,
+      5
+     ],
+     "out": [
+      40,
+      2
+     ]
+    },
+    "passBin": [
+     [
+      433,
+      355
+     ],
+     [
+      534,
+      477
+     ],
+     [
+      340,
+      239
+     ],
+     [
+      84,
+      52
+     ]
+    ],
+    "pressed": [
+     607,
+     426
+    ],
+    "free": [
+     784,
+     697
+    ],
+    "longAll": 84,
+    "passAll": 1391,
+    "goalMin": [
+     1,
+     0,
+     4,
+     0,
+     0,
+     2
+    ],
+    "setPieceGoals": 1,
+    "ownGoals": 0,
+    "openGoals": 6,
+    "homeGoals": 4,
+    "awayGoals": 3,
+    "liveS": 5406.666666672137,
+    "playS": 4137.700000023936,
+    "dist": 219986.8517416942,
+    "walkS": 21150.666666443034,
+    "fastS": 7986.183333301266,
+    "playerS": 77592.46667014257,
+    "sprints": 9421,
+    "topKmh": 38.34423818082078,
+    "topKmhSum": 33.86291300204077
+   }
+  },
+  {
+   "seed": 11,
+   "home": "SEN",
+   "away": "NED",
+   "score": [
+    6,
+    6
+   ],
+   "goals": 12,
+   "shots": [
+    35,
+    59
+   ],
+   "onTarget": [
+    15,
+    20
+   ],
+   "saves": [
+    14,
+    10
+   ],
+   "fouls": 54,
+   "yellows": 6,
+   "reds": 2,
+   "offsides": 13,
+   "realism": {
+    "restarts": {
+     "throw": 72,
+     "corner": 12,
+     "goalkick": 10,
+     "freekick": 64,
+     "penalty": 3,
+     "kickoff": 13
+    },
+    "shotZone": {
+     "six": [
+      1,
+      1
+     ],
+     "box": [
+      28,
+      5
+     ],
+     "out": [
+      65,
+      5
+     ]
+    },
+    "passBin": [
+     [
+      367,
+      285
+     ],
+     [
+      412,
+      348
+     ],
+     [
+      340,
+      230
+     ],
+     [
+      98,
+      57
+     ]
+    ],
+    "pressed": [
+     598,
+     389
+    ],
+    "free": [
+     619,
+     531
+    ],
+    "longAll": 98,
+    "passAll": 1217,
+    "goalMin": [
+     2,
+     2,
+     2,
+     1,
+     2,
+     3
+    ],
+    "setPieceGoals": 4,
+    "ownGoals": 0,
+    "openGoals": 8,
+    "homeGoals": 6,
+    "awayGoals": 6,
+    "liveS": 5415.2666666720115,
+    "playS": 3729.966666686549,
+    "dist": 226269.0764816675,
+    "walkS": 18132.06666648696,
+    "fastS": 9849.483333274153,
+    "playerS": 73189.35000450109,
+    "sprints": 10806,
+    "topKmh": 38.377231200000004,
+    "topKmhSum": 34.617846000275904
+   }
+  },
+  {
+   "seed": 12,
+   "home": "NED",
+   "away": "SEN",
+   "score": [
+    9,
+    8
+   ],
+   "goals": 17,
+   "shots": [
+    51,
+    28
+   ],
+   "onTarget": [
+    27,
+    15
+   ],
+   "saves": [
+    7,
+    18
+   ],
+   "fouls": 45,
+   "yellows": 4,
+   "reds": 1,
+   "offsides": 16,
+   "realism": {
+    "restarts": {
+     "throw": 48,
+     "corner": 10,
+     "goalkick": 16,
+     "freekick": 56,
+     "penalty": 5,
+     "kickoff": 18
+    },
+    "shotZone": {
+     "six": [
+      0,
+      0
+     ],
+     "box": [
+      25,
+      8
+     ],
+     "out": [
+      54,
+      9
+     ]
+    },
+    "passBin": [
+     [
+      398,
+      291
+     ],
+     [
+      412,
+      343
+     ],
+     [
+      347,
+      214
+     ],
+     [
+      95,
+      56
+     ]
+    ],
+    "pressed": [
+     635,
+     385
+    ],
+    "free": [
+     617,
+     519
+    ],
+    "longAll": 95,
+    "passAll": 1252,
+    "goalMin": [
+     2,
+     2,
+     2,
+     5,
+     4,
+     2
+    ],
+    "setPieceGoals": 8,
+    "ownGoals": 0,
+    "openGoals": 9,
+    "homeGoals": 9,
+    "awayGoals": 8,
+    "liveS": 5411.6500000053975,
+    "playS": 3823.4833333544066,
+    "dist": 234617.30440208223,
+    "walkS": 19192.716666471526,
+    "fastS": 10471.549999931767,
+    "playerS": 75648.41667059521,
+    "sprints": 11252,
+    "topKmh": 38.377231200000004,
+    "topKmhSum": 33.94757260683246
+   }
+  },
+  {
+   "seed": 13,
+   "home": "BUL",
+   "away": "SCO",
+   "score": [
+    8,
+    8
+   ],
+   "goals": 16,
+   "shots": [
+    38,
+    44
+   ],
+   "onTarget": [
+    18,
+    18
+   ],
+   "saves": [
+    10,
+    10
+   ],
+   "fouls": 49,
+   "yellows": 2,
+   "reds": 0,
+   "offsides": 17,
+   "realism": {
+    "restarts": {
+     "throw": 60,
+     "corner": 13,
+     "goalkick": 17,
+     "freekick": 65,
+     "penalty": 1,
+     "kickoff": 17
+    },
+    "shotZone": {
+     "six": [
+      0,
+      0
+     ],
+     "box": [
+      37,
+      12
+     ],
+     "out": [
+      45,
+      4
+     ]
+    },
+    "passBin": [
+     [
+      441,
+      350
+     ],
+     [
+      448,
+      394
+     ],
+     [
+      323,
+      240
+     ],
+     [
+      84,
+      52
+     ]
+    ],
+    "pressed": [
+     525,
+     341
+    ],
+    "free": [
+     771,
+     695
+    ],
+    "longAll": 84,
+    "passAll": 1296,
+    "goalMin": [
+     2,
+     2,
+     5,
+     1,
+     1,
+     5
+    ],
+    "setPieceGoals": 8,
+    "ownGoals": 0,
+    "openGoals": 8,
+    "homeGoals": 8,
+    "awayGoals": 8,
+    "liveS": 5405.366666672156,
+    "playS": 3734.7000000199428,
+    "dist": 204919.64637642063,
+    "walkS": 22600.54999975527,
+    "fastS": 7314.29999997771,
+    "playerS": 74694.00000415076,
+    "sprints": 8946,
+    "topKmh": 37.99383072406887,
+    "topKmhSum": 33.94775453580217
+   }
+  },
+  {
+   "seed": 14,
+   "home": "SCO",
+   "away": "BUL",
+   "score": [
+    5,
+    9
+   ],
+   "goals": 14,
+   "shots": [
+    43,
+    33
+   ],
+   "onTarget": [
+    20,
+    17
+   ],
+   "saves": [
+    8,
+    16
+   ],
+   "fouls": 51,
+   "yellows": 4,
+   "reds": 0,
+   "offsides": 12,
+   "realism": {
+    "restarts": {
+     "throw": 56,
+     "corner": 12,
+     "goalkick": 10,
+     "freekick": 60,
+     "penalty": 3,
+     "kickoff": 15
+    },
+    "shotZone": {
+     "six": [
+      3,
+      1
+     ],
+     "box": [
+      28,
+      7
+     ],
+     "out": [
+      45,
+      4
+     ]
+    },
+    "passBin": [
+     [
+      396,
+      304
+     ],
+     [
+      448,
+      389
+     ],
+     [
+      335,
+      241
+     ],
+     [
+      87,
+      52
+     ]
+    ],
+    "pressed": [
+     571,
+     375
+    ],
+    "free": [
+     695,
+     611
+    ],
+    "longAll": 87,
+    "passAll": 1266,
+    "goalMin": [
+     2,
+     3,
+     3,
+     1,
+     4,
+     1
+    ],
+    "setPieceGoals": 9,
+    "ownGoals": 2,
+    "openGoals": 5,
+    "homeGoals": 5,
+    "awayGoals": 9,
+    "liveS": 5402.433333338865,
+    "playS": 3810.4333333542404,
+    "dist": 215670.2523640571,
+    "walkS": 20754.83333311546,
+    "fastS": 7922.49999996886,
+    "playerS": 76208.66667046477,
+    "sprints": 9424,
+    "topKmh": 37.57970823472566,
+    "topKmhSum": 33.94137567986558
+   }
+  },
+  {
+   "seed": 15,
+   "home": "KSA",
+   "away": "TUR",
+   "score": [
+    9,
+    7
+   ],
+   "goals": 16,
+   "shots": [
+    53,
+    46
+   ],
+   "onTarget": [
+    24,
+    18
+   ],
+   "saves": [
+    11,
+    15
+   ],
+   "fouls": 35,
+   "yellows": 2,
+   "reds": 1,
+   "offsides": 20,
+   "realism": {
+    "restarts": {
+     "throw": 60,
+     "corner": 12,
+     "goalkick": 23,
+     "freekick": 53,
+     "penalty": 2,
+     "kickoff": 17
+    },
+    "shotZone": {
+     "six": [
+      1,
+      0
+     ],
+     "box": [
+      44,
+      13
+     ],
+     "out": [
+      54,
+      3
+     ]
+    },
+    "passBin": [
+     [
+      445,
+      337
+     ],
+     [
+      448,
+      382
+     ],
+     [
+      356,
+      263
+     ],
+     [
+      98,
+      48
+     ]
+    ],
+    "pressed": [
+     649,
+     428
+    ],
+    "free": [
+     698,
+     602
+    ],
+    "longAll": 98,
+    "passAll": 1347,
+    "goalMin": [
+     3,
+     3,
+     3,
+     3,
+     3,
+     1
+    ],
+    "setPieceGoals": 5,
+    "ownGoals": 0,
+    "openGoals": 11,
+    "homeGoals": 9,
+    "awayGoals": 7,
+    "liveS": 5406.766666672135,
+    "playS": 3897.4166666886813,
+    "dist": 233952.82970121922,
+    "walkS": 20120.516666458025,
+    "fastS": 9919.016666606474,
+    "playerS": 77899.83333673768,
+    "sprints": 10800,
+    "topKmh": 40.619307586083764,
+    "topKmhSum": 34.49675724260087
+   }
+  },
+  {
+   "seed": 16,
+   "home": "TUR",
+   "away": "KSA",
+   "score": [
+    5,
+    9
+   ],
+   "goals": 14,
+   "shots": [
+    44,
+    46
+   ],
+   "onTarget": [
+    18,
+    18
+   ],
+   "saves": [
+    11,
+    14
+   ],
+   "fouls": 42,
+   "yellows": 3,
+   "reds": 3,
+   "offsides": 14,
+   "realism": {
+    "restarts": {
+     "throw": 43,
+     "corner": 3,
+     "goalkick": 15,
+     "freekick": 54,
+     "penalty": 2,
+     "kickoff": 15
+    },
+    "shotZone": {
+     "six": [
+      0,
+      0
+     ],
+     "box": [
+      29,
+      8
+     ],
+     "out": [
+      61,
+      3
+     ]
+    },
+    "passBin": [
+     [
+      418,
+      329
+     ],
+     [
+      501,
+      432
+     ],
+     [
+      329,
+      255
+     ],
+     [
+      81,
+      50
+     ]
+    ],
+    "pressed": [
+     580,
+     389
+    ],
+    "free": [
+     749,
+     677
+    ],
+    "longAll": 81,
+    "passAll": 1329,
+    "goalMin": [
+     5,
+     2,
+     3,
+     3,
+     1,
+     0
+    ],
+    "setPieceGoals": 4,
+    "ownGoals": 2,
+    "openGoals": 10,
+    "homeGoals": 5,
+    "awayGoals": 9,
+    "liveS": 5399.983333338901,
+    "playS": 4048.9000000239434,
+    "dist": 222475.7092485234,
+    "walkS": 19707.516666464035,
+    "fastS": 8584.1166666259,
+    "playerS": 76149.60000381185,
+    "sprints": 10002,
+    "topKmh": 38.185417883816065,
+    "topKmhSum": 33.40400788455532
+   }
+  },
+  {
+   "seed": 17,
+   "home": "FRA",
+   "away": "IRN",
+   "score": [
+    9,
+    1
+   ],
+   "goals": 10,
+   "shots": [
+    36,
+    17
+   ],
+   "onTarget": [
+    16,
+    6
+   ],
+   "saves": [
+    5,
+    7
+   ],
+   "fouls": 46,
+   "yellows": 6,
+   "reds": 0,
+   "offsides": 14,
+   "realism": {
+    "restarts": {
+     "throw": 61,
+     "corner": 8,
+     "goalkick": 14,
+     "freekick": 58,
+     "penalty": 2,
+     "kickoff": 11
+    },
+    "shotZone": {
+     "six": [
+      1,
+      0
+     ],
+     "box": [
+      26,
+      9
+     ],
+     "out": [
+      26,
+      1
+     ]
+    },
+    "passBin": [
+     [
+      503,
+      422
+     ],
+     [
+      473,
+      408
+     ],
+     [
+      257,
+      169
+     ],
+     [
+      86,
+      46
+     ]
+    ],
+    "pressed": [
+     589,
+     381
+    ],
+    "free": [
+     730,
+     664
+    ],
+    "longAll": 86,
+    "passAll": 1319,
+    "goalMin": [
+     2,
+     3,
+     1,
+     1,
+     3,
+     0
+    ],
+    "setPieceGoals": 8,
+    "ownGoals": 0,
+    "openGoals": 2,
+    "homeGoals": 9,
+    "awayGoals": 1,
+    "liveS": 5399.983333338901,
+    "playS": 3929.7500000224263,
+    "dist": 235295.97506625848,
+    "walkS": 23121.316666414357,
+    "fastS": 10280.866666601209,
+    "playerS": 78595.00000324249,
+    "sprints": 11647,
+    "topKmh": 38.37723120000001,
+    "topKmhSum": 34.60758032259225
+   }
+  },
+  {
+   "seed": 18,
+   "home": "IRN",
+   "away": "FRA",
+   "score": [
+    5,
+    10
+   ],
+   "goals": 15,
+   "shots": [
+    36,
+    45
+   ],
+   "onTarget": [
+    17,
+    17
+   ],
+   "saves": [
+    7,
+    13
+   ],
+   "fouls": 35,
+   "yellows": 1,
+   "reds": 0,
+   "offsides": 12,
+   "realism": {
+    "restarts": {
+     "throw": 60,
+     "corner": 11,
+     "goalkick": 19,
+     "freekick": 46,
+     "penalty": 1,
+     "kickoff": 16
+    },
+    "shotZone": {
+     "six": [
+      1,
+      0
+     ],
+     "box": [
+      32,
+      9
+     ],
+     "out": [
+      48,
+      3
+     ]
+    },
+    "passBin": [
+     [
+      492,
+      406
+     ],
+     [
+      487,
+      417
+     ],
+     [
+      274,
+      191
+     ],
+     [
+      73,
+      40
+     ]
+    ],
+    "pressed": [
+     590,
+     392
+    ],
+    "free": [
+     736,
+     662
+    ],
+    "longAll": 73,
+    "passAll": 1326,
+    "goalMin": [
+     3,
+     1,
+     2,
+     3,
+     3,
+     3
+    ],
+    "setPieceGoals": 7,
+    "ownGoals": 3,
+    "openGoals": 8,
+    "homeGoals": 5,
+    "awayGoals": 10,
+    "liveS": 5399.983333338901,
+    "playS": 3998.016666689962,
+    "dist": 235699.94282924998,
+    "walkS": 23753.31666640516,
+    "fastS": 9815.249999941318,
+    "playerS": 79960.33333625793,
+    "sprints": 11625,
+    "topKmh": 40.04498709523825,
+    "topKmhSum": 34.92244621967524
+   }
+  },
+  {
+   "seed": 19,
+   "home": "URU",
+   "away": "SVN",
+   "score": [
+    9,
+    9
+   ],
+   "goals": 18,
+   "shots": [
+    64,
+    64
+   ],
+   "onTarget": [
+    25,
+    25
+   ],
+   "saves": [
+    16,
+    17
+   ],
+   "fouls": 49,
+   "yellows": 3,
+   "reds": 0,
+   "offsides": 13,
+   "realism": {
+    "restarts": {
+     "throw": 49,
+     "corner": 23,
+     "goalkick": 28,
+     "freekick": 59,
+     "penalty": 3,
+     "kickoff": 19
+    },
+    "shotZone": {
+     "six": [
+      2,
+      1
+     ],
+     "box": [
+      56,
+      12
+     ],
+     "out": [
+      70,
+      4
+     ]
+    },
+    "passBin": [
+     [
+      425,
+      290
+     ],
+     [
+      417,
+      320
+     ],
+     [
+      323,
+      223
+     ],
+     [
+      81,
+      33
+     ]
+    ],
+    "pressed": [
+     798,
+     511
+    ],
+    "free": [
+     448,
+     355
+    ],
+    "longAll": 81,
+    "passAll": 1246,
+    "goalMin": [
+     1,
+     2,
+     2,
+     3,
+     4,
+     6
+    ],
+    "setPieceGoals": 6,
+    "ownGoals": 1,
+    "openGoals": 12,
+    "homeGoals": 9,
+    "awayGoals": 9,
+    "liveS": 5418.316666671967,
+    "playS": 3594.2166666848207,
+    "dist": 235097.13428492416,
+    "walkS": 13635.38333321906,
+    "fastS": 10743.699999927807,
+    "playerS": 71884.33333813827,
+    "sprints": 12239,
+    "topKmh": 40.037532994852,
+    "topKmhSum": 34.67914008090739
+   }
+  },
+  {
+   "seed": 20,
+   "home": "SVN",
+   "away": "URU",
+   "score": [
+    4,
+    20
+   ],
+   "goals": 24,
+   "shots": [
+    22,
+    69
+   ],
+   "onTarget": [
+    14,
+    34
+   ],
+   "saves": [
+    14,
+    10
+   ],
+   "fouls": 64,
+   "yellows": 10,
+   "reds": 5,
+   "offsides": 2,
+   "realism": {
+    "restarts": {
+     "throw": 58,
+     "corner": 15,
+     "goalkick": 16,
+     "freekick": 58,
+     "penalty": 8,
+     "kickoff": 25
+    },
+    "shotZone": {
+     "six": [
+      0,
+      0
+     ],
+     "box": [
+      28,
+      11
+     ],
+     "out": [
+      63,
+      12
+     ]
+    },
+    "passBin": [
+     [
+      361,
+      259
+     ],
+     [
+      393,
+      321
+     ],
+     [
+      271,
+      208
+     ],
+     [
+      59,
+      33
+     ]
+    ],
+    "pressed": [
+     658,
+     458
+    ],
+    "free": [
+     426,
+     363
+    ],
+    "longAll": 59,
+    "passAll": 1084,
+    "goalMin": [
+     7,
+     4,
+     4,
+     4,
+     1,
+     4
+    ],
+    "setPieceGoals": 12,
+    "ownGoals": 1,
+    "openGoals": 12,
+    "homeGoals": 4,
+    "awayGoals": 20,
+    "liveS": 5401.350000005547,
+    "playS": 3307.566666681171,
+    "dist": 169786.50523109807,
+    "walkS": 13522.166666554042,
+    "fastS": 7372.533333310196,
+    "playerS": 55145.63333749957,
+    "sprints": 8385,
+    "topKmh": 39.60148662667447,
+    "topKmhSum": 33.849700494223846
+   }
+  },
+  {
+   "seed": 21,
+   "home": "SWE",
+   "away": "BEL",
+   "score": [
+    8,
+    10
+   ],
+   "goals": 18,
+   "shots": [
+    52,
+    47
+   ],
+   "onTarget": [
+    27,
+    22
+   ],
+   "saves": [
+    13,
+    19
+   ],
+   "fouls": 39,
+   "yellows": 1,
+   "reds": 1,
+   "offsides": 13,
+   "realism": {
+    "restarts": {
+     "throw": 50,
+     "corner": 12,
+     "goalkick": 15,
+     "freekick": 50,
+     "penalty": 2,
+     "kickoff": 19
+    },
+    "shotZone": {
+     "six": [
+      2,
+      1
+     ],
+     "box": [
+      43,
+      12
+     ],
+     "out": [
+      54,
+      4
+     ]
+    },
+    "passBin": [
+     [
+      432,
+      288
+     ],
+     [
+      477,
+      417
+     ],
+     [
+      349,
+      258
+     ],
+     [
+      89,
+      60
+     ]
+    ],
+    "pressed": [
+     699,
+     449
+    ],
+    "free": [
+     648,
+     574
+    ],
+    "longAll": 89,
+    "passAll": 1347,
+    "goalMin": [
+     4,
+     4,
+     1,
+     2,
+     5,
+     2
+    ],
+    "setPieceGoals": 8,
+    "ownGoals": 1,
+    "openGoals": 10,
+    "homeGoals": 8,
+    "awayGoals": 10,
+    "liveS": 5399.983333338901,
+    "playS": 3907.5666666888105,
+    "dist": 227294.58852448605,
+    "walkS": 17915.499999823445,
+    "fastS": 9185.59999995048,
+    "playerS": 75291.06667067841,
+    "sprints": 10628,
+    "topKmh": 39.001197781992985,
+    "topKmhSum": 33.16050563593582
+   }
+  },
+  {
+   "seed": 22,
+   "home": "BEL",
+   "away": "SWE",
+   "score": [
+    10,
+    9
+   ],
+   "goals": 19,
+   "shots": [
+    58,
+    61
+   ],
+   "onTarget": [
+    28,
+    22
+   ],
+   "saves": [
+    14,
+    18
+   ],
+   "fouls": 43,
+   "yellows": 3,
+   "reds": 0,
+   "offsides": 14,
+   "realism": {
+    "restarts": {
+     "throw": 53,
+     "corner": 16,
+     "goalkick": 15,
+     "freekick": 53,
+     "penalty": 4,
+     "kickoff": 20
+    },
+    "shotZone": {
+     "six": [
+      0,
+      0
+     ],
+     "box": [
+      44,
+      11
+     ],
+     "out": [
+      75,
+      7
+     ]
+    },
+    "passBin": [
+     [
+      413,
+      317
+     ],
+     [
+      471,
+      401
+     ],
+     [
+      322,
+      240
+     ],
+     [
+      83,
+      47
+     ]
+    ],
+    "pressed": [
+     598,
+     406
+    ],
+    "free": [
+     691,
+     599
+    ],
+    "longAll": 83,
+    "passAll": 1289,
+    "goalMin": [
+     7,
+     1,
+     3,
+     1,
+     5,
+     2
+    ],
+    "setPieceGoals": 10,
+    "ownGoals": 0,
+    "openGoals": 9,
+    "homeGoals": 10,
+    "awayGoals": 9,
+    "liveS": 5399.983333338901,
+    "playS": 3745.6166666867484,
+    "dist": 224563.39016109315,
+    "walkS": 18663.233333145898,
+    "fastS": 9197.366666616976,
+    "playerS": 74912.33333743326,
+    "sprints": 10375,
+    "topKmh": 39.99200937750286,
+    "topKmhSum": 34.65281753337192
+   }
+  },
+  {
+   "seed": 23,
+   "home": "CZE",
+   "away": "PER",
+   "score": [
+    12,
+    13
+   ],
+   "goals": 25,
+   "shots": [
+    41,
+    50
+   ],
+   "onTarget": [
+    21,
+    27
+   ],
+   "saves": [
+    15,
+    9
+   ],
+   "fouls": 72,
+   "yellows": 10,
+   "reds": 2,
+   "offsides": 5,
+   "realism": {
+    "restarts": {
+     "throw": 49,
+     "corner": 16,
+     "goalkick": 21,
+     "freekick": 75,
+     "penalty": 2,
+     "kickoff": 26
+    },
+    "shotZone": {
+     "six": [
+      2,
+      1
+     ],
+     "box": [
+      40,
+      13
+     ],
+     "out": [
+      49,
+      9
+     ]
+    },
+    "passBin": [
+     [
+      406,
+      260
+     ],
+     [
+      392,
+      304
+     ],
+     [
+      324,
+      222
+     ],
+     [
+      61,
+      37
+     ]
+    ],
+    "pressed": [
+     732,
+     458
+    ],
+    "free": [
+     451,
+     365
+    ],
+    "longAll": 61,
+    "passAll": 1183,
+    "goalMin": [
+     1,
+     6,
+     6,
+     5,
+     5,
+     2
+    ],
+    "setPieceGoals": 8,
+    "ownGoals": 1,
+    "openGoals": 17,
+    "homeGoals": 12,
+    "awayGoals": 13,
+    "liveS": 5399.983333338901,
+    "playS": 3247.3166666804036,
+    "dist": 196546.08373498791,
+    "walkS": 12228.183333239538,
+    "fastS": 8094.699999966354,
+    "playerS": 62041.516672237776,
+    "sprints": 9922,
+    "topKmh": 39.67279847036188,
+    "topKmhSum": 34.00623694562218
+   }
+  },
+  {
+   "seed": 24,
+   "home": "PER",
+   "away": "CZE",
+   "score": [
+    14,
+    13
+   ],
+   "goals": 27,
+   "shots": [
+    62,
+    67
+   ],
+   "onTarget": [
+    33,
+    24
+   ],
+   "saves": [
+    11,
+    19
+   ],
+   "fouls": 39,
+   "yellows": 3,
+   "reds": 0,
+   "offsides": 2,
+   "realism": {
+    "restarts": {
+     "throw": 56,
+     "corner": 20,
+     "goalkick": 24,
+     "freekick": 39,
+     "penalty": 2,
+     "kickoff": 28
+    },
+    "shotZone": {
+     "six": [
+      1,
+      1
+     ],
+     "box": [
+      42,
+      14
+     ],
+     "out": [
+      86,
+      8
+     ]
+    },
+    "passBin": [
+     [
+      469,
+      319
+     ],
+     [
+      475,
+      363
+     ],
+     [
+      334,
+      221
+     ],
+     [
+      66,
+      30
+     ]
+    ],
+    "pressed": [
+     877,
+     568
+    ],
+    "free": [
+     467,
+     365
+    ],
+    "longAll": 66,
+    "passAll": 1344,
+    "goalMin": [
+     5,
+     6,
+     3,
+     2,
+     6,
+     5
+    ],
+    "setPieceGoals": 11,
+    "ownGoals": 4,
+    "openGoals": 16,
+    "homeGoals": 14,
+    "awayGoals": 13,
+    "liveS": 5399.983333338901,
+    "playS": 3655.3166666855986,
+    "dist": 239557.15832849854,
+    "walkS": 13037.649999894425,
+    "fastS": 10416.499999932568,
+    "playerS": 73106.33333785375,
+    "sprints": 12550,
+    "topKmh": 37.255316175000004,
+    "topKmhSum": 33.85777942965625
+   }
+  },
+  {
+   "seed": 25,
+   "home": "SCG",
+   "away": "GHA",
+   "score": [
+    10,
+    14
+   ],
+   "goals": 24,
+   "shots": [
+    33,
+    92
+   ],
+   "onTarget": [
+    15,
+    27
+   ],
+   "saves": [
+    13,
+    6
+   ],
+   "fouls": 53,
+   "yellows": 4,
+   "reds": 3,
+   "offsides": 9,
+   "realism": {
+    "restarts": {
+     "throw": 57,
+     "corner": 13,
+     "goalkick": 23,
+     "freekick": 57,
+     "penalty": 5,
+     "kickoff": 25
+    },
+    "shotZone": {
+     "six": [
+      1,
+      0
+     ],
+     "box": [
+      45,
+      17
+     ],
+     "out": [
+      79,
+      5
+     ]
+    },
+    "passBin": [
+     [
+      418,
+      312
+     ],
+     [
+      466,
+      361
+     ],
+     [
+      271,
+      197
+     ],
+     [
+      77,
+      35
+     ]
+    ],
+    "pressed": [
+     777,
+     523
+    ],
+    "free": [
+     455,
+     382
+    ],
+    "longAll": 77,
+    "passAll": 1232,
+    "goalMin": [
+     6,
+     3,
+     6,
+     6,
+     2,
+     1
+    ],
+    "setPieceGoals": 11,
+    "ownGoals": 2,
+    "openGoals": 13,
+    "homeGoals": 10,
+    "awayGoals": 14,
+    "liveS": 5399.983333338901,
+    "playS": 3446.683333349609,
+    "dist": 220586.84596390094,
+    "walkS": 13371.733333222897,
+    "fastS": 10626.616666596177,
+    "playerS": 65281.28333956447,
+    "sprints": 12397,
+    "topKmh": 44.532266505659,
+    "topKmhSum": 35.907369066424614
+   }
+  },
+  {
+   "seed": 26,
+   "home": "GHA",
+   "away": "SCG",
+   "score": [
+    12,
+    15
+   ],
+   "goals": 27,
+   "shots": [
+    68,
+    82
+   ],
+   "onTarget": [
+    25,
+    31
+   ],
+   "saves": [
+    18,
+    15
+   ],
+   "fouls": 73,
+   "yellows": 7,
+   "reds": 1,
+   "offsides": 8,
+   "realism": {
+    "restarts": {
+     "throw": 42,
+     "corner": 13,
+     "goalkick": 18,
+     "freekick": 78,
+     "penalty": 3,
+     "kickoff": 28
+    },
+    "shotZone": {
+     "six": [
+      7,
+      4
+     ],
+     "box": [
+      40,
+      15
+     ],
+     "out": [
+      103,
+      4
+     ]
+    },
+    "passBin": [
+     [
+      411,
+      289
+     ],
+     [
+      422,
+      334
+     ],
+     [
+      241,
+      167
+     ],
+     [
+      75,
+      34
+     ]
+    ],
+    "pressed": [
+     715,
+     476
+    ],
+    "free": [
+     434,
+     348
+    ],
+    "longAll": 75,
+    "passAll": 1149,
+    "goalMin": [
+     5,
+     5,
+     3,
+     4,
+     3,
+     7
+    ],
+    "setPieceGoals": 13,
+    "ownGoals": 1,
+    "openGoals": 14,
+    "homeGoals": 12,
+    "awayGoals": 15,
+    "liveS": 5419.850000005278,
+    "playS": 3202.3166666798306,
+    "dist": 205718.34074628487,
+    "walkS": 11532.933333249655,
+    "fastS": 9373.533333281079,
+    "playerS": 61202.65000540021,
+    "sprints": 12092,
+    "topKmh": 38.19400516220476,
+    "topKmhSum": 34.681636191519665
+   }
+  },
+  {
+   "seed": 27,
+   "home": "NOR",
+   "away": "BUL",
+   "score": [
+    7,
+    5
+   ],
+   "goals": 12,
+   "shots": [
+    56,
+    45
+   ],
+   "onTarget": [
+    21,
+    14
+   ],
+   "saves": [
+    11,
+    15
+   ],
+   "fouls": 30,
+   "yellows": 0,
+   "reds": 0,
+   "offsides": 30,
+   "realism": {
+    "restarts": {
+     "throw": 57,
+     "corner": 12,
+     "goalkick": 19,
+     "freekick": 58,
+     "penalty": 2,
+     "kickoff": 13
+    },
+    "shotZone": {
+     "six": [
+      0,
+      0
+     ],
+     "box": [
+      37,
+      8
+     ],
+     "out": [
+      64,
+      2
+     ]
+    },
+    "passBin": [
+     [
+      404,
+      305
+     ],
+     [
+      481,
+      398
+     ],
+     [
+      378,
+      250
+     ],
+     [
+      130,
+      81
+     ]
+    ],
+    "pressed": [
+     706,
+     453
+    ],
+    "free": [
+     687,
+     581
+    ],
+    "longAll": 130,
+    "passAll": 1393,
+    "goalMin": [
+     1,
+     3,
+     2,
+     1,
+     3,
+     2
+    ],
+    "setPieceGoals": 3,
+    "ownGoals": 2,
+    "openGoals": 9,
+    "homeGoals": 7,
+    "awayGoals": 5,
+    "liveS": 5399.983333338901,
+    "playS": 4012.8500000234844,
+    "dist": 250563.4725318456,
+    "walkS": 20059.399999792247,
+    "fastS": 11504.799999916731,
+    "playerS": 80257.00000285552,
+    "sprints": 12333,
+    "topKmh": 37.255316175000004,
+    "topKmhSum": 33.60810959488309
+   }
+  },
+  {
+   "seed": 28,
+   "home": "BUL",
+   "away": "NOR",
+   "score": [
+    9,
+    11
+   ],
+   "goals": 20,
+   "shots": [
+    40,
+    60
+   ],
+   "onTarget": [
+    20,
+    24
+   ],
+   "saves": [
+    13,
+    12
+   ],
+   "fouls": 36,
+   "yellows": 4,
+   "reds": 0,
+   "offsides": 21,
+   "realism": {
+    "restarts": {
+     "throw": 55,
+     "corner": 12,
+     "goalkick": 15,
+     "freekick": 56,
+     "penalty": 1,
+     "kickoff": 21
+    },
+    "shotZone": {
+     "six": [
+      0,
+      0
+     ],
+     "box": [
+      37,
+      11
+     ],
+     "out": [
+      63,
+      7
+     ]
+    },
+    "passBin": [
+     [
+      403,
+      307
+     ],
+     [
+      492,
+      405
+     ],
+     [
+      305,
+      206
+     ],
+     [
+      119,
+      74
+     ]
+    ],
+    "pressed": [
+     629,
+     385
+    ],
+    "free": [
+     690,
+     607
+    ],
+    "longAll": 119,
+    "passAll": 1319,
+    "goalMin": [
+     2,
+     1,
+     3,
+     5,
+     6,
+     3
+    ],
+    "setPieceGoals": 11,
+    "ownGoals": 2,
+    "openGoals": 9,
+    "homeGoals": 9,
+    "awayGoals": 11,
+    "liveS": 5399.983333338901,
+    "playS": 3856.166666688156,
+    "dist": 229087.89601460096,
+    "walkS": 21462.03333310517,
+    "fastS": 9768.599999941996,
+    "playerS": 77123.33333691847,
+    "sprints": 10844,
+    "topKmh": 38.583006720502844,
+    "topKmhSum": 33.845304400243194
+   }
+  },
+  {
+   "seed": 29,
+   "home": "WAL",
+   "away": "BRA",
+   "score": [
+    1,
+    4
+   ],
+   "goals": 5,
+   "shots": [
+    8,
+    44
+   ],
+   "onTarget": [
+    3,
+    13
+   ],
+   "saves": [
+    9,
+    2
+   ],
+   "fouls": 18,
+   "yellows": 4,
+   "reds": 0,
+   "offsides": 6,
+   "realism": {
+    "restarts": {
+     "throw": 48,
+     "corner": 7,
+     "goalkick": 18,
+     "freekick": 23,
+     "penalty": 1,
+     "kickoff": 6
+    },
+    "shotZone": {
+     "six": [
+      0,
+      0
+     ],
+     "box": [
+      16,
+      2
+     ],
+     "out": [
+      36,
+      2
+     ]
+    },
+    "passBin": [
+     [
+      325,
+      279
+     ],
+     [
+      343,
+      302
+     ],
+     [
+      158,
+      111
+     ],
+     [
+      38,
+      11
+     ]
+    ],
+    "pressed": [
+     271,
+     170
+    ],
+    "free": [
+     593,
+     533
+    ],
+    "longAll": 38,
+    "passAll": 864,
+    "goalMin": [
+     1,
+     0,
+     0,
+     1,
+     1,
+     2
+    ],
+    "setPieceGoals": 1,
+    "ownGoals": 1,
+    "openGoals": 4,
+    "homeGoals": 1,
+    "awayGoals": 4,
+    "liveS": 5399.983333338901,
+    "playS": 4561.833333351097,
+    "dist": 167943.2567966122,
+    "walkS": 52146.45000355522,
+    "fastS": 6380.999999991292,
+    "playerS": 91236.66666696579,
+    "sprints": 7585,
+    "topKmh": 38.37723120000001,
+    "topKmhSum": 33.339565358679955
+   }
+  },
+  {
+   "seed": 30,
+   "home": "BRA",
+   "away": "WAL",
+   "score": [
+    10,
+    2
+   ],
+   "goals": 12,
+   "shots": [
+    76,
+    6
+   ],
+   "onTarget": [
+    19,
+    4
+   ],
+   "saves": [
+    2,
+    9
+   ],
+   "fouls": 29,
+   "yellows": 2,
+   "reds": 3,
+   "offsides": 1,
+   "realism": {
+    "restarts": {
+     "throw": 82,
+     "corner": 6,
+     "goalkick": 10,
+     "freekick": 27,
+     "penalty": 3,
+     "kickoff": 13
+    },
+    "shotZone": {
+     "six": [
+      0,
+      0
+     ],
+     "box": [
+      13,
+      4
+     ],
+     "out": [
+      69,
+      8
+     ]
+    },
+    "passBin": [
+     [
+      471,
+      386
+     ],
+     [
+      543,
+      484
+     ],
+     [
+      260,
+      185
+     ],
+     [
+      33,
+      14
+     ]
+    ],
+    "pressed": [
+     387,
+     232
+    ],
+    "free": [
+     920,
+     837
+    ],
+    "longAll": 33,
+    "passAll": 1307,
+    "goalMin": [
+     1,
+     0,
+     5,
+     1,
+     3,
+     2
+    ],
+    "setPieceGoals": 7,
+    "ownGoals": 0,
+    "openGoals": 5,
+    "homeGoals": 10,
+    "awayGoals": 2,
+    "liveS": 5405.683333338818,
+    "playS": 4155.216666690348,
+    "dist": 213222.31629953283,
+    "walkS": 22924.499999750555,
+    "fastS": 7663.533333305962,
+    "playerS": 76020.16667050865,
+    "sprints": 9687,
+    "topKmh": 38.377231200000004,
+    "topKmhSum": 34.53267170617541
+   }
+  },
+  {
+   "seed": 31,
+   "home": "NIR",
+   "away": "MEX",
+   "score": [
+    10,
+    10
+   ],
+   "goals": 20,
+   "shots": [
+    64,
+    66
+   ],
+   "onTarget": [
+    28,
+    21
+   ],
+   "saves": [
+    12,
+    18
+   ],
+   "fouls": 50,
+   "yellows": 2,
+   "reds": 0,
+   "offsides": 6,
+   "realism": {
+    "restarts": {
+     "throw": 66,
+     "corner": 20,
+     "goalkick": 23,
+     "freekick": 56,
+     "penalty": 0,
+     "kickoff": 21
+    },
+    "shotZone": {
+     "six": [
+      3,
+      1
+     ],
+     "box": [
+      47,
+      12
+     ],
+     "out": [
+      80,
+      6
+     ]
+    },
+    "passBin": [
+     [
+      445,
+      336
+     ],
+     [
+      432,
+      320
+     ],
+     [
+      331,
+      203
+     ],
+     [
+      69,
+      35
+     ]
+    ],
+    "pressed": [
+     791,
+     506
+    ],
+    "free": [
+     486,
+     388
+    ],
+    "longAll": 69,
+    "passAll": 1277,
+    "goalMin": [
+     5,
+     2,
+     2,
+     3,
+     5,
+     3
+    ],
+    "setPieceGoals": 4,
+    "ownGoals": 0,
+    "openGoals": 16,
+    "homeGoals": 10,
+    "awayGoals": 10,
+    "liveS": 5399.983333338901,
+    "playS": 3568.0833333511546,
+    "dist": 222996.40226401432,
+    "walkS": 14260.483333209964,
+    "fastS": 9031.41666661939,
+    "playerS": 71361.6666715933,
+    "sprints": 11175,
+    "topKmh": 37.9460487029789,
+    "topKmhSum": 33.60856329804918
+   }
+  },
+  {
+   "seed": 32,
+   "home": "MEX",
+   "away": "NIR",
+   "score": [
+    10,
+    7
+   ],
+   "goals": 17,
+   "shots": [
+    50,
+    37
+   ],
+   "onTarget": [
+    18,
+    16
+   ],
+   "saves": [
+    10,
+    8
+   ],
+   "fouls": 60,
+   "yellows": 2,
+   "reds": 1,
+   "offsides": 5,
+   "realism": {
+    "restarts": {
+     "throw": 61,
+     "corner": 9,
+     "goalkick": 20,
+     "freekick": 62,
+     "penalty": 3,
+     "kickoff": 18
+    },
+    "shotZone": {
+     "six": [
+      0,
+      0
+     ],
+     "box": [
+      32,
+      11
+     ],
+     "out": [
+      55,
+      5
+     ]
+    },
+    "passBin": [
+     [
+      438,
+      296
+     ],
+     [
+      411,
+      329
+     ],
+     [
+      343,
+      256
+     ],
+     [
+      78,
+      56
+     ]
+    ],
+    "pressed": [
+     775,
+     522
+    ],
+    "free": [
+     495,
+     415
+    ],
+    "longAll": 78,
+    "passAll": 1270,
+    "goalMin": [
+     3,
+     2,
+     2,
+     4,
+     2,
+     4
+    ],
+    "setPieceGoals": 5,
+    "ownGoals": 1,
+    "openGoals": 12,
+    "homeGoals": 10,
+    "awayGoals": 7,
+    "liveS": 5407.133333338797,
+    "playS": 3600.500000018234,
+    "dist": 206881.84343868733,
+    "walkS": 14325.483333209018,
+    "fastS": 7734.116666638268,
+    "playerS": 68787.01667219275,
+    "sprints": 9639,
+    "topKmh": 38.507472073333076,
+    "topKmhSum": 33.982942009818416
+   }
+  },
+  {
+   "seed": 33,
+   "home": "ESP",
+   "away": "IRL",
+   "score": [
+    8,
+    17
+   ],
+   "goals": 25,
+   "shots": [
+    39,
+    92
+   ],
+   "onTarget": [
+    17,
+    45
+   ],
+   "saves": [
+    28,
+    9
+   ],
+   "fouls": 51,
+   "yellows": 1,
+   "reds": 2,
+   "offsides": 6,
+   "realism": {
+    "restarts": {
+     "throw": 55,
+     "corner": 21,
+     "goalkick": 18,
+     "freekick": 52,
+     "penalty": 5,
+     "kickoff": 26
+    },
+    "shotZone": {
+     "six": [
+      2,
+      1
+     ],
+     "box": [
+      52,
+      19
+     ],
+     "out": [
+      77,
+      4
+     ]
+    },
+    "passBin": [
+     [
+      363,
+      243
+     ],
+     [
+      423,
+      354
+     ],
+     [
+      345,
+      229
+     ],
+     [
+      54,
+      39
+     ]
+    ],
+    "pressed": [
+     730,
+     482
+    ],
+    "free": [
+     455,
+     383
+    ],
+    "longAll": 54,
+    "passAll": 1185,
+    "goalMin": [
+     2,
+     4,
+     7,
+     4,
+     4,
+     4
+    ],
+    "setPieceGoals": 13,
+    "ownGoals": 1,
+    "openGoals": 12,
+    "homeGoals": 8,
+    "awayGoals": 17,
+    "liveS": 5402.650000005528,
+    "playS": 3502.2166666836492,
+    "dist": 200238.60312456492,
+    "walkS": 15682.683333189269,
+    "fastS": 7899.249999969198,
+    "playerS": 66335.00000609699,
+    "sprints": 9508,
+    "topKmh": 39.75395726841309,
+    "topKmhSum": 33.93892480833167
+   }
+  },
+  {
+   "seed": 34,
+   "home": "IRL",
+   "away": "ESP",
+   "score": [
+    7,
+    14
+   ],
+   "goals": 21,
+   "shots": [
+    46,
+    60
+   ],
+   "onTarget": [
+    21,
+    26
+   ],
+   "saves": [
+    12,
+    14
+   ],
+   "fouls": 61,
+   "yellows": 2,
+   "reds": 1,
+   "offsides": 3,
+   "realism": {
+    "restarts": {
+     "throw": 51,
+     "corner": 21,
+     "goalkick": 25,
+     "freekick": 58,
+     "penalty": 6,
+     "kickoff": 22
+    },
+    "shotZone": {
+     "six": [
+      2,
+      2
+     ],
+     "box": [
+      41,
+      11
+     ],
+     "out": [
+      63,
+      8
+     ]
+    },
+    "passBin": [
+     [
+      353,
+      249
+     ],
+     [
+      362,
+      290
+     ],
+     [
+      342,
+      231
+     ],
+     [
+      64,
+      43
+     ]
+    ],
+    "pressed": [
+     672,
+     442
+    ],
+    "free": [
+     449,
+     371
+    ],
+    "longAll": 64,
+    "passAll": 1121,
+    "goalMin": [
+     3,
+     4,
+     4,
+     3,
+     2,
+     5
+    ],
+    "setPieceGoals": 9,
+    "ownGoals": 0,
+    "openGoals": 12,
+    "homeGoals": 7,
+    "awayGoals": 14,
+    "liveS": 5402.600000005529,
+    "playS": 3355.983333348454,
+    "dist": 203051.13284799163,
+    "walkS": 13862.483333215756,
+    "fastS": 8556.949999959628,
+    "playerS": 64698.05000611232,
+    "sprints": 10047,
+    "topKmh": 37.99257637441182,
+    "topKmhSum": 34.34963831376338
+   }
+  },
+  {
+   "seed": 35,
+   "home": "JPN",
+   "away": "GRE",
+   "score": [
+    8,
+    7
+   ],
+   "goals": 15,
+   "shots": [
+    52,
+    18
+   ],
+   "onTarget": [
+    14,
+    9
+   ],
+   "saves": [
+    3,
+    6
+   ],
+   "fouls": 69,
+   "yellows": 7,
+   "reds": 1,
+   "offsides": 3,
+   "realism": {
+    "restarts": {
+     "throw": 62,
+     "corner": 11,
+     "goalkick": 14,
+     "freekick": 71,
+     "penalty": 1,
+     "kickoff": 16
+    },
+    "shotZone": {
+     "six": [
+      1,
+      1
+     ],
+     "box": [
+      19,
+      7
+     ],
+     "out": [
+      50,
+      6
+     ]
+    },
+    "passBin": [
+     [
+      406,
+      317
+     ],
+     [
+      493,
+      425
+     ],
+     [
+      295,
+      219
+     ],
+     [
+      47,
+      26
+     ]
+    ],
+    "pressed": [
+     740,
+     570
+    ],
+    "free": [
+     501,
+     417
+    ],
+    "longAll": 47,
+    "passAll": 1241,
+    "goalMin": [
+     2,
+     3,
+     4,
+     2,
+     1,
+     3
+    ],
+    "setPieceGoals": 7,
+    "ownGoals": 0,
+    "openGoals": 8,
+    "homeGoals": 8,
+    "awayGoals": 7,
+    "liveS": 5404.550000005501,
+    "playS": 3561.416666684403,
+    "dist": 200085.3638822289,
+    "walkS": 16307.383333180178,
+    "fastS": 7228.383333312294,
+    "playerS": 68742.08333886988,
+    "sprints": 8948,
+    "topKmh": 37.83049118781687,
+    "topKmhSum": 34.180619905992735
+   }
+  },
+  {
+   "seed": 36,
+   "home": "GRE",
+   "away": "JPN",
+   "score": [
+    9,
+    13
+   ],
+   "goals": 22,
+   "shots": [
+    41,
+    50
+   ],
+   "onTarget": [
+    18,
+    26
+   ],
+   "saves": [
+    13,
+    10
+   ],
+   "fouls": 46,
+   "yellows": 0,
+   "reds": 0,
+   "offsides": 6,
+   "realism": {
+    "restarts": {
+     "throw": 54,
+     "corner": 22,
+     "goalkick": 21,
+     "freekick": 50,
+     "penalty": 2,
+     "kickoff": 23
+    },
+    "shotZone": {
+     "six": [
+      2,
+      2
+     ],
+     "box": [
+      49,
+      17
+     ],
+     "out": [
+      40,
+      2
+     ]
+    },
+    "passBin": [
+     [
+      483,
+      355
+     ],
+     [
+      535,
+      453
+     ],
+     [
+      326,
+      219
+     ],
+     [
+      40,
+      21
+     ]
+    ],
+    "pressed": [
+     874,
+     600
+    ],
+    "free": [
+     510,
+     448
+    ],
+    "longAll": 40,
+    "passAll": 1384,
+    "goalMin": [
+     2,
+     5,
+     4,
+     4,
+     4,
+     3
+    ],
+    "setPieceGoals": 9,
+    "ownGoals": 1,
+    "openGoals": 13,
+    "homeGoals": 9,
+    "awayGoals": 13,
+    "liveS": 5399.983333338901,
+    "playS": 3677.550000019215,
+    "dist": 219575.71823076045,
+    "walkS": 16761.94999984023,
+    "fastS": 8221.633333297841,
+    "playerS": 73551.00000441688,
+    "sprints": 10681,
+    "topKmh": 38.87849368708611,
+    "topKmhSum": 34.51461212213505
+   }
+  },
+  {
+   "seed": 37,
+   "home": "PER",
+   "away": "TUN",
+   "score": [
+    14,
+    14
+   ],
+   "goals": 28,
+   "shots": [
+    57,
+    55
+   ],
+   "onTarget": [
+    27,
+    23
+   ],
+   "saves": [
+    10,
+    13
+   ],
+   "fouls": 50,
+   "yellows": 3,
+   "reds": 1,
+   "offsides": 27,
+   "realism": {
+    "restarts": {
+     "throw": 59,
+     "corner": 16,
+     "goalkick": 16,
+     "freekick": 73,
+     "penalty": 4,
+     "kickoff": 29
+    },
+    "shotZone": {
+     "six": [
+      2,
+      2
+     ],
+     "box": [
+      40,
+      15
+     ],
+     "out": [
+      70,
+      9
+     ]
+    },
+    "passBin": [
+     [
+      352,
+      231
+     ],
+     [
+      377,
+      310
+     ],
+     [
+      356,
+      234
+     ],
+     [
+      127,
+      65
+     ]
+    ],
+    "pressed": [
+     679,
+     415
+    ],
+    "free": [
+     533,
+     425
+    ],
+    "longAll": 127,
+    "passAll": 1212,
+    "goalMin": [
+     4,
+     5,
+     3,
+     3,
+     7,
+     6
+    ],
+    "setPieceGoals": 12,
+    "ownGoals": 1,
+    "openGoals": 16,
+    "homeGoals": 14,
+    "awayGoals": 14,
+    "liveS": 5406.950000005466,
+    "playS": 3348.4666666816915,
+    "dist": 221612.42937278995,
+    "walkS": 12856.199999897066,
+    "fastS": 10545.716666597355,
+    "playerS": 66733.66667267084,
+    "sprints": 11477,
+    "topKmh": 39.92700352607298,
+    "topKmhSum": 34.57980243466009
+   }
+  },
+  {
+   "seed": 38,
+   "home": "TUN",
+   "away": "PER",
+   "score": [
+    9,
+    15
+   ],
+   "goals": 24,
+   "shots": [
+    41,
+    65
+   ],
+   "onTarget": [
+    20,
+    31
+   ],
+   "saves": [
+    16,
+    11
+   ],
+   "fouls": 64,
+   "yellows": 12,
+   "reds": 3,
+   "offsides": 17,
+   "realism": {
+    "restarts": {
+     "throw": 53,
+     "corner": 14,
+     "goalkick": 12,
+     "freekick": 78,
+     "penalty": 3,
+     "kickoff": 25
+    },
+    "shotZone": {
+     "six": [
+      0,
+      0
+     ],
+     "box": [
+      35,
+      17
+     ],
+     "out": [
+      71,
+      7
+     ]
+    },
+    "passBin": [
+     [
+      319,
+      206
+     ],
+     [
+      370,
+      290
+     ],
+     [
+      409,
+      267
+     ],
+     [
+      113,
+      70
+     ]
+    ],
+    "pressed": [
+     674,
+     415
+    ],
+    "free": [
+     537,
+     418
+    ],
+    "longAll": 113,
+    "passAll": 1211,
+    "goalMin": [
+     5,
+     2,
+     7,
+     7,
+     2,
+     1
+    ],
+    "setPieceGoals": 16,
+    "ownGoals": 0,
+    "openGoals": 8,
+    "homeGoals": 9,
+    "awayGoals": 15,
+    "liveS": 5399.983333338901,
+    "playS": 3327.183333348087,
+    "dist": 204230.84504553062,
+    "walkS": 12192.649999906722,
+    "fastS": 9332.499999948343,
+    "playerS": 62383.4333389741,
+    "sprints": 10787,
+    "topKmh": 37.507638619272974,
+    "topKmhSum": 34.01078089767047
+   }
+  },
+  {
+   "seed": 39,
+   "home": "CIV",
+   "away": "GER",
+   "score": [
+    13,
+    6
+   ],
+   "goals": 19,
+   "shots": [
+    53,
+    39
+   ],
+   "onTarget": [
+    26,
+    18
+   ],
+   "saves": [
+    12,
+    13
+   ],
+   "fouls": 51,
+   "yellows": 4,
+   "reds": 3,
+   "offsides": 5,
+   "realism": {
+    "restarts": {
+     "throw": 53,
+     "corner": 16,
+     "goalkick": 21,
+     "freekick": 53,
+     "penalty": 3,
+     "kickoff": 20
+    },
+    "shotZone": {
+     "six": [
+      1,
+      0
+     ],
+     "box": [
+      33,
+      14
+     ],
+     "out": [
+      58,
+      5
+     ]
+    },
+    "passBin": [
+     [
+      377,
+      266
+     ],
+     [
+      430,
+      362
+     ],
+     [
+      350,
+      255
+     ],
+     [
+      58,
+      41
+     ]
+    ],
+    "pressed": [
+     753,
+     549
+    ],
+    "free": [
+     462,
+     375
+    ],
+    "longAll": 58,
+    "passAll": 1215,
+    "goalMin": [
+     5,
+     4,
+     4,
+     4,
+     2,
+     0
+    ],
+    "setPieceGoals": 9,
+    "ownGoals": 0,
+    "openGoals": 10,
+    "homeGoals": 13,
+    "awayGoals": 6,
+    "liveS": 5399.983333338901,
+    "playS": 3659.4666666856515,
+    "dist": 205075.84590065578,
+    "walkS": 16069.566666516972,
+    "fastS": 8492.849999960561,
+    "playerS": 66980.16667261344,
+    "sprints": 9986,
+    "topKmh": 38.45879566240546,
+    "topKmhSum": 34.12599199273233
+   }
+  },
+  {
+   "seed": 40,
+   "home": "GER",
+   "away": "CIV",
+   "score": [
+    10,
+    7
+   ],
+   "goals": 17,
+   "shots": [
+    50,
+    52
+   ],
+   "onTarget": [
+    19,
+    21
+   ],
+   "saves": [
+    15,
+    9
+   ],
+   "fouls": 52,
+   "yellows": 6,
+   "reds": 4,
+   "offsides": 2,
+   "realism": {
+    "restarts": {
+     "throw": 60,
+     "corner": 16,
+     "goalkick": 23,
+     "freekick": 52,
+     "penalty": 2,
+     "kickoff": 18
+    },
+    "shotZone": {
+     "six": [
+      2,
+      1
+     ],
+     "box": [
+      23,
+      6
+     ],
+     "out": [
+      77,
+      10
+     ]
+    },
+    "passBin": [
+     [
+      363,
+      261
+     ],
+     [
+      413,
+      346
+     ],
+     [
+      317,
+      223
+     ],
+     [
+      82,
+      57
+     ]
+    ],
+    "pressed": [
+     717,
+     505
+    ],
+    "free": [
+     458,
+     382
+    ],
+    "longAll": 82,
+    "passAll": 1175,
+    "goalMin": [
+     5,
+     5,
+     3,
+     1,
+     1,
+     2
+    ],
+    "setPieceGoals": 7,
+    "ownGoals": 0,
+    "openGoals": 10,
+    "homeGoals": 10,
+    "awayGoals": 7,
+    "liveS": 5415.850000005336,
+    "playS": 3680.30000001925,
+    "dist": 193180.76562694382,
+    "walkS": 15045.366666531876,
+    "fastS": 7444.89999997581,
+    "playerS": 64404.2833393858,
+    "sprints": 9157,
+    "topKmh": 39.3516910335369,
+    "topKmhSum": 34.24346760350808
+   }
+  }
+ ]
+}

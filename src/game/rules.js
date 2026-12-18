@@ -154,6 +154,8 @@ export function beginKickoff(ctx, state, team) {
   resetActs(state);
   const aux = state.aux;
   aux.takeT = ctx.T.gameplay.match.kickoffAiTake_s ?? 0.8;
+  const RX = ctx.T.gameplay.match.restartExtra_s;   // U27 P5: SIMULATION (kick-off after a goal / half)
+  if (RX && RX.kickoff > 0) aux.takeT += RX.kickoff;
   aux.kickId = -1; aux.passTo = -1; aux.shot = 0; aux.noDirect = 0; aux.holdT = 0; aux.penDive = 9;
   aux.offMask = 0;
   humanTaker(state, team);
@@ -192,6 +194,10 @@ export function award(ctx, state, kind, team, x, y, walked = false) {
   aux.offMask = 0;                                   // U5: a restart ends any offside position
   aux.spWait = 0;
   aux.takeT = (kind === 'penalty' ? 1.2 : 0.9) + 0.6 * rand(state);
+  // U27 P5 (D-U27-2): SIMULATION dead-ball time (match.restartExtra_s, overlay only): the CPU taker waits
+  // a real restart's time, × 0.75..1.25 (no draw when the kind has none: arcade unchanged)
+  const RX = M.restartExtra_s;
+  if (RX && RX[kind] > 0) aux.takeT += RX[kind] * (0.75 + 0.5 * rand(state));
   // U4 (D-U4-game-1): after a staged foul ('reset' walk-in) the taker and every position are already set
   const taker = walked && state.restart && state.restart.takerId >= 0 ? state.restart.takerId : chooseTaker(state, kind, team, x, y);
   if (state.restart) { const r = state.restart; r.kind = kind; r.team = team; r.x = x; r.y = y; r.takerId = taker; }
@@ -384,14 +390,17 @@ function setupCorner(state, team, taker, defEnd) {
 export function rules(ctx, state) {
   const G = ctx.T.gameplay, M = G.match, b = state.ball, aux = state.aux, dt = ctx.dt;
   const ph = state.phase;
+  // U27 P5 (D-U27-2): SIMULATION runs the clock through every stoppage (real football: dead time is part of
+  // the 45 minutes); arcade stops it in the staged foul, the kick-off, the taker's run-in and after a goal
+  const run = M.clockAlwaysRuns === true;
 
   // U4 (D-U4-game-0/1): staged foul — the clock is stopped in all three
-  if (ph === 'foul') { stepFoul(ctx, state); return; }
-  if (ph === 'sendoff') { stepSendOff(ctx, state); return; }
-  if (ph === 'reset') { stepReset(ctx, state); return; }
+  if (ph === 'foul') { if (run) state.clock += dt; stepFoul(ctx, state); return; }
+  if (ph === 'sendoff') { if (run) state.clock += dt; stepSendOff(ctx, state); return; }
+  if (ph === 'reset') { if (run) state.clock += dt; stepReset(ctx, state); return; }
 
   if (isRestart(ph)) {
-    state.clock += ph === 'kickoff' || aux.spWait > 0 ? 0 : dt;     // U10: stopped while the taker runs in
+    state.clock += !run && (ph === 'kickoff' || aux.spWait > 0) ? 0 : dt;     // U10: stopped while the taker runs in
     if (ctx.taken) {
       aux.spWait = 0; aux.fsMask = 0;
       state.restart = null; setPhase(ctx, state, 'play');
@@ -399,7 +408,7 @@ export function rules(ctx, state) {
       return;
     }
     // stuck guard: force the default take
-    if (state.phaseT >= FORCE_TAKE_S && state.restart) {
+    if (state.phaseT >= (aux.takeT + 3 > FORCE_TAKE_S ? aux.takeT + 3 : FORCE_TAKE_S) && state.restart) {   // U27: after a SIMULATION wait
       const r = state.restart;
       ctx.req[r.takerId] = REQ.RESTART; ctx.reqDir[r.takerId] = defaultAim(state, r.team); ctx.reqPow[r.takerId] = -1; ctx.reqTo[r.takerId] = -1;
     }
@@ -408,6 +417,7 @@ export function rules(ctx, state) {
     return;
   }
   if (ph === 'goal') {
+    if (run) state.clock += dt;
     if (state.phaseT >= M.goalFreeze_s) beginKickoff(ctx, state, state.restart ? state.restart.team : 0);
     return;
   }

@@ -299,7 +299,8 @@ export function summarize(ms) {
     aiP99MsPerTick: ms[0].aiP99Ms == null ? null : Math.max(...ms.map((m) => m.aiP99Ms)),
   };
   s.acceptance = {
-    goals: { value: s.goalsPerMatch, target: '2–8', pass: s.goalsPerMatch >= 2 && s.goalsPerMatch <= 8 },
+    // U27 (D-U27-3): floor 2 → 1.5 goals: the CPU strike error (realism first, owner U26/U27) takes arcade to ~1.6
+    goals: { value: s.goalsPerMatch, target: '1.5–8', pass: s.goalsPerMatch >= 1.5 && s.goalsPerMatch <= 8 },
     stuck: { value: s.stuckStates, target: '0', pass: s.stuckStates === 0 },
     restartDead: { value: s.restartDeadMedian_s, target: '≤ 3 s median', pass: s.restartDeadMedian_s <= 3 },
     shotRate: { value: s.secondsPerShot, target: '≤ 25 s per shot', pass: s.secondsPerShot <= 25 },
