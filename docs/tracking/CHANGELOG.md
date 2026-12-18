@@ -4660,3 +4660,6 @@ Stream G2 (UI-U21 §6.1 row G2): every INTERNATIONAL CUP screen and the TEAM EDI
 ## U21/orchestrator — release 0.7.0 (2026-12-18)
 - **What changed**: owner approved merging U21 (new UI layer on every screen + historical rule events) to `main` and the release; `src/version.js` 0.7.0.
 - **Verified**: non-browser 910 pass / 2 known fails / 3 todo; 27 browser files 47/47 (see U21 entries above).
+
+## U21/orchestrator — 0.7.0 hosting deploy (2026-12-18)
+- **Hosting**: deployed `main` (01677f7) with the owner's approval through the Firebase MCP deploy (owner signed in to the Firebase CLI in this session) as Hosting version 42913bfba25d3d5b. Checked live: version.js serves 0.7.0, the title shows V0.7.0 with no console errors; src/game/ui/runtime.js and src/game/manager/events.js are served; .env, tools/, docs/ return 404.
