@@ -52,6 +52,7 @@ const HELD = BALL_FLAGS.HELD;
 export function createSim(T) {
   const ctx = {
     T,
+    Tbase: T, simOn: 0, Tsim: null, TsimSrc: null,   // U26 (D-U26-2): arcade tuning, SIMULATION tuning (retuneSim)
     dt: 1 / (T.gameplay.sim?.rate_hz ?? 60),
     BP: makeBallParams(T),
     SP: makeSeparationParams(T),
@@ -331,6 +332,8 @@ function ensureAux(state) {
  * place, no allocation) and the AI tuning view. Cheap compares on the hot path.
  */
 function syncPitch(ctx, state) {
+  if ((state.aux.sim ? 1 : 0) !== ctx.simOn) retuneSim(ctx, state.aux.sim ? 1 : 0);
+  else if (ctx.simOn && ctx.T.ai.level !== ctx.Tbase.ai.level) ctx.T.ai.level = ctx.Tbase.ai.level;   // difficulty set on the base T
   const ps = state.aux.pitch;
   if (ps > 0 && ps !== PITCH_SCALE) setPitchScale(ps);
   const T = ctx.T;
@@ -355,6 +358,39 @@ function syncPitch(ctx, state) {
   // U11: the match conditions (surface, wind; 3 compares per tick, rebuild on change)
   const c = ctx.cdKey;
   if ((a.surf | 0) !== c[0] || (a.windX || 0) !== c[1] || (a.windY || 0) !== c[2]) syncConditions(ctx, a);
+}
+
+/**
+ * U26 (D-U26-2): a SIMULATION match (aux.sim) runs on its own tuning: the base T with
+ * gameplay.simulation.overlay deep-merged in (simTuning; only the overlaid branches are copied,
+ * the rest — tactics runtime, data tables — stays shared). Switching rebuilds what the context
+ * derived from T: separation params, stamina bucket, ball / mover params (forced through their
+ * keys) and the AI view (syncPitch sees a new T.ai). Arcade matches never enter here.
+ */
+function retuneSim(ctx, on) {
+  const B = ctx.Tbase;
+  if (on && ctx.TsimSrc !== B) { ctx.Tsim = simTuning(B); ctx.TsimSrc = B; }
+  ctx.simOn = on;
+  ctx.T = on ? ctx.Tsim : B;
+  if (on) ctx.T.ai.level = B.ai.level;
+  const T = ctx.T, dt = ctx.dt;
+  makeSeparationParams(T, ctx.SP); ctx.SP.dt = dt;
+  ctx.stamBucket = T.gameplay.player?.stamina?.enabled ? (T.gameplay.player.stamina.bucket ?? 32) : 0;
+  ctx.bpKey.fill(-1); ctx.cdKey[0] = -1;
+  ctx.mpKey.fill(-1); ctx.mpSpd.fill(-1);
+  ctx.aiSrc = null; ctx.tacDirty = 1;
+}
+
+/** U26: T with gameplay.simulation.overlay deep-merged (a new object on every overlaid path). */
+export function simTuning(T) {
+  const ov = T.gameplay?.simulation?.overlay;
+  return ov ? mergeOverlay(T, ov) : T;
+}
+function mergeOverlay(base, ov) {
+  if (!ov || typeof ov !== 'object' || Array.isArray(ov) || !base || typeof base !== 'object' || Array.isArray(base)) return ov;
+  const out = Object.assign({}, base);
+  for (const k of Object.keys(ov)) if (k[0] !== '_') out[k] = mergeOverlay(base[k], ov[k]);
+  return out;
 }
 
 function syncBall(ctx, a) {

@@ -196,6 +196,7 @@ export function matchSetup(teamsJson, o = {}) {
     ...(o.knockout ? { knockout: true } : {}),               // knockout: extra time + shootout when level (aux.ko)
     ...(o.switchAssist ? { switchAssist: true } : {}),       // U9 (D-U9-3): assisted auto-switch (ctl.assist)
     ...(normRules(o.rules) ? { rules: normRules(o.rules) } : {}),   // U21: per-match rules (only when any is set)
+    ...(o.sim ? { sim: true } : {}),                         // U26 (D-U26-2): SIMULATION match (aux.sim)
   };
 }
 

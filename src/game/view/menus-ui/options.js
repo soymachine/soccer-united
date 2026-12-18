@@ -10,7 +10,7 @@ import { pane } from '../../ui/kit.js';
 import { button } from '../../ui/widgets.js';
 
 export const OPT_GROUPS = Object.freeze([
-  { title: 'MATCH', col: 0, keys: ['halfLength', 'difficulty', 'aftertouch', 'offside', 'quickRestarts', 'switchAssist'] },
+  { title: 'MATCH', col: 0, keys: ['mode', 'simHalf', 'halfLength', 'difficulty', 'aftertouch', 'offside', 'quickRestarts', 'switchAssist'] },
   { title: 'PITCH AND WEATHER', col: 0, keys: ['pitchType', 'weather', 'pitchSize'] },
   { title: 'PLAYER MODE', col: 1, keys: ['keeperAssist', 'posAid'] },
   { title: 'SCREEN AND SOUND', col: 1, keys: ['uiSize', 'zoom', 'radar', 'sound', 'touchLayout'] },
@@ -19,12 +19,14 @@ export const OPT_GROUPS = Object.freeze([
 
 /** What each option does (tooltip / explanation pane). ≤ 44 chars a line. */
 export const OPT_TIPS = Object.freeze({
-  halfLength: ['HOW LONG EACH HALF LASTS IN REAL TIME', 'THE MATCH CLOCK STILL RUNS TO 90 MINUTES'],
+  mode: ['ARCADE: FAST, BIG PITCH, SHORT HALVES', 'SIMULATION: REAL PITCH, SPEEDS AND TIME'],
+  simHalf: ['SIMULATION: HOW LONG EACH HALF LASTS', '2×45 MIN = A FULL MATCH IN REAL TIME'],
+  halfLength: ['ARCADE: HOW LONG EACH HALF LASTS IN REAL', 'TIME (THE CLOCK STILL RUNS TO 90 MINUTES)'],
   difficulty: ['HOW WELL THE COMPUTER PLAYS', 'HARD: SHARPER PASSING, PRESSING AND KEEPERS'],
   aftertouch: ['HOW MUCH THE STICK BENDS THE BALL', 'JUST AFTER A KICK (CURL, LOB, DIP)'],
   pitchType: ['THE GROUND OF THE NEXT MATCH', 'WET SKIDS, SNOW AND MUD SLOW, DRY BOUNCES'],
   weather: ['THE WEATHER OF THE NEXT MATCH', 'RAIN WETS THE PITCH, WIND PUSHES HIGH BALLS'],
-  pitchSize: ['THE SIZE OF THE PITCH', 'BIGGER: MORE SPACE AND LONGER RUNS'],
+  pitchSize: ['ARCADE: THE SIZE OF THE PITCH', 'BIGGER: MORE SPACE AND LONGER RUNS'],
   offside: ['THE OFFSIDE RULE', 'OFF: FORWARDS MAY WAIT BY THE GOAL'],
   radar: ['THE MINI MAP WITH ALL 22 PLAYERS', 'ALWAYS ON IN PLAYER MODE'],
   quickRestarts: ['THROW-INS, CORNERS AND FREE KICKS', 'WITHOUT THE WAIT: TAKE THEM AT ONCE'],

@@ -66,7 +66,10 @@ export function moveToT(ctx, state, i, t, full, sprint) {
   // number per call (ai.test aiThink budget, sim-cold-alloc)
   const far = sprint < 0 ? d > ctx.AIt[p.team].roles.returnSprintBeyond_m : d > sprint;
   let v = full || far ? top * 1.2 : top * ctx.AI.roles.returnSpeedMul;
-  if (v > d * 2.5 && !full) v = d * 2.5;
+  // U26 (D-U26-1): arrival brake roles.arriveK (2.5 = the pre-U26 literal; SIMULATION lowers it so a
+  // player who is nearly in place walks), read here like returnSprintBeyond_m (no double argument)
+  const ak = ctx.AI.roles.arriveK ?? 2.5;
+  if (v > d * ak && !full) v = d * ak;
   ctx.ivx[i] = (dx / d) * v; ctx.ivy[i] = (dy / d) * v;
 }
 const _a = new Float64Array(2);

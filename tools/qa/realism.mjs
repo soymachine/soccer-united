@@ -211,6 +211,7 @@ function parseArgs(argv) {
     else if (k === '--jobs') { a.jobs = +v; i++; } else if (k === '--part') { a.part = v.split(',').map(Number); i++; }
     else if (k === '--pitch') { a.pitch = v; i++; } else if (k === '--set') { (a.set ??= []).push(v); i++; }
     else if (k === '--quiet') a.quiet = true;
+    else if (k === '--sim') a.sim = true;   // U26: SIMULATION match (aux.sim; real pitch unless --pitch)
   }
   return a;
 }
@@ -223,7 +224,7 @@ async function main() {
     for (const q of keys.slice(0, -1)) o = o[q];
     let v; try { v = JSON.parse(kv.slice(eq + 1)); } catch { v = kv.slice(eq + 1); } o[keys.at(-1)] = v;
   }
-  const pitchScale = args.pitch == null ? undefined : (isNaN(+args.pitch) ? PITCH.pitchPreset(args.pitch).pitchScale : +args.pitch);
+  const pitchScale = args.pitch == null ? (args.sim ? 1 : undefined) : (isNaN(+args.pitch) ? PITCH.pitchPreset(args.pitch).pitchScale : +args.pitch);
   let list = [];
   if (args.jobs > 1 && !args.part) {   // the same split as fun.mjs: every match is a pure function of its seed and pair
     const { spawn } = await import('node:child_process');
@@ -239,12 +240,13 @@ async function main() {
     const [k0, k1] = args.part ?? [0, args.matches];
     for (let k = k0; k < k1; k++) {
       const [home, away] = pairFor(teams, k);
-      const m = runRealismMatch(T, teams, { seed: args.seed0 + k, home, away, halfLength_s: args.half, pitchScale, tactics: 'auto', offside: true });
+      const m = runRealismMatch(T, teams, { seed: args.seed0 + k, home, away, halfLength_s: args.half, pitchScale, tactics: 'auto', offside: true, sim: args.sim });
       list.push({ seed: m.seed, home, away, score: m.score, goals: m.goals, shots: m.shots, onTarget: m.onTarget, saves: m.saves, fouls: m.fouls, yellows: m.yellows, reds: m.reds, offsides: m.offsides, realism: m.realism });
       if (!args.quiet) console.error(`#${k} seed ${m.seed} ${home}-${away} ${m.score.join('-')} shots ${m.shots.join('+')} passes ${m.realism.passAll}`);
     }
   }
   if (args.part) { process.stdout.write(JSON.stringify(list)); return; }
+  if (pitchScale) PITCH.setPitchScale(pitchScale);   // U26: the summary reports the pitch the (child) matches ran on
   const s = summarizeRealism(list, { half: args.half });
   const outDir = path.join(ROOT, 'docs/tracking/rounds', args.round); fs.mkdirSync(outDir, { recursive: true });
   const md = args.out ? path.resolve(args.out) : path.join(outDir, 'realism.md'), js = args.json ? path.resolve(args.json) : md.replace(/\.md$/, '.json');

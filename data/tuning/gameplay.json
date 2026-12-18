@@ -521,5 +521,14 @@
     "tolerance_m": 0.3,
     "_involve_doc": "U5b (D-U5b-game-2): the intended receiver of the pass, frozen offside, who comes within involve_m of the loose ball (z < 2.5 m) is involved in play and whistled, even if a defender then touches it first (0 = touch only).",
     "involve_m": 2
+  },
+  "simulation": {
+    "_doc": "U26 (D-U26-2): SIMULATION match mode (setup.sim -> aux.sim). The sim runs on this tuning with `overlay` deep-merged in (sim.js retune / simTuning; keys starting with _ are skipped), on the real pitch (pitchScale 1 = 68 x 110 m) with halves of halfOptions_s (10 / 20 / 45 real minutes, the clock runs 1:1 at 45). ARCADE matches never read this block.",
+    "halfOptions_s": [600, 1200, 2700],
+    "_overlay_doc": "U26 P1 (D-U26-1), measured with realism.mjs --sim (40 matches, 2 x 45 min): real speeds and jogging. player: topSpeed 7.7 m/s with a narrower pace spread (base 0.95 + 0.015 per point: pace 1..10 = 0.965..1.1, real sprinters differ ~10 %, arcade 0.88..1.15); a CPU player running flat out adds x1.2 (ai/util.js moveToT) -> ~31-32 km/h mean top, ~38 max; accel 10 / decel 14 m/s2 (arcade 36.4 / 54.6: full speed in ~0.8 s instead of 0.3 s). ai.roles: returnSpeedMul 0.3 (a CPU player getting back into shape jogs ~8-9 km/h; arcade 0.7), returnSprintBeyond_m 40 (he only sprints back from farther; scaled with the pitch like the arcade 20), arriveK 0.5 (nearly in place he walks; arcade 2.5).",
+    "overlay": {
+      "gameplay": { "player": { "topSpeed_mps": 7.7, "speedAttrBase": 0.95, "speedAttrPerPoint": 0.015, "accel_mps2": 10, "decel_mps2": 14 } },
+      "ai": { "roles": { "returnSpeedMul": 0.3, "returnSprintBeyond_m": 40, "arriveK": 0.5 } }
+    }
   }
 }

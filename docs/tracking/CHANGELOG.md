@@ -4890,3 +4890,61 @@ Stream G2 (UI-U21 §6.1 row G2): every INTERNATIONAL CUP screen and the TEAM EDI
   - Owner decisions P1–P3 for U26 (R1).
   - The realism gate is not wired into `node --test` (it is a probe that fails today by design).
   - sprintsPerRealMin counts threshold crossings and flickers; use over25kmhShare.
+
+## U26/realism-R1 — 2026-12-18
+- **Owner choice:** "Lo recomendado" = P1 A, P2 A, P3 A (docs/research/REALISM-BASELINE-U25.md). Report in Spanish: docs/research/REALISM-U26-SIM.md; data in docs/tracking/rounds/U26/.
+- **P3, CPU receiver brakes (all modes, commit 9b223ce):**
+  - src/game/ai/intercept.js `receiveSpot`: the first spot on the ball path he reaches jogging (`jog` × his speed) with `slack_s` to spare.
+  - Used only when no opponent gets there within `safe_s`.
+  - src/game/ai/team.js RECEIVE branch; data/tuning/ai.json `roles.receive`.
+  - Academies (30 seeds), on vs off:
+
+    | Scene | Measure | On | Off |
+    |---|---|---|---|
+    | Own throw-in | Out untouched | 0 | 0.17 |
+    | Own throw-in | Kept | 0.87 | 0.83 |
+    | 3v1 | Shot / goal | 0.40 / 0.30 | 0.43 / 0.27 |
+    | Counter | Lost | 0.63 | 0.67 |
+
+  - Arcade realism (40 matches): gate 4/8 vs 3/8, throw-ins 1.6 vs 0.75, goals 2.2.
+  - Goldens: ai.test 3600-tick hash and the u21 shipped-value pin re-recorded, because the AI behaviour changed.
+  - Seeds moved in u5-offside (7–12) and cup-coop (2). The u15 turbo test excludes knock-on dribble skills. The allocation test measures in open play.
+- **P2, SIMULATION match mode:**
+  - src/game/state.js: `aux.sim`, appended to RULE_AUX_KEYS. It is hashed on its own only when 1, so arcade and rule matches hash as before.
+  - src/net/codec.js: the rules tail is written when sim is set.
+  - src/game/teams.js matchSetup and src/scenes/play.js: `sim`.
+  - src/net/room.js: config.sim; PROTO 9 → 10.
+  - src/game/sim.js:
+    - `retuneSim` switches the context to `simTuning(T)` (T with `gameplay.simulation.overlay` deep-merged in; untouched branches stay shared) and back.
+    - It rebuilds the separation, ball and mover params, the stamina bucket and the AI view.
+    - The difficulty level follows the base T.
+  - src/game/menus.js and menus-ui/options.js: MODE (ARCADE / SIMULATION) and SIM LENGTH (2×10 / 20 / 45 MIN), v2 OPTIONS only. Tips for MATCH LENGTH and PITCH SIZE now say ARCADE.
+  - src/scenes/game.js: in SIMULATION, pitchScale is 1, the half is SIM LENGTH and the setup gets `sim`, locally and as online host.
+  - src/game/hud.js: the aim line plans with the SIMULATION tuning in a SIMULATION match.
+  - tools/qa/realism.mjs `--sim` (real pitch); the summary reports the pitch the matches ran on. tools/qa/fun.mjs passes `sim`.
+- **P1, real speeds and jogging (SIMULATION overlay only):**
+  - data/tuning/gameplay.json `simulation.overlay`:
+    - topSpeed 7.7 m/s with pace spread 0.95 + 0.015 per point;
+    - accel 10, decel 14;
+    - ai.roles returnSpeedMul 0.3, returnSprintBeyond_m 40, arriveK 0.5.
+  - src/game/ai/util.js moveToT: the 2.5 arrival brake literal is now `ai.roles.arriveK` (2.5 in ai.json, so arcade is bit-identical).
+  - SIMULATION, 40 × 2×45 min, before → after the overlay:
+    - top speed mean 48 → 33 km/h, max 59 → 40;
+    - 408 → 187 m per real minute;
+    - above 25 km/h 59 % → 13 %;
+    - walking 11 % → 22 %.
+- **Finding:** in 90 real minutes a SIMULATION match has 37 goals, 325 shots and 3300 passes. The game's tempo is 3–10× real. Gate 1/8. Proposed as P4–P6 for U27.
+- **Tests:**
+  - New tests/u26-sim.test.mjs (6): setup/aux, overlay merge, determinism, one context SIM ↔ arcade, FULL round trip, room config.
+  - tests/critic-b3-net.test.mjs: the PROTO list now includes 10.
+- **Verified:**
+  - Non-browser: 853 tests; only the known match-view failure; 1 todo.
+  - Browser / net: 138 tests; the only failure was the PROTO list (fixed, 22/22 on rerun).
+  - Arcade goldens unchanged by P1/P2.
+  - v2 OPTIONS screenshots (full and compact) fit.
+  - A SIMULATION match runs in the browser with no page errors.
+- **Open:**
+  - Tempo, dead-ball time and wide shots in SIMULATION (P4–P6).
+  - Walking share 22 % vs 40–50 % real; max top speed 40 vs ~37.
+  - The debug tuning panel edits the base T: in a SIMULATION match, edits to overlaid keys do not apply until the next match.
+  - Goal-kick-phase allocation (U26 P3 note) still open.

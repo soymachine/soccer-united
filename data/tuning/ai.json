@@ -95,6 +95,8 @@
     "supportRunEvery_s": 4,
     "returnSpeedMul": 0.7,
     "returnSprintBeyond_m": 20,
+    "arriveK": 2.5,
+    "_U26_arriveK_doc": "U26 (D-U26-1): moveToT arrival brake: a player who is not running flat out moves at most arriveK x (distance to his target) m/s (was the literal 2.5). SIMULATION (gameplay.simulation.overlay) lowers it so a player nearly in place walks.",
     "_U26_receive_doc": "U26 (P3, D-U26-3, owner chose A: in every mode): brake true = the CPU receiver of a pass (role RECEIVE) goes to the first point of the predicted ball path he reaches at jog x his top speed with slack_s to spare, at most maxZ_m high, and only while no opponent can reach the ball before that point + safe_s (ai/intercept.receiveSpot; waiting regardless cost possession: academy counter lost 0.67 -> 0.93), moves there without sprinting (moveToT braking, faces the ball) and waits; none such = the earliest point at full speed as before. Before, he always sprinted into the earliest point: relative speed ~20 m/s, the ball bounced off him (U25 academy throw_own).",
     "receive": { "brake": true, "jog": 0.6, "slack_s": 0.25, "maxZ_m": 1.5, "safe_s": 0.3 },
     "markPick_m": 12,

@@ -2023,3 +2023,18 @@ browser tests.
 - `kicks.throwIn.toMate`: 7 m/s + 0.3 m/s per metre, within [tap_mps 9, v_mps max 16]. Before, it was always 16 m/s.
 - Own-half throws out untouched 30 % → 17 %, kept 60 % → 83 % (30 seeds).
 - The rest is the receiver sprinting into the ball: owner option P3 for R1.
+
+### D-U26-1: real speeds and jogging only in SIMULATION (R1 P1, 2026-12-18)
+- Owner chose P1 A. ARCADE keeps its speeds (owner U8: players 30 % faster).
+- The SIMULATION overlay: top 7.7 m/s, pace spread 0.95 + 0.015 per point (real sprinters differ ~10 %), accel 10 / decel 14, CPU jog returnSpeedMul 0.3, sprint back only beyond 40 m, arrival brake arriveK 0.5.
+- Measured: mean top 33 km/h, 187 m per real minute (from 48 km/h and 408). The rest of the gap is the tempo (D-U26-2 finding).
+
+### D-U26-2: SIMULATION is a match option with its own tuning overlay (R1 P2, 2026-12-18)
+- Owner chose P2 A. MODE ARCADE / SIMULATION plus SIM LENGTH 2×10 / 20 / 45 min; real pitch 68 × 110 m.
+- One flag in the state (`aux.sim`), so replays, the hash and the online guest all know the mode. The sim derives its tuning from it: T + `gameplay.simulation.overlay`.
+- The overlay holds only what differs. Arcade never reads it and hashes as before. The online host's option applies (PROTO 10).
+- The realism gate is measured in this mode (`realism.mjs --sim`).
+
+### D-U26-3: the CPU pass receiver brakes or waits when it has time (R1 P3, all modes, 2026-12-18)
+- Owner chose P3 A. He goes to the first spot on the ball path he reaches jogging with 0.25 s to spare, only if no opponent can get there 0.3 s sooner. Otherwise he attacks the ball as before.
+- Waiting unconditionally lost possession (counter lost 0.67 → 0.93); the opponent check fixed it (0.63).

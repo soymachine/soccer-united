@@ -240,9 +240,13 @@ export const hasConditions = (a) => !!(a && (a.surf || a.wthr || a.windX || a.wi
  *           touch is the kicker (bpBy) or that keeper (actions.bpBanned)
  *  bpBy     the kicker of the back pass (−1 none)
  *  bpT      s the keeper has had a banned ball at his feet (ai/keeper.js feet play)
+ *  sim      U26 (D-U26-2): 1 = SIMULATION match (setup.sim): the sim runs on the tuning with
+ *           gameplay.simulation.overlay merged in (sim.js retune); hashed only when 1
  * Append only.
  */
-export const RULE_AUX_KEYS = Object.freeze(['rSubs', 'bpRule', 'bpBan', 'bpBy', 'bpT']);
+export const RULE_AUX_KEYS = Object.freeze(['rSubs', 'bpRule', 'bpBan', 'bpBy', 'bpT', 'sim']);
+/** U21 rule keys hashed in the rules block (U26 `sim` is hashed on its own, so rule matches hash as before). */
+const RULE_HASH_N = 5;
 /** True when the aux holds a per-match rule (hash). */
 export const hasRules = (a) => !!(a && (a.rSubs || a.bpRule));
 /** setup.rules.maxSubs → aux.rSubs (integer 1..11; anything else 0 = the tuning value). */
@@ -277,6 +281,7 @@ export function makeAux(setup = {}, rngState = 0) {
     ko: setup.knockout ? 1 : 0, soFirst: 0, soN0: 0, soN1: 0, soG0: 0, soG1: 0, soBits0: 0, soBits1: 0, soRes: 0,
     surf: cd.surf, wthr: cd.wthr, windX: cd.windX, windY: cd.windY,
     rSubs: rulesSubs(setup), bpRule: setup.rules?.backPass ? 1 : 0, bpBan: 0, bpBy: -1, bpT: 0,   // U21
+    sim: setup.sim ? 1 : 0,   // U26
   });
 }
 const DEFAULT_ATTR = Object.freeze({ speed: 5, shooting: 5, passing: 5, tackling: 5, keeping: 5,
@@ -631,6 +636,7 @@ function copyMatch(d, s) {
   y.soBits0 = x.soBits0; y.soBits1 = x.soBits1; y.soRes = x.soRes;
   y.surf = x.surf ?? 0; y.wthr = x.wthr ?? 0; y.windX = x.windX ?? 0; y.windY = x.windY ?? 0;   // U11
   y.rSubs = x.rSubs ?? 0; y.bpRule = x.bpRule ?? 0; y.bpBan = x.bpBan ?? 0; y.bpBy = x.bpBy ?? -1; y.bpT = x.bpT ?? 0;   // U21
+  y.sim = x.sim ?? 0;   // U26
   for (let t = 0; t < 2; t++) {
     const st = s.tac[t], dt = d.tac[t];
     for (let i = 0; i < TAC_KEYS.length; i++) dt[TAC_KEYS[i]] = st[TAC_KEYS[i]];
@@ -760,7 +766,8 @@ export function hashState(state) {
   // U11 match conditions: hashed only when not normal / clear / calm (older goldens unchanged)
   if (hasConditions(state.aux)) { const a = state.aux; h.u32(11); for (let i = 0; i < COND_AUX_KEYS.length; i++) h.q(a[COND_AUX_KEYS[i]] ?? 0, Q.TIME); }
   // U21 per-match rules: hashed only when a rule is set (matches without setup.rules unchanged)
-  if (hasRules(state.aux)) { const a = state.aux; h.u32(21); for (let i = 0; i < RULE_AUX_KEYS.length; i++) h.q(a[RULE_AUX_KEYS[i]] ?? 0, Q.TIME); }
+  if (hasRules(state.aux)) { const a = state.aux; h.u32(21); for (let i = 0; i < RULE_HASH_N; i++) h.q(a[RULE_AUX_KEYS[i]] ?? 0, Q.TIME); }
+  if (state.aux && state.aux.sim) { h.u32(26); h.q(state.aux.sim, Q.TIME); }   // U26 SIMULATION match
   const rf = state.referee;   // U3: the referee is sim state (absent in pre-U3 states: 0 marker)
   if (rf) h.u32(1).q(rf.x, Q.POS).q(rf.y, Q.POS).q(rf.vx, Q.VEL).q(rf.vy, Q.VEL).q(rf.face, Q.TIME).u32(indexOf(REF_ACTS, rf.act)).q(rf.actT, Q.TIME).i32(rf.target).u32(rf.next | 0);
   else h.u32(0);

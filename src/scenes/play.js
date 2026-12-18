@@ -51,7 +51,8 @@ export async function createPlay({ T, teams, renderer, input = null, lib = null,
     knockout: cfg.knockout ? true : undefined,   // knockout (cup): extra time + penalty shootout when level
     switchAssist: cfg.switchAssist ? true : undefined,     // U9 (D-U9-3): assisted auto-switch (OPTIONS → SWITCH)
     conditions: cfg.cond || undefined,                       // U11: pitch + weather (game/conditions.js → aux.surf/wthr/wind)
-    rules: cfg.rules || undefined };                         // U21 (E-ENG): per-match rules { maxSubs?, backPass? } → setup.rules
+    rules: cfg.rules || undefined,                           // U21 (E-ENG): per-match rules { maxSubs?, backPass? } → setup.rules
+    sim: cfg.sim ? true : undefined };                       // U26 (D-U26-2): SIMULATION match (aux.sim)
   const setup = online ? session.setup : matchSetup(teams, {
     home: cfg.home, away: cfg.away, seed: cfg.seed >>> 0, humans: cfg.humans || [{ team: 0 }, null],
     halfLength_s: cfg.halfLength_s, formations: cfg.formations,

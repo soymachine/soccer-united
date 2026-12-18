@@ -297,6 +297,10 @@ export async function create(ctx) {
     const needSeed = pt === 'random' || wt === 'random' || wt === 'wind' || wt === 'storm';
     return conditionsFromOptions(pt, wt, needSeed ? nextSeed() : 1);
   }
+  // U26 (D-U26-2): OPTIONS → MODE. SIMULATION: real pitch (pitchScale 1), halves of SIM LENGTH, aux.sim
+  function simMode() { return options.mode === 'simulation'; }
+  function matchHalf() { return simMode() ? (options.simHalf || 1200) : options.halfLength; }
+  function matchPitchScale() { return simMode() ? 1 : pitchPreset(options.pitchSize).pitchScale; }
   function matchCfg(sel) {
     const cond = condFor(sel);
     const hs = sel.humanSide | 0;   // INTERNATIONAL CUP: the user's team may play away (P1 controls team 1)
@@ -313,8 +317,9 @@ export async function create(ctx) {
       ...(sel.mgr ? { mgr: { ...sel.mgr } } : {}),                       // U18 M2: MANAGER fixture (full time → season)
       ...(sel.rules ? { rules: { ...sel.rules } } : {}),                 // U21: manager season rules { maxSubs, backPass } (play.js → setup.rules)
       ...(sel.extraTeams ? { extraTeams: sel.extraTeams } : {}),         // U18 M2: club teams (not in teams.json)
-      halfLength_s: options.halfLength, seed: nextSeed(), cond,   // U11: pitch + weather
-      pitchScale: pitchPreset(options.pitchSize).pitchScale,   // U2
+      halfLength_s: matchHalf(), seed: nextSeed(), cond,   // U11: pitch + weather; U26: SIMULATION half
+      pitchScale: matchPitchScale(),   // U2; U26: the real pitch in SIMULATION
+      ...(simMode() ? { sim: true } : {}),   // U26 (D-U26-2): OPTIONS → MODE SIMULATION
       // U5: SQUAD / TACTIC picks (menus) and the offside option; CPU sides adjust by the score
       ...(sel.tactics ? { tactics: sel.tactics, duties: sel.duties, lineups: sel.lineups } : {}),
       ...(sel.insts ? { insts: sel.insts } : {}),   // U6: per-player orders (D-U6-game-0)
@@ -415,9 +420,10 @@ export async function create(ctx) {
               // U6: custom teams travel in the room setup (room.js packs them with GAME's packTeam)
               const cust = [data.home, data.away].map((c) => { if (data.teamOverride?.code === c) return data.teamOverride;   // U15: cup condition
                 const t = (teams.teams || []).find((x) => x.code === c); return t?.custom ? t : null; });
-              data.online.start({ home: data.home, away: data.away, halfLength_s: options.halfLength, difficulty: options.difficulty, seed: nextSeed(),
+              data.online.start({ home: data.home, away: data.away, halfLength_s: matchHalf(), difficulty: options.difficulty, seed: nextSeed(),
                 ...(cust[0] || cust[1] ? { custom: cust } : {}),
-                pitchScale: pitchPreset(options.pitchSize).pitchScale,   // U2: the host's pitch size applies to both
+                pitchScale: matchPitchScale(),   // U2: the host's pitch size applies to both (U26: real pitch in SIMULATION)
+                ...(simMode() ? { sim: true } : {}),   // U26: the host's MODE applies to both
                 cond: condFor(data),                                     // U11: the host's pitch + weather apply to both
                 // U5 (tactics.md §8): the host's offside option and his side's SQUAD / TACTIC pick
                 offside: !!options.offside,

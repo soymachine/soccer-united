@@ -115,7 +115,7 @@ export function runFunMatch(T, teams, o) {
   const setup = matchSetup(teams, { seed: o.seed, home: o.home, away: o.away, halfLength_s: o.halfLength_s, humans: [null, null], pitchScale: o.pitchScale,
     T, auto: auto ? [true, true] : null, tactics: Array.isArray(o.tactics) ? o.tactics : null, duties: o.duties ?? null,
     formations: o.formations ?? undefined, lineups: o.lineups ?? null, offside: o.offside ?? true, difficulty: o.difficulty,
-    insts: o.insts ?? null, ball: o.ball ?? null });   // U6: per-slot instructions, ball options
+    insts: o.insts ?? null, ball: o.ball ?? null, sim: !!o.sim });   // U6: per-slot instructions, ball options; U26: SIMULATION
   const st = createMatch(setup);
   if (o.onSetup) o.onSetup(st, setup);
   const sim = createSim(T), dt = sim.dt, inputs = [null, null];

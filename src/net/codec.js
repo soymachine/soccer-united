@@ -515,7 +515,7 @@ function writeFull(w, s) {
   }
 }
 /** U21: any per-match rule aux key off its default (rules tail of the FULL keyframe). */
-function anyRuleAux(a) { return !!(a.rSubs || a.bpRule || a.bpBan || (a.bpBy ?? -1) !== -1 || a.bpT); }
+function anyRuleAux(a) { return !!(a.rSubs || a.bpRule || a.bpBan || (a.bpBy ?? -1) !== -1 || a.bpT || a.sim); }   // U26: + sim
 
 /**
  * Decode a FULL keyframe into `state` (a MatchState with 22 players, reused in

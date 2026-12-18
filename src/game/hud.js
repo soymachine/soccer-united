@@ -28,6 +28,7 @@ import { hexToRgb, deltaE } from '../engine/math/oklab.js';
 import { SX, SY, SZ, PX, WORLD_SCALE, PLAYER_SCALE, LENGTH, WIDTH, defendedEnd } from './pitch.js';
 import { gameMinute, matchResult } from './rules.js';
 import { tapTarget, thruPlan, thruMeet } from './actions.js';
+import { simTuning } from './sim.js';   // U26: SIMULATION tuning for the aim line
 import { barFrac } from './kickplan.js';
 import { makeBallParams, stepBallP, createContacts } from '../engine/physics/ball.js';
 import { humanSlotOf } from './common.js';
@@ -426,7 +427,8 @@ export function createHud({ T, setup, palette = null }) {
    */
   const AIM = { gap_m: 2, max: 1200 }, aimPlan = new Float64Array(5);
   const aimBall = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, spin: 0 }, aimContacts = createContacts(4);
-  let aimBP = null;
+  let aimBP = null, aimSimT = null, aimSimSrc = null;
+  const T0 = T;
   function aimDot(L, x, y, ink) {
     if (x < 1 || y < 1 || x > FW - 2 || y > FH - 2) return;
     fillRect(L, x - 1, y, x + 1, y, IDX.BLACK); fillRect(L, x, y - 1, x, y + 1, IDX.BLACK);
@@ -435,6 +437,8 @@ export function createHud({ T, setup, palette = null }) {
   function drawAim(L, state, cam, k, BP) {
     const id = state.ctrlOf[k], c = state.ctl?.[k];
     if (id < 0 || !c || state.phase !== 'play' || state.ball.owner !== id) return;
+    // U26 (D-U26-2): a SIMULATION match plans with its own tuning (receiver speeds; sim.js simTuning)
+    const T = state.aux?.sim ? (aimSimT && aimSimSrc === T0 ? aimSimT : (aimSimSrc = T0, aimSimT = simTuning(T0))) : T0;
     // U24 (D-U24-5): Y (ground, weighted) or B (free driven lob, kicks.loftPass.free)
     const K = T.gameplay?.kicks, thru = (c.thruT ?? -1) >= 0, loft = (c.loftT ?? -1) >= 0;
     const R = thru && K?.thruPass?.free ? K.thruPass : loft && K?.loftPass?.free ? K.loftPass : null;
