@@ -1292,13 +1292,18 @@ export function createMenus({ teams, options, env }) {
   const cup = createCupScreens({ m, env, list: () => list, go, drawItems, hintLine, keysOf, U, playMatch: (mt) => playCupMatch(mt),
     createRoom: () => createRoom(true, true) });
   // ---- U18 M2: MANAGER (view/manager-screens.js) ----
+  const v2Providers = new Map();   // U21: screen → () => v2 module | null (registerV2)
+  const legacyUi = typeof location !== 'undefined' && /[?&]ui=legacy\b/.test(location.search);   // U21: ?ui=legacy = the 320×256 screens only
   const mgr = createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, U, playMatch: (mt) => playMgrMatch(mt), editTactic: (o) => editMgrTactic(o) });
 
   Object.assign(m, {
     go, back, handle, tick, draw, items, cup, playCupMatch,
     mgr, playMgrMatch,   // U18 M2
     /** U21 B-MKT: the v2 screen module for the current screen (scenes/game.js bridge), or null (legacy 320×256). */
-    v2Screen: () => (mgr.has(m.screen) ? mgr.v2Screen() : null),
+    // U21: the current screen's v2 module (scenes/game.js bridge). Manager screens via manager-screens.js;
+    // every other migrated screen registers a provider with m.registerV2(screen, () => module | null).
+    v2Screen: () => (legacyUi ? null : mgr.has(m.screen) ? mgr.v2Screen() : (v2Providers.get(m.screen)?.() ?? null)),
+    registerV2(screen, fn) { v2Providers.set(screen, fn); },
     /** Pre-fill the join screen from a #join=CODE link and join at once. */
     joinFromLink(code) { go('play'); go('join'); room.entry = codeSymbols(code).slice(0, CODE_LEN); if (room.entry.length === CODE_LEN) joinRoom(); },
     openTeams,
