@@ -4846,3 +4846,47 @@ Stream G2 (UI-U21 §6.1 row G2): every INTERNATIONAL CUP screen and the TEAM EDI
   - View only: the sim golden is unchanged.
   - Screenshots docs/tracking/rounds/U24/aim-y-mate.png and aim-y-full.png (with no mate, the line leaves the screen).
 - **Open**: none new. Merge / deploy needs the owner.
+
+## U25/realism-R0 — 2026-12-18
+- **Owner**: "Sigue con U25" = phase R0 of docs/research/SIM-REALISM-PLAN.md (measure realism).
+- **New tools**:
+  - tools/qa/realism.mjs: runs N CPU-vs-CPU matches through fun.mjs runFunMatch's onTick hook, with `--jobs` like fun.mjs. It reports:
+    - totals per match: restarts, ball in play, fouls and cards;
+    - rates per real minute;
+    - proportions: goals per shot, on target, saves, pass completion, long balls, fouls per yellow, set-piece goals;
+    - shot zones with their conversion; pass completion by length and under pressure;
+    - goal minutes in 15' bins; results and home/away;
+    - physical data, from running acts only.
+    - REALISM GATE: 8 proportion bands from the plan's §R0, exit 1 when one fails.
+  - tools/qa/academy.mjs: deterministic scenes from a live match state, both AIs on: three_v_one, counter, corner, throw_own. Rates over seeds.
+- **Baseline** (40 matches; docs/tracking/rounds/U25/realism.md, academy.md; Spanish write-up docs/research/REALISM-BASELINE-U25.md):
+  - Gate 3/8. Passing: on target 0.374, pass completion 0.817, long balls 10.7 %. Failing: goals per shot 0.162, saves per on target 0.567, fouls per yellow 4.4, set-piece goals 40 %, late goals (24 in 60–90' vs 33 in 0–30').
+  - Totals per match:
+
+    | Metric | Measured | Real |
+    |---|---|---|
+    | Throw-ins | 0.75 | 35–45 |
+    | Corners | 1.1 | ~10 |
+    | Goal kicks | 0.3 | ~15 |
+    | Ball in play | 75.7 of 90 min | 55–59 |
+
+  - Shots: 72 % from outside the box. Conversion in the box 44 % (real 14.7 %), outside 5.2 % (real 4.2 %).
+  - Shot fate (scratch trace, 6 matches): 5 of 111 shots went out of play; 38 % were blocked by a body.
+  - Physical: 475 m per real minute (real 110–128), 75 % of the time above 25 km/h, top speed 57 km/h.
+- **Fix found by the throw_own academy** (the owner's U24 bug, still there for short throws):
+  - A CPU throw to a mate always left at v_mps max, 16 m/s, chest high, and bounced off him back over the line.
+  - New `kicks.throwIn.toMate` { base_mps 7, perM 0.3 } in src/game/actions.js restartKick and data/tuning/gameplay.json.
+  - throw_own (30 seeds): out untouched 0.30 → 0.17, kept 0.60 → 0.83.
+  - The rest comes from the CPU receiver sprinting into the ball (RECEIVE role). Not changed: offered as P3 for R1.
+- **Tests**:
+  - New tests/u25-academy.test.mjs (5): determinism plus bands around the baseline.
+  - tests/u21-match-rules.test.mjs: the pre-U21 pin also sets throwIn.toMate off (it still matches). The shipped-value hash 1428595346 → 2565690641; the score is still 0-0.
+- **Verified**:
+  - Non-browser suite (+academy): 847 tests. Only the known match-view failure; 1 todo.
+  - Browser / net: 138 tests, all pass; 1 todo.
+  - AI golden and sim golden unchanged.
+  - Fun gate as a stability check: 2.3 goals, 0 stuck, aiBudget 0.13 ms; eachTeam2Shots fails as before.
+- **Open**:
+  - Owner decisions P1–P3 for U26 (R1).
+  - The realism gate is not wired into `node --test` (it is a probe that fails today by design).
+  - sprintsPerRealMin counts threshold crossings and flickers; use over25kmhShare.

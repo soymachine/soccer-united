@@ -1,0 +1,39 @@
+// U25 (R0, docs/research/SIM-REALISM-PLAN.md): deterministic academies (tools/qa/academy.mjs) as behaviour
+// regression tests. Fixed scenes, CPU on both sides, 12 seeds each. The bands sit around the U25 baseline
+// (docs/tracking/rounds/U25/academy.md): a change that moves a rate outside them changed the behaviour
+// on purpose (update the band and say why) or broke it.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { loadAll } from '../tools/qa/fun.mjs';
+import { academy, runScene } from '../tools/qa/academy.mjs';
+
+const { T, teams } = loadAll({});
+const N = 12;
+
+test('academies are deterministic (same seed, same outcome)', () => {
+  for (const s of ['three_v_one', 'corner', 'throw_own']) assert.deepEqual(runScene(T, teams, s, 5), runScene(T, teams, s, 5), s);
+});
+
+test('3 v 1 at 28 m: the attackers mostly shoot (U25 baseline shot 0.58, goal 0.42)', () => {
+  const r = academy(T, teams, 'three_v_one', N);
+  assert.ok(r.shot >= 0.4, `shot ${r.shot}`);
+  assert.ok(r.reachedBox >= 0.6, `box ${r.reachedBox}`);
+});
+
+test('counter-attack 3 v 2 from the own half: reaches the box sometimes (U25 baseline box 0.25, lost 0.58)', () => {
+  const r = academy(T, teams, 'counter', N);
+  assert.ok(r.reachedBox >= 0.1 && r.reachedBox <= 0.7, `box ${r.reachedBox}`);
+});
+
+test('corner: taken, the ball reaches the box (U25 baseline box 1, a second-ball shot 0.92)', () => {
+  const r = academy(T, teams, 'corner', N);
+  assert.equal(r.restarted, 1);
+  assert.ok(r.reachedBox >= 0.9, `box ${r.reachedBox}`);
+});
+
+test('throw-in in the own half: taken, kept, rarely straight back out (U25 throwIn.toMate: untouched out 0.3 -> 0.08, kept 0.6 -> 0.92)', () => {
+  const r = academy(T, teams, 'throw_own', N);
+  assert.equal(r.restarted, 1);
+  assert.ok(r.directOut <= 2 / N, `out untouched ${r.directOut}`);
+  assert.ok(r.kept >= 0.75, `kept ${r.kept}`);
+});

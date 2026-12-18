@@ -767,7 +767,13 @@ export function restartKick(ctx, state, i, ang, pw) {
     case 'throw': {
       b.z = 1.5;                                   // from the hands
       const j = tap ? pick(ctx, state, i, ang, K.throwIn.aimSpread_deg, 25) : -1;
-      if (j >= 0) passToPlayer(ctx, state, i, j, 'throwin', K.throwIn.tap_mps, K.throwIn.v_mps[1], K.throwIn.vz_mps[0]);
+      if (j >= 0) {
+        // U25 (R0 academy throw_own: 30 % of own-half throws went out, the ball bounced off the receiver's
+        // body back over the line): to a mate the speed follows the distance (toMate), not always v_mps max
+        const TI = K.throwIn, M = TI.toMate, d = dist(b.x, b.y, state.players[j].x, state.players[j].y);
+        const v = M ? clamp(M.base_mps + M.perM * d, TI.tap_mps, TI.v_mps[1]) : 0;
+        passToPlayer(ctx, state, i, j, 'throwin', M ? v : TI.tap_mps, M ? v : TI.v_mps[1], TI.vz_mps[0]);
+      }
       else {
         kickAlong(ctx, state, i, ang, tap ? K.throwIn.tap_mps : lerp2(K.throwIn.v_mps, pp), lerp2(K.throwIn.vz_mps, pp), 'throwin', pp);
         if (!ai) lobReceiver(ctx, state, i);       // U6-fix: a free human throw gets a receiver too

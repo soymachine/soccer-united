@@ -1,6 +1,6 @@
 # STATUS — Soccer United (owned by orchestrator)
 
-_Last updated: 2026-12-18 — U24 (exact aim line, free B, score on the HUD, faster A, CPU throw-ins, pad remap, realism plan; on branch) — U23 (free through pass, through lob, aim line) v0.9.0 — U22 (match feel: shot bar, through pass, first touch) v0.8.0 — U21 (new UI layer on every screen + historical rule events) v0.7.1 — U20 (manager M4) v0.6.0 — U19 (manager M3) v0.5.0 — U18 (M2, J3, R3) v0.4.0 — U17 — U16 (R1 dribbling, J1 single-player, M0 manager data probe; not deployed, next deploy 0.2.0) — previous: v0.1.2 (U15): CPU winger runs and short support, 2 v 1 and basculación, low keeper dive, cup fatigue/injuries/form, 23-man squads, pass power, HUGE ×1.3 (see CHANGELOG)_
+_Last updated: 2026-12-18 — U25 (R0 realism probe + academies, CPU throw-in fix; on branch) — U24 (exact aim line, free B, score on the HUD, faster A, CPU throw-ins, pad remap, realism plan; on branch) — U23 (free through pass, through lob, aim line) v0.9.0 — U22 (match feel: shot bar, through pass, first touch) v0.8.0 — U21 (new UI layer on every screen + historical rule events) v0.7.1 — U20 (manager M4) v0.6.0 — U19 (manager M3) v0.5.0 — U18 (M2, J3, R3) v0.4.0 — U17 — U16 (R1 dribbling, J1 single-player, M0 manager data probe; not deployed, next deploy 0.2.0) — previous: v0.1.2 (U15): CPU winger runs and short support, 2 v 1 and basculación, low keeper dive, cup fatigue/injuries/form, 23-man squads, pass power, HUGE ×1.3 (see CHANGELOG)_
 
 ## Goal
 Browser 90s-style top-down pixel soccer, own WebGL engine (no libraries),
@@ -81,6 +81,18 @@ online multiplayer by room code on a free backend.
 - fun100 auto PASS on 3 seed sets (2.06–2.34 goals, 20.4–21.6 s/shot) but partly via a curled-shot stat fix: real shot volume 10.5/match vs U4 14.2.
 - All presets 30–70 % pts vs BALANCED on seeds 1–80 (LOW BLOCK 26 % on seeds 1001+). 7/9 presets still fail ≥1 fine identity check (MID BLOCK compactness, POSSESSION share, DIRECT pass length, PA/ASF PPDA).
 - node --test 430: 427 pass / 0 fail / 3 todo. Ref scene byte-identical. Report docs/tracking/rounds/U5/U5.md.
+
+## U25 result (R0: realism probe, gate, academies; on branch) — 2026-12-18
+- Tools: `tools/qa/realism.mjs` (totals, per real minute, proportions, 8-band realism gate) and `tools/qa/academy.mjs` (3v1, counter, corner, own-half throw). Report in Spanish: `docs/research/REALISM-BASELINE-U25.md`; data in docs/tracking/rounds/U25/.
+- Baseline, 40 matches, gate 3/8:
+  - goals per shot 0.162 (real 0.09–0.13); in-box conversion 44 % (real 14.7 %);
+  - almost no shot goes wide: 0.3 goal kicks and 1.1 corners per match;
+  - ball in play 76 of 90 min (real 55–59);
+  - players above 25 km/h 75 % of the time, 475 m per real minute (real ~120);
+  - 6.3 fouls per match; no late-goal curve.
+- Fix: CPU throw to a mate paced by distance (`throwIn.toMate`). Own-half throws out untouched 30 % → 17 %, kept 60 % → 83 %.
+- Tests: new u25-academy (5); u21 shipped-value pin re-recorded. Non-browser and browser suites pass, except the known match-view failure.
+- Next: owner picks P1–P3 for U26 (R1: real speeds, SIMULATION mode, CPU receiver that brakes); merge / deploy only when asked.
 
 ## U24 result (feel fixes, pad remap, realism plan; on branch) — 2026-12-18
 - Owner tested 0.9.0 and chose "todo lo recomendado". Decisions D-U24-1..6; realism plan `docs/research/SIM-REALISM-PLAN.md` with D-SIM-1..5 = A.

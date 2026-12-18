@@ -179,7 +179,7 @@
     "long": { "_doc": "CPU long ball (ai carrier LONG option, B2-fix-game): lofted at vz to the receiver's position + lead × his velocity × flight time.", "vz_mps": 8.5, "vxy_mps": [12, 26], "lead": 0.8 },
     "header": { "v_mps": [14, 20], "vz_mps": [-1, 3] },
     "volley": { "shotMul": 1.1, "spread_deg": 6 },
-    "throwIn": { "v_mps": [9, 16], "vz_mps": [2, 4], "tap_mps": 9, "aimSpread_deg": 80 },
+    "throwIn": { "_U25_toMate_doc": "U25 (R0 academy throw_own, owner bug from U24: the CPU throws the ball straight out): a throw to a team-mate left at v_mps max (16 m/s) at any distance (the pass table clamped to the top), chest high, so a mate 11 m away could not control it and it bounced back over the touchline (30 % of own-half throws ended out within 6 s). toMate: speed = base_mps + perM x distance, within [tap_mps, v_mps max].", "toMate": { "base_mps": 7, "perM": 0.3 }, "v_mps": [9, 16], "vz_mps": [2, 4], "tap_mps": 9, "aimSpread_deg": 80 },
     "gkThrow": { "v_mps": 14, "vz_mps": 3 },
     "punt": { "v_mps": 24, "vz_mps": 11 },
     "tackleKnock": { "v_mps": [8, 12], "vz_mps": [0, 1], "steer_deg": 60 }

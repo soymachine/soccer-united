@@ -2007,3 +2007,19 @@ browser tests.
 - D-SIM-4: SEMI pass assistance by default; MANUAL as an option.
 - D-SIM-5: the fun gate is no longer a target. It stays as a stability check (no stuck balls, restarts, AI budget).
 - Plan: docs/research/SIM-REALISM-PLAN.md (phases R0–R6, from U25).
+
+### D-U25-1: the realism gate measures proportions only; totals are reported (R0, 2026-12-18)
+- tools/qa/realism.mjs gate (8 bands, plan §R0). Proportions do not depend on the compressed clock (×18) or the ×1.5 pitch; totals wait for the SIMULATION mode (D-SIM-1).
+- Definitions:
+  - Pass completion counts every delivery (pass, lob, cross, keeper and throw-in) as completed when a team-mate takes the next touch; that gives 0.82 vs fun.mjs's 0.91 on passes only.
+  - Set-piece goal: a goal within 10 s of a corner, free kick, penalty or throw-in restart.
+  - Shot: the sim's own count (aux.shots), with the zone at the kicker's spot (the boxes keep their real size).
+- Baseline: 3/8 (docs/research/REALISM-BASELINE-U25.md).
+
+### D-U25-2: academies as behaviour regression tests (R0, 2026-12-18)
+- Four fixed scenes (tools/qa/academy.mjs), both AIs on, 12 seeds each. tests/u25-academy.test.mjs keeps their rates inside bands around the U25 baseline. Moving a rate out of its band means the behaviour changed: on purpose (update the band and say why) or by accident.
+
+### D-U25-3: a CPU throw-in to a team-mate is paced by the distance (fix, 2026-12-18)
+- `kicks.throwIn.toMate`: 7 m/s + 0.3 m/s per metre, within [tap_mps 9, v_mps max 16]. Before, it was always 16 m/s.
+- Own-half throws out untouched 30 % → 17 %, kept 60 % → 83 % (30 seeds).
+- The rest is the receiver sprinting into the ball: owner option P3 for R1.

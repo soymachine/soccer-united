@@ -1,0 +1,257 @@
+#!/usr/bin/env node
+// realism.mjs — U25 (R0 of docs/research/SIM-REALISM-PLAN.md): how close an AI-vs-AI match is to real
+// football. Runs N matches through fun.mjs's runFunMatch (same pairs, seeds and tuning) and collects, with its
+// onTick hook, everything the plan's §1 table needs:
+//   totals per match, rates per displayed 90 minutes (the clock is compressed: a 150 s half shows 45'),
+//   and proportions (goals per shot, pass completion...). The REALISM GATE (D-SIM-5) checks only the
+//   proportions, which do not depend on the match length; totals are reported against real values for the
+//   SIMULATION mode (D-SIM-1) to come.
+//
+//   node tools/qa/realism.mjs [--matches 20] [--seed0 1] [--half 150] [--jobs 4] [--pitch huge|1|1.5]
+//        [--set gameplay.x.y=v ...] [--round U25] [--out FILE.md] [--json FILE] [--quiet]
+//
+// Outputs docs/tracking/rounds/<round>/realism.md + .json (default round 'scratch'); exit 1 when the gate fails.
+// Real values and bands: docs/research/sim-realism-sources.md (§C) and the plan's §R0.
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { loadAll, pairFor, runFunMatch } from './fun.mjs';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const imp = (p) => import(pathToFileURL(path.join(ROOT, p)).href);
+const PITCH = await imp('src/game/pitch.js');
+const { gameMinute } = await imp('src/game/rules.js');
+const { attackGoalY } = await imp('src/game/common.js');
+
+const SHOT_TYPES = new Set(['shot', 'chip', 'volley', 'header']);
+const PASS_TYPES = new Set(['pass', 'lob', 'cross', 'gkthrow', 'throwin', 'throw']);
+const SET_PIECES = new Set(['corner', 'freekick', 'penalty', 'throw']);
+const SET_PIECE_S = 10;            // a goal within 10 s of a set-piece restart (no other restart between) = set-piece goal
+const LONG_M = 32;                 // real "long ball" threshold (Opta: 32 m / 35 yd)
+const PRESS_M = 3;                 // an opponent within 3 m of the passer at the kick = pass under pressure
+const SPRINT_KMH = 25;             // a sprint = above 25 km/h (real tracking threshold)
+const PASS_BINS = [10, 20, 32];    // pass length buckets: <10, 10-20, 20-32, >=32 m
+
+/** Band check helper: value within [lo, hi]. */
+const band = (v, lo, hi) => ({ value: r3(v), target: `${lo}–${hi}`, pass: v >= lo && v <= hi });
+const r3 = (v) => (Number.isFinite(v) ? Math.round(v * 1000) / 1000 : v);
+const div = (a, b) => (b ? a / b : 0);
+
+/** Run one match with the realism collector. */
+export function runRealismMatch(T, teams, o) {
+  const x = {
+    restarts: { throw: 0, corner: 0, goalkick: 0, freekick: 0, penalty: 0, kickoff: 0 },
+    shotZone: { six: [0, 0], box: [0, 0], out: [0, 0] },      // [shots, goals]
+    passBin: [[0, 0], [0, 0], [0, 0], [0, 0]], pressed: [0, 0], free: [0, 0], longAll: 0, passAll: 0,
+    goalMin: [0, 0, 0, 0, 0, 0], setPieceGoals: 0, ownGoals: 0, openGoals: 0, homeGoals: 0, awayGoals: 0,
+    liveS: 0, playS: 0, dist: 0, walkS: 0, fastS: 0, playerS: 0, sprints: 0, topKmh: 0, topKmhSum: 0,
+  };
+  const n = 22, wasSprint = new Uint8Array(n), top = new Float64Array(n);
+  let lastShot = [null, null];                   // per team: { zone, tick }
+  let restart = null;                            // { kind, playTick }
+  let pass = null;                               // { team, x0, y0, pressed }
+  let prevPhase = '';
+  const kickZone = [null, null], prevShots = [0, 0];
+  const endPass = (ok, bx, by) => {
+    if (!pass) return;
+    const d = Math.hypot(bx - pass.x0, by - pass.y0), k = d < PASS_BINS[0] ? 0 : d < PASS_BINS[1] ? 1 : d < PASS_BINS[2] ? 2 : 3;
+    x.passAll++; if (d >= LONG_M) x.longAll++;
+    x.passBin[k][0]++; if (ok) x.passBin[k][1]++;
+    const pr = pass.pressed ? x.pressed : x.free; pr[0]++; if (ok) pr[1]++;
+    pass = null;
+  };
+  const m = runFunMatch(T, teams, { ...o, onTick(st, evs, sim) {
+    const dt = sim.dt, b = st.ball;
+    if (st.phase !== 'halftime' && st.phase !== 'end') x.liveS += dt;
+    for (const e of evs) {
+      if (e.kind === 'phase') {
+        if (e.phase in x.restarts && e.prev !== e.phase) x.restarts[e.phase]++;
+        if (e.phase === 'play' && SET_PIECES.has(e.prev)) restart = { kind: e.prev, tick: st.tick };
+        else if (e.phase === 'play') restart = null;
+      } else if (e.kind === 'kick') {
+        const p = st.players[e.by];
+        if (pass) endPass(p.team === pass.team, p.x, p.y);
+        if (SHOT_TYPES.has(e.type)) {
+          // zone by the kicker's spot relative to the goal he attacks; counted below when the sim counts the shot
+          const gy = attackGoalY(p.team, st.half), dy = Math.abs(gy - p.y), dx = Math.abs(p.x - PITCH.CX);
+          kickZone[p.team] = dy <= PITCH.GOAL_AREA.depth && dx <= PITCH.GOAL_AREA.width / 2 ? 'six'
+            : dy <= PITCH.PENALTY_BOX.depth && dx <= PITCH.PENALTY_BOX.width / 2 ? 'box' : 'out';
+        } else if (PASS_TYPES.has(e.type)) {
+          let near = 1e9;
+          for (let j = 0; j < n; j++) { const q = st.players[j]; if (q.team === p.team || q.sentOff) continue; near = Math.min(near, Math.hypot(q.x - p.x, q.y - p.y)); }
+          pass = { team: p.team, x0: p.x, y0: p.y, pressed: near <= PRESS_M };
+        }
+      } else if (e.kind === 'out' || e.kind === 'foul' || e.kind === 'offside') {
+        endPass(false, b.x, b.y);
+      } else if (e.kind === 'goal') {
+        endPass(false, b.x, b.y);
+        const min = gameMinute(st, T); x.goalMin[Math.min(5, Math.floor(min / 15))]++;
+        if (e.team === 0) x.homeGoals++; else x.awayGoals++;
+        if (e.own) x.ownGoals++;
+        const ls = lastShot[e.team];
+        if (!e.own && ls && st.tick - ls.tick <= 4 * 60) x.shotZone[ls.zone][1]++;
+        if (restart && (st.tick - restart.tick) * dt <= SET_PIECE_S) x.setPieceGoals++; else x.openGoals++;
+        lastShot = [null, null];
+      }
+    }
+    for (let t = 0; t < 2; t++) {   // a shot = the sim's own count (aux.shots0/1), zone of that team's last shot-type kick
+      const sh = st.aux[`shots${t}`] ?? 0;
+      if (sh > prevShots[t]) { const zone = kickZone[t] ?? 'out'; x.shotZone[zone][0] += sh - prevShots[t]; lastShot[t] = { zone, tick: st.tick }; }
+      prevShots[t] = sh;
+    }
+    if (b.owner >= 0 && pass) endPass(st.players[b.owner].team === pass.team, b.x, b.y);
+    if (st.phase === 'play') {
+      x.playS += dt;
+      for (let j = 0; j < n; j++) {
+        const p = st.players[j]; if (j % 11 === 0 || p.sentOff) continue;
+        const v = Math.hypot(p.vx, p.vy), kmh = v * 3.6;
+        x.dist += v * dt; x.playerS += dt; x.walkS += v < 2 ? dt : 0; x.fastS += v > 25 / 3.6 ? dt : 0;
+        const legs = p.act === 'idle' || p.act === 'run' || p.act === 'dribble';   // running only: slides, dives and knock-backs are not top speed
+        if (legs && kmh > top[j]) top[j] = kmh;
+        const s = legs && kmh > SPRINT_KMH ? 1 : 0; if (s && !wasSprint[j]) x.sprints++; wasSprint[j] = s;
+      }
+    }
+    prevPhase = st.phase;
+  } });
+  let tsum = 0, tn = 0;
+  for (let j = 0; j < n; j++) { if (j % 11 === 0) continue; tsum += top[j]; tn++; if (top[j] > x.topKmh) x.topKmh = top[j]; }
+  x.topKmhSum = tsum / Math.max(1, tn);
+  return { ...m, realism: x };
+}
+
+/** Sum the per-match collectors and compute the report. */
+export function summarizeRealism(list, o = {}) {
+  const N = list.length, S = (f) => list.reduce((a, m) => a + f(m), 0);
+  const R = (f) => S((m) => f(m.realism));
+  const goals = S((m) => m.goals), shots = S((m) => m.shots[0] + m.shots[1]), onT = S((m) => m.onTarget[0] + m.onTarget[1]);
+  const saves = S((m) => m.saves[0] + m.saves[1]), fouls = S((m) => m.fouls), yel = S((m) => m.yellows), reds = S((m) => m.reds);
+  const offs = S((m) => m.offsides), liveS = R((x) => x.liveS), playS = R((x) => x.playS);
+  const passAll = R((x) => x.passAll), passOk = R((x) => x.passBin.reduce((a, b) => a + b[1], 0)), longAll = R((x) => x.longAll);
+  const half = o.half ?? 150, per90 = (v) => v / N;   // every match shows 90 minutes
+  const rs = (k) => R((x) => x.restarts[k]);
+  const zone = (z) => { const s = R((x) => x.shotZone[z][0]), g = R((x) => x.shotZone[z][1]); return { shots: r3(s / N), goals: r3(g / N), conv: r3(div(g, s)), share: r3(div(s, R((x) => x.shotZone.six[0] + x.shotZone.box[0] + x.shotZone.out[0]))) }; };
+  const pb = [0, 1, 2, 3].map((k) => { const a = R((x) => x.passBin[k][0]), ok = R((x) => x.passBin[k][1]); return { n: a, comp: r3(div(ok, a)) }; });
+  const pr = R((x) => x.pressed[0]), prOk = R((x) => x.pressed[1]), fr = R((x) => x.free[0]), frOk = R((x) => x.free[1]);
+  const gm = [0, 1, 2, 3, 4, 5].map((k) => R((x) => x.goalMin[k]));
+  const scores = list.map((m) => m.score);
+  const spGoals = R((x) => x.setPieceGoals), own = R((x) => x.ownGoals);
+  const s = {
+    matches: N, halfLength_s: half, pitchScale: PITCH.PITCH_SCALE, pitch_m: [r3(PITCH.WIDTH), r3(PITCH.LENGTH)],
+    totals: {   // per match (90 displayed minutes)
+      goals: r3(per90(goals)), shots: r3(per90(shots)), onTarget: r3(per90(onT)), saves: r3(per90(saves)),
+      passes: r3(per90(passAll)), fouls: r3(per90(fouls)), yellows: r3(per90(yel)), reds: r3(per90(reds)), offsides: r3(per90(offs)),
+      throwIns: r3(per90(rs('throw'))), corners: r3(per90(rs('corner'))), goalKicks: r3(per90(rs('goalkick'))), freeKicks: r3(per90(rs('freekick'))), penalties: r3(per90(rs('penalty'))),
+      ballInPlay_min: r3(90 * div(playS, liveS)),
+    },
+    perRealMinute: {   // per real minute of match time (the clock is compressed half/45 min)
+      shots: r3(div(shots, liveS / 60)), passes: r3(div(passAll, liveS / 60)), throwIns: r3(div(rs('throw'), liveS / 60)), fouls: r3(div(fouls, liveS / 60)),
+      compression: r3(45 * 60 / half),
+    },
+    ratios: {
+      goalsPerShot: r3(div(goals - own, shots)), onTargetPerShot: r3(div(onT, shots)), savesPerOnTarget: r3(div(saves, onT)),
+      passCompletion: r3(div(passOk, passAll)), longBallShare: r3(div(longAll, passAll)),
+      foulsPerYellow: r3(div(fouls, yel)), setPieceGoalShare: r3(div(spGoals, goals)), ballInPlayShare: r3(div(playS, liveS)),
+    },
+    shotZones: { six: zone('six'), box: zone('box'), out: zone('out') },
+    passes: { byLength_m: { '<10': pb[0], '10-20': pb[1], '20-32': pb[2], '>=32': pb[3] }, pressed: { n: pr, comp: r3(div(prOk, pr)) }, free: { n: fr, comp: r3(div(frOk, fr)) } },
+    goalMinutes15: gm, results: {
+      draws: r3(scores.filter((a) => a[0] === a[1]).length / N), nilNil: r3(scores.filter((a) => a[0] + a[1] === 0).length / N),
+      homeWins: r3(scores.filter((a) => a[0] > a[1]).length / N), awayWins: r3(scores.filter((a) => a[0] < a[1]).length / N),
+      homeGoals: r3(R((x) => x.homeGoals) / N), awayGoals: r3(R((x) => x.awayGoals) / N),
+    },
+    physical: {
+      metresPerRealMin: r3(div(R((x) => x.dist), R((x) => x.playerS) / 60)),
+      sprintsPerRealMin: r3(div(R((x) => x.sprints), R((x) => x.playerS) / 60)),
+      walkShare: r3(div(R((x) => x.walkS), R((x) => x.playerS))), over25kmhShare: r3(div(R((x) => x.fastS), R((x) => x.playerS))),
+      topKmhMean: r3(R((x) => x.topKmhSum) / N), topKmhMax: r3(Math.max(...list.map((m) => m.realism.topKmh))),
+    },
+    notModelled: ['substitutions and injuries are not played in the CPU-vs-CPU match sim (manager layer only)'],
+  };
+  const g = s.ratios, last = gm[4] + gm[5], first = gm[0] + gm[1];
+  s.gate = {   // D-SIM-5: the proportions of the plan's §R0 (real football, docs/research/sim-realism-sources.md §C)
+    goalsPerShot: band(g.goalsPerShot, 0.09, 0.13),
+    onTargetPerShot: band(g.onTargetPerShot, 0.30, 0.40),
+    savesPerOnTarget: band(g.savesPerOnTarget, 0.65, 0.75),
+    passCompletion: band(g.passCompletion, 0.78, 0.86),
+    longBallShare: band(g.longBallShare, 0.08, 0.16),
+    foulsPerYellow: band(g.foulsPerYellow, 4.5, 7.5),
+    setPieceGoalShare: band(g.setPieceGoalShare, 0.15, 0.30),
+    lateGoals: { value: `${last} in 60-90' vs ${first} in 0-30'`, target: 'more in the last third', pass: last > first },
+  };
+  s.gatePassed = Object.values(s.gate).filter((v) => v.pass).length;
+  s.pass = s.gatePassed === Object.keys(s.gate).length;
+  s.real = {   // reference values per 90 min (docs/research/sim-realism-sources.md), shown next to the totals
+    goals: '2.6-2.9 (1990: ~2.1-2.5, UNVERIFIED)', shots: '25-30', onTarget: '8-10', passes: '850-945', fouls: '21-30', yellows: '3-5',
+    offsides: '3-4', throwIns: '35-45', corners: '9.5-10.6', ballInPlay_min: '55-59', metresPerRealMin: '110-128 (10-11.5 km / 90 min)', walkShare: '~0.4-0.5 (walking / standing, < 7 km/h)', over25kmhShare: '~0.02-0.03', topKmh: '32-35 (max ~37)',
+  };
+  return s;
+}
+
+/** Markdown report (Spanish headings follow the plan; values in the JSON). */
+export function realismMarkdown(s, argStr) {
+  const L = [`# Realism probe (U25 / R0)`, '', `\`node tools/qa/realism.mjs ${argStr}\` — ${s.matches} matches, half ${s.halfLength_s} s (clock ×${s.perRealMinute.compression}), pitch ${s.pitch_m.join(' × ')} m (×${s.pitchScale}).`, ''];
+  L.push('## Gate (proportions, D-SIM-5)', '', '| Ratio | Value | Real band | Pass |', '|---|---|---|---|');
+  for (const [k, v] of Object.entries(s.gate)) L.push(`| ${k} | ${v.value} | ${v.target} | ${v.pass ? 'yes' : '**no**'} |`);
+  L.push('', `Gate: ${s.gatePassed}/${Object.keys(s.gate).length}.`, '', '## Totals per match (90 displayed minutes)', '', '| Metric | Value | Real |', '|---|---|---|');
+  for (const [k, v] of Object.entries(s.totals)) L.push(`| ${k} | ${v} | ${s.real[k] ?? ''} |`);
+  L.push('', '## Per real minute', '', '```', JSON.stringify(s.perRealMinute), '```', '', '## Shot zones (per match; conversion)', '', '| Zone | Shots | Goals | Conversion | Share |', '|---|---|---|---|---|');
+  for (const [k, v] of Object.entries(s.shotZones)) L.push(`| ${k} | ${v.shots} | ${v.goals} | ${v.conv} | ${v.share} |`);
+  L.push('', '## Passes', '', '```', JSON.stringify(s.passes, null, 1), '```', '', `Goal minutes by 15' (0-15 … 75-90): ${s.goalMinutes15.join(' / ')}`, '', '## Results', '', '```', JSON.stringify(s.results), '```',
+    '', '## Physical (outfield, open play)', '', '```', JSON.stringify(s.physical), '```', '', `Not modelled: ${s.notModelled.join('; ')}.`, '');
+  return L.join('\n');
+}
+
+function parseArgs(argv) {
+  const a = { matches: 20, seed0: 1, half: 150, round: 'scratch', jobs: 1, quiet: false };
+  for (let i = 0; i < argv.length; i++) {
+    const k = argv[i], v = argv[i + 1];
+    if (k === '--matches') { a.matches = +v; i++; } else if (k === '--seed0') { a.seed0 = +v; i++; }
+    else if (k === '--half') { a.half = +v; i++; } else if (k === '--round') { a.round = v; i++; }
+    else if (k === '--out') { a.out = v; i++; } else if (k === '--json') { a.json = v; i++; }
+    else if (k === '--jobs') { a.jobs = +v; i++; } else if (k === '--part') { a.part = v.split(',').map(Number); i++; }
+    else if (k === '--pitch') { a.pitch = v; i++; } else if (k === '--set') { (a.set ??= []).push(v); i++; }
+    else if (k === '--quiet') a.quiet = true;
+  }
+  return a;
+}
+
+async function main() {
+  const args = parseArgs(process.argv.slice(2));
+  const { T, teams } = loadAll({});
+  for (const kv of args.set ?? []) {
+    const eq = kv.indexOf('='), keys = kv.slice(0, eq).split('.'); let o = T;
+    for (const q of keys.slice(0, -1)) o = o[q];
+    let v; try { v = JSON.parse(kv.slice(eq + 1)); } catch { v = kv.slice(eq + 1); } o[keys.at(-1)] = v;
+  }
+  const pitchScale = args.pitch == null ? undefined : (isNaN(+args.pitch) ? PITCH.pitchPreset(args.pitch).pitchScale : +args.pitch);
+  let list = [];
+  if (args.jobs > 1 && !args.part) {   // the same split as fun.mjs: every match is a pure function of its seed and pair
+    const { spawn } = await import('node:child_process');
+    const n = args.matches, per = Math.ceil(n / args.jobs), rest = process.argv.slice(2).filter((x, i, a) => x !== '--jobs' && a[i - 1] !== '--jobs');
+    const parts = []; for (let a = 0; a < n; a += per) parts.push([a, Math.min(n, a + per)]);
+    const outs = await Promise.all(parts.map(([a, b]) => new Promise((res, rej) => {
+      const ch = spawn(process.execPath, [fileURLToPath(import.meta.url), ...rest, '--part', `${a},${b}`, '--quiet'], { stdio: ['ignore', 'pipe', 'inherit'] });
+      let buf = ''; ch.stdout.on('data', (d) => { buf += d; });
+      ch.on('close', (code) => (code === 0 ? res(JSON.parse(buf)) : rej(new Error(`part ${a},${b} exit ${code}`))));
+    })));
+    list = outs.flat();
+  } else {
+    const [k0, k1] = args.part ?? [0, args.matches];
+    for (let k = k0; k < k1; k++) {
+      const [home, away] = pairFor(teams, k);
+      const m = runRealismMatch(T, teams, { seed: args.seed0 + k, home, away, halfLength_s: args.half, pitchScale, tactics: 'auto', offside: true });
+      list.push({ seed: m.seed, home, away, score: m.score, goals: m.goals, shots: m.shots, onTarget: m.onTarget, saves: m.saves, fouls: m.fouls, yellows: m.yellows, reds: m.reds, offsides: m.offsides, realism: m.realism });
+      if (!args.quiet) console.error(`#${k} seed ${m.seed} ${home}-${away} ${m.score.join('-')} shots ${m.shots.join('+')} passes ${m.realism.passAll}`);
+    }
+  }
+  if (args.part) { process.stdout.write(JSON.stringify(list)); return; }
+  const s = summarizeRealism(list, { half: args.half });
+  const outDir = path.join(ROOT, 'docs/tracking/rounds', args.round); fs.mkdirSync(outDir, { recursive: true });
+  const md = args.out ? path.resolve(args.out) : path.join(outDir, 'realism.md'), js = args.json ? path.resolve(args.json) : md.replace(/\.md$/, '.json');
+  fs.writeFileSync(md, realismMarkdown(s, process.argv.slice(2).join(' ')));
+  fs.writeFileSync(js, JSON.stringify({ args, summary: s, matches: list }, null, 1));
+  console.log(JSON.stringify(s, null, 1));
+  if (!s.pass) process.exitCode = 1;
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await main();
