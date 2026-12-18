@@ -85,13 +85,13 @@ online multiplayer by room code on a free backend.
 ## U24 result (feel fixes, pad remap, realism plan; on branch) — 2026-12-18
 - Owner tested 0.9.0 and chose "todo lo recomendado". Decisions D-U24-1..6; realism plan `docs/research/SIM-REALISM-PLAN.md` with D-SIM-1..5 = A.
 - Aim line: it showed the ball ×speedMul twice (too long with BALL PHYSICS ≠ 1). It now draws the planned ball exactly and stops at the spot / first landing.
-- The weighted Y (dies at the X) was measured unplayable: 0–6 % target received vs 27 % timed. It is in the code but OFF (`thruPass.weighted`), waiting for the owner.
+- The weighted Y (dies at the X) was measured unplayable: 0–6 % target received vs 27 % timed, so it is OFF. Owner then chose 1b: the line follows the real path and its X marks the expected meeting with the receiver (Y 2.1 m from the real reception vs 3.4 m for the old spot); with nobody to meet it the dots run on until the ball stops.
 - CPU long throw-ins: the angle went the long way round on the right touchline; now it goes inward, and less forward near the goal line. Out-of-play long throws in the probe went 2/2 → 0/2.
 - Score always shown next to the clock. A pass arrives at 17 m/s (was 14): the receiver keeps it 51–53 % vs 18–22 %.
 - B is free like Y: a driven lob along the stick, the bar sets the length, with a dotted line to the first bounce. Y+RT lob removed.
 - CONTROLS item in the manager rail (and club tab); the GAMEPAD pane remaps the pad buttons (saved in `su.pad`). START / D-pad / BACK are reserved.
 - Tests: new u24-throw (4), u24-controls (5); u23-thru updated (6); golden tape hash re-recorded; u3 red-card seed 7 → 9; u16-solo gate +0.15 and 2×. Non-browser 840: only the known match-view fails. Browser 138: pass.
-- Next: owner answer on the through-pass line (1b or not), merge / deploy question, then U25 = R0 (realism probe and gate).
+- Next: merge / deploy question, then U25 = R0 (realism probe and gate).
 
 ## U23 result (free through pass, through lob, aim line; v0.9.0) — 2026-12-18
 - Owner: the through pass felt magnetised. Decisions D-U23-1..4. Branch `claude/fervent-albattani-j1ihyn`; probe `tools/qa/u22-feel.mjs` (kind thruhi).

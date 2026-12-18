@@ -1969,7 +1969,13 @@ browser tests.
 - The HUD scaled the planned speed by BALL PHYSICS speedMul a second time, so the line was too long whenever speed ≠ 1. It now draws `thruPlan` as planned and stops at the spot (ground) or the first landing (lob), or where the ball stops.
 - Unopposed, the ball reaches the line. In matches 57 % of through passes are cut, at a median of 62 % of the line. That is what made the line look longer than the pass.
 - 1a (a weighted ball that dies at the X) is in the code as `kicks.thruPass.weighted` + `stop_mps`, and OFF. Target received: stop 1 / 5 / 8 / 11 m/s → 0 / 0 / 3 / 6 % vs 27 % timed. The CPU cuts slow balls (52–65 % within 10 m).
-- Pending: the owner chooses between keeping the timed ball (1b: the line shows its real path or the meeting point) or a less omniscient CPU interception (realism R3).
+- Owner chose 1b (2026-12-18): the timed ball stays. The line follows the ball's real path past the bar spot, and the X sits where the receiver is expected to meet it.
+  - actions.thruMeet: like the receiver AI, he reacts, then runs toward the spot at top speed. He meets the ball within trapRcvDist_m, at most `thruPass.line.maxZ_m` 1.5 m high.
+  - Nobody meets it: the dots run until the ball stops or leaves the pitch, with no X.
+  - Measured with u22-feel, 12 matches. Y: X 2.1 m from the real reception (bar spot 3.4 m). B: 1.2 m (spot 0.9 m).
+  - When the line says nobody meets it, Y was lost 28 of 36 times.
+  - A first model (he runs straight at any point of the path) was 13 m off and was dropped.
+  - Interceptions are not predicted, so passes are still cut at about 68 % of the line.
 
 ### D-U24-2: CPU long throw-ins aim inward (fix, 2026-12-18)
 - setpiece.js interpolated from the perpendicular to the attack angle the long way round on the right touchline, so the ball went out. It now takes the signed short angle.

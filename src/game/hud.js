@@ -27,7 +27,7 @@ import {
 import { hexToRgb, deltaE } from '../engine/math/oklab.js';
 import { SX, SY, SZ, PX, WORLD_SCALE, PLAYER_SCALE, LENGTH, WIDTH, defendedEnd } from './pitch.js';
 import { gameMinute, matchResult } from './rules.js';
-import { tapTarget, thruPlan } from './actions.js';
+import { tapTarget, thruPlan, thruMeet } from './actions.js';
 import { barFrac } from './kickplan.js';
 import { makeBallParams, stepBallP, createContacts } from '../engine/physics/ball.js';
 import { humanSlotOf } from './common.js';
@@ -420,10 +420,11 @@ export function createHud({ T, setup, palette = null }) {
    * where it will go; with RT held it shows the height too"): while human slot k charges Y (ctl.thruT) with
    * the ball, the planned ball of actions.thruPlan (the kick's own plan: stick ctl.aim, bar f, lofted = SPRINT
    * held, ctl.prevSpr) is stepped with the live ball model (o.BP = the sim's, else from T) and drawn as a
-   * dot in the slot colour every AIM.gap_m metres (black outline), the lofted arc lifted by its height, ending at the
-   * planned point with a small cross on the grass. View only: nothing here touches the sim.
+   * dot in the slot colour every AIM.gap_m metres (black outline), the lofted arc lifted by its height. U24 (1b): it
+   * follows the real path to the expected meeting point with the receiver (small cross on the grass), or to where
+   * the ball stops / leaves the pitch when nobody meets it. View only: nothing here touches the sim.
    */
-  const AIM = { gap_m: 2, max: 300 }, aimPlan = new Float64Array(5);
+  const AIM = { gap_m: 2, max: 1200 }, aimPlan = new Float64Array(5);
   const aimBall = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, spin: 0 }, aimContacts = createContacts(4);
   let aimBP = null;
   function aimDot(L, x, y, ink) {
@@ -440,26 +441,30 @@ export function createHud({ T, setup, palette = null }) {
     if (!R) return;
     const P = BP || aimBP || (aimBP = makeBallParams(T));
     const hi = !thru, f = barFrac(BC, thru ? c.thruT : c.loftT), b = state.ball;
-    const pl = thruPlan(T, P, state, id, c.aim, f, hi, aimPlan, R), tx = pl[0], ty = pl[1];
+    const pl = thruPlan(T, P, state, id, c.aim, f, hi, aimPlan, R), tx = pl[0], ty = pl[1];   // (tx, ty) = the bar spot: aims the kick
     const ex = tx - b.x, ey = ty - b.y, D = Math.sqrt(ex * ex + ey * ey) || 1;
     // pl[2] is the real launch speed (the kick divides a ground pass by speedMul, actions.kick multiplies it
     // back; U24 fix: the line used to apply speedMul once more, too long with a BALL PHYSICS speed > 1)
     const nb = aimBall; nb.x = b.x; nb.y = b.y; nb.z = 0; nb.spin = 0;
     nb.vx = (ex / D) * pl[2]; nb.vy = (ey / D) * pl[2]; nb.vz = pl[3];
-    const ink = U[k] >= 0 ? U[k] : IDX.WHITE;
-    let lx = b.x, ly = b.y;
-    for (let n = 1; n <= AIM.max; n++) {
+    const ink = U[k] >= 0 ? U[k] : IDX.WHITE, j = pl[4], LN = K.thruPass.line || {};
+    // U24 (1b): the ball's real path (past the bar spot, bounces included) up to where the planned receiver is
+    // expected to meet it (actions.thruMeet): the X goes there; nobody meets it = the dots run until it stops
+    // or leaves the pitch, no X
+    const nMax = Math.min(AIM.max, Math.ceil((LN.maxT_s ?? 5) / P.dt));
+    let lx = b.x, ly = b.y, mx = NaN, my = NaN;
+    for (let n = 1; n <= nMax; n++) {
       aimContacts.n = 0;
       stepBallP(nb, P, aimContacts);
-      const dx = nb.x - b.x, dy = nb.y - b.y;
-      // ground: up to the spot (where the weighted ball stops); lofted: the flight to its first landing
-      if (hi ? nb.z <= 0 && n > 2 : dx * ex + dy * ey >= D * D) break;
+      if (thruMeet(T, state, j, n * P.dt, nb.x, nb.y, nb.z, tx, ty, R)) { mx = nb.x; my = nb.y; break; }
+      if (nb.x < 0 || nb.x > WIDTH || nb.y < 0 || nb.y > LENGTH) break;
       if (nb.z <= 0 && nb.vx * nb.vx + nb.vy * nb.vy < 0.25) break;
       if ((nb.x - lx) * (nb.x - lx) + (nb.y - ly) * (nb.y - ly) < AIM.gap_m * AIM.gap_m) continue;
       lx = nb.x; ly = nb.y;
       aimDot(L, Math.round(SX * nb.x) - cam[0], Math.round(SY * nb.y - SZ * nb.z) - cam[1], ink);
     }
-    const cx = Math.round(SX * tx) - cam[0], cy = Math.round(SY * ty) - cam[1];
+    if (mx !== mx) return;
+    const cx = Math.round(SX * mx) - cam[0], cy = Math.round(SY * my) - cam[1];
     if (cx < 3 || cy < 3 || cx > FW - 4 || cy > FH - 4) return;
     for (let d = -2; d <= 2; d++) { fillRect(L, cx + d, cy + d, cx + d, cy + d, ink); fillRect(L, cx + d, cy - d, cx + d, cy - d, ink); }
   }

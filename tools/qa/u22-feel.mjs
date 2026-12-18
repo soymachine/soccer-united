@@ -25,6 +25,8 @@ import { createMatch, createInput, inputFromVector } from '../../src/game/state.
 import { createSim } from '../../src/game/sim.js';
 import { CX, LENGTH } from '../../src/game/pitch.js';
 import { attackGoalY } from '../../src/game/common.js';
+import { thruMeet } from '../../src/game/actions.js';
+import { makeBallParams, stepBallP, createContacts } from '../../src/engine/physics/ball.js';
 
 const argv = process.argv.slice(2);
 const opt = (k, d) => { const i = argv.indexOf(`--${k}`); return i >= 0 ? argv[i + 1] : d; };
@@ -50,7 +52,15 @@ function trapThr(st, j) {
 
 const bucket = () => ({ n: 0, rcv: 0, mate: 0, opp: 0, oppEarly: 0, oppNear: 0, out: 0, offside: 0, foul: 0, other: 0, v0: 0, vz: 0, dist: 0,
   reached: 0, gainedAtReach: 0, hi: 0, fast: 0, both: 0, near: 0, minD: 0, flight: 0, rcvGap: 0,
-  spN: 0, rcvSpot: 0, oppSpot: 0, oppLane: 0, oppCloser: 0, laneBlk: 0, oppGK: 0, oppV: 0, oppFrac: 0, oppFn: 0, atN: 0, atV: 0, atRd: 0, atT: 0 });
+  spN: 0, rcvSpot: 0, oppSpot: 0, oppLane: 0, oppCloser: 0, laneBlk: 0, oppGK: 0, oppV: 0, oppFrac: 0, oppFn: 0, atN: 0, atV: 0, atRd: 0, atT: 0,
+  mN: 0, noM: 0, noMrcv: 0, mErr: 0, sErr: 0, mOk: 0, sOk: 0, cutN: 0, cutM: 0, cutS: 0 });
+// U24 (1b): the HUD's expected meeting point (actions.thruMeet over the kicked ball), as the aim line draws it
+const MBP = makeBallParams(loadData().T), mB = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, spin: 0 }, mC = createContacts(4);
+function meetPoint(T, st, j, R, tx, ty) {
+  const b = st.ball; Object.assign(mB, { x: b.x, y: b.y, z: b.z, vx: b.vx, vy: b.vy, vz: b.vz, spin: 0 });
+  for (let n = 1; n < 600; n++) { mC.n = 0; stepBallP(mB, MBP, mC); if (thruMeet(T, st, j, MBP.dt * n + 1 / 60, mB.x, mB.y, mB.z, tx, ty, R)) return [mB.x, mB.y]; }
+  return null;
+}
 
 let dbgN = 0;
 function runMatches() {
@@ -158,6 +168,13 @@ function runMatches() {
         if (L > 1) { r.oppFrac += ((st.ball.x - P.bx0) * ux + (st.ball.y - P.by0) * uy) / (L * L); r.oppFn++; } }
       if (P.rcvSpot != null) { r.spN++; r.rcvSpot += P.rcvSpot; r.oppSpot += Math.min(P.oppSpot, 40); r.oppLane += Math.min(P.oppLane, 20); if (P.oppSpot < P.rcvSpot) r.oppCloser++; if (P.oppLane < 1.5) r.laneBlk++; }
       if (P.atT) { r.atN++; r.atV += P.atT.v; r.atRd += P.atT.rd; r.atT += P.atT.t; }
+      if (P.meetTried && !P.meet) { r.noM++; if (res === 'rcv') r.noMrcv++; }
+      if (P.meet) {   // U24 (1b): X (meeting point) vs the bar spot, against where the ball really ended
+        const bx = st.ball.x, by = st.ball.y, eM = len(bx - P.meet[0], by - P.meet[1]), eS = len(bx - P.tx, by - P.ty);
+        if (res === 'rcv') { r.mN++; r.mErr += eM; r.sErr += eS; if (eM < 3) r.mOk++; if (eS < 3) r.sOk++; }
+        else if (res === 'opp') { const lM = len(P.meet[0] - P.bx0, P.meet[1] - P.by0), lS = len(P.tx - P.bx0, P.ty - P.by0), c = len(bx - P.bx0, by - P.by0);
+          r.cutN++; r.cutM += lM > 1 ? Math.min(c / lM, 2) : 1; r.cutS += lS > 1 ? Math.min(c / lS, 2) : 1; }
+      }
       r.n++; r[res]++; r.v0 += P.v0; r.vz += P.vz; r.dist += P.dist;
       if (P.reach) { r.reached++; if (P.reach.g) r.gainedAtReach++; if (P.reach.hi && P.reach.fast) r.both++; else if (P.reach.hi) r.hi++; else if (P.reach.fast) r.fast++; }
       r.minD += Math.min(P.minD, 10);
@@ -207,6 +224,8 @@ function runMatches() {
                 const u = Math.max(0, Math.min(1, ((r.x - b.x) * ex + (r.y - b.y) * ey) / el2)); P.oppLane = Math.min(P.oppLane, len(r.x - b.x - u * ex, r.y - b.y - u * ey)); }
             }
             P.dist = P.rcv >= 0 ? len(st.players[P.rcv].x - b.x, st.players[P.rcv].y - b.y) : 0;
+            P.meetTried = P.rcv >= 0 && freeK();
+            P.meet = P.rcv >= 0 && freeK() ? meetPoint(T, st, P.rcv, P.kind === 'loft' ? T.gameplay.kicks.loftPass : T.gameplay.kicks.thruPass, P.tx, P.ty) : null;
           } else if (P && P.kicked) { stop = e.by === P.rcv ? 'other' : e.team === 0 ? 'mate' : 'opp'; P.touchType = e.type; }   // somebody else kicked / headed it first
         }
         if (e.kind === 'out' && P && P.kicked) stop = 'out';
@@ -263,6 +282,7 @@ function runMatches() {
   function line(fk, r) {
     console.log(` f ${String(fk).padEnd(4)} n ${String(r.n).padStart(3)} | rcv ${pc(r.rcv, r.n).padStart(4)} | mate ${pc(r.mate, r.n).padStart(4)} | opp ${pc(r.opp, r.n).padStart(4)} (${pc(r.oppEarly, r.n)}, <10m ${pc(r.oppNear, r.n)}) | out ${pc(r.out, r.n).padStart(4)} | offs ${pc(r.offside, r.n).padStart(4)} | foul ${pc(r.foul, r.n)} | oth ${pc(r.other, r.n)} || v0 ${(r.v0 / r.n).toFixed(1)} vz ${(r.vz / r.n).toFixed(1)} d ${(r.dist / r.n).toFixed(1)} fl ${(r.flight / Math.max(1, r.reached)).toFixed(2)}s | reached ${r.reached}: took ${pc(r.gainedAtReach, r.reached)} hi ${pc(r.hi, r.reached)} fast ${pc(r.fast, r.reached)} both ${pc(r.both, r.reached)} | minD ${(r.minD / r.n).toFixed(1)}`);
     if (r.oppFn || r.atN) console.log(`        opp: GK ${pc(r.oppGK, r.opp)}, ball ${(r.oppV / Math.max(1, r.opp)).toFixed(1)} m/s at the cut, at ${(100 * r.oppFrac / Math.max(1, r.oppFn)).toFixed(0)}% of the way to the spot | ball at the spot: n ${r.atN}, ${(r.atV / Math.max(1, r.atN)).toFixed(1)} m/s after ${(r.atT / Math.max(1, r.atN)).toFixed(2)} s, receiver ${(r.atRd / Math.max(1, r.atN)).toFixed(1)} m from it`);
+    if (r.mN || r.cutN || r.noM) console.log(`        line (U24 1b): received n ${r.mN}: X ${(r.mErr / Math.max(1, r.mN)).toFixed(1)} m off (within 3 m ${pc(r.mOk, r.mN)}) vs bar spot ${(r.sErr / Math.max(1, r.mN)).toFixed(1)} m (${pc(r.sOk, r.mN)}) | no meet predicted ${r.noM} (received anyway ${r.noMrcv}) | cut n ${r.cutN} at ${(100 * r.cutM / Math.max(1, r.cutN)).toFixed(0)}% of the line to the X (${(100 * r.cutS / Math.max(1, r.cutN)).toFixed(0)}% to the spot)`);
     if (r.spN) console.log(`        at the kick: receiver ${(r.rcvSpot / r.spN).toFixed(1)} m from the spot, nearest opponent ${(r.oppSpot / r.spN).toFixed(1)} m (closer than him ${pc(r.oppCloser, r.spN)}), opponent within 1.5 m of the ball's line ${pc(r.laneBlk, r.spN)} (mean ${(r.oppLane / r.spN).toFixed(1)} m)`);
   }
   console.log('\nRECEPTION of every named-receiver kick (team type: n | reached | took at first reach | not taken: too high / too fast / both | mean z v thr at reach | receiver got it in the end)');

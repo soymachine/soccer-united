@@ -547,6 +547,23 @@ export function thruPlan(T, BP, state, i, ang, f, hi, out = _tp, R = T.gameplay.
   return out;
 }
 
+/**
+ * U24 (1b, owner: the aim line should show the pass the ball really makes): does the planned receiver j
+ * meet the ball at (x, y, z) t seconds after the kick? As the receiver AI does, he reacts after react_s and
+ * then runs at his top speed (planSpeed) toward the bar spot (tx, ty), stopping there; he meets the ball
+ * when it is inside his trap reach (gameplay.dribble.trapRcvDist_m) and at most line.maxZ_m high. Pure:
+ * the HUD steps the planned ball and asks this per sample, so the X sits where he is expected to take it,
+ * and a ball that runs past him shows its whole path instead.
+ */
+export function thruMeet(T, state, j, t, x, y, z, tx, ty, R = T.gameplay.kicks.thruPass) {
+  const L = T.gameplay.kicks.thruPass.line || {};
+  if (j < 0 || z > (L.maxZ_m ?? 1.5)) return false;
+  const q = state.players[j], run = t - (R.react_s ?? 0.2), ux = tx - q.x, uy = ty - q.y, d = sqrt(ux * ux + uy * uy);
+  const m = run <= 0 || d < 1e-6 ? 0 : Math.min(1, planSpeed(T, q) * run / d);
+  const px = q.x + ux * m, py = q.y + uy * m, dx = x - px, dy = y - py, reach = T.gameplay.dribble.trapRcvDist_m ?? 1.35;
+  return dx * dx + dy * dy <= reach * reach;
+}
+
 export function thruPass(ctx, state, i, ang, f, hi = false) {
   const R = ctx.T.gameplay.kicks.thruPass, p = state.players[i], b = state.ball, BP = ctx.BP;
   if (R.free) { freeThru(ctx, state, i, ang, f, hi); return; }

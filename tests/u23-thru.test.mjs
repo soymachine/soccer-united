@@ -1,15 +1,15 @@
 // U23 (D-U23-1..3) + U24 (D-U24-1/5): the free through pass (Y) and the free lofted pass (B). The ball goes
-// along the stick, the bar sets the distance (kicks.thruPass / loftPass dist_m); Y is a weighted ground ball
-// that dies at the spot, B a driven lob timed to the runner (the U23 Y + SPRINT lob); the receiver is the
-// team-mate who gets to the spot first, and the HUD draws the planned path while Y or B charges
-// (actions.thruPlan, the kick's own plan).
+// along the stick, the bar sets the distance (kicks.thruPass / loftPass dist_m); Y is a ground ball timed to the
+// runner (the weighted variant is off), B a driven lob timed to the runner (the U23 Y + SPRINT lob); the
+// receiver is the team-mate who gets to the spot first, and the HUD draws the planned ball's real path while
+// Y or B charges (actions.thruPlan), up to where he is expected to meet it (U24 1b, actions.thruMeet).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { loadData, matchSetup } from './helpers/sim-harness.mjs';
 import { createMatch, createInput, inputFromVector } from '../src/game/state.js';
 import { createSim } from '../src/game/sim.js';
-import { thruPlan } from '../src/game/actions.js';
+import { thruPlan, thruMeet } from '../src/game/actions.js';
 import { barFrac } from '../src/game/kickplan.js';
 import { CX, LENGTH, SX, SY } from '../src/game/pitch.js';
 import { createHud } from '../src/game/hud.js';
@@ -114,4 +114,39 @@ test('HUD: a dotted aim line while Y or B charges with the ball (slot colour), n
   const off = count(-1, false), on = count(f, false), hi = count(f, true);
   assert.ok(on > off + 20, `aim line pixels ${on} vs ${off}`);
   assert.ok(hi > off + 20, `B aim line pixels ${hi} vs ${off}`);
+});
+
+test('U24 1b: thruMeet = the receiver runs to the bar spot and meets the ball there; a ball far from his run is not met', () => {
+  const { st } = scene([CX, LENGTH / 2 - 10]);
+  const tx = CX, ty = LENGTH / 2 - 10 - 0.0;   // he stands on the spot
+  assert.equal(thruMeet(T, st, 9, 0.5, tx + 0.5, ty, 0, tx, ty), true, 'ball on the spot, at his feet');
+  assert.equal(thruMeet(T, st, 9, 0.5, tx + 0.5, ty, 2.0, tx, ty), false, 'too high to control');
+  assert.equal(thruMeet(T, st, 9, 3, tx + 6, ty - 8, 0, tx, ty), false, 'he waits at the spot, the ball runs by 10 m away');
+  // running: he is 10 m from the spot; at 0.2 s + 1 s he has covered about his top speed in metres toward it
+  const q = st.players[9]; q.y = ty + 10;
+  assert.equal(thruMeet(T, st, 9, 0.3, tx, ty, 0, tx, ty), false, 'still far from the spot');
+  assert.equal(thruMeet(T, st, 9, 4, tx, ty, 0, tx, ty), true, 'there in time');
+  assert.equal(thruMeet(T, st, -1, 1, tx, ty, 0, tx, ty), false, 'no receiver');
+});
+
+test('U24 1b: with nobody to meet it the line runs on past the bar spot (the real path), with a mate there it stops at him', () => {
+  const pal = createPalette(JSON.parse(fs.readFileSync(new URL('../data/tuning/render.json', import.meta.url))).palette);
+  const top = (mate) => {
+    const { st, i } = scene(mate);
+    st.ctl[0].thruT = 0.25 * (C.barTime_s ?? 0.55); st.ctl[0].aim = -Math.PI / 2;
+    if (!mate) st.players[9].x = 2;   // nobody near the line
+    const p = st.players[i];
+    const hud = createHud({ T, setup: matchSetup(teams, { seed: 3, home: 'ENG', away: 'FRA' }), palette: pal });
+    const L = createLayer(), cam = [Math.round(SX * p.x) - 160, Math.round(SY * p.y) - 230];
+    hud.draw(L, { state: st, prev: null, alpha: 1, camPx: cam, pips: false, BP: createSim(T).BP });
+    let y0 = 999; for (let y = 16; y < 256; y++) for (let x = 150; x < 170; x++) if (L.px[y * 320 + x] && y < y0) y0 = y;
+    const BP = createSim(T).BP, f = barFrac(C, st.ctl[0].thruT), pl = thruPlan(T, BP, st, i, -Math.PI / 2, f, false);
+    return { y0, spotY: Math.round(SY * pl[1]) - cam[1] };
+  };
+  const free = top(null);
+  assert.ok(free.y0 < free.spotY - 10, `no receiver: the dots reach y ${free.y0}, past the spot at y ${free.spotY}`);
+  const fd = R.dist_m[0] + (R.dist_m[1] - R.dist_m[0]) * barFrac(C, 0.25 * (C.barTime_s ?? 0.55));
+  const met = top([CX, LENGTH / 2 + 10 - 0.4 - fd]);
+  const reachPx = Math.ceil(SY * (T.gameplay.dribble.trapRcvDist_m + 0.5));   // he takes it within his trap reach, before the spot
+  assert.ok(met.y0 >= met.spotY - 2 && met.y0 <= met.spotY + reachPx, `mate on the spot: the line ends at y ${met.y0} (spot ${met.spotY})`);
 });

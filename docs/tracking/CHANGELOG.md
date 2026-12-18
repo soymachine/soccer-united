@@ -4821,3 +4821,28 @@ Stream G2 (UI-U21 §6.1 row G2): every INTERNATIONAL CUP screen and the TEAM EDI
   - Owner choice on the through-pass line: 1b (show the real path / meeting point) or a less omniscient CPU interception (R3).
   - The legacy controls screen has no pad remap.
   - Merge / deploy not done (needs the owner).
+
+## U24/line-1b — 2026-12-18
+- **Owner**: chose 1b for the through-pass line (after the weighted ball measured 0–6 %).
+- **Code**:
+  - src/game/actions.js: new pure `thruMeet`. The receiver reacts (react_s), then runs toward the bar spot at top speed. He meets the ball within dribble.trapRcvDist_m and at most line.maxZ_m high.
+  - src/game/hud.js drawAim: the dots follow the planned ball past the spot, bounces included, up to the meeting point, where the X is drawn. With nobody to meet it, they run until it stops or leaves the pitch, with no X. AIM.max 1200 substeps, capped by line.maxT_s 5.
+  - data/tuning/gameplay.json: `thruPass.line` { maxZ_m 1.5, maxT_s 5 } + `_U24_line_doc`.
+- **Probe**: tools/qa/u22-feel.mjs prints a 'line (U24 1b)' row: X vs bar-spot error at the real reception, no-meet predictions, and cut position along the line.
+- **Measured** (12 matches, kinds thru,loft):
+
+  | Pass | X to real reception | Bar spot to real reception |
+  |---|---|---|
+  | Y | 2.1 m (63 % within 3 m) | 3.4 m |
+  | B | 1.2 m (95 % within 3 m) | 0.9 m |
+
+  - Lines with no meeting: Y 36, of which 8 were received anyway. B 11, of which 2 were received anyway.
+  - Cuts still happen at about 68 % of the line, because interceptions are not predicted (that would be an aid).
+  - First model (the receiver runs straight at any path point): 13 m off, dropped.
+- **Tests**: tests/u23-thru.test.mjs +2 (thruMeet cases; the line runs past the spot with nobody, and ends at the mate when he is on the spot). Header comment updated.
+- **Verified**:
+  - Non-browser suite: 842 tests, only the known match-view failure; 1 todo.
+  - Browser hud / u9 / u10 / match / boot / determinism: 131 tests, all pass; 1 todo.
+  - View only: the sim golden is unchanged.
+  - Screenshots docs/tracking/rounds/U24/aim-y-mate.png and aim-y-full.png (with no mate, the line leaves the screen).
+- **Open**: none new. Merge / deploy needs the owner.
