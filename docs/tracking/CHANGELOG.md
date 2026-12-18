@@ -4656,3 +4656,7 @@ Stream G2 (UI-U21 §6.1 row G2): every INTERNATIONAL CUP screen and the TEAM EDI
   - The legacy cup (`cup-screens.js`) still draws its own 3D kit figures for `cupteam`
     (`figScreen`); the v2 pick clears them and draws UI figures instead.
   - Compact editor: the kit colour names are cut to 5 letters (YELLO) beside the steppers.
+
+## U21/orchestrator — release 0.7.0 (2026-12-18)
+- **What changed**: owner approved merging U21 (new UI layer on every screen + historical rule events) to `main` and the release; `src/version.js` 0.7.0.
+- **Verified**: non-browser 910 pass / 2 known fails / 3 todo; 27 browser files 47/47 (see U21 entries above).
