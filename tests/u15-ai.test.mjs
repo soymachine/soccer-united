@@ -89,6 +89,7 @@ test('U15b: a winger in the run phase uses the turbo (sprint energy), and is fas
   // no CPU player outside a run ever sprints
   const T2 = loadData().T; T2.ai.roles.runSprint = 0;
   const st2 = createMatch(matchSetup(teams, { seed: 3, home: 'ESP', away: 'BRA', humans: [null, null] })), sim2 = createSim(T2);
-  for (let k = 0; k < 60 * 30; k++) { sim2.step(st2, [null, null]); for (let i = 0; i < 22; i++) assert.notEqual(sim2.sprint[i], 2); }
+  // (U26: a CPU knock-on dribble, act 'skill' since U17 R2, and the chase of its own push (skCd > 0) sprint by design: skills.knockChase; the U26 receiver moved seed 3 onto one)
+  for (let k = 0; k < 60 * 30; k++) { sim2.step(st2, [null, null]); for (let i = 0; i < 22; i++) if (st2.players[i].act !== 'skill' && !(st2.players[i].skCd > 0)) assert.notEqual(sim2.sprint[i], 2); }
   assert.ok(vSpr / nSpr > 7.5, `mean sprint speed ${(vSpr / nSpr).toFixed(2)} m/s`);
 });

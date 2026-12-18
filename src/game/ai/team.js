@@ -33,6 +33,7 @@ import { approachStep, offSpot } from './approach.js';
 import { ROLE, assignRoles, initAI } from './roles.js';
 import { prepareShape, formationTarget, supportTarget } from './shape.js';
 import { request, moveToT, levelOf, nearestOppR } from './util.js';
+import { receiveSpot } from './intercept.js';   // U26 (P3): the pass receiver waits for the ball
 import { laneMarginR } from './lanes.js';
 import { FX, dutyRow } from '../tactics.js';
 import { diveHeadTarget } from '../actions.js';
@@ -92,9 +93,12 @@ function offBall(ctx, state, i, poss, sposs) {
   switch (w.role[i]) {
     case ROLE.CHASE: case ROLE.RECEIVE: {
       if (poss === 1 - p.team && jockey(ctx, state, i)) { maybeSlide(ctx, state, i, poss); return; }
-      const k = ctx.ttk[i];
-      _t[0] = ctx.path[k * 3]; _t[1] = ctx.path[k * 3 + 1];
-      moveToT(ctx, state, i, _t, true, 0);
+      const k = ctx.ttk[i], RB = A.roles.receive;
+      // U26 (P3, D-U26-3): the pass receiver with time to spare jogs to a later point of the ball's path and
+      // waits for it (arrives braking, faces it) instead of sprinting into the earliest one
+      const kw = w.role[i] === ROLE.RECEIVE && RB && RB.brake && b.owner < 0 ? receiveSpot(ctx, state, i, RB) : -1;
+      if (kw >= 0) { _t[0] = ctx.path[kw * 3]; _t[1] = ctx.path[kw * 3 + 1]; moveToT(ctx, state, i, _t, false, 9999); }
+      else { _t[0] = ctx.path[k * 3]; _t[1] = ctx.path[k * 3 + 1]; moveToT(ctx, state, i, _t, true, 0); }
       const ex = p.x - b.x, ey = p.y - b.y, d = sqrt(ex * ex + ey * ey), zc = b.z + ctx.BP.r, C = ctx.T.gameplay.controls;
       // no header straight back at a ball that was just played (stops "header tennis")
       if (b.owner < 0 && zc >= C.airBallZ_m[0] && zc <= C.airBallZ_m[1] && d < 1.6 && !isBusy(p) &&

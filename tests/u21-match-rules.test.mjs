@@ -79,8 +79,8 @@ test('U21 rules absent / empty: the pre-U21 engine, hash for hash (pinned from t
   // code before U21 (E-ENG cost note), and the same with rules: {} (no rule set)
   // U22 (D-U22-A1/B1) changed the CPU match on purpose: with its two sim knobs back at the pre-U22 values
   // (dribble.firstTouch off, thruPass.ahead_m [3, 22]) the pin is unchanged; the shipped values are pinned too
-  // U25 (throwIn.toMate, the R0 academy throw fix) is a third such knob: off in the pre-U22 pin
-  const G = T.gameplay, ft0 = G.dribble.firstTouch.enabled, ah0 = G.kicks.thruPass.ahead_m, tm0 = G.kicks.throwIn.toMate;
+  // U25 (throwIn.toMate, the R0 academy throw fix) and U26 (ai.roles.receive.brake, P3) are such knobs too: off in the pre-U22 pin
+  const G = T.gameplay, ft0 = G.dribble.firstTouch.enabled, ah0 = G.kicks.thruPass.ahead_m, tm0 = G.kicks.throwIn.toMate, rb0 = T.ai.roles.receive.brake;
   const play = (extra) => {
     const st = createMatch(matchSetup(teams, { seed: 100, home: 'BRA', away: 'ENG', halfLength_s: 90, humans: [null, null], T, auto: [true, true], ...extra }));
     const sim = createSim(T);
@@ -90,14 +90,14 @@ test('U21 rules absent / empty: the pre-U21 engine, hash for hash (pinned from t
   };
   for (const extra of [{}, { rules: {} }, { rules: { maxSubs: 0, backPass: false } }]) {
     try {
-      G.dribble.firstTouch.enabled = false; G.kicks.thruPass.ahead_m = [3, 22]; G.kicks.throwIn.toMate = null;
+      G.dribble.firstTouch.enabled = false; G.kicks.thruPass.ahead_m = [3, 22]; G.kicks.throwIn.toMate = null; T.ai.roles.receive.brake = false;
       const st = play(extra);
       assert.deepEqual(st.score, [0, 1]);
       assert.equal(hashState(st), 2622139361, JSON.stringify(extra));
-    } finally { G.dribble.firstTouch.enabled = ft0; G.kicks.thruPass.ahead_m = ah0; G.kicks.throwIn.toMate = tm0; }
+    } finally { G.dribble.firstTouch.enabled = ft0; G.kicks.thruPass.ahead_m = ah0; G.kicks.throwIn.toMate = tm0; T.ai.roles.receive.brake = rb0; }
     const st = play(extra);
     assert.deepEqual(st.score, [0, 0]);
-    assert.equal(hashState(st), 2565690641, `U22 + U25 ${JSON.stringify(extra)}`);   // U25 throwIn.toMate (R0 throw fix), was 1428595346
+    assert.equal(hashState(st), 2237975688, `U22 + U25 + U26 ${JSON.stringify(extra)}`);   // U26 braking receiver, was 2565690641; U25 throwIn.toMate (R0 throw fix), was 1428595346
   }
 });
 

@@ -93,3 +93,26 @@ export function timesToBall(ctx, state) {
     }
   }
 }
+
+/**
+ * U26 (P3, owner: the CPU receiver crashes into the ball at full speed and it bounces off him; U25 academy
+ * throw_own): the path sample where the pass receiver i can wait for the ball instead of meeting it at the
+ * earliest point. The first sample at or after his earliest one (ctx.ttk) that he reaches at jog x his top
+ * speed with slack_s to spare and at a controllable height (zMax), and before any opponent could reach the
+ * ball (his earliest time ctx.ttb + safe_s). −1 = none (he goes for the earliest one).
+ */
+export function receiveSpot(ctx, state, i, RB) {
+  // RB = ai roles.receive (read here: double arguments box a heap number per call, ai.test alloc budget)
+  const path = ctx.path, p = state.players[i], v = planSpeed(ctx.T, p) * RB.jog, slack = RB.slack_s, zMax = RB.maxZ_m, safe = RB.safe_s;
+  // an opponent who can reach the ball anywhere on its path before he would take it: no waiting
+  let opp = 1e9;
+  for (let j = (1 - p.team) * TEAM_SIZE, e = j + TEAM_SIZE; j < e; j++) if (ctx.ttb[j] < opp) opp = ctx.ttb[j];
+  for (let k = ctx.ttk[i]; k < SAMPLES; k++) {
+    if (k * STEP + safe > opp) return -1;
+    if (path[k * 3 + 2] > zMax) continue;
+    const dx = path[k * 3] - p.x, dy = path[k * 3 + 1] - p.y;
+    const d = sqrt(dx * dx + dy * dy) - REACH, t = k * STEP - REACT - slack;
+    if (d <= (t > 0 ? t * v : 0)) return k;
+  }
+  return -1;
+}

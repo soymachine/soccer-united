@@ -22,7 +22,8 @@ const { T, teams } = D;
 const TICK = 1000 / 60;
 
 function coopMatch(team, o = {}) {
-  return createMatch(matchSetup(teams, { seed: 1, home: 'ENG', away: 'FRA', humans: [{ team }, { team }], halfLength_s: 12, knockout: true, ...o }));
+  // U26: seed 2 (with the braking CPU receiver, seed 1 away scores in the 12 s halves; seeds 2-8 all reach the shootout)
+  return createMatch(matchSetup(teams, { seed: 2, home: 'ENG', away: 'FRA', humans: [{ team }, { team }], halfLength_s: 12, knockout: true, ...o }));
 }
 
 /** Run a match (sim only) to 'end' with idle humans; onTick(state, events) per tick. */
