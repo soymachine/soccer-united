@@ -102,6 +102,8 @@
     "trapMateDist_m": 1.15,
     "trapRcvDist_m": 1.35,
     "trapMateMaxZ_m": 0.85,
+      "_firstTouch_doc": "U22 (D-U22-B1, owner: long balls bounced off almost everybody; the good player should control it with the thigh, chest or foot, the poor one let it get away more or less far, the same for the CPU). enabled: a loose ball last played by a team-mate, within his trap reach and at most maxZ_m high (replaces trapMateMaxZ_m), gets a graded first touch (actions.firstTouch): q = relative speed / thr (trapRelSpeedByAttr_mps over his skill = dribbling x (1 - visionW) + vision x visionW, + trapRcvBonus_mps for a human receiver) + thighPen (ball above footZ_m) or chestPen (above chestZ_m), x (1 +- jitter) (one PRNG draw near the edge or off the ground). q <= 1: controlled at his feet (act 'trap' for act_s with the thigh / chest pose). 1 < q <= qMax: a heavy touch, the ball leaves him at lerp(esc_mps) along its line +- spread_deg, he can't take it for noOwn_s, still his team's ball. q > qMax: no touch (body rebound, as before). The intended receiver also goes for the first predicted point at <= maxZ_m (ai/intercept.js) instead of header height (2.4 m: 93 % of human lofted passes reached him above 1.4 m). Opponents (interceptions) keep trapDist_m / ownMaxZ_m.",
+      "firstTouch": { "enabled": true, "maxZ_m": 1.5, "footZ_m": 0.5, "chestZ_m": 0.95, "thighPen": 0.15, "chestPen": 0.3, "visionW": 0.3, "jitter": 0.15, "qMax": 2.5, "esc_mps": [2, 8], "spread_deg": 25, "noOwn_s": 0.3, "act_s": 0.3 },
     "deflectRestitution": 0.3,
     "deflectSpread_deg": 15
   },

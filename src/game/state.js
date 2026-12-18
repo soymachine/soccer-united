@@ -30,7 +30,8 @@ export const PHASES = Object.freeze(['kickoff', 'play', 'goal', 'throw', 'corner
 export const ACTS = Object.freeze(['idle', 'run', 'dribble', 'windup', 'kick', 'slide', 'down', 'header', 'dive', 'catch', 'hold', 'throwin', 'celebrate',
   'getup',     // U4 (D-U4-game-0): every 'down' ends with 'getup' (foulSeq.getup_s) before 'idle'
   'divehead', 'roll',     // U13 (D-U13-2/3): diving header (then 'down'), tumble after a hard foul (then 'down')
-  'skill']);              // U16/R1 (D-U16-R1-1): a dribbling move (cut / knock-on / drag-back …; subtype p.skill, src/game/skills.js)
+  'skill',                // U16/R1 (D-U16-R1-1): a dribbling move (cut / knock-on / drag-back …; subtype p.skill, src/game/skills.js)
+  'trap']);               // U22 (D-U22-B1): a first touch with the thigh / chest (p.actDir = part 0 foot, 1 thigh, 2 chest; + 4 a heavy touch)
 export const ROLES = Object.freeze(['GK', 'DF', 'MF', 'FW']);
 export const EVENT_KINDS = Object.freeze(['kick', 'bounce', 'post', 'goal', 'out', 'foul', 'card', 'whistle', 'save', 'tackle', 'phase',
   'net', 'deflect',      // B2/S6a: + net (ball hits a net panel), deflect (ball off a player body)

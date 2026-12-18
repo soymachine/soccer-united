@@ -77,6 +77,8 @@ import { TAU } from '../engine/math/dmath.js';
 export const MSG = Object.freeze({ SNAPSHOT: 1, INPUT: 2, PING: 3, PONG: 4, FULL: 5 });
 /** U16/R1: SNAPSHOT anim code of act 'skill' with subtype 0 (codes SKILL_CODE..63 = 'skill' + p.skill & 15). */
 export const SKILL_CODE = 48;
+/** U22 (D-U22-B1): SNAPSHOT anim codes 40..47 = act 'trap' + p.actDir (first-touch part; acts stay < 40). */
+export const TRAP_CODE = 40;
 export const SNAPSHOT_BYTES = 215;
 /** Knockout snapshot: the 215 bytes + a 16-byte tail (half, shootout aux); see the layout. */
 export const SNAPSHOT_KO_BYTES = 231;
@@ -232,7 +234,7 @@ export function encodeSnapshot(state, meta, guestSlot = 1, out = null) {
     v.setUint16(o + 2, qPos(p.y), true);
     v.setUint8(o + 4, qAng(p.face));
     // U16/R1 (D-U16-R1-4): a dribbling move rides as anim code SKILL_CODE + subtype (48..63; acts stay < 48)
-    v.setUint8(o + 5, p.act === 'skill' ? SKILL_CODE + ((p.skill ?? 0) & 15) : ACTS.indexOf(p.act) & 63);
+    v.setUint8(o + 5, p.act === 'skill' ? SKILL_CODE + ((p.skill ?? 0) & 15) : p.act === 'trap' ? TRAP_CODE + ((p.actDir | 0) & 7) : ACTS.indexOf(p.act) & 63);
     v.setUint8(o + 6, qTicks(p.actT, ACT_T_MAX));
     v.setUint8(o + 7, (p.card & 3) | (p.sentOff ? 4 : 0) | (((p.ctrl + 1) & 3) << 3) | (b.owner === i ? 32 : 0)
       | (i < 7 ? ((hbits >> (2 * i)) & 3) << 6 : 0));
@@ -329,6 +331,7 @@ export function decodeSnapshot(bytes, state, guestSlot = 1, meta = createSnapMet
     p.face = dAng(v.getUint8(o + 4));
     const ac = v.getUint8(o + 5) & 63;
     if (ac >= SKILL_CODE) { p.act = 'skill'; p.skill = ac - SKILL_CODE; }   // U16/R1: the move's subtype for the guest's animation
+    else if (ac >= TRAP_CODE) { p.act = 'trap'; p.actDir = ac - TRAP_CODE; }   // U22 (D-U22-B1): the first-touch body part
     else p.act = ACTS[ac] ?? 'idle';
     const at = v.getUint8(o + 6);
     if (!(at === ACT_T_MAX && p.actT >= ACT_T_MAX / TICK_HZ)) p.actT = at / TICK_HZ;

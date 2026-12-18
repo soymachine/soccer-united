@@ -69,14 +69,18 @@ export function predictBall(ctx, state) {
  * remaining distance / speed. Sent-off players get 1e9.
  */
 export function timesToBall(ctx, state) {
-  const path = ctx.path, T = ctx.T;
+  const path = ctx.path, T = ctx.T, b = state.ball;
+  // U22 (D-U22-B1): the intended receiver of a team-mate's loose ball goes for the first point he can CONTROL it
+  // (ball ≤ dribble.firstTouch.maxZ_m: chest height, the descent or the bounce), not a header-height one
+  const FT = T.gameplay.dribble.firstTouch, rcv = FT && FT.enabled && b.owner < 0 && state.aux.passTo >= 0 &&
+    state.players[state.aux.passTo].team === b.lastTeam ? state.aux.passTo : -1, rcvZ = rcv >= 0 ? FT.maxZ_m : MAX_PLAY_Z;
   for (let i = 0; i < state.players.length; i++) {
     const p = state.players[i];
     if (p.sentOff) { ctx.ttb[i] = 1e9; ctx.ttk[i] = SAMPLES - 1; continue; }
-    const v = planSpeed(T, p);
+    const v = planSpeed(T, p), zMax = i === rcv ? rcvZ : MAX_PLAY_Z;
     let found = -1;
     for (let k = 0; k < SAMPLES; k++) {
-      if (path[k * 3 + 2] > MAX_PLAY_Z) continue;
+      if (path[k * 3 + 2] > zMax) continue;
       const dx = path[k * 3] - p.x, dy = path[k * 3 + 1] - p.y;
       const d = sqrt(dx * dx + dy * dy) - REACH;
       const t = k * STEP - REACT;

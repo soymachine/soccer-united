@@ -856,6 +856,7 @@ export function stepActs(ctx, state) {
     if (p.skCd > 0) coolSkill(p, dt);             // U16/R1: dribbling-move cooldown
     switch (p.act) {
       case 'kick': if (p.actT >= KICK_ACT_S) p.act = 'idle'; break;
+      case 'trap': if (p.actT >= (G.dribble.firstTouch?.act_s ?? 0.25)) { p.act = 'idle'; p.actT = 0; } break;   // U22 (D-U22-B1): thigh / chest control
       case 'skill': stepSkill(ctx, state, i); break;   // U16/R1: end of a dribbling move (skills.js)
       case 'slide': {
         const s = sqrt(p.vx * p.vx + p.vy * p.vy), ns = s - Tk.slideDecel_mps2 * dt;
@@ -1359,7 +1360,8 @@ export function possession(ctx, state) {
     // a stretched foot, a thigh / chest stop) and the intended receiver of the pass farther still
     // (trapRcvDist_m), same rule for both teams and every controller; opponents keep trapDist_m /
     // ownMaxZ_m, so interceptions are unchanged. Defaults equal to trapDist / ownMaxZ = U10 rule.
-    const mD = D.trapMateDist_m ?? D.trapDist_m, rD = D.trapRcvDist_m ?? mD, mZ = D.trapMateMaxZ_m ?? D.ownMaxZ_m;
+    const FT = D.firstTouch, ftOn = !!(FT && FT.enabled);
+    const mD = D.trapMateDist_m ?? D.trapDist_m, rD = D.trapRcvDist_m ?? mD, mZ = ftOn ? FT.maxZ_m : D.trapMateMaxZ_m ?? D.ownMaxZ_m;
     for (let k = 0; k < n; k++) {
       const j = k + j0 < n ? k + j0 : k + j0 - n;
       const q = state.players[j];
@@ -1384,11 +1386,15 @@ export function possession(ctx, state) {
         // U6 (D-U6-game-2): the intended (human) receiver of a team-mate's pass is set for it and cushions a
         // faster ball (+trapRcvBonus_mps); without it 14–22 m/s human passes bounced off a waiting
         // receiver back toward the passer (46 of 148 passes in 3 matches: "he passes it back to me")
-        let thr = lerp2(D.trapRelSpeedByAttr_mps, clamp((q.attr.dribbling - 1) / 9, 0, 1));
+        // U22 (D-U22-B1): a team-mate's ball off the ground (above firstTouch.footZ_m) gets the graded first touch
+        const ft = ftOn && b.lastTeam === q.team && b.z > FT.footZ_m && !isGK(best);
+        let thr = lerp2(D.trapRelSpeedByAttr_mps, clamp((touchSkill(D, q, ft) - 1) / 9, 0, 1));
         // (human-controlled receivers only: the CPU's slower pass table is tuned without it, fun gate)
         if (best === aux.passTo && b.lastTeam === q.team && q.ctrl >= 0) thr += D.trapRcvBonus_mps ?? 0;
         if (aux.bpRule && isGK(best) && bpBanned(state, q.team)) thr += G.keeper.bpTrapBonus_mps ?? 0;   // U21: a keeper set for a back pass
-        if (rvx * rvx + rvy * rvy <= thr * thr) {
+        if (ft) {
+          if (firstTouch(ctx, state, best, thr, rvx * rvx + rvy * rvy)) return;
+        } else if (rvx * rvx + rvy * rvy <= thr * thr) {
           if (ctx.T.gameplay.tackle.contestRange_m > 0 && contestFoul(ctx, state, best)) return;
           gain(state, best, D.ownMaxZ_m);   // U11: a thigh / chest stop (ball above ownMaxZ_m) drops it at his feet
         }
@@ -1396,6 +1402,47 @@ export function possession(ctx, state) {
     }
   }
   autoSteal(ctx, state);
+}
+
+/** Ball-control skill 1..10: dribbling, blended with vision (dribble.firstTouch.visionW) for a team-mate's first touch (U22). */
+function touchSkill(D, q, ft) {
+  const w = ft ? D.firstTouch.visionW ?? 0 : 0;
+  return w > 0 ? q.attr.dribbling * (1 - w) + q.attr.vision * w : q.attr.dribbling;
+}
+
+/**
+ * U22 (D-U22-B1, owner: "the good player controls it with the thigh, the chest or the foot; the poor one lets it
+ * get away, more or less far, instead of the same rebound for everybody"): first touch of player j on a loose
+ * ball in the air (above dribble.firstTouch.footZ_m, at most maxZ_m) last played by his own team, within his
+ * reach. Difficulty q = relative speed / his threshold thr (trapRelSpeedByAttr by skill, + the receiver bonus)
+ * + thighPen (up to chestZ_m) or chestPen, × (1 ± jitter) (one PRNG draw). q ≤ 1: controlled at his feet (the
+ * 'trap' act shows the thigh / chest stop). Ground balls keep the U11 rule (controlled or the body rebound). 1 < q ≤ qMax: a heavy touch: the ball leaves him at lerp(esc_mps) along its line (± spread_deg),
+ * he cannot touch it for noOwn_s; still his ball (lastTeam, passTo kept: he goes after it). q > qMax: no touch (the
+ * body collision as before). True = the ball was played (stop the possession scan).
+ */
+function firstTouch(ctx, state, j, thr, rv2) {
+  const D = ctx.T.gameplay.dribble, FT = D.firstTouch, b = state.ball, q = state.players[j], aux = state.aux;
+  const rv = sqrt(rv2), part = b.z > FT.chestZ_m ? 2 : 1;
+  let d = rv / thr + (part === 2 ? FT.chestPen : FT.thighPen);
+  const jit = FT.jitter ?? 0;
+  if (jit > 0) d *= 1 + jit * (2 * rand(state) - 1);
+  if (d > (FT.qMax ?? 2)) return false;
+  if (d <= 1) {
+    if (ctx.T.gameplay.tackle.contestRange_m > 0 && contestFoul(ctx, state, j)) return true;   // (as the U11 gain)
+    gain(state, j, D.ownMaxZ_m);   // (a thigh / chest stop drops it at his feet)
+    if (part > 0) { q.act = 'trap'; q.actT = 0; q.actDir = part; }
+    return true;
+  }
+  // heavy touch: along the ball's line (his facing for a dead ball), rotated by ±spread_deg
+  const bs = sqrt(b.vx * b.vx + b.vy * b.vy);
+  _sc[0] = bs > 0.5 ? atan2(b.vy, b.vx) + (2 * rand(state) - 1) * (FT.spread_deg ?? 0) * DEG : q.face; sincosAt(_sc, 0);
+  const e = clamp((d - 1) / ((FT.qMax ?? 2) - 1), 0, 1), v = lerp2(FT.esc_mps, e);
+  b.vx = _sc[1] * v; b.vy = _sc[0] * v; b.vz = 0; b.spin = 0; b.at.t = AT_NEVER;
+  if (b.z > D.ownMaxZ_m) b.z = D.ownMaxZ_m;
+  b.lastTouch = j; b.lastTeam = q.team;
+  aux.noOwnId = j; aux.noOwnT = FT.noOwn_s ?? 0.25;
+  q.act = 'trap'; q.actT = 0; q.actDir = part + 4;   // + 4: a heavy touch (the view: same pose, the ball leaves)
+  return true;
 }
 
 /**

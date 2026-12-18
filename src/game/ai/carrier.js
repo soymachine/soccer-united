@@ -67,7 +67,8 @@ export function carrier(ctx, state, i) {
   const p = state.players[i];
   const interval = Math.max(1, Math.round(levelOf(ctx, state, p.team).decisionInterval_s * ctx.AIt[p.team].carrier.tempoMul / ctx.dt));   // U5 tempo
   // U16 J1: a fresh call of the single-player human (ctl.callT 0) is read at once, not at the next decision tick
-  if (p.act !== 'dribble' || p.actT < ctx.dt * 1.5 || (state.tick + i * 7) % interval === 0 || humanCallFresh(state, p.team)) decide(ctx, state, i);
+  // U22 (D-U22-B1): a thigh / chest control ('trap') is his dribble for the decision timing
+  if ((p.act !== 'dribble' && p.act !== 'trap') || p.actT < ctx.dt * 1.5 || (state.tick + i * 7) % interval === 0 || humanCallFresh(state, p.team)) decide(ctx, state, i);
   if (ctx.req[i] !== REQ.NONE) return;
   if (p.act === 'skill') { skillIntent(ctx, state, i); return; }   // U17/R2: decide just started a dribbling move
   // run along the committed dribble direction (p.actDir), steering off the lines

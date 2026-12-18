@@ -59,6 +59,7 @@
 //                      'skill_dragback' by p.skill (skills.js), fitted to gameplay.skill.<kind>.dur_s;
 //                      U17/R2: 'skill_stepover(_R)', 'skill_roulette(_R)'; kind 6 (bitten defender) = the cut clip
 //                      as a lunge, fitted to stepover.bite_s
+//   trap               U22 (D-U22-B1): 'ctrl_thigh' / 'ctrl_chest' by p.actDir & 3, fitted to dribble.firstTouch.act_s
 //
 // Presentation only: never writes the MatchState. Allocation-free per frame
 // after creation (reused input objects, draws and arrays).
@@ -366,6 +367,11 @@ export function createMatchView({ T, palette, lib, setup, cv = null }) {
         const dur = k === 1 ? Sk.cut?.dur_s : k === 2 ? Sk.knockon?.dur_s : k === 3 ? Sk.dragback?.dur_s
           : k === 4 ? Sk.stepover?.dur_s : k === 5 ? Sk.roulette?.dur_s : k === 6 ? Sk.stepover?.bite_s : 0;
         if (nm && lib.get(nm)) play(an, nm, { rate: clampRate(clipDur(nm) / (dur || clipDur(nm))) });
+        break;
+      }
+      case 'trap': {                                  // U22 (D-U22-B1): thigh / chest first touch (p.actDir & 3: 1 thigh, 2 chest)
+        const nm = ((p.actDir | 0) & 3) === 2 ? 'ctrl_chest' : 'ctrl_thigh';
+        if (lib.get(nm)) play(an, nm, { rate: clampRate(clipDur(nm) / (G.dribble?.firstTouch?.act_s || clipDur(nm))) });
         break;
       }
       case 'celebrate': {

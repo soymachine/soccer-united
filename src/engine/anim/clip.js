@@ -205,7 +205,8 @@ export const CLIP_NAMES = Object.freeze(['idle', 'jog', 'run', 'sprint', 'shot',
   'gk_catch', 'gk_throw', 'gk_shuffle', 'throwin', 'celeb_run', 'celeb_kneeslide',
   'divehead', 'roll', 'dive_low',   // U13: diving header, tumble after a hard foul; U15: low keeper dive
   'skill_cut', 'skill_knockon', 'skill_dragback',   // U16/R1: dribbling moves (skill_cut_R = mirror at load)
-  'skill_stepover', 'skill_roulette']);              // U17/R2 (+ _R mirrors at load)
+  'skill_stepover', 'skill_roulette',               // U17/R2 (+ _R mirrors at load)
+  'ctrl_thigh', 'ctrl_chest']);                      // U22 (D-U22-B1): first touch with the thigh / chest
 
 /** Fetch + compile the clips (browser). `getJson(url)` defaults to fetch. */
 export async function loadClipLibrary({ base = 'data/anim/', names = CLIP_NAMES, getJson = null, ...opts } = {}) {
