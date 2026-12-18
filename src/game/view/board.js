@@ -17,7 +17,7 @@ export const BOARD = Object.freeze({ x0: 176, y0: 17, x1: 315, y1: 177 });
 const SLOT_W = 68;
 
 /** Shirt 11×8 ('#' = cloth): shoulders with a collar notch, sleeves on rows 1-2. */
-const SHIRT = ['####...####', '###########', '###########', '.#########.', '.#########.', '.#########.', '.#########.', '.#########.'];
+export const SHIRT = ['####...####', '###########', '###########', '.#########.', '.#########.', '.#########.', '.#########.', '.#########.'];
 export const SHIRT_W = 11, SHIRT_H = 8;
 const PANEL = 7;
 
@@ -71,6 +71,30 @@ export function drawShirt(L, x, y, ink, shadow = BLACK) {
   if (shadow >= 0) for (let r = 0; r < SHIRT_H; r++) for (let c = 0; c < SHIRT_W; c++) if (SHIRT[r][c] === '#') plot(L, x + c + 1, y + r + 1, shadow);
   for (let r = 0; r < SHIRT_H; r++) for (let c = 0; c < SHIRT_W; c++) if (SHIRT[r][c] === '#') plot(L, x + c, y + r, ink);
 }
+/**
+ * U21 S: shirt at scale k (the v2 board tokens: k = 2 full, 1 compact), black drop shadow at +k.
+ * Works on any font.js layer (the UI layer shares the base palette indices).
+ */
+export function drawShirtK(L, x, y, ink, k = 1, shadow = BLACK) {
+  for (const [dx, c] of shadow >= 0 ? [[k, shadow], [0, ink]] : [[0, ink]]) {
+    for (let r = 0; r < SHIRT_H; r++) for (let q = 0; q < SHIRT_W; q++) if (SHIRT[r][q] === '#') fillRect(L, x + q * k + dx, y + r * k + dx, x + q * k + dx + k - 1, y + r * k + dx + k - 1, c);
+  }
+}
+
+/**
+ * U21 S: shirt centres of the 11 slots inside any rectangle B, portrait (own goal at the bottom,
+ * attacking up; as slotPos) or landscape (own goal on the left, attacking right: the team's right
+ * = screen down). ins = { x, top, bot } px kept free at the sides / ends for the token labels.
+ */
+export function slotPosIn(slots, B, { landscape = false, ins = {} } = {}) {
+  const ix = ins.x ?? 11, it = ins.top ?? 13, ib = ins.bot ?? 13;
+  return slots.map((s) => {
+    const a = s.x / SLOT_W, d = Math.max(0, s.d - 2) / 50;
+    if (!landscape) return [Math.round(B.x0 + ix + a * (B.x1 - B.x0 - 2 * ix)), Math.round(B.y1 - ib - d * (B.y1 - B.y0 - it - ib))];
+    return [Math.round(B.x0 + ib + d * (B.x1 - B.x0 - it - ib)), Math.round(B.y0 + ix + a * (B.y1 - B.y0 - 2 * ix))];
+  });
+}
+
 /** 1-px ring around the shirt (selection / drop target), 1 px outside its box. */
 export function ringShirt(L, cx, cy, ink) {
   const x = cx - 5, y = cy - 4;

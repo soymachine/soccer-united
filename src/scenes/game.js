@@ -158,6 +158,8 @@ export async function create(ctx) {
     // U11: the pitch type is a match condition (setup.conditions → aux.surf), not a T-wide option
     try { applyOptions(T, { difficulty: options.difficulty, aftertouch: options.aftertouch, pitchType: 'normal' }); } catch (e) { console.warn(e); }
     ctx.setZoom?.(options.zoom | 0);
+    // U21 G1: OPTIONS > UI SIZE (AUTO / FULL / COMPACT) applies live (syncUi re-lays the UI next render); ?ui= wins
+    if (q.ui !== 'full' && q.ui !== 'compact') uiModeOpt.mode = options.uiSize === 'full' || options.uiSize === 'compact' ? options.uiSize : 'auto';
     audio.setVolume(options.sound);
     if (window.__SU) window.__SU.options = options;
     window.dispatchEvent?.(new CustomEvent('su-options', { detail: options }));
@@ -675,7 +677,28 @@ export async function create(ctx) {
   input.setCursorShapes(uiKit.CURSORS, Math.max(1, Math.round(uiLay.s / (window.devicePixelRatio || 1))));
   /** The context handed to screen.draw(ui, uctx). */
   const uiFrameOpts = { device: null, hints: null };   // runtime.frame options (reused)
-  const uctx = { layer: uiLayer, layout: uiLay, tick: 0, mode: 'full', device: null, env, menus, pal: null, uiIdx: null };
+  const uctx = { layer: uiLayer, layout: uiLay, tick: 0, mode: 'full', device: null, env, menus, pal: null, uiIdx: null, figWin };
+  // U21 G1 (D-U21-G1-4): the team-select kit figures on v2 screens are the real renderer seen through a
+  // HUD zoom window (as in the legacy screen): figWin(side, x0, y0, x1, y1) (UI px box) picks an integer
+  // zoom k that fits the box, stores the frame-px window and returns the UI rect to punch as HOLE
+  // (inside the window, so only the zoomed figure shows through). render() writes it into layer.zoom.
+  const figWins = new Int32Array(14);
+  let figWinN = 0;
+  function figWin(side, x0, y0, x1, y1) {
+    if (!menus.figScreen || !teamR || side < 0 || side > 1) return null;
+    const sc = (layout.w || REF_W) / (layout.fw || REF_W), us = uiLay.s;
+    const fx = (ux) => (uiLay.x + ux * us - (layout.x || 0)) / sc, fy = (uy) => (uiLay.y + uy * us - (layout.y || 0)) / sc;
+    const bx0 = Math.ceil(fx(x0)), by0 = Math.ceil(fy(y0)), bx1 = Math.floor(fx(x1 + 1)), by1 = Math.floor(fy(y1 + 1));
+    const k = Math.max(1, Math.min(4, Math.floor((bx1 - bx0) / 32), Math.floor((by1 - by0) / 28)));
+    const dw = 32 * k, dh = 28 * k;
+    const dx = bx0 + ((bx1 - bx0 - dw) >> 1), dy = by0 + ((by1 - by0 - dh) >> 1);
+    const b = side * 7, src = figSrc(side);
+    figWins[b] = dx; figWins[b + 1] = dy; figWins[b + 2] = dw; figWins[b + 3] = dh;
+    figWins[b + 4] = src[0]; figWins[b + 5] = src[1]; figWins[b + 6] = k;
+    figWinN = Math.max(figWinN, side + 1);
+    const ux = (f) => ((layout.x || 0) + f * sc - uiLay.x) / us, uy = (f) => ((layout.y || 0) + f * sc - uiLay.y) / us;
+    return [Math.max(x0, Math.ceil(ux(dx))), Math.max(y0, Math.ceil(uy(dy))), Math.min(x1, Math.floor(ux(dx + dw)) - 1), Math.min(y1, Math.floor(uy(dy + dh)) - 1)];
+  }
   /** Redraw the UI layer for screen v2 when needed (events, ui.dirty, ≤ 10 Hz idle). */
   function drawUi(v2) {
     const rt = uiRuntime();
@@ -692,12 +715,16 @@ export async function create(ctx) {
     const r = scene.renderer; uctx.pal = r?.palette || null; uctx.uiIdx = r?.uiIdx || null;
     uiFrameOpts.device = dev;
     rt.frame(uiLayer, tickN, uiFrameOpts);
+    figWinN = 0;
     try { v2.draw(rt, uctx); } finally { rt.end(); }
     uiLayer.dim = true;
     input.setCursor(rt.cursor || 'arrow');
     // U21 B-MKT: a focused v2 text box (market NAME) takes letters as chars and raises the OS keyboard
-    const tf = !!rt.textFocus;
-    if (tf !== uiText) { uiText = tf; env.textEntry(tf); }
+    // U21 G1: full text entry (any printable char, case kept, spaces: names, URLs, the room link) unless
+    // the focused box says text: { full: false } (letters and digits only, upper case)
+    const tr = rt.textFocus ? rt.rect?.(rt.focusId)?.text : null;
+    const tf = rt.textFocus ? (tr && tr.full === false ? 'code' : 'full') : false;
+    if (tf !== uiText) { uiText = tf; env.textEntry(!!tf, tf === 'full' ? { full: true } : undefined); }
     const ms = performance.now() - t0;
     uiStats.redraws++; uiStats.lastDrawMs = ms; uiStats.drawMs += ms; if (ms > uiStats.maxDrawMs) uiStats.maxDrawMs = ms;
   }
@@ -718,6 +745,9 @@ export async function create(ctx) {
     }
     uiStats.events++;
     uiDirty = true;
+    // U21 G1: the v2 screen changed since the last draw (a nav() that switched screens, then another
+    // event in the same frame): draw the new screen first so the event meets its regions, not the old ones
+    if (uiShown !== v2) drawUi(v2);
     const rt = uiRuntime();
     let res = null;
     try { res = rt.event(uev); } catch (e) { console.warn('UI event', e); }
@@ -867,6 +897,7 @@ export async function create(ctx) {
     }
     if (menus.figScreen && teamR) {
       if (!v2) menuDraw(layer);
+      else if (figWinN) { layer.zoom.set(figWins); layer.zoomN = figWinN; }   // U21 G1: windows of the v2 screen
       teamR.frame(teamView);
       return;
     }

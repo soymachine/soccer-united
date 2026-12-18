@@ -85,7 +85,7 @@ export function createCupScreens({ m, env, list, go, drawItems, hintLine, keysOf
     m.sel = cs.newMode === 2 ? 1 : cs.newMode === 'online' ? 2 : 0;
   }
   function openPick() {
-    cs.pick = 0; cs.scroll = 0;
+    cs.pick = 0; cs.scroll = 0; cs.pickGen = (cs.pickGen | 0) + 1;   // U21 G2: the v2 pick screen re-enters
     const u = cs.cup?.user || cs.saved?.user;
     const i = u ? teams().findIndex((t) => t.code === u) : -1;
     if (i >= 0) cs.pick = i + 1;
@@ -689,5 +689,22 @@ export function createCupScreens({ m, env, list, go, drawItems, hintLine, keysOf
     isGuest: () => guest(),
     /** The scene's full-time CONTINUE: the round's results, then the hub / champions. */
     continueAfterMatch() { if (cs.cup) afterRound(); else to('play'); },
+    /** U21 G2: what the v2 screens (view/cup-ui/*) use; the same state and actions as the legacy screens. */
+    v2: {
+      teams, guest, hosting, save, to, hub, showResults, openPick, openMode, newCup, leaveOnline, hostOnline, note,
+      pickCount, pickCode, isUser, tname,
+      clearFigures: () => env.actions('figures', []),
+      touchOnly: () => !!env.touchOnly?.(),
+      mainMenu: () => env.actions('mainMenu'),
+      /** Fire the legacy menu item `label` of `screen` (exact label, or a prefix with `*`): true when it ran. */
+      fire(screen, label) {
+        const its = items(screen) || [];
+        const it = its.find((i) => (label.endsWith('*') ? i.label.startsWith(label.slice(0, -1)) : i.label === label));
+        if (!it || it.disabled) return false;
+        it.fire(); return true;
+      },
+      item(screen, label) { return (items(screen) || []).find((i) => (label.endsWith('*') ? i.label.startsWith(label.slice(0, -1)) : i.label === label)) || null; },
+      REGION_NAMES,
+    },
   });
 }

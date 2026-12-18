@@ -1,0 +1,52 @@
+{
+  "shots": [
+    "docs/tracking/rounds/U21/S/s_full_pre.png",
+    "docs/tracking/rounds/U21/S/s_full_pre_keys.png",
+    "docs/tracking/rounds/U21/S/s_full_drag_board.png",
+    "docs/tracking/rounds/U21/S/s_full_after_swap.png",
+    "docs/tracking/rounds/U21/S/s_full_drag_bench.png",
+    "docs/tracking/rounds/U21/S/s_full_ctx.png",
+    "docs/tracking/rounds/U21/S/s_full_tactic.png",
+    "docs/tracking/rounds/U21/S/s_full_roles.png",
+    "docs/tracking/rounds/U21/S/s_full_orders.png",
+    "docs/tracking/rounds/U21/S/s_full_orders_pagekeys.png",
+    "docs/tracking/rounds/U21/S/s_full_pause.png",
+    "docs/tracking/rounds/U21/S/s_full_mgr_pre.png",
+    "docs/tracking/rounds/U21/S/s_full_mgr_pause_tactic.png",
+    "docs/tracking/rounds/U21/S/s_full_mgr_pause.png",
+    "docs/tracking/rounds/U21/S/s_full_mgr_pause_nosubs.png",
+    "docs/tracking/rounds/U21/S/s_full_mgr_refused_drag.png",
+    "docs/tracking/rounds/U21/S/s_full_mgr_refused_toast.png",
+    "docs/tracking/rounds/U21/S/s_compact_pre.png",
+    "docs/tracking/rounds/U21/S/s_compact_armed.png",
+    "docs/tracking/rounds/U21/S/s_compact_after_sub.png",
+    "docs/tracking/rounds/U21/S/s_compact_drag_board.png",
+    "docs/tracking/rounds/U21/S/s_compact_ctx.png",
+    "docs/tracking/rounds/U21/S/s_compact_tactic.png",
+    "docs/tracking/rounds/U21/S/s_compact_roles.png",
+    "docs/tracking/rounds/U21/S/s_compact_orders.png",
+    "docs/tracking/rounds/U21/S/s_compact_pause.png",
+    "docs/tracking/rounds/U21/S/s_compact_mgr_pre.png",
+    "docs/tracking/rounds/U21/S/s_compact_mgr_pause_tactic.png",
+    "docs/tracking/rounds/U21/S/s_compact_mgr_pause.png",
+    "docs/tracking/rounds/U21/S/s_compact_mgr_pause_nosubs.png",
+    "docs/tracking/rounds/U21/S/s_compact_mgr_refused_drag.png",
+    "docs/tracking/rounds/U21/S/s_compact_mgr_refused_toast.png"
+  ],
+  "checks": {
+    "full/friendly": {
+      "errors": []
+    },
+    "full/manager": {
+      "rSubs": 2,
+      "errors": []
+    },
+    "compact/friendly": {
+      "errors": []
+    },
+    "compact/manager": {
+      "rSubs": 2,
+      "errors": []
+    }
+  }
+}

@@ -27,13 +27,16 @@ import { matchXI } from './state.js';
 import { resolveKits } from './view/match.js';
 import { PITCH_PRESETS, DEFAULT_PITCH_PRESET, pitchPreset } from './pitch.js';
 import { createSquad, loadSavedTactic, saveTactic } from './view/squad.js';
+import { createSquadUi } from './view/squad-ui.js';   // U21 S: the v2 SQUAD / TACTIC screen
 import { createBallScreen, loadBallOpts, saveBallOpts } from './view/ball-physics.js';
 import { createTeamEditor } from './view/team-editor.js';
 import { createCupScreens } from './view/cup-screens.js';
+import { cupV2Providers } from './view/cup-ui/index.js';   // U21 G2: v2 cup screens + team editor
 import { applyCupCondition, setCupSquad } from './cup.js';
 import { createManagerScreens } from './view/manager-screens.js';   // U18 M2: MANAGER mode
 import { DEFAULT_BINDINGS, KEY_ACTIONS, RESERVED_KEYS, keyLabel, rebind } from '../engine/input/index.js';
 import { GAME_VERSION } from '../version.js';
+import { createMenusUi, MENUS_V2 } from './view/menus-ui/index.js';   // U21 G1: v2 general menus
 
 // ---------------------------------------------------------------------------
 // Options
@@ -67,7 +70,12 @@ export const OPTION_DEFS = [
   // U2 (D-U2-front-1): zoom = offset from the screen's default level (− far: more pitch, + near).
   // Clamped to the levels the screen has; also +/- keys, mouse wheel, pinch. Replaces PIXEL SCALE.
   { key: 'zoom', label: 'ZOOM', values: ZOOM_VALUES, names: ZOOM_VALUES.map(zoomName) },
+  // U21 G1 (D-U21-G1-2): the size of the v2 menus (scenes/game.js → uiLayout mode); only on the v2 OPTIONS
+  // screen (v2: true) — the legacy 320×256 screens do not use it
+  { key: 'uiSize', label: 'UI SIZE', values: ['auto', 'full', 'compact'], names: ['AUTO', 'FULL', 'COMPACT'], v2: true },
 ];
+/** Rows of the legacy 320×256 OPTIONS screen (the v2-only rows are left out). */
+const LEGACY_OPTS = OPTION_DEFS.filter((d) => !d.v2).length;
 /** OPTIONS rows: first row y, row step (U17 J2: 18 rows + BACK, 10 px apart, so BACK stays above the hint line). */
 const OPT_Y0 = 44, OPT_DY = 10;
 /** Zoom names: 0 = NORMAL, −n = FAR n, +n = NEAR n. */
@@ -78,6 +86,7 @@ export const DEFAULT_OPTIONS = Object.freeze({
   halfLength: 150, difficulty: 'normal', aftertouch: 'normal', pitchType: 'normal', weather: 'clear', offside: true, radar: true,
   quickRestarts: true, sound: 7, touchLayout: 'right', zoom: 0, pitchSize: DEFAULT_PITCH_PRESET, switchAssist: 'off',
   keeperAssist: true, posAid: true,   // U17 J2
+  uiSize: 'auto',   // U21 G1
 });
 
 /**
@@ -245,6 +254,8 @@ export function createMenus({ teams, options, env }) {
       team, side, mode: 'pre', label: ts.mode === 'local2' ? (side ? 'P2' : 'P1') : 'YOU',
       form: saved?.form || team.formation, lineup: saved?.lineup, duty: saved?.duty, inst: saved?.inst, rec,
       offside: !!options.offside, kit: team.kits?.[ts.kit[side]] || team.kits?.home,
+      // U21 S: v2 screen labels (the legacy screen ignores them)
+      doneLabel: pre.mgr?.edit ? 'SAVE' : 'PLAY', ctxLabel: pre.mgr?.edit ? 'TACTIC' : pre.mgr ? 'LEAGUE MATCH' : pre.cup ? 'CUP MATCH' : 'BEFORE THE MATCH',
       cpu: ts.mode === 'cpu' ? { refresh: (res) => cpuTactic(res) } : null,
       // U15: injured cup players cannot be picked (the screen locks them like a subbed-off player)
       ...(pre.cup || pre.mgr ? { lock: (num) => (team.players.find((p) => p.num === num)?.cupInj > 0 ? 'INJ' : null), cupCond: true } : {}),
@@ -567,7 +578,7 @@ export function createMenus({ teams, options, env }) {
       }
       case 'options': {
         const online = env.isOnline?.();
-        const out = OPTION_DEFS.map((d, i) => ({
+        const out = OPTION_DEFS.filter((d) => !d.v2).map((d, i) => ({
           label: d.label, x: 40, y: OPT_Y0 + OPT_DY * i, def: d,
           disabled: online && !ONLINE_OPTIONS.has(d.key) && !d.sub,
           // online: PITCH SIZE shows the match's (the host's) pitch; ZOOM the level in use
@@ -578,7 +589,7 @@ export function createMenus({ teams, options, env }) {
           left: d.values ? () => cycle(d, -1) : null,
           right: d.values ? () => cycle(d, 1) : null,
         }));
-        out.push({ label: 'BACK', x: 40, y: OPT_Y0 + OPT_DY * OPTION_DEFS.length, fire: () => back() });
+        out.push({ label: 'BACK', x: 40, y: OPT_Y0 + OPT_DY * out.length, fire: () => back() });
         return out;
       }
       case 'controls': {
@@ -787,6 +798,25 @@ export function createMenus({ teams, options, env }) {
       back();
     }
   }
+  // ---- U21 G1: team select by pointer (v2 screen, view/menus-ui/teams.js) ----
+  /** The side a local pointer may change now (or false): local 2P both, online our own, vs CPU the focused one. */
+  function teamsCanEdit(side) {
+    if (ts.locked[side]) return false;
+    if (ts.online) return side === mySide();
+    if (ts.mode === 'cpu' && ts.cpuAnim > 0) return false;
+    return ts.mode === 'local2' || side === ts.focus;
+  }
+  /** Pick team i of the list for a side (the team list rows); the other side's team is skipped. */
+  function pickTeam(side, i) {
+    if (!teamsCanEdit(side) || i < 0 || i >= list.length || i === ts.idx[1 - side] || list[i]?.remote) return false;
+    ts.idx[side] = i; ts.kit[side] = 'home';
+    if (!ts.online) clashFix();
+    updateFigures();
+    if (ts.online) sendSel();
+    return true;
+  }
+  /** A legacy team-select event for one side (pad 1 = P2 in local 2P; others use the focused side). */
+  function teamsEv(side, type) { teamsInput({ type, pad: ts.mode === 'local2' ? side : undefined }); }
   function startFromTeams() {
     // U5: the SQUAD / TACTIC screen of each local human side first (vs CPU: P1; local 2P: P1
     // then P2; online host: his side), unless QUICK START (START on the team select).
@@ -1106,7 +1136,7 @@ export function createMenus({ teams, options, env }) {
   function drawOptions(L) {
     drawTextC(L, 'OPTIONS', 16, W, { scale: 2 });
     drawItems(L, items());
-    if (env.isOnline?.()) drawTextC(L, 'ONLINE: GREY VALUES ARE LOCKED', OPT_Y0 + OPT_DY * (OPTION_DEFS.length + 1) + 2, G, { shadow: -1 });   // U2-fix: why rows are greyed
+    if (env.isOnline?.()) drawTextC(L, 'ONLINE: GREY VALUES ARE LOCKED', OPT_Y0 + OPT_DY * (LEGACY_OPTS + 1) + 2, G, { shadow: -1 });   // U2-fix: why rows are greyed
     hintLine(L, `◀▶ CHANGE  ${keysOf()[1]}:BACK`);
   }
   function drawControls(L) {
@@ -1296,6 +1326,33 @@ export function createMenus({ teams, options, env }) {
   const legacyUi = typeof location !== 'undefined' && /[?&]ui=legacy\b/.test(location.search);   // U21: ?ui=legacy = the 320×256 screens only
   const mgr = createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, U, playMatch: (mt) => playMgrMatch(mt), editTactic: (o) => editMgrTactic(o) });
 
+  // ---- U21 G1: the v2 general menus (view/menus-ui/*; UI-U21.md §6.1 G1) — views over this state ----
+  const gapi = {
+    env, U, moveSel, back, go, options, list: () => list,
+    OPTION_DEFS, ONLINE_OPTIONS, optionText, cycle,
+    // CONTROLS
+    ctl, keys, setKeys, startCapture, stopCapture, controlsInput, KEY_ROWS, keyLabel, defaultKeys, note, DEFAULT_BINDINGS,
+    // HOW TO PLAY
+    HOW, HOW2, get howPage() { return howPage; }, set howPage(v) { howPage = v ? 1 : 0; },
+    // BALL PHYSICS
+    ballScreen,
+    // team select
+    ts, teamsCanEdit, pickTeam, teamsEv, mySide, keysOf,
+    pitchLine() {
+      if (ts.online && ts.online.role !== 'host') return 'PITCH SIZE: SET BY HOST';
+      const pt = OPTION_DEFS.find((d) => d.key === 'pitchType'), wt = OPTION_DEFS.find((d) => d.key === 'weather');
+      const pw = (options.pitchType || 'normal') !== 'normal' || (options.weather || 'clear') !== 'clear' ? `  ${optionText(pt, options.pitchType)} / ${optionText(wt, options.weather || 'clear')}` : '';
+      return `PITCH SIZE: ${pitchPreset(options.pitchSize).label}${pw}`;
+    },
+    // PLAYER pick
+    pick, pickItems, startSolo, pickBack, pickTaken, lookKey: () => keyLabel(keys()[0]?.look?.[0]),
+    // online rooms
+    room, copyLink, toggleSolo, joinRoom, CODE_LEN, CODE_ALPHABET, formatCode,
+    joinLink: (code) => (typeof location !== 'undefined' ? `${location.origin}${location.pathname}#join=${code}` : `#join=${code}`),
+  };
+  const menusUi = createMenusUi(m, gapi);
+  for (const sc of MENUS_V2) v2Providers.set(sc, () => menusUi.screen(sc));
+
   Object.assign(m, {
     go, back, handle, tick, draw, items, cup, playCupMatch,
     mgr, playMgrMatch,   // U18 M2
@@ -1315,9 +1372,14 @@ export function createMenus({ teams, options, env }) {
     resetFull() { fullSel = 0; m.sel = 0; },
   });
   Object.defineProperty(m, 'squad', { get: () => squad });   // U5: the SQUAD / TACTIC screen (QA, tests)
+  // U21 S: the v2 SQUAD / TACTIC screen (view/squad-ui.js), a view over the same squad state
+  let squadV2 = null;
+  m.registerV2('squad', () => (squad?.cfg && squad.ops && api() ? (squadV2 ||= createSquadUi({ sq: squad, api: api(), env: sqEnv })) : null));
+  Object.defineProperty(m, 'squadV2', { get: () => squadV2 });
   /** Team-select kit figures are drawn on this screen (the scene renders them under it). */
   Object.defineProperty(m, 'figScreen', { get: () => m.screen === 'teams' || m.screen === 'cupteam' || m.screen === 'mgrclub' });   // U18 M2: + club pick
   Object.defineProperty(m, 'editor', { get: () => editor });        // U6 (QA, tests)
+  for (const [s, fn] of cupV2Providers(m, cup)) m.registerV2(s, fn);   // U21 G2: v2 cup screens + TEAM EDITOR (view/cup-ui)
   Object.defineProperty(m, 'list', { get: () => list });           // U7: the team list (QA, tests; a peer's custom team is appended)
   Object.defineProperty(m, 'ballScreen', { get: () => ballScr });
   m.boardLines = (st, t) => boardLines(api(), st, t);

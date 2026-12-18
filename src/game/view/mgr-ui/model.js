@@ -321,3 +321,103 @@ export function mdOfWeek(c, week) {
   const n = l.weeks.filter((x) => x < week).length;
   return n ? `MD${n}` : 'PRE';
 }
+
+// ---------------------------------------------------------------- U21 C: the rest of the manager
+/** Short tab label of a career league: 'ENG 1'. */
+export function leagueTabLabel(world, lid) {
+  const ld = world?.leagueById?.get(lid);
+  return ld ? `${ld.country} ${ld.tier}` : String(lid).toUpperCase();
+}
+/**
+ * The table zone of row index `i` (0-based) of an `n`-club league: 'champ' (1st of a top flight),
+ * 'up' (promotion place of a second division), 'down' (relegation place), else null.
+ * ld = the league record ({ tier, promote, relegate }).
+ */
+export function zoneOf(i, n, ld) {
+  if (!ld) return null;
+  if (ld.tier === 1) {
+    if (i === 0) return 'champ';
+    if (i >= n - (ld.relegate || 0)) return 'down';
+    return null;
+  }
+  if (i < (ld.promote || 0)) return 'up';
+  if (ld.relegate && i >= n - ld.relegate) return 'down';
+  return null;
+}
+/** The legend line under a league table. */
+export function zoneLegend(ld) {
+  if (!ld) return '';
+  const wp = `${ld.winPoints ?? 2} PTS A WIN`;
+  return ld.tier > 1 ? `TOP ${ld.promote || 0} GO UP - ${wp}` : `1ST: CHAMPIONS - LAST ${ld.relegate || 0} GO DOWN - ${wp}`;
+}
+
+/** FINANCES: this season's rows, signed (they add up to `net`). fin = c.fin. */
+export const FIN_ROWS = Object.freeze([
+  ['gate', 'GATE', 'TICKETS AT HOME MATCHES'], ['tv', 'TV', 'TV MONEY, PAID EVERY MATCHDAY'], ['comm', 'COMMERCIAL', 'SPONSORS AND SHIRTS, EVERY MATCHDAY'],
+  ['prize', 'PRIZES', 'PRIZE MONEY, PROMOTION BONUS, PARACHUTE'], ['wages', 'WAGES', 'THE WAGE BILL, PAID EVERY MATCHDAY'],
+  ['other', 'COSTS + OTHER', 'RUNNING COSTS, RELEASE PAY-OFFS'], ['trf', 'TRANSFERS', 'FEES IN AND OUT, SIGN-ON AND LOAN FEES'],
+]);
+export function finRows(fin) {
+  const S = fin?.season || {};
+  const rows = FIN_ROWS.map(([k, label, tip]) => ({ k, label, tip, v: Math.round(S[k] || 0) }));
+  return { rows, net: Math.round((S.in || 0) - (S.out || 0)), in: Math.round(S.in || 0), out: Math.round(S.out || 0) };
+}
+/** The finance ledger kinds in words. */
+export const LEDGER_KIND = Object.freeze({ gate: 'GATE', tv: 'TV', comm: 'COMMERCIAL', wages: 'WAGES', costs: 'RUNNING COSTS', release: 'RELEASE', prize: 'PRIZE MONEY', bonus: 'PROMO BONUS', parachute: 'PARACHUTE',
+  transfer: 'TRANSFER FEE', signon: 'SIGN-ON FEE', loanfee: 'LOAN FEE' });
+
+/**
+ * The foreign players line of a squad (transfer.js foreignState + foreignLimits):
+ * 1990 limit 'FOREIGN 2/3'; UEFA 3+2 'FOREIGN 2/3 - WITH ASSIM 3/5'; Bosman 'NON-EU 2/3'.
+ * → { text, over }.
+ */
+export function foreignLine(state, lim) {
+  if (!state || !lim) return { text: '', over: false };
+  if (lim.rule === 'bosman') return { text: `NON-EU ${state.foreign}/${lim.foreign}`, over: state.foreign > lim.foreign };
+  if (lim.rule === '3+2') {
+    const tot = state.foreign + state.assim;
+    return { text: `FOREIGN ${state.foreign}/${lim.foreign} - WITH ASSIM ${tot}/${lim.total}`, over: state.foreign > lim.foreign || tot > lim.total };
+  }
+  const n = state.foreign + state.assim;
+  return { text: `FOREIGN ${n}/${lim.total}`, over: n > lim.total };
+}
+
+/** The board's mood line → [text, 'bad' | 'good' | 'ok']. */
+export function boardMood(b) {
+  const conf = Math.round(b?.conf ?? 0);
+  if ((b?.warn | 0) >= 2) return ['FINAL WARNING: RESULTS MUST IMPROVE', 'bad'];
+  if ((b?.warn | 0) === 1 || conf < 40) return ['THE BOARD IS CONCERNED', 'bad'];
+  if (conf >= 65) return ['YOU HAVE THE FULL BACKING OF THE BOARD', 'good'];
+  return ['THE BOARD IS WATCHING CLOSELY', 'ok'];
+}
+/** The career's past seasons + the current one (sacked or summary) for the BOARD / SACKED tables. */
+export function careerRows(c) {
+  const rows = (c?.history || []).map((h) => ({ ...h }));
+  if (c?.board?.sacked) {
+    const at = c.sackedAt || (c.summary ? { pos: c.summary.user.pos, pts: c.summary.user.pts } : {});
+    if (!rows.length || rows[rows.length - 1].season !== c.season) rows.push({ season: c.season, league: c.user.league, pos: at.pos, pts: at.pts, verdict: 'sacked' });
+  }
+  return rows;
+}
+
+/** A renewal offer as a share of what he asks (%). */
+export const offerPct = (wage, demand) => Math.round((wage / Math.max(1, demand)) * 100);
+
+/** The legacy screens the v2 manager screens replace (U21 C) and where each legacy action lives. */
+export const C_SCREENS_MAP = Object.freeze({
+  mgr: { 'CONTINUE CAREER': 'entry: CONTINUE button (saved career card)', 'NEW CAREER': 'entry: NEW CAREER button', 'IMPORT SAVE': 'entry: IMPORT SAVE button', BACK: 'entry: BACK button / ESC' },
+  mgrleave: { 'RENEW CONTRACTS': 'leave: RENEW CONTRACTS button; row click', 'LET THEM GO - NEXT SEASON': 'leave: LET THEM GO button (danger modal)', BACK: 'leave: BACK button / ESC' },
+  mgrplayer: { 'WAGE OFFER': 'contracts pane: WAGE stepper', 'CONTRACT LENGTH': 'contracts pane: YEARS stepper', 'MAKE THE OFFER': 'contracts pane: MAKE OFFER button; row menu RENEW',
+    'RELEASE PLAYER': 'contracts pane: RELEASE button (danger modal); row menu', 'CONFIRM RELEASE': 'release modal: RELEASE', CANCEL: 'release modal: CANCEL',
+    'TRANSFER LIST': 'contracts pane: TRANSFER LIST toggle; row menu', 'LOAN LIST': 'contracts pane: LOAN LIST toggle; row menu', BACK: 'contracts: ESC / rail' },
+  mgrresults: { CONTINUE: 'results: CONTINUE button' },
+  mgrend: { 'NEXT SEASON': 'end: NEXT SEASON button', HUB: 'end: HUB button', CONTINUE: 'end (sacked): CONTINUE button' },
+  mgrreport: { CONTINUE: 'report: CONTINUE button' },
+  mgrsacked: { 'NEW CAREER': 'sacked: NEW CAREER button', 'MAIN MENU': 'sacked: MAIN MENU button' },
+});
+/** FINANCES chart: the ledger's net per matchday, oldest first: [{ md, net }] (log = c.fin.log, newest first). */
+export function netByMd(log) {
+  const m = new Map();
+  for (let i = (log || []).length - 1; i >= 0; i--) { const e = log[i]; const k = e.md | 0; m.set(k, (m.get(k) || 0) + (Math.round(e.amt) || 0)); }
+  return [...m.entries()].map(([md, net]) => ({ md, net })).sort((a, b) => a.md - b.md);
+}

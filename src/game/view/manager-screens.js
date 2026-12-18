@@ -117,10 +117,13 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
   function open() {
     to('mgr');
     ms.saved = null;
-    ensureData().then(() => store().load()).then((s) => {
+    // U21 C: the v2 entry redraws on events only; poke it when the data / the save arrive
+    const poke = () => { if (m.screen === 'mgr') ms.v2rt?.closeOverlays?.(); };
+    ensureData().then(() => { poke(); return store().load(); }).then((s) => {
       if (s && ms.world?.clubById.has(s.user.club)) ms.saved = s;
       if (m.screen === 'mgr') m.sel = 0;
-    }).catch(() => { /* loadErr shown */ });
+      poke();
+    }).catch(() => { poke(); /* loadErr shown */ });
   }
   function hub() {
     if (!c()) { to('mgr'); return; }
@@ -308,12 +311,17 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
       if (r >= 0 && r < CON_ROWS && k < n) { if (k === ms.cSel) openPlayer(list[k].id); else ms.cSel = k; }
     }
   }
-  function openPlayer(id) {
+  /** U21 C: the player panel's offer state of `id` without leaving the screen (the v2 CONTRACTS pane). */
+  function offerInit(id) {
     const cr = c(), w = world(), p = w.playerById.get(id), st = contractStatus(cr, w, id);
-    if (!p || !st) return;
+    if (!p || !st) return null;
     const age = ageOn(p.birth, cr.year) ?? 25;
     const years = Math.max(1, Math.min(5, preferredYears(p, age)));
     ms.offer = { id, wage: Math.ceil(st.demand / 10) * 10, years, msg: '', ink: W, confirm: false };
+    return ms.offer;
+  }
+  function openPlayer(id) {
+    if (!offerInit(id)) return;
     go('mgrplayer', { replace: true }); m.prev.length = 0; m.prev.push('play');
     m.sel = 0;
   }
@@ -1653,7 +1661,14 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
   // ---- U21 B-MKT: the v2 screens (src/game/view/mgr-ui/) over the same state and actions ----
   // menus.v2Screen() → ms.v2Screen(): the v2 module of mgrhub / mgrmarket (+ mgrcard: the market with
   // the card's player selected) / mgroffers / mgrtrf, or null (?ui=legacy, the other screens, no career).
-  const V2_OF = { mgrhub: 'hub', mgrmarket: 'market', mgrcard: 'market', mgroffers: 'offers', mgrtrf: 'trf' };
+  const V2_OF = { mgrhub: 'hub', mgrmarket: 'market', mgrcard: 'market', mgroffers: 'offers', mgrtrf: 'trf',
+    // U21 C: the rest of the manager (blocks 2-4)
+    mgr: 'entry', mgrleague: 'leaguePick', mgrclub: 'clubPick',
+    mgrcontracts: 'contracts', mgrplayer: 'contracts', mgrleave: 'leave', mgrfin: 'fin', mgrboard: 'board',
+    mgrtable: 'table', mgrresults: 'results', mgrscorers: 'scorers', mgrsquad: 'squad', mgrnews: 'news',
+    mgrreport: 'report', mgrend: 'end', mgrsacked: 'sacked' };
+  const V2_PRE = new Set(['entry', 'leaguePick', 'clubPick']);              // no career needed
+  const V2_SACKED = new Set(['sacked', 'end', 'results', 'table', 'scorers', 'news']);   // a sacked career's screens
   ms.uiLegacy = /[?&]ui=legacy\b/.test(globalThis.location?.search || '');
   let v2ui = null;
   const v2api = {
@@ -1671,11 +1686,35 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
     cardInit, cardBid, cardTerms, cardLoan, stepCard, cardNeed, reasonText, doBid, windowText, fmtWage, pShort,
     legacyHubItems: () => items('mgrhub'),
     invalidate: () => { ms.mkMemo = null; },
+    // U21 C: entry / league + club pick / contracts / results / season end / sacked
+    items: (s) => items(s) || [],
+    saved: () => ms.saved, loadErr: () => ms.loadErr, loading: () => !ms.world,
+    noteNow: () => (ms.note && m.t - ms.noteT < 180 ? ms.note : null),
+    continueCareer: () => { if (ms.saved) { useCareer(ms.saved); hub(); } },
+    newCareer: () => { ms.world = ms.baseWorld || ms.world; to('mgrleague'); },
+    importSave: () => importSave(), toPlay: () => to('play'), toEntry: () => to('mgr'), mainMenu: () => { env.actions('mainMenu'); },
+    leagues, pickLeague, pickClubs, pickTeam, openClubs, startCareer, clearFigures: () => env.actions('figures', []),
+    rating10, isSacked: () => !!(c() && isSacked(c())), userTeam: () => userTeam(c(), world()),
+    conList, offerInit, closePlayer, stepWage, makeOffer, doRelease, toggleList, playerKind,
+    stepYears: (d) => { const o = ms.offer; if (o) o.years = Math.max(1, Math.min(5, o.years + d)); },
+    openPlayerPanel: (id) => { offerInit(id); to0('mgrcontracts'); },
+    openSquadStatus2: () => { ms.sqPage = 0; to('mgrsquad'); },
+    resultsContinue: () => { const it = items('mgrresults')[0]; if (it) it.fire(); },
+    openResultsAt: (r) => { const cr = c(); if (!cr) return; ms.rRound = Math.max(0, Math.min(Math.max(0, playedRounds(cr) - 1), r)); ms.rNext = 'mgrhub'; to('mgrresults'); },
+    openScorersOf: (lid) => { const cr = c(); ms.sLeague = Math.max(0, cr.leagues.findIndex((l) => l.id === (lid || cr.user.league))); to('mgrscorers'); },
+    marketCard: (id) => { openMarket(); if (m.screen !== 'mgrmarket') return false; const mk = v2ui?.screens.market; if (mk) mk.select(id, { view: 'card' }); else cardInit(id); return true; },
   };
   function v2Screen() {
-    if (ms.uiLegacy || !c() || !world()) return null;
+    if (ms.uiLegacy) return null;
     const k = V2_OF[m.screen];
-    if (!k || isSacked(c())) return null;
+    if (!k) return null;
+    if (V2_PRE.has(k)) {
+      if (k !== 'entry' && !world()) return null;
+      if (!v2ui) v2ui = createMgrUi(ms, v2api);
+      return v2ui.screens[k] || null;
+    }
+    if (!c() || !world()) return null;
+    if (isSacked(c()) && !V2_SACKED.has(k)) return null;
     if ((k === 'market' || k === 'offers' || k === 'trf') && !hasMarket(c(), world())) return null;
     if (!v2ui) v2ui = createMgrUi(ms, v2api);
     return v2ui.screens[k] || null;
@@ -1683,7 +1722,7 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
 
   return Object.assign(ms, {
     has, items, handle, draw, open, hub, record, continueAfterMatch, ensureData, startCareer, simulate, openTable,
-    v2Screen, v2ui: () => v2ui, cardInit,   // U21 B-MKT
+    v2Screen, v2ui: () => v2ui, cardInit, offerInit,   // U21 B-MKT, C
     nextSeason: goNextSeason, openPlayer, makeOffer, doRelease,   // U19 M3 (QA)
     openMarket, openCard, openOffers, openContracts, cardBid, cardTerms, cardLoan, doBid, mkSearch, expiryWarning,   // U20 M4 (QA)
     /** QA: a career without the screens (headless scripts); U19 M3: its world is rebuilt too. */

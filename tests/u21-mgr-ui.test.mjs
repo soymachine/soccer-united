@@ -164,8 +164,8 @@ test('v2 screens: hub / market / offers / transfers draw (full + compact); every
     }
     ms.hub();
   }
-  // legacy-only screens have no v2 module; ?ui=legacy turns v2 off
-  m.screen = 'mgrfin'; assert.equal(ms.v2Screen(), null);
+  // U21/C: FINANCES is v2 now; ?ui=legacy turns v2 off
+  m.screen = 'mgrfin'; assert.equal(ms.v2Screen()?.id, 'fin');
   ms.hub(); ms.uiLegacy = true; assert.equal(ms.v2Screen(), null); ms.uiLegacy = false;
   // season over: the legacy rows (SEASON SUMMARY, NEXT SEASON, CONTRACTS EXPIRE...) are mapped too
   for (let i = 0; i < 60 && !ms.career.finished; i++) { ms.simulate(); ms.hub(); }

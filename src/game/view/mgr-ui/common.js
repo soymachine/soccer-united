@@ -6,7 +6,9 @@
 import { UI } from '../../ui/palette.js';
 import { ICON } from '../../ui/icons.js';
 import { drawFrame, NAV_ITEMS } from '../../ui/frame.js';
-import { T, TR, tw, fit, fillRect, strokeRect, pane } from '../../ui/kit.js';
+import { T, TR, TC, tw, fit, fillRect, strokeRect, pane, icon, hints as drawHints, hintsW, miniBadge, NS } from '../../ui/kit.js';
+import { HINTS } from '../../ui/frame.js';
+import { tabs } from '../../ui/widgets.js';
 import { frameModel } from './model.js';
 import { clubName } from '../../manager/season.js';
 import { fmtMoney } from '../../manager/finance.js';
@@ -151,4 +153,60 @@ export function marketTabs(ui, api, x, y, active) {
   }
   return tx - x;
 }
-export { pane, T, TR, fit, tw, fillRect, strokeRect };
+
+// ---------------------------------------------------------------- U21 C
+/**
+ * The chrome of the screens without a career (entry, league / club pick) and of a sacked career:
+ * the frame's top bar (an icon + title | right text) and bottom bar (help line + the device's
+ * hints), no rail / tabs. Returns the content rect (the whole width).
+ */
+export function bareFrame(ui, uctx, title, { right = null, rightInk = C.GR, ic = ICON.home, colours = null } = {}) {
+  const L = ui.layer, W = L.w, H = L.h, compact = uctx.mode === 'compact';
+  const tb = compact ? 12 : 14;
+  fillRect(L, 0, 0, W - 1, tb, C.LO); fillRect(L, 0, tb + 1, W - 1, tb + 1, compact ? C.K : C.HI);
+  if (!compact) fillRect(L, 0, tb + 2, W - 1, tb + 2, C.K);
+  if (colours) miniBadge(L, 4, compact ? 1 : 2, colours[0], colours[1]);
+  else icon(L, ic, 5, compact ? 3 : 4, C.Y);
+  T(L, title, 19, compact ? 3 : 4, C.W);
+  if (right) TR(L, fit(right, W - 40 - tw(title)), W - 5, compact ? 3 : 4, rightInk);
+  const d = ui.device || 'mouse';
+  const hi = HINTS[d] || HINTS.mouse;
+  let y1;
+  if (compact) {
+    const hy = H - 12;
+    fillRect(L, 0, hy, W - 1, hy, C.HI); fillRect(L, 0, hy + 1, W - 1, H - 1, C.LO);
+    const items = d === 'touch' ? [] : hi, hw = hintsW(items);
+    if (items.length) drawHints(L, items, 0, hy + 1, { xr: W - 4 });
+    if (ui.help) T(L, fit(ui.help, W - 8 - hw - 8), 4, hy + 2, C.W);
+    y1 = hy - 1;
+  } else {
+    fillRect(L, 0, H - 14, W - 1, H - 14, C.HI); fillRect(L, 0, H - 13, W - 1, H - 1, C.LO);
+    const hw = hintsW(hi);
+    drawHints(L, hi, 0, H - 11, { xr: W - 4 });
+    if (ui.help) { icon(L, ICON.ok, 4, H - 10, C.CY); T(L, fit(ui.help, W - 4 - hw - 16 - 14), 14, H - 9, C.W); }
+    y1 = H - 15;
+  }
+  const rect = { x0: 0, y0: compact ? tb + 2 : tb + 3, x1: W - 1, y1 };
+  ui.content = rect;
+  return rect;
+}
+
+/** The LEAGUE group's sub-tabs (TABLE / RESULTS / SCORERS): returns the width. */
+export function leagueTabs(ui, api, x, y, active) {
+  const labels = ['TABLE', 'RESULTS', 'SCORERS'], ids = ['table', 'results', 'scorers'];
+  return tabs(ui, 'lgtab', x, y, labels, ids.indexOf(active), (i) => {
+    if (ids[i] === active) return;
+    if (i === 0) api.openTable();
+    else if (i === 1) { if (!api.openResults()) ui.toast({ kind: 'info', lines: ['NO RESULTS YET', 'PLAY OR SIMULATE THE FIRST MATCHDAY'] }); }
+    else api.openScorersOf();
+  }, { group: 'lgtabs', tips: [['LEAGUE TABLES'], ['RESULTS BY MATCHDAY'], ['TOP SCORERS']] });
+}
+/** A title line for a screen's first row: white caption + grey sub text. */
+export function header(L, x, y, title, sub = null, x1 = null) {
+  T(L, title, x, y, C.W);
+  if (sub) T(L, fit(sub, (x1 ?? L.w) - x - tw(title) - 12), x + tw(title) + 8, y, C.GR);
+}
+/** A signed money string (+1.2M / -300K / 0). */
+export const signedMoney = (x) => `${x > 0 ? '+' : ''}${fmtMoney(x)}`;
+
+export { pane, T, TR, TC, fit, tw, fillRect, strokeRect, NS };

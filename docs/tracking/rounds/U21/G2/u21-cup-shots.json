@@ -1,0 +1,128 @@
+{
+ "shots": [
+  "docs/tracking/rounds/U21/G2/g2_full_mode.png",
+  "docs/tracking/rounds/U21/G2/g2_full_pick.png",
+  "docs/tracking/rounds/U21/G2/g2_full_pick_europe_tip.png",
+  "docs/tracking/rounds/U21/G2/g2_full_draw.png",
+  "docs/tracking/rounds/U21/G2/g2_full_hub.png",
+  "docs/tracking/rounds/U21/G2/g2_full_hub_keys.png",
+  "docs/tracking/rounds/U21/G2/g2_full_entry.png",
+  "docs/tracking/rounds/U21/G2/g2_full_results.png",
+  "docs/tracking/rounds/U21/G2/g2_full_groups.png",
+  "docs/tracking/rounds/U21/G2/g2_full_bracket.png",
+  "docs/tracking/rounds/U21/G2/g2_full_bracket_tip.png",
+  "docs/tracking/rounds/U21/G2/g2_full_hub_ko.png",
+  "docs/tracking/rounds/U21/G2/g2_full_scorers.png",
+  "docs/tracking/rounds/U21/G2/g2_full_modal.png",
+  "docs/tracking/rounds/U21/G2/g2_full_editor_list.png",
+  "docs/tracking/rounds/U21/G2/g2_full_editor_import.png",
+  "docs/tracking/rounds/U21/G2/g2_full_editor_edit.png",
+  "docs/tracking/rounds/U21/G2/g2_full_editor_kitmenu.png",
+  "docs/tracking/rounds/U21/G2/g2_full_editor_delete.png",
+  "docs/tracking/rounds/U21/G2/g2_compact_mode.png",
+  "docs/tracking/rounds/U21/G2/g2_compact_pick.png",
+  "docs/tracking/rounds/U21/G2/g2_compact_pick_europe_tip.png",
+  "docs/tracking/rounds/U21/G2/g2_compact_draw.png",
+  "docs/tracking/rounds/U21/G2/g2_compact_hub.png",
+  "docs/tracking/rounds/U21/G2/g2_compact_hub_keys.png",
+  "docs/tracking/rounds/U21/G2/g2_compact_entry.png",
+  "docs/tracking/rounds/U21/G2/g2_compact_results.png",
+  "docs/tracking/rounds/U21/G2/g2_compact_groups.png",
+  "docs/tracking/rounds/U21/G2/g2_compact_bracket.png",
+  "docs/tracking/rounds/U21/G2/g2_compact_bracket_tip.png",
+  "docs/tracking/rounds/U21/G2/g2_compact_hub_ko.png",
+  "docs/tracking/rounds/U21/G2/g2_compact_more_menu.png",
+  "docs/tracking/rounds/U21/G2/g2_compact_scorers.png",
+  "docs/tracking/rounds/U21/G2/g2_compact_squad.png",
+  "docs/tracking/rounds/U21/G2/g2_compact_modal.png",
+  "docs/tracking/rounds/U21/G2/g2_compact_editor_list.png",
+  "docs/tracking/rounds/U21/G2/g2_compact_editor_import.png",
+  "docs/tracking/rounds/U21/G2/g2_compact_editor_edit.png",
+  "docs/tracking/rounds/U21/G2/g2_compact_editor_kitmenu.png",
+  "docs/tracking/rounds/U21/G2/g2_compact_editor_delete.png"
+ ],
+ "checks": {
+  "full": {
+   "layout": {
+    "mode": "full",
+    "s": 4,
+    "uw": 640,
+    "uh": 360
+   },
+   "pick": "GER",
+   "hubKeys": [
+    "cup:mine:r:G1B0",
+    "cup:online"
+   ],
+   "escHub": "play",
+   "modal": true,
+   "url": "Brazil national football team",
+   "editMode": "edit",
+   "saved": 1,
+   "delModal": true,
+   "errors": []
+  },
+  "compact": {
+   "layout": {
+    "mode": "compact",
+    "s": 4,
+    "uw": 633,
+    "uh": 292
+   },
+   "pick": "GER",
+   "hubKeys": [
+    "cup:grp:r:ESP",
+    "cup:allgroups"
+   ],
+   "escHub": "play",
+   "modal": true,
+   "url": "Brazil national football team",
+   "editMode": "edit",
+   "saved": 1,
+   "delModal": true,
+   "errors": []
+  },
+  "legacy": [
+   {
+    "screen": "cupmode",
+    "v2": false
+   },
+   {
+    "screen": "editor",
+    "v2": false
+   }
+  ]
+ },
+ "perf": {
+  "full:cuphub": {
+   "n": 30,
+   "avg": 1.2566666665176551,
+   "max": 7.7999999998137355
+  },
+  "full:cupbracket": {
+   "n": 30,
+   "avg": 0.8066666667039196,
+   "max": 7.7999999998137355
+  },
+  "full:cupteam": {
+   "n": 30,
+   "avg": 1.76999999989445,
+   "max": 7.7999999998137355
+  },
+  "compact:cuphub": {
+   "n": 30,
+   "avg": 1.0766666665673257,
+   "max": 7.7999999998137355
+  },
+  "compact:cupbracket": {
+   "n": 30,
+   "avg": 0.8400000000062088,
+   "max": 7.7999999998137355
+  },
+  "compact:cupteam": {
+   "n": 30,
+   "avg": 0.9299999999503294,
+   "max": 7.7999999998137355
+  }
+ }
+}

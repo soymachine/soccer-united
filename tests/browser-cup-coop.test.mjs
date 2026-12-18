@@ -2,6 +2,7 @@
 // hub → the CUP CO-OP ROOM CODE screen; the guest joins with the #join link and lands on the
 // host's cup hub (read-only mirror); the host starts the match, both play on the user's side
 // (team 0 home / 1 away) vs the CPU; the host records the result at full time and pushes the cup.
+// Drives the legacy 320×256 cup screens by their items (?ui=legacy; the v2 cup screens: browser-u21-cup).
 // Screenshots (deviceScaleFactor 1) go to $SU_SHOTS when set. Skips without Playwright.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -29,7 +30,7 @@ test('online co-op cup: room from the cup, guest mirrors the hub, both play the 
     const ctx = await browser.newContext({ viewport: { width: 640, height: 512 }, deviceScaleFactor: 1 });
     const host = await ctx.newPage();
     host.on('pageerror', (e) => errors.push(`host: ${e}`));
-    await host.goto(`${srv.url}/index.html?seed=5&go=play&broker=${broker}`);
+    await host.goto(`${srv.url}/index.html?seed=5&go=play&ui=legacy&broker=${broker}`);
     await host.waitForFunction(() => window.__SU?.ready, null, { timeout: 30000 });
     await host.evaluate(() => { try { localStorage.removeItem('su.cup.v1'); } catch { /* */ } });
     const pick = (label) => host.evaluate((lab) => { const g = __SU.game; for (let k = 0; k < 14 && g.menus.items()[g.menus.sel]?.label !== lab; k++) g.nav({ type: 'down' }); const l = g.menus.items()[g.menus.sel]?.label; g.nav({ type: 'fire' }); return l; }, label);
@@ -50,7 +51,7 @@ test('online co-op cup: room from the cup, guest mirrors the hub, both play the 
 
     const guest = await ctx.newPage();
     guest.on('pageerror', (e) => errors.push(`guest: ${e}`));
-    await guest.goto(`${srv.url}/index.html?seed=6&broker=${broker}#join=${code}`);
+    await guest.goto(`${srv.url}/index.html?seed=6&ui=legacy&broker=${broker}#join=${code}`);
     await guest.waitForFunction(() => window.__SU?.ready, null, { timeout: 30000 });
     for (const p of [host, guest]) await p.waitForFunction(() => __SU.game.flow() === 'menu:cuphub', null, { timeout: 30000 });
     await guest.waitForFunction(() => !!__SU.game.menus.cup.cup, null, { timeout: 10000 });

@@ -1764,3 +1764,145 @@ NAME / POS / CLUB / NAT sort within the page (500 rows, said in the header toolt
 A player both over budget and not for sale shows NFS (with the reason, e.g. "a key player for
 them"): a bigger budget alone would not buy him, and the card says NOT FOR SALE. BUDG stays for
 players who are for sale but too dear.
+
+### D-U21-C-1 — v2 screens stay views over the legacy state
+The new modules read and call `manager-screens.js` (ms.offer, ms.rRound, ms.cSel, items(), makeOffer,
+doRelease, goNextSeason…) instead of owning state, as D-U21-B-MKT-1. `offerInit` was split from
+`openPlayer` so the CONTRACTS panel can start a renewal in place. Legacy and v2 always agree, and
+`?ui=legacy` switches back without migration.
+
+### D-U21-C-2 — CONTRACTS list and player panel are one screen
+`mgrplayer` maps to the CONTRACTS module: full layout shows the list and the selected player's
+panel side by side; compact shows one at a time (row FIRE → panel, ◀ LIST / ESC → list). The
+context menu on a row gives RENEW… / TRANSFER LIST / LOAN LIST / VIEW IN MARKET / RELEASE….
+Destructive actions (RELEASE, LET THEM GO) always go through a danger modal with CANCEL as the
+default button.
+
+### D-U21-C-3 — bare frame before a career and after a sack
+Entry, league pick, club pick and SACKED use `bareFrame()` (top bar + help bar, no rail): the rail's
+actions need a career. RESULTS / LEAGUE / SCORERS / NEWS / SUMMARY stay open after a sack (bare
+frame), the rest of the career screens return `null` there and the legacy fallback handles them.
+
+### D-U21-C-4 — club pick draws UI figures and the badge, not the 3D kit figures
+The legacy pick showed two 3D kit figures through `env.actions('figures')`; the v2 pick draws the
+badge and two kit figures with `kit.figure` in the UI layer (palette colours, scale 3 / 2 compact)
+and clears the 3D figures once per league. One renderer per screen, no layering problems with the
+modal / tooltips.
+
+### D-U21-C-5 — league screens share sub-tabs
+TABLE / RESULTS / SCORERS are one rail entry (LEAGUE) with sub-tabs, plus one tab per league
+(ENG 1 … FRA 2) on TABLE and SCORERS, so the compact layout keeps its five tabs.
+
+### D-U21-C-6 — v2 screens swallow non-back events
+Each new screen's `event()` returns true for anything but `back`, so an unconsumed FIRE / arrow
+never reaches the legacy `menus.handle` (which would act on a hidden legacy selection). `back`
+falls through to the legacy handler, keeping the old back behaviour (hub, play, league…).
+
+### D-U21-C-7 — FINANCES chart from the ledger
+NET PER MATCHDAY sums `c.fin.log` by matchday (`netByMd`); no new saved data. The log cap limits
+the chart to the recent matchdays; the season totals come from `c.fin.season`.
+
+### D-U21-S-1 — v2 SQUAD is a view over the legacy state
+The v2 screen never keeps its own copy of the line-up / tactic: every edit goes through
+`sq.move` and `sq.ops` of the legacy `createSquad`. `result()`, `onDone`, `onBack`, the pause
+change list and the online behaviour are the legacy ones by construction (the equivalence test
+drives both). `?ui=legacy` keeps the old screen.
+
+### D-U21-S-2 — own chrome, no manager rail
+The screen is modal (opened with `onDone` / `onBack` from friendlies, cup, manager and the
+pause), so it draws its own top bar (kit badge, context, formation, SUBS LEFT pill) and bottom
+help/hints bar instead of the manager frame and rail.
+
+### D-U21-S-3 — pages as tabs; TAB is panels
+SQUAD / TACTIC / ROLES / ORDERS are tabs (click / tap), PG UP / PG DN (pad LT / RT) step them;
+TAB / LB / RB stay the runtime's "next panel" (list → board → bench → buttons). The pause opens
+on TACTIC like the legacy screen.
+
+### D-U21-S-4 — the list shows XI and bench; the strip duplicates the bench as cards
+Sorting by a header sorts inside each section (XI, then BENCH) so the 11 starters always read
+first; the strip of C-style cards is the bench drop zone and shows lock / injury / condition.
+
+### D-U21-S-5 — moving players: drag, carry, arm
+Mouse / touch: drag and drop, or tap a player twice ("armed") and then the target (the legacy
+"tap two players"). Keys / pad: FIRE selects, FIRE again picks up (carry), arrows walk tokens
+and bench cards, FIRE drops. Refused targets come from `moveWhy` (red outline + label, toast on
+drop).
+
+### D-U21-S-6 — feedback placement
+Toasts go over the board (full) or the card pane (compact squad), never over PLAY / APPLY or the
+drop targets; legacy `flash` messages become toasts through `sq.msgN`.
+
+### D-U21-S-7 — compact layout
+480×270: landscape board (own goal left) + a CARD | LIST pane + a 56 px bench strip; TACTIC
+shows rows next to a landscape board with the fit / preset text under it; ROLES / ORDERS are
+slot list + detail.
+
+### D-U21-S-8 — config fields
+`openSquad` passes `doneLabel` (PLAY / SAVE) and `ctxLabel` (LEAGUE MATCH, CUP MATCH, TACTIC,
+BEFORE THE MATCH); the pause uses APPLY. Kit colours come from the team (`env.ink`, nearest UI
+colour fallback).
+
+### D-U21-G1-1 — the general menus are views over `menus.js` state
+The v2 screens read and write the same state (`m.sel`, `options`, `ts`, `pick`, `room`, `bp`) and
+call the legacy functions through a small `gapi` object, so the legacy screens (`?ui=legacy`), the
+online room protocol, saves and existing tests keep one source of truth (like D-U21-B-MKT-1).
+
+### D-U21-G1-2 — UI SIZE is a v2-only option
+`uiSize` (AUTO / FULL / COMPACT) is saved with the options and applied live by the scene
+(`uiLayout(..., { mode })`); `?ui=full|compact` still wins. The legacy 320×256 OPTIONS list hides
+it (it would do nothing there) and keeps its exact rows and positions.
+
+### D-U21-G1-3 — PLAY keeps `m.sel` as the selection
+Keyboard / pad FIRE opens `items()[m.sel]` and ▲▼ move `m.sel` (focus follows); the mouse opens the
+clicked row. Scripts and tests that set `menus.sel` and send FIRE keep working.
+
+### D-U21-G1-4 — team-select figures stay the real renderer (HOLE + HUD zoom window)
+Cost comparison: the real figure needs ~40 lines in the scene (`figWin` + writing `layer.zoom`) and
+reuses the posed figures, kit ramps, hair and skin of the legacy screen; a UI-drawn figure would be a
+second, cruder drawing. `figWin` picks the largest integer zoom that fits the box (×2 in full on
+16:9, ×1 in compact), the screen punches HOLE inside it; without a scene (node harness / no
+`figWin`) the screen falls back to the kit `figure`.
+
+### D-U21-G1-5 — the team select keeps the legacy key model
+Keys and pad go to `teamsInput` (◀▶ team, ▲▼ kit, FIRE ready, BACK change, P quick start, P2 pad /
+WASD in local 2P); the v2 screen has no keyboard-focusable regions (buttons are pointer-only), so
+two players on one keyboard never fight over one focus ring. Mouse / touch: click a team, a kit
+tab, ◀▶, READY / CHANGE, the figure.
+
+### D-U21-G1-6 — redraw on state signature
+Each screen exposes `sig()` (room status, code, lock / pick state, capture…); `index.js` marks the
+runtime dirty when it changes, so asynchronous changes (peer joined, CPU pick animation, clipboard)
+redraw without polling.
+
+### D-U21-G1-7 — bridge: draw a changed screen before routing; full text entry by default
+`routeUi` draws the new v2 screen first when the module changed since the last draw (events meet
+the regions of the screen that is up). Focused v2 text boxes raise full text entry (any printable
+character, case kept, spaces) unless the region says `text: { full: false }`; the boxes filter what
+they accept (room code alphabet, market NAME, editor fields, URLs).
+
+### D-U21-G2-1 — v2 cup and editor screens are views over the legacy state
+The v2 modules read `cs` / `ed` and act through `cs.v2` / `ed.v2` (and legacy items by label), so
+the save format, online cup sync, the match path and `?ui=legacy` stay exactly as they were; the
+legacy screens remain the fallback until the later removal decision.
+
+### D-U21-G2-2 — unconsumed keys are swallowed, BACK is the legacy BACK
+On a v2 cup screen an unconsumed FIRE / arrows must not run the invisible legacy selection; BACK
+(not Backspace) runs the legacy cup back so every screen returns where it did before.
+
+### D-U21-G2-3 — kit figures and badges drawn on the UI layer
+Nation pick and editor draw the home / away kits with the UI figure primitive (crisp at both
+sizes, no 3D window); the badge body is the shirt colour and the band the second colour.
+
+### D-U21-G2-4 — confirmation modals where the legacy acted at once
+NEW CUP over a saved cup, SAVE AND QUIT, LEAVE (guest), editor DELETE, SAVE over a team with the
+same code (REPLACE / SAVE AS NEW / CANCEL, default CANCEL) and BACK with unsaved changes
+(DROP / SAVE / KEEP EDITING, default KEEP).
+
+### D-U21-G2-5 — static champion and wait screens
+No confetti / dot animation on the v2 champion and online-wait screens: an animation would force
+60 Hz UI redraws (the scene redraws on events and ≤ 10 Hz idle).
+
+### D-U21-G2-6 — the coop browser test stays on the legacy cup
+`browser-cup-coop` drives the cup by legacy items and synchronous `nav` calls; it runs with
+`&ui=legacy` (its network / co-op checks are what it is for) and the v2 cup has its own node and
+browser tests.

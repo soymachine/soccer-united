@@ -502,5 +502,47 @@ export function createTeamEditor({ T, env = {} }) {
   }
 
   Object.assign(ed, { open, handle, draw, startEdit, imp, save, fetchPage, pasted });
+  /** U21 G2: what the v2 editor (view/cup-ui/editor.js) uses; the same state and actions as the legacy screen. */
+  ed.v2 = {
+    customs, players, msg, ovr, teamFieldChange, playerFieldChange, pickSquad, exportTeam, nearestKit,
+    KIT_COLOURS, KIT_PARTS, POSS, LANGS, ATTRS, ATTR_SHORT,
+    formations: () => Object.keys(T.formations || { '4-4-2': 1 }),
+    u: up,
+    /** Open the import page (no legacy text capture: v2 text boxes take the keys). */
+    openImport() { ed.mode = 'import'; imp.sel = 0; edit = null; text(false); },
+    /** Leave the editor screen (menus back). */
+    back() { edit = null; text(false); env.onBack?.(); },
+    /** Edit a copy of custom team i. */
+    editTeam(i) { const t = customs()[i]; if (t) startEdit(JSON.parse(JSON.stringify(t)), i); },
+    deleteTeam(i) {
+      const all = customs().slice();
+      if (i < 0 || i >= all.length) return false;
+      const name = up(all[i].name);
+      all.splice(i, 1); env.saveCustoms?.(all); ed.confirmDel = -1; ed.sel = Math.min(ed.sel, all.length + 2);
+      msg(`TEAM DELETED: ${name.slice(0, 24)}`);
+      return true;
+    },
+    /** Leave the edit page without saving (v2 asks first with a modal). */
+    dropEdit() { ed.sureLeave = false; ed.dirty = false; ed.mode = 'list'; ed.sel = 0; edit = null; text(false); },
+    /** Index of another custom team with the same code (save would add a second one), or -1. */
+    clashIndex() {
+      const code = up(ed.team?.code || '');
+      if (!code || ed.index >= 0) return -1;
+      return customs().findIndex((t) => up(t.code) === code);
+    },
+    setIndex(i) { ed.index = i; },
+    /** Text fields (no legacy edit buffer): set the value directly. */
+    setText(field, v) {
+      const p = players()[ed.psel];
+      v = String(v ?? '');
+      if (field === 'url') { imp.url = v.slice(0, 300); return; }
+      if (field === 'code') ed.team.code = up(v).replace(/[^A-Z0-9]/g, '').slice(0, 3);
+      else if (field === 'name') { ed.team.name = v.slice(0, 40); ed.team.short = up(ed.team.name).slice(0, 12); }
+      else if (field === 'pname' && p) p.name = v.slice(0, 40);
+      else if (field === 'short' && p) { p.short = up(v).slice(0, 12); p.shortAscii = p.short; }
+      ed.dirty = true;
+    },
+    get busy() { return imp.busy; },
+  };
   return ed;
 }

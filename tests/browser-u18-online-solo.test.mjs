@@ -35,7 +35,7 @@ async function openPages(env, errors, { coop }) {
   const { browser, srv, broker } = env;
   const host = await browser.newPage({ viewport: { width: 640, height: 512 } });
   host.on('pageerror', (e) => errors.push(`host: ${e}`));
-  await host.goto(`${srv.url}/index.html?seed=5&go=play&broker=${broker}`);
+  await host.goto(`${srv.url}/index.html?seed=5&ui=legacy&go=play&broker=${broker}`);
   await host.waitForFunction(() => window.__SU?.ready, null, { timeout: 30000 });
   const label = coop ? 'ONLINE: CO-OP ROOM' : 'ONLINE: CREATE ROOM';
   await host.evaluate((lab) => { const g = __SU.game; while (g.menus.items()[g.menus.sel]?.label !== lab) g.nav({ type: 'down' }); g.nav({ type: 'fire' }); }, label);
@@ -47,7 +47,7 @@ async function openPages(env, errors, { coop }) {
   const code = await host.evaluate(() => __SU.game.menus.room.code);
   const guest = await browser.newPage({ viewport: { width: 640, height: 512 } });
   guest.on('pageerror', (e) => errors.push(`guest: ${e}`));
-  await guest.goto(`${srv.url}/index.html?seed=6&broker=${broker}#join=${code}`);
+  await guest.goto(`${srv.url}/index.html?seed=6&ui=legacy&broker=${broker}#join=${code}`);
   await guest.waitForFunction(() => window.__SU?.ready, null, { timeout: 30000 });
   for (const p of [host, guest]) await p.waitForFunction(() => __SU.game.flow() === 'menu:teams', null, { timeout: 30000 });
   return { host, guest };

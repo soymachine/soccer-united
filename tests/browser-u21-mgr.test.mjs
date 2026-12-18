@@ -119,13 +119,12 @@ test('U21 v2 manager: hub, market (keys + mouse), shortlist save/load, legacy sc
     assert.equal(await screen(), 'mgrhub');
     assert.equal(await page.evaluate(() => __SU.game.ui.active), true);
 
-    // ---- FINANCES (legacy) from the rail, BACK → the v2 hub ----
+    // ---- FINANCES from the rail (v2 since U21/C), BACK → the v2 hub ----
     await click('nav:finances');
     assert.equal(await screen(), 'mgrfin');
     await wait(200);
-    const lg = await page.evaluate(() => ({ active: __SU.game.ui.active, used: __SU.game.layer.used }));
-    assert.equal(lg.active, false, 'legacy screen: no v2 UI');
-    assert.equal(lg.used, true, 'legacy screen drawn');
+    const lg = await page.evaluate(() => ({ active: __SU.game.ui.active }));
+    assert.equal(lg.active, true, 'FINANCES is a v2 screen (U21/C)');
     await key('Escape');
     assert.equal(await screen(), 'mgrhub');
     assert.equal(await page.evaluate(() => __SU.game.ui.active), true);

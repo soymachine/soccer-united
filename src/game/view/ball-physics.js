@@ -169,8 +169,8 @@ export function createBallScreen({ T, env = {} }) {
     drawTextC(L, dev === 'touch' ? 'DRAG A SLIDER  TAP RESET / BACK' : `◀▶ CHANGE  ${k[1]}:RESET  ${k[0]}:BACK`, 240, G);
   }
   /** Side view: the lob arc and the pass roll, default (grey) under the current (UI colour). */
-  function drawPreview(L, u) {
-    const { x0, y0, x1, y1 } = PV, gy = y1 - 8;
+  function drawPreview(L, u, box = PV) {
+    const { x0, y0, x1, y1 } = box, gy = y1 - 8;
     fillRect(L, x0, y0, x1, y1, GA);
     for (let x = x0; x <= x1; x += 16) fillRect(L, x, gy + 1, Math.min(x1, x + 7), y1, GB);
     fillRect(L, x0, gy + 1, x1, gy + 1, W);
@@ -205,6 +205,8 @@ export function createBallScreen({ T, env = {} }) {
     drawSmall(L, 'GREY = DEFAULT', x1 - 60, y0 + 17, G, { shadow: -1 });
   }
 
-  Object.assign(bp, { open, handle, draw, preview: () => pv, rows });
+  // U21 G1: the v2 screen (view/menus-ui/ball.js) draws its own sliders and the same preview in a box
+  Object.assign(bp, { open, handle, draw, preview: () => pv, rows, set, step, reset, locked, U,
+    drawPreview: (L, box, u = U()) => drawPreview(L, u, box) });
   return bp;
 }

@@ -4360,3 +4360,299 @@ screens are migrated; legacy screens keep working during the transition.
 - **What changed**: contracts `docs/design/UI-U21.md` (UI layer, input, runtime, kit, frame, block order) and `docs/design/MANAGER-EVENTS.md` (rule table, effects, match side); wired the manager's season rules into real-engine fixtures (`manager-screens.js` play → `matchRules(c, world)`, `menus.js playMgrMatch` → `sel.rules`, `game.js matchCfg` → `cfg.rules`); `tools/qa/u20-cpu-measure.mjs` foreign check year-aware and grandfathered (E-MGR open issue: false alarms from 1995); kept E-MGR's 7-season check as `tools/qa/u21-rules-measure.mjs`; accepted E-ENG's codec rules tail and state-shape test change.
 - **How verified**: a Leeds 1990–91 fixture started from the v2 hub runs with `setup.rules = { maxSubs: 2 }`, `aux.rSubs` 2, back-pass off, no page errors; suites below.
 - **Open issues**: owner to review block-1 shots before blocks 2–4; two date-corrected records (owner's decision); data-id freeze; M6 job offers; `browser-coop` rewrites tracked PNGs under rounds/U18/J3 (should write to a temp dir).
+
+## U21/C — 2026-12-18
+
+Stream C (UI-U21 §6.1 row C): the rest of the manager screens migrated to the v2 UI (full 640×360
+and compact 480×270; mouse, keys, pad, touch). Legacy screens stay as the `?ui=legacy` fallback.
+
+- **What changed**
+  - `src/game/view/manager-screens.js`: `V2_OF` maps 15 more legacy screens to v2 modules (`mgr`,
+    `mgrleague`, `mgrclub`, `mgrcontracts`, `mgrplayer`, `mgrleave`, `mgrfin`, `mgrboard`,
+    `mgrtable`, `mgrresults`, `mgrscorers`, `mgrsquad`, `mgrnews`, `mgrreport`, `mgrend`,
+    `mgrsacked`); `v2Screen()` serves the entry / pickers without a career and only
+    sacked-safe screens after a sack. `offerInit(id)` split out of `openPlayer` (the v2 panel opens a
+    renewal without changing screen). v2 api: entry / pick / contract / results helpers (thin
+    wrappers over the legacy functions). The entry pokes the v2 runtime when data and save load
+    (it redraws on events only, so CONTINUE CAREER appeared only after a mouse move).
+  - `src/game/view/mgr-ui/entry.js` (new): MANAGER entry (saved-career card with badge, CONTINUE /
+    NEW / IMPORT / BACK, ENTER runs the main button), league pick (table + facts + best clubs),
+    club pick (table, badge, home/away UI figures, attack/midfield/defence/keeper meters, best
+    players, START CAREER).
+  - `src/game/view/mgr-ui/contracts.js` (new): CONTRACTS = list + player panel (renew wage / years
+    steppers with what he asks and %, MAKE OFFER, talks left, transfer / loan list toggles,
+    RELEASE with a danger modal: cost, months, balance after); row context menu RENEW… /
+    TRANSFER LIST / LOAN LIST / VIEW IN MARKET / RELEASE…; compact: list ⇄ panel. CONTRACTS ENDING
+    (`mgrleave`): table with what each asks and talks left, RENEW CONTRACTS, LET THEM GO (danger
+    modal, CANCEL default) → next season.
+  - `src/game/view/mgr-ui/club.js` (new): FINANCES (signed season rows with bars summing to NET, IN /
+    OUT, club pane with budgets + wage meter, NET PER MATCHDAY column chart with per-column tips,
+    past seasons, ledger table; compact THE CLUB / LEDGER links); THE BOARD (target, standing line,
+    confidence meter with 25/40/65 marks, mood, messages, career history with verdicts).
+  - `src/game/view/mgr-ui/league.js` (new): LEAGUE (TABLE / RESULTS / SCORERS tabs + one tab per
+    league, club colour swatches, user row highlighted and scrolled to, champion / promotion /
+    relegation marks and legend), RESULTS (MATCHDAY stepper, fixtures, YOUR MATCH goals in 2–3
+    columns, CONTINUE), SCORERS (per league).
+  - `src/game/view/mgr-ui/info.js` (new): SQUAD STATUS (form arrows, fitness % + meter, injuries,
+    XI, NAT column FRGN / ASSIM / NON-EU, foreign line from `foreignLimits` with tooltip, SQUAD +
+    TACTIC button → the unchanged `tactics()` path), NEWS (scrollable, rule news in yellow),
+    PRE-SEASON REPORT (NEW RULES band from `c.report.rules` + the season's rules line, leaving /
+    youth / risers / fallers), SEASON SUMMARY (result, five-nations table, final table scrolled to
+    the user, your scorers, NEXT SEASON / HUB), SACKED (reason, career table, NEW CAREER / MAIN
+    MENU, backdrop pane over the demo match).
+  - `src/game/view/mgr-ui/common.js`: `bareFrame()` (top + help bars, no rail: entry, pickers,
+    sacked), `leagueTabs()`, `signedMoney()`; `model.js`: pure helpers `leagueTabLabel`, `zoneOf`,
+    `zoneLegend`, `finRows`, `netByMd`, `foreignLine`, `boardMood`, `careerRows`, `offerPct`,
+    `C_SCREENS_MAP` (legacy action → v2 place); `index.js` registers the new screens.
+  - `tests/u21-mgr2-ui.test.mjs` (new, 8 tests), `tests/browser-u21-mgr2.test.mjs` (new),
+    `tools/qa/u21-mgr2-shots.mjs` (new) → `docs/tracking/rounds/U21/C/c_{full,compact}_*.png`
+    (40 shots + `c-shots.json`).
+- **Why**: block 2–4 of the U21 migration order (contracts and finances, then the league /
+  info screens and the manager's own menus), with every legacy action reachable.
+- **How verified**
+  - `node --test tests/lint.test.mjs tests/manager-*.test.mjs tests/u21-*.test.mjs`: 237 pass,
+    3 fail: two timing gates (manager search speed, Luton 5 seasons) that pass when run alone, and
+    the B-MKT test below (expected by this migration).
+  - `tests/u21-mgr2-ui.test.mjs`: finRows sums to NET on a real season, chart = ledger total,
+    zones / foreign lines / mood / career rows, legacy rows of `mgrleave/results/end/report` all
+    mapped, every screen drawn full + compact (entry → pick → season → summary → leave → report →
+    sacked), renew by keyboard (ACCEPTED, contract longer), release by the context menu + modal
+    (CANCEL keeps him, RELEASE removes him), LET THEM GO (ESC keeps the season, confirm → report),
+    `?ui=legacy` → no v2.
+  - `tests/browser-u21-mgr2.test.mjs` (Chromium): entry by ENTER → league → club (v2), every rail
+    screen opens with the UI layer drawn, renew + release by keyboard, NEXT SEASON confirmation,
+    `?ui=legacy` keeps the old entry / contracts; no page errors. Passes; `browser-u21-ui` passes.
+  - `node tools/qa/u21-mgr2-shots.mjs`: OK 40 shots, no page errors; every PNG looked at
+    (overlaps fixed: league DIV column, club pick labels, board history, table swatches, results
+    score, squad FITNESS/STATUS, summary widths, scorers / report numbers under scroll bars,
+    compact board lines wrapped on two lines, compact goals in 3 columns).
+- **Open issues**
+  - `tests/u21-mgr-ui.test.mjs` (B-MKT, line 168) and `tests/browser-u21-mgr.test.mjs` (B-MKT,
+    "FINANCES (legacy) from the rail") assert that FINANCES has no v2 screen; it has one now.
+    Suggested fix (not my files): `m.screen = 'mgrfin'; assert.equal(ms.v2Screen()?.id, 'fin');`
+    and in the browser test expect `active: true` on `mgrfin` (ESC still returns to the hub).
+  - The FINANCES chart reads `c.fin.log`, which is capped: early matchdays drop off late in a
+    season (the season rows are exact).
+  - Entry / pickers / sacked are drawn over the dimmed demo match (like the main menus);
+    the sacked screen has a backdrop pane, the entry does not.
+  - Compact LEAGUE / RESULTS / SCORERS share the LEAGUE tab; compact NEWS opens from the hub's inbox
+    rows. SQUAD STATUS has no compact tab: the shots open it through the menus, a hub entry point
+    in compact was not checked (the SQUAD tab belongs to stream S).
+  - Not migrated here (other streams): SQUAD / TACTICS (S), cup screens and team editor (G2),
+    main menus (G1).
+
+## U21/S — 2026-12-18
+
+- **What changed**
+  - `src/game/view/squad-ui.js` (new, ~1130 lines): the v2 SQUAD / TACTIC screen on the U21 UI
+    layer (UI-U21.md §6.1 row S), full 640×360 and compact 480×270 (633×292 on a phone).
+    Pages as tabs: SQUAD (sortable list XI + BENCH with #, NAME, POS, ROLE, OVR, FIT and NRG in
+    the pause or CND / FRM when the players carry cup/manager condition and form; pitch board
+    with shirt tokens; player card pane with attribute bars, role stepper and ORDERS; C-style
+    bench card strip), TACTIC (every legacy row with ◀▶ steppers + team fit, preset text, team
+    profile and press zone / back line drawn on the board), ROLES (role of every position +
+    every allowed role of the selected one with suitability bars), ORDERS (the legacy per-player
+    instruction rows). Top bar: kit badge, team, context (BEFORE THE MATCH / LEAGUE MATCH /
+    CUP MATCH / TACTIC / PAUSE), formation + preset, SUBS LEFT n/max pill in the pause (red at
+    0). Buttons BACK, AUTO, PLAY / APPLY / SAVE. Bottom bar: help line + device hints.
+    Drag & drop between list rows, board tokens and bench cards (swap, sub; refusals from the
+    legacy `moveWhy` as red drop targets + a red toast: NO SUBSTITUTIONS LEFT, KEEPER FOR KEEPER
+    IN A MATCH, sent off, already subbed off, injured…); fit previews (FIT column + tags on the
+    tokens) while hovering an accepted target; keys/pad carry mode (FIRE twice = pick up);
+    mouse/touch "arm" (tap twice, then the target); context menu (VIEW CARD, SWAP WITH…,
+    SUB OFF… / SUB ON FOR…, SET ROLE (id)… popup, ORDERS…); header sort within XI / bench;
+    PG UP / PG DN (pad LT/RT) change page; toasts placed over the board / card pane
+    (`ui.content`) so they never cover PLAY or the drop targets.
+  - `src/game/view/squad.js` (legacy screen, kept as `?ui=legacy` fallback): `sq.ops` (the
+    operations the v2 view calls: setTab, stepDuty, new `setDuty`, tacticChange, instrChange,
+    autoLineup, done, leave, rows, locks, subsLeft, labels…); `flash` counts messages
+    (`sq.msgN`) so v2 shows them as toasts; `needLine(key)` parametrised. No behaviour change.
+  - `src/game/view/board.js`: exports `SHIRT`, new `drawShirtK` (scaled shirt) and `slotPosIn`
+    (formation slots in any rect, portrait or landscape).
+  - `src/game/menus.js` (minimal): import + `m.registerV2('squad', …)` (lazy `createSquadUi`
+    over the legacy `squad` object), `m.squadV2` getter, cfg fields `doneLabel` / `ctxLabel`
+    in `openSquad`.
+  - Tests: `tests/u21-squad-ui.test.mjs` (11), `tests/browser-u21-squad.test.mjs` (2).
+    QA: `tools/qa/u21-squad-shots.mjs` → `docs/tracking/rounds/U21/S/` (32 PNGs + report.json).
+- **Why**: U21 block "plantilla y táctica" of the UI overhaul (D-U20-O-5): the squad / tactic
+  screen with mouse, keys, pad and touch, drag between list, board and bench, the per-match
+  substitution limit (1990 rules: 2) visible and enforced.
+- **How verified**
+  - `node --test tests/u21-squad-ui.test.mjs`: 11/11 — legacy vs v2 driven with the same edits
+    give deep-equal `result()` and `onDone` (swap, bench → XI, role, preset / formation / block,
+    an order, PLAY); pause with `subs.max 2`: two subs count down, the third refused with a
+    toast, BACK = legacy `onBack`; keeper / sent-off refusals; keys carry, roles, pages, AUTO, P;
+    touch arm + drag + long-press menu; context menu; header sort; every page in 640×360,
+    683×384, 480×270, 633×292 for pre-match and pause (touch targets ≥ 9×9); redraw ≤ 4 ms.
+  - `node --test tests/browser-u21-squad.test.mjs`: 2/2 (real mouse drag swaps two starters,
+    TACTIC tab, PLAY → the match uses the line-up, PAUSE → TACTICS → BACK → pause; `?ui=legacy`
+    keeps the legacy screen).
+  - `node tools/qa/u21-squad-shots.mjs`: OK, 32 shots, no page errors; the manager match runs
+    with `aux.rSubs = 2`, SUBS LEFT 2/2 → 0/2, the third sub refused (red targets + toast).
+    Looked at every PNG; fixed: every list row dashed during a drag (rows now take drops only
+    under the pointer), red outline on every bench card while dragging a bench player (bench
+    cards take no drop then), the bench label row unreadable over the dimmed pitch (solid fill),
+    landscape token hit boxes offset, compact toasts covering the bench strip.
+  - Existing: u3/u4/u5/u6/u8-front, all `u21-*`, lint: 156/156. Browser: browser-hud,
+    browser-cup-coop, browser-u21-ui, browser-u21-mgr, browser-u21-mgr2, browser-u21-menus,
+    browser-boot, browser-front-online, browser-coop, browser-match, browser-u21-cup pass.
+    browser-u18-online-solo failed 2 tests in a long serial run and passes alone (2/2): timing
+    under load, it does not open the squad screen. Tracked PNGs under `docs/tracking/rounds/U18/`
+    rewritten by the online tests were restored with `git checkout --`.
+- **Open issues**
+  - No CAPTAIN entry in the context menu: the game has no captain concept.
+  - The runtime (`src/game/ui/runtime.js`) outlines every drop target during a drag; the
+    screen works around it (list rows only under the pointer: a drop released within one frame
+    of entering a row can miss). A runtime option such as `drop.mark: 'hover'` would be cleaner
+    (kit owner).
+  - Two toasts can stack over the top of the board for ~2 s after two quick substitutions.
+  - The compact card pane leaves empty space under the attributes (room for form / history).
+
+## U21/G1 — 2026-12-18
+
+- **What changed**
+  - New v2 general menus (640×360 full / 480×270 compact; mouse, keys, pad, touch), all views over
+    the existing `menus.js` state: `src/game/view/menus-ui/` — `common.js` (chrome: top bar with
+    BACK + breadcrumbs + version, help bar with per-device hints; value stepper, arrow buttons, list
+    rows, focus memory, pointer-only button, wrap), `play.js` (mode select: every legacy entry,
+    grouped PLAY A MATCH / COMPETITIONS / WITH FRIENDS / MORE, info pane with mini pitch + START;
+    compact: two panels + the chosen mode's text), `options.js` (all rows with ◀▶ steppers, SOUND as
+    a clickable 10-segment bar, a tooltip + explanation pane for every row, CONTROLS / BALL PHYSICS
+    as OPEN ▶, online locks as before), `controls.js` (CONTROLS: P1/P2 key table, click a cell →
+    PRESS A KEY capture, RESET KEYS modal + toast, GAMEPAD + TOUCH panes; HOW TO PLAY: two panes,
+    compact tabs), `ball.js` (BALL PHYSICS: drag / click / ◀▶ sliders, RESET modal, the side-view
+    preview), `teams.js` (team select: per-side pane with the real 3D kit figure, badge, code,
+    ◀▶ neighbours, strength, HOME/AWAY tabs, READY / CHANGE, scrolling team list with click to pick,
+    status line), `pick.js` (CHOOSE YOUR PLAYER: sortable-looking table, big card + skill bars, role
+    lines, PLAY ▶ / READY / CHANGE), `online.js` (CREATE: big code, share link, COPY LINK + toast,
+    MODE TEAM/PLAYER tabs, status; JOIN: 5 code boxes as a text box with typing / paste / PASTE
+    button / CLEAR / JOIN, pad entry kept; LEFT: match abandoned + MAIN MENU), `index.js`
+    (`MENUS_V2`, `createMenusUi`, redraw when a screen's state signature changes).
+  - `src/game/menus.js`: `uiSize` option (`UI SIZE` AUTO / FULL / COMPACT, v2-only row, default
+    AUTO); legacy OPTIONS list filters out v2-only rows; team-select helpers `teamsCanEdit`,
+    `pickTeam`, `teamsEv`; the `gapi` bridge object + `registerV2` of the 10 screens. Title,
+    pause / half / full overlays and DEBUG stay legacy; `?ui=legacy` keeps every legacy screen.
+  - `src/game/view/ball-physics.js`: `drawPreview(L, u, box)` takes a box; `bp` exposes `set`,
+    `step`, `reset`, `locked`, `U`, `drawPreview(L, box, u)` for the v2 view.
+  - `src/scenes/game.js`: (a) UI SIZE applies live (`applyOpts` sets `uiModeOpt.mode` from
+    `options.uiSize` unless `?ui=full|compact`; `syncUi` re-lays the UI next render);
+    (b) `uctx.figWin(side, x0, y0, x1, y1)`: picks an integer zoom k (1–4) that fits the UI box,
+    stores a frame-px HUD zoom window and returns the UI rect to punch as HOLE; `render()` writes the
+    windows into `layer.zoom` on v2 figure screens; (c) bridge: when the v2 module changed since the
+    last draw, `routeUi` draws the new screen before routing the event (two `nav()` in one frame
+    after a screen change no longer hit the old screen's regions); (d) v2 text boxes raise full
+    text entry (`input.textEntry(true, { full: true })`) unless the focused region declares
+    `text: { full: false }` (requested by the orchestrator for G2's editor / URL boxes).
+  - Tests: `tests/u21-menus-ui.test.mjs` (12 node tests through `tools/qa/lib/menus-ui-harness.mjs`),
+    `tests/browser-u21-menus.test.mjs` (Chromium). `tests/browser-u18-online-solo.test.mjs`: host and
+    guest URLs get `&ui=legacy` (it drives the legacy CREATE MODE row and pick `m.sel` with `nav()`;
+    intentional legacy-flow test).
+  - QA: `tools/qa/lib/menus-ui-harness.mjs` (headless harness + node PNG CLI),
+    `tools/qa/u21-menus-shots.mjs` (Playwright, 1280×720 dpr 2 and 844×390 dpr 3 touch) →
+    `docs/tracking/rounds/U21/G1/g1_*.png`.
+- **Why**: owner "Migrar el resto" (U21 block 4, D-U20-O-5): the general menus on the new UI layer
+  with hover, tooltips, focus ring, steppers / sliders, modals / toasts, text box, and a live UI SIZE.
+- **How verified**
+  - `node --test tests/lint.test.mjs tests/u*-front.test.mjs tests/u21-*.test.mjs`: 156 pass, 0 fail.
+  - Browser: `browser-u21-menus` pass (and it fails with the bridge fix removed); boot, front-online,
+    hud, debug, u9/u10/u11 controls, u18-online-solo (with `&ui=legacy`), coop, cup-coop, rooms,
+    replay-audio, u21-mgr, u21-mgr2, u21-cup, u21-squad, u21-ui pass (run one by one).
+  - Looked at every node PNG (full + compact) and every Playwright PNG (32): fixed the PAD keycaps
+    overlapping their text, duplicate ENTER hints, team-select arrows over READY, swapped badge
+    colours, cramped pick table, compact content centred at 480 px on wide phones (now up to 620),
+    compact PLAY floating over the demo (panels + description), figure box too small for ×2.
+  - `u21-menus-shots`: 0 fails (one run right after the browser suite had 1 fail, not repeated:
+    likely a timing gate under load) (UI SIZE AUTO → FULL → COMPACT → AUTO changes the live layout mode;
+    two figure windows: full ×2, compact ×1).
+- **Open issues**
+  - Kit `vscroll` arrows are 7×7 UI px (below 9×9 touch size); the team lists also scroll by drag /
+    wheel. For the kit owner.
+  - Runtime modals / popups survive a screen change made by code (not by their own buttons); none of
+    the G1 screens does that.
+  - `uctx.figWin` is available to the cup team pick (`cupteam`) and the manager club pick
+    (`mgrclub`), which are `figScreen`s but draw their own figures on the UI today.
+  - The harness imports `tests/helpers/sim-harness.mjs` (`loadData`) for `T`.
+  - The compact team-select figure is ×1 (the 62 px box is 42 frame px on a phone); a bigger box
+    would need a taller pane.
+
+## U21/G2 — 2026-12-18
+
+Stream G2 (UI-U21 §6.1 row G2): every INTERNATIONAL CUP screen and the TEAM EDITOR on the v2 UI
+(full 640×360 and compact 480×270; mouse, keys, pad, touch). The legacy 320×256 screens stay as the
+`?ui=legacy` fallback and share every action; the pre-match SQUAD / TACTIC screen is stream S's
+(the hub's PLAY MATCH still goes through it).
+
+- **What changed**
+  - `src/game/view/cup-screens.js`: `cs.v2` api (thin wrappers over the legacy closures: `to`, `hub`,
+    `showResults`, `openPick`, `newCup`, `hostOnline`, `leaveOnline`, `save`, `pickCount/pickCode`,
+    `fire(screen, label)` = run a legacy item by its label, ...) and `cs.pickGen` (bumped by
+    `openPick`, so the v2 pick re-centres on its selection). No change to the legacy screens.
+  - `src/game/view/team-editor.js`: `ed.v2` api (field / player / kit changes, import, squads pick,
+    save / export / delete, `setText(field, v)` with the legacy length limits, `clashIndex`).
+  - `src/game/view/cup-ui/` (new):
+    - `common.js`: kit inks, badge inks (shield body = shirt), cup frame (top bar: nation badge,
+      stage, group position, points, players pill; rail CUP HUB / SQUAD / GROUPS / BRACKET /
+      RESULTS / SCORERS / SAVE + QUIT or NEW CUP or LEAVE CUP / MAIN MENU; compact tabs HUB / SQUAD
+      or GOALS / GROUPS / CUP / MORE popup), `plainFrame` for the screens without a cup (entry,
+      mode, pick, draw, editor), SAVE AND QUIT / NEW CUP / LEAVE modals.
+    - `hub.js`: next match (badges, VS, conditions, news), PLAY MATCH / SIMULATE, PLAYERS stepper,
+      ONLINE CO-OP, eliminated / champion actions; group table or knockout round, YOUR CUP, THIS
+      ROUND, top scorers, squad condition (full); compact keeps match + group + your cup.
+    - `views.js`: GROUPS (8 boxes with table + matches; compact: 4 per page, tabs, ◀▶), BRACKET
+      (7 columns drawn with kit primitives, trophy, user path in yellow, tooltip with scorers,
+      click a box = that round's results), RESULTS (round tabs, sortable table, match pane,
+      CONTINUE), SCORERS (sortable, golden boot), SQUAD STATUS (fitness meters, injuries, form).
+    - `entry.js`: cup entry (saved cup card, CONTINUE / NEW CUP with a replace modal), mode cards
+      (1 PLAYER / 2 PLAYERS CO-OP / ONLINE CO-OP), online wait, the draw (8 groups), champion.
+    - `pick.js`: nation pick = region tabs + sortable table (kit chip, code, name, region, tier
+      stars, ATT / MID / DEF / GK, RATING; RANDOM row) + detail pane (badge, home / away kit
+      figures drawn on the UI layer, rating meters, key players, PICK button). Click selects,
+      again / ENTER picks, PAUSE picks.
+    - `editor.js`: TEAM EDITOR list (import / paste, teams table with context menu, EDIT / EXPORT
+      JSON / EXPORT CSV / DELETE → modal), import page (URL / title text box with paste, LANGUAGE
+      and YEAR steppers, FETCH, status; CSV / JSON paste box + READ), squads pick page, edit page
+      (CODE / NAME text boxes, FORMATION stepper, kit row per part: swatch → 16-colour popup and
+      stepper, kit figure + badge; sortable player table with XI column, right click toggles XI;
+      player pane: name / short boxes, number / position steppers, IN THE XI toggle, 10 attribute
+      steppers with bars, OVR, XI shape; SAVE → clash modal REPLACE / SAVE AS NEW / CANCEL;
+      BACK with changes → DROP CHANGES / SAVE / KEEP EDITING).
+    - `index.js`: `cupV2Providers(m, cs)` (screens needing a cup return null without one); the
+      wrapper runs the screen's event hook, then the legacy BACK, and swallows the other unconsumed
+      keys (no stray FIRE on an invisible legacy item); on entering a screen it closes the last
+      screen's popup and moves a focus left on the last screen to the main action (hub PLAY MATCH,
+      results CONTINUE, draw CONTINUE, champion MAIN MENU).
+  - `src/game/menus.js`: only the two G2 lines (import + `for (...) m.registerV2(s, fn)`).
+  - `tests/browser-cup-coop.test.mjs` (outside the G2 file list, one-line change, stated): its two
+    URLs get `&ui=legacy` — it drives the legacy cup by `menus.items()` / `sel` and synchronous
+    `nav` calls; per UI-U21 §6 "tests use the legacy screens"; the v2 cup is covered by the new tests.
+  - `tools/qa/lib/cup-ui-harness.mjs` (new): node harness (real runtime + kit, fake menus / env)
+    used by the tests; as a CLI it writes node PNGs of every screen.
+  - `tools/qa/u21-cup-shots.mjs` (new): Playwright, 1280×720 @2 and 844×390 @3, 20 shots per
+    device in `docs/tracking/rounds/U21/G2/` + `u21-cup-shots.json` (checks, perf, legacy check).
+- **Why**: owner "Migrar el resto"; UI-U21 §6.1 row G2.
+- **How verified**
+  - `node --test tests/lint.test.mjs tests/cup*.test.mjs tests/u21-*.test.mjs tests/u15-cup-condition.test.mjs`
+    → 133/133 pass (incl. `tests/u21-cup-ui.test.mjs`, 10 tests: every screen draws in full and
+    compact for mouse / key / pad / touch; hub actions = legacy actions; rail and BACK; pick
+    region / sort / select / RANDOM; entry modal; bracket box → results; guest read-only; editor
+    paste → type → kit → attributes → XI → save → clash / unsaved / delete modals; import page;
+    redraw ≤ 4 ms in node).
+  - Browser: `tests/browser-u21-cup.test.mjs` (new) pass — v2 mode → pick (click + ENTER) → draw →
+    hub (PLAY MATCH focused) → SIMULATE → results → rail GROUPS / BRACKET → ESC → PLAY (saved);
+    editor import page typing; `?ui=legacy` = legacy cup + editor; no page errors.
+    `tests/browser-cup-coop.test.mjs` pass (legacy), `browser-boot`, `browser-u21-ui` pass.
+  - Shots looked at (full + compact); fixed on the way: inverted badges, crowded hub actions,
+    pick RATING column under the scroll bar, squad / editor column overlaps, kit row overlap,
+    missing glyph, MORE popup left open across screens. Redraw in Chromium: hub 1.3 ms, bracket
+    1.1 ms, pick 1.9 ms on average (one 13 ms first-draw outlier per screen).
+  - Tracked U18 PNGs rewritten by a parallel browser run were restored with `git checkout`.
+- **Open issues**
+  - Scene (`src/scenes/game.js`, G1): `env.textEntry(tf)` is called without `{ full: true }`, so the
+    editor's full-text boxes (names with spaces, URLs) ask for it one frame later from the screen.
+    The scene could pass the text box's kind.
+  - Runtime / bridge: regions and popups of the previous screen stay live until the next draw, so
+    two synchronous `nav()` calls after a screen change hit the old screen (QA only; G2 closes its
+    own popups on entry). A runtime `reset on screen change` from the bridge would fix it for all.
+  - The legacy cup (`cup-screens.js`) still draws its own 3D kit figures for `cupteam`
+    (`figScreen`); the v2 pick clears them and draws UI figures instead.
+  - Compact editor: the kit colour names are cut to 5 letters (YELLO) beside the steppers.

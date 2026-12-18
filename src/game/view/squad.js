@@ -178,7 +178,7 @@ export function createSquad({ T, api, env = {} }) {
     suit = xi.map((p, k) => (p ? api.roleSuitability(p, o.duty[k]) : 0));
     o.cpuInfo = o.cpu?.refresh ? o.cpu.refresh(result()) : o.cpu;
   }
-  function flash(s) { sq.msg = s; sq.msgT = sq.t; }
+  function flash(s) { sq.msg = s; sq.msgT = sq.t; sq.msgN = (sq.msgN | 0) + 1; }   // U21 S: msgN = toasts of the v2 screen
 
   // ---- edits (TACTIC) ----
   function personal() { if (o.rec.preset !== PERSONAL) o.rec.preset = PERSONAL; }
@@ -276,6 +276,16 @@ export function createSquad({ T, api, env = {} }) {
       o.changes.push({ kind: 'sub', out: pa.num, in: pb.num });
       if (pause()) { o.subsLeft--; o.offLocal.add(pa.num); flash(`SUB: ${upName(pb)} ON, ${upName(pa)} OFF`); }
     }
+    refresh();
+    return true;
+  }
+  /** U21 S: set slot k's role to duty index i (only one its slot allows; the v2 SET ROLE menu). */
+  function setDuty(k, i) {
+    if (k < 0 || k >= 11) return false;
+    const allowed = api.dutiesForRole(slots()[k]?.role || 'MF');
+    if (!allowed.includes(i) || o.duty[k] === i) return false;
+    o.duty[k] = i;
+    dropBadInstr();
     refresh();
     return true;
   }
@@ -804,8 +814,8 @@ export function createSquad({ T, api, env = {} }) {
     return `${out.replace(/[,:]$/, '')}…`;
   }
   /** What the current choice asks of the players (the index it leans on, §5.4). */
-  function needLine() {
-    const r = o.rec, key = TROWS[sq.tsel];
+  function needLine(key = TROWS[sq.tsel]) {
+    const r = o.rec;
     const v = (ix) => (prof && typeof prof[ix] === 'number' ? prof[ix].toFixed(1) : '-');
     if ((key === 'block' || key === 'lineMode') && (r.block >= 3 || r.lineMode === 2)) return `NEEDS FAST DEFENDERS: HIGH LINE ${v('line')}`;
     if ((key === 'press' || key === 'pressZone' || key === 'afterLoss') && (r.press >= 3 || r.afterLoss >= 1)) return `NEEDS STAMINA + TACKLES: PRESS ${v('press')}`;
@@ -824,6 +834,18 @@ export function createSquad({ T, api, env = {} }) {
   }
 
   Object.assign(sq, { open, handle, draw, result, refresh: () => o && refresh(), moveFits, moveWhy, move });
+  /**
+   * U21 S (D-U21-S-1): the v2 SQUAD / TACTIC screen (view/squad-ui.js) is a view over THIS state:
+   * it reads the working copy and edits it only through these operations, so both screens give
+   * the same result() / onDone / onBack for the same inputs.
+   */
+  sq.ops = {
+    setTab, stepDuty, setDuty, tacticChange, instrChange, autoLineup, done, leave, dirty: () => !!o && dirty(),
+    playerAtRow, squadRows, lockOf, ovrOf, pause: () => !!o && pause(), slots: () => slots(), groupsOf, valueText,
+    presetDesc, needLine, formations, shirtInks, upName, fitWords,
+    suit: () => suit, prof: () => prof, fit: () => fit, subsLeft: () => (o ? o.subsLeft : 0),
+    TROWS, HELP, CTRL_LABEL, BUILD_NAMES, IDX_LAB, optDir,
+  };
   Object.defineProperty(sq, 'cfg', { get: () => o });
   Object.defineProperty(sq, 'bench', { get: () => bench });
   Object.defineProperty(sq, 'xi', { get: () => xi });
