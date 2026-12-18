@@ -1171,7 +1171,7 @@ export function createMenus({ teams, options, env }) {
     // U9 (D-U9-1): pass on press, B lofted / Y through bars, SHOOT bar = power + height, NEXT arrow; U10: SPRINT, bar colours
     // U11 (D-U11-3): KEEPER section; 9-px lines (HOW_DY) so that four sections fit the panel
     ['WITH THE BALL', 'A/FIRE: QUICK PASS TO MATE IN STICK DIR'],
-    ['', 'B: LOFTED PASS  Y: THROUGH (HOLD = BAR)'],
+    ['', 'B: LOFT  Y: FREE THROUGH, BAR = LENGTH'],   // U23 (D-U23-1/3): free through pass + aim line
     ['', 'SHOOT: FAST BAR, POWER + HEIGHT (RED)'],   // U22 (D-U22-C1): the SHOOT bar fills in 0.4 s
     ['', 'AFTER A KICK: STICK BACK LOB, SIDE CURL'],
     // U16/R1 (D-U16-R1-2): double tap SPRINT = dribbling move by the stick; U17/R2 (D-U17-R2-1): + no stick =
@@ -1184,7 +1184,7 @@ export function createMenus({ teams, options, env }) {
     ['', 'HIGH BALL: CHEST/THIGH, SKILL = TOUCH'],   // U22 (D-U22-B1): graded first touch by skill
     ['KEEPER', 'KEEPER KEY OR PAD LT+RT: TAKE/LEAVE HIM'],
     ['', 'A: LOW DIVE  B: MID DIVE  X: RUSH OUT'],
-    ['MORE', 'HOLD SPRINT (RT): RUN FASTER TILL EMPTY'],
+    ['MORE', 'SPRINT (RT): FASTER  Y+RT: THROUGH LOB'],   // U23 (D-U23-2): SPRINT at the release = lofted
     ['', 'P1 SPC X Z C SHIFT V B P2 F H G T J K U'],   // U17 J2: + LOOK (B / U)
     ['', 'ESC/P PAUSE  PAUSE>TACTICS  +/-: ZOOM'],
   ];

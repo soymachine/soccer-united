@@ -1944,3 +1944,23 @@ browser tests.
   - Fouls 5.50 → 6.30 (+15 %, inside the 4–10 band), yellows 1.55 → 1.63, reds 0.12 → 0.16.
   - CPU long-pass attempts 34.1 → 24.3, completed 18.7 → 15.1. Pass completion 0.90 both.
 - Determinism: GOLDEN_AI_3600 2442463927 → 468371228. The U21 "rules absent" pin keeps 2622139361 with firstTouch off and ahead_m [3, 22], and pins the shipped values at 1428595346.
+
+### D-U23-1: the through pass (Y) is free: stick direction + bar distance (owner, 2026-12-18)
+- `kicks.thruPass.free`: the ball goes along the stick to dist_m [8, 40] over the bar. The mate who reaches that spot first (within rcvMax_s 3) is the receiver and runs onto it.
+- The speed is timed to his run (vMul 1.15, at least arrive_mps at the spot).
+- Why: the owner felt the U9 cone snap was "magnetised".
+- Cost: in the bot probe the target received 32–37 % vs 47 % with the snap.
+- Measured and rejected: vMul 1.0 (24 %) and 1.35 (19 %). A slower or a faster ball both get cut more.
+
+### D-U23-2: Y + SPRINT (RT) at the release = a lofted through ball, a driven lob timed to the runner (owner, 2026-12-18)
+- Encoded as reqPow + 2, so there are no new net fields.
+- vz = g × (react + run) / 2, clamped to [8.5, 11]: apex at least 2.4 m (over a body), never hanging. It first lands on the spot.
+- Measured: a high lob (vz [10, 14], land 0.8) reached the target 0–4 %, because the ball hung while the runner waited. Timed, land 1: 38–45 %.
+
+### D-U23-3: a dotted aim line while Y charges (owner chose the through pass only, 2026-12-18)
+- The HUD simulates the planned ball (actions.thruPlan + stepBallP) every frame: a dot every 2 m with its height, and an X at the spot.
+- It is not shown for B (owner: B keeps the mate magnet and no line, for now).
+
+### D-U23-4: loft height (B) kept at vz [6.5, 10.5] (owner approved, 2026-12-18)
+- Higher lofts reached the target less: 39 / 33–38 / 26–29 % vs 46–54 %.
+- Cuts near the kick were about 11 % at every height, so a higher ball does not fix the reported "hits the defenders".

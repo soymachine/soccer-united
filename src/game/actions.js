@@ -512,8 +512,8 @@ const _tp = new Float64Array(5), _tl = new Float64Array(2);
  * rcvMax_s. On the ground (hi false) the ball is timed to get there when he does (react_s + his run,
  * kickplan.rollV0ForTime × vMul, at least arrive_mps there: a dying ball is cut, D-U22-A1), with nobody
  * it arrives at arrive_mps; out[2] = kick speed before speedMul, out[3] = 0. Lofted (hi: SPRINT held at
- * the release) it first lands at loft.land × the distance with launch vz = loft.vz_mps over f and rolls
- * on (out[2] = the solved horizontal speed, out[3] = vz). Shared by the kick and the HUD aim line.
+ * the release) it first lands at loft.land × the distance, its flight timed to the receiver's run (vz = g·t/2
+ * clamped to loft.vz_mps; nobody: vz over f), and rolls on (out[2] = the solved horizontal speed, out[3] = vz). Shared by the kick and the HUD aim line.
  */
 export function thruPlan(T, BP, state, i, ang, f, hi, out = _tp) {
   const R = T.gameplay.kicks.thruPass, b = state.ball, p = state.players[i], D = lerp2(R.dist_m, f);
@@ -528,8 +528,11 @@ export function thruPlan(T, BP, state, i, ang, f, hi, out = _tp) {
   }
   out[0] = tx; out[1] = ty; out[4] = best;
   if (hi) {
-    const H = R.loft || {}, vz = lerp2(H.vz_mps ?? T.gameplay.kicks.loftPass.vz_mps, f);
-    solveLoft(BP, vz, d * (H.land ?? 0.8), _tl);
+    // a driven lob timed to the runner: flight ≈ react_s + his run (vz = g·t/2), within loft.vz_mps (high
+    // enough to clear a defender, low enough not to hang); nobody → vz over the bar
+    const H = R.loft || {}, VZ = H.vz_mps ?? T.gameplay.kicks.loftPass.vz_mps;
+    const vz = best >= 0 ? clamp(0.5 * BP.g * ((R.react_s ?? 0.2) + bt), VZ[0], VZ[1]) : lerp2(VZ, f);
+    solveLoft(BP, vz, d * (H.land ?? 0.9), _tl);
     out[2] = _tl[0]; out[3] = vz;
   } else {
     const va = rollV0ForArrival(BP, d, lerp2(R.arrive_mps, f));

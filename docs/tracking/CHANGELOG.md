@@ -4720,3 +4720,52 @@ Stream G2 (UI-U21 §6.1 row G2): every INTERNATIONAL CUP screen and the TEAM EDI
   - version.js 0.8.0; the title shows V0.8.0, no console errors, __SU ready.
   - actions.js has firstTouch; data/anim/ctrl_thigh.json is served.
   - .env, tools/, docs/ return 404.
+
+## U23/feel — 2026-12-18
+- **Owner request**: the through pass (Y) felt "magnetised" to a team-mate. Asked for: a free through pass where the power decides where it goes, a lofted through pass with RT, a dotted aim line while it charges, and lofted balls that get high quickly.
+- **Owner decisions**: free through pass + aim line (through pass only); B keeps its mate magnet and gets no line; the higher loft was measured worse and dropped; the lofted through pass reworked as a driven lob timed to the runner ("Sigue tu propuesta").
+- **Free through pass** (src/game/actions.js thruPlan / freeThru, data/tuning/gameplay.json kicks.thruPass free, dist_m, arrive_mps, rcvMax_s):
+  - The ball goes along the stick (16 directions) to dist_m [8, 40] over the bar, kept inside the pitch.
+  - The receiver is the team-mate (not the keeper) who reaches the end point first, within 3 s. The speed is timed to his run (rollV0ForTime × vMul 1.15), and the ball still rolls at least at arrive_mps [4, 6] there.
+  - A human receiver runs onto the spot (ctl.tx/ty).
+  - The old snap code stays behind free=false.
+- **Lofted through pass, Y + SPRINT (pad RT, L SHIFT / J) held at the release** (control.js: reqPow + 2; executeRequests decodes it):
+  - A driven lob: vz = g × (react + his run) / 2, clamped to loft.vz_mps [8.5, 11]. The apex is at least about 2.4 m, which clears a body (top about 2.26 m with the ball radius).
+  - It first lands on the spot (land 1).
+- **Aim line** (src/game/hud.js drawAim; play.js passes the sim's ball params):
+  - While Y charges, the HUD steps the planned ball (stepBallP) and draws a dot every 2 m with its projected height, plus an X at the end spot.
+  - The line follows the stick (ctl.aim is set while charging) and shows the lob when SPRINT is held.
+  - Shots: docs/tracking/rounds/U23/aim-*.png.
+- **Loft height (B)**:
+  - Measured and kept at vz [6.5, 10.5]. Higher lofts ([7.5, 11.5], [8.5, 12], [10, 14]) reached the target 39 / 33–38 / 26–29 % vs 46–54 %.
+  - Cuts within 10 m of the kick were about 11 % at every height, so the "always hits them" report was not reproduced (asked the owner for the situation).
+- **HOW TO PLAY**: "B: LOFT  Y: FREE THROUGH, BAR = LENGTH", "SPRINT (RT): FASTER  Y+RT: THROUGH LOB".
+- **Probe** tools/qa/u22-feel.mjs:
+  - New kind thruhi, free-mode aiming (--lead), quarter-f buckets, "<10m" cut column.
+- **Measured** (u22-feel, --p 0.4, 24 matches, human Y to the target):
+
+  | Pass | Target received |
+  |---|---|
+  | Snap (U22) | 47 % |
+  | Free | 32–37 % |
+  | Free, vMul 1.0 | 24 % |
+  | Free, vMul 1.35 | 19 % (lane 0) |
+  | Lofted through, first version (vz [10, 14] over f, land 0.8) | 0–4 % |
+  | Lofted through, timed, land 0.9 | 23 % |
+  | Lofted through, timed, land 1 | 38–45 % |
+  | B loft (unchanged) | 46 % |
+
+  - The free pass gets to the target less than the snap: the bot aims at a guessed spot, while the snap always found a mate.
+- **Tests**:
+  - New tests/u23-thru.test.mjs (5): direction follows the stick, bar = distance, receiver named, lob height and receiver, thruPlan pure, aim-line pixels.
+  - tests/u9-controls 'Y bar' now aims at the space (stick up, 15 ticks).
+  - Non-browser 830 (the set without the browser / net / physics files): all pass except the pre-existing match-view "22 figures", plus the manager "5 seasons" timing check (150 ms while running in parallel) and 1 todo.
+  - Browser / net, 16 files (u9 / u10 controls, hud, determinism, net, front-online, boot, match, debug, u21-menus, physics, u7 / u8 / critic net, fun-det): all pass, 1 todo.
+- **Determinism**:
+  - thruPass / loftPass run only for humans, so the CPU-vs-CPU golden and the fun gate are unchanged (fun gate run: same matches).
+  - No new state fields: the lob flag rides in the request power; ctl.aim / prevSpr were already hashed and synced.
+- **Open issues**:
+  - Owner playtest of the free feel.
+  - The free pass reaches the target less often than the snap (a human aims better than the probe bot, still to confirm).
+  - A long free pass with nobody near can outrun the runner, because vMul 1.15 is kept for the contested case.
+  - The loft-height complaint is not reproduced.

@@ -1,6 +1,6 @@
 # STATUS — Soccer United (owned by orchestrator)
 
-_Last updated: 2026-12-18 — U22 (match feel: shot bar, through pass, first touch) v0.8.0 — U21 (new UI layer on every screen + historical rule events) v0.7.1 — U20 (manager M4) v0.6.0 — U19 (manager M3) v0.5.0 — U18 (M2, J3, R3) v0.4.0 — U17 — U16 (R1 dribbling, J1 single-player, M0 manager data probe; not deployed, next deploy 0.2.0) — previous: v0.1.2 (U15): CPU winger runs and short support, 2 v 1 and basculación, low keeper dive, cup fatigue/injuries/form, 23-man squads, pass power, HUGE ×1.3 (see CHANGELOG)_
+_Last updated: 2026-12-18 — U23 (free through pass, through lob, aim line; branch) — U22 (match feel: shot bar, through pass, first touch) v0.8.0 — U21 (new UI layer on every screen + historical rule events) v0.7.1 — U20 (manager M4) v0.6.0 — U19 (manager M3) v0.5.0 — U18 (M2, J3, R3) v0.4.0 — U17 — U16 (R1 dribbling, J1 single-player, M0 manager data probe; not deployed, next deploy 0.2.0) — previous: v0.1.2 (U15): CPU winger runs and short support, 2 v 1 and basculación, low keeper dive, cup fatigue/injuries/form, 23-man squads, pass power, HUGE ×1.3 (see CHANGELOG)_
 
 ## Goal
 Browser 90s-style top-down pixel soccer, own WebGL engine (no libraries),
@@ -81,6 +81,17 @@ online multiplayer by room code on a free backend.
 - fun100 auto PASS on 3 seed sets (2.06–2.34 goals, 20.4–21.6 s/shot) but partly via a curled-shot stat fix: real shot volume 10.5/match vs U4 14.2.
 - All presets 30–70 % pts vs BALANCED on seeds 1–80 (LOW BLOCK 26 % on seeds 1001+). 7/9 presets still fail ≥1 fine identity check (MID BLOCK compactness, POSSESSION share, DIRECT pass length, PA/ASF PPDA).
 - node --test 430: 427 pass / 0 fail / 3 todo. Ref scene byte-identical. Report docs/tracking/rounds/U5/U5.md.
+
+## U23 result (free through pass, through lob, aim line; on branch) — 2026-12-18
+- Owner: the through pass felt magnetised. Decisions D-U23-1..4. Branch `claude/fervent-albattani-j1ihyn`; probe `tools/qa/u22-feel.mjs` (kind thruhi).
+- Y is free: stick direction + bar distance 8–40 m. The first mate to the spot is the receiver, and the speed is timed to his run. Target received 32–37 % (snap 47 %).
+- Y + RT (SPRINT) at the release: a driven lob timed to the runner, apex at least 2.4 m. Target received 38–45 %.
+- HUD: dotted aim line + end X while Y charges (height shown for the lob). B keeps its magnet and no line.
+- Loft height (B) measured higher and kept (higher = worse, 26–39 %).
+- HOW TO PLAY: FREE THROUGH, BAR = LENGTH / Y+RT: THROUGH LOB.
+- Human-only paths: CPU golden and fun gate unchanged.
+- Tests: new u23-thru (5); u9 'Y bar' re-aimed; non-browser all pass except the known match-view + a parallel-load timing check; 16 browser / net files pass.
+- Open: owner playtest; long unopposed free balls can outrun the runner. Not merged, not deployed.
 
 ## U22 result (match feel: through pass, long-ball control, shot bar; v0.8.0) — 2026-12-18
 - Owner chose A1 B1 C1 (D-U22-A1/B1/C1). Branch `claude/fervent-albattani-j1ihyn`; probe `tools/qa/u22-feel.mjs`.
