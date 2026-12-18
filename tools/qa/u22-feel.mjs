@@ -49,6 +49,7 @@ const bucket = () => ({ n: 0, rcv: 0, mate: 0, opp: 0, oppEarly: 0, out: 0, offs
   reached: 0, gainedAtReach: 0, hi: 0, fast: 0, both: 0, near: 0, minD: 0, flight: 0, rcvGap: 0,
   spN: 0, rcvSpot: 0, oppSpot: 0, oppLane: 0, oppCloser: 0, laneBlk: 0, oppGK: 0, oppV: 0, oppFrac: 0, oppFn: 0, atN: 0, atV: 0, atRd: 0, atT: 0 });
 
+let dbgN = 0;
 function runMatches() {
   const n = +opt('matches', 8), half = +opt('half', 150), seed0 = +opt('seed0', 1);
   const kinds = opt('kinds', 'thru,loft').split(','), rcvMode = opt('rcv', 'neutral'), lane = opt('lane', '1') === '1';
@@ -131,6 +132,7 @@ function runMatches() {
       return base(state);
     };
     const endP = (res) => {
+      if (process.env.TRACE && dbgN < +process.env.TRACE) { console.log('END', res, P.f); dbgN++; }
       const r = ((R[P.kind] ||= {})[P.f] ||= bucket());
       if (res === 'opp') { const o = st.ball.owner; r.oppGK += o >= 0 && o % 11 === 0 ? 1 : 0; r.oppV += len(st.ball.vx, st.ball.vy);
         const ux = (P.tx >= 0 ? P.tx : P.bx0) - P.bx0, uy = (P.tx >= 0 ? P.ty : P.by0) - P.by0, L = len(ux, uy);
@@ -164,6 +166,10 @@ function runMatches() {
         X.pre = { z: b0.z, v: len(b0.vx - q.vx, b0.vy - q.vy), thr: trapThr(st, X.rcv) };
       }
       const ev = sim.step(st, [bot(st), null]);
+      if (process.env.TRACE && P && P.kicked && P.rcv >= 0 && (st.tick - P.t0) % 4 === 0 && dbgN < +process.env.TRACE) {
+        const q = st.players[P.rcv], c = st.ctl[0];
+        console.log(`t${st.tick - P.t0} rcv ${q.x.toFixed(1)},${q.y.toFixed(1)} v ${q.vx.toFixed(1)},${q.vy.toFixed(1)} ctrl ${q.ctrl} act ${q.act} | ball ${st.ball.x.toFixed(1)},${st.ball.y.toFixed(1)} v ${st.ball.vx.toFixed(1)},${st.ball.vy.toFixed(1)} own ${st.ball.owner} | spot ${c.tx.toFixed(1)},${c.ty.toFixed(1)} passTo ${st.aux.passTo} lockK ${c.lockK}`);
+      }
       const b = st.ball;
       let stop = '';
       for (const e of ev) {
@@ -205,7 +211,7 @@ function runMatches() {
         }
       }
       if (b.owner >= 0 && K) endK(b.owner);
-      if (P && P.kicked && P.kind === 'thru' && P.tx >= 0 && !P.atT && b.owner < 0) {
+      if (P && P.kicked && P.kind === 'thru' && P.tx >= 0 && P.rcv >= 0 && !P.atT && b.owner < 0) {
         const ux = P.tx - P.bx0, uy = P.ty - P.by0, L = len(ux, uy) || 1;
         if (((b.x - P.bx0) * ux + (b.y - P.by0) * uy) / L >= L) {
           const q = st.players[P.rcv];
@@ -267,7 +273,7 @@ function runShots() {
       const b = st.ball; b.x = p.x; b.y = p.y + sgn * 0.6; b.z = 0; b.vx = b.vy = b.vz = 0; b.owner = sh; b.flags = 0; b.lastTeam = 0; b.lastTouch = sh;
       if (st.ctrlOf[0] >= 0) st.players[st.ctrlOf[0]].ctrl = -1; st.ctrlOf[0] = sh; p.ctrl = 0;
       const tx = CX + aimOff, inp = [createInput(), null];
-      const hold = Math.max(1, Math.round(f * (C.barTime_s ?? 0.55) * 60));
+      const SBT = C.shotBarTime_s || C.barTime_s || 0.55, hold = Math.max(1, Math.round(f * SBT * 60));
       let outc = 'miss', vz = 0, vv = 0;
       for (let t = 0; t < 400; t++) {
         const held = t <= hold;
@@ -287,7 +293,7 @@ function runShots() {
       row.vz += vz; row.v += vv;
     }
     res[f] = row;
-    console.log(` f ${f.toFixed(2)} hold ${(f * (C.barTime_s ?? 0.55)).toFixed(2)}s | on ${(100 * row.on / row.n).toFixed(0)}% goal ${(100 * row.goal / row.n).toFixed(0)}% over ${(100 * row.over / row.n).toFixed(0)}% wide ${(100 * row.wide / row.n).toFixed(0)}% | vz ${(row.vz / row.n).toFixed(1)} vxy ${(row.v / row.n).toFixed(1)}`);
+    console.log(` f ${f.toFixed(2)} hold ${(f * (C.shotBarTime_s || C.barTime_s || 0.55)).toFixed(2)}s | on ${(100 * row.on / row.n).toFixed(0)}% goal ${(100 * row.goal / row.n).toFixed(0)}% over ${(100 * row.over / row.n).toFixed(0)}% wide ${(100 * row.wide / row.n).toFixed(0)}% | vz ${(row.vz / row.n).toFixed(1)} vxy ${(row.v / row.n).toFixed(1)}`);
   }
   out.shots = res;
 }

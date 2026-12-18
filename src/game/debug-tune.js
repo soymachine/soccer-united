@@ -198,7 +198,8 @@ export const DEBUG_PAGES = [
 
   // U9 (D-U9-1..3): charge bars, the new passes and the switch score
   { id: 'controls', title: 'BARS + SWITCH', rows: [   // U9 (D-U9-1/2); the rest of controls / shotBar / loftPass / thruPass in gameplay.json
-    S('gameplay.controls.barTime_s', 'BAR FILL TIME', 0.3, 2, 0.05, 'S', 'SHOOT / LOFT / THROUGH BAR: EMPTY TO FULL'),
+    S('gameplay.controls.barTime_s', 'BAR FILL TIME', 0.3, 2, 0.05, 'S', 'LOFT / THROUGH BAR: EMPTY TO FULL'),
+    S('gameplay.controls.shotBarTime_s', 'SHOT BAR FILL', 0.2, 2, 0.05, 'S', 'SHOOT BAR: EMPTY TO FULL (U22)'),
     S('gameplay.controls.barHoldFull_s', 'BAR AUTO KICK', 0, 1, 0.05, 'S', 'KICKS BY ITSELF THIS LONG AFTER FULL'),
     S('gameplay.kicks.shotBar.vz_mps.1', 'SHOT HEIGHT FULL', 3, 16, 0.25, 'M/S', 'LAUNCH VZ OF A FULL-BAR SHOT'),
     S('gameplay.kicks.shotBar.vzExp', 'SHOT HEIGHT CURVE', 0.5, 3, 0.1, '', 'HIGHER = LOW SHOTS LONGER ON THE BAR'),

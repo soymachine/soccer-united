@@ -90,7 +90,7 @@ test('bar colour: white below barZones[0], yellow between, red above barZones[1]
   const Z = C.barZones;
   for (const kind of ['shootT', 'loftT', 'thruT']) {
     for (const [f, want] of [[Z[0] * 0.5, 'white'], [(Z[0] + Z[1]) / 2, 'yellow'], [(Z[1] + 1) / 2, 'red']]) {
-      const { L, pal, y } = hudFrame(f * C.barTime_s, kind);
+      const { L, pal, y } = hudFrame(f * (kind === 'shootT' ? C.shotBarTime_s || C.barTime_s : C.barTime_s), kind);   // U22: SHOOT has its own fill time
       const x0 = 160 - (BAR.w >> 1) - 1;
       assert.equal(idxAt(L, x0, y), IDX.BLACK, 'bar frame');
       const c = rgbAt(L, pal, x0 + 1, y + 1);
@@ -108,7 +108,7 @@ test('bar colour: white below barZones[0], yellow between, red above barZones[1]
 // ---------------------------------------------------------------------------
 test('charging SHOOT / LOFT / THRU: the carrier moves and turns exactly as without a charge (same positions every tick)', () => {
   const stick = (t) => (t < 14 ? [0, -1] : t < 28 ? [1, -1] : t < 38 ? [1, 0] : [0, -1]);   // up, up-right, right, up (turns, no reverse)
-  const N = Math.round((C.barTime_s + C.barHoldFull_s) * 60) - 2;                              // before the auto kick
+  const N = Math.round((Math.min(C.barTime_s, C.shotBarTime_s || C.barTime_s) + C.barHoldFull_s) * 60) - 2;   // before the auto kick (U22: the SHOOT bar is the shorter)
   const trace = (btn) => {
     const { st, sim } = live(4);
     sim.ai = () => {};

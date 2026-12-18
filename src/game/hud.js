@@ -402,7 +402,7 @@ export function createHud({ T, setup, palette = null }) {
     if (id < 0 || !c) return;
     const t = chargeT(c);
     if (t < 0) return;
-    const f = barFrac(BC, t);
+    const f = barFrac(BC, t, c.shootT >= 0);   // U22 (D-U22-C1): the SHOOT bar fills in controls.shotBarTime_s
     const sp = screenOf(state, prev, alpha, id, cam), x = sp[0], y = sp[1] + BAR.dy;
     if (x < 14 || x > FW - 15 || y < 8 || y > FH - 7) return;
     const x0 = x - (BAR.w >> 1) - 1, x1 = x0 + BAR.w + 1;

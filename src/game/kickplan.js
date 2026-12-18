@@ -3,7 +3,7 @@
 // live ball parameters (ctx.BP: gravity, drag, rolling friction, ball physics options), so a
 // pass lands / arrives where it was planned whatever the BALL PHYSICS options are.
 //
-//   barFrac(C, t)                   charge fraction 0..1 of a button held t s (controls.barTime_s)
+//   barFrac(C, t, shot)             charge fraction 0..1 of a button held t s (controls.barTime_s; SHOOT shotBarTime_s)
 //   rollV0ForArrival(BP, d, va)     ground speed that arrives at d metres with speed va
 //   rollV0ForTime(BP, d, t)         ground speed that covers d metres in t s
 //   rollTime(BP, v0, d)             time a ground ball from v0 needs for d metres (1e9 = stops short)
@@ -24,9 +24,12 @@ const _b = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, spin: 0 };
 const _contacts = createContacts(4);
 const _o = new Float64Array(2);
 
-/** Charge fraction of a button held t seconds: 0 at the press → 1 at controls.barTime_s. */
-export function barFrac(C, t) {
-  const T = C.barTime_s ?? 0.55;
+/**
+ * Charge fraction of a button held t seconds: 0 at the press → 1 at controls.barTime_s (B / Y), or at
+ * controls.shotBarTime_s for the SHOOT button (shot = true; U22 D-U22-C1, falls back to barTime_s).
+ */
+export function barFrac(C, t, shot = false) {
+  const T = (shot ? C.shotBarTime_s : 0) || (C.barTime_s ?? 0.55);
   if (!(t > 0)) return 0;
   return t >= T ? 1 : t / T;
 }

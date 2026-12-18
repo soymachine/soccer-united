@@ -281,7 +281,7 @@ export function controlHumans(ctx, state, inputs) {
       p.face = c.aim;
       // U7: SHOOT on a set piece = a driven kick with the power of the SHOOT hold
       if (pressS) c.shootT = 0; else if (shoot && c.shootT >= 0) c.shootT += dt;
-      if (c.shootT >= 0 && (releaseS || c.shootT >= barMax(C))) {
+      if (c.shootT >= 0 && (releaseS || c.shootT >= barMax(C, true))) {
         request(ctx, i, REQ.RESTART, c.aim, shootPower(C, c.shootT)); c.shootT = -1; c.fireT = -1; continue;
       }
       if (press) c.fireT = 0;
@@ -371,7 +371,7 @@ export function controlHumans(ctx, state, inputs) {
       }
       const max = barMax(C);
       if (c.shootT >= 0) {
-        if (!shoot || c.shootT >= max) { driven(ctx, state, i, aim, barFrac(C, c.shootT)); c.shootT = -1; continue; }
+        if (!shoot || c.shootT >= barMax(C, true)) { driven(ctx, state, i, aim, barFrac(C, c.shootT, true)); c.shootT = -1; continue; }
         continue;
       }
       if (c.loftT >= 0) {
@@ -605,7 +605,7 @@ function soloHands(ctx, state, s, i, c, C, dt, mag, fire, fire2, thru, shoot, pr
   const max = barMax(C);
   if (c.shootT >= 0) {
     c.fireT = -1;
-    if (!shoot || c.shootT >= max) { request(ctx, i, REQ.PUNT, aim, barFrac(C, c.shootT)); c.shootT = -1; }
+    if (!shoot || c.shootT >= barMax(C, true)) { request(ctx, i, REQ.PUNT, aim, barFrac(C, c.shootT, true)); c.shootT = -1; }
     return;
   }
   if (c.loftT >= 0) {
@@ -626,7 +626,7 @@ function soloHands(ctx, state, s, i, c, C, dt, mag, fire, fire2, thru, shoot, pr
 }
 
 /** U9: the charge auto-fires this long after the press (bar full + controls.barHoldFull_s). */
-function barMax(C) { return (C.barTime_s ?? 0.55) + (C.barHoldFull_s ?? 0.25); }
+function barMax(C, shot = false) { return ((shot ? C.shotBarTime_s : 0) || (C.barTime_s ?? 0.55)) + (C.barHoldFull_s ?? 0.25); }
 
 /**
  * Pre-U9 controls with the ball (controls.passOnPress false): tap FIRE = pass, hold FIRE = driven kick,
@@ -670,7 +670,7 @@ function isTapN(ticks, t, dt) { return t < (ticks - 0.5) * dt; }
 /** U7: SHOOT key power on a set piece: shootMinPower at a tap → 1 with the bar full (U9: barTime_s). */
 function shootPower(C, t) {
   const m = C.shootMinPower ?? 0.3;
-  return m + (1 - m) * barFrac(C, t);
+  return m + (1 - m) * barFrac(C, t, true);
 }
 /** U7 SHOOT power (legacy controls): shootMinPower at a tap → 1 at holdMax. */
 function shootPowerLegacy(C, t) {
