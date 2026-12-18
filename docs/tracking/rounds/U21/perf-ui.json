@@ -1,0 +1,106 @@
+{
+  "date": "2026-12-18T08:31:49.108Z",
+  "viewport": "1280x720",
+  "frames": 400,
+  "rounds": 8,
+  "match": {
+    "on": [
+      12.1,
+      15.3,
+      13.2,
+      10.2,
+      12.9,
+      8.8,
+      9.2,
+      8.9,
+      8.9,
+      9.2,
+      9.4,
+      10.1,
+      10.4,
+      9.4,
+      8.8,
+      14.1
+    ],
+    "off": [
+      13.5,
+      11.1,
+      11.3,
+      9.8,
+      9.7,
+      9.7,
+      9.2,
+      9.1,
+      10,
+      9.5,
+      9.5,
+      9.8,
+      10.9,
+      10.5,
+      10,
+      11.9
+    ],
+    "glCalls": {
+      "on": 234,
+      "off": 234,
+      "identical": true
+    },
+    "summary": {
+      "onP50": 9.9,
+      "offP50": 10.1,
+      "deltaP50": -0.2,
+      "onMean": 11.022,
+      "offMean": 10.839,
+      "deltaMean": 0.183,
+      "inPage": {
+        "on": 12.225,
+        "off": 12.43
+      },
+      "inPageDelta": -0.205,
+      "noiseMs": 0.205,
+      "pass": true
+    }
+  },
+  "menu": {
+    "shown": {
+      "n": 400,
+      "mean": 19.189,
+      "p50": 17.3,
+      "p95": 28.9,
+      "min": 14.6
+    },
+    "redrawEveryFrame": {
+      "n": 400,
+      "mean": 18.032,
+      "p50": 16.6,
+      "p95": 24.9,
+      "min": 14.9
+    },
+    "hidden": {
+      "n": 400,
+      "mean": 14.053,
+      "p50": 13.8,
+      "p95": 18.3,
+      "min": 11
+    },
+    "interleaved": {
+      "shown": 15.15,
+      "redraw": 15.305,
+      "hidden": 14.885
+    },
+    "passShown": {
+      "draws": 476,
+      "uploads": 1,
+      "skipped": 0
+    },
+    "passRedraw": {
+      "draws": 906,
+      "uploads": 431,
+      "skipped": 0
+    },
+    "uiDrawMsMean": 0.177,
+    "uiDrawMsMax": 2.599999999627471,
+    "redrawPlusUploadMs": 0.155,
+    "layerShownVsHiddenMs": 0.265
+  }
+}

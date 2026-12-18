@@ -31,6 +31,16 @@
 //   U2 fill mode (opts.fill: the frame covers the whole screen): 'overlay' in every
 //   orientation (portrait too: stick bottom-left, buttons bottom-right, never 'turn').
 // Pinch (U2): two touches that are not on a control → onZoom(+1 | −1) per 1.3× change.
+// U21 (UI-U21.md §2), all additive:
+//   onHover(cx, cy, kind)         mouse / pen pointermove with no button down (client CSS px)
+//   onCtx(cx, cy, kind)           right button press (button 2: no tap, no pdown), or a touch long
+//                                 press: TOUCH.LONG_S held with < TOUCH.LONG_PX of movement (fired once,
+//                                 from update(); the finger's later tap is flagged long)
+//   onTap(fx, fy, kind, cx, cy, flags)   flags (reused object) = { drag, long }: drag = the pointer
+//                                 moved more than TOUCH.DRAG_PX (mouse / pen) or LONG_PX (touch) CSS px
+//   onPointer(type, fx, fy, kind, cx, cy, button)
+//   tc.mouseUse                   performance.now() of the last mouse / pen use (input lastDevice 'mouse')
+//   createTouch({ now })          clock override (tests); default performance.now
 
 import { FONT } from '../render/font.js';
 
@@ -42,6 +52,7 @@ export const TOUCH = Object.freeze({
   K_D: 36, K_OFFS: [[10, -150], [-210, -96], [-120, -176], [-212, 6]],   // U11: KEEPER (G) candidates (smaller; none fits = no button)
   D_D: 36, D_OFFS: [[-104, -160], [-196, -60], [-220, -150], [12, -150], [-250, -20], [-60, -206]],   // U17/R2: DRIBBLE (D) candidates (small)
   MIN_BAR: 140, MIN_BELOW: 160, TAP_S: 0.12, AUTO_RELEASE_S: 0.6,
+  LONG_S: 0.5, LONG_PX: 8, DRAG_PX: 4,   // U21: touch long press (ctx), drag thresholds (CSS px)
 });
 
 /**
@@ -148,7 +159,8 @@ export function quantizeStick(ox, oy, R = TOUCH.R, out = { dx: 0, dy: 0, mag: 0,
 const inRect = (x, y, r) => x >= r.x && y >= r.y && x < r.x + r.w && y < r.y + r.h;
 const inCircle = (x, y, c) => (x - c.cx) ** 2 + (y - c.cy) ** 2 <= c.r * c.r;
 
-export function createTouch({ getFrameRect, onTap = null, onPause = null, onZoom = null, onPointer = null, leftHanded = () => false } = {}) {
+export function createTouch({ getFrameRect, onTap = null, onPause = null, onZoom = null, onPointer = null, onHover = null, onCtx = null,
+  leftHanded = () => false, now = () => performance.now() } = {}) {
   const cv = document.createElement('canvas');
   Object.assign(cv.style, { position: 'fixed', left: '0', top: '0', width: '100vw', height: '100vh', pointerEvents: 'none', zIndex: 3, display: 'none' });
   document.body.appendChild(cv);
@@ -158,8 +170,9 @@ export function createTouch({ getFrameRect, onTap = null, onPause = null, onZoom
     stick: { dx: 0, dy: 0, mag: 0, sector: -1 },
     fire: false, fire2: false, shoot: false, thru: false, sprint: false, keeper: false,
     dribble: false, dribSpr: false, dribActive: false,   // U17/R2: D button held / the SPRINT bit of its pulse / pulse running
-    lastUse: 0,
+    lastUse: 0, mouseUse: 0,
   };
+  const tapFlags = { drag: false, long: false };   // U21: handed to onTap (reused)
   const ptr = new Map();          // pointerId → { ctl: 'stick'|'fire'|'b'|'pause'|'tap', x0, y0, x, y, t }
   const st = { shown: false, cx: 0, cy: 0, on: false, kx: 0, ky: 0, fireHeld: 0, dirty: true, fx: 0, fy: 0, fw: 0, ffw: 0, drib: -1 };
 
@@ -181,7 +194,8 @@ export function createTouch({ getFrameRect, onTap = null, onPause = null, onZoom
   }
   function down(e) {
     const touch = e.pointerType === 'touch';
-    if (touch) { tc.active = true; tc.lastUse = performance.now(); }
+    if (touch) { tc.active = true; tc.lastUse = now(); }
+    else tc.mouseUse = now();   // U21: mouse / pen
     if (!tc.layout || st.dirty) relayout();
     const L = tc.layout, x = e.clientX, y = e.clientY;
     let ctl = 'tap';
@@ -205,10 +219,12 @@ export function createTouch({ getFrameRect, onTap = null, onPause = null, onZoom
     if (ctl === 'k') tc.keeper = true;
     if (ctl === 'd') { tc.dribble = true; st.drib = 0; }   // U17/R2: the pulse starts at the next update()
     if (ctl === 'pause' && onPause) onPause();
-    ptr.set(e.pointerId, { ctl, x0: x, y0: y, x, y, t: performance.now(), pinch: false });
+    // U21: right button = context menu (never a tap / drag); the native menu stays suppressed
+    if (ctl === 'tap' && (e.button ?? 0) === 2) { ctl = 'rclick'; onCtx?.(x, y, e.pointerType); }
+    ptr.set(e.pointerId, { ctl, x0: x, y0: y, x, y, t: now(), pinch: false, kind: e.pointerType, moved: false, long: false });
     if (touch && (ctl === 'tap' || ctl === 'none')) pinchStart();
     // U6-front: menu drag & drop (SQUAD board): press / move / release in frame px
-    if (ctl === 'tap' && onPointer && (e.button ?? 0) === 0) { const f = toFrame(x, y); if (f) onPointer('pdown', f[0], f[1], e.pointerType); }
+    if (ctl === 'tap' && onPointer && (e.button ?? 0) === 0) { const f = toFrame(x, y); if (f) onPointer('pdown', f[0], f[1], e.pointerType, x, y, 0); }
     st.dirty = true;
     if (touch) e.preventDefault?.();
   }
@@ -226,10 +242,17 @@ export function createTouch({ getFrameRect, onTap = null, onPause = null, onZoom
   }
 
   function move(e) {
-    const p = ptr.get(e.pointerId); if (!p) return;
+    const p = ptr.get(e.pointerId);
+    if (!p) {
+      // U21: hover = a mouse / pen moving with no button down
+      if (e.pointerType !== 'touch' && !e.buttons) { tc.mouseUse = now(); onHover?.(e.clientX, e.clientY, e.pointerType); }
+      return;
+    }
     p.x = e.clientX; p.y = e.clientY;
+    if (p.kind !== 'touch') tc.mouseUse = now();
+    if (!p.moved && Math.abs(p.x - p.x0) + Math.abs(p.y - p.y0) > (p.kind === 'touch' ? TOUCH.LONG_PX : TOUCH.DRAG_PX)) p.moved = true;
     if (p.pinch) { pinchMove(); return; }
-    if (p.ctl === 'tap' && onPointer) { const f = toFrame(e.clientX, e.clientY); if (f) onPointer('pmove', f[0], f[1], e.pointerType); }
+    if (p.ctl === 'tap' && onPointer) { const f = toFrame(e.clientX, e.clientY); if (f) onPointer('pmove', f[0], f[1], e.pointerType, e.clientX, e.clientY, 0); }
     if (p.ctl === 'stick') {
       let ox = e.clientX - st.cx, oy = e.clientY - st.cy;
       const l = Math.hypot(ox, oy), R = TOUCH.R;
@@ -253,12 +276,15 @@ export function createTouch({ getFrameRect, onTap = null, onPause = null, onZoom
     if (p.ctl === 's') tc.sprint = false;
     if (p.ctl === 'k') tc.keeper = false;
     if (p.ctl === 'd') tc.dribble = false;
-    if (p.ctl === 'tap' && onPointer) { const f = toFrame(e.clientX, e.clientY); onPointer(e.type === 'pointerup' ? 'pup' : 'pcancel', f ? f[0] : -1, f ? f[1] : -1, e.pointerType); }
+    if (p.ctl === 'tap' && onPointer) { const f = toFrame(e.clientX, e.clientY); onPointer(e.type === 'pointerup' ? 'pup' : 'pcancel', f ? f[0] : -1, f ? f[1] : -1, e.pointerType, e.clientX, e.clientY, 0); }
     if (p.ctl === 'tap' && onTap && e.type === 'pointerup') {
       const f = getFrameRect();
       const FW = f.fw || 320, FH = f.fh || 256;   // U2: frame px of the variable frame
       const fx = Math.floor((e.clientX - f.x) * FW / f.w), fy = Math.floor((e.clientY - f.y) * FH / f.h);
-      if (fx >= 0 && fy >= 0 && fx < FW && fy < FH) onTap(fx, fy, e.pointerType);
+      // U21: the tap says whether it ends a drag / a long press (the scene drops those on the new UI;
+      // legacy screens keep receiving them, as before: the U6 SQUAD drag swallows its own tap)
+      tapFlags.drag = p.moved; tapFlags.long = p.long;
+      if (fx >= 0 && fy >= 0 && fx < FW && fy < FH) onTap(fx, fy, e.pointerType, e.clientX, e.clientY, tapFlags);
     }
     st.dirty = true;
   }
@@ -349,6 +375,14 @@ export function createTouch({ getFrameRect, onTap = null, onPause = null, onZoom
     setMode(m) { if (tc.mode !== m) { tc.mode = m; st.dirty = true; if (m !== 'play') { tc.fire = tc.fire2 = tc.shoot = tc.thru = tc.sprint = tc.keeper = tc.dribble = tc.dribSpr = tc.dribActive = false; st.drib = -1; } } },
     hide() { if (tc.active) { tc.active = false; st.dirty = true; } },
     update() {
+      // U21: touch long press → onCtx once (a still finger, not a pinch, not on a play control)
+      if (onCtx && ptr.size) {
+        const t = now();
+        for (const p of ptr.values()) {
+          if (p.ctl !== 'tap' || p.kind !== 'touch' || p.pinch || p.long || p.moved) continue;
+          if (t - p.t >= TOUCH.LONG_S * 1000) { p.long = true; onCtx(p.x, p.y, 'touch'); }
+        }
+      }
       // U17/R2: DRIBBLE pulse, one step per sim tick (input.poll runs once per tick before the sticks are read)
       if (st.drib >= 0 && st.drib < DRIB_PULSE) { tc.dribActive = true; tc.dribSpr = dribblePulse(st.drib); st.drib++; st.dirty = true; }
       else { tc.dribActive = false; tc.dribSpr = false; st.drib = -1; }

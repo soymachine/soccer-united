@@ -10,13 +10,22 @@
 //   P2  resolve     → resolve  RGBA8 322×258, 100% palette colours
 //   P3  hud         → resolve  view.hudLayer, dim, zoom windows   [S7 passes/hud.js]
 //   P4  present     → canvas   integer upscale + letterbox
+//   P5  ui          → canvas   U21 UI layer (640×360 / 480×270 at its own scale)  [passes/ui.js;
+//                              no-op (no draw, no upload) unless a UI layer is bound and used/dimmed]
+//
+// U21 (UI-U21.md §1.3): createRenderer({ ..., uiPass = true, uiColours = [] }):
+//   uiPass      false = no ui pass in the graph (perf A/B: ?nouipass=1)
+//   uiColours   [[name, rgb], ...] registered in this order right after the base palette, so
+//               every renderer created with the same list has the same indices (r.uiIdx)
+//   r.setUiLayer(layer, layout)   bind the scene's UI layer + uiLayout (engine/ui/scale.js) for
+//               every frame (a RenderView's own uiLayer / uiLayout win when present); null unbinds
 //
 // Frame size (U2, D-U2-front-1): the logical frame is layout.fw × layout.fh
 // (320×256 by default; variable in the game's fill mode, render/viewport.js).
 // frame() compares it with the targets and re-allocates them (and tells the
 // passes via pass.resize?(fw, fh)) when it changed; steady frames do not.
 //
-// Passes are { name, draw(fc), dispose?() }. The renderer binds the pass's
+// Passes are { name, draw(fc), dispose?(), idle?(fc) } (idle(fc) true = skipped this frame: no bind, no timer). The renderer binds the pass's
 // target before draw() (passes may rebind), clears every target once per
 // frame, times each pass on the GPU when possible and counts draw calls.
 // Other streams insert their passes with addPass(pass, { after: 'pitch' }).
@@ -55,18 +64,19 @@ import { createResolvePass } from './passes/resolve.js';
 import { createPresentPass } from './passes/present.js';
 import { createHudPass } from './passes/hud.js';
 import { createWeatherPass } from './passes/weather.js';
+import { createUiPass } from './passes/ui.js';
 
 /** Which target each named pass draws into (null = canvas). Unknown names default to 'gbuf'. */
 export const PASS_TARGETS = {
   shadow: 'mask', pitch: 'gbuf', props: 'gbuf', characters: 'gbuf', particles: 'gbuf',
-  resolve: 'resolve', hud: 'resolve', present: null,
+  resolve: 'resolve', hud: 'resolve', present: null, ui: null,
 };
 
 /**
  * @param {{ glc:object, T:object, layout:object }} o
  *   glc: gl/context.js context; T: tuning (T.render); layout: live present layout from main.js
  */
-export function createRenderer({ glc, T, layout, timing = false, props = true, charModel = defaultCharModel() }) {
+export function createRenderer({ glc, T, layout, timing = false, props = true, charModel = defaultCharModel(), uiPass = true, uiColours = null }) {
   const gl = glc.gl;
   const R = T.render;
   const M = R.frame.margin_px;
@@ -83,6 +93,9 @@ export function createRenderer({ glc, T, layout, timing = false, props = true, c
   allocTargets();
 
   const palette = createPalette(R.palette);
+  // U21: UI colours in a fixed order right after the base palette (same indices in every renderer)
+  const uiIdx = [];
+  if (uiColours) for (const [name, rgb] of uiColours) uiIdx.push(palette.add(name, rgb));
   let rampVersion = -1;
   const rampTex = createDataTexture(glc, { name: 'ramps', w: RAMP_LEVELS, h: palette.rampCount, format: 'rgba8', data: palette.rampTexels() });
   rampVersion = palette.version;
@@ -112,6 +125,7 @@ export function createRenderer({ glc, T, layout, timing = false, props = true, c
     createResolvePass(glc, { margin: M }),
     createHudPass(glc, { margin: M, width: FW, height: FH }),   // resized with the frame (pass.resize)   // P3 (S7): view.hudLayer (no-op without it)
     createPresentPass(glc, { margin: M }),
+    ...(uiPass ? [createUiPass(glc, { margin: M })] : []),   // P5 (U21): the UI layer on the canvas; no-op when unused
   ];
 
   // character model (v1 default; v2 opt-in): the v2 pass + shadow caster are built on first use
@@ -174,6 +188,8 @@ export function createRenderer({ glc, T, layout, timing = false, props = true, c
     /** Active shadow-mask channels this frame (1 = sun only); set by the shadow pass (night-mode hook). */
     lightCount: 1,
     frameSize: [FW, FH], margin: M,
+    /** U21: the UI layer bound with renderer.setUiLayer (read by passes/ui.js when the view has none). */
+    ui: { layer: null, layout: null },
     drawFullscreen() { gl.bindVertexArray(vao.value); gl.drawArrays(gl.TRIANGLES, 0, 3); stats.drawCalls++; },
     drawArrays(mode, first, count) { gl.drawArrays(mode, first, count); stats.drawCalls++; },
     drawArraysInstanced(mode, first, count, n) { gl.drawArraysInstanced(mode, first, count, n); stats.drawCalls++; },
@@ -200,6 +216,10 @@ export function createRenderer({ glc, T, layout, timing = false, props = true, c
 
   const renderer = {
     targets, palette, stats, passes, timer,
+    /** U21: palette indices of the uiColours given at creation (in order). */
+    uiIdx,
+    /** U21: bind (or unbind with null) the UI layer + uiLayout drawn by the ui pass every frame. */
+    setUiLayer(layer, layout) { fc.ui.layer = layer || null; fc.ui.layout = layout || null; },
     /** Current logical frame size [w, h] (320×256 unless the layout says otherwise). */
     get frameSize() { return fc.frameSize; },
     /** Optional override of view.debugView (dev keys). */
@@ -223,6 +243,7 @@ export function createRenderer({ glc, T, layout, timing = false, props = true, c
       for (let i = 0; i < passes.length; i++) {
         const p = passes[i];
         if (p.enabled === false) continue;
+        if (p.idle !== undefined && p.idle(fc)) continue;   // U21: a pass with nothing to draw this frame (ui) costs no bind / timer
         // a pass may define ramps lazily (characters: the face ramp, kits): upload
         // them before any later pass (resolve) reads the ramp table this frame
         syncRamps();

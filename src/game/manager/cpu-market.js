@@ -340,6 +340,9 @@ function doDeal(c, v, pool, buyer, deal, out) {
       } else creditSale(c, v, lc, deal.fee);
     } else if (deal.fee) { debitKitty(c, v, buyer, deal.fee); creditSale(c, v, from, deal.fee); }
   }
+  // U21: the spell in the country (a move abroad sets the overlay `cy`, transfer.js spellStart reads it)
+  const e = c.people?.p?.[p.id];
+  if (e && e.cy != null) rec.cy = e.cy; else delete rec.cy;
   if (c.mkt.listed?.[p.id]) delete c.mkt.listed[p.id];
   pool.taken.add(p.id);
   viewMove(v, rec, from, buyer);

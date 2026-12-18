@@ -5,8 +5,9 @@
 //
 //   MKT                                   constants (windows, prices, terms, kitties)
 //   windowAt(c)                           → { open, kind, weeksLeft, next }
-//   isForeign(p, country) / foreignCount(world, clubId) / foreignLimitOf(c, world, clubId)
-//   canRegister(c, world, clubId, p)      → { ok, reason? }   ('foreign' | 'full')
+//   isForeign(p, country, year?) / foreignCount(world, clubId) / foreignLimitOf(c, world, clubId)
+//   spellStart(p, dataYear?) / foreignClass(p, country, year) / foreignState(world, clubId, year?) / foreignLimits(c, world, clubId)
+//   canRegister(c, world, clubId, p)      → { ok, reason?, rule?, cls?, n?, max? }   ('foreign' | 'full'); foreignText(r)
 //   canLeave(world, clubId, p)            → { ok, reason? }   ('squad' | 'gk')
 //   roleOf(world, clubId, id)             → 'key' | 'xi' | 'bench' | 'surplus'
 //   sellerStance(c, world, id, { bid?, buyer? }) → { forSale, asking, min, loanable, role, reason? }
@@ -15,10 +16,13 @@
 //   marketState(c) / kittyOf(c, world, clubId) / creditSale(c, clubId, fee)
 //   executeTransfer(c, world, deal) / executeLoan(c, world, deal) / returnLoans(people, year)
 
+import { rand, seedFrom } from '../../engine/math/prng.js';
 import { ageOn, bestXI } from './squad.js';
 import { wageDemand, yearsFactor, MIN_SQUAD, MIN_GK, BOSMAN_YEAR } from './contracts.js';
+import { rulesFor, isEU } from './events.js';
 
-export const MAX_SQUAD = 35;
+/** U21: the registration cap (35 → 40: the 1990 data has 35-man squads; 1990 had no squad cap). The CPU trims above CPU.releaseAbove. */
+export const MAX_SQUAD = 40;
 
 export const MKT = Object.freeze({
   // windows in weeks of the shared calendar (c.week = the next week to play; c.G weeks a season)
@@ -45,9 +49,12 @@ export const MKT = Object.freeze({
   kitty: { t1: 100000, t1sq: 50000, t2: 40000, t2sq: 20000, round: 10000 },
   // nationalities that do not count as foreign, by club country (1990: British and Irish players in England)
   exempt: { ENG: ['SCO', 'WAL', 'NIR', 'IRL'] },
+  // U21 UEFA 3+2 (1991–92 to 1994–95): `assimYears` consecutive seasons in the country make a foreigner
+  // "assimilated"; a club registers at most foreignLimit non-assimilated + assimExtra more foreigners
+  assimYears: 5, assimExtra: 2,
   // U20 M4-R: before the Bosman ruling (season 1995–96) an out-of-contract player's last club keeps his
   // registration for one season: whoever signs him pays it a fixed compensation (a tribunal's fee)
-  bosmanYear: BOSMAN_YEAR,   // 1995 (contracts.js)
+  bosmanYear: BOSMAN_YEAR,   // 1995 (contracts.js ← U21 events.js bosmanYear)
   tribunal: [[23, 1.0], [27, 0.8], [30, 0.55], [Infinity, 0.3]],   // [age ≤, × value]
 });
 
@@ -70,27 +77,119 @@ export function windowAt(c) {
 // ---------------------------------------------------------------------------
 // Foreign players, squad bounds
 // ---------------------------------------------------------------------------
-export function isForeign(p, country) {
+/**
+ * Foreign in a club of `country`: another nationality, except MKT.exempt (British / Irish in England).
+ * U21: with `year` from the Bosman ruling (events.js), EU nationals are not foreign in an EU country.
+ */
+export function isForeign(p, country, year = null) {
   if (!p?.nat || !country || p.nat === country) return false;
-  return !(MKT.exempt[country] || []).includes(p.nat);
+  if ((MKT.exempt[country] || []).includes(p.nat)) return false;
+  if (year != null && isEU(p.nat) && isEU(country) && rulesFor(year, country).bosman) return false;
+  return true;
 }
 const countryOf = (world, clubId) => world.clubById.get(clubId)?.country;
-export function foreignCount(world, clubId) {
-  const k = countryOf(world, clubId);
-  return world.squadOf(clubId).filter((p) => isForeign(p, k)).length;
+const dataYearOf = (world) => world?.data?.leagues?.year ?? 1990;
+
+/**
+ * U21: the first season of the player's current spell in the country he plays in (assimilation, UEFA 3+2).
+ * The overlay / world field `cy` when a move set it (executeTransfer / executeLoan: a move to another
+ * country starts a new spell). Otherwise an estimate (the data has no join year): a youth record
+ * (`y<year>-…`) joined in its intake year; a data player arrived k seasons before the data year,
+ * k = floor(u² · (age − 18)), u a seeded draw on his id, age on 1 Sep of the data year (at most
+ * age − 19 seasons: in 1991 nobody under 23, 15 % of the 23–25s, ≈ 40–50 % from 26; 28 % of the data
+ * foreigners) — D-U21-E-MGR-1.
+ */
+const CY = new Map();
+export function spellStart(p, dataYear = 1990) {
+  if (p.cy != null) return p.cy;
+  const key = `${dataYear}:${p.id}`;
+  let v = CY.get(key);
+  if (v !== undefined) return v;
+  const m = /^y(\d{4})-/.exec(p.id || '');
+  if (m) v = +m[1];
+  else {
+    const age = ageOn(p.birth, dataYear) ?? 25, u = rand({ rngState: seedFrom(`cy:${p.id}`) });
+    v = dataYear - Math.floor(u * u * Math.max(0, age - 18));
+  }
+  if (CY.size < 20000) CY.set(key, v);
+  return v;
 }
+/**
+ * How `p` counts at a club of `country` in season `year`: null (not foreign), 'foreign' or 'assim' (UEFA 3+2,
+ * ≥ 5 seasons in the country). With `world`, a player who plays (or, a free agent, last played) in another
+ * country would start a new spell there: never assimilated.
+ */
+export function foreignClass(p, country, year, dataYear = 1990, world = null) {
+  if (!isForeign(p, country, year)) return null;
+  if (rulesFor(year, country).foreignRule !== '3+2') return 'foreign';
+  if (world) {
+    const cur = countryOf(world, p.club || p.lc);
+    if (cur && cur !== country) return 'foreign';
+  }
+  return year - spellStart(p, dataYear) >= MKT.assimYears ? 'assim' : 'foreign';
+}
+/** A club's foreigners this season (world.year unless given): { rule, foreign (non-assimilated), assim }. */
+export function foreignState(world, clubId, year = null) {
+  const y = year ?? world.year, k = countryOf(world, clubId), dy = dataYearOf(world);
+  const out = { rule: rulesFor(y, k).foreignRule, foreign: 0, assim: 0 };
+  for (const p of world.squadOf(clubId)) {
+    const cl = foreignClass(p, k, y, dy);
+    if (cl) out[cl]++;
+  }
+  return out;
+}
+/** Foreign players counting against the club's limits this season (U21: assimilated included, EU nationals not from Bosman). */
+export function foreignCount(world, clubId) { const s = foreignState(world, clubId); return s.foreign + s.assim; }
 /** The club's league this season (career leagues: promotion / relegation applied). */
 export function leagueOfClub(c, world, clubId) {
   const l = c.leagues?.find((x) => x.clubs.includes(clubId));
   return world.leagueById.get(l ? l.id : world.clubById.get(clubId)?.league) || null;
 }
-export function foreignLimitOf(c, world, clubId) { return leagueOfClub(c, world, clubId)?.foreignLimit ?? 3; }
+/**
+ * U21: the limits this season: { rule, foreign: the cap on non-assimilated foreigners (leagues.json
+ * foreignLimit, 3), total: the cap on all counted foreigners (+ MKT.assimExtra under UEFA 3+2) }.
+ * 'limit' (1990–91): 3 foreigners; '3+2': 3 + 2 assimilated; 'bosman': 3 non-EU players.
+ */
+export function foreignLimits(c, world, clubId) {
+  const lim = leagueOfClub(c, world, clubId)?.foreignLimit ?? 3;
+  const rule = rulesFor(c?.year ?? world.year, countryOf(world, clubId)).foreignRule;
+  return { rule, foreign: lim, total: rule === '3+2' ? lim + MKT.assimExtra : lim };
+}
+/** The cap on counted foreigners (foreignCount): leagues.json foreignLimit (+ 2 assimilated under UEFA 3+2). */
+export function foreignLimitOf(c, world, clubId) { return foreignLimits(c, world, clubId).total; }
 
-/** Can `clubId` register `p` now (foreign limit, squad full)? Grandfathered clubs keep, but cannot add. */
-export function canRegister(c, world, clubId, p) {
-  if (world.squadOf(clubId).length >= MAX_SQUAD) return { ok: false, reason: 'full' };
-  if (isForeign(p, countryOf(world, clubId)) && foreignCount(world, clubId) >= foreignLimitOf(c, world, clubId)) return { ok: false, reason: 'foreign' };
-  return { ok: true };
+/**
+ * The registration check of `p` against a prepared context (canRegister; market.js search reuses one
+ * context for every row): ctx = { size, state: foreignState, lim: foreignLimits, country, year, dataYear, world }.
+ */
+export function registerWith(ctx, p) {
+  if (ctx.size >= MAX_SQUAD) return { ok: false, reason: 'full', max: MAX_SQUAD };
+  const cl = foreignClass(p, ctx.country, ctx.year, ctx.dataYear, ctx.world);
+  if (!cl) return { ok: true };
+  const { state: s, lim } = ctx, n = s.foreign + s.assim;
+  if (cl === 'foreign' && s.foreign >= lim.foreign) return { ok: false, reason: 'foreign', rule: lim.rule, cls: 'foreign', n: s.foreign, max: lim.foreign };
+  if (n >= lim.total) return { ok: false, reason: 'foreign', rule: lim.rule, cls: lim.rule === '3+2' ? 'total' : 'foreign', n, max: lim.total };
+  return { ok: true, cls: cl };
+}
+export function registerContext(c, world, clubId) {
+  const year = c?.year ?? world.year;
+  return { size: world.squadOf(clubId).length, state: foreignState(world, clubId, year), lim: foreignLimits(c, world, clubId),
+    country: countryOf(world, clubId), year, dataYear: dataYearOf(world), world };
+}
+/**
+ * Can `clubId` register `p` now (squad cap, foreign rules of the season)? Grandfathered clubs keep, but cannot add.
+ * → { ok, cls? } | { ok: false, reason: 'full', max } | { ok: false, reason: 'foreign', rule: 'limit'|'3+2'|'bosman',
+ *   cls: 'foreign' (the non-assimilated / non-EU cap) | 'total' (3+2: all five places taken), n, max }
+ */
+export function canRegister(c, world, clubId, p) { return registerWith(registerContext(c, world, clubId), p); }
+/** U21: the UI line of a refused registration (canRegister result), ≤ 36 chars. */
+export function foreignText(r) {
+  if (!r || r.ok) return '';
+  if (r.reason === 'full') return `YOUR SQUAD IS FULL (${r.max ?? MAX_SQUAD} PLAYERS)`;
+  if (r.reason !== 'foreign') return '';
+  if (r.rule === 'bosman') return `NON-EU PLAYER LIMIT REACHED (${r.max})`;
+  if (r.rule === '3+2') return r.cls === 'total' ? `3+2 RULE: ${r.max} FOREIGNERS ALREADY` : `3+2 RULE: ${r.max} NON-ASSIMILATED ALREADY`;
+  return `FOREIGN PLAYER LIMIT REACHED (${r.max})`;
 }
 /** Can `p` leave `clubId` without breaking its squad bounds (16 players, 2 keepers)? */
 export function canLeave(world, clubId, p) {
@@ -241,6 +340,15 @@ export function debitKitty(c, world, clubId, amt) { kittyOf(c, world, clubId); c
 // Moves (overlay only: no money, no world rebuild)
 // ---------------------------------------------------------------------------
 const entry = (c, id) => { c.people = c.people || { p: {}, add: [] }; return c.people.p[id] || (c.people.p[id] = {}); };
+/**
+ * U21: a move from a club of country `from` (null = unknown) to `to` starts a new spell in `to` (overlay
+ * `cy` = this season) for a player of another nationality; a player coming home drops it. → the new cy (undefined = none)
+ */
+function moveSpell(e, p, from, to, year) {
+  if (!to || from === to) return e.cy;
+  if (p.nat !== to) e.cy = year; else delete e.cy;
+  return e.cy;
+}
 
 /**
  * Transfer / free signing: club = to, a new contract until c.year + years (1 = this season only).
@@ -256,6 +364,7 @@ export function executeTransfer(c, world, { id, to, fee = 0, wage, years, kind =
   e.k = { until: c.year + clamp(years | 0, 1, 5), wage: Math.round(wage) };
   delete e.fa;
   if (from) e.lc = from;
+  moveSpell(e, p, countryOf(world, p.club ?? (c.people?.p?.[id]?.lc ?? p.lc ?? null)) ?? null, countryOf(world, to), c.year);
   const tx = { w: c.week | 0, id, from, to, fee: Math.round(fee) || 0, t };
   marketState(c).tx.push(tx);
   return tx;
@@ -266,6 +375,9 @@ export function executeLoan(c, world, { id, to, fee = 0 }) {
   const e = entry(c, id);
   e.club = to;
   e.ln = { from: p.club, y: c.year };
+  // U21: a loan abroad starts a spell there; back home (people.js seasonEndPeople) the spell in the parent's country restarts
+  const fk = countryOf(world, p.club), tk = countryOf(world, to);
+  if (fk && tk && fk !== tk) moveSpell(e, p, fk, tk, c.year);
   const tx = { w: c.week | 0, id, from: p.club, to, fee: Math.round(fee) || 0, t: 'loan' };
   marketState(c).tx.push(tx);
   return tx;

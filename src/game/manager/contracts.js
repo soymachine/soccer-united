@@ -18,12 +18,16 @@
 import { rand, seedFrom } from '../../engine/math/prng.js';
 import { ageOn, playerOvr } from './squad.js';
 import { ATTRS, attrMean } from './names.js';
+import { bosmanYear } from './events.js';
 
 export const MAX_TALKS = 3;
 export const MIN_SQUAD = 16;
 export const MIN_GK = 2;
-/** U20 M4-R: the first season of the Bosman ruling (1995–96); before it, clubs keep out-of-contract players' registration (transfer.js MKT.bosmanYear). */
-export const BOSMAN_YEAR = 1995;
+/**
+ * U20 M4-R: the first season of the Bosman ruling (1995–96); before it, clubs keep out-of-contract players'
+ * registration (transfer.js MKT.bosmanYear). U21: from the events table (events.js bosmanYear).
+ */
+export const BOSMAN_YEAR = bosmanYear();
 /** Release settlement: the rest of the contract × this share. */
 export const RELEASE_SHARE = 0.5;
 

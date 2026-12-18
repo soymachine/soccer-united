@@ -7,6 +7,8 @@
 //                             ret?:1, fa?:year, lc?:clubId, ln?:{ from, y }, rt?:1 } },   // lc = last club of a free agent / retired player
 //                                                                        // rt = U20 M4-R pre-Bosman retention (lc is owed a fee in season fa)
 //                                                                        // ln = U20 M4 loan: club = the borrower, from = the parent club
+//                                                                        // cy = U21 first season of the spell in his club's country (UEFA 3+2
+//                                                                        //      assimilation; transfer.js spellStart estimates it when absent)
 //     add:    [ generated players: players.json record shape (attrs ints 1..10), id `y<year>-<clubId>-<n>`, src:'gen', youth:1 ],
 //     talks?: { [playerId]: n },   // renewal offers this season (contracts.js), cleared at the season end
 //   }
@@ -28,6 +30,7 @@ import { indexWorld, ageOn, bestXI, playerOvr } from './squad.js';
 import { ATTRS, TARGET, genPlayer, fillPlan } from './names.js';
 import { expireContracts, wageDemand, levelOf, ovrOf, tenthsOf } from './contracts.js';
 import { returnLoans } from './transfer.js';
+import { rulesFor } from './events.js';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const r01 = (key) => rand({ rngState: seedFrom(key) });
@@ -73,6 +76,7 @@ export function applyPeople(data, people, year = null) {
       if (o.pot != null) rec.potential = o.pot;
       if (o.k) rec.contract = { until: o.k.until, wage: o.k.wage };
       if (o.ln && !o.ret && o.club) rec.loan = { from: o.ln.from, y: o.ln.y };   // U20 M4: on loan at rec.club
+      if (o.cy != null) rec.cy = o.cy;   // U21: spell start in the country (transfer.js spellStart)
       if (o.ret) { rec.club = null; rec.retired = true; rec.lc = o.lc ?? base.club; delete rec.contract; }
       else if (o.club === null) {
         rec.club = null; rec.free = true; rec.fa = o.fa ?? y; rec.lc = o.lc ?? base.club; delete rec.contract;
@@ -85,7 +89,14 @@ export function applyPeople(data, people, year = null) {
   };
   for (const base of P.players || []) one(base);
   for (const base of people?.add || []) one(base);
-  const leagues = later ? { ...L, year: y, season: `${y}-${String((y + 1) % 100).padStart(2, '0')}` } : L;
+  let leagues = later ? { ...L, year: y, season: `${y}-${String((y + 1) % 100).padStart(2, '0')}` } : L;
+  // U21: the season's points for a win (events.js: 3 from 1994–95 in Italy / France, 1995–96 in Spain / Germany)
+  if (later && Array.isArray(L.leagues)) {
+    leagues.leagues = L.leagues.map((l) => {
+      const wp = rulesFor(y, l.country, { winPoints: l.winPoints }).winPoints;
+      return wp === l.winPoints ? l : { ...l, winPoints: wp };
+    });
+  }
   return { leagues, clubs: C, players: { ...P, players: out } };
 }
 
@@ -211,6 +222,12 @@ export function seasonEndPeople(c, world, { minutes = null } = {}) {
   // is counted with his parent club); `wv` = the world with them back home, for the contract pass
   const borrower = new Map();
   for (const id of returnLoans(people, y)) { const p = world.playerById.get(id); if (p) borrower.set(id, p.club); }
+  // U21: back from a loan abroad, a new spell starts in the parent club's country (UEFA 3+2 assimilation)
+  for (const [id, b] of borrower) {
+    const p = world.playerById.get(id), e = people.p[id], home = world.clubById.get(e?.club)?.country, away = world.clubById.get(b)?.country;
+    if (!e || !home || !away || home === away) continue;
+    if (p.nat !== home) e.cy = ny; else delete e.cy;
+  }
   const wv = borrower.size ? loanView(world, people, borrower) : world;
 
   // club XIs (before the pass): CPU minutes and the level references

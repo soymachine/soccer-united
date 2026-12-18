@@ -33,7 +33,7 @@ import { ageOn } from './squad.js';
 import { MAX_TALKS, preferredYears } from './contracts.js';
 import { wageBill, book } from './finance.js';
 import {
-  MKT, windowAt, isForeign, foreignCount, foreignLimitOf, canRegister, sellerStance, termsNeed, signOnAsk,
+  MKT, windowAt, isForeign, foreignClass, registerContext, registerWith, canRegister, sellerStance, termsNeed, signOnAsk,
   termsAnswer, marketState, creditSale, executeTransfer, executeLoan, retentionFee,
 } from './transfer.js';
 
@@ -114,14 +114,16 @@ const SORTS = {
  *   foreignOk? (false: hide players foreign to the user's club), forSaleOnly?, name? (substring),
  *   sort?: 'ovr'|'pot'|'value'|'age'|'asking'|'wage', desc? (reverses), page? (0-based), per? }
  * → { rows, total, page, pages, per }, rows = { id, name, pos, age, ovr, pot, value, wage, club,
- *   league, nat, foreign, free, listed, loan, asking, forSale, loanable, block }. `asking` /
+ *   league, nat, foreign, free, listed, loan, asking, forSale, loanable, block, fcls, reg? }. U21: `foreign` follows the
+ *   season's rules (EU nationals not foreign from Bosman), `fcls` = 'foreign' | 'assim' (UEFA 3+2) | null, `reg` = the
+ *   canRegister refusal when `block` is 'foreign' (rule / cls / n / max; transfer.js foreignText). `asking` /
  *   `forSale` / `loanable` / `block` (blockOf + 'nfs' when the club will not sell) are computed for
  *   the returned page only, unless a price filter / sort / forSaleOnly needs them for every match.
  */
 export function searchPlayers(c, world, filters = {}) {
   const f = filters || {}, me = userClub(c), year = c.year ?? world.year;
   const lg = leagueMap(c, world), m = marketState(c);
-  const myCountry = world.clubById.get(me)?.country;
+  const myCountry = world.clubById.get(me)?.country, dataYear = world.data?.leagues?.year ?? 1990;
   const pos = f.pos || null, lid = f.league || null, free = lid === 'free';
   const num = (v, d) => (v == null || v === '' || Number.isNaN(+v) ? d : +v);
   const ageMin = num(f.ageMin, -Infinity), ageMax = num(f.ageMax, Infinity);
@@ -139,7 +141,7 @@ export function searchPlayers(c, world, filters = {}) {
     if (f.nat && p.nat !== f.nat) continue;
     const listed = !pf && m.listed[p.id] ? m.listed[p.id] : 0;
     if (f.listedOnly && !listed) continue;
-    const fo = isForeign(p, myCountry);
+    const fo = isForeign(p, myCountry, year);   // U21: EU nationals are not foreign from the Bosman ruling
     if (f.foreignOk === false && fo) continue;
     const ovr = Math.round(p.ovr * 10) / 10;
     if (ovr < ovrMin || ovr > ovrMax) continue;
@@ -151,15 +153,17 @@ export function searchPlayers(c, world, filters = {}) {
     const rf = pf ? retFeeOf(c, world, p) : 0;
     all.push({ p, id: p.id, pos: p.pos, age, ovr, pot, value: p.value || 0, wage: p.contract?.wage || 0, club: p.club || null,
       league: pf ? 'free' : lg.get(p.club) || null, nat: p.nat, foreign: fo, free: pf, listed, loan: !!p.loan,
+      fcls: fo ? foreignClass(p, myCountry, year, dataYear, world) : null,   // U21: 'foreign' | 'assim' (UEFA 3+2: ≥ 5 seasons here)
       retained: rf > 0, ...(rf > 0 ? { owner: p.lc } : {}) });
   }
   const win = windowAt(c);
-  const reg = { foreign: foreignCount(world, me) >= foreignLimitOf(c, world, me), full: world.squadOf(me).length >= 35 };
+  const regCtx = registerContext(c, world, me);   // U21: the season's foreign rules (limit / UEFA 3+2 / Bosman), the squad cap
   const fill = (r) => {
     if (r.asking != null) return r;
     const st = sellerStance(c, world, r.id);
     r.asking = st.asking; r.forSale = st.forSale; r.loanable = !!st.loanable;
-    const rg = reg.full ? { ok: false, reason: 'full' } : r.foreign && reg.foreign ? { ok: false, reason: 'foreign' } : { ok: true };
+    const rg = registerWith(regCtx, r.p);
+    if (!rg.ok && rg.reason === 'foreign') r.reg = rg;   // which limit (transfer.js foreignText)
     r.block = blockOf(c, world, r.p, { win, fee: r.asking, reg: rg }) || (st.forSale ? null : 'nfs');
     return r;
   };
@@ -381,6 +385,7 @@ export function talkState(c, world, id) {
     id, own: false, free, retained: rf > 0, owner: rf > 0 ? p.lc : null, window: win, phase: free || n?.phase === 'terms' ? 'terms' : 'fee',
     fee, counter: n?.counter ?? null, feeLeft: left(n, 'talks'), termsLeft: left(n, 'tt'), loanLeft: left(n, 'lt'),
     stance, loanFee: loanFeeOf(p), budget, terms, block,
+    reg: reg.ok ? null : reg,   // U21: the refused registration (transfer.js canRegister / foreignText: which limit)
   };
 }
 

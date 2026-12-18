@@ -26,6 +26,14 @@
 // Sound (B3/S7-camera-audio-replay): one engine/audio graph for the page
 // (__SU.audio), started by the first user gesture, volume = options SOUND; matches play their
 // sounds through game/director.js (the attract demo: crowd only); menus blip on nav.
+// U21 (docs/design/UI-U21.md §1.4): a second UI layer (engine/ui/scale.js uiLayout: 640×360 full /
+// 480×270 compact at its own integer scale, drawn by render/passes/ui.js after present) for the new
+// "v2" screens. Bridge: menus.v2Screen?.() (B-MKT) returns the current screen's v2 module
+// { draw(ui, uctx), event?(ev) → consumed, action?(action, ev) } or null. While one is up: the legacy
+// menus draw nothing, the UI layer dims the pitch behind, the UI runtime (game/ui/runtime.js) runs
+// the screen, nav events go to the runtime in UI px, its unconsumed ones to screen.event() and
+// then (non-pointer legacy types only) to menus.handle. Null: exactly the pre-U21 behaviour (the
+// U21-only events hover / ctx / wheel / info / page keys are dropped). QA: __SU.game.ui.
 
 import { createRenderer } from '../engine/render/renderer.js';
 import { createLayer, drawTextC, drawText, fillRect } from '../engine/render/font.js';
@@ -44,6 +52,7 @@ import { pitchPreset, setPitchScale, PITCH_SCALE } from '../game/pitch.js';
 import { normalizeConditions, conditionsFromOptions, condOfAux } from '../game/conditions.js';
 import { REF_W, REF_H } from '../engine/render/viewport.js';
 import { loadTacticsApi } from '../game/view/tactics-api.js';
+import { uiLayout, uiPoint, sameUiLayout } from '../engine/ui/scale.js';
 // namespace import: matchResult (extra time / shoot-out engine) may not exist in older rules.js
 import * as RULES from '../game/rules.js';
 
@@ -51,6 +60,13 @@ const FIG_SRC = [[20, 170], [180, 170]];   // screen px of the team-select figur
 const HALF_AUTO = 8 * 60;                   // half-time card auto-continues after 8 s
 /** Nav events with frame-px coordinates (taps; U6 pointer drag), shifted to the menu origin. */
 const PTR_EV = new Set(['tap', 'pdown', 'pmove', 'pup', 'pcancel']);
+
+/** U21: nav events only the new UI understands (dropped for the legacy screens). */
+const NEW_EV = new Set(['hover', 'ctx', 'wheel', 'info', 'pageUp', 'pageDown', 'home', 'end']);
+/** U21: UI redraw at most every N ticks while idle (10 Hz: focus ants, toast timers, caret). */
+const UI_IDLE_TICKS = 6;
+/** U21: the UI palette slots (contract values) when game/ui/palette.js is not there. */
+const UI_RGB_FALLBACK = [['ui:HI', [16, 80, 16]], ['ui:LO', [0, 32, 0]]];
 
 /** U6: localStorage key of the custom teams (GAME's teamimport CUSTOM_KEY; same literal). */
 const CUSTOM_KEY_FALLBACK = 'su.customTeams';
@@ -99,11 +115,32 @@ export async function create(ctx) {
   if (window.__SU) window.__SU.audio = audio;
   const listeners = [];
   const timing = params.debug || params.bench;
+  // ---- U21: the new UI layer, its layout and the B-KIT modules (optional until they exist) ----
+  const uiKit = { UI_RGB: UI_RGB_FALLBACK, UI: null, createUI: null, CURSORS: null };
+  try { const m = await import('../game/ui/palette.js'); if (Array.isArray(m.UI_RGB)) uiKit.UI_RGB = m.UI_RGB; uiKit.UI = m.UI || null; } catch { /* B-KIT palette not there yet */ }
+  try { const m = await import('../game/ui/runtime.js'); uiKit.createUI = m.createUI || null; } catch { /* B-KIT runtime not there yet */ }
+  try { const m = await import('../game/ui/icons.js'); uiKit.CURSORS = m.CURSORS || null; } catch { /* B-KIT icons not there yet */ }
+  const uiModeOpt = { mode: q.ui === 'full' || q.ui === 'compact' ? q.ui : 'auto' };   // ?ui=full|compact forces the size
+  const uiLay = uiLayout(layout.cw || REF_W, layout.ch || REF_H, window.devicePixelRatio || 1, uiModeOpt);
+  const uiLayNext = { ...uiLay };
+  const uiLayer = createLayer(uiLay.uw, uiLay.uh);
   // every renderer registers the P1/P2 UI colours first (hud.md §0), so the menus can
-  // draw U1/U2 with or without a match (createHud's palette.add then finds the same slots)
+  // draw U1/U2 with or without a match (createHud's palette.add then finds the same slots);
+  // U21: then the new UI slots (ui:HI, ui:LO) in a fixed order, and the UI layer is bound
+  const uiColours = [['ui:U1', UI_COLOURS.U1], ['ui:U2', UI_COLOURS.U2], ...uiKit.UI_RGB];
+  const uiPassOn = !(q.nouipass && q.nouipass !== '0');   // ?nouipass=1: perf A/B (UI-U21.md §7)
+  const uiPal = { ok: true, checked: false };
   const mkR = () => {
-    const r = createRenderer({ glc, T, layout, timing });
-    r.uiIdx = [r.palette.add('ui:U1', UI_COLOURS.U1), r.palette.add('ui:U2', UI_COLOURS.U2)];
+    const r = createRenderer({ glc, T, layout, timing, uiPass: uiPassOn, uiColours });
+    r.setUiLayer(uiLayer, uiLay);
+    if (!uiPal.checked && uiKit.UI) {
+      // the kit's index table must match what the renderers registered (same order everywhere)
+      uiPal.checked = true;
+      for (let i = 2; i < uiColours.length; i++) {
+        const key = uiColours[i][0].replace(/^ui:/, '');
+        if (key in uiKit.UI && uiKit.UI[key] !== r.uiIdx[i]) { uiPal.ok = false; console.warn(`U21 UI palette: ${key} is ${r.uiIdx[i]} in the renderer, ${uiKit.UI[key]} in game/ui/palette.js`); }
+      }
+    }
     return r;
   };
   const layer = createLayer(layout.fw || REF_W, layout.fh || REF_H);
@@ -111,6 +148,7 @@ export async function create(ctx) {
     getFrameRect: () => { const d = window.devicePixelRatio || 1; return { x: layout.x / d, y: layout.y / d, w: layout.w / d, h: layout.h / d, fw: layout.fw || REF_W, fh: layout.fh || REF_H, fill: !!ctx.fill }; },
     leftHanded: () => options.touchLayout === 'left',
     bindings: loadBindings(),     // U8: the CONTROLS remap ('su.keys')
+    cursorTarget: ctx.canvas,     // U21: CSS pixel cursors on the new UI
   });
   let seedN = (params.seed >>> 0) || 1;
   const nextSeed = () => (seedN = (Math.imul(seedN, 1664525) + 1013904223) >>> 0);
@@ -445,7 +483,8 @@ export async function create(ctx) {
     copy: (text) => copyText(text),
     hud: () => match?.hud || null,
     ui: () => (flow === 'match' ? matchR : menus.figScreen && teamR ? teamR : demoR)?.uiIdx || null,
-    lastDevice: () => input.lastDevice(),
+    lastDevice: () => input.lastDevice(false),   // U21: legacy screens keep the pre-mouse answer
+    lastDeviceUi: () => input.lastDevice(),      // U21: 'key' | 'pad' | 'touch' | 'mouse' | null
     soundHint: () => audio.state === 'locked' && input.pads.lastUse > 0 && !input.keyboard.lastUse && !input.touch.lastUse,
     state: () => match?.state || null,
     isOnline: () => !!match?.online,
@@ -599,6 +638,90 @@ export async function create(ctx) {
     ta.remove();
   }
 
+  // ---- U21: the v2 UI (runtime, bridge, redraw policy) ----
+  let devScreen = null;          // QA / dev: a v2 screen shown without the menus (__SU.game.ui.show)
+  let uiRt = null, uiRtMode = null, uiDirty = true, uiDrawT = -1e9, uiShown = null;
+  const uiStats = { redraws: 0, drawMs: 0, lastDrawMs: 0, maxDrawMs: 0, events: 0 };
+  const uiPt = [0, 0];
+  /** A no-op runtime until game/ui/runtime.js exists (the whole path still runs). */
+  const stubRuntime = (mode) => ({ mode, layer: null, dirty: false, cursor: null,
+    frame(L) { this.layer = L; }, end() {}, event() { return { used: false }; } });
+  /** The v2 screen on screen now, or null (legacy screens, the match in play). */
+  function activeV2() {
+    if (flow === 'match' && match && !overlay) return null;
+    return devScreen || menus.v2Screen?.() || null;
+  }
+  function uiRuntime() {
+    if (!uiRt || uiRtMode !== uiLay.mode) {
+      uiRtMode = uiLay.mode;
+      try { uiRt = uiKit.createUI ? uiKit.createUI({ pal: uiKit.UI, mode: uiLay.mode }) : stubRuntime(uiLay.mode); } catch (e) { console.warn('UI runtime', e); uiRt = stubRuntime(uiLay.mode); }
+      uiDirty = true;
+    }
+    return uiRt;
+  }
+  /** Keep the UI layout / layer / cursor scale in step with the canvas (no allocation when unchanged). */
+  function syncUi() {
+    const dpr = window.devicePixelRatio || 1;
+    uiLayout(layout.cw || REF_W, layout.ch || REF_H, dpr, uiModeOpt, uiLayNext);
+    if (sameUiLayout(uiLay, uiLayNext) && uiLay.dpr === uiLayNext.dpr) return false;
+    Object.assign(uiLay, uiLayNext);
+    uiLayer.resize(uiLay.uw, uiLay.uh);
+    input.setCursorShapes(uiKit.CURSORS, Math.max(1, Math.round(uiLay.s / dpr)));
+    uiDirty = true;
+    return true;
+  }
+  input.setCursorShapes(uiKit.CURSORS, Math.max(1, Math.round(uiLay.s / (window.devicePixelRatio || 1))));
+  /** The context handed to screen.draw(ui, uctx). */
+  const uiFrameOpts = { device: null, hints: null };   // runtime.frame options (reused)
+  const uctx = { layer: uiLayer, layout: uiLay, tick: 0, mode: 'full', device: null, env, menus, pal: null, uiIdx: null };
+  /** Redraw the UI layer for screen v2 when needed (events, ui.dirty, ≤ 10 Hz idle). */
+  function drawUi(v2) {
+    const rt = uiRuntime();
+    if (uiShown !== v2) { uiShown = v2; uiDirty = true; }
+    // events / state changes redraw now; time-based things (focus ants, toast timers, a pending
+    // tooltip, caret: runtime.anim; unknown runtimes: always) at most every UI_IDLE_TICKS
+    if (!uiDirty && !rt.dirty && (tickN - uiDrawT < UI_IDLE_TICKS || rt.anim === false)) return;
+    const t0 = performance.now();   // QA stats only (never drawn)
+    uiDirty = false; uiDrawT = tickN;
+    const dev = input.lastDevice() || 'mouse';
+    uiLayer.origin(0, 0);
+    uiLayer.clear();
+    uctx.tick = tickN; uctx.mode = uiLay.mode; uctx.device = dev;
+    const r = scene.renderer; uctx.pal = r?.palette || null; uctx.uiIdx = r?.uiIdx || null;
+    uiFrameOpts.device = dev;
+    rt.frame(uiLayer, tickN, uiFrameOpts);
+    try { v2.draw(rt, uctx); } finally { rt.end(); }
+    uiLayer.dim = true;
+    input.setCursor(rt.cursor || 'arrow');
+    const ms = performance.now() - t0;
+    uiStats.redraws++; uiStats.lastDrawMs = ms; uiStats.drawMs += ms; if (ms > uiStats.maxDrawMs) uiStats.maxDrawMs = ms;
+  }
+  /** No v2 screen: the layer is cleared once (the pass then skips: no upload, no draw call). */
+  function idleUi() {
+    if (uiLayer.used || uiLayer.dim) uiLayer.clear();
+    if (uiShown) { uiShown = null; input.setCursor(null); }
+  }
+  /** Route one nav event to the v2 screen (UI px for pointer events). */
+  function routeUi(v2, ev) {
+    if (ev.type === 'zoomIn' || ev.type === 'zoomOut') return;
+    if (ev.type === 'tap' && (ev.drag || ev.long)) return;   // a drag / long press never taps on the new UI
+    let uev = ev;
+    if (ev.cx != null && ev.cy != null && !ev.ui) {
+      uiPoint(uiLay, ev.cx, ev.cy, uiPt);
+      uev = { ...ev, x: uiPt[0], y: uiPt[1], ui: true };
+    }
+    uiStats.events++;
+    uiDirty = true;
+    const rt = uiRuntime();
+    let res = null;
+    try { res = rt.event(uev); } catch (e) { console.warn('UI event', e); }
+    if (res?.action != null) v2.action?.(res.action, uev);
+    if (res?.used) return;
+    if (v2.event?.(uev, res)) return;
+    // unconsumed: legacy nav types (back, pause, fire, ...) go to the menus as before
+    if (!NEW_EV.has(ev.type) && !PTR_EV.has(ev.type)) menus.handle(ev);
+  }
+
   // ---- boot target ----
   await startDemo();
   const hashCode = /#join=([A-Za-z0-9-]+)/.exec(location.hash || '');
@@ -609,6 +732,8 @@ export async function create(ctx) {
     if (Number(q.half) > 0) match.state.aux.halfLen = Number(q.half);
   } else if (q.go === 'teams') { menus.go('play'); menus.openTeams(q.p2 === '1' ? 'local2' : 'cpu', null, q.solo === '1'); }   // U16 J1: &solo=1
   else if (q.go) { menus.go('play'); if (q.go !== 'play') menus.go(q.go); }
+  // U21 dev / QA: ?uitest=1 shows the UI test screen (scenes/uikit.js) over the attract demo
+  if (q.uitest && q.uitest !== '0') devScreen = (await import('./uikit.js')).createTestScreen({ kitFrame: q.uitest === 'kit' });
 
   // ---- per tick ----
   const hudOpts = { state: null, prev: null, alpha: 1, camPx: null, replay: false, paused: false, radar: false, quickRestarts: true, net: null, roots: null, refCard: null };
@@ -618,6 +743,10 @@ export async function create(ctx) {
   // menu blips (only where the menus take the event)
   const BLIP = { up: 'move', down: 'move', left: 'move', right: 'move', fire: 'ok', tap: 'ok', back: 'back', pause: 'ok' };
   function onNav(ev) {
+    // U21: a v2 screen takes the events (UI px); none: the U21-only events are dropped
+    const v2 = activeV2();
+    if (v2) { const b = BLIP[ev.type]; if (b && !(ev.type === 'tap' && (ev.drag || ev.long))) audio.play('blip', 0, b); routeUi(v2, ev); return; }
+    if (NEW_EV.has(ev.type)) return;
     // U2: zoom keys / wheel / pinch act in play only (menus are drawn at a level that holds 320×256)
     if (ev.type === 'zoomIn' || ev.type === 'zoomOut') { if (flow === 'match' && !overlay) zoomStep(ev.type === 'zoomIn' ? 1 : -1); return; }
     // taps arrive in frame px: the 320×256 menu layouts sit at the menu origin
@@ -664,7 +793,8 @@ export async function create(ctx) {
   function step() {
     tickN++;
     // U2: menus / overlays need a frame that holds the 320×256 layouts; play uses the zoom level
-    ctx.setUiMode?.(!(flow === 'match' && match && !overlay));
+    // U21: not while a v2 screen is up (it has its own scale; the pitch behind keeps the play level)
+    ctx.setUiMode?.(!(flow === 'match' && match && !overlay) && !activeV2());
     input.poll();
     input.drainNav(onNav);
     menus.tick();
@@ -705,13 +835,16 @@ export async function create(ctx) {
   function matchExtra(L) {
     if (!overlay) drawZoom(L);
     if (!overlay) { const n = onlineNote(); if (n) { fillRect(L, (L.w >> 1) - 3 * n.length - 4, 38, (L.w >> 1) + 3 * n.length + 3, 48, 7); drawTextC(L, n, 40, 4, undefined, L.w >> 1); } }
-    if (overlay) menuDraw(L);
+    if (overlay && !activeV2()) menuDraw(L);
     if (input.touch.active && input.touch.layout?.mode === 'turn') { L.dim = true; drawTextC(L, 'TURN YOUR DEVICE', (L.h >> 1) - 8, 4, BIG2, L.w >> 1); }
   }
   const menuExtra = (L) => menuDraw(L);
 
   function render(alpha) {
     if (syncFrame() && figReq && menus.figScreen) buildFigures(figReq);   // figures follow the menu origin
+    syncUi();
+    const v2 = activeV2();
+    if (v2) drawUi(v2); else idleUi();
     layer.clear();
     if (flow === 'match' && match) {
       const frozen = overlay !== null;
@@ -727,12 +860,12 @@ export async function create(ctx) {
       return;
     }
     if (menus.figScreen && teamR) {
-      menuDraw(layer);
+      if (!v2) menuDraw(layer);
       teamR.frame(teamView);
       return;
     }
     if (demo) {
-      demo.render(alpha, layer, null, menuExtra);
+      demo.render(alpha, layer, null, v2 ? null : menuExtra);
     }
   }
 
@@ -757,6 +890,29 @@ export async function create(ctx) {
       setZoom: (z) => { const zi = ctx.zoomInfo?.(); if (zi) zoomStep(z - zi.offset, true); return ctx.zoomInfo?.() || null; },
       zoomStep: (d) => { zoomStep(d, true); return ctx.zoomInfo?.() || null; },
       get figReq() { return figReq; },
+      /** U21 QA: the new UI layer and its bridge. */
+      ui: {
+        get layer() { return uiLayer; },
+        get layout() { return uiLay; },
+        get active() { return !!activeV2(); },
+        get runtime() { return uiRt; },
+        get palOk() { return uiPal.ok; },
+        get cursor() { return input.cursor; },
+        stats: uiStats,
+        kit: uiKit,
+        /** Show a v2 screen without the menus: a module { draw(ui, uctx), event? }, 'test' or 'kit' (+ B-KIT frame) (scenes/uikit.js). */
+        async show(screen = 'test') {
+          devScreen = typeof screen === 'string' ? (await import('./uikit.js')).createTestScreen({ kitFrame: screen === 'kit' }) : screen;
+          uiDirty = true;
+          return true;
+        },
+        hide() { devScreen = null; uiDirty = true; },
+        /** QA (perf): force a full redraw of the UI layer on the next render. */
+        redraw() { uiDirty = true; },
+        /** Feed one nav event as if it came from the input (QA). */
+        nav: (ev) => onNav(ev),
+        point: (cx, cy) => uiPoint(uiLay, cx, cy, [0, 0]),
+      },
     };
   }
   return scene;

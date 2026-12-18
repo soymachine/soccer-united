@@ -57,6 +57,7 @@ export const SCENES = {
   anim: () => import('./scenes/anim.js'),        // S4b: animation clip viewer (clip, speed, facing, ×1/×4, pause/step)
   match: () => import('./scenes/match.js'),      // S6: playable match (sim + camera; debug markers until B3 characters)
   poses: () => import('./scenes/poses.js'),      // POSE INSPECTOR: clip × facing sheet, detail + 3D ref, defect reports
+  uikit: () => import('./scenes/uikit.js'),      // U21: the new UI layer over the pitch (test screen; ?ui=full|compact)
 };
 
 // ---------------------------------------------------------------------------

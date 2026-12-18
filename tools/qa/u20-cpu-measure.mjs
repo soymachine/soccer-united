@@ -39,8 +39,8 @@ export function measure({ seasons = 5, club = 'eng-luton', seed = 7, data = DATA
   };
   const checkForeign = (tag, moves, fc0) => {
     const to = new Set();
-    for (const t of moves) { const p = world.playerById.get(t.id); if (T.isForeign(p, world.clubById.get(t.to)?.country)) to.add(t.to); }
-    for (const id of to) { const n = T.foreignCount(world, id), lim = T.foreignLimitOf(c, world, id); if (n > Math.max(lim, 0)) bad.push(`${tag} ${id} foreign ${n} > ${lim} (before ${fc0.get(id)})`); }
+    for (const t of moves) { const p = world.playerById.get(t.id); if (T.isForeign(p, world.clubById.get(t.to)?.country, c.year)) to.add(t.to); }
+    for (const id of to) { const n = T.foreignCount(world, id), lim = T.foreignLimitOf(c, world, id); if (n > Math.max(lim, fc0.get(id) ?? 0)) bad.push(`${tag} ${id} foreign ${n} > ${lim} (before ${fc0.get(id)})`); }
   };
   const fcNow = () => new Map([...world.clubById.keys()].map((id) => [id, T.foreignCount(world, id)]));
   const runWeeks = () => {

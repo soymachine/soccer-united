@@ -48,7 +48,13 @@
 //   refreshUserSquad(c, world, oldTeam)     → { oldTeam, newTeam } (the shared squad-change helper)
 // Saves are v3: JSON of pack.js packCareer (v1 / v2 still load).
 //
-// Points: 2 for a win in 1990–91 everywhere except England (3), from leagues.json winPoints.
+// Points: 2 for a win in 1990–91 everywhere except England (3), from leagues.json winPoints; U21: 3 from
+// 1994–95 in Italy / France and 1995–96 in Spain / Germany (events.js rulesFor; people.js applyPeople
+// writes the season's value into the world's league records, so board / finance / screens follow).
+//
+// U21 historical rules (events.js): matchRules(c, world?) → { maxSubs, backPass } for the user's
+// fixtures this season; NEXT SEASON adds one news line per rule that starts that year and the
+// pre-season report's `rules` (the same lines).
 // Table order: points, goal difference, goals for, wins, then name (D-U18-M2-3).
 
 import { rand, seedFrom } from '../../engine/math/prng.js';
@@ -65,6 +71,7 @@ import { windowAt, marketState } from './transfer.js';
 import { bidFee, offerTerms, bidLoan, listPlayer, loanOut, marketHousekeeping } from './market.js';
 import { cpuMarketWeek, cpuSummerOpening, cpuBidsForUser, answerBid, pruneInbox } from './cpu-market.js';
 import { packCareer, unpackCareer, isPacked } from './pack.js';
+import { rulesFor, eventsAt, newsFor } from './events.js';
 import { initBoard, boardAfterMatch, boardSeasonEnd, goalLine, goalTextFor, GOAL_TEXT, VERDICT_TEXT } from './board.js';
 
 export const CAREER_VERSION = 3;   // U20 M4: packed saves (pack.js)
@@ -535,8 +542,33 @@ export function setTactic(c, t) { if (TACTICS.includes(t)) c.user.tactic = t; re
 // ---------------------------------------------------------------------------
 // Tables, scorers, results
 // ---------------------------------------------------------------------------
+/** U21: points for a win in league `lid` this season (events.js: the data value, 3 from the switch year). */
+export function winPointsOf(c, world, lid) {
+  const ld = world.leagueById.get(lid);
+  return rulesFor(c.year ?? world.year, ld?.country, { winPoints: ld?.winPoints ?? 2 }).winPoints;
+}
+/** The user's club country (the league's; the club id prefix without a world). */
+function userCountry(c, world = null) {
+  return world?.leagueById?.get(c.user.league)?.country || world?.clubById?.get(c.user.club)?.country
+    || String(c.user.club || '').split('-')[0].toUpperCase() || null;
+}
+/**
+ * U21: the match rules of the user's league fixtures this season (events.js): { maxSubs: 2 until
+ * 1994–95, 3 from 1995–96; backPass: true from 1992–93 }. Cup / friendly / online matches keep the
+ * engine's defaults; the quick sim models neither.
+ */
+export function matchRules(c, world = null) {
+  const r = rulesFor(c.year, userCountry(c, world));
+  return { maxSubs: r.maxSubs, backPass: r.backPass };
+}
+/** U21: the season's rules for the user's league (events.js rulesFor; winPoints from the data). */
+export function seasonRules(c, world = null) {
+  const ld = world?.leagueById?.get(c.user.league);
+  return rulesFor(c.year, userCountry(c, world), { winPoints: ld?.winPoints });
+}
+
 export function leagueTable(c, world, lid) {
-  const l = leagueOf(c, lid), ld = world.leagueById.get(lid), wp = ld?.winPoints ?? 2;
+  const l = leagueOf(c, lid), wp = winPointsOf(c, world, lid);
   const rows = l.clubs.map((id) => ({ club: id, code: c.codes[id], name: clubName(world, id), p: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0, gd: 0, pts: 0 }));
   for (let r = 0; r < l.rounds.length; r++) for (let k = 0; k < l.rounds[r].length; k++) {
     const res = l.res[r][k];
@@ -654,6 +686,9 @@ export function advanceSeason(c, world, data = null, { market = true } = {}) {
     people, finFrom: c.fin || null, boardFrom: c.board || null,
   });
   n.user.tactic = c.user.tactic;
+  // U21: the rules that start this season (events.js), before the market lines
+  const rules = eventsAt(n.year).map((ev) => newsFor(ev, userCountry(n, w2))).filter(Boolean);
+  for (const t of rules) pushNews(n, t);
   // U20 M4: the CPU's summer business on the new world (the user's squad is not touched), then bids
   if (market && w2.data) {
     const o = cpuSummerOpening(n, w2);
@@ -665,6 +700,7 @@ export function advanceSeason(c, world, data = null, { market = true } = {}) {
   if (report) {
     const { counts, ...mine } = report;
     n.report = mine;
+    if (rules.length) n.report.rules = rules;   // U21: the pre-season report's NEW RULES
     const parts = [];
     if (mine.retired.length) parts.push(`${mine.retired.length} RETIRED`);
     if (mine.left.length) parts.push(`${mine.left.length} LEFT`);

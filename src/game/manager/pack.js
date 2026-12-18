@@ -14,10 +14,12 @@
 //   • c.leagues[i].res — one string per league (`r`): per fixture null | score, goals [minute·side·own, scorer];
 //     scorer ids through the career's id table. Any unexpected shape keeps the league's res verbatim.
 //   • c.people.p — one string (`e`) over the id table order: a presence mask, then club / fa / lc / a (10 fixed
-//     chars) / k / pot / ret. Fields outside that shape go to `x[id]` (merged back verbatim).
+//     chars) / k / pot / cy (U21) / ret / rt (U21). Fields outside that shape go to `x[id]` (merged back verbatim).
 //   • c.people.add — one string (`a`): id, club, name, short (derived from the name when it can be), nat / pos /
 //     foot / src / hair through a string table, birth, height, attrs, potential, look, youth, shortAscii, contract.
 //     Fields outside that shape go to `ax[index]` (merged back).
+//   • c.mkt.tx — U21: one string (`txp`, in tx's key position): week, player (id table), from / to (club table),
+//     kind, fee in 5K units. Any unexpected move shape keeps the list verbatim.
 //   • PRUNE: a generated player (people.add) whose overlay entry has `ret` is dropped (record and entry) when its id
 //     is referenced nowhere else in the career (results, report, summary, mkt, news, …: every string and key outside
 //     people.p / people.add, plus unknown fields of the overlay entries). Retired data players keep their marker
@@ -172,7 +174,7 @@ function unpackRes(s, rounds, ids) {
 // ---------------------------------------------------------------------------
 // Overlay entries (people.p)
 // ---------------------------------------------------------------------------
-const E = { a: 1, pot: 2, k: 4, ret: 8, lc: 16, club: 32, fa: 64 };
+const E = { a: 1, pot: 2, k: 4, ret: 8, lc: 16, club: 32, fa: 64, cy: 128, rt: 256 };   // U21: cy (spell start), rt (retention)
 const okK = (k) => k && typeof k === 'object' && !Array.isArray(k) && Object.keys(k).length === 2 && isInt(k.until) && isUint(k.wage);
 const okA = (a) => Array.isArray(a) && a.length === 10 && a.every((v) => isInt(v) && v >= 10 && v <= 10 + NSYM - 1);
 
@@ -189,7 +191,8 @@ function packEntry(w, e, Y, clubs, extra) {
       case 'ret': ok = v === 1; break;
       case 'lc': ok = typeof v === 'string'; break;
       case 'club': ok = v === null || typeof v === 'string'; break;
-      case 'fa': ok = isInt(v); break;
+      case 'fa': case 'cy': ok = isInt(v); break;
+      case 'rt': ok = v === 1; break;
       default: ok = false;
     }
     if (ok) mask |= E[key]; else x[key] = v;
@@ -201,6 +204,7 @@ function packEntry(w, e, Y, clubs, extra) {
   if (mask & E.a) for (const v of e.a) w.f(v - 10);
   if (mask & E.k) { w.i(e.k.until - Y); w.u(e.k.wage); }
   if (mask & E.pot) w.u(e.pot);
+  if (mask & E.cy) w.i(e.cy - Y);
   if (Object.keys(x).length) extra(x);
 }
 function unpackEntry(r, Y, clubs) {
@@ -211,7 +215,9 @@ function unpackEntry(r, Y, clubs) {
   if (mask & E.a) { const a = new Array(10); for (let i = 0; i < 10; i++) a[i] = r.f() + 10; e.a = a; }
   if (mask & E.k) { const until = Y + r.i(); e.k = { until, wage: r.u() }; }
   if (mask & E.pot) e.pot = r.u();
+  if (mask & E.cy) e.cy = Y + r.i();
   if (mask & E.ret) e.ret = 1;
+  if (mask & E.rt) e.rt = 1;
   return e;
 }
 
@@ -297,6 +303,42 @@ function unpackAdd(r, Y, ids, clubs, strs) {
     else if (k === 'youth') rec.youth = 1;
   }
   return rec;
+}
+
+// ---------------------------------------------------------------------------
+// U21: the season's market moves (c.mkt.tx) — one string `txp`
+// ---------------------------------------------------------------------------
+// Per move { w, id, from, to, fee, t } (transfer.js executeTransfer / executeLoan): w, the player through
+// the id table, from (0 = null, else club table + 1), to (club table), one head = kind · 2 + (fee not a
+// multiple of 5K), fee / 5K or the fee. Any other shape (a key, a kind, a type) keeps the list verbatim.
+const TX_KINDS = ['buy', 'free', 'loan', 'sell', 'trib'];
+const TX_KEYS = ['w', 'id', 'from', 'to', 'fee', 't'];
+const FEE_Q = 5000;
+function txOk(t) {
+  if (!t || typeof t !== 'object' || Array.isArray(t)) return false;
+  const ks = Object.keys(t);
+  if (ks.length !== TX_KEYS.length || ks.some((k, i) => k !== TX_KEYS[i])) return false;
+  return isUint(t.w) && typeof t.id === 'string' && (t.from === null || typeof t.from === 'string') && typeof t.to === 'string'
+    && isUint(t.fee) && TX_KINDS.includes(t.t);
+}
+function packTx(tx, ids, clubs) {
+  if (!Array.isArray(tx) || !tx.every(txOk)) return null;
+  const w = new Writer();
+  w.u(tx.length);
+  for (const t of tx) {
+    const q = t.fee % FEE_Q === 0;
+    w.u(t.w); w.u(ids.add(t.id)); w.u(t.from === null ? 0 : clubs.add(t.from) + 1); w.u(clubs.add(t.to));
+    w.u(TX_KINDS.indexOf(t.t) * 2 + (q ? 0 : 1)); w.u(q ? t.fee / FEE_Q : t.fee);
+  }
+  return w.done();
+}
+function unpackTx(s, ids, clubs) {
+  const r = new Reader(s), n = r.u(), out = new Array(n);
+  for (let i = 0; i < n; i++) {
+    const w = r.u(), id = ids[r.u()], f = r.u(), to = clubs[r.u()], h = r.u(), fee = r.u();
+    out[i] = { w, id, from: f ? clubs[f - 1] : null, to, fee: h & 1 ? fee : fee * FEE_Q, t: TX_KINDS[h >> 1] };
+  }
+  return out;
 }
 
 /** Codec internals for tests. */
@@ -391,8 +433,19 @@ export function packCareer(c) {
     });
   }
 
+  // U21: the season's market moves (c.mkt.tx → c.mkt.txp, same key position); other mkt fields verbatim
+  let mkt = c.mkt;
+  if (mkt && typeof mkt === 'object' && !Array.isArray(mkt) && !('txp' in mkt) && Array.isArray(mkt.tx)) {
+    const t = packTx(mkt.tx, ids, clubs);
+    if (t !== null) {
+      mkt = {};
+      for (const k of Object.keys(c.mkt)) if (k === 'tx') mkt.txp = t; else mkt[k] = c.mkt[k];
+    }
+  }
+
   for (const k of Object.keys(c)) {
     if (k === 'leagues') o.leagues = leagues;
+    else if (k === 'mkt') o.mkt = mkt;
     else if (k === 'people') { if (people !== undefined) o.people = people; else o.people = c.people; }
     else if (k !== 'pk') o[k] = c[k];
   }
@@ -432,6 +485,12 @@ export function unpackCareer(o) {
       for (const k of Object.keys(out)) if (!(k in ord)) ord[k] = out[k];
       return ord;
     });
+  }
+
+  if (o.mkt && typeof o.mkt === 'object' && typeof o.mkt.txp === 'string') {
+    const m = {};
+    for (const k of Object.keys(o.mkt)) if (k === 'txp') m.tx = unpackTx(o.mkt.txp, ids, clubs); else m[k] = o.mkt[k];
+    c.mkt = m;
   }
 
   if (o.pp === 1 && o.people) {
