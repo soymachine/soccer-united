@@ -3,6 +3,7 @@
 //
 //   node tools/qa/u22-feel.mjs [--matches 8] [--half 150] [--seed0 1] [--kinds thru,loft]
 //        [--rcv neutral|steer] [--set gameplay.x.y=v ...] [--json FILE] [--shots] [--recv]
+//   TRACE=N env: prints the receiver/ball trace of the first N passes (debug).
 //
 // MATCH (default): a scripted human (team 0, makeBot from tests/helpers for everything else) that,
 // with the ball 28+ m from goal and a team-mate 3+ m further up within 8–40 m, plays a THROUGH

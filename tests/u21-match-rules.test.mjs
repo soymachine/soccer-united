@@ -77,13 +77,26 @@ test('U21 rules: normalised in matchSetup, carried by clone / copyInto, absent w
 test('U21 rules absent / empty: the pre-U21 engine, hash for hash (pinned from the U20 code)', () => {
   // full CPU match, BRA v ENG seed 100, 90 s halves, automatic tactics: final hash recorded with the
   // code before U21 (E-ENG cost note), and the same with rules: {} (no rule set)
-  for (const extra of [{}, { rules: {} }, { rules: { maxSubs: 0, backPass: false } }]) {
+  // U22 (D-U22-A1/B1) changed the CPU match on purpose: with its two sim knobs back at the pre-U22 values
+  // (dribble.firstTouch off, thruPass.ahead_m [3, 22]) the pin is unchanged; the shipped values are pinned too
+  const G = T.gameplay, ft0 = G.dribble.firstTouch.enabled, ah0 = G.kicks.thruPass.ahead_m;
+  const play = (extra) => {
     const st = createMatch(matchSetup(teams, { seed: 100, home: 'BRA', away: 'ENG', halfLength_s: 90, humans: [null, null], T, auto: [true, true], ...extra }));
     const sim = createSim(T);
     for (let n = 0; n < 60 * 400 && st.phase !== 'end'; n++) sim.step(st, [null, null]);
     assert.equal(st.phase, 'end');
-    assert.deepEqual(st.score, [0, 1]);
-    assert.equal(hashState(st), 2622139361, JSON.stringify(extra));
+    return st;
+  };
+  for (const extra of [{}, { rules: {} }, { rules: { maxSubs: 0, backPass: false } }]) {
+    try {
+      G.dribble.firstTouch.enabled = false; G.kicks.thruPass.ahead_m = [3, 22];
+      const st = play(extra);
+      assert.deepEqual(st.score, [0, 1]);
+      assert.equal(hashState(st), 2622139361, JSON.stringify(extra));
+    } finally { G.dribble.firstTouch.enabled = ft0; G.kicks.thruPass.ahead_m = ah0; }
+    const st = play(extra);
+    assert.deepEqual(st.score, [0, 0]);
+    assert.equal(hashState(st), 1428595346, `U22 ${JSON.stringify(extra)}`);
   }
 });
 

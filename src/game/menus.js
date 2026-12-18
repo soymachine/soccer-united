@@ -1172,7 +1172,7 @@ export function createMenus({ teams, options, env }) {
     // U11 (D-U11-3): KEEPER section; 9-px lines (HOW_DY) so that four sections fit the panel
     ['WITH THE BALL', 'A/FIRE: QUICK PASS TO MATE IN STICK DIR'],
     ['', 'B: LOFTED PASS  Y: THROUGH (HOLD = BAR)'],
-    ['', 'SHOOT: HOLD, BAR = POWER, RED = HIGH'],
+    ['', 'SHOOT: FAST BAR, POWER + HEIGHT (RED)'],   // U22 (D-U22-C1): the SHOOT bar fills in 0.4 s
     ['', 'AFTER A KICK: STICK BACK LOB, SIDE CURL'],
     // U16/R1 (D-U16-R1-2): double tap SPRINT = dribbling move by the stick; U17/R2 (D-U17-R2-1): + no stick =
     // stepover, back diagonal = roulette (spin), touch D button = the double tap
@@ -1181,6 +1181,7 @@ export function createMenus({ teams, options, env }) {
     ['WITHOUT THE BALL', 'TAP FIRE: SWITCH, THE STICK PICKS WHO'],
     ['', 'HOLD FIRE OR SHOOT: SLIDE TACKLE'],
     ['', 'B Y LB RB: SWITCH  AIR BALL: FIRE=HEAD'],
+    ['', 'HIGH BALL: CHEST/THIGH, SKILL = TOUCH'],   // U22 (D-U22-B1): graded first touch by skill
     ['KEEPER', 'KEEPER KEY OR PAD LT+RT: TAKE/LEAVE HIM'],
     ['', 'A: LOW DIVE  B: MID DIVE  X: RUSH OUT'],
     ['MORE', 'HOLD SPRINT (RT): RUN FASTER TILL EMPTY'],
@@ -1210,7 +1211,8 @@ export function createMenus({ teams, options, env }) {
     for (const [sec, line] of howPage ? HOW2 : HOW) {
       // U16/R1: 5 → 3 px before a section so the dribbling-move line fits the panel; U17/R2: 3 → 2 and the
       // header 13 → 12 px for the second dribbling line
-      if (sec) { y += 2; drawText(L, sec, 26, y, U()[0]); fillRect(L, 26, y + 9, 293, y + 9, G); y += 12; }
+      // U22: 2 → 1 px before a section and the header 12 → 11 px (the first-touch line)
+      if (sec) { y += 1; drawText(L, sec, 26, y, U()[0]); fillRect(L, 26, y + 9, 293, y + 9, G); y += 11; }
       drawText(L, line, 36, y, W); y += HOW_DY;
     }
     drawItems(L, items());

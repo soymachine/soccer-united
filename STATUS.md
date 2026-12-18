@@ -1,6 +1,6 @@
 # STATUS — Soccer United (owned by orchestrator)
 
-_Last updated: 2026-12-18 — U21 (new UI layer on every screen + historical rule events) v0.7.1 — U20 (manager M4) v0.6.0 — U19 (manager M3) v0.5.0 — U18 (M2, J3, R3) v0.4.0 — U17 — U16 (R1 dribbling, J1 single-player, M0 manager data probe; not deployed, next deploy 0.2.0) — previous: v0.1.2 (U15): CPU winger runs and short support, 2 v 1 and basculación, low keeper dive, cup fatigue/injuries/form, 23-man squads, pass power, HUGE ×1.3 (see CHANGELOG)_
+_Last updated: 2026-12-18 — U22 (match feel: shot bar, through pass, first touch; on branch) — U21 (new UI layer on every screen + historical rule events) v0.7.1 — U20 (manager M4) v0.6.0 — U19 (manager M3) v0.5.0 — U18 (M2, J3, R3) v0.4.0 — U17 — U16 (R1 dribbling, J1 single-player, M0 manager data probe; not deployed, next deploy 0.2.0) — previous: v0.1.2 (U15): CPU winger runs and short support, 2 v 1 and basculación, low keeper dive, cup fatigue/injuries/form, 23-man squads, pass power, HUGE ×1.3 (see CHANGELOG)_
 
 ## Goal
 Browser 90s-style top-down pixel soccer, own WebGL engine (no libraries),
@@ -81,6 +81,22 @@ online multiplayer by room code on a free backend.
 - fun100 auto PASS on 3 seed sets (2.06–2.34 goals, 20.4–21.6 s/shot) but partly via a curled-shot stat fix: real shot volume 10.5/match vs U4 14.2.
 - All presets 30–70 % pts vs BALANCED on seeds 1–80 (LOW BLOCK 26 % on seeds 1001+). 7/9 presets still fail ≥1 fine identity check (MID BLOCK compactness, POSSESSION share, DIRECT pass length, PA/ASF PPDA).
 - node --test 430: 427 pass / 0 fail / 3 todo. Ref scene byte-identical. Report docs/tracking/rounds/U5/U5.md.
+
+## U22 result (match feel: through pass, long-ball control, shot bar; on branch, not deployed) — 2026-12-18
+- Owner chose A1 B1 C1 (D-U22-A1/B1/C1). Branch `claude/fervent-albattani-j1ihyn`; probe `tools/qa/u22-feel.mjs`.
+- C1: SHOOT bar 0.55 → 0.40 s (`controls.shotBarTime_s`), height curve vzExp 1.8. On target up to 0.32 s, over the bar from 0.36 s. B / Y bars unchanged.
+- A1: through-ball lead 2–12 m (was 3–22). Human Y to the target 34 % → 46–47 %. The weighted ball and the meeting sprint were measured worse and dropped.
+- B1: graded first touch (`dribble.firstTouch`) on team-mates' balls between 0.5 and 1.5 m, same rule for CPU and humans.
+  - Skill = dribbling + 30 % vision. Outcomes: controlled (thigh / chest 'trap' act + clips), heavy touch (2–8 m/s away), or the old rebound.
+  - The receiver goes for a controllable height.
+  - Human lofts received 6 % → 50 %; CPU lobs 54 → 55 %.
+  - Ground balls, opponents and the last toucher keep the U11 rule.
+  - Net PROTO 9.
+- Fun gate (100): pass. Goals 2.22 → 2.15, fouls 5.50 → 6.30, reds 0.12 → 0.16, CPU long-pass attempts 34 → 24.
+- HOW TO PLAY: fast shot bar + "HIGH BALL: CHEST/THIGH, SKILL = TOUCH".
+- Determinism: GOLDEN_AI_3600 → 468371228. U21 pin: the old hash with the U22 knobs off, 1428595346 shipped.
+- Tests: non-browser 916, all pass except the pre-existing match-view "22 figures" (+ 3 todo); browser: 12 related files pass (controls, boot, anim, poses, match, hud, determinism, net, debug, menus, front-online).
+- Open: owner playtest; fouls +15 %; fewer CPU long passes; subtle control poses. Merge to main / deploy only with owner approval.
 
 ## U21 result (UI overhaul base + historical rule events; on branch) — 2026-12-18
 - Contracts: docs/design/UI-U21.md, docs/design/MANAGER-EVENTS.md. Stream reports docs/tracking/rounds/U21/.

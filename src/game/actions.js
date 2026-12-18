@@ -1360,8 +1360,10 @@ export function possession(ctx, state) {
     // a stretched foot, a thigh / chest stop) and the intended receiver of the pass farther still
     // (trapRcvDist_m), same rule for both teams and every controller; opponents keep trapDist_m /
     // ownMaxZ_m, so interceptions are unchanged. Defaults equal to trapDist / ownMaxZ = U10 rule.
-    const FT = D.firstTouch, ftOn = !!(FT && FT.enabled);
-    const mD = D.trapMateDist_m ?? D.trapDist_m, rD = D.trapRcvDist_m ?? mD, mZ = ftOn ? FT.maxZ_m : D.trapMateMaxZ_m ?? D.ownMaxZ_m;
+    // U22 (D-U22-B1): with dribble.firstTouch a team-mate reaches up to its maxZ_m, not the player who touched it
+    // last (his own shot back off the keeper's body, keeper probe: he 'controlled' it at 0.9 m)
+    const FT = D.firstTouch, ftOn = !!(FT && FT.enabled), mZ0 = D.trapMateMaxZ_m ?? D.ownMaxZ_m, mZ = ftOn ? FT.maxZ_m : mZ0;
+    const mD = D.trapMateDist_m ?? D.trapDist_m, rD = D.trapRcvDist_m ?? mD;
     for (let k = 0; k < n; k++) {
       const j = k + j0 < n ? k + j0 : k + j0 - n;
       const q = state.players[j];
@@ -1371,7 +1373,7 @@ export function possession(ctx, state) {
       const qx = b.x - q.x, qy = b.y - q.y, d = sqrt(qx * qx + qy * qy);
       const gkBox = isGK(j) && objInPenaltyBox(q, defendedEnd(q.team, state.half)) && !(aux.bpRule && bpBanned(state, q.team));   // U21: back pass → trapped as a team-mate
       const mate = q.team === b.lastTeam;
-      if (gkBox ? (d > 1.0 || b.z > 2.0) : (d > (mate ? (j === aux.passTo ? rD : mD) : D.trapDist_m) || b.z > (mate ? mZ : D.ownMaxZ_m))) continue;
+      if (gkBox ? (d > 1.0 || b.z > 2.0) : (d > (mate ? (j === aux.passTo ? rD : mD) : D.trapDist_m) || b.z > (mate ? (j === b.lastTouch ? mZ0 : mZ) : D.ownMaxZ_m))) continue;
       if (d < bd) { bd = d; best = j; }
     }
     if (best >= 0) {
@@ -1387,7 +1389,7 @@ export function possession(ctx, state) {
         // faster ball (+trapRcvBonus_mps); without it 14–22 m/s human passes bounced off a waiting
         // receiver back toward the passer (46 of 148 passes in 3 matches: "he passes it back to me")
         // U22 (D-U22-B1): a team-mate's ball off the ground (above firstTouch.footZ_m) gets the graded first touch
-        const ft = ftOn && b.lastTeam === q.team && b.z > FT.footZ_m && !isGK(best);
+        const ft = ftOn && b.lastTeam === q.team && b.lastTouch !== best && b.z > FT.footZ_m && !isGK(best);
         let thr = lerp2(D.trapRelSpeedByAttr_mps, clamp((touchSkill(D, q, ft) - 1) / 9, 0, 1));
         // (human-controlled receivers only: the CPU's slower pass table is tuned without it, fun gate)
         if (best === aux.passTo && b.lastTeam === q.team && q.ctrl >= 0) thr += D.trapRcvBonus_mps ?? 0;

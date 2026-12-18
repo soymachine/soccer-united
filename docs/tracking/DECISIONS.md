@@ -1906,3 +1906,41 @@ No confetti / dot animation on the v2 champion and online-wait screens: an anima
 `browser-cup-coop` drives the cup by legacy items and synchronous `nav` calls; it runs with
 `&ui=legacy` (its network / co-op checks are what it is for) and the v2 cup has its own node and
 browser tests.
+
+## U22 — match feel (owner round 22: through pass, long-ball control, shot bar)
+
+### D-U22-C1: the SHOOT bar has its own fill time, 0.40 s (owner chose C1, 2026-12-18)
+- `controls.shotBarTime_s` 0.40 for the SHOOT bar only (open play, set-piece shot power, the keeper's punt from the hands); B (loft) and Y (through) keep `barTime_s` 0.55. `kickplan.barFrac(C, t, shot)`, `control.barMax(C, shot)`, the HUD bar and the DEBUG page (SHOT BAR FILL) read it.
+- `kicks.shotBar.vzExp` 1.5 → 1.8: with a faster bar a shot stays low over a longer share of the bar, so the owner keeps the control over height.
+- Measured (u22-feel --shots, 11–28 m): before, the shot was on target up to a 0.44 s hold and went over the bar from 0.50 s (28 %) and 0.55 s (50 %). Now it is on target up to 0.32 s (vz 7.6) and goes over from 0.36 s (44 %) and a full 0.40 s (67 %). Power, height and curve per bar fraction are unchanged apart from vzExp; only the time to reach each fraction changed.
+- The CPU does not use the bar: the fun gate does not change because of C1.
+
+### D-U22-A1: the through ball leads the runner by 2–12 m (was 3–22 m) (owner chose A1, 2026-12-18)
+- `kicks.thruPass.ahead_m` [2, 12]. The weighted ball the owner was offered as part of A1 (it arrives at 9–15 m/s, `arrive_mps`) was measured and rejected: target reached 2–18 %, because CPU defenders cut a slower ball. A receiver who sprints to meet the ball was also tried: 28–38 % against 46 % without it. Both were removed, code and keys.
+- Measured (u22-feel, human Y to an open-lane forward, bar 0.25/0.5/0.75/1): target received 34 % → 46 % (n 320; final run 47 %, n 174). The full bar went from 13 % to 23–33 %. At the kick, a defender was closer to the spot than the receiver at f 1 in 96 % of passes, now 57 %.
+
+### D-U22-B1: graded first touch on team-mates' balls in the air (owner chose B1, 2026-12-18)
+- `dribble.firstTouch` (actions.firstTouch). It applies to a loose ball last played by a team-mate (not by himself), above `footZ_m` 0.5 and up to `maxZ_m` 1.5, within his trap reach; keepers are excluded.
+  - Difficulty q = relative speed / thr, plus `thighPen` 0.15 or `chestPen` 0.3 (above `chestZ_m` 0.95), × (1 ± `jitter` 0.15) (one PRNG draw).
+  - thr is the U5/U11 trap threshold by skill, with skill = dribbling blended with vision (`visionW` 0.3), plus the human receiver bonus.
+  - q ≤ 1: the ball is controlled at his feet, with the 'trap' act (thigh or chest pose for `act_s` 0.3).
+  - 1 < q ≤ `qMax` 2.5: a heavy touch. The ball leaves along its line ± `spread_deg` 25 at lerp(`esc_mps` [2, 8]), he can't touch it for `noOwn_s` 0.3, and it is still his team's ball.
+  - q > qMax: the old body rebound.
+  - The same rule applies to the CPU and to humans.
+- The intended receiver of a team-mate's loose ball now goes for the first predicted point ≤ maxZ_m (ai/intercept.js), not header height. 93 % of human lofted passes used to reach him above 1.4 m.
+- Ground balls (≤ footZ_m) keep the U11 rule. A first version graded every ball: in the 40-match fun gate goals went 2.42 → 1.88 (gate failed), fouls 4.93 → 8.55, reds 0.08 → 0.28, CPU pass completion 0.91 → 0.85. Rejected.
+- Other rules:
+  - The referee's contest-foul roll runs only on a controlled touch.
+  - The CPU carrier keeps deciding during 'trap': pausing him raised fouls.
+  - The player who touched the ball last keeps the U11 rule. Before this, in the keeper probe, a shooter "controlled" his own shot coming back off the keeper's body at 0.9 m, and dive angles went 7° → 16°.
+- Net: act 'trap' = ACTS[17], snapshot act code TRAP_CODE 40 + part (3 bits), PROTO 8 → 9 (an old client would decode an unknown act).
+- Animations: `ctrl_thigh`, `ctrl_chest` (tools/anim/specs/gen/u22_control.mjs, derived from idle / run keys); the view picks them by p.actDir.
+- Measured (u22-feel, 24 matches; the "off" run is with firstTouch.enabled=false):
+  - Human loft to the target: 6 % → 50 %. The receiver ends up with the ball: 7 % → 51 %.
+  - CPU lob, the receiver ends up with the ball: 54 % → 55 %.
+  - Through pass: unchanged (48 % / 47 %).
+- Fun gate, 100 matches, off → on:
+  - Goals 2.22 → 2.15, shots 13.7 → 14.5, save rate 0.54 → 0.59.
+  - Fouls 5.50 → 6.30 (+15 %, inside the 4–10 band), yellows 1.55 → 1.63, reds 0.12 → 0.16.
+  - CPU long-pass attempts 34.1 → 24.3, completed 18.7 → 15.1. Pass completion 0.90 both.
+- Determinism: GOLDEN_AI_3600 2442463927 → 468371228. The U21 "rules absent" pin keeps 2622139361 with firstTouch off and ahead_m [3, 22], and pins the shipped values at 1428595346.

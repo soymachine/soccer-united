@@ -4672,3 +4672,44 @@ Stream G2 (UI-U21 §6.1 row G2): every INTERNATIONAL CUP screen and the TEAM EDI
 
 ## U21/orchestrator — 0.7.1 hosting deploy (2026-12-18)
 - **Hosting**: owner approved; `src/version.js` 0.7.1; deployed `main` (074a564) through the Firebase MCP deploy as Hosting version b1723c68be8ec6c4. Checked live: version.js 0.7.1, title V0.7.1 with no console errors; players.json has no p1990-1203 and R. Meyar at 189 cm; .env, tools/, docs/ return 404.
+
+## U22/feel — match feel: through pass, long-ball control, shot bar (2026-12-18)
+- **Probe**: new `tools/qa/u22-feel.mjs` (headless).
+  - A scripted human plays Y / B passes to an open forward with the bar at 0.25 / 0.5 / 0.75 / 1. It reports the outcome of each pass and why the receiver did or did not take the ball at its first reach.
+  - A table of every named-receiver kick by team and type.
+  - `--shots`: on target / over / wide by hold time of the SHOOT bar.
+- **C1 (D-U22-C1)**: the SHOOT bar fills in 0.40 s, the loft and through bars stay at 0.55 s, and the shot height curve is now `vzExp` 1.8.
+  - Code: `controls.shotBarTime_s`; kickplan.js barFrac(…, shot); control.js barMax(…, shot) on the shot, set-piece shot and punt paths; hud.js; debug-tune.js (SHOT BAR FILL row; ASSIST COOLDOWN moved to the SPRINT page so BARS + SWITCH keeps 14 rows).
+  - A shot is on target up to a 0.32 s hold and goes over the bar from 0.36 s. It used to go over from 0.50 s.
+- **A1 (D-U22-A1)**: `kicks.thruPass.ahead_m` [2, 12] (was [3, 22]). The human through pass reaches the target 34 % → 46–47 %.
+  - The weighted ball (arrive_mps) and the meeting sprint were measured worse and were removed.
+- **B1 (D-U22-B1)**: graded first touch for team-mates' balls in the air.
+  - Code: `dribble.firstTouch`; actions.js possession / firstTouch / touchSkill, plus the 'trap' end in stepActs.
+  - ai/intercept.js: the receiver goes for a point he can control, ≤ 1.5 m.
+  - ai/carrier.js: decisions during 'trap'.
+  - state.js: ACTS + 'trap'.
+  - net/codec.js: TRAP_CODE 40. net/room.js: PROTO 9.
+  - Animation: engine/anim/clip.js + data/anim/ctrl_thigh.json and ctrl_chest.json (tools/anim/specs/gen/u22_control.mjs), view/match.js 'trap' → clip. Pose shots in docs/tracking/rounds/U22/.
+  - Human loft received 6 % → 50 %. CPU lob unchanged (54 → 55 %).
+  - Fun gate, 100 matches: pass. Goals 2.22 → 2.15, fouls 5.50 → 6.30, reds 0.12 → 0.16, CPU long-pass attempts 34 → 24.
+- **HOW TO PLAY** (src/game/menus.js HOW, also the v2 controls screen):
+  - "SHOOT: FAST BAR, POWER + HEIGHT (RED)" and a new line "HIGH BALL: CHEST/THIGH, SKILL = TOUCH".
+  - The legacy 320×256 panel's section spacing is 1 px tighter so it still fits. Checked in legacy, v2 full and compact.
+- **Tests updated (intended changes)**:
+  - ai.test GOLDEN_AI_3600 → 468371228 (explained in the comment).
+  - u21-match-rules: the pre-U21 pin holds with the U22 knobs off; the shipped values are pinned at 1428595346.
+  - sim.test shot-bar ticks (6 / 14 / 40). fun-critic 1-v-1 hold 26 → 19 ticks (same bar fraction).
+  - u11-reception OLD rule also disables firstTouch. u16-skills: 'skill' index 16. critic-b3-net: PROTO 9.
+  - u17-solo camera LOOK: kick-off ticks after a goal are excluded (teleport with no director cut, unrelated to LOOK). u10-controls bar tests.
+- **Verified**:
+  - Non-browser 916: all pass except the known match-view "22 figures" (and knockout "winner after 90" when it shows up) and 3 todo.
+  - The AI cost and manager timing tests failed only while the fun gate ran in parallel; they pass alone.
+  - Keeper probe identical to main (24 dives, 7.42°).
+  - With firstTouch off and ahead_m [3, 22], the CPU match is hash-identical to main.
+  - Browser, 12 files: u10-controls, u9-controls, boot, anim, poses, match, hud, determinism, net, debug, u21-menus, front-online, all pass.
+- **Open issues**:
+  - Fouls +15 % (inside the band).
+  - CPU long passes are tried less often (34 → 24 per match).
+  - The probe's "took at first reach" column still uses the U11 threshold.
+  - The thigh / chest poses are subtle at 16×27 px.
+  - Needs an owner playtest of the feel. Not merged to main, not deployed.

@@ -19,7 +19,7 @@ import { createLayer } from '../src/engine/render/font.js';
 
 const { T, teams } = loadData();
 const D = T.gameplay.dribble;
-const OLD = { trapMateDist_m: D.trapDist_m, trapRcvDist_m: D.trapDist_m, trapMateMaxZ_m: D.ownMaxZ_m };
+const OLD = { trapMateDist_m: D.trapDist_m, trapRcvDist_m: D.trapDist_m, trapMateMaxZ_m: D.ownMaxZ_m, firstTouch: { ...D.firstTouch, enabled: false } };   // U22: firstTouch.maxZ_m replaces trapMateMaxZ_m
 function withTune(patch, fn) {
   const keep = {}; for (const k in patch) { keep[k] = D[k]; D[k] = patch[k]; }
   try { return fn(); } finally { Object.assign(D, keep); }

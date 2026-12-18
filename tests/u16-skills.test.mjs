@@ -63,7 +63,7 @@ test('skillPick: ahead = knock-on, side (60–120°) = cut to that side, back = 
   assert.equal(skillPick(S, f, f - 180 * D, 1), SK.DRAGBACK);
   assert.equal(skillPick(S, f, f, 0), SK.STEPOVER, 'U17/R2: neutral stick = stepover');
   assert.deepEqual([...SKILLS], ['none', 'cut', 'knockon', 'dragback', 'stepover', 'roulette', 'bite'], '5 moves + none + the bitten defender fit the 3-bit kind');
-  assert.equal(ACTS[ACTS.length - 1], 'skill');
+  assert.equal(ACTS.indexOf('skill'), 16);   // (U22: 'trap' appended after it)
 });
 
 test('CUT: 1.5–2 m sideways to the stick side in dur_s, the ball stays at his feet; both sides mirror', () => {

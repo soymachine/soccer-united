@@ -212,11 +212,11 @@ export const DEBUG_PAGES = [
     S('ai.switching.goalSide_s', 'SWITCH GOAL-SIDE', 0, 2, 0.05, 'S', 'PREFER MATES BETWEEN BALL AND OUR GOAL'),
     S('ai.switching.behind_sPerM', 'SWITCH BEHIND PLAY', 0, 0.3, 0.005, 'S/M', 'PER METRE BEHIND THE PLAY'),
     S('ai.switching.stickBonus_s', 'SWITCH STICK BONUS', 0, 3, 0.05, 'S', 'PREFER MATES IN THE STICK DIRECTION'),
-    S('ai.switching.assistCooldown_s', 'ASSIST COOLDOWN', 0, 3, 0.05, 'S', 'ASSISTED SWITCH: MIN TIME BETWEEN SWITCHES'),
   ], info: null },
 
   // U10 (D-U10-2): SPRINT (gameplay.player.sprint, dribble.sprintLead_m)
   { id: 'sprint', title: 'SPRINT', rows: [
+    S('ai.switching.assistCooldown_s', 'ASSIST COOLDOWN', 0, 3, 0.05, 'S', 'ASSISTED SWITCH: MIN TIME BETWEEN SWITCHES'),   // U22: moved from BARS + SWITCH (shot bar row added there)
     S('gameplay.player.sprint.speedMul', 'SPRINT SPEED', 1, 1.6, 0.01, 'X', 'TOP SPEED FACTOR AT PACE 5'),
     S('gameplay.player.sprint.speedMulPerPoint', 'SPRINT PER PACE', 0, 0.06, 0.005, 'X', 'EXTRA FACTOR PER PACE POINT ABOVE 5'),
     S('gameplay.player.sprint.drain_s', 'SPRINT LASTS', 1, 10, 0.25, 'S', 'FULL ENERGY TO EMPTY WHILE SPRINTING'),

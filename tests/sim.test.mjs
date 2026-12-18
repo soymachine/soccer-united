@@ -112,7 +112,7 @@ test('hold SHOOT = shot; power grows with the bar; a full bar kicks at power 1',
     const k = ev.find((e) => e.kind === 'kick' && e.by === i);
     return k;
   };
-  const a = shot(14), b = shot(30), c = shot(59);
+  const a = shot(6), b = shot(14), c = shot(40);   // U22 (D-U22-C1): shot bar 0.4 s = 24 ticks (was 0.55 s: 14 / 30 / 59)
   for (const k of [a, b, c]) { assert.ok(k); assert.equal(k.type, 'shot'); }
   assert.ok(a.power < b.power && b.power < c.power, `${a.power} < ${b.power} < ${c.power}`);
   assert.equal(c.power, 1);

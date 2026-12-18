@@ -99,7 +99,7 @@ function shot(seed, x, dy, hold, tx, settle = 0) {
   return ev.some((e) => e.kind === 'goal' && e.team === 0);
 }
 test('fixed: 1-v-1 from 11 m, far-corner aim, scores sometimes but not always (x 28, was 0/10)', () => {
-  let g = 0; for (let s = 0; s < 10; s++) g += shot(100 + s, CX - 6, 11, 26, CX + 4.7) ? 1 : 0;
+  let g = 0; for (let s = 0; s < 10; s++) g += shot(100 + s, CX - 6, 11, 19, CX + 4.7) ? 1 : 0;   // U22 (D-U22-C1): hold 19 of the 24-tick shot bar = the old 26 of 33 (f 0.79)
   assert.ok(g >= 2 && g <= 9, `goals ${g}/10`);
 });
 // U10 (D-U10-1): the carrier no longer slows while charging and the bar is 0.55 s, so with the
