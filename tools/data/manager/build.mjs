@@ -197,7 +197,7 @@ export function build({ year = 1990 } = {}) {
         const reg = regularity({ seasonApps: r.apps, leagueGames: info.games, spellApps: r.spell?.caps, spellFrom: r.spell?.years?.from, spellTo: r.spell?.years?.to });
         const O = overallReal({ age, caps, reg, clubLevel, lf });
         const gpg = r.apps ? (r.goals ?? 0) / r.apps : r.spell?.caps ? (r.spell.goals ?? 0) / r.spell.caps : null;
-        const heightCm = r.heightCm ?? genHeight(finalPos, hr);
+        const heightCm = bo?.heightCm ?? r.heightCm ?? genHeight(finalPos, hr);
         const opts = { goalsPerGame: gpg, heightCm, age };
         const p = {
           name: nm.name, short: nm.short, shortAscii: nm.shortAscii, nat,
@@ -209,7 +209,7 @@ export function build({ year = 1990 } = {}) {
             member: r.sure ? r.member : `${r.member}-edge`,
             birth: bo ? 'override' : r.birthDate ? (r.src?.birthDate ?? 'article') : 'gen',
             pos: pos ? (r.src?.pos ?? 'article') : 'gen',
-            height: r.heightCm ? (r.src?.height ?? 'article') : 'gen',
+            height: bo?.heightCm ? 'override' : r.heightCm ? (r.src?.height ?? 'article') : 'gen',
             apps: r.apps != null ? 'season' : r.spell?.caps != null ? 'spell' : 'none',
             nat: natCode(r.nat) ? (r.src?.nat ?? 'season') : natCode(r.national?.team) ? 'article' : 'league',
             foot: r.foot ? 'wikidata' : 'gen',

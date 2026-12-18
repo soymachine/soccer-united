@@ -45,7 +45,8 @@ export function rerate(p, key, ov, { year = 1990, league }) {
   const oldAge = year - parseInt(p.birth.slice(0, 4), 10), newAge = year - parseInt(ov.birth.slice(0, 4), 10);
   const caps = ov.recon?.caps ?? 0;
   const gpg = ov.recon?.apps ? (ov.recon.goals ?? 0) / ov.recon.apps : null;
-  const opts = (age) => ({ goalsPerGame: gpg, heightCm: p.heightCm, age });
+  const h2 = ov.heightCm ?? p.heightCm;            // U21: optional height override (heading term + look.height)
+  const opts = (age, heightCm = p.heightCm) => ({ goalsPerGame: gpg, heightCm, age });
   const seed = /^Q\d+$/.test(key) ? key : null;
   const dO = deltaO(oldAge, newAge, caps, lf);
   let attrs, potential, info;
@@ -60,7 +61,7 @@ export function rerate(p, key, ov, { year = 1990, league }) {
     if (!fits.length) throw new Error(`${p.id}: no overall reproduces the shipped attributes (seed ${seed})`);
     const outcome = (O) => {
       const O2 = clamp(O + dO, 2, 9);
-      const a = attrsFrom(O2, p.pos, seed, opts(newAge));
+      const a = attrsFrom(O2, p.pos, seed, opts(newAge, h2));
       return { attrs: ATTRS.map((k) => a[k]), potential: potentialOf(O2, newAge, caps) };
     };
     const outs = new Map();
@@ -72,6 +73,7 @@ export function rerate(p, key, ov, { year = 1990, league }) {
     // unknown seed: shift each attribute by ΔO and its own age-term change (keeper rules as attrsFrom)
     const a = {};
     ATTRS.forEach((k, i) => { a[k] = Math.round(clamp(p.attrs[i] + dO + ageTerm(k, newAge) - ageTerm(k, oldAge), 1, 10)); });
+    if (p.pos !== 'GK' && h2 && p.heightCm) a.heading = Math.round(clamp(a.heading + clamp((h2 - 180) / 6, -1.5, 1.5) - clamp((p.heightCm - 180) / 6, -1.5, 1.5), 1, 10));
     if (p.pos === 'GK') { a.shooting = Math.min(a.shooting, 4); a.tackling = Math.min(a.tackling, 5); a.heading = 3; a.dribbling = 3; } else a.keeping = 1;
     attrs = ATTRS.map((k) => a[k]);
     // O estimate: the position mean the build's profile implies (attrMean of the shipped attrs ≈ O + small offset)
@@ -80,8 +82,9 @@ export function rerate(p, key, ov, { year = 1990, league }) {
     potential = potentialOf(O2, newAge, caps);
     info = { method: 'shift', dO: +dO.toFixed(3) };
   }
-  const src = { ...p.src, birth: 'override' };
-  const base = { ...p, birth: ov.birth, attrs, potential, src };
+  const src = { ...p.src, birth: 'override', ...(ov.heightCm ? { height: 'override' } : {}) };
+  const look = ov.heightCm ? { ...p.look, height: h2 < 175 ? 0 : h2 < 185 ? 1 : 2 } : p.look;   // squad.mjs lookOf
+  const base = { ...p, birth: ov.birth, heightCm: h2, attrs, potential, look, src };
   const nm = { ...base, attrs: named(attrs) };
   const rec = { ...base, contract: contractOf(nm, p.club), value: valueOf(nm) };
   const order = Object.keys(p);
@@ -102,7 +105,7 @@ function main() {
     const i = data.players.findIndex((p) => p.id === ov.id);
     if (i < 0) throw new Error(`${key}: no player ${ov.id}`);
     const p = data.players[i];
-    if (p.birth === ov.birth && p.src?.birth === 'override') { console.log(`${p.id} ${p.name}: already patched`); continue; }
+    if (p.birth === ov.birth && p.src?.birth === 'override' && (ov.heightCm == null || p.heightCm === ov.heightCm)) { console.log(`${p.id} ${p.name}: already patched`); continue; }
     const { rec, info } = rerate(p, key, ov, { year, league: leagueOf.get(p.club) });
     data.players[i] = rec;
     console.log(`${p.id} ${p.name} (${p.club}): ${p.birth} → ${rec.birth}; age ${info.oldAge} → ${info.newAge}; ${info.method}${info.O ? ` O ${info.O.join('..')} (${info.outcomes} outcome${info.outcomes > 1 ? 's' : ''})` : ''} ΔO ${info.dO}`);

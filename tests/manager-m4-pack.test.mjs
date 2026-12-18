@@ -236,7 +236,13 @@ test('only the 5 overridden records differ from the committed players.json (when
     assert.equal(a.id, b.id);
     if (!ids.has(a.id)) { assert.deepStrictEqual(a, b, a.id); continue; }
     // the record may change only in birth and what the build derives from the age
-    const keep = (p) => { const { birth, attrs, potential, contract, value, src, ...rest } = p; const { birth: sb, ...srest } = src; return { ...rest, src: srest }; };
+    // (U21: plus the height, look.height and src.height when the override carries a heightCm)
+    const hOv = FIXED.find(([, o]) => o.id === a.id)?.[1].heightCm != null;
+    const keep = (p) => {
+      const { birth, attrs, potential, contract, value, src, ...rest } = p; const { birth: sb, ...srest } = src;
+      if (hOv) { delete rest.heightCm; rest.look = { ...rest.look, height: null }; delete srest.height; }
+      return { ...rest, src: srest };
+    };
     assert.deepStrictEqual(keep(a), keep(b), a.id);
     assert.deepStrictEqual(Object.keys(a), Object.keys(b), 'key order kept');
     if (b.src.birth !== 'override') {

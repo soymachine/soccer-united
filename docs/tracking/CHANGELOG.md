@@ -4663,3 +4663,8 @@ Stream G2 (UI-U21 §6.1 row G2): every INTERNATIONAL CUP screen and the TEAM EDI
 
 ## U21/orchestrator — 0.7.0 hosting deploy (2026-12-18)
 - **Hosting**: deployed `main` (01677f7) with the owner's approval through the Firebase MCP deploy (owner signed in to the Firebase CLI in this session) as Hosting version 42913bfba25d3d5b. Checked live: version.js serves 0.7.0, the title shows V0.7.0 with no console errors; src/game/ui/runtime.js and src/game/manager/events.js are served; .env, tools/, docs/ return 404.
+
+## U21/orchestrator — Meyar height (owner decision) (2026-12-18)
+- **What changed**: `tools/data/manager/birth-overrides.json` gains an optional `heightCm` (R. Meyar, Q122054: 189, the footballer's article; the shipped 184 was generated); `build.mjs` and `birth-patch.mjs` apply it (src.height `override`, look.height from squad.mjs's bands, heading term for outfield players); `data/manager/1990/players.json` p1990-3239: heightCm 184 → 189, look.height 1 → 2 (GK: attributes unchanged); tests/manager-m4-pack.test.mjs allows the height fields on overrides that carry one.
+- **Verified**: `node --test tests/manager-*.test.mjs tests/lint.test.mjs` 147/147.
+- **Open issue**: p1990-1203 "Sanchys" (esp-madrid) is a duplicate of p1990-1197 "M. Sanchys" (same 1965-05-23 birth, club and position) since the U20 birth fix; copying the data would make two identical players. Owner to choose: remove the duplicate (old saves must tolerate the missing id) or keep it.

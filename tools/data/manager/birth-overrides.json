@@ -1,5 +1,5 @@
 {
- "_doc": "U20/M4-C birth-date overrides (tool-side; read by build.mjs, applied before the age-dependent ratings). Key = Wikidata id of the article the probe matched (cache records), or '<clubId>:<shipped name>' when the id is not known. Value: { note: '<shipped altered name> (club)', birth: 'YYYY-MM-DD' (year-only knowledge: YYYY-07-01, the build's convention), why, source, id: shipped player id (for birth-patch.mjs), recon?: { caps, goals?, apps? } (national caps; spell goals / apps for the goals-per-game shooting term) = the cache facts birth-patch.mjs needs to redo the age-dependent ratings without the cache }. When the matched article is the wrong person and the real 1990 birth date is unknown, birth = the build's own no-date default (<year − 25>-07-01).",
+ "_doc": "U20/M4-C birth-date overrides (tool-side; read by build.mjs, applied before the age-dependent ratings). Key = Wikidata id of the article the probe matched (cache records), or '<clubId>:<shipped name>' when the id is not known. Value: { note: '<shipped altered name> (club)', birth: 'YYYY-MM-DD' (year-only knowledge: YYYY-07-01, the build's convention), why, source, id: shipped player id (for birth-patch.mjs), heightCm?: real height when the shipped one came from the wrong article (U21), recon?: { caps, goals?, apps? } (national caps; spell goals / apps for the goals-per-game shooting term) = the cache facts birth-patch.mjs needs to redo the age-dependent ratings without the cache }. When the matched article is the wrong person and the real 1990 birth date is unknown, birth = the build's own no-date default (<year − 25>-07-01).",
  "Q776310": {
   "note": "Sanchys (esp-madrid)",
   "birth": "1965-05-23",
@@ -14,6 +14,8 @@
   "why": "the season page links the third goalkeeper to a 1910-born film director of the same name; the Dortmund goalkeeper 1983-91 is the 1955-born one",
   "source": "de.wikipedia (the footballer's article) + Wikidata, 2026-12-17",
   "id": "p1990-3239",
+  "heightCm": 189,
+  "heightWhy": "the shipped 184 was generated (the director's article has none); the footballer's article gives 189 (U21, owner decision)",
   "recon": { "caps": 0 }
  },
  "Q6388418": {
