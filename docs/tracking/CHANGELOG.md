@@ -4769,3 +4769,10 @@ Stream G2 (UI-U21 §6.1 row G2): every INTERNATIONAL CUP screen and the TEAM EDI
   - The free pass reaches the target less often than the snap (a human aims better than the probe bot, still to confirm).
   - A long free pass with nobody near can outrun the runner, because vMul 1.15 is kept for the contested case.
   - The loft-height complaint is not reproduced.
+
+## U23/orchestrator — 0.9.0 hosting deploy (2026-12-18)
+- **Hosting**: owner approved merge + deploy. `src/version.js` 0.9.0; `main` fast-forwarded to ba822ff (U23 free through pass, through lob, aim line) and deployed through the Firebase MCP deploy as Hosting version a9376e68fb02173c.
+- **Checked live**:
+  - version.js 0.9.0; the title shows V0.9.0, no console errors, __SU ready.
+  - actions.js has freeThru; hud.js has drawAim.
+  - .env, tools/, docs/ return 404.
