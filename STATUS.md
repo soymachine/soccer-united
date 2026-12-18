@@ -1,6 +1,6 @@
 # STATUS — Soccer United (owned by orchestrator)
 
-_Last updated: 2026-12-18 — U21 (new UI layer on every screen + historical rule events) v0.7.1 — U20 (manager M4) v0.6.0 — U19 (manager M3) v0.5.0 — U18 (M2, J3, R3) v0.4.0 — U17 — U16 (R1 dribbling, J1 single-player, M0 manager data probe; not deployed, next deploy 0.2.0) — previous: v0.1.2 (U15): CPU winger runs and short support, 2 v 1 and basculación, low keeper dive, cup fatigue/injuries/form, 23-man squads, pass power, HUGE ×1.3 (see CHANGELOG)_
+_Last updated: 2026-12-18 — U22 feel probe finished (tools only) — U21 (new UI layer on every screen + historical rule events) v0.7.1 — U20 (manager M4) v0.6.0 — U19 (manager M3) v0.5.0 — U18 (M2, J3, R3) v0.4.0 — U17 — U16 (R1 dribbling, J1 single-player, M0 manager data probe; not deployed, next deploy 0.2.0) — previous: v0.1.2 (U15): CPU winger runs and short support, 2 v 1 and basculación, low keeper dive, cup fatigue/injuries/form, 23-man squads, pass power, HUGE ×1.3 (see CHANGELOG)_
 
 ## Goal
 Browser 90s-style top-down pixel soccer, own WebGL engine (no libraries),
@@ -81,6 +81,14 @@ online multiplayer by room code on a free backend.
 - fun100 auto PASS on 3 seed sets (2.06–2.34 goals, 20.4–21.6 s/shot) but partly via a curled-shot stat fix: real shot volume 10.5/match vs U4 14.2.
 - All presets 30–70 % pts vs BALANCED on seeds 1–80 (LOW BLOCK 26 % on seeds 1001+). 7/9 presets still fail ≥1 fine identity check (MID BLOCK compactness, POSSESSION share, DIRECT pass length, PA/ASF PPDA).
 - node --test 430: 427 pass / 0 fail / 3 todo. Ref scene byte-identical. Report docs/tracking/rounds/U5/U5.md.
+
+## U22 probe (match feel; tools only, no game change) — 2026-12-18
+- `tools/qa/u22-feel.mjs` finished (D-U22-probe-1/2): the human side is now a "pilot" (the CPU AI plays all 11 of team 0) and every human pass (THROUGH Y / LOFTED B / tap A, bar f 0.25–1.0, stick at the mate) is played in a fork of the match, so the match stays balanced: 24 matches 31–34 (2.71 goals). The old makeBot side lost 0–182 over the same 24; no `fun*` tool has a better human bot. `--bot script` keeps it for comparison.
+- Receptions are exact: possession() replayed on a shadow step (trap thresholds 0); 19,318 / 19,349 ticks agree with the real step. Deterministic (two runs, identical JSON). ~25 s for 24 matches, ~640 judged passes.
+- Findings (24 matches, receiver stick neutral): THROUGH pass reaches the target 26 % (f 0.25 53 % → f 1.0 10 %), 68 % cut by an opponent at ~57 % of the way with the ball down to ~5 m/s; at the kick the target spot is 13.5 m from the receiver and an opponent is nearer to it 68 % of the time; when he gets there he takes it 95 %. Steering at the ball: 42 %.
+- LOFTED pass reaches the target 11 % (18 % out of play). It reaches him 72 % of the time but he takes it only 13 %: 82 % of first reaches are too high (mean z 1.87 m, 81 % above 1.4 m vs trapMateMaxZ 0.85), and 71 % of those also faster than his threshold → height first, speed second. CPU lobs (both teams): taken 58 % at first reach, misses 96–98 % too high. Ground passes: 98 % taken at first reach.
+- Tap pass A on the same forward 8–40 m balls: 63 % complete (CPU passes 90 %). SHOOT bar on target 100 % up to f 0.2, 83 % at 0.8, 39 % at 1.0 (50 % over).
+- Next: the U22 conversation (docs/design/NEXT-U22-PROMPT.md on branch claude/practical-fermat-sbezcl): options for a) through pass, b) graded first touch, c) shot bar, measured with this probe.
 
 ## U21 result (UI overhaul base + historical rule events; on branch) — 2026-12-18
 - Contracts: docs/design/UI-U21.md, docs/design/MANAGER-EVENTS.md. Stream reports docs/tracking/rounds/U21/.

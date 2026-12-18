@@ -1906,3 +1906,24 @@ No confetti / dot animation on the v2 champion and online-wait screens: an anima
 `browser-cup-coop` drives the cup by legacy items and synchronous `nav` calls; it runs with
 `&ui=legacy` (its network / co-op checks are what it is for) and the v2 cup has its own node and
 browser tests.
+
+### D-U22-probe-1 — the feel probe plays human passes in forks of a CPU-vs-CPU match
+`tools/qa/u22-feel.mjs` no longer uses the scripted human (`tests/helpers` makeBot) as the human
+side: it loses 0–8 / 0–9 on every level (fun-critic `matches`) and 0–182 over 24 probe matches, so
+every pass was made from a besieged team. No `tools/qa/fun*` tool has a better human bot (fun.mjs is
+AI vs AI, fun-play / fun-critic use makeBot). Instead the CPU AI plays all 11 of team 0 ("pilot":
+the human slot holds no player) and, when a team-0 carrier far from goal has an open lane to a
+team-mate further up, the probe copies the match (`state.clone` / `copyInto`), takes control of the
+carrier in the copy (`setControl`) and plays the human pass from InputFrames on a second sim until
+the pass ends; the main match never sees it. Why: the main match stays a balanced AI-vs-AI match
+(24 matches 31–34) whatever the passes do (inline passes, even with an 8–30 s gap, dragged the
+human side to 7–23 … 39–75 because 70–90 % of through / lofted balls were lost), and the sample size
+no longer costs balance (~25 judged passes a match). `--bot script` keeps the old makeBot side.
+
+### D-U22-probe-2 — receptions judged by replaying possession() on a shadow step
+The first touch is judged from the state possession() actually sees (after players, ball physics and
+body contacts, before the trap): for ticks with a tracked receiver within 4 m of a loose ball the
+probe steps a copy on a sim whose trap thresholds are 0 (only possession() reads them) and replays
+the eligibility / nearest / relative-speed rule. The old pre-step estimate disagreed with the game
+(CPU passes "too fast" 98 % of misses while 82 % were received). Fidelity is printed every run:
+19,318 / 19,349 ticks agree (the rest: a trap undone in the same tick, e.g. auto-steal / contest).
