@@ -15,11 +15,12 @@ import { fmtMoney } from '../../manager/finance.js';
 
 const C = UI;
 
-/** The rail: frame.js NAV_ITEMS + TRANSFERS after OFFERS. */
+/** The rail: frame.js NAV_ITEMS + TRANSFERS after OFFERS + CONTROLS at the end (U24, D-U24-6). */
 export const MGR_NAV = Object.freeze([
   ...NAV_ITEMS.slice(0, 5),
   { id: 'transfers', icon: ICON.chart, label: 'TRANSFERS', help: "THIS SEASON'S MOVES" },
   ...NAV_ITEMS.slice(5),
+  { id: 'controls', icon: ICON.pad, label: 'CONTROLS', help: 'KEYS AND PAD BUTTONS FOR THE MATCHES' },
 ]);
 
 /** Short labels for compact panes. */
@@ -58,6 +59,7 @@ export function createShell(ms, api) {
       { label: 'THE BOARD', run: () => api.openBoard() },
       '-',
       { label: 'SAVE...', run: () => saveModal(ui) },
+      { label: 'CONTROLS', run: () => api.openControls() },   // U24 (D-U24-6)
     ],
     league: (ui) => [
       { label: 'LEAGUE TABLE', run: () => api.openTable() },
@@ -85,6 +87,7 @@ export function createShell(ms, api) {
       case 'results': if (!api.openResults()) ui.toast({ kind: 'info', lines: ['NO RESULTS YET', 'PLAY OR SIMULATE THE FIRST MATCHDAY'] }); return;
       case 'news': api.openNews(); return;
       case 'save': saveModal(ui); return;
+      case 'controls': api.openControls(); return;   // U24 (D-U24-6): the CONTROLS screen; BACK returns here
       default: break;
     }
   }

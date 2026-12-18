@@ -1,4 +1,4 @@
-// menus-ui/controls.js — U21 G1: the v2 CONTROLS (keyboard remap) and HOW TO PLAY screens.
+// menus-ui/controls.js — U21 G1: the v2 CONTROLS (keyboard remap; U24: + the pad buttons) and HOW TO PLAY screens.
 // CONTROLS: the P1 / P2 key table (click or FIRE on a cell → "PRESS A KEY" capture: menus.js
 // controlsInput takes the raw keycap, swaps a key that was in use, refuses reserved keys), RESET
 // KEYS (confirmed by a modal), HOW TO PLAY, and the fixed pad / touch buttons beside it.
@@ -9,7 +9,7 @@ import { C, chrome, menuHints, centreX, T, TR, TC, fit, fillRect, strokeRect, tw
 import { pane, keycap, keycapW } from '../../ui/kit.js';
 import { button, tabs } from '../../ui/widgets.js';
 
-/** Pad buttons (fixed mapping; input/gamepad.js) and touch buttons (input/touch.js). */
+/** Pad buttons (the defaults; U24: remappable, input/gamepad.js PAD_ACTIONS) and touch buttons (input/touch.js). */
 export const PAD_ROWS = Object.freeze([
   ['A', 'PASS / SWITCH'], ['B', 'LOFTED PASS / CALL'], ['X', 'SHOOT (HOLD = POWER)'], ['Y', 'THROUGH BALL'],
   ['RT', 'SPRINT'], ['LT+RT', 'TAKE THE KEEPER'], ['LB RB', 'SWITCH PLAYER'], ['L3', 'LOOK AT THE BALL'], ['START', 'PAUSE'],
@@ -40,8 +40,8 @@ export function createControls(m, api, fm) {
   function draw(ui, uctx) {
     const L = ui.layer, compact = uctx.mode === 'compact';
     const rect = chrome(ui, uctx, {
-      crumbs: ['OPTIONS', 'CONTROLS'], back: () => m.handle({ type: 'back' }),
-      hints: ctl.wait ? () => [['ANY KEY', 'SET'], ['ESC', 'CANCEL']] : menuHints({ key: [['ENTER', 'CHANGE KEY']] }),
+      crumbs: [String(m.prev[m.prev.length - 1] || '').startsWith('mgr') ? 'MANAGER' : 'OPTIONS', 'CONTROLS'], back: () => m.handle({ type: 'back' }),   // U24: opened from the manager rail
+      hints: ctl.wait ? () => [['ANY KEY', 'SET'], ['ESC', 'CANCEL']] : ctl.padWait ? () => [['PAD BUTTON', 'SET'], ['ESC', 'CANCEL']] : menuHints({ key: [['ENTER', 'CHANGE KEY']] }),
     });
     fm.sync(ui, 'controls', 'ct:', cellId(api.KEY_ROWS[0][0], 0));
     const [x0, x1] = centreX(rect, compact ? 620 : 600, compact ? 2 : 10);
@@ -85,14 +85,26 @@ export function createControls(m, api, fm) {
     // ---- pad / touch
     const px0 = tx1 + (compact ? 6 : 12);
     const half = compact ? bot : ((top + bot) >> 1) + 18;
-    pane(L, px0, top, x1, half - (compact ? 0 : 3), { title: compact ? 'PAD' : 'GAMEPAD', right: compact ? null : 'FIXED' });
-    let py = top + 16;
-    const kx = px0 + 6, lx = kx + Math.max(...PAD_ROWS.map(([k]) => keycapW(k))) + 5;
-    const lh = compact ? 11 : 12;
-    for (const [k, t] of PAD_ROWS) {
-      if (py + lh > half - 4) break;
-      keycap(L, kx, py - 1, k, 'pad'); T(L, fit(t, x1 - lx - 4), lx, py, C.W); py += lh;
+    // U24 (D-U24-6): the in-match pad buttons are remappable (click a button cell, press the pad button)
+    pane(L, px0, top, x1, half - (compact ? 0 : 3), { title: compact ? 'PAD' : 'GAMEPAD', right: compact ? null : 'CLICK TO CHANGE' });
+    let py = top + 15;
+    const lh = compact ? 11 : 12, pm = api.padMap(), bw = compact ? 42 : 48, bx1 = x1 - 6, bx0 = bx1 - bw;
+    for (const a of api.PAD_ACTIONS) {
+      if (py + lh > half - 22) break;
+      const on = ctl.padWait === a, name = api.padActionLabel(pm, a), label = api.PAD_LABEL[a];
+      T(L, fit(label, bx0 - px0 - 10), px0 + 6, py + 1, C.W);
+      const st = ui.region(`ct:pad:${a}`, bx0, py - 1, bx1, py + lh - 3, {
+        group: 'pad', ring: 'box', fire: () => { if (m.screen !== 'controls') return; if (on) api.stopPadCapture(); else api.startPadCapture(a); },
+        tip: [`PAD ${label}: ${name}`, { s: 'CLICK, THEN PRESS THE PAD BUTTON', ink: C.GR }],
+        help: on ? 'PRESS THE PAD BUTTON - ESC CANCELS' : `PAD ${label} - CLICK TO CHANGE`,
+      });
+      fillRect(L, bx0, py - 1, bx1, py + lh - 3, on ? C.Y : st.hover ? C.GA : C.LO);
+      strokeRect(L, bx0, py - 1, bx1, py + lh - 3, on || st.hover || st.focus ? C.W : C.HI);
+      TC(L, fit(on ? (((ui.tick >> 4) & 1) ? 'PRESS' : '') : name, bw - 4), bx0 + (bw >> 1) + 1, py, on ? C.K : C.Y, on ? NS : undefined);
+      py += lh;
     }
+    if (py + lh <= half - 20) { keycap(L, px0 + 6, py - 1, 'START', 'pad'); T(L, 'PAUSE (FIXED)', px0 + 6 + keycapW('START') + 5, py, C.GR); py += lh; }
+    button(ui, 'ct:padreset', px0 + 6, half - (compact ? 18 : 21), 'RESET PAD', { group: 'acts', disabled: api.defaultPad(), fire: () => { api.setPadMap(api.DEFAULT_PAD_MAP); api.note('PAD RESET'); }, tip: ['ALL PAD BUTTONS BACK TO THE DEFAULTS'] });
     if (!compact) {
       pane(L, px0, half + 3, x1, bot, { title: 'TOUCH', right: 'SEE TOUCH LAYOUT' });
       let ty = half + 19;

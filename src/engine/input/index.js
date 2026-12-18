@@ -27,6 +27,7 @@
 //                                       // withMouse = false: the pre-U21 answer (mouse use ignored; legacy screens)
 //   inp.bindings / inp.setBindings(b)   // U8: keyboard bindings (remappable; loadBindings / saveBindings / rebind)
 //   inp.captureKey(on)                  // U8: next presses come as { type: 'keycap', code } (CONTROLS remap)
+//   inp.padMap / setPadMap(m) / capturePad(on)   // U24: pad button remap ({ type: 'padcap', pad, btn })
 // Pad 0 → P1, pad 1 → P2.
 //
 // U21 (docs/design/UI-U21.md §2) — new nav events, all additive (legacy screens never see them:
@@ -166,9 +167,10 @@ export function cursorCss(shape, k = 1, doc = globalThis.document) {
 const CSS_FALLBACK = { arrow: 'default', hand: 'pointer', grab: 'grab', none: 'none' };
 const NAV_WASD = { KeyW: 'up', KeyS: 'down', KeyA: 'left', KeyD: 'right' };
 
-export function createInput({ getFrameRect, bindings = DEFAULT_BINDINGS, leftHanded = () => false, now = () => performance.now(), cursorTarget = null } = {}) {
+export function createInput({ getFrameRect, bindings = DEFAULT_BINDINGS, padMap = null, leftHanded = () => false, now = () => performance.now(), cursorTarget = null } = {}) {
   const kb = createKeyboard(window, now);
   const pads = createGamepads(undefined, now);
+  if (padMap) pads.setMap(padMap);   // U24 (D-U24-6): the saved pad remap ('su.pad')
   const queue = [];
   const push = (ev) => { if (queue.length < 64) queue.push(ev); };
   const touch = createTouch({
@@ -240,7 +242,7 @@ export function createInput({ getFrameRect, bindings = DEFAULT_BINDINGS, leftHan
   window.addEventListener('paste', onPaste);
 
   // event handlers hoisted (poll() runs every tick: no per-call closures)
-  const onPadNav = (type, pad) => { if (mode !== 'menu' && MENU_ONLY.has(type)) return; push({ type, pad }); };
+  const onPadNav = (type, pad, btn) => { if (mode !== 'menu' && MENU_ONLY.has(type)) return; push(btn != null ? { type, pad, btn } : { type, pad }); };   // U24: padcap carries the button
   function onKey(e) {
     // U8: CONTROLS remap — the next key press is reported raw ({ type: 'keycap', code })
     if (capture) { if (!e.repeat) push({ type: 'keycap', code: e.code }); return; }
@@ -323,6 +325,10 @@ export function createInput({ getFrameRect, bindings = DEFAULT_BINDINGS, leftHan
     setBindings(b) { bindings = b; },
     /** U8: report the next key presses raw as { type: 'keycap', code } (no nav events meanwhile). */
     captureKey(on) { capture = !!on; },
+    /** U24 (D-U24-6): the pad's in-match button map / replace it; capture the next button as { type: 'padcap', pad, btn }. */
+    get padMap() { return pads.map; },
+    setPadMap(m) { pads.setMap(m); },
+    capturePad(on) { pads.capture(on); },
     player(slot, out) {
       const B = bindings[slot];
       let dx = (anyDown(B.right) ? 1 : 0) - (anyDown(B.left) ? 1 : 0), dy = (anyDown(B.down) ? 1 : 0) - (anyDown(B.up) ? 1 : 0);

@@ -35,6 +35,7 @@ import { cupV2Providers } from './view/cup-ui/index.js';   // U21 G2: v2 cup scr
 import { applyCupCondition, setCupSquad } from './cup.js';
 import { createManagerScreens } from './view/manager-screens.js';   // U18 M2: MANAGER mode
 import { DEFAULT_BINDINGS, KEY_ACTIONS, RESERVED_KEYS, keyLabel, rebind } from '../engine/input/index.js';
+import { DEFAULT_PAD_MAP, PAD_ACTIONS, PAD_RESERVED, padLabel, padActionLabel, rebindPad } from '../engine/input/gamepad.js';   // U24 (D-U24-6)
 import { GAME_VERSION } from '../version.js';
 import { createMenusUi, MENUS_V2 } from './view/menus-ui/index.js';   // U21 G1: v2 general menus
 
@@ -508,15 +509,32 @@ export function createMenus({ teams, options, env }) {
   }
 
   // ---- U8: CONTROLS — keyboard remap (owner: "remappable buttons, keyboard at least") ----
-  const ctl = { col: 0, wait: false, note: '', noteT: -1e9, lastTap: -1 };
+  const ctl = { col: 0, wait: false, padWait: null, note: '', noteT: -1e9, lastTap: -1 };
   const keys = () => env.bindings?.() || DEFAULT_BINDINGS;
   function setKeys(b) { env.setBindings?.(b); }
   const defaultKeys = () => { const b = keys(); return KEY_ACTIONS.every((a) => b[0][a]?.[0] === DEFAULT_BINDINGS[0][a][0] && b[1][a]?.[0] === DEFAULT_BINDINGS[1][a][0]); };
   function note(t) { ctl.note = t; ctl.noteT = m.t; }
   function startCapture() { ctl.wait = true; env.captureKey?.(true); }
   function stopCapture() { ctl.wait = false; env.captureKey?.(false); }
+  // U24 (D-U24-6): the pad's in-match buttons (input/gamepad.js PAD_ACTIONS): the next button pressed
+  const PAD_LABEL = { fire: 'PASS / SWITCH', fire2: 'LOFT / CALL', shoot: 'SHOOT', thru: 'THROUGH', sw: 'SWITCH PLAYER', sprint: 'SPRINT', look: 'LOOK AT BALL', keeper: 'TAKE THE KEEPER' };
+  const padMap = () => env.padMap?.() || DEFAULT_PAD_MAP;
+  const defaultPad = () => PAD_ACTIONS.every((a) => padMap()[a].join() === DEFAULT_PAD_MAP[a].join());
+  function setPadMap(mp) { env.setPadMap?.(mp); }
+  function startPadCapture(a) { if (ctl.wait) stopCapture(); ctl.padWait = a; env.capturePad?.(true); }
+  function stopPadCapture() { ctl.padWait = null; env.capturePad?.(false); }
   function controlsInput(ev) {
     const t = ev.type;
+    if (ctl.padWait) {
+      if (t === 'padcap') {
+        const a = ctl.padWait; stopPadCapture();
+        if (PAD_RESERVED.has(ev.btn)) { note(`${padLabel(ev.btn)} IS RESERVED`); return; }
+        const before = padMap(), other = PAD_ACTIONS.find((b) => b !== a && before[b].includes(ev.btn));
+        setPadMap(rebindPad(before, a, ev.btn));
+        note(other ? `PAD ${padLabel(ev.btn)}: ${PAD_LABEL[a]} (SWAPPED WITH ${PAD_LABEL[other]})` : `PAD ${PAD_LABEL[a]}: ${padLabel(ev.btn)}`);
+      } else if (t === 'back' || t === 'fire' || t === 'keycap') stopPadCapture();   // a key cancels
+      return;
+    }
     if (ctl.wait) {
       if (t === 'keycap') {
         stopCapture();
@@ -671,6 +689,7 @@ export function createMenus({ teams, options, env }) {
     const p = m.prev.pop();
     if (s === 'editor') env.textEntry?.(false);
     if (s === 'controls' && ctl.wait) { stopCapture(); return; }
+    if (s === 'controls' && ctl.padWait) { stopPadCapture(); return; }
     if (s === 'options' || s === 'controls' || s === 'ball' || s === 'howto') { m.screen = p || 'title'; m.sel = s === 'howto' ? KEY_ROWS.length + 1 : 0; env.textEntry?.(false); return; }
     go(p || 'title', { replace: true });
     if (m.screen === 'title') m.prev.length = 0;
@@ -1171,7 +1190,7 @@ export function createMenus({ teams, options, env }) {
     // U9 (D-U9-1): pass on press, B lofted / Y through bars, SHOOT bar = power + height, NEXT arrow; U10: SPRINT, bar colours
     // U11 (D-U11-3): KEEPER section; 9-px lines (HOW_DY) so that four sections fit the panel
     ['WITH THE BALL', 'A/FIRE: QUICK PASS TO MATE IN STICK DIR'],
-    ['', 'B: LOFT  Y: FREE THROUGH, BAR = LENGTH'],   // U23 (D-U23-1/3): free through pass + aim line
+    ['', 'B: FREE LOB  Y: FREE THRU  BAR = LENGTH'],   // U24 (D-U24-5): B free too (U23 D-U23-1/3: Y free + aim line)
     ['', 'SHOOT: FAST BAR, POWER + HEIGHT (RED)'],   // U22 (D-U22-C1): the SHOOT bar fills in 0.4 s
     ['', 'AFTER A KICK: STICK BACK LOB, SIDE CURL'],
     // U16/R1 (D-U16-R1-2): double tap SPRINT = dribbling move by the stick; U17/R2 (D-U17-R2-1): + no stick =
@@ -1184,7 +1203,7 @@ export function createMenus({ teams, options, env }) {
     ['', 'HIGH BALL: CHEST/THIGH, SKILL = TOUCH'],   // U22 (D-U22-B1): graded first touch by skill
     ['KEEPER', 'KEEPER KEY OR PAD LT+RT: TAKE/LEAVE HIM'],
     ['', 'A: LOW DIVE  B: MID DIVE  X: RUSH OUT'],
-    ['MORE', 'SPRINT (RT): FASTER  Y+RT: THROUGH LOB'],   // U23 (D-U23-2): SPRINT at the release = lofted
+    ['MORE', 'RT: SPRINT  B/Y: DOTTED LINE = THE PASS'],   // U24: the aim line for B and Y (Y+RT no longer lofts)
     ['', 'P1 SPC X Z C SHIFT V B P2 F H G T J K U'],   // U17 J2: + LOOK (B / U)
     ['', 'ESC/P PAUSE  PAUSE>TACTICS  +/-: ZOOM'],
   ];
@@ -1334,6 +1353,7 @@ export function createMenus({ teams, options, env }) {
     OPTION_DEFS, ONLINE_OPTIONS, optionText, cycle,
     // CONTROLS
     ctl, keys, setKeys, startCapture, stopCapture, controlsInput, KEY_ROWS, keyLabel, defaultKeys, note, DEFAULT_BINDINGS,
+    padMap, setPadMap, startPadCapture, stopPadCapture, defaultPad, PAD_ACTIONS, PAD_LABEL, padActionLabel, DEFAULT_PAD_MAP,   // U24
     // HOW TO PLAY
     HOW, HOW2, get howPage() { return howPage; }, set howPage(v) { howPage = v ? 1 : 0; },
     // BALL PHYSICS

@@ -314,7 +314,7 @@
     "_doc": "CPU set pieces (ai/setpiece.js). Throw-in: two nearest mates offer throwOfferIn_m into the pitch, ± throwOfferAlong_m; taker needs p ≥ throwMinP else throws long. shortCorner / shortGoalKick chances of a short option (if lane-safe). Free kick: shoot within freeKickShoot_m; attacking MF/FW move into the box when the kick is within freeKickBox_m of the goal line; defenders within wallHold_m of the ball (the wall) hold. Direct free kicks (B3-fix-game) are struck at freeKickPower and curled round the wall (carrier.curlSpin, ai/util.js curlAimR).",
     "throwOfferIn_m": 9,
     "throwOfferAlong_m": 7,
-    "throwMinP": 0.6,
+    "throwMinP": 0.6, "_U24_longThrow_doc": "U24 (D-U24-2, owner: the CPU throws it straight out): the long throw goes longThrowFwd of the way from square-in to the attack (the short way round; before, from the right line attacking -y it pointed out of the pitch), less near the attacked goal line: fwd x clamp((distance to that line - longThrowNear_m[0]) / longThrowNear_m[1], longThrowFwdMin / longThrowFwd, 1), so a throw by the corner does not roll over the goal line.", "longThrowFwd": 0.75, "longThrowFwdMin": 0.25, "longThrowNear_m": [15, 40],
     "shortCorner": 0.2,
     "shortGoalKick": 0.5,
     "goalKickSpread_deg": 40,

@@ -3,7 +3,7 @@
 //
 //   node tools/qa/u22-feel.mjs [--matches 8] [--half 150] [--seed0 1] [--kinds thru,loft]
 //        [--rcv neutral|steer] [--set gameplay.x.y=v ...] [--json FILE] [--shots] [--recv]
-//   U23: --kinds thru,thruhi,loft (thruhi = through pass with SPRINT held = lofted); with kicks.thruPass.free the
+//   U24: --kinds tap (the A pass). U23: --kinds thru,thruhi,loft (thruhi = through pass with SPRINT held = lofted); with kicks.thruPass.free the
 //   human aims at a spot --lead m (6) ahead of the runner and charges the bar for its distance (reported by f rounded to 1/4).
 //   TRACE=N env: prints the receiver/ball trace of the first N passes (debug).
 //
@@ -71,11 +71,12 @@ function runMatches() {
     let mode = 0, holdN = 0, tgt = -1, kind = '', f = 0, fi = 0, ki = 0, cool = 0, ownT = 0;
     let P = null;        // pending tracked pass of ours
     let K = null;        // reception tracking for the current named-receiver kick
-    const FREE = !!T.gameplay.kicks.thruPass.free, LEAD = +opt('lead', 6), _a = [0, 0];
+    const FREE = !!T.gameplay.kicks.thruPass.free, FREEL = !!T.gameplay.kicks.loftPass.free, LEAD = +opt('lead', 6), _a = [0, 0];
+    const freeK = () => (FREE && kind.startsWith('thru')) || (FREEL && kind === 'loft');   // U24: a free B too
     /** Stick vector: at the mate, or (free through pass) at the spot LEAD m ahead of him toward goal + his run × 0.6 s. */
     const aimAt = (state, p, j) => {
       const q = state.players[j];
-      if (!(FREE && kind.startsWith('thru'))) { _a[0] = q.x - p.x; _a[1] = q.y - p.y; return _a; }
+      if (!freeK()) { _a[0] = q.x - p.x; _a[1] = q.y - p.y; return _a; }
       const sg = attackGoalY(p.team, state.half) > 1 ? 1 : -1;
       _a[0] = q.x + q.vx * 0.6 - p.x; _a[1] = q.y + q.vy * 0.6 + sg * LEAD - p.y; return _a;
     };
@@ -135,12 +136,13 @@ function runMatches() {
             // U23: a free through pass (kicks.thruPass.free) has no snap: the human aims at a spot lead_m ahead
             // of the runner (+ his run × 0.6 s) and charges the bar for that distance (dist_m over f)
             let fx = f;
-            if (FREE && kind.startsWith('thru')) { const a = aimAt(state, p, tgt), R = T.gameplay.kicks.thruPass;
+            if (freeK()) { const a = aimAt(state, p, tgt), R = kind === 'loft' ? T.gameplay.kicks.loftPass : T.gameplay.kicks.thruPass;
               fx = Math.max(0, Math.min(1, (len(a[0], a[1]) - R.dist_m[0]) / (R.dist_m[1] - R.dist_m[0]))); f = Math.max(0.25, Math.round(fx * 4) / 4); }
-            holdN = Math.round(fx * (C.barTime_s ?? 0.55) * 60); if (holdN < 1) holdN = 1;
+            holdN = kind === 'tap' ? 1 : Math.round(fx * (C.barTime_s ?? 0.55) * 60); if (holdN < 1) holdN = 1;
             mode = 1; cool = 60;
             const a = aimAt(state, p, tgt);
-            inputFromVector(a[0], a[1], false, kind === 'loft', inp, false, kind.startsWith('thru'), kind === 'thruhi');
+            // U24: kind 'tap' = the A button pass (press = instant pass to the mate in the stick's cone)
+            inputFromVector(a[0], a[1], kind === 'tap', kind === 'loft', inp, false, kind.startsWith('thru'), kind === 'thruhi');
             return inp;
           }
         }

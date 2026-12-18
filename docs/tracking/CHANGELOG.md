@@ -4776,3 +4776,48 @@ Stream G2 (UI-U21 §6.1 row G2): every INTERNATIONAL CUP screen and the TEAM EDI
   - version.js 0.9.0; the title shows V0.9.0, no console errors, __SU ready.
   - actions.js has freeThru; hud.js has drawAim.
   - .env, tools/, docs/ return 404.
+
+## U24/feel — 2026-12-18
+- **Owner request** (playtest of 0.9.0), answered "todo lo recomendado". Decisions D-U24-1..6 and D-SIM-1..5.
+- **Realism plan**: docs/research/SIM-REALISM-PLAN.md (Spanish) and docs/research/sim-realism-sources.md.
+  - Baseline measured with fun.mjs: 2.40 goals, 15.2 shots, 150 passes at 91 %, 5.5 fouls, 1.0 offside and 0.7 throw-ins per match.
+  - Real football: 25–30 shots, 850–945 passes at ~83 %, 21–27 fouls, 35–45 throw-ins.
+  - Phases R0–R6 from U25.
+- **Through-pass line** (src/game/hud.js, src/game/actions.js):
+  - The HUD applied speedMul twice. It now draws `thruPlan` exactly and breaks at the spot or the first landing.
+  - thruPlan / freeThru take the kick table as a parameter.
+  - The weighted variant (`thruPass.weighted`, `stop_mps`) was measured at 0 / 0 / 3 / 6 % target received (stop 1 / 5 / 8 / 11 m/s) vs 27 % timed, so it is left OFF.
+- **CPU throw-ins** (src/game/ai/setpiece.js, data/tuning/ai.json):
+  - The long-throw angle now takes the short way; before, the right touchline in the second half aimed out.
+  - Less forward near the goal line (`longThrowFwdMin`, `longThrowNear_m`).
+  - Probe: out of play 2/2 → 0/2.
+- **Score on the HUD**: a compact box left of the clock (hud.js).
+- **A pass**: `pass.human.arrive_mps` 14 → 17. Receiver kept the ball 51–53 % vs 18–22 %.
+- **B free** (`loftPass.free` + `loft`):
+  - A driven lob along the stick, bar = length, with the dotted line. Target received 45 % vs 42 % for the old B.
+  - control.js sets ctl.aim while B charges; the Y+RT lob (+2 power) is removed.
+  - HOW TO PLAY lines updated (menus.js).
+- **CONTROLS / pad remap**:
+  - src/engine/input/gamepad.js: PAD_ACTIONS, default map, reserved buttons, swap rebind, capture mode, `su.pad` storage.
+  - input/index.js, scenes/game.js: wiring.
+  - menus.js: padcap.
+  - view/menus-ui/controls.js: the interactive GAMEPAD pane and RESET PAD.
+  - mgr-ui/common.js: CONTROLS rail item + club tab.
+  - manager-screens.js: openControls.
+  - ui/icons.js: ICON.pad.
+- **Probe**: tools/qa/u22-feel.mjs gains kind 'tap' and a free-B aim.
+- **Tests**:
+  - New tests/u24-throw.test.mjs (4) and tests/u24-controls.test.mjs (5). tests/u23-thru.test.mjs updated (6: weighted, free B, HUD for Y and B).
+  - tests/sim.test.mjs: golden tape hash 2653980026 → 300668257. The two-human tape changed through the human A speed, B path and Y-sprint decode.
+  - tests/u3-game.test.mjs: red-card seed 7 → 9. Seed 7 draws no red now; seeds 5, 6, 9, 10 and 11 do.
+  - tests/u16-solo.test.mjs: B-call gate +0.2 → +0.15 and 2×, because arrive 17 moved it to +0.19.
+- **Verified**:
+  - Non-browser suite: 840 tests. Only the known match-view "22 figures" fails; 1 todo.
+  - Browser / net files: 138 tests, all pass; 1 todo.
+  - AI golden: unchanged.
+  - fun.mjs (stability check per D-SIM-5): 2.40 goals, 0 stuck, aiBudget 0.14 ms (alone; 0.33 while Chromium ran in parallel). eachTeam2Shots 16/20 as before.
+  - Screenshots in docs/tracking/rounds/U24/.
+- **Open issues**:
+  - Owner choice on the through-pass line: 1b (show the real path / meeting point) or a less omniscient CPU interception (R3).
+  - The legacy controls screen has no pad remap.
+  - Merge / deploy not done (needs the owner).

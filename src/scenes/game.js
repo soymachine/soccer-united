@@ -38,6 +38,7 @@
 import { createRenderer } from '../engine/render/renderer.js';
 import { createLayer, drawTextC, drawText, fillRect } from '../engine/render/font.js';
 import { createInput, loadBindings, saveBindings } from '../engine/input/index.js';
+import { loadPadMap, savePadMap } from '../engine/input/gamepad.js';
 import { createAudio } from '../engine/audio/audio.js';
 import { createMenus, loadOptions, saveOptions } from '../game/menus.js';
 import { UI_COLOURS } from '../game/hud.js';
@@ -148,6 +149,7 @@ export async function create(ctx) {
     getFrameRect: () => { const d = window.devicePixelRatio || 1; return { x: layout.x / d, y: layout.y / d, w: layout.w / d, h: layout.h / d, fw: layout.fw || REF_W, fh: layout.fh || REF_H, fill: !!ctx.fill }; },
     leftHanded: () => options.touchLayout === 'left',
     bindings: loadBindings(),     // U8: the CONTROLS remap ('su.keys')
+    padMap: loadPadMap(),         // U24: the pad remap ('su.pad')
     cursorTarget: ctx.canvas,     // U21: CSS pixel cursors on the new UI
   });
   let seedN = (params.seed >>> 0) || 1;
@@ -496,6 +498,9 @@ export async function create(ctx) {
     bindings: () => input.bindings,
     setBindings: (b) => { input.setBindings(b); saveBindings(b); },
     captureKey: (on) => input.captureKey(on),
+    padMap: () => input.padMap,                                        // U24 (D-U24-6)
+    setPadMap: (m) => { input.setPadMap(m); savePadMap(m); },
+    capturePad: (on) => input.capturePad(on),
     // U6: TEAM EDITOR (owner item 4): GAME's pure importer, Wikipedia fetch, custom teams
     importer: async () => { if (!TI) TI = await import('../game/teamimport/index.js'); return TI; },
     wikiModule: () => import('../game/teamimport/wiki.js'),

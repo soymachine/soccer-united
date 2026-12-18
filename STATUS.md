@@ -1,6 +1,6 @@
 # STATUS — Soccer United (owned by orchestrator)
 
-_Last updated: 2026-12-18 — U23 (free through pass, through lob, aim line) v0.9.0 — U22 (match feel: shot bar, through pass, first touch) v0.8.0 — U21 (new UI layer on every screen + historical rule events) v0.7.1 — U20 (manager M4) v0.6.0 — U19 (manager M3) v0.5.0 — U18 (M2, J3, R3) v0.4.0 — U17 — U16 (R1 dribbling, J1 single-player, M0 manager data probe; not deployed, next deploy 0.2.0) — previous: v0.1.2 (U15): CPU winger runs and short support, 2 v 1 and basculación, low keeper dive, cup fatigue/injuries/form, 23-man squads, pass power, HUGE ×1.3 (see CHANGELOG)_
+_Last updated: 2026-12-18 — U24 (exact aim line, free B, score on the HUD, faster A, CPU throw-ins, pad remap, realism plan; on branch) — U23 (free through pass, through lob, aim line) v0.9.0 — U22 (match feel: shot bar, through pass, first touch) v0.8.0 — U21 (new UI layer on every screen + historical rule events) v0.7.1 — U20 (manager M4) v0.6.0 — U19 (manager M3) v0.5.0 — U18 (M2, J3, R3) v0.4.0 — U17 — U16 (R1 dribbling, J1 single-player, M0 manager data probe; not deployed, next deploy 0.2.0) — previous: v0.1.2 (U15): CPU winger runs and short support, 2 v 1 and basculación, low keeper dive, cup fatigue/injuries/form, 23-man squads, pass power, HUGE ×1.3 (see CHANGELOG)_
 
 ## Goal
 Browser 90s-style top-down pixel soccer, own WebGL engine (no libraries),
@@ -81,6 +81,17 @@ online multiplayer by room code on a free backend.
 - fun100 auto PASS on 3 seed sets (2.06–2.34 goals, 20.4–21.6 s/shot) but partly via a curled-shot stat fix: real shot volume 10.5/match vs U4 14.2.
 - All presets 30–70 % pts vs BALANCED on seeds 1–80 (LOW BLOCK 26 % on seeds 1001+). 7/9 presets still fail ≥1 fine identity check (MID BLOCK compactness, POSSESSION share, DIRECT pass length, PA/ASF PPDA).
 - node --test 430: 427 pass / 0 fail / 3 todo. Ref scene byte-identical. Report docs/tracking/rounds/U5/U5.md.
+
+## U24 result (feel fixes, pad remap, realism plan; on branch) — 2026-12-18
+- Owner tested 0.9.0 and chose "todo lo recomendado". Decisions D-U24-1..6; realism plan `docs/research/SIM-REALISM-PLAN.md` with D-SIM-1..5 = A.
+- Aim line: it showed the ball ×speedMul twice (too long with BALL PHYSICS ≠ 1). It now draws the planned ball exactly and stops at the spot / first landing.
+- The weighted Y (dies at the X) was measured unplayable: 0–6 % target received vs 27 % timed. It is in the code but OFF (`thruPass.weighted`), waiting for the owner.
+- CPU long throw-ins: the angle went the long way round on the right touchline; now it goes inward, and less forward near the goal line. Out-of-play long throws in the probe went 2/2 → 0/2.
+- Score always shown next to the clock. A pass arrives at 17 m/s (was 14): the receiver keeps it 51–53 % vs 18–22 %.
+- B is free like Y: a driven lob along the stick, the bar sets the length, with a dotted line to the first bounce. Y+RT lob removed.
+- CONTROLS item in the manager rail (and club tab); the GAMEPAD pane remaps the pad buttons (saved in `su.pad`). START / D-pad / BACK are reserved.
+- Tests: new u24-throw (4), u24-controls (5); u23-thru updated (6); golden tape hash re-recorded; u3 red-card seed 7 → 9; u16-solo gate +0.15 and 2×. Non-browser 840: only the known match-view fails. Browser 138: pass.
+- Next: owner answer on the through-pass line (1b or not), merge / deploy question, then U25 = R0 (realism probe and gate).
 
 ## U23 result (free through pass, through lob, aim line; v0.9.0) — 2026-12-18
 - Owner: the through pass felt magnetised. Decisions D-U23-1..4. Branch `claude/fervent-albattani-j1ihyn`; probe `tools/qa/u22-feel.mjs` (kind thruhi).

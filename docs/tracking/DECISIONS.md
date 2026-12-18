@@ -1964,3 +1964,40 @@ browser tests.
 ### D-U23-4: loft height (B) kept at vz [6.5, 10.5] (owner approved, 2026-12-18)
 - Higher lofts reached the target less: 39 / 33–38 / 26–29 % vs 46–54 %.
 - Cuts near the kick were about 11 % at every height, so a higher ball does not fix the reported "hits the defenders".
+
+### D-U24-1: the through-pass aim line is exact; the weighted Y is measured and OFF (owner chose 1a, 2026-12-18)
+- The HUD scaled the planned speed by BALL PHYSICS speedMul a second time, so the line was too long whenever speed ≠ 1. It now draws `thruPlan` as planned and stops at the spot (ground) or the first landing (lob), or where the ball stops.
+- Unopposed, the ball reaches the line. In matches 57 % of through passes are cut, at a median of 62 % of the line. That is what made the line look longer than the pass.
+- 1a (a weighted ball that dies at the X) is in the code as `kicks.thruPass.weighted` + `stop_mps`, and OFF. Target received: stop 1 / 5 / 8 / 11 m/s → 0 / 0 / 3 / 6 % vs 27 % timed. The CPU cuts slow balls (52–65 % within 10 m).
+- Pending: the owner chooses between keeping the timed ball (1b: the line shows its real path or the meeting point) or a less omniscient CPU interception (realism R3).
+
+### D-U24-2: CPU long throw-ins aim inward (fix, 2026-12-18)
+- setpiece.js interpolated from the perpendicular to the attack angle the long way round on the right touchline, so the ball went out. It now takes the signed short angle.
+- Near the goal line the forward share scales down (`longThrowFwdMin` 0.25 over `longThrowNear_m` [15, 40]).
+- Probe: long throws out of play 2/2 → 0/2. Test: tests/u24-throw.test.mjs.
+
+### D-U24-3: the score is always on the HUD, next to the clock (owner chose 3a, 2026-12-18)
+- A compact box "BRA 0-0 ARG", left of the clock. It is hidden during stoppages, where the big banner already shows it. Option `score: false` turns it off.
+
+### D-U24-4: the human A pass arrives at 17 m/s (owner chose 4a, 2026-12-18)
+- `kicks.pass.human.arrive_mps` 14 → 17. Receiver kept the ball 51–53 % vs 18–22 % (two seed sets, 16 matches each).
+- Side effect: the u16-solo "B call" gate moved to +0.19. The gate is now +0.15 and at least 2×.
+
+### D-U24-5: B is free like Y — a driven lob along the stick, with the dotted line; Y+RT removed (owner chose 5a, 2026-12-18)
+- `kicks.loftPass.free`: B runs freeThru with the loftPass table (vz [8.5, 11], land 1, react 0.2, rcvMax 3). The bar sets the length.
+- Target received 45 % vs 42 % for the old B with the mate magnet.
+- The Y + SPRINT lob (reqPow + 2) is gone; Y with sprint held is a plain ground through pass.
+
+### D-U24-6: CONTROLS in the manager rail, and pad button remap (owner chose 6a, 2026-12-18)
+- MGR_NAV gains CONTROLS, and so does the club tab. It opens the v2 controls screen, and BACK returns to the manager.
+- The GAMEPAD pane is interactive: click an action, press a button. Actions swap buttons, so none is left without one.
+- Saved in localStorage `su.pad`. START, BACK and the D-pad are reserved. Menu navigation keeps the physical layout.
+- The legacy 320×256 controls screen has no pad remap.
+
+### D-SIM-1..5: realism plan decisions (owner chose "todo lo recomendado" = A for each, 2026-12-18)
+- D-SIM-1: a SIMULATION mode with long halves. Ratios are always the gate.
+- D-SIM-2: real-size pitch in SIMULATION mode.
+- D-SIM-3: the reference is real 1990-era football statistics.
+- D-SIM-4: SEMI pass assistance by default; MANUAL as an option.
+- D-SIM-5: the fun gate is no longer a target. It stays as a stability check (no stuck balls, restarts, AI budget).
+- Plan: docs/research/SIM-REALISM-PLAN.md (phases R0–R6, from U25).

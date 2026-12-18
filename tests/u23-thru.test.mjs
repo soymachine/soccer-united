@@ -1,7 +1,8 @@
-// U23 (D-U23-1..3): the free through pass (Y). The ball goes along the stick, the bar sets the distance
-// (kicks.thruPass.dist_m), SPRINT held at the release lofts it (a driven lob timed to the runner), the
-// receiver is the team-mate who gets to the spot first, and the HUD draws the planned path while Y
-// charges (actions.thruPlan, the kick's own plan).
+// U23 (D-U23-1..3) + U24 (D-U24-1/5): the free through pass (Y) and the free lofted pass (B). The ball goes
+// along the stick, the bar sets the distance (kicks.thruPass / loftPass dist_m); Y is a weighted ground ball
+// that dies at the spot, B a driven lob timed to the runner (the U23 Y + SPRINT lob); the receiver is the
+// team-mate who gets to the spot first, and the HUD draws the planned path while Y or B charges
+// (actions.thruPlan, the kick's own plan).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -16,7 +17,7 @@ import { createLayer } from '../src/engine/render/font.js';
 import { createPalette } from '../src/engine/render/palette.js';
 
 const { T, teams } = loadData();
-const R = T.gameplay.kicks.thruPass, C = T.gameplay.controls;
+const R = T.gameplay.kicks.thruPass, LP = T.gameplay.kicks.loftPass, C = T.gameplay.controls;
 
 /** Open play, the CPU still, team 0's player 6 human-controlled with the ball at (CX, y) facing up; mate 9 at `mate`. */
 function scene(mate = null) {
@@ -32,12 +33,12 @@ function scene(mate = null) {
   st.aux.kickId = -1; st.aux.noOwnT = 0; st.aux.passTo = -1; st.aux.offRule = 0;
   return { st, sim, i };
 }
-/** Hold Y with the stick (sx, sy) for `hold` ticks (SPRINT too if `spr`), then follow the ball: kick vz, direction, first stop. */
-function play(hold, sx, sy, spr = false, mate = null) {
+/** Hold Y (B if `b`) with the stick (sx, sy) for `hold` ticks (SPRINT too if `spr`), then follow the ball: kick vz, direction, first stop. */
+function play(hold, sx, sy, spr = false, mate = null, bBtn = false) {
   const { st, sim, i } = scene(mate), b = st.ball, inp = [createInput(), null];
   let k = null;
   for (let t = 0; t < 360; t++) {
-    inputFromVector(sx, sy, false, false, inp[0], false, t < hold, spr && t <= hold);
+    inputFromVector(t <= hold ? sx : 0, t <= hold ? sy : 0, false, bBtn && t < hold, inp[0], false, !bBtn && t < hold, spr && t <= hold);   // stick released after the kick (else the passer chases his own weighted ball)
     const ev = sim.step(st, inp);
     const e = ev.find((e) => e.kind === 'kick' && e.by === i);
     if (e && !k) k = { x: b.x, y: b.y, vx: b.vx, vy: b.vy, vz: b.vz, passTo: st.aux.passTo, maxZ: 0 };
@@ -64,12 +65,25 @@ test('free through pass: the receiver is the mate who reaches the spot first; gr
   assert.equal(k.passTo, 9, `passTo ${k.passTo}`);
 });
 
-test('Y + SPRINT = a lofted through ball, timed to the runner (vz in loft.vz_mps), over a man in the way', () => {
-  const k = play(24, 0, -1, true, [CX + 2, LENGTH / 2 - 12]);
+test('Y weighted (kicks.thruPass.weighted, off: measured 0-6 % received): it stops at the end spot; SPRINT does not loft Y', () => {
+  const T0 = T.gameplay.kicks.thruPass.weighted; T.gameplay.kicks.thruPass.weighted = true;
+  try { for (const hold of [12, 24]) {
+    const k = play(hold, 0, -1), D = R.dist_m[0] + (R.dist_m[1] - R.dist_m[0]) * barFrac(C, hold / 60);
+    assert.ok(Math.abs(k.dist - D) < 2, `stopped after ${k.dist.toFixed(1)} m, spot ${D.toFixed(1)} m`);
+  } } finally { T.gameplay.kicks.thruPass.weighted = T0; }
+  assert.equal(play(24, 0, -1, true).vz, 0, 'Y + SPRINT stays on the ground');
+});
+
+test('B (free) = a driven lob along the stick, timed to the runner (vz in loft.vz_mps), over a man in the way', () => {
+  assert.equal(LP.free, true);
+  const k = play(24, 0, -1, false, [CX + 2, LENGTH / 2 - 12], true);
   const g1 = T.gameplay.ball.gravity_mps2 / 60 + 0.05;   // (read after the kick tick's own ball step)
-  assert.ok(k.vz >= R.loft.vz_mps[0] - g1 && k.vz <= R.loft.vz_mps[1], `vz ${k.vz}`);
+  assert.ok(k.vz >= LP.loft.vz_mps[0] - g1 && k.vz <= LP.loft.vz_mps[1], `vz ${k.vz}`);
   assert.ok(k.maxZ > 2.3, `apex ${k.maxZ.toFixed(2)} m clears a body`);
   assert.equal(k.passTo, 9);
+  // along the stick, not snapped to the mate up the middle
+  const d = play(16, 1, -1, false, [CX, LENGTH / 2 - 15], true), ang = Math.atan2(d.vy, d.vx) * 180 / Math.PI;
+  assert.ok(Math.abs(ang - -45) < 3, `B direction ${ang.toFixed(1)}° (stick −45°)`);
 });
 
 test('thruPlan is deterministic and pure (same state → same plan, state untouched)', () => {
@@ -82,11 +96,12 @@ test('thruPlan is deterministic and pure (same state → same plan, state untouc
   assert.ok(hi[3] > 0, 'lofted plan has vz');
 });
 
-test('HUD: a dotted aim line while Y charges with the ball (slot colour), none without a charge', () => {
+test('HUD: a dotted aim line while Y or B charges with the ball (slot colour), none without a charge', () => {
   const pal = createPalette(JSON.parse(fs.readFileSync(new URL('../data/tuning/render.json', import.meta.url))).palette);
-  const count = (thruT, spr) => {
+  const count = (t, loft) => {
     const { st, i } = scene();
-    st.ctl[0].thruT = thruT; st.ctl[0].aim = -Math.PI / 2; st.ctl[0].prevSpr = spr;
+    if (loft) st.ctl[0].loftT = t; else st.ctl[0].thruT = t;
+    st.ctl[0].aim = -Math.PI / 2;
     const p = st.players[i];
     const hud = createHud({ T, setup: matchSetup(teams, { seed: 3, home: 'ENG', away: 'FRA' }), palette: pal });
     const L = createLayer(), cam = [Math.round(SX * p.x) - 160, Math.round(SY * p.y) - 200];
@@ -98,5 +113,5 @@ test('HUD: a dotted aim line while Y charges with the ball (slot colour), none w
   assert.ok(barFrac(C, f) > 0.5);
   const off = count(-1, false), on = count(f, false), hi = count(f, true);
   assert.ok(on > off + 20, `aim line pixels ${on} vs ${off}`);
-  assert.ok(hi > off + 20, `lofted aim line pixels ${hi} vs ${off}`);
+  assert.ok(hi > off + 20, `B aim line pixels ${hi} vs ${off}`);
 });

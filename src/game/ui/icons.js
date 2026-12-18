@@ -33,6 +33,7 @@ export const ICON = Object.freeze({
   warn: ic(['...#...', '..#.#..', '..#o#..', '.#.o.#.', '.#...#.', '#..o..#', '#######']),
   ok: ic(['......#', '.....##', '#...##.', '##.##..', '.###...', '..#....', '.......']),
   info: ic(['...#...', '.......', '..##...', '...#...', '...#...', '...#...', '..###..']),
+  pad: ic(['.......', '.#####.', '#.###.#', '#######', '##.#.##', '##...##', '.......']),   // U24: CONTROLS (manager rail)
 });
 
 const cur = (rows, hot) => Object.freeze({ rows: Object.freeze(rows), hot: Object.freeze(hot), w: rows[0].length, h: rows.length });

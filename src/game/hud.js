@@ -10,7 +10,7 @@
 //   hud.drawCard(L, 'half' | 'full', state, tick);   // half-time / full-time panel (menus add items)
 //   hud.stats                                         // { shots, onTarget, poss, corners, fouls, scorers }
 //
-// Elements: ball-holder name box, clock, score strip (stoppages), P1/P2
+// Elements: ball-holder name box, clock (U24: + a compact score box left of it in play), score strip (stoppages), P1/P2
 // controlled-player markers (solid yellow / hollow cyan, blink rules §2),
 // off-screen edge arrows with the player digit, team-mate edge pips (U1),
 // radar (option; U16 J1: always on in single-player mode), U16 J1 ball arrow + distance and the
@@ -423,7 +423,7 @@ export function createHud({ T, setup, palette = null }) {
    * dot in the slot colour every AIM.gap_m metres (black outline), the lofted arc lifted by its height, ending at the
    * planned point with a small cross on the grass. View only: nothing here touches the sim.
    */
-  const AIM = { gap_m: 2, max: 300 };
+  const AIM = { gap_m: 2, max: 300 }, aimPlan = new Float64Array(5);
   const aimBall = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, spin: 0 }, aimContacts = createContacts(4);
   let aimBP = null;
   function aimDot(L, x, y, ink) {
@@ -433,22 +433,28 @@ export function createHud({ T, setup, palette = null }) {
   }
   function drawAim(L, state, cam, k, BP) {
     const id = state.ctrlOf[k], c = state.ctl?.[k];
-    if (id < 0 || !c || !((c.thruT ?? -1) >= 0) || state.phase !== 'play' || state.ball.owner !== id) return;
-    if (!T.gameplay?.kicks?.thruPass?.free) return;
+    if (id < 0 || !c || state.phase !== 'play' || state.ball.owner !== id) return;
+    // U24 (D-U24-5): Y (ground, weighted) or B (free driven lob, kicks.loftPass.free)
+    const K = T.gameplay?.kicks, thru = (c.thruT ?? -1) >= 0, loft = (c.loftT ?? -1) >= 0;
+    const R = thru && K?.thruPass?.free ? K.thruPass : loft && K?.loftPass?.free ? K.loftPass : null;
+    if (!R) return;
     const P = BP || aimBP || (aimBP = makeBallParams(T));
-    const f = barFrac(BC, c.thruT), hi = !!c.prevSpr, b = state.ball;
-    const pl = thruPlan(T, P, state, id, c.aim, f, hi), tx = pl[0], ty = pl[1];
+    const hi = !thru, f = barFrac(BC, thru ? c.thruT : c.loftT), b = state.ball;
+    const pl = thruPlan(T, P, state, id, c.aim, f, hi, aimPlan, R), tx = pl[0], ty = pl[1];
     const ex = tx - b.x, ey = ty - b.y, D = Math.sqrt(ex * ex + ey * ey) || 1;
-    const sm = hi ? 1 : P.speedMul;   // as actions.kick: a ground pass is × speedMul, the solved loft is not
+    // pl[2] is the real launch speed (the kick divides a ground pass by speedMul, actions.kick multiplies it
+    // back; U24 fix: the line used to apply speedMul once more, too long with a BALL PHYSICS speed > 1)
     const nb = aimBall; nb.x = b.x; nb.y = b.y; nb.z = 0; nb.spin = 0;
-    nb.vx = (ex / D) * pl[2] * sm; nb.vy = (ey / D) * pl[2] * sm; nb.vz = pl[3];
+    nb.vx = (ex / D) * pl[2]; nb.vy = (ey / D) * pl[2]; nb.vz = pl[3];
     const ink = U[k] >= 0 ? U[k] : IDX.WHITE;
     let lx = b.x, ly = b.y;
     for (let n = 1; n <= AIM.max; n++) {
       aimContacts.n = 0;
       stepBallP(nb, P, aimContacts);
       const dx = nb.x - b.x, dy = nb.y - b.y;
-      if (dx * ex + dy * ey >= D * D || (nb.z <= 0 && nb.vx * nb.vx + nb.vy * nb.vy < 0.25)) break;
+      // ground: up to the spot (where the weighted ball stops); lofted: the flight to its first landing
+      if (hi ? nb.z <= 0 && n > 2 : dx * ex + dy * ey >= D * D) break;
+      if (nb.z <= 0 && nb.vx * nb.vx + nb.vy * nb.vy < 0.25) break;
       if ((nb.x - lx) * (nb.x - lx) + (nb.y - ly) * (nb.y - ly) < AIM.gap_m * AIM.gap_m) continue;
       lx = nb.x; ly = nb.y;
       aimDot(L, Math.round(SX * nb.x) - cam[0], Math.round(SY * nb.y - SZ * nb.z) - cam[1], ink);
@@ -1049,6 +1055,8 @@ export function createHud({ T, setup, palette = null }) {
         const b = state.ball;
         const id = b.owner >= 0 ? b.owner : (tick - s.lostTick < T_HOLDER_AFTER ? s.lastOwner : -1);
         if (id >= 0) textBox(L, holderText(id, state), 6, holderInk[state.players[id].team]);
+        // U24 (D-U24-3, owner: the score always on screen while playing): a compact score box left of the clock
+        if (o.score !== false) { const sc = scoreText(state); textBox(L, sc, FW - 6 - textWidth(clockText(state)) - 8 - textWidth(sc), IDX.WHITE); }
       }
       drawTextR(L, clockText(state), FW - 6, 6, IDX.WHITE);
     }

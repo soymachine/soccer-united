@@ -461,6 +461,8 @@ const _lp = new Float64Array(2);
  */
 export function loftPass(ctx, state, i, ang, f) {
   const L = ctx.T.gameplay.kicks.loftPass, p = state.players[i], b = state.ball, BP = ctx.BP;
+  // U24 (D-U24-5): free B = the U23 driven lob along the stick, the bar = the distance (thruPlan with loftPass)
+  if (L.free) { freeThru(ctx, state, i, ang, f, true, L); return; }
   const D = lerp2(L.dist_m, f), vz = lerp2(L.vz_mps, f), cone = (L.cone_deg ?? 30) * DEG, snap = L.snap_m ?? 12;
   let best = -1, bs = 1e9;
   for (let j = p.team * 11 + 1; j < p.team * 11 + 11; j++) {
@@ -515,8 +517,8 @@ const _tp = new Float64Array(5), _tl = new Float64Array(2);
  * the release) it first lands at loft.land × the distance, its flight timed to the receiver's run (vz = g·t/2
  * clamped to loft.vz_mps; nobody: vz over f), and rolls on (out[2] = the solved horizontal speed, out[3] = vz). Shared by the kick and the HUD aim line.
  */
-export function thruPlan(T, BP, state, i, ang, f, hi, out = _tp) {
-  const R = T.gameplay.kicks.thruPass, b = state.ball, p = state.players[i], D = lerp2(R.dist_m, f);
+export function thruPlan(T, BP, state, i, ang, f, hi, out = _tp, R = T.gameplay.kicks.thruPass) {
+  const b = state.ball, p = state.players[i], D = lerp2(R.dist_m, f);
   const tx = clamp(b.x + cos(ang) * D, 1, WIDTH - 1), ty = clamp(b.y + sin(ang) * D, 1, LENGTH - 1);
   const d = dist(b.x, b.y, tx, ty);
   let best = -1, bt = R.rcvMax_s ?? 3;
@@ -534,6 +536,9 @@ export function thruPlan(T, BP, state, i, ang, f, hi, out = _tp) {
     const vz = best >= 0 ? clamp(0.5 * BP.g * ((R.react_s ?? 0.2) + bt), VZ[0], VZ[1]) : lerp2(VZ, f);
     solveLoft(BP, vz, d * (H.land ?? 0.9), _tl);
     out[2] = _tl[0]; out[3] = vz;
+  } else if (R.weighted) {
+    // U24 (D-U24-1): a weighted ball: kicked so it dies at the spot (still rolling at stop_mps there)
+    out[2] = clamp(rollV0ForArrival(BP, d, R.stop_mps ?? 1), 0, R.v_mps[1]); out[3] = 0;
   } else {
     const va = rollV0ForArrival(BP, d, lerp2(R.arrive_mps, f));
     const vt = best >= 0 ? rollV0ForTime(BP, d, (R.react_s ?? 0.2) + bt) * (R.vMul ?? 1) : 0;
@@ -592,9 +597,9 @@ export function thruPass(ctx, state, i, ang, f, hi = false) {
  * keeper) who reaches the end point first (distance / his top speed), if he can within rcvMax_s; a human's
  * receiver runs onto that point (control.js receive assist, ctl.tx / ty). Nobody → a loose ball.
  */
-function freeThru(ctx, state, i, ang, f, hi) {
-  const R = ctx.T.gameplay.kicks.thruPass, p = state.players[i], b = state.ball, BP = ctx.BP;
-  const P = thruPlan(ctx.T, BP, state, i, ang, f, hi), tx = P[0], ty = P[1], best = P[4];
+function freeThru(ctx, state, i, ang, f, hi, R = ctx.T.gameplay.kicks.thruPass) {
+  const p = state.players[i], b = state.ball, BP = ctx.BP;
+  const P = thruPlan(ctx.T, BP, state, i, ang, f, hi, _tp, R), tx = P[0], ty = P[1], best = P[4];
   const a = atan2(ty - b.y, tx - b.x);
   if (hi) kickAlong(ctx, state, i, a, P[2], P[3], 'lob', -1);   // (solved flight: no kick scaling)
   else kickAlong(ctx, state, i, a, P[2] / BP.speedMul, 0, 'pass', -1);
@@ -643,7 +648,7 @@ export function executeRequests(ctx, state) {
       case REQ.CROSS: if (owns) crossIntoBox(ctx, state, i, K.cross.vz_mps); break;
       case REQ.LONG: if (owns) longBall(ctx, state, i, ctx.reqTo[i]); break;
       case REQ.LOFTPASS: if (owns) loftPass(ctx, state, i, ang, pw); break;     // U9 (D-U9-1)
-      case REQ.THRUPASS: if (owns) thruPass(ctx, state, i, ang, pw >= 2 ? pw - 2 : pw, pw >= 2); break;   // U23: reqPow + 2 = lofted (SPRINT held)
+      case REQ.THRUPASS: if (owns) thruPass(ctx, state, i, ang, pw); break;   // U24: always on the ground (the lob is the free B)
       case REQ.CLEAR: if (owns) kickAlong(ctx, state, i, ang, lerp2(K.hoof.vxy_mps, rand(state)), K.hoof.vz_mps[0], 'clear', -1); break;
       case REQ.GKTHROW: {
         if (!owns) break;

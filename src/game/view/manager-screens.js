@@ -1683,6 +1683,7 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
     openResults: () => { const cr = c(); if (!cr || playedRounds(cr) === 0) return false; ms.rRound = Math.max(0, playedRounds(cr) - 1); ms.rNext = 'mgrhub'; to('mgrresults'); return true; },
     openScorers: () => { const cr = c(); ms.sLeague = Math.max(0, cr.leagues.findIndex((l) => l.id === cr.user.league)); to('mgrscorers'); },
     openNews: () => { ms.nPage = 0; to('mgrnews'); },
+    openControls: () => go('controls'),   // U24 (D-U24-6): menus' CONTROLS (keys + pad); its BACK pops back to this screen
     cardInit, cardBid, cardTerms, cardLoan, stepCard, cardNeed, reasonText, doBid, windowText, fmtWage, pShort,
     legacyHubItems: () => items('mgrhub'),
     invalidate: () => { ms.mkMemo = null; },

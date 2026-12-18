@@ -129,7 +129,13 @@ function takeRestart(ctx, state, i) {
       if (j >= 0) request(ctx, i, REQ.RESTART, atan2(state.players[j].y - b.y, state.players[j].x - b.x), -1, j);
       else {
         // long throw down the line (hold = up to 16 m/s)
-        const perp = r.x < CX ? 0 : Math.PI, a = perp + (att - perp) * 0.75;
+        // U24 (D-U24-2): 75 % of the way from square-in to the attack, the short way round. Before, from the
+        // right touchline attacking -y (perp π, att -π/2) the long way pointed out of the pitch: every such throw went out
+        const perp = r.x < CX ? 0 : Math.PI;
+        let da = att - perp; if (da > Math.PI) da -= 2 * Math.PI; else if (da < -Math.PI) da += 2 * Math.PI;
+        const fwd = S.longThrowFwd ?? 0.75, fMin = S.longThrowFwdMin ?? fwd, N = S.longThrowNear_m ?? [0, 1];
+        const k = clamp((abs(gy - r.y) - N[0]) / N[1], fMin / fwd, 1);
+        const a = perp + da * fwd * k;
         request(ctx, i, REQ.RESTART, a, 0.8, -1);
       }
       break;
