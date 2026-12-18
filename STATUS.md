@@ -1,6 +1,6 @@
 # STATUS — Soccer United (owned by orchestrator)
 
-_Last updated: 2026-12-18 — U22 (match feel: shot bar, through pass, first touch; on branch) — U21 (new UI layer on every screen + historical rule events) v0.7.1 — U20 (manager M4) v0.6.0 — U19 (manager M3) v0.5.0 — U18 (M2, J3, R3) v0.4.0 — U17 — U16 (R1 dribbling, J1 single-player, M0 manager data probe; not deployed, next deploy 0.2.0) — previous: v0.1.2 (U15): CPU winger runs and short support, 2 v 1 and basculación, low keeper dive, cup fatigue/injuries/form, 23-man squads, pass power, HUGE ×1.3 (see CHANGELOG)_
+_Last updated: 2026-12-18 — U22 (match feel: shot bar, through pass, first touch) v0.8.0 — U21 (new UI layer on every screen + historical rule events) v0.7.1 — U20 (manager M4) v0.6.0 — U19 (manager M3) v0.5.0 — U18 (M2, J3, R3) v0.4.0 — U17 — U16 (R1 dribbling, J1 single-player, M0 manager data probe; not deployed, next deploy 0.2.0) — previous: v0.1.2 (U15): CPU winger runs and short support, 2 v 1 and basculación, low keeper dive, cup fatigue/injuries/form, 23-man squads, pass power, HUGE ×1.3 (see CHANGELOG)_
 
 ## Goal
 Browser 90s-style top-down pixel soccer, own WebGL engine (no libraries),
@@ -17,7 +17,7 @@ online multiplayer by room code on a free backend.
 | 4. Polish, deploy notes, final report | pending |
 
 ## Key facts
-- Release version: `src/version.js` GAME_VERSION (title screen). Bump it on every website deploy (D-U14-3). Current: 0.7.1 (deployed 2026-12-18, Firebase MCP deploy, Hosting version b1723c68be8ec6c4).
+- Release version: `src/version.js` GAME_VERSION (title screen). Bump it on every website deploy (D-U14-3). Current: 0.8.0 (U22, deployed 2026-12-18, Firebase MCP deploy, Hosting version 4dbe03dcca181f8e).
 - Reference: `ref/soccer_ref.png` 320x256, indexed, 11 colours:
   grass (112,144,0) (144,144,0) (96,144,0); white (240,240,240);
   dark green shadow (0,48,0); grey (144,144,144); black (0,0,0);
@@ -82,7 +82,7 @@ online multiplayer by room code on a free backend.
 - All presets 30–70 % pts vs BALANCED on seeds 1–80 (LOW BLOCK 26 % on seeds 1001+). 7/9 presets still fail ≥1 fine identity check (MID BLOCK compactness, POSSESSION share, DIRECT pass length, PA/ASF PPDA).
 - node --test 430: 427 pass / 0 fail / 3 todo. Ref scene byte-identical. Report docs/tracking/rounds/U5/U5.md.
 
-## U22 result (match feel: through pass, long-ball control, shot bar; on branch, not deployed) — 2026-12-18
+## U22 result (match feel: through pass, long-ball control, shot bar; v0.8.0) — 2026-12-18
 - Owner chose A1 B1 C1 (D-U22-A1/B1/C1). Branch `claude/fervent-albattani-j1ihyn`; probe `tools/qa/u22-feel.mjs`.
 - C1: SHOOT bar 0.55 → 0.40 s (`controls.shotBarTime_s`), height curve vzExp 1.8. On target up to 0.32 s, over the bar from 0.36 s. B / Y bars unchanged.
 - A1: through-ball lead 2–12 m (was 3–22). Human Y to the target 34 % → 46–47 %. The weighted ball and the meeting sprint were measured worse and dropped.
@@ -96,7 +96,7 @@ online multiplayer by room code on a free backend.
 - HOW TO PLAY: fast shot bar + "HIGH BALL: CHEST/THIGH, SKILL = TOUCH".
 - Determinism: GOLDEN_AI_3600 → 468371228. U21 pin: the old hash with the U22 knobs off, 1428595346 shipped.
 - Tests: non-browser 916, all pass except the pre-existing match-view "22 figures" (+ 3 todo); browser: 12 related files pass (controls, boot, anim, poses, match, hud, determinism, net, debug, menus, front-online).
-- Open: owner playtest; fouls +15 %; fewer CPU long passes; subtle control poses. Merge to main / deploy only with owner approval.
+- Open: owner playtest; fouls +15 %; fewer CPU long passes; subtle control poses. Merged to main and deployed as 0.8.0 (owner approved).
 
 ## U21 result (UI overhaul base + historical rule events; on branch) — 2026-12-18
 - Contracts: docs/design/UI-U21.md, docs/design/MANAGER-EVENTS.md. Stream reports docs/tracking/rounds/U21/.
