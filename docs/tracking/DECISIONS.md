@@ -1624,3 +1624,143 @@ FRONT codes against this; GAME owns every file named here. Everything is pure an
 ### D-U20-O-5: UI overhaul = proposal A as the base (owner, U20)
 - The owner chose proposal A «pantalla ancha» (docs/design/UI-OVERHAUL-PROPOSALS.md, docs/design/ui-proposals/propA_*.png) with the orchestrator's additions: B's context menu on players (right click / pad X) and C's drop zones and cards where they help (shortlist strip, drop a player on your badge to bid, bench strip in SQUAD) plus C's compact 480×270 layout with bottom tabs for phones and tablets. The 320×256 match and HUD stay as they are. Historical rule events by season go in the same next round (U21).
 
+
+## U21 — UI overhaul base (block 1) + historical rule events
+
+### D-U21-E-MGR-1: assimilation = spell start `cy`, estimated from age for the data players
+- UEFA 3+2 counts "assimilated" foreigners: 5 consecutive seasons in the country. The data has no join year.
+- **What is stored:** a spell start `cy`, the first season of the current uninterrupted spell in the club's country. It is set by any move to another country (transfer, free, trib, loan) and reset when a player comes back from a loan abroad. A move within the country keeps it. A player coming home drops it.
+- **The estimate** (data players without `cy`): k = floor(u² · (age − 18)) seasons before 1990. u is a draw seeded on the id; age is on 1 Sep 1990. So k is at most age − 19.
+- **Youth records** use their intake year (`y<year>-…`).
+- **Assimilated** = `year − cy ≥ 5`.
+- **Result:** in 1991, 28 % of the data foreigners are assimilated (22–32 % per league). By age: nobody under 23, 15 % at 23–25, about 40–50 % from 26. It is a plausible minority that grows each season for the players who stay.
+- **Moves abroad:** a player in another country (or a free agent last there) is never assimilated where he would move to, so a signing from abroad always takes a non-assimilated place.
+- **Rationale:** deterministic, no data change, and it matches the era's pattern: imports were mostly recent, veterans often long-settled.
+
+### D-U21-E-MGR-2: what 3+2 means at registration
+- At most 3 non-assimilated foreigners and at most 5 counted foreigners in all. Assimilated players can also fill the 3, so 5 assimilated is legal.
+- `canRegister` refuses a non-assimilated signing at 3 (`cls 'foreign'`) and any foreign signing at 5 (`cls 'total'`).
+- Clubs above the caps keep their players (grandfathered, as in M4).
+- England keeps its British / Irish exemption (domestic rule).
+- `foreignCount` / `foreignLimitOf` became the total count and the total cap, so the old callers stay correct.
+
+### D-U21-E-MGR-3: the EU list in data codes
+- The EU of 1995 is AUT BEL DEN ENG FIN FRA GER GRE IRL ITA LUX NED NIR POR SCO ESP SWE WAL. The United Kingdom is the four home nations; Germany is GER.
+- The 1990 data has every code except FIN, GRE and LUX. They are listed anyway.
+- Not EU (examples from the data): YUG CRO BIH URS RUS UKR NOR SUI ISL TCH CZE SVK POL HUN ROU BUL ISR MLT, and every non-European code.
+- From 1995 the foreign rule is "3 non-EU" in all 5 leagues, which are all EU. Assimilation no longer counts.
+- Retention ends at the same year through `BOSMAN_YEAR` = `bosmanYear()`.
+
+### D-U21-E-MGR-4: points switch through the world's league records
+- `rulesFor(year, country).winPoints`: the data value is the base (England 3, others 2). It is 3 from 1994 in ITA/FRA and from 1995 in ESP/GER.
+- `applyPeople` writes the season's value into the league records of later-season worlds. `leagueTable` also asks `rulesFor` directly.
+- So board expectations (`board.js` `wp`), finance prizes (`finance.js`) and the screens' "N PTS A WIN" are right with no change to those files.
+- 1990 worlds are the data unchanged.
+
+### D-U21-E-MGR-5: squad cap 40
+- 1990 had no squad cap. The data has 35-man squads (Manchester, Nottingham), which could not buy.
+- `MAX_SQUAD` = 40 limits registration only. Wages and budgets still constrain.
+- The CPU keeps its own bounds (buyMax 28, list above 26, release above 30), so CPU squads stay 19–30.
+
+### D-U21-E-MGR-6: `c.mkt.tx` packing format
+- One base-92 string `txp` in `tx`'s key position. Per move: varints for the week, the player (career id table), from (0 = null / club table + 1) and to (club table); a head = kind index × 2 + 1 when the fee is not a multiple of 5K; then the fee in 5K units (or raw).
+- Kinds: buy, free, loan, sell, trib.
+- Any other key, order, kind or type keeps the list verbatim (D-U20-C-1).
+- It is about 10× smaller and needs no format bump: old saves have `tx` and load as before.
+
+### D-U21-E-MGR-7: news wording and placement
+- One line per event that starts in the new season, pushed right after the season's opening lines and before the market lines. The news list is newest first, so the market lines sit above them.
+- Lines:
+  - `NEW RULE: 3 FOREIGNERS + 2 ASSIMILATED (UEFA 3+2)`
+  - `NEW RULE: KEEPERS CAN'T HANDLE A BACK PASS`
+  - `NEW RULE: 3 POINTS FOR A WIN`
+  - `BOSMAN RULING: EU PLAYERS NOT FOREIGN, FREE MOVES`
+  - `NEW RULE: 3 SUBSTITUTES A MATCH`
+- A country-restricted event is still news for a career elsewhere and names the countries: `ITALY AND FRANCE: 3 POINTS FOR A WIN`, `SPAIN AND GERMANY: 3 POINTS FOR A WIN`. All lines are ≤ 52 characters, uppercase ASCII.
+- `c.report.rules` holds the same lines for the pre-season report.
+- The rules are always computed from the year (`rulesFor`), never from "events seen". A career started in any year gets the right rules.
+
+### D-U21-E-ENG-1: per-match rules live in `state.aux` (tail keys, hashed only when set)
+The sim reads only the state (and the tuning), and the back-pass ban is dynamic per-tick state that rewinds / copies / hashes with the match; the knockout and conditions blocks set the precedent (keys outside `AUX_KEYS`, hashed and sent in the FULL keyframe only when used), so every existing golden, replay and determinism hash stays byte-identical. `setup.rules` itself is normalised in `matchSetup` (`normRules`) and the key is omitted when no rule is set.
+
+### D-U21-E-ENG-2: what is a back pass
+A kick by an outfield player of any type except shot / volley / header / penalty / throw-in (and the keeper's own throw): passes, through balls, lobs, chips, crosses, clearances and long free kicks count as deliberate foot kicks. The ban stays only while the last touch is the kicker or the keeper himself; any other touch (opponent, a team-mate's deflection or chest — the sim's body contacts set `lastTouch`) lifts it, which matches "deflections / blocks / opponent touches → he may catch". The kicker's own body rebound keeps it (still his deliberate kick).
+
+### D-U21-E-ENG-3: the keeper never handles a banned ball — no parry, no dive
+`keeperSaves` simply ignores a banned ball for that keeper (no catch or parry roll: hands are not allowed), and the CPU keeper does not treat it as a shot threat: he runs to its intercept point and traps it with the outfield rule (+ `bpTrapBonus_mps`: he is set for it). His body still stops it through the normal player contacts. Measured: own goals unchanged (0.05 → 0.04 a match).
+
+### D-U21-E-ENG-4: CPU keeper with the ball at his feet: settle, short pass, else clear
+A new small branch in `keeperThink`, only with `aux.bpRule`, rather than reusing `carrier.js` (its decisions — shots, dribbles, crosses, through balls — make no sense for a keeper in his box and would risk a dribbling keeper): settle `bpSettle_s` 0.5 s (none under pressure within 7 m), ground pass to the best team-mate with lane chance ≥ 0.75 within 35 m (the `distribute` score; normal CPU pass error), else / after `bpMax_s` 2.5 s a hoof toward the wing. Measured: 96 % passes, 4 % clears, longest 0.52 s at his feet, never robbed.
+
+### D-U21-E-ENG-5: maxSubs — the match rule overrides the tuning
+`maxSubsOf(T, state)` = `aux.rSubs` when 1..11, else `gameplay.match.maxSubs` (5). `subsLeft` → `squadCheck` / `applySquadChange` ('limit'), tactics-api `subInfo().max/left` and the SQUAD BENCH line ("SUBS LEFT n") all follow. Swaps stay unlimited.
+
+### D-U21-B-ENG-1: the idle UI pass is skipped by the renderer (`pass.idle(fc)`), not by an early return
+An early return inside `draw()` still paid the renderer's bind (default framebuffer + viewport) and timer bracket for the pass: ~1 ms/frame on SwiftShader in an in-page A/B. A generic optional `idle(fc)` checked before binding makes the idle pass free: the GL call stream of a match frame is byte-identical with and without the pass (234 calls), which is the exact gate; timings are then within noise.
+
+### D-U21-B-ENG-2: the UI layer is bound to the renderer (`setUiLayer`) as well as readable from the RenderView
+The contract puts `uiLayer` / `uiLayout` on every RenderView, but the demo and match views are built inside scenes/play.js (another owner). Every renderer of the game scene comes from `mkR`, so binding the one scene layer there reaches every view without touching play.js; a view's own fields still win.
+
+### D-U21-B-ENG-3: UI palette slots via `createRenderer({ uiColours })`, U1/U2 first
+`mkR` now passes `[U1, U2, ui:HI, ui:LO]` to the renderer, which registers them right after the base palette in that order: indices 11..14 in every renderer, identical to B-KIT's `UI` table (checked at the first renderer; `palOk`). `palette.add` dedups by rgb, so later `add('ui:U1')` calls (HUD) still find the same slots.
+
+### D-U21-B-ENG-4: taps after a drag / long press are flagged, and dropped by the scene only for v2 screens
+The contract says such taps are "not emitted". Doing that in the input would break the U6 SQUAD screen (it sets `swallowTap` after its own drag and expects the tap to clear it) and would change legacy touch behaviour for slow presses. The input flags the tap (`drag`, `long`); game.js drops flagged taps when a v2 screen is up, legacy screens get them as before. Right click is the exception: it becomes `ctx` and never taps.
+
+### D-U21-B-ENG-5: `lastDevice()` reports `'mouse'`; legacy screens keep the old answer
+Legacy footers test `d === 'key'` / `'pad'` / `'touch'`; `'mouse'` would have shown pad hints in the team editor. `lastDevice(false)` ignores mouse use (the pre-U21 answer) and is what `env.lastDevice` gives the legacy menus; the runtime and `setCursor` use the full answer (`env.lastDeviceUi`).
+
+### D-U21-B-ENG-6: CSS cursors at round(s / dpr) CSS px per shape pixel, hidden after keys / pad
+A cursor image is sized in CSS px, so the shape is rasterized at k = max(1, round(s / dpr)) (×2 at 1280×720 @1, ×1 on a dpr-3 phone where touch has no cursor anyway), hotspot × k, keyword fallback (`default` / `pointer` / `grab`) when there is no shape or no DOM canvas. URLs are cached per kind and rebuilt only when the scale or shapes change; `setCursor(null)` restores the page default so legacy screens are untouched.
+
+### D-U21-B-ENG-7: perf gate = identical GL calls + one-sided timing within the A/A noise
+SwiftShader frame times drift by several ms between pages and blocks, more than the contract's 0.1 ms / 2 % gate. The tool therefore holds both pages at the same tick (same seed and state), interleaves blocks, uses the in-page enabled/disabled A/B (identical GL calls) as the noise floor, and requires the exact criterion (identical GL call stream) plus page-vs-page Δ ≤ max(0.1 ms, 2 %, noise).
+
+### D-U21-B-KIT-1: Regions from the last frame, pooled records, callbacks on events only
+Immediate mode as in the contract: `ui.frame()` starts a new region list, the screen draws and declares regions, `ui.end()` draws overlays and commits the list; events hit-test the committed list (topmost = last declared). Region records and the returned state objects are pooled (no per-frame object churn); a returned state is valid until the next frame. Widgets pass shared per-table closures plus `ref`/`index` (rows) instead of one closure per row. Callbacks (`fire`, `run`, `onDrop`, …) only run inside `ui.event`; their return value comes back as `{ used: true, action }` so screens can keep the legacy "return an action" style.
+
+### D-U21-B-KIT-2: Click = tap; first click selects a row, the second (or FIRE) acts
+The input layer sends pdown, pup and tap for one click; the runtime acts on `tap` (and swallows the one after a drag, pan, thumb or slider capture) so nothing fires twice. Table rows: click selects (the card pane follows), clicking the selected row or FIRE runs `onFire`; keyboard focus moves select the row too (`selectOnFocus`), as in the legacy lists.
+
+### D-U21-B-KIT-3: Spatial navigation stays in the group, then falls back to all groups; TAB remembers
+Arrows search the focused region's group first (nearest centre in the direction, 3× penalty on the perpendicular gap between the boxes), then every focusable region, so ◀ from a list reaches the rail and ▶ reaches the detail pane without TAB. Lists override arrows through the region `key` hook (rows move by index and scroll into view, so rows out of view are reachable although they are not declared). TAB cycles groups in declaration order and returns to the last focused region of each group.
+
+### D-U21-B-KIT-4: Row-snapped scrolling; wheel steps of 32 px
+Scroll offsets are whole rows (text cannot be clipped mid-glyph by the font primitives). The wheel accumulates `dy` and moves one row per 32 px (Chrome notch 100 px → 3 rows, Firefox 3 lines × 16 → 1–2 rows, trackpads accumulate). Touch: a mostly vertical finger move (> 8 px) on a list pans it, a mostly horizontal one drags the row.
+
+### D-U21-B-KIT-5: Overlays are drawn by the runtime, drop states are generic
+`ui.end()` draws, bottom to top: drop-target dashes (yellow ok / double when hovered, red refused), the focus ring (key / pad only, marching ants by `tick >> 3`; ring styles box / arrow / row / none), toasts (under the top bar, from `ui.content`), tooltip (pointer or region, flips above near the bottom), context menu, drag ghost (dithered body + yellow rim; carry mode places it beside the target), modal (50 % black checker; in the full layout the bottom bar is left readable because it shows the modal's keys). Widgets only adapt their fill (`state.drop`, `state.dragging` → dashed hole).
+
+### D-U21-B-KIT-6: Club colours → UI inks by hue, not by nearest RGB
+The UI layer only has 15 colours; `nearestUI` maps greys to white/grey/black and brightens saturated colours before matching red/orange/yellow/green/cyan, so navy and sky-blue kits both become the UI blue instead of the dark panel green a plain RGB distance picks.
+
+### D-U21-B-KIT-7: Small cards show "POS OVR" on the stripe
+The mockup's right-aligned OVR on the 60-px card collided with the remove ×; the small card prints the OVR right after the position, the × keeps the top-right corner.
+
+### D-U21-B-MKT-1 — the v2 screens are a view over the legacy screen state
+`manager-screens.js` keeps the state and actions (`ms.card`, `cardBid`, `cardTerms`, `stepCard`,
+`goNextSeason`…); the v2 modules call them through `v2api`. `mgrcard` maps to the market with the
+card's player selected. Why: one source of truth for the M4 negotiation rules while both UIs live;
+`?ui=legacy` and the existing tests keep working; block 4 can delete the legacy drawing only.
+
+### D-U21-B-MKT-2 — flows that are not migrated stay legacy
+Sacking, the expiring-contracts confirmation (`mgrleave`), season summary, reports and the rail's
+unmigrated screens (CONTRACTS, FINANCES, BOARD, SQUAD, LEAGUE, RESULTS, NEWS) open the legacy
+320×256 screens; BACK from them returns to the v2 hub. Why: the contract's transition rule; each
+is migrated in its own block.
+
+### D-U21-B-MKT-3 — shortlist in `c.short` (id list, max `SHORT_MAX`)
+Persisted as a top-level career key (kept by the save; checked by save/load tests); signed or
+retired players are cleaned after a deal. Drag a row onto the strip, R-click / context menu /
+card button to add, × to remove; a player dropped on the club badge opens his bid.
+
+### D-U21-B-MKT-4 — the market table grows with its width
+Base columns NAME POS AGE OVR POT CLUB PRICE + flag; a wider table (compact, where the card is a
+sub-view and the table takes the full width) adds NAT, WAGE/M, VALUE in that order of usefulness
+and gives NAME up to 60 px more. Sorting by VALUE / WAGE goes to `searchPlayers` (whole result);
+NAME / POS / CLUB / NAT sort within the page (500 rows, said in the header tooltip).
+
+### D-U21-B-MKT-5 — NFS beats BUDG in the flag column
+A player both over budget and not for sale shows NFS (with the reason, e.g. "a key player for
+them"): a bigger budget alone would not buy him, and the card says NOT FOR SALE. BUDG stays for
+players who are for sale but too dear.

@@ -433,7 +433,7 @@ export function createMenus({ teams, options, env }) {
     pre.human = mt.userSide | 0; pre.cup = null;
     pre.mgr = { teams: [th, ta], fixture: mt.id };
     pre.sel = { mode: 'cpu', home: th.code, away: ta.code, kits: ts.kit.slice(), online: null, humanSide: mt.userSide | 0,
-      mgr: { id: mt.id, userSide: mt.userSide | 0, ...(mt.cond ? { cond: mt.cond } : {}) } };
+      mgr: { id: mt.id, userSide: mt.userSide | 0, ...(mt.cond ? { cond: mt.cond } : {}) }, ...(mt.rules ? { rules: mt.rules } : {}) };   // U21: season rules
     pre.picks = [null, null];
     pre.seed = (Math.imul(m.t + 29, 2654435761) >>> 0);
     pre.queue = [mt.userSide | 0];
@@ -1297,6 +1297,8 @@ export function createMenus({ teams, options, env }) {
   Object.assign(m, {
     go, back, handle, tick, draw, items, cup, playCupMatch,
     mgr, playMgrMatch,   // U18 M2
+    /** U21 B-MKT: the v2 screen module for the current screen (scenes/game.js bridge), or null (legacy 320×256). */
+    v2Screen: () => (mgr.has(m.screen) ? mgr.v2Screen() : null),
     /** Pre-fill the join screen from a #join=CODE link and join at once. */
     joinFromLink(code) { go('play'); go('join'); room.entry = codeSymbols(code).slice(0, CODE_LEN); if (room.entry.length === CODE_LEN) joinRoom(); },
     openTeams,

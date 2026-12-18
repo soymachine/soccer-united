@@ -307,6 +307,7 @@ export async function create(ctx) {
       ...(sel.cup ? { cup: { ...sel.cup } } : {}),
       ...(sel.teamOverride ? { teamOverride: sel.teamOverride } : {}),   // U15: cup condition of the user's nation
       ...(sel.mgr ? { mgr: { ...sel.mgr } } : {}),                       // U18 M2: MANAGER fixture (full time → season)
+      ...(sel.rules ? { rules: { ...sel.rules } } : {}),                 // U21: manager season rules { maxSubs, backPass } (play.js → setup.rules)
       ...(sel.extraTeams ? { extraTeams: sel.extraTeams } : {}),         // U18 M2: club teams (not in teams.json)
       halfLength_s: options.halfLength, seed: nextSeed(), cond,   // U11: pitch + weather
       pitchScale: pitchPreset(options.pitchSize).pitchScale,   // U2
@@ -641,6 +642,7 @@ export async function create(ctx) {
   // ---- U21: the v2 UI (runtime, bridge, redraw policy) ----
   let devScreen = null;          // QA / dev: a v2 screen shown without the menus (__SU.game.ui.show)
   let uiRt = null, uiRtMode = null, uiDirty = true, uiDrawT = -1e9, uiShown = null;
+  let uiText = false;            // U21 B-MKT: the OS text input is on for a focused v2 text box
   const uiStats = { redraws: 0, drawMs: 0, lastDrawMs: 0, maxDrawMs: 0, events: 0 };
   const uiPt = [0, 0];
   /** A no-op runtime until game/ui/runtime.js exists (the whole path still runs). */
@@ -693,6 +695,9 @@ export async function create(ctx) {
     try { v2.draw(rt, uctx); } finally { rt.end(); }
     uiLayer.dim = true;
     input.setCursor(rt.cursor || 'arrow');
+    // U21 B-MKT: a focused v2 text box (market NAME) takes letters as chars and raises the OS keyboard
+    const tf = !!rt.textFocus;
+    if (tf !== uiText) { uiText = tf; env.textEntry(tf); }
     const ms = performance.now() - t0;
     uiStats.redraws++; uiStats.lastDrawMs = ms; uiStats.drawMs += ms; if (ms > uiStats.maxDrawMs) uiStats.maxDrawMs = ms;
   }
@@ -700,6 +705,7 @@ export async function create(ctx) {
   function idleUi() {
     if (uiLayer.used || uiLayer.dim) uiLayer.clear();
     if (uiShown) { uiShown = null; input.setCursor(null); }
+    if (uiText) { uiText = false; if (menus.screen !== 'join' && menus.screen !== 'editor') env.textEntry(false); }
   }
   /** Route one nav event to the v2 screen (UI px for pointer events). */
   function routeUi(v2, ev) {

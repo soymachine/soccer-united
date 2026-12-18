@@ -4135,3 +4135,228 @@
 - **Why**: owner asked for more UI space and modern elements (drag & drop, tooltips…) in the retro style, shown before building.
 - **How verified**: every PNG looked at; orchestrator replaced a real club nickname and an exact real name in the sample data and re-shot.
 - **Open issues**: owner to choose; next round U21 = interface base (UI layer with its own scale, hover/wheel, focus manager, tooltips, toasts, modal, widget kit) + historical rule events by season.
+
+## U21/E-MGR — 2026-12-18
+
+Historical rule events by season for the manager (contract `docs/design/MANAGER-EVENTS.md` §1–3).
+
+**What changed (files)**
+- `src/game/manager/events.js` (new): the table as an embedded frozen constant `EVENTS` (no data file, no extra fetch): `uefa32` 1991, `backpass` 1992, `pts3-ita-fra` 1994, `pts3-esp-ger` 1995, `bosman` 1995, `subs3` 1995; `BASE_RULES` (limit, no back pass, data winPoints, no Bosman, 2 subs); `rulesFor(year, country, { winPoints? })`, `eventsAt(year)`, `newsFor(ev, country)`, `bosmanYear()`, `EU_NATS` / `isEU`. It imports nothing.
+- `contracts.js`: `BOSMAN_YEAR = bosmanYear()`. `transfer.js MKT.bosmanYear` still comes from it, so it is unified with the table and there is no import cycle.
+- `transfer.js`:
+  - `MAX_SQUAD` is 40 (was 35).
+  - `isForeign(p, country, year?)`: from Bosman, EU nationals are not foreign in an EU league. Without `year` it keeps the old behaviour.
+  - New `spellStart(p)`: the assimilation spell. It uses the overlay/world `cy`, or a deterministic estimate.
+  - New `foreignClass(p, country, year, dataYear, world?)` → `null | 'foreign' | 'assim'`. With a world, a player from another country is never assimilated.
+  - New `foreignState(world, clubId, year?)`, `foreignLimits(c, world, clubId)`, `registerContext` / `registerWith`, `foreignText(r)`.
+  - `foreignCount` / `foreignLimitOf` now follow the season's rules. Assimilated players are counted; under 3+2 the limit is 5 (the total cap).
+  - `canRegister` gives the detail: `{ ok:false, reason:'foreign', rule:'limit'|'3+2'|'bosman', cls:'foreign'|'total', n, max }` or `{ ok:false, reason:'full', max:40 }`.
+  - `executeTransfer` / `executeLoan` set the overlay `cy` = this season when a player moves to another country. A player coming home drops it.
+- `people.js`:
+  - `applyPeople` copies `cy` to the world record. For later seasons it writes the season's `winPoints` into the world's league records, so board, finance and the screens that read `ld.winPoints` follow without changes.
+  - `seasonEndPeople`: a player back from a loan abroad starts a new spell at home (`cy` = next season).
+- `cpu-market.js`: the batch view's record carries the new `cy` (`doDeal`). The CPU already went through `canRegister`, so it follows the new rules.
+- `market.js`:
+  - Search uses the season's registration context. Rows gain `fcls` (`'foreign'|'assim'|null`) and `reg` (the refusal detail when `block === 'foreign'`). `foreign` is Bosman-aware.
+  - `talkState` gains `reg`.
+- `season.js`:
+  - `leagueTable` uses `winPointsOf(c, world, lid)` (rulesFor).
+  - New `matchRules(c, world?)` and `seasonRules(c, world?)`.
+  - `advanceSeason` pushes one news line per event starting that year (before the market lines), and sets `report.rules` (the same lines) for the pre-season report.
+- `pack.js`:
+  - Overlay bits `cy` (128, zigzag from the year) and `rt` (256) are packed in the entry string. `rt` used to go to `x` verbatim.
+  - `c.mkt.tx` becomes one string `c.mkt.txp`, in the same key position. Per move it stores: week, player through the id table, from/to through the club table, kind×2 plus an off-grid flag, and the fee in 5K units. Any other shape stays verbatim.
+  - Unknown top-level keys were already kept verbatim, so `c.short` survives (tested).
+- `tests/manager-u21-events.test.mjs` (new, 12 tests).
+- `tests/manager-m4-cpu.test.mjs`: one expectation changed, `billMax ≤ 1.35` → `≤ CPU.wageCap × CPU.depthCap` (1.38). With 3+2 from 1991 the market differs. One club (esp-arganzuela, 1994) ends at 1.378, which is inside the design cap of a depth signing (D-U20-B-4). Nothing else changed in existing tests.
+
+**Why**: owner request, U21 §2 (historical events at NEXT SEASON), plus the pending items in contract §3 (squad cap, tx compaction).
+
+**How verified**
+- `node --test tests/lint.test.mjs tests/manager-*.test.mjs` passes: 147 tests, 0 fail when run alone. Under the machine load of the parallel streams (load average 12–15), the timing asserts of m4-cpu (window week median) and m4-pack (pack+unpack ≤ 100 ms) failed once each. Both pass when re-run alone.
+- Full non-browser run (`ls tests/*.test.mjs | grep -v browser- | xargs node --test --test-concurrency=4`): 832 tests, 824 pass, 5 fail, 3 todo.
+  - Pre-existing: knockout "winner after 90" and match-view "22 figures".
+  - Load-dependent timing, pass alone: `ai.test.mjs` AI cost, `critic-b2-net` codec fuzz, m4-pack timing. These are not manager files; the engine and net files are being edited by other streams.
+- 7-season run 1990–96, Luton seed 7, using `/tmp/claude-0/s/967820922042/scratchpad/u21-measure.mjs`. This is the u20 loop with a replay check: every CPU signing is re-checked in order against the non-assimilated / total / non-EU caps of its moment.
+  - 872 foreign signings checked, **0 violations**. Squads stayed 19–30. Points tables match `pts = wp·w + d` every season.
+  - News lines appear once, in 1991 / 1992 / 1994 / 1995 and never in 1993 or 1996.
+- Market targets, before (main) → after, `tools/qa/u20-cpu-measure.mjs 6`:
+
+  | season | incoming per club | fee/value | free agents left after summer | good free agents signed |
+  |---|---|---|---|---|
+  | 1991 | 1.63 → 1.79 | 0.88 → 0.89 | 25 → 23 of 174 | 63/63 → 63/63 |
+  | 1992 | 1.85 → 1.88 | 0.81 → 0.82 | 48 → 44 | 91/91 → 86/86 |
+  | 1993 | 2.20 → 2.21 | 0.80 → 0.81 | 66 → 64 | 106/108 → 107/107 |
+  | 1994 | 2.41 → 2.47 | 0.79 → 0.78 | 101 → 99 | 102/104 → 99/99 |
+  | 1995 | 2.17 → 2.54 | 1.04 → 1.02 | 89 → 78 | 83/83 → 82/82 |
+
+  - Summary: good free agents signed 99.1 % → 100 %, pool after summer 23.6 % → 22.4 %, mean fee/value 0.875 → 0.875, bill max 1.29 → 1.378. Week median ≈ 16 ms (unchanged).
+- Assimilated share of the data foreigners (estimate only, 1991): 28 % overall. By league: eng1 22, esp1 32, esp2 31, ita1 26, ita2 25, ger1 26, ger2 32, fra1 30, fra2 32 %. By age: < 23 0 %, 23–25 15 %, 26–28 40 %, 29–31 45 %, 32+ 53 %.
+- In the running career, after the 1991 summer moves (newcomers are never assimilated), the first divisions are at 13–28 %. The share is 37 % in 1992, 50 % in 1993 and 63 % in 1994 for the data foreigners who stayed. It is 0 % from 1995, when Bosman ends assimilation.
+- `c.mkt.tx`, Luton seed 7, 5 seasons, verbatim → packed: 14.3 → 1.4 kB, 34.6 → 3.5, 37.4 → 3.9, 44.2 → 4.5, 50.4 → 5.2 kB (about 10×). The whole `c.mkt` goes 20.7/40.0/42.3/49.2/55.1 → 7.7/9.0/8.8/9.6/9.9 kB; the rest is mostly `mkt.cpu` kitties. The save at the season end goes 104/176/209/241/275 → 91/145/176/201/230 kB. The round trip is exact (deepStrictEqual).
+
+**Open issues**
+- `tools/qa/u20-cpu-measure.mjs` (not my file) reports 7 false "foreign 4 > 3" violations in 1995 when run for 6+ seasons. It picks movers with the base `isForeign(p, country)` (EU players count) and compares with `lim` instead of `max(lim, before)`, so grandfathered clubs (4–5 non-EU at Bosman) are flagged. Fix: `T.isForeign(p, country, c.year)` and `n > Math.max(lim, fc0.get(id))`. The 5-season test (1990–94) is not affected.
+- UI (manager-screens.js, not mine):
+  - Lines 519/520 hard-code `FOREIGN PLAYER LIMIT REACHED (foreignLimitOf)` and `35 PLAYERS`. Use `foreignText(canRegister(...))`, or row `reg` / `talkState.reg`.
+  - The pre-season report screen can show `c.report.rules`.
+  - A squad header could show `foreignState` / `foreignLimits`, e.g. "FOREIGN 3/3 + ASSIM 1/2" or "NON-EU 2/3".
+- Wiring (orchestrator): `matchRules(c, world)` → `cfg.rules` for the user's league fixtures only.
+- The quick sim models neither substitutes nor the back-pass rule (by contract).
+- During verification I ran `git stash` / `git stash pop` once (about 3 s) to time the search on the base code. It also stashed the other streams' tracked edits; the pop restored them cleanly (no conflict, empty stash list). I did not do it again.
+- `c.mkt.cpu` (≈ 5–6 kB of kitties per save) is still verbatim.
+
+## U21/E-ENG — 2026-12-18
+
+**Entry point (for the orchestrator):** `createPlay({ …, cfg })` in `src/scenes/play.js` reads `cfg.rules = { maxSubs?: 1..11, backPass?: bool }` → `teams.matchSetup(teams, { …, rules })` normalises it (`teams.normRules`: only the keys that are set; none → no `setup.rules` key) → `state.createMatch(setup)` → `state.aux.rSubs` (0 = `gameplay.match.maxSubs`) and `state.aux.bpRule` (1 = back-pass rule). Wire it from game.js `matchCfg.rules = matchRules(c)` (E-MGR `season.js`). Online / cup / friendly matches pass nothing → today's behaviour.
+
+- **What changed**
+  - `src/game/state.js`: `RULE_AUX_KEYS` (`rSubs`, `bpRule`, `bpBan`, `bpBy`, `bpT`) appended to the aux literal after the U11 conditions (not in `AUX_KEYS`), `hasRules`; `makeAux` fills them from `setup.rules`; `copyMatch` copies them; `hashState` hashes them (tag 21) only when a rule is set — matches without rules hash exactly as before.
+  - `src/game/teams.js`: `normRules`, `maxSubsOf(T, state)` (match rule, else `gameplay.match.maxSubs`), `subsLeft` uses it (so `squadCheck` / `applySquadChange` 'limit' follow); `matchSetup` takes `o.rules`.
+  - `src/scenes/play.js`: `cfg.rules` → the setup (the U5 pass-through object).
+  - `src/game/view/tactics-api.js`: `subInfo().max` = the match's limit (`maxSubsOf` / `aux.rSubs`, else the tuning). `view/squad.js` needed no change: its BENCH line shows `cfg.subs.left`, which menus.js fills from `subInfo`.
+  - `src/game/actions.js`: `bpMark` (in `kick`, only with `aux.bpRule`): an outfield player's kick of any type but shot / volley / header / penalty / throw-in / keeper throw bans his keeper's hands (`bpBan = team + 1`, `bpBy = kicker`); any other kick lifts it. `bpBanned(state, t)`: ban live while the ball's last touch is the kicker or the keeper himself (any other touch — opponent, team-mate deflection — lifts it). `keeperSaves` skips a banned keeper (no catch / parry; the body still blocks through the player contacts); `possession` lets a banned keeper trap like an outfield team-mate (+ `keeper.bpTrapBonus_mps`) → `gain` (owner, no HELD).
+  - `src/game/ai/keeper.js`: `bpKeeper` / `bpFeet` (only with `aux.bpRule`): no dive at a banned ball, he runs to its intercept point when it lies in his box + 4 m (else holds his arc); with it at his feet he settles `bpSettle_s` (none when an opponent is within `bpPress_m`), then a ground pass to the best lane-safe team-mate (distribute's score, CPU pass error by his passing), else / after `bpMax_s` a clearance toward the wing.
+  - `data/tuning/gameplay.json`: `keeper.bpTrapBonus_mps 4, bpSettle_s 0.5, bpPress_m 7, bpMax_s 2.5, bpPassMax_m 35, bpPassMinP 0.75` + doc.
+  - Human keeper: no code — `control.js` already gives the outfield controls to an owner without HELD, and the auto-switch hands the human his team's ball owner (the keeper included).
+  - **Outside my file list (needed by the new aux keys, mechanical):** `src/net/codec.js` FULL keyframe: rules tail after the conditions tail (written only when a rule key is off its default; the conditions tail is then always written so the order is unambiguous; no version bump, as the knockout / conditions tails) — without it `critic-b2-net` "codec fuzz … FULL is bit-exact" failed (the fuzz randomises every aux key). `tests/state.test.mjs` "§4.3 shape": expected aux keys + `...S.RULE_AUX_KEYS`.
+  - New `tests/u21-match-rules.test.mjs` (7 tests).
+- **Why:** MANAGER-EVENTS.md §4 (owner U21 §2: 1992–93 back-pass rule, 2 → 3 substitutions in 1995).
+- **How verified**
+  - Byte-identical with the rule off: 6 full CPU matches (90 s halves, auto tactics, seeds 100–105) — the 10-s hash trail and final `hashState` identical before / after the change, with `rules` absent, `{}`; one of them is pinned in the new test (BRA v ENG seed 100: 0-1, hash 2622139361, also with `rules: {}` and `{ maxSubs: 0, backPass: false }`). Golden / determinism / replay / sim tests pass; `browser-match` + `browser-determinism` 2/2 pass.
+  - Rule ON vs OFF, 100 CPU v CPU matches each (150 s halves, `fun.mjs` pairs, seeds 1–100; script in the session scratchpad, `bpmeasure.mjs`): goals/match 2.22 OFF → 2.11 ON (same seeds; within noise, σ≈0.15); back passes reaching the keeper ≈ 0.3/match OFF (all caught); keeper feet receptions 0.73/match ON, of which 0.70 passed on and 0.03 cleared; longest ball at a keeper's feet 0.52 s (0 cases > 6 s); keeper robbed at his feet 0; own goals 0.05 → 0.04; stuck states (fun.mjs, > 8 s still) 0 / 0; shots 13.65 → 13.38, on target 4.78 → 4.65, save rate 0.538 → 0.551. The first 40-match run gave 2.42 → 2.08 goals, same other numbers (noise: the 100-match run closes the gap). CPU carriers never aim a pass at their own keeper (`choosePass` skips keepers): every back pass is a loose clearance / misplaced ball, plus the single-player keeper's CALL.
+  - Tests: maxSubs 2 / 3 / 5 (default, `{}` and backPass-only), BENCH `subInfo` 2 vs 5; pass / clearance / lofted back pass → owner without HELD, never HELD, released (pass or clear) within `bpMax_s`; a team-mate's header, a slow shot, the opponents' pass, rule off, maxSubs-only → caught (HELD); a deflection lifts the ban, the keeper's kick ends it; a human single-player keeper gets it at his feet and FIRE plays a pass.
+  - Non-browser suite (854 tests at the time, other streams adding files in parallel): 844 pass / 7 fail / 3 todo under a load average of ~13 (other streams' runs). Failures: the 2 pre-existing (knockout "winner after 90", match-view "22 figures"); 5 that passed when re-run alone once the load dropped: `ai.test` AI cost, `critic-b3-net` sim step time + malicious-guest E2E (timing), `manager-m4-cpu` 5 seasons and `manager-m4-pack` Luton seed 7 (time budgets; E-MGR's area). `browser-match` + `browser-determinism`: 2/2 pass.
+- **Open issues**
+  - Online matches do not carry `rules` in the room config (`net/room.js buildMatch` not touched; the manager is offline only). If cup / online ever needs it: `config.rules` → `matchSetup` + a PROTO bump.
+  - No indirect free kick (owner rule); no "throw-in to the keeper" rule (1997). The quick sim ignores both rules (E-MGR).
+  - A human who receives the back pass with his keeper keeps it as long as he likes (like any carrier); only the CPU keeper has the `bpMax_s` release.
+  - The CPU does not pass back less with the rule on: it never aims a pass at its keeper anyway (0 deliberate back passes per match).
+
+## U21/B-ENG — 2026-12-18
+
+- **UI layer scale** — `src/engine/ui/scale.js` (new, pure): `uiLayout(devW, devH, dpr, { mode }, out)` → `{ mode, dw, dh, s, uw, uh, x, y, cw, ch, dpr }` (full 640×360 / compact 480×270; auto = compact when `devW/dpr < 960 || devH/dpr < 540`; integer `s`; the layer covers the canvas, leftover < s split evenly), `uiModeFor`, `uiPoint(L, cx, cy, out)` (client CSS px → UI px, floored), `sameUiLayout`, `UI_SIZES`. Examples: 1280×720@1 → full ×2 640×360; 1366×768 → 683×384; 844×390@3 → compact ×4 633×292 (y offset 1); 800×600 → compact ×1 800×600.
+- **UI pass** — `src/engine/render/passes/ui.js` (new): P5 after `present`, onto the canvas, whole-canvas viewport. Indexed layer (font.js `createLayer`) at its own scale; v 1..254 = renderer palette (own 256×1 copy, uploaded on `palette.version`); 0 = discard, or with `layer.dim` the resolved frame sampled with the present mapping (layout x/y/scale + sub-pixel shift + margin; letterbox colour outside the frame) and dimmed with the HUD remap; 255 = HOLE (undimmed frame). Layer upload only on version / size / object change. `idle(fc)`: no layer bound, or `!used && !dim` → the renderer skips the pass completely (no bind, no timer, no draw, no upload). `stats { draws, uploads, skipped }` for QA.
+- **Renderer** — `src/engine/render/renderer.js`: the ui pass in every graph (`PASS_TARGETS.ui = null`), `createRenderer({ uiPass = true, uiColours })` (`uiColours` = `[[name, rgb], ...]` registered right after the base palette in order → `r.uiIdx`), `r.setUiLayer(layer, layout)` (binding read when the RenderView has no `uiLayer` / `uiLayout`), and a generic `pass.idle?(fc)` skip in the frame loop. The first version without `idle` (early return inside `draw`) still cost ~1 ms/frame on SwiftShader from the extra `bindFramebuffer(null)` + viewport of an empty pass; `idle()` removed it (GL call stream now identical with and without the pass).
+- **Input** — `src/engine/input/{index,touch,keyboard,gamepad}.js`, all additive: `hover { cx, cy }` (mouse / pen move without buttons, menus, coalesced while it is the newest queued event); `cx, cy` (+ `button`) on `pdown/pmove/pup/pcancel`; `tap` + `cx, cy, drag, long`; `ctx` (right button → no tap / no pdown; touch long press 0.5 s < 8 px fired from `update()`; ContextMenu key, Shift+F10, M; pad X) — menus only; `wheel { dy, cx, cy }` in menus (line mode ×16, page ×360, coalesced), play keeps zoom, ctrl+wheel stays the pinch zoom; `info` (I, F1, pad SELECT/BACK); `pageUp/pageDown/home/end` (keys; pad LT/RT in menus); Shift+Tab = `tabPrev`. `lastDevice(withMouse = true)` adds `'mouse'` (touch.js `mouseUse`); `setCursor(kind)` / `setCursorShapes(shapes, k)` build CSS cursors from the pixel shapes (B-KIT `CURSORS`; '.' transparent, K black, W white) as PNG data URLs at k = round(s / dpr) CSS px per pixel, cached; `'none'` while keys / pad were used last, back on mouse use; `null` = page default (legacy). `createInput({ now, cursorTarget })` (clock for tests is also passed to keyboard / gamepads). keyboard.js: `shift` on queued keys; F1, F10, ContextMenu, page keys blocked. gamepad.js: X / SELECT / LT / RT edges; `cur` is now a reused per-pad object (was a fresh literal per poll). In play nothing changes (X = SHOOT, RT = SPRINT; the new event types are filtered by mode).
+- **Scene wiring** — `src/scenes/game.js`: one UI layer + `uiLayout` (recomputed per frame into a spare object, no allocation when unchanged; `?ui=full|compact`); every renderer from `mkR` gets `uiColours = [U1, U2, ...UI_RGB]` and the layer binding, and the first one checks its indices against B-KIT's `UI` table (`__SU.game.ui.palOk`; warns on mismatch). B-KIT modules (`palette`, `runtime`, `icons`) are imported dynamically with fallbacks (contract values, a stub runtime), so the path works with or without them. Bridge: `activeV2()` = dev screen or `menus.v2Screen?.()` (null in match play). With a v2 screen: legacy menus draw nothing (title / team select / overlays), `setUiMode` is not requested, the runtime runs `frame → screen.draw(ui, uctx) → end`, the layer dims the pitch; events go `ui.event` (pointer events converted to UI px; taps with `drag`/`long` dropped) → `screen.action?.(res.action, ev)` → `screen.event?.(ev, res)` → non-pointer legacy types to `menus.handle`. Without: the U21-only event types are dropped, the layer is cleared once (pass idle), cursor back to the page default. Redraw policy: on any event, on `ui.dirty`, and at most every 6 ticks (10 Hz) while `ui.anim` (unknown runtimes: always). `env.lastDevice()` for the legacy screens = `input.lastDevice(false)` (old answer), `env.lastDeviceUi()` = with mouse. QA: `__SU.game.ui = { layer, layout, active, runtime, palOk, cursor, stats, kit, show(screen | 'test' | 'kit'), hide(), redraw(), nav(ev), point(cx, cy) }`; `?uitest=1` (`=kit` with B-KIT's frame) shows the test screen at boot; `?nouipass=1` builds renderers without the pass.
+- **Dev scene** — `src/scenes/uikit.js` (new; `src/main.js` SCENES entry `uikit`): `createTestScreen({ kitFrame })` (bars, palette swatches, HOLE window, three focusable boxes declared with `ui.region`, crosshair) and `?scene=uikit[&ui=compact][&kit=1][&fill=1]` = pitch + UI layer + real input + runtime standalone.
+- **Perf** — `tools/qa/u21-ui-perf.mjs` (new): two match pages (pass registered vs `?nouipass=1`) held, stepped to the same tick, measured in interleaved blocks (step + render + 1-px readPixels), an in-page enabled/disabled A/B as the noise floor, the GL call stream of one frame in each, and the menu (test screen) in interleaved blocks. Result (SwiftShader, 1280×720, 400 frames × 8 rounds, `docs/tracking/rounds/U21/perf-ui.json`): **match GL calls per frame 234 vs 234, identical stream**; p50 9.9 ms (pass idle) vs 10.1 ms (no pass), Δ −0.2 ms, mean Δ +0.18 ms; in-page A/B 12.23 vs 12.43 ms (Δ −0.2, noise) → **PASS**. Menu: UI draw CPU (real B-KIT runtime + test screen) 0.18 ms per redraw (max 2.6 ms, first draws / JIT); frame 15.15 ms shown (10 Hz policy) vs 15.31 ms with a full 640×360 redraw + upload every frame (+0.16 ms) vs 14.89 ms hidden (layer shown +0.27 ms). The draw time of the real market screen is B-MKT's to measure (gate ≤ 4 ms).
+- **Tests** — `tests/u21-ui-scale.test.mjs` (6), `tests/u21-input.test.mjs` (9; fake window / document: hover coalescing, right click, drag-flagged taps, long press, wheel menus vs play, keys menus vs play + text entry, pad edges, pad X dropped in play, cursor URLs / hiding), `tests/browser-u21-ui.test.mjs` (boot → pass idle with 0 draws / 0 uploads; test screen: uiIdx [11, 12, 13, 14], top bar ui:LO, rail PANEL, dimmed pitch on the 16-step grid, HOLE bright; mouse events routed in UI px, `point(400, 330)` = [200, 165], the legacy title untouched; hide → idle again, legacy menus draw; a match: 0 draws / 0 uploads, frame rendered; `?scene=uikit` at 844×390 @3 = compact ×4 633×292). All pass. Existing browser tests run: boot, hud, match, u10-controls, u9-controls, u11-keeper — 13/13 pass. Full non-browser suite (with other streams' changes in the tree): 820 tests, 811 pass, 3 todo; failing: knockout "winner after 90" and match-view "22 figures" (pre-existing), "AI cost" / "sim + AI step time" / "codec fuzz" (CPU timing while my Playwright perf run was going; all pass when re-run alone), and manager-m4-cpu "5 seasons … §3 targets" (manager files and that test are being changed by another U21 stream; not touched by B-ENG). Screenshots looked at (1280×720 @1 test screen over the demo with and without B-KIT's frame, hover tooltip, key focus ring + key hints, cursor hidden on keys; 844×390 @3 compact; uikit letterboxed).
+- **Open issues** — (1) The demo / match RenderViews (scenes/play.js, not mine) do not carry `uiLayer` / `uiLayout`; the renderer binding (`setUiLayer`) covers it, so B-MKT needs nothing there. (2) `menus.v2Screen()` (B-MKT) is the only missing piece of the bridge; screens get `uctx = { layer, layout, tick, mode, device, env, menus, pal, uiIdx }` and may define `action(action, ev)` and `event(ev, res) → consumed`. (3) Right click no longer produces a legacy tap (it was a side effect; now `ctx`). (4) On legacy screens taps after a drag / long press are still delivered (U6 SQUAD swallows its own post-drag tap; dropping them in the input would have left its `swallowTap` armed) — when SQUAD moves to v2 (block 3) the flags make this moot. (5) `?view=3d` (match3d) does not run the pass graph; no v2 screen is expected there. (6) Portrait phones get compact on a `uw < uh` layer (contract: allowed to look poor).
+
+## U21/B-KIT — 2026-12-18
+
+- **What changed** (all new files):
+  - `src/game/ui/palette.js` — `UI_RGB` (`['ui:HI', [16,80,16]]`, `['ui:LO', [0,32,0]]`, the slots to register after U1/U2), `UI` index table (base 0–10, `Y` 11 = U1, `CY` 12 = U2, `HI` 13, `LO` 14 + long aliases `BLACK/WHITE/PANEL/GREY/RED/YELLOW/CYAN/PANEL_HI/PANEL_LO`), `PAL_NODE` (index → rgb for node shots), `nearestUI(rgb)` (club colour → badge ink), `inkOn(fill)`.
+  - `src/game/ui/icons.js` — `ICON` (21 7×7 icons: rail set home/shirt/tactic/swap/mail/scroll/money/star/list/ball/news/disk/back + board/chart/club/search/close/warn/ok/info), `CURSORS` `{ arrow, hand, grab }` as `{ rows, hot, w, h }` (row-string format documented in the file), `FIG` (7×12 card figure).
+  - `src/game/ui/kit.js` — production port of the mockup kit: pane, button (8 states), focusRing, dashed, checker, ghostRect/ghost, tooltip(+Size), vscrollBar/hscrollBar, chip, keycap/hints, toast, menu(+Size), modalPanel, meter, attrBar, bidBar, th, tab, badge/miniBadge, miniPitch, token, card (big 70×104 / small 60×46, states normal/lifted/hole/selected), figure, icon, cursorShape, circle (integer midpoint, no trig), triangle(H), caption, fit.
+  - `src/game/ui/runtime.js` — `createUI({ pal, mode })`: immediate-mode regions resolved against the last drawn frame; focus manager (spatial arrows within the group with a fallback to all groups, TAB groups in declaration order with per-group memory, `autofocus`, `ui.focus(id)` incl. not-yet-declared ids); scroll containers (row-snapped, wheel with accumulator, PG UP/DN/HOME/END, thumb drag, touch pan, `scrollTo` for focus-follow); tooltips (24 ticks of stillness, `info`, touch long press); context menu (pointer / keys, separators, disabled items, PICK UP for draggables on key/pad); toasts (max 3, 240 ticks, × / click = `go`); modal stack (checker backdrop, blocks everything, default / cancel buttons); drag & drop (4 px mouse / 8 px touch, accept/refuse, drop labels, ghost, keyboard/pad carry mode); text routing (char / paste / Backspace); `ui.cursor`, `ui.help`, `ui.dirty`, `ui.anim`, `ui.textFocus`, test getters. The event's own device (pointer `kind`, pad events' `pad` field, else key) overrides the frame's `device` until the next `frame()`, so a key pressed right after mouse use already gets the key behaviour (PICK UP item, focus ring).
+  - `src/game/ui/widgets.js` — button, link, chips, tabs, vscroll/hscroll, table (+ `sortRows`), slider (tricolour bid bar), stepper (◀ value ▶), textBox, cardStrip, dropZone.
+  - `src/game/ui/frame.js` — `drawFrame(ui, model, { active, mode, nav, onNav, hints, tabs })`, `NAV_ITEMS`, `COMPACT_TABS`, `HINTS`, `FRAME_SAMPLE`; full (640×360+) and compact (480×270+) chrome, rail/tabs = focus group `nav`, club badge `frame:badge` = drop target via `model.badgeDrop`.
+  - `tools/qa/u21-kit-shots.mjs` — node PNG shots (reuses `tools/qa/lib/png.mjs`), transparent UI pixels shown over a dimmed pitch: `docs/tracking/rounds/U21/kit/{widgets,frame_full,frame_full_keys,frame_compact,frame_compact_mouse,frame_demo,state_1..8}.png` (×2) + `states.png` (8 states tiled, ×1).
+  - Tests: `tests/u21-ui-runtime.test.mjs` (22 tests), `tests/u21-ui-kit.test.mjs` (9 tests).
+- **Why**: U21 block 1 base (UI-U21.md §3–4): B-ENG's pass/scene and B-MKT's screens build on this API.
+- **How verified**: `node --test tests/u21-ui-runtime.test.mjs tests/u21-ui-kit.test.mjs tests/lint.test.mjs` → 33/33 pass (lint: no trig / `**` in `src/game/ui`). Full non-browser suite (`ls tests/*.test.mjs | grep -v browser- | xargs node --test --test-concurrency=4`, run while the other U21 streams were editing and the machine load was ~8): 863 tests, 853 pass, 3 todo, 7 fail = the 2 pre-existing (knockout "winner after 90", match-view "22 figures") + 5 timing gates (AI cost, sim+AI step time, market search speed, 5 seasons time, season with market time) that pass when re-run on their own (`ai`, `critic-b2-net`, `manager-m4-*`: 60/60 + the known todo; "5 seasons" alone: pass); none of them imports `src/game/ui`. B-ENG's `u21-ui-scale` / `u21-input` tests (15) pass with these files, and its `src/scenes/game.js` palette check uses `UI.HI` / `UI.LO` from this table. Looked at every PNG against `widgets.png`, `propA_market.png`, `propA_hub.png`, `propC_market.png` and fixed what differed (card stripe OVR clipped by the ×, refused drop on the wrong row, carry ghost hiding the badge, toast text cut, modal hiding the bottom-bar keys). Node redraw of a market-like screen (frame + 400-row table + card pane + slider + strip): **0.95 ms** per redraw (gate ≤ 4 ms), no per-frame allocation in region/state bookkeeping (pooled records), a few closures per widget per frame.
+- **Open issues**:
+  - B-ENG: register `UI_RGB` right after U1/U2 in `mkR` and assert `r.palette.indexOf(rgb) === UI.HI/LO` (the kit test already pins UI against render.json and hud.js). If the per-match palette grade (U11 weather) is applied to the UI pass, the panels will tint in rain/snow — the UI pass should use the ungraded colours.
+  - B-ENG: input events should carry `kind` ('mouse' | 'touch' | 'pen' | 'key' | 'pad') or the scene must pass `device` to `ui.frame` every frame (the runtime uses `opts.device` when given, else its own guess from the events). `ctx` from keys / pad must have no `x` (or `kind: 'key'|'pad'`) so it opens at the focus. A `back` from Backspace must keep `code: 'Backspace'` (text boxes delete; Esc is left to the screen). The scene should enable the OS text input while `ui.textFocus` is true and redraw on `ui.dirty`, and at ≤ 10 Hz while `ui.anim` is true.
+  - B-ENG/B-MKT: a click arrives as pdown + pup + tap; the runtime fires on `tap` only (pup ends drags / captures). If tap is not emitted after a drag the runtime still swallows one tap after any drag/pan/capture.
+  - Pad "FIRE-hold = pick up" is not implemented (no hold event exists); PICK UP is in the context menu (pad X) and FIRE on a focused draggable without `fire` picks it up.
+  - Contract §4 says the full content rect is "≥ 552×330"; with the rail's black line at x 88 and the bottom bar from h−14 it is 551×329 (x 89–639, y 17–345). Screens in the mockups pad it by 3 px anyway.
+  - Tables never sort rows themselves (screens keep their sorted array; `sortRows` helper); rows have a fixed height (default 9) and scroll by whole rows.
+
+## U21/B-MKT — 2026-12-18
+
+Block 1 of the v2 interface (UI-U21.md §5 + the §1.4 bridge): the manager HUB, TRANSFER MARKET (+ the
+player card as its right pane), OFFERS and TRANSFERS on the 640×360 UI layer, full and compact
+(480×270) layouts. Started by one agent (stopped while running the last browser tests) and finished
+by a second one; this entry covers both.
+
+**What changed (files)**
+- `src/game/view/mgr-ui/` (new):
+  - `index.js` — `createMgrUi(ms, api)`: the four screen modules + the shared shell.
+  - `common.js` — shell: frame from the career (top bar with club / season / MD / position / balance /
+    transfer and wage budgets / window pill; rail `MGR_NAV` = frame.js NAV_ITEMS + TRANSFERS; badges:
+    offers count, expiring contracts), rail actions (v2 screens or the legacy 320×256 screens), compact
+    tab popups (SQUAD / CLUB / LEAGUE), the SAVE modal (export / save and quit), toasts for new CPU
+    bids (click = OFFERS), the compact MARKET | OFFERS | TRANSFERS tab row, drawing helpers.
+  - `model.js` — pure helpers: frame model, filter chips ↔ `searchPlayers` filters, sort mapping
+    (search-side vs within the page), row flags + tooltips (BUDG, NFS + reason, SHUT, FULL, foreign
+    flags from E-MGR `foreignText(reg)`, TRIB, LIST, FREE, LOAN, ASSIM), the tricolour bid-bar zones
+    from the seller stance / counter, shortlist ops on `c.short` (max, dedupe, clean after a deal),
+    transfers rows, legacy hub row map.
+  - `hub.js` — next match (PLAY MATCH / SIMULATE / TACTIC, sim style stepper, badges, conditions),
+    league mini-table around the user, inbox, board confidence, money, last results; season over →
+    NEXT SEASON (expiring contracts still go through the legacy `mgrleave` flow) + SEASON SUMMARY;
+    compact: renew-contracts strip. Sacked careers stay on the legacy screens.
+  - `market.js` — filter chips + "+ ADD" popup menus, NAME box (keyboard / OS keyboard), result count,
+    sortable / wheel / scroll-bar table, flag tooltips, row context menu (VIEW CARD, BID…, LOAN…,
+    SHORTLIST), card pane (figure, facts, 10 attribute bars, phase 1 fee stepper + tricolour slider +
+    warnings incl. key-player price and retained tribunal fee; phase 2 wage / years / sign-on;
+    MAKE BID / LOAN / OFFER TERMS confirmed by modals; answers as toast + inline line), SHORTLIST
+    card strip (drag rows in, × removes, persisted in `c.short`), drop a player on the club badge =
+    open his bid, results pager. Compact: the card is a sub-view (◀ LIST).
+  - `offers.js` — bids table + detail, ACCEPT (modal; danger border and CANCEL default for a key
+    player) / REJECT / ASK FOR MORE. `transfers.js` — sortable season moves, scope tabs YOUR LEAGUE /
+    ALL CLUBS / YOUR CLUB.
+- `src/game/view/manager-screens.js` — `v2Screen()` (mgrhub / mgrmarket / mgrcard → market with the
+  card's player / mgroffers / mgrtrf; null with `?ui=legacy`, without a career, when sacked, or
+  without a market); `cardInit()` split from `openCard()`; the `v2api` bridge; `reasonText()` uses
+  `canRegister` + `foreignText` for 'foreign' / 'full' (no hard-coded limit or "35 PLAYERS").
+- `src/game/menus.js` — `menus.v2Screen()`.
+- `src/scenes/game.js` — a focused v2 text box (`rt.textFocus`) turns on `env.textEntry` (letters
+  as chars, OS keyboard on touch) and off when the v2 UI goes idle.
+- Finishing pass (second agent): compact market table adds NAT (foreign / assimilated ink + tooltip),
+  VALUE and WAGE/M columns and widens NAME when the table is wider than the base columns (the right
+  half was empty); TRANSFERS spreads FROM / TO over the free width; a row over budget that is also
+  not for sale is flagged NFS (the real reason; matches the card); the results pager reads
+  "PAGE n/m"; the shortlist hint line in grey (was unreadable on the dimmed pitch);
+  `tools/qa/u21-ui-shots.mjs` parks the mouse on a spot with no region (the market shot had the
+  BALANCE tooltip over the table header).
+- `tools/qa/u21-ui-shots.mjs`, `tests/u21-mgr-ui.test.mjs` (11 tests), `tests/browser-u21-mgr.test.mjs`;
+  shots in `docs/tracking/rounds/U21/ui/` (32 PNG + `u21-ui-shots.json`).
+
+**Why** — UI-U21.md §5 block 1 / D-U20-O-5: the owner sees the frame + market before the other
+screens are migrated; legacy screens keep working during the transition.
+
+**How verified**
+- `node --test tests/lint.test.mjs tests/manager-*.test.mjs tests/u21-*.test.mjs` → 211/211 pass
+  (u21-mgr-ui 11/11: chips/filters/sort, flags incl. 3+2 / Bosman / ASSIM / NFS-over-budget, bid
+  zones, shortlist ops + save/load, all legacy hub rows mapped (in season and season over), four
+  screens draw full + compact, keyboard bid flow, header sort by mouse, ESC → hub, headless redraw
+  ≤ 4 ms, compact columns NAT/VALUE/WAGE and touch targets ≥ 9×9 incl. rail / tabs / chips / NAME /
+  rows / steppers / card buttons).
+- Browser: `browser-u21-mgr`, `browser-u21-ui`, `browser-boot` 3/3; `browser-coop`, `cup-coop`,
+  `debug`, `front-online`, `poses`, `u18-online-solo`, `hud` 9/9. (`browser-coop` rewrote 11 PNGs
+  under `docs/tracking/rounds/U18/J3/`; restored with `git checkout`.)
+- `node tools/qa/u21-ui-shots.mjs` → OK (no page errors; v2 active on each screen; hub keyboard
+  focus; header sort; wheel scroll; drag onto the shortlist; bid → counter → fee agreed → terms;
+  offers accept modal; legacy FINANCES from the rail draws at the menu zoom and BACK returns to the
+  v2 hub; shortlist survives serialize/load). Every PNG looked at.
+- Perf (Chromium, `__SU.game.ui.stats`, 30 forced market redraws): full avg 1.54 ms (max 2.7),
+  compact avg 1.02 ms (max 1.3) — gate ≤ 4 ms. Match fps not re-measured here (these screens are
+  never up during a match; B-ENG owns the pass cost).
+- Scene checks: Backspace already arrives as `{ type: 'back', code: 'Backspace' }` (input
+  `onKey` and the hidden touch input) and the runtime deletes a char with it; the weather grade
+  is applied to the ramp table only — the UI pass reads `palette.colours` (ungraded), so the UI is
+  not tinted (the dimmed pitch behind it is graded, as intended).
+
+**Open issues**
+- The card's default bid is the player's VALUE (legacy `cardInit`), which can be above a lower
+  asking price (e.g. 940K bid vs 880K asking). Kept as in M4; consider defaulting to
+  min(value, asking) in a market pass.
+- The dimmed live pitch shows through the gaps between panels (UI-U21.md §1, `layer.dim`); on the
+  compact market the pitch lines are visible above the table. If the owner prefers a solid
+  background, the frame could fill the content rect (kit change, `src/game/ui/frame.js`).
+- Compact OFFERS still leaves ~60 px at the right of its table; fine, but could get the same
+  column spreading.
+- `browser-coop` writes tracked PNGs under `docs/tracking/rounds/U18/J3/` every run (pre-existing
+  test behaviour); it should write to a temp dir.
+- Pending blocks (2–4) per UI-U21.md §6; CONTRACTS / FINANCES / BOARD / SQUAD / LEAGUE / RESULTS /
+  NEWS still open the legacy screens from the rail.
+
+## U21/orchestrator — contracts, wiring, phase-1 checkpoint (2026-12-18)
+- **What changed**: contracts `docs/design/UI-U21.md` (UI layer, input, runtime, kit, frame, block order) and `docs/design/MANAGER-EVENTS.md` (rule table, effects, match side); wired the manager's season rules into real-engine fixtures (`manager-screens.js` play → `matchRules(c, world)`, `menus.js playMgrMatch` → `sel.rules`, `game.js matchCfg` → `cfg.rules`); `tools/qa/u20-cpu-measure.mjs` foreign check year-aware and grandfathered (E-MGR open issue: false alarms from 1995); kept E-MGR's 7-season check as `tools/qa/u21-rules-measure.mjs`; accepted E-ENG's codec rules tail and state-shape test change.
+- **How verified**: a Leeds 1990–91 fixture started from the v2 hub runs with `setup.rules = { maxSubs: 2 }`, `aux.rSubs` 2, back-pass off, no page errors; suites below.
+- **Open issues**: owner to review block-1 shots before blocks 2–4; two date-corrected records (owner's decision); data-id freeze; M6 job offers; `browser-coop` rewrites tracked PNGs under rounds/U18/J3 (should write to a temp dir).

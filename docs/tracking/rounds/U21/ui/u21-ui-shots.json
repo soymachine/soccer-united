@@ -1,0 +1,128 @@
+{
+ "club": "eng-leeds",
+ "shots": [
+  "docs/tracking/rounds/U21/ui/u21_full_hub.png",
+  "docs/tracking/rounds/U21/ui/u21_full_hub_keys.png",
+  "docs/tracking/rounds/U21/ui/u21_full_market.png",
+  "docs/tracking/rounds/U21/ui/u21_full_market_tip.png",
+  "docs/tracking/rounds/U21/ui/u21_full_market_ctx.png",
+  "docs/tracking/rounds/U21/ui/u21_full_market_sorted.png",
+  "docs/tracking/rounds/U21/ui/u21_full_market_drag.png",
+  "docs/tracking/rounds/U21/ui/u21_full_market_bidmodal.png",
+  "docs/tracking/rounds/U21/ui/u21_full_market_answer.png",
+  "docs/tracking/rounds/U21/ui/u21_full_card_terms.png",
+  "docs/tracking/rounds/U21/ui/u21_full_offers_toasts.png",
+  "docs/tracking/rounds/U21/ui/u21_full_offers.png",
+  "docs/tracking/rounds/U21/ui/u21_full_offers_accept.png",
+  "docs/tracking/rounds/U21/ui/u21_full_transfers.png",
+  "docs/tracking/rounds/U21/ui/u21_full_legacy_finances.png",
+  "docs/tracking/rounds/U21/ui/u21_full_hub_back.png",
+  "docs/tracking/rounds/U21/ui/u21_compact_hub.png",
+  "docs/tracking/rounds/U21/ui/u21_compact_hub_keys.png",
+  "docs/tracking/rounds/U21/ui/u21_compact_market.png",
+  "docs/tracking/rounds/U21/ui/u21_compact_market_tip.png",
+  "docs/tracking/rounds/U21/ui/u21_compact_market_ctx.png",
+  "docs/tracking/rounds/U21/ui/u21_compact_card.png",
+  "docs/tracking/rounds/U21/ui/u21_compact_market_bidmodal.png",
+  "docs/tracking/rounds/U21/ui/u21_compact_market_answer.png",
+  "docs/tracking/rounds/U21/ui/u21_compact_card_terms.png",
+  "docs/tracking/rounds/U21/ui/u21_compact_offers_toasts.png",
+  "docs/tracking/rounds/U21/ui/u21_compact_offers.png",
+  "docs/tracking/rounds/U21/ui/u21_compact_offers_accept.png",
+  "docs/tracking/rounds/U21/ui/u21_compact_transfers.png",
+  "docs/tracking/rounds/U21/ui/u21_compact_club_menu.png",
+  "docs/tracking/rounds/U21/ui/u21_compact_legacy_finances.png",
+  "docs/tracking/rounds/U21/ui/u21_compact_hub_back.png"
+ ],
+ "checks": {
+  "full": {
+   "layout": {
+    "mode": "full",
+    "s": 4,
+    "uw": 640,
+    "uh": 360
+   },
+   "hubKeys": [
+    "hub:play",
+    "hub:sim",
+    "hub:style:dec"
+   ],
+   "sort": {
+    "key": "age",
+    "dir": 1
+   },
+   "wheel": [
+    0,
+    27
+   ],
+   "short": [
+    "p1990-2097"
+   ],
+   "pick": {
+    "id": "p1990-2109",
+    "name": "RIJCAARDE",
+    "asking": 880000
+   },
+   "answer": "FEE AGREED: 940K - NOW TALK TERMS WITH HIM",
+   "terms": true,
+   "offers": 4,
+   "legacy": "mgrfin",
+   "persist": {
+    "before": [
+     "p1990-2097"
+    ],
+    "after": [
+     "p1990-2097"
+    ]
+   },
+   "errors": []
+  },
+  "compact": {
+   "layout": {
+    "mode": "compact",
+    "s": 4,
+    "uw": 633,
+    "uh": 292
+   },
+   "hubKeys": [
+    "hub:play",
+    "hub:sim",
+    "hub:scorers"
+   ],
+   "wheel": [
+    0,
+    18
+   ],
+   "pick": {
+    "id": "p1990-2109",
+    "name": "RIJCAARDE",
+    "asking": 880000
+   },
+   "answer": "FEE AGREED: 940K - NOW TALK TERMS WITH HIM",
+   "terms": true,
+   "offers": 4,
+   "legacy": "mgrfin",
+   "persist": {
+    "before": [
+     "p1990-2097"
+    ],
+    "after": [
+     "p1990-2097"
+    ]
+   },
+   "errors": []
+  }
+ },
+ "perf": {
+  "full": {
+   "n": 31,
+   "avg": 1.5387096774253635,
+   "max": 2.7000000001862645
+  },
+  "compact": {
+   "n": 30,
+   "avg": 1.0199999999254943,
+   "max": 1.2999999998137355
+  }
+ }
+}

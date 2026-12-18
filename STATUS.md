@@ -1,6 +1,6 @@
 # STATUS — Soccer United (owned by orchestrator)
 
-_Last updated: 2026-12-17 — U20 (manager M4) v0.6.0 — U19 (manager M3) v0.5.0 — U18 (M2, J3, R3) v0.4.0 — U17 — U16 (R1 dribbling, J1 single-player, M0 manager data probe; not deployed, next deploy 0.2.0) — previous: v0.1.2 (U15): CPU winger runs and short support, 2 v 1 and basculación, low keeper dive, cup fatigue/injuries/form, 23-man squads, pass power, HUGE ×1.3 (see CHANGELOG)_
+_Last updated: 2026-12-18 — U21 (UI base block 1 + historical rule events; on branch, not deployed) — U20 (manager M4) v0.6.0 — U19 (manager M3) v0.5.0 — U18 (M2, J3, R3) v0.4.0 — U17 — U16 (R1 dribbling, J1 single-player, M0 manager data probe; not deployed, next deploy 0.2.0) — previous: v0.1.2 (U15): CPU winger runs and short support, 2 v 1 and basculación, low keeper dive, cup fatigue/injuries/form, 23-man squads, pass power, HUGE ×1.3 (see CHANGELOG)_
 
 ## Goal
 Browser 90s-style top-down pixel soccer, own WebGL engine (no libraries),
@@ -81,6 +81,16 @@ online multiplayer by room code on a free backend.
 - fun100 auto PASS on 3 seed sets (2.06–2.34 goals, 20.4–21.6 s/shot) but partly via a curled-shot stat fix: real shot volume 10.5/match vs U4 14.2.
 - All presets 30–70 % pts vs BALANCED on seeds 1–80 (LOW BLOCK 26 % on seeds 1001+). 7/9 presets still fail ≥1 fine identity check (MID BLOCK compactness, POSSESSION share, DIRECT pass length, PA/ASF PPDA).
 - node --test 430: 427 pass / 0 fail / 3 todo. Ref scene byte-identical. Report docs/tracking/rounds/U5/U5.md.
+
+## U21 result (UI overhaul base + historical rule events; on branch) — 2026-12-18
+- Contracts: docs/design/UI-U21.md, docs/design/MANAGER-EVENTS.md. Stream reports docs/tracking/rounds/U21/.
+- UI layer: own 640×360 (compact 480×270 when the CSS viewport < 960×540) indexed layer at its own integer scale, GL pass after present (`passes/ui.js`); idle in play = skipped (match GL calls identical, frame time within noise). Input: hover, wheel in menus, right click / long press / pad X = ctx, info, page keys, mouse device, pixel CSS cursors. Kit `src/game/ui/` (runtime: focus manager, tooltips, toasts, modals, context menu, scroll, drag & drop incl. keyboard carry; widgets; frame with top bar, nav rail, help bar / compact bottom tabs).
+- Block 1 migrated (`src/game/view/mgr-ui/`, bridge `menus.v2Screen()`, `?ui=legacy` fallback): manager HUB, TRANSFER MARKET (+ card pane, shortlist `c.short`, drop on badge = bid), OFFERS, TRANSFERS; other screens open the legacy 320×256 versions. Market redraw 1.5 ms (full) / 1.0 ms (compact). Owner review of the shots in docs/tracking/rounds/U21/ui/ pending before blocks 2–4.
+- Rule events (`manager/events.js`): UEFA 3+2 1991 (assimilated = 5 seasons in the country, `cy`), back pass 1992, 3 points ITA/FRA 1994 + ESP/GER 1995, Bosman 1995 (EU not foreign, non-EU limit 3, retention ends; BOSMAN_YEAR from the table), 3 subs 1995 (2 before); NEW RULE news at NEXT SEASON. 0 limit violations over 1990–96 (872 foreign signings).
+- Match engine: per-match `cfg.rules { maxSubs, backPass }` (absent = byte-identical hashes); back-pass rule (keeper plays it with his feet; CPU keeper passes / clears ≤ 2.5 s); 100 matches: goals 2.22 → 2.11, own goals 0.05 → 0.04. Manager fixtures pass the season's rules.
+- Also: squad registration cap 35 → 40; `c.mkt.tx` packed (saves 275 → 230 kB after 5 seasons).
+- Tests: non-browser 874: 869 pass / 2 fail (pre-existing knockout "winner after 90", match-view "22 figures") / 3 todo; browser u21-mgr, u21-ui, boot, match, determinism, hud, u10-controls 10/10.
+- Open: owner review of block 1; two date-corrected records (owner); data-id freeze; M6 job offers; human keeper can keep a back pass at his feet indefinitely; browser-coop rewrites tracked PNGs.
 
 ## U20 result (manager M4: transfer market; v0.6.0) — 2026-12-17
 - Contract: docs/design/MANAGER-M4.md. New pure modules src/game/manager/{transfer,market,cpu-market,pack}.js; career v3 (packed saves; v1/v2 still load).

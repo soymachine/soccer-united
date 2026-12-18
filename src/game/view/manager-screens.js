@@ -28,15 +28,16 @@ import {
   createCareer, nextUserFixture, recordUserResult, simulateUserMatch, leagueTable, topScorers, roundOf, playedRounds,
   userTeam, clubTeam, clubName, leagueOf, setTactic, goalText, ordinal, serializeCareer, loadCareer,
   advanceSeason, prepareCareer, isSacked, releaseUserPlayer, renewUserPlayer, remapLineup,
-  bidUserFee, signUserTerms, loanUserIn, answerUserBid, listUserPlayer, userLoanedOut, expiringPlayers, hasMarket,   // U20 M4
+  bidUserFee, signUserTerms, loanUserIn, answerUserBid, listUserPlayer, userLoanedOut, expiringPlayers, hasMarket, matchRules,   // U20 M4
 } from '../manager/season.js';
 import { searchPlayers, talkState } from '../manager/market.js';
-import { MKT, windowAt, termsNeed, signOnAsk, foreignLimitOf, sellerStance, preBosman } from '../manager/transfer.js';
+import { MKT, MAX_SQUAD, windowAt, termsNeed, signOnAsk, sellerStance, preBosman, canRegister, foreignText } from '../manager/transfer.js';
 import { contractStatus, releaseCost, preferredYears, MAX_TALKS } from '../manager/contracts.js';
 import { fmtMoney, wageBill, stadium } from '../manager/finance.js';
 import { goalLine, VERDICT_TEXT } from '../manager/board.js';
 import { loadManagerData, createStore, exportName, pickFile } from '../manager/store.js';
 import { loadSavedTactic } from './squad.js';
+import { createMgrUi } from './mgr-ui/index.js';   // U21 B-MKT: the v2 screens (hub, market, offers, transfers)
 
 const SCREENS = new Set(['mgr', 'mgrleague', 'mgrclub', 'mgrhub', 'mgrtable', 'mgrresults', 'mgrscorers', 'mgrsquad', 'mgrnews', 'mgrend',
   'mgrcontracts', 'mgrplayer', 'mgrfin', 'mgrboard', 'mgrreport', 'mgrsacked',   // U19 M3
@@ -218,7 +219,7 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
   function play() {
     const cr = c(), f = cr && nextUserFixture(cr);
     if (!f) return;
-    playMatch({ ...f, teams: fixtureTeams(f) });
+    playMatch({ ...f, teams: fixtureTeams(f), rules: matchRules(cr, world()) });   // U21: the season's match rules (subs, back pass)
   }
   function savedLineup() {
     const a = env.tactics?.(), cr = c();
@@ -478,15 +479,20 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
   }
 
   // ---- U20 M4: the market PLAYER CARD (phase 1 the fee, phase 2 the player's terms; loans) ----
-  function openCard(id, back = 'mgrmarket') {
+  /** U21: the card state of `id` without leaving the screen (the v2 market's right pane). */
+  function cardInit(id, back = 'mgrmarket') {
     const cr = c(), w = world(), p = w.playerById.get(id);
-    if (!p) return;
+    if (!p) return null;
     const ts = talkState(cr, w, id);
     ms.card = {
       id, back, done: false, msg: '', ink: W,
       fee: ts.counter ?? ts.fee ?? round5k(p.value || 0), loanFee: ts.loanFee ?? 0,
       wage: ts.terms?.wage ?? 0, years: ts.terms?.years ?? 3, bonus: ts.terms?.bonus ?? 0,
     };
+    return ms.card;
+  }
+  function openCard(id, back = 'mgrmarket') {
+    if (!cardInit(id, back)) return;
     go('mgrcard', { replace: true }); m.prev.length = 0; m.prev.push('play');
     m.sel = 0;
   }
@@ -512,12 +518,14 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
   /** A refusal's reason as a short line (market.js / season.js reasons). */
   function reasonText(r, who = 'THEY') {
     const cr = c(), w = world();
+    // U21: which registration rule refused him (1990 limit, UEFA 3+2, non-EU after Bosman; the squad cap)
+    const reg = () => r.reg || (r.id ?? ms.card?.id ? canRegister(cr, w, cr.user.club, w.playerById.get(r.id ?? ms.card?.id)) : null);
     switch (r.reason) {
       case 'window': return 'THE TRANSFER WINDOW IS CLOSED';
       case 'budget': return `OVER YOUR TRANSFER BUDGET (${fmtMoney(cr.fin?.budget?.transfer || 0)})`;
       case 'wages': return "OVER THE BOARD'S WAGE BUDGET";
-      case 'foreign': return `FOREIGN PLAYER LIMIT REACHED (${foreignLimitOf(cr, w, cr.user.club)})`;
-      case 'full': return 'YOUR SQUAD IS FULL (35 PLAYERS)';
+      case 'foreign': return foreignText(reg()) || 'FOREIGN PLAYER LIMIT REACHED';
+      case 'full': return foreignText(reg()) || `YOUR SQUAD IS FULL (${MAX_SQUAD} PLAYERS)`;
       case 'talks': return `${who} WON'T TALK AGAIN THIS WINDOW`;
       case 'nfs': return r.why === 'key' ? 'NOT FOR SALE - A KEY PLAYER' : r.why === 'new' ? 'HE ONLY JUST JOINED THEM' : r.why === 'loan' ? 'HE IS OUT ON LOAN' : r.why === 'squad' || r.why === 'gk' ? 'THEY CANNOT SPARE HIM' : 'NOT FOR SALE';
       case 'noloan': return "THEY WON'T LOAN HIM OUT";
@@ -1471,7 +1479,7 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
     // the selected row's flag in words (why he cannot be bought now, or what LIST / LOAN mean)
     const cur = mk.sel >= NF ? r.rows[mk.sel - NF] : null;
     if (ms.note && m.t - ms.noteT < 180) drawTextC(L, ms.note, 217, R);
-    else if (cur?.block) drawTextC(L, reasonText({ reason: cur.block, why: cur.block === 'nfs' ? sellerStance(cr, world(), cur.id).reason : null }).slice(0, 52), 217, R);
+    else if (cur?.block) drawTextC(L, reasonText({ reason: cur.block, id: cur.id, reg: cur.reg, why: cur.block === 'nfs' ? sellerStance(cr, world(), cur.id).reason : null }).slice(0, 52), 217, R);
     else if (cur?.retained) drawTextC(L, `OUT OF CONTRACT: COMPENSATION ${fmtMoney(cur.asking)} TO ${cr.codes[cur.owner] || '?'}`.slice(0, 52), 217, U()[0]);
     else drawTextC(L, 'RED FLAG: CANNOT BUY NOW   LOAN: CAN BE BORROWED', 217, G);
     hintLine(L, mk.sel < NF ? `▲▼ MOVE  ◀▶ CHANGE FILTER  ${keysOf()[1]}:BACK` : `▲▼ PLAYER  ◀▶ PAGE  ${keysOf()[0]}:TALK  ${keysOf()[1]}:BACK`);
@@ -1642,8 +1650,40 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
     }
   }
 
+  // ---- U21 B-MKT: the v2 screens (src/game/view/mgr-ui/) over the same state and actions ----
+  // menus.v2Screen() → ms.v2Screen(): the v2 module of mgrhub / mgrmarket (+ mgrcard: the market with
+  // the card's player selected) / mgroffers / mgrtrf, or null (?ui=legacy, the other screens, no career).
+  const V2_OF = { mgrhub: 'hub', mgrmarket: 'market', mgrcard: 'market', mgroffers: 'offers', mgrtrf: 'trf' };
+  ms.uiLegacy = /[?&]ui=legacy\b/.test(globalThis.location?.search || '');
+  let v2ui = null;
+  const v2api = {
+    m, env, c, world, U, go, to, to0,
+    hub, play, simulate, tactics, hasTactics: () => !!editTactic, cycleTactic, nextSeason: (force) => goNextSeason(force), openTable,
+    openContracts, expiryWarning, openMarket, openOffers, save, exportSave,
+    saveAndQuit: () => { save(); env.actions('mainMenu'); },
+    openTrf: () => { ms.tPageT = 0; to0('mgrtrf'); },
+    openSquadStatus: () => { ms.sqPage = 0; to('mgrsquad'); },
+    openFinances: () => to0('mgrfin'), openBoard: () => to0('mgrboard'), openReport: () => to0('mgrreport'),
+    openSummary: () => to('mgrend'),
+    openResults: () => { const cr = c(); if (!cr || playedRounds(cr) === 0) return false; ms.rRound = Math.max(0, playedRounds(cr) - 1); ms.rNext = 'mgrhub'; to('mgrresults'); return true; },
+    openScorers: () => { const cr = c(); ms.sLeague = Math.max(0, cr.leagues.findIndex((l) => l.id === cr.user.league)); to('mgrscorers'); },
+    openNews: () => { ms.nPage = 0; to('mgrnews'); },
+    cardInit, cardBid, cardTerms, cardLoan, stepCard, cardNeed, reasonText, doBid, windowText, fmtWage, pShort,
+    legacyHubItems: () => items('mgrhub'),
+    invalidate: () => { ms.mkMemo = null; },
+  };
+  function v2Screen() {
+    if (ms.uiLegacy || !c() || !world()) return null;
+    const k = V2_OF[m.screen];
+    if (!k || isSacked(c())) return null;
+    if ((k === 'market' || k === 'offers' || k === 'trf') && !hasMarket(c(), world())) return null;
+    if (!v2ui) v2ui = createMgrUi(ms, v2api);
+    return v2ui.screens[k] || null;
+  }
+
   return Object.assign(ms, {
     has, items, handle, draw, open, hub, record, continueAfterMatch, ensureData, startCareer, simulate, openTable,
+    v2Screen, v2ui: () => v2ui, cardInit,   // U21 B-MKT
     nextSeason: goNextSeason, openPlayer, makeOffer, doRelease,   // U19 M3 (QA)
     openMarket, openCard, openOffers, openContracts, cardBid, cardTerms, cardLoan, doBid, mkSearch, expiryWarning,   // U20 M4 (QA)
     /** QA: a career without the screens (headless scripts); U19 M3: its world is rebuilt too. */
