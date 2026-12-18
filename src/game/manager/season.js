@@ -743,6 +743,24 @@ export function migrateCareer(c, world) {
     c.board.games = done.length;
   }
   c.user.goal = c.board.goal;
+  dropUnknownPlayers(c, world);
+  return c;
+}
+/**
+ * U21: a player removed from the data (p1990-1203, a duplicate record) may still be named by an old save:
+ * forget him in the lists that are looked up by id (market talks, listings, bids, shortlist, contract talks,
+ * the overlay, minutes). The season's transfer log, results and news keep their text / ids (read with
+ * fallbacks). Overlay-added players (people.add) are in the world, so they are kept.
+ */
+export function dropUnknownPlayers(c, world) {
+  const known = (id) => typeof id !== 'string' || world.playerById.has(id);
+  const prune = (o) => { if (o && typeof o === 'object') for (const id of Object.keys(o)) if (!known(id)) delete o[id]; };
+  prune(c.people?.p); prune(c.people?.talks); prune(c.min);
+  if (c.mkt) {
+    prune(c.mkt.listed); prune(c.mkt.neg);
+    if (Array.isArray(c.mkt.inbox)) c.mkt.inbox = c.mkt.inbox.filter((b) => known(b?.id));
+  }
+  if (Array.isArray(c.short)) c.short = c.short.filter(known);
   return c;
 }
 /** Every fixture of the user's club this season, in round order: { id, league, round, k, home, away, userSide, res }. */

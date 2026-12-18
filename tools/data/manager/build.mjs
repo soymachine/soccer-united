@@ -186,6 +186,7 @@ export function build({ year = 1990 } = {}) {
         audit.checked++;
         if (!alterIsDifferent(real, nm.name) || realFull.has(fold(nm.name)) || realInit.has(fold(nm.name))) audit.failures.push({ club: c.id, real, shipped: nm.name });
         const bo = birthOverrideFor(births, r.qid, c.id, nm.name);
+        if (bo?.drop) { (audit.drops ||= []).push({ key: r.qid ?? `${c.id}:${nm.name}`, shipped: nm.name, club: c.id }); continue; }   // U21: a duplicate record
         if (bo) audit.births.push({ key: r.qid && births[r.qid] ? r.qid : `${c.id}:${nm.name}`, shipped: nm.name, club: c.id, from: r.birthDate ?? null, to: bo.birth });
         const birthDate = bo ? bo.birth : r.birthDate;
         const birthY = yearOf(birthDate);

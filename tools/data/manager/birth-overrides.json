@@ -1,12 +1,14 @@
 {
- "_doc": "U20/M4-C birth-date overrides (tool-side; read by build.mjs, applied before the age-dependent ratings). Key = Wikidata id of the article the probe matched (cache records), or '<clubId>:<shipped name>' when the id is not known. Value: { note: '<shipped altered name> (club)', birth: 'YYYY-MM-DD' (year-only knowledge: YYYY-07-01, the build's convention), why, source, id: shipped player id (for birth-patch.mjs), heightCm?: real height when the shipped one came from the wrong article (U21), recon?: { caps, goals?, apps? } (national caps; spell goals / apps for the goals-per-game shooting term) = the cache facts birth-patch.mjs needs to redo the age-dependent ratings without the cache }. When the matched article is the wrong person and the real 1990 birth date is unknown, birth = the build's own no-date default (<year − 25>-07-01).",
+ "_doc": "U20/M4-C birth-date overrides (tool-side; read by build.mjs, applied before the age-dependent ratings). Key = Wikidata id of the article the probe matched (cache records), or '<clubId>:<shipped name>' when the id is not known. Value: { note: '<shipped altered name> (club)', birth: 'YYYY-MM-DD' (year-only knowledge: YYYY-07-01, the build's convention), why, source, id: shipped player id (for birth-patch.mjs), drop?: true = the record is a duplicate and is removed (U21), heightCm?: real height when the shipped one came from the wrong article (U21), recon?: { caps, goals?, apps? } (national caps; spell goals / apps for the goals-per-game shooting term) = the cache facts birth-patch.mjs needs to redo the age-dependent ratings without the cache }. When the matched article is the wrong person and the real 1990 birth date is unknown, birth = the build's own no-date default (<year − 25>-07-01).",
  "Q776310": {
   "note": "Sanchys (esp-madrid)",
   "birth": "1965-05-23",
   "why": "the 1990-91 squad's sweeper was linked to his father's article (born 1938); the real squad player's birth date",
   "source": "en.wikipedia + Wikidata (the son's article / item), 2026-12-17",
   "id": "p1990-1203",
-  "recon": { "caps": 11 }
+  "recon": { "caps": 11 },
+  "drop": true,
+  "dropWhy": "with the son's birth date this record is the same player as p1990-1197 M. Sanchys (same club, position and 1965-05-23 birth, real 177 cm): a duplicate, removed (U21, owner decision)"
  },
  "Q122054": {
   "note": "R. Meyar (ger-dortmund)",

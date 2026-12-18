@@ -283,3 +283,30 @@ test('pack: c.mkt.tx as one string (exact round trip, ~10× smaller); odd moves 
   const save = S.serializeCareer(c);
   assert.deepStrictEqual(S.loadCareer(save).mkt, jclone(c.mkt));
 });
+
+// U21 (owner decision): p1990-1203 was a duplicate of p1990-1197 and is removed from the data; an old save that
+// still names him loads, forgets him in the id-keyed lists and plays on.
+test('a save naming a removed data player loads and plays on (dropUnknownPlayers)', async () => {
+  const fsm = await import('node:fs'), pathm = await import('node:path'), { fileURLToPath: f2p } = await import('node:url');
+  const { careerWorld: cw, emptyPeople: ep } = await import('../src/game/manager/people.js');
+  const S2 = await import('../src/game/manager/season.js');
+  const root = pathm.resolve(pathm.dirname(f2p(import.meta.url)), '..');
+  const r = (f) => JSON.parse(fsm.readFileSync(pathm.join(root, 'data/manager/1990', f), 'utf8'));
+  const data = { leagues: r('leagues.json'), clubs: r('clubs.json'), players: r('players.json') };
+  assert.ok(!data.players.players.some((p) => p.id === 'p1990-1203'));
+  const w = cw(data, ep());
+  const c = S2.createCareer(w, { clubId: 'eng-luton', seed: 7 });
+  const ghost = 'p1990-1203', real = w.squadOf('eng-luton')[0].id;
+  c.people.p[ghost] = { club: 'eng-luton', k: { until: 1993, wage: 30000 } };
+  c.people.talks = { [ghost]: 1, [real]: 1 };
+  c.min[ghost] = 90;
+  c.mkt.neg[ghost] = { talks: 1 }; c.mkt.listed[ghost] = 'sale';
+  c.mkt.inbox.push({ id: ghost, club: 'esp-madrid', fee: 1e6 });
+  c.short = [ghost, real];
+  const back = S2.loadCareer(S2.serializeCareer(c));
+  const w2 = S2.prepareCareer(back, data);
+  assert.equal(JSON.stringify(back).includes(`"${ghost}"`), false);
+  assert.deepEqual(back.short, [real]);
+  assert.equal(back.people.talks[real], 1);
+  for (let i = 0; i < 4; i++) S2.simulateUserMatch(back, w2);
+});

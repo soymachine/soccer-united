@@ -103,6 +103,11 @@ function main() {
   for (const [key, ov] of Object.entries(table)) {
     if (key === '_doc') continue;
     const i = data.players.findIndex((p) => p.id === ov.id);
+    if (ov.drop) {   // U21: a duplicate record — removed (the other ids are kept; old saves forget the id on load)
+      if (i < 0) console.log(`${ov.id} ${ov.note}: already removed`);
+      else { data.players.splice(i, 1); console.log(`${ov.id} ${ov.note}: removed (${ov.dropWhy ?? ov.why})`); }
+      continue;
+    }
     if (i < 0) throw new Error(`${key}: no player ${ov.id}`);
     const p = data.players[i];
     if (p.birth === ov.birth && p.src?.birth === 'override' && (ov.heightCm == null || p.heightCm === ov.heightCm)) { console.log(`${p.id} ${p.name}: already patched`); continue; }

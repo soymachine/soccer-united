@@ -212,7 +212,9 @@ test('every 1990 player is 15..42 in the data year; the overrides are applied', 
   const byId = new Map(DATA.players.players.map((p) => [p.id, p]));
   for (const [key, ov] of FIXED) {
     const p = byId.get(ov.id);
+    if (ov.drop) { assert.ok(!p, `${ov.id} (duplicate) removed`); continue; }   // U21
     assert.ok(p, ov.id);
+    if (ov.heightCm != null) assert.equal(p.heightCm, ov.heightCm);
     assert.equal(p.birth, ov.birth);
     assert.equal(p.src.birth, 'override');
     assert.equal(ov.note, `${p.name} (${p.club})`, 'note = shipped name (club)');
@@ -225,8 +227,10 @@ test('every 1990 player is 15..42 in the data year; the overrides are applied', 
 test('only the 5 overridden records differ from the committed players.json (when it still has the old dates)', (t) => {
   let head;
   try { head = JSON.parse(execFileSync('git', ['show', 'HEAD:data/manager/1990/players.json'], { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 << 20 })); } catch { t.skip('no git HEAD'); return; }
-  const now = DATA.players.players, before = head.players;
+  const dropped = new Set(FIXED.filter(([, ov]) => ov.drop).map(([, ov]) => ov.id));   // U21: duplicates removed
+  const now = DATA.players.players, before = head.players.filter((p) => !dropped.has(p.id));
   assert.equal(now.length, before.length);
+  for (const id of dropped) assert.ok(!now.some((p) => p.id === id), `${id} removed`);
   assert.deepEqual({ ...DATA.players, players: null }, { ...head, players: null });
   const ids = new Set(FIXED.map(([, ov]) => ov.id));
   const clubs = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/manager/1990/clubs.json'), 'utf8')).clubs;
