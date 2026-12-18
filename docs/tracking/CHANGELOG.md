@@ -4713,3 +4713,10 @@ Stream G2 (UI-U21 §6.1 row G2): every INTERNATIONAL CUP screen and the TEAM EDI
   - The probe's "took at first reach" column still uses the U11 threshold.
   - The thigh / chest poses are subtle at 16×27 px.
   - Needs an owner playtest of the feel. Not merged to main, not deployed.
+
+## U22/orchestrator — 0.8.0 hosting deploy (2026-12-18)
+- **Hosting**: owner approved merge + deploy. `src/version.js` 0.8.0; `main` fast-forwarded to 6647c9f (U22 A1 / B1 / C1) and deployed through the Firebase MCP deploy (owner signed in for this session) as Hosting version 4dbe03dcca181f8e.
+- **Checked live**:
+  - version.js 0.8.0; the title shows V0.8.0, no console errors, __SU ready.
+  - actions.js has firstTouch; data/anim/ctrl_thigh.json is served.
+  - .env, tools/, docs/ return 404.
