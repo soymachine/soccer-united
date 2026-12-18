@@ -3,6 +3,8 @@
 //
 //   node tools/qa/u22-feel.mjs [--matches 8] [--half 150] [--seed0 1] [--kinds thru,loft]
 //        [--rcv neutral|steer] [--set gameplay.x.y=v ...] [--json FILE] [--shots] [--recv]
+//   U23: --kinds thru,thruhi,loft (thruhi = through pass with SPRINT held = lofted); with kicks.thruPass.free the
+//   human aims at a spot --lead m (6) ahead of the runner and charges the bar for its distance (reported by f rounded to 1/4).
 //   TRACE=N env: prints the receiver/ball trace of the first N passes (debug).
 //
 // MATCH (default): a scripted human (team 0, makeBot from tests/helpers for everything else) that,
@@ -46,7 +48,7 @@ function trapThr(st, j) {
   return thr;
 }
 
-const bucket = () => ({ n: 0, rcv: 0, mate: 0, opp: 0, oppEarly: 0, out: 0, offside: 0, foul: 0, other: 0, v0: 0, vz: 0, dist: 0,
+const bucket = () => ({ n: 0, rcv: 0, mate: 0, opp: 0, oppEarly: 0, oppNear: 0, out: 0, offside: 0, foul: 0, other: 0, v0: 0, vz: 0, dist: 0,
   reached: 0, gainedAtReach: 0, hi: 0, fast: 0, both: 0, near: 0, minD: 0, flight: 0, rcvGap: 0,
   spN: 0, rcvSpot: 0, oppSpot: 0, oppLane: 0, oppCloser: 0, laneBlk: 0, oppGK: 0, oppV: 0, oppFrac: 0, oppFn: 0, atN: 0, atV: 0, atRd: 0, atT: 0 });
 
@@ -69,20 +71,28 @@ function runMatches() {
     let mode = 0, holdN = 0, tgt = -1, kind = '', f = 0, fi = 0, ki = 0, cool = 0, ownT = 0;
     let P = null;        // pending tracked pass of ours
     let K = null;        // reception tracking for the current named-receiver kick
+    const FREE = !!T.gameplay.kicks.thruPass.free, LEAD = +opt('lead', 6), _a = [0, 0];
+    /** Stick vector: at the mate, or (free through pass) at the spot LEAD m ahead of him toward goal + his run × 0.6 s. */
+    const aimAt = (state, p, j) => {
+      const q = state.players[j];
+      if (!(FREE && kind.startsWith('thru'))) { _a[0] = q.x - p.x; _a[1] = q.y - p.y; return _a; }
+      const sg = attackGoalY(p.team, state.half) > 1 ? 1 : -1;
+      _a[0] = q.x + q.vx * 0.6 - p.x; _a[1] = q.y + q.vy * 0.6 + sg * LEAD - p.y; return _a;
+    };
     const bot = (state) => {
       const i = state.ctrlOf[0], b = state.ball;
       if (i < 0) return base(state);
       const p = state.players[i];
-      if (mode === 1) {                          // charging: stick at the target, button held
-        const q = state.players[tgt];
-        inputFromVector(q.x - p.x, q.y - p.y, false, kind === 'loft', inp, false, kind === 'thru');
+      if (mode === 1) {                          // charging: stick at the target (free through pass: at the spot), button held
+        const a = aimAt(state, p, tgt);
+        inputFromVector(a[0], a[1], false, kind === 'loft', inp, false, kind.startsWith('thru'), kind === 'thruhi');
         if (--holdN <= 0) mode = 2;
         if (b.owner !== i) { mode = 0; return base(state); }
         return inp;
       }
-      if (mode === 2) {                          // release tick
-        const q = state.players[tgt];
-        inputFromVector(q.x - p.x, q.y - p.y, false, false, inp);
+      if (mode === 2) {                          // release tick (U23: SPRINT still held for a lofted through ball)
+        const a = aimAt(state, p, tgt);
+        inputFromVector(a[0], a[1], false, false, inp, false, false, kind === 'thruhi');
         mode = 3; P = { kind, f, tick: state.tick, kicked: false, by: i };
         return inp;
       }
@@ -122,10 +132,15 @@ function runMatches() {
           }
           if (best >= 0) {
             tgt = best; kind = kinds[ki % kinds.length]; f = F[Math.floor(ki / kinds.length) % F.length]; ki++;
-            holdN = Math.round(f * (C.barTime_s ?? 0.55) * 60); if (holdN < 1) holdN = 1;
+            // U23: a free through pass (kicks.thruPass.free) has no snap: the human aims at a spot lead_m ahead
+            // of the runner (+ his run × 0.6 s) and charges the bar for that distance (dist_m over f)
+            let fx = f;
+            if (FREE && kind.startsWith('thru')) { const a = aimAt(state, p, tgt), R = T.gameplay.kicks.thruPass;
+              fx = Math.max(0, Math.min(1, (len(a[0], a[1]) - R.dist_m[0]) / (R.dist_m[1] - R.dist_m[0]))); f = Math.max(0.25, Math.round(fx * 4) / 4); }
+            holdN = Math.round(fx * (C.barTime_s ?? 0.55) * 60); if (holdN < 1) holdN = 1;
             mode = 1; cool = 60;
-            const q = state.players[tgt];
-            inputFromVector(q.x - p.x, q.y - p.y, false, kind === 'loft', inp, false, kind === 'thru');
+            const a = aimAt(state, p, tgt);
+            inputFromVector(a[0], a[1], false, kind === 'loft', inp, false, kind.startsWith('thru'), kind === 'thruhi');
             return inp;
           }
         }
@@ -135,6 +150,7 @@ function runMatches() {
     const endP = (res) => {
       if (process.env.TRACE && dbgN < +process.env.TRACE) { console.log('END', res, P.f); dbgN++; }
       const r = ((R[P.kind] ||= {})[P.f] ||= bucket());
+      if (res === 'opp' && len(st.ball.x - P.bx0, st.ball.y - P.by0) < 10) r.oppNear++;   // U23: cut within 10 m of the kick (the owner: 'it always hits them')
       if (res === 'opp') { const o = st.ball.owner; r.oppGK += o >= 0 && o % 11 === 0 ? 1 : 0; r.oppV += len(st.ball.vx, st.ball.vy);
         const ux = (P.tx >= 0 ? P.tx : P.bx0) - P.bx0, uy = (P.tx >= 0 ? P.ty : P.by0) - P.by0, L = len(ux, uy);
         if (L > 1) { r.oppFrac += ((st.ball.x - P.bx0) * ux + (st.ball.y - P.by0) * uy) / (L * L); r.oppFn++; } }
@@ -212,7 +228,7 @@ function runMatches() {
         }
       }
       if (b.owner >= 0 && K) endK(b.owner);
-      if (P && P.kicked && P.kind === 'thru' && P.tx >= 0 && P.rcv >= 0 && !P.atT && b.owner < 0) {
+      if (P && P.kicked && P.kind.startsWith('thru') && P.tx >= 0 && P.rcv >= 0 && !P.atT && b.owner < 0) {
         const ux = P.tx - P.bx0, uy = P.ty - P.by0, L = len(ux, uy) || 1;
         if (((b.x - P.bx0) * ux + (b.y - P.by0) * uy) / L >= L) {
           const q = st.players[P.rcv];
@@ -243,7 +259,7 @@ function runMatches() {
     line('all', tot);
   }
   function line(fk, r) {
-    console.log(` f ${String(fk).padEnd(4)} n ${String(r.n).padStart(3)} | rcv ${pc(r.rcv, r.n).padStart(4)} | mate ${pc(r.mate, r.n).padStart(4)} | opp ${pc(r.opp, r.n).padStart(4)} (${pc(r.oppEarly, r.n)}) | out ${pc(r.out, r.n).padStart(4)} | offs ${pc(r.offside, r.n).padStart(4)} | foul ${pc(r.foul, r.n)} | oth ${pc(r.other, r.n)} || v0 ${(r.v0 / r.n).toFixed(1)} vz ${(r.vz / r.n).toFixed(1)} d ${(r.dist / r.n).toFixed(1)} fl ${(r.flight / Math.max(1, r.reached)).toFixed(2)}s | reached ${r.reached}: took ${pc(r.gainedAtReach, r.reached)} hi ${pc(r.hi, r.reached)} fast ${pc(r.fast, r.reached)} both ${pc(r.both, r.reached)} | minD ${(r.minD / r.n).toFixed(1)}`);
+    console.log(` f ${String(fk).padEnd(4)} n ${String(r.n).padStart(3)} | rcv ${pc(r.rcv, r.n).padStart(4)} | mate ${pc(r.mate, r.n).padStart(4)} | opp ${pc(r.opp, r.n).padStart(4)} (${pc(r.oppEarly, r.n)}, <10m ${pc(r.oppNear, r.n)}) | out ${pc(r.out, r.n).padStart(4)} | offs ${pc(r.offside, r.n).padStart(4)} | foul ${pc(r.foul, r.n)} | oth ${pc(r.other, r.n)} || v0 ${(r.v0 / r.n).toFixed(1)} vz ${(r.vz / r.n).toFixed(1)} d ${(r.dist / r.n).toFixed(1)} fl ${(r.flight / Math.max(1, r.reached)).toFixed(2)}s | reached ${r.reached}: took ${pc(r.gainedAtReach, r.reached)} hi ${pc(r.hi, r.reached)} fast ${pc(r.fast, r.reached)} both ${pc(r.both, r.reached)} | minD ${(r.minD / r.n).toFixed(1)}`);
     if (r.oppFn || r.atN) console.log(`        opp: GK ${pc(r.oppGK, r.opp)}, ball ${(r.oppV / Math.max(1, r.opp)).toFixed(1)} m/s at the cut, at ${(100 * r.oppFrac / Math.max(1, r.oppFn)).toFixed(0)}% of the way to the spot | ball at the spot: n ${r.atN}, ${(r.atV / Math.max(1, r.atN)).toFixed(1)} m/s after ${(r.atT / Math.max(1, r.atN)).toFixed(2)} s, receiver ${(r.atRd / Math.max(1, r.atN)).toFixed(1)} m from it`);
     if (r.spN) console.log(`        at the kick: receiver ${(r.rcvSpot / r.spN).toFixed(1)} m from the spot, nearest opponent ${(r.oppSpot / r.spN).toFixed(1)} m (closer than him ${pc(r.oppCloser, r.spN)}), opponent within 1.5 m of the ball's line ${pc(r.laneBlk, r.spN)} (mean ${(r.oppLane / r.spN).toFixed(1)} m)`);
   }

@@ -503,8 +503,45 @@ export function loftPass(ctx, state, i, ang, f) {
  * and the ball speed makes it get there when he does (kickplan.rollV0ForTime with his top speed),
  * clamped to v_mps. Nobody → a ground ball along the stick at lerp(free_mps, f).
  */
-export function thruPass(ctx, state, i, ang, f) {
+const _tp = new Float64Array(5), _tl = new Float64Array(2);
+/**
+ * U23 (D-U23-1/2, owner: "the through ball should be free, the power decides where it goes"): plan of a
+ * free through pass by player i along ang with bar f. The end point (out[0], out[1]) is
+ * kicks.thruPass.dist_m over f along the stick (kept inside the pitch). The receiver (out[4], −1 none) is
+ * the team-mate (not i, not the keeper) who reaches that point first (distance / his top speed), within
+ * rcvMax_s. On the ground (hi false) the ball is timed to get there when he does (react_s + his run,
+ * kickplan.rollV0ForTime × vMul, at least arrive_mps there: a dying ball is cut, D-U22-A1), with nobody
+ * it arrives at arrive_mps; out[2] = kick speed before speedMul, out[3] = 0. Lofted (hi: SPRINT held at
+ * the release) it first lands at loft.land × the distance with launch vz = loft.vz_mps over f and rolls
+ * on (out[2] = the solved horizontal speed, out[3] = vz). Shared by the kick and the HUD aim line.
+ */
+export function thruPlan(T, BP, state, i, ang, f, hi, out = _tp) {
+  const R = T.gameplay.kicks.thruPass, b = state.ball, p = state.players[i], D = lerp2(R.dist_m, f);
+  const tx = clamp(b.x + cos(ang) * D, 1, WIDTH - 1), ty = clamp(b.y + sin(ang) * D, 1, LENGTH - 1);
+  const d = dist(b.x, b.y, tx, ty);
+  let best = -1, bt = R.rcvMax_s ?? 3;
+  for (let j = p.team * 11 + 1; j < p.team * 11 + 11; j++) {
+    const q = state.players[j];
+    if (j === i || q.sentOff || isScripted(q.act)) continue;
+    const t = dist(q.x, q.y, tx, ty) / planSpeed(T, q);
+    if (t < bt) { bt = t; best = j; }
+  }
+  out[0] = tx; out[1] = ty; out[4] = best;
+  if (hi) {
+    const H = R.loft || {}, vz = lerp2(H.vz_mps ?? T.gameplay.kicks.loftPass.vz_mps, f);
+    solveLoft(BP, vz, d * (H.land ?? 0.8), _tl);
+    out[2] = _tl[0]; out[3] = vz;
+  } else {
+    const va = rollV0ForArrival(BP, d, lerp2(R.arrive_mps, f));
+    const vt = best >= 0 ? rollV0ForTime(BP, d, (R.react_s ?? 0.2) + bt) * (R.vMul ?? 1) : 0;
+    out[2] = clamp(vt > va ? vt : va, R.v_mps[0], R.v_mps[1]); out[3] = 0;
+  }
+  return out;
+}
+
+export function thruPass(ctx, state, i, ang, f, hi = false) {
   const R = ctx.T.gameplay.kicks.thruPass, p = state.players[i], b = state.ball, BP = ctx.BP;
+  if (R.free) { freeThru(ctx, state, i, ang, f, hi); return; }
   const ahead = lerp2(R.ahead_m, f), cone = (R.cone_deg ?? 35) * DEG;
   const att = attackAngle(p.team, state.half), ax = cos(att), ay = sin(att);
   let best = -1, bs = 1e9;
@@ -546,6 +583,25 @@ export function thruPass(ctx, state, i, ang, f) {
   if (p.ctrl >= 0) { const c = state.ctl[p.ctrl]; c.tx = tx; c.ty = ty; }
 }
 
+/**
+ * U23 (D-U23-1/2): the free through pass (kicks.thruPass.free): the ball goes where the stick and the bar
+ * say (thruPlan), along the ground or lofted (hi). The receiver is the team-mate (not the passer, not the
+ * keeper) who reaches the end point first (distance / his top speed), if he can within rcvMax_s; a human's
+ * receiver runs onto that point (control.js receive assist, ctl.tx / ty). Nobody → a loose ball.
+ */
+function freeThru(ctx, state, i, ang, f, hi) {
+  const R = ctx.T.gameplay.kicks.thruPass, p = state.players[i], b = state.ball, BP = ctx.BP;
+  const P = thruPlan(ctx.T, BP, state, i, ang, f, hi), tx = P[0], ty = P[1], best = P[4];
+  const a = atan2(ty - b.y, tx - b.x);
+  if (hi) kickAlong(ctx, state, i, a, P[2], P[3], 'lob', -1);   // (solved flight: no kick scaling)
+  else kickAlong(ctx, state, i, a, P[2] / BP.speedMul, 0, 'pass', -1);
+  state.aux.atG |= 8;   // control.AT_G_HOLD
+  state.aux.noOwnId = i; state.aux.noOwnT = R.kickerIgnore_s ?? 0.25;
+  if (best < 0) return;
+  state.aux.passTo = best;
+  if (p.ctrl >= 0) { const c = state.ctl[p.ctrl]; c.tx = tx; c.ty = ty; }
+}
+
 // ---------------------------------------------------------------------------
 // Requests (§4.8 step 4)
 // ---------------------------------------------------------------------------
@@ -584,7 +640,7 @@ export function executeRequests(ctx, state) {
       case REQ.CROSS: if (owns) crossIntoBox(ctx, state, i, K.cross.vz_mps); break;
       case REQ.LONG: if (owns) longBall(ctx, state, i, ctx.reqTo[i]); break;
       case REQ.LOFTPASS: if (owns) loftPass(ctx, state, i, ang, pw); break;     // U9 (D-U9-1)
-      case REQ.THRUPASS: if (owns) thruPass(ctx, state, i, ang, pw); break;
+      case REQ.THRUPASS: if (owns) thruPass(ctx, state, i, ang, pw >= 2 ? pw - 2 : pw, pw >= 2); break;   // U23: reqPow + 2 = lofted (SPRINT held)
       case REQ.CLEAR: if (owns) kickAlong(ctx, state, i, ang, lerp2(K.hoof.vxy_mps, rand(state)), K.hoof.vz_mps[0], 'clear', -1); break;
       case REQ.GKTHROW: {
         if (!owns) break;

@@ -377,7 +377,9 @@ export function controlHumans(ctx, state, inputs) {
       if (c.loftT >= 0) {
         if (!fire2 || thru || c.loftT >= max) { request(ctx, i, REQ.LOFTPASS, aim, barFrac(C, c.loftT)); c.loftT = -1; continue; }
       } else if (c.thruT >= 0) {
-        if (!thru || fire2 || c.thruT >= max) { request(ctx, i, REQ.THRUPASS, aim, barFrac(C, c.thruT)); c.thruT = -1; continue; }
+        // U23 (D-U23-2): SPRINT (pad RT) held at the release = a lofted through ball (reqPow + 2)
+        if (!thru || fire2 || c.thruT >= max) { request(ctx, i, REQ.THRUPASS, aim, barFrac(C, c.thruT) + (inp?.sprint ? 2 : 0)); c.thruT = -1; continue; }
+        c.aim = aim;   // U23 (D-U23-3): the HUD's aim line follows the stick while Y charges
       }
       continue;
     }

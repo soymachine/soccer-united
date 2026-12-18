@@ -27,8 +27,9 @@ import {
 import { hexToRgb, deltaE } from '../engine/math/oklab.js';
 import { SX, SY, SZ, PX, WORLD_SCALE, PLAYER_SCALE, LENGTH, WIDTH, defendedEnd } from './pitch.js';
 import { gameMinute, matchResult } from './rules.js';
-import { tapTarget } from './actions.js';
+import { tapTarget, thruPlan } from './actions.js';
 import { barFrac } from './kickplan.js';
+import { makeBallParams, stepBallP, createContacts } from '../engine/physics/ball.js';
 import { humanSlotOf } from './common.js';
 
 /** UI palette slots (hud.md §0): P1 yellow, P2 cyan. */
@@ -413,6 +414,48 @@ export function createHud({ T, setup, palette = null }) {
       const tx = x0 + 1 + Math.round(ZONES[z] * BAR.w);
       fillRect(L, tx, y - 1, tx, y - 1, IDX.WHITE); fillRect(L, tx, y + BAR.h + 2, tx, y + BAR.h + 2, IDX.WHITE);
     }
+  }
+  /**
+   * U23 (D-U23-3, owner: "while the through-pass charge fills, a dotted line from the carrier to about
+   * where it will go; with RT held it shows the height too"): while human slot k charges Y (ctl.thruT) with
+   * the ball, the planned ball of actions.thruPlan (the kick's own plan: stick ctl.aim, bar f, lofted = SPRINT
+   * held, ctl.prevSpr) is stepped with the live ball model (o.BP = the sim's, else from T) and drawn as a
+   * dot in the slot colour every AIM.gap_m metres (black outline), the lofted arc lifted by its height, ending at the
+   * planned point with a small cross on the grass. View only: nothing here touches the sim.
+   */
+  const AIM = { gap_m: 2, max: 300 };
+  const aimBall = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, spin: 0 }, aimContacts = createContacts(4);
+  let aimBP = null;
+  function aimDot(L, x, y, ink) {
+    if (x < 1 || y < 1 || x > FW - 2 || y > FH - 2) return;
+    fillRect(L, x - 1, y, x + 1, y, IDX.BLACK); fillRect(L, x, y - 1, x, y + 1, IDX.BLACK);
+    fillRect(L, x, y, x, y, ink);
+  }
+  function drawAim(L, state, cam, k, BP) {
+    const id = state.ctrlOf[k], c = state.ctl?.[k];
+    if (id < 0 || !c || !((c.thruT ?? -1) >= 0) || state.phase !== 'play' || state.ball.owner !== id) return;
+    if (!T.gameplay?.kicks?.thruPass?.free) return;
+    const P = BP || aimBP || (aimBP = makeBallParams(T));
+    const f = barFrac(BC, c.thruT), hi = !!c.prevSpr, b = state.ball;
+    const pl = thruPlan(T, P, state, id, c.aim, f, hi), tx = pl[0], ty = pl[1];
+    const ex = tx - b.x, ey = ty - b.y, D = Math.sqrt(ex * ex + ey * ey) || 1;
+    const sm = hi ? 1 : P.speedMul;   // as actions.kick: a ground pass is × speedMul, the solved loft is not
+    const nb = aimBall; nb.x = b.x; nb.y = b.y; nb.z = 0; nb.spin = 0;
+    nb.vx = (ex / D) * pl[2] * sm; nb.vy = (ey / D) * pl[2] * sm; nb.vz = pl[3];
+    const ink = U[k] >= 0 ? U[k] : IDX.WHITE;
+    let lx = b.x, ly = b.y;
+    for (let n = 1; n <= AIM.max; n++) {
+      aimContacts.n = 0;
+      stepBallP(nb, P, aimContacts);
+      const dx = nb.x - b.x, dy = nb.y - b.y;
+      if (dx * ex + dy * ey >= D * D || (nb.z <= 0 && nb.vx * nb.vx + nb.vy * nb.vy < 0.25)) break;
+      if ((nb.x - lx) * (nb.x - lx) + (nb.y - ly) * (nb.y - ly) < AIM.gap_m * AIM.gap_m) continue;
+      lx = nb.x; ly = nb.y;
+      aimDot(L, Math.round(SX * nb.x) - cam[0], Math.round(SY * nb.y - SZ * nb.z) - cam[1], ink);
+    }
+    const cx = Math.round(SX * tx) - cam[0], cy = Math.round(SY * ty) - cam[1];
+    if (cx < 3 || cy < 3 || cx > FW - 4 || cy > FH - 4) return;
+    for (let d = -2; d <= 2; d++) { fillRect(L, cx + d, cy + d, cx + d, cy + d, ink); fillRect(L, cx + d, cy - d, cx + d, cy - d, ink); }
   }
   /**
    * U10 (D-U10-2): sprint-energy gauge of human slot k under his feet (below the charge bar while one
@@ -994,6 +1037,7 @@ export function createHud({ T, setup, palette = null }) {
         // U9: NEXT-switch markers and the charge bars
         if (o.swNext && o.next !== false) for (let k = 0; k < 2; k++) drawNext(L, state, o.prev, o.alpha ?? 1, cam, k, o.swNext[k], tick);
         if (o.call && o.calls !== false) drawCalls(L, state, o.prev, o.alpha ?? 1, cam, o.call, tick);   // U15
+        for (let k = 0; k < 2; k++) drawAim(L, state, cam, k, o.BP || null);   // U23: through-pass aim line (under the bar)
         for (let k = 0; k < 2; k++) drawCharge(L, state, o.prev, o.alpha ?? 1, cam, k);
         for (let k = 0; k < 2; k++) drawSprint(L, state, o.prev, o.alpha ?? 1, cam, k, tick);   // U10
       }
