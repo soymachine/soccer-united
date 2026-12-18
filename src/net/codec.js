@@ -69,7 +69,7 @@
 // grid above; encode → decode then reproduces those fields exactly (tests).
 
 import {
-  PHASES, ACTS, ROLES, RESTART_KINDS, AT_NEVER, NUM_PLAYERS, AUX_KEYS, KO_AUX_KEYS, COND_AUX_KEYS, hasConditions, BALL_FLAGS, REF_ACTS, ATTRS, TAC_KEYS, DEFAULT_TAC,
+  PHASES, ACTS, ROLES, RESTART_KINDS, AT_NEVER, NUM_PLAYERS, AUX_KEYS, KO_AUX_KEYS, COND_AUX_KEYS, hasConditions, RULE_AUX_KEYS, BALL_FLAGS, REF_ACTS, ATTRS, TAC_KEYS, DEFAULT_TAC,
   quantize, quantizeAngle, makeCtl, makeAux, makeReferee, INPUT_FRAME,
 } from '../game/state.js';
 import { TAU } from '../engine/math/dmath.js';
@@ -499,11 +499,20 @@ function writeFull(w, s) {
   for (let k = 0; k < KO_AUX_KEYS.length; k++) W.f64(w, aux[KO_AUX_KEYS[k]] ?? 0);
   // U11 match conditions (no version bump, like the knockout tail): u8 n + f64 × COND_AUX_KEYS,
   // written only when not normal / clear / calm (a decoder without the tail reads 0s)
-  if (hasConditions(aux)) {
+  // U21 (E-ENG) per-match rules tail (setup.rules: aux.rSubs / bpRule and the back-pass bookkeeping), written
+  // only when any is set; it follows the conditions tail, which is then always written (zeros = normal)
+  const rules = anyRuleAux(aux);
+  if (rules || hasConditions(aux)) {
     W.u8(w, COND_AUX_KEYS.length);
     for (let k = 0; k < COND_AUX_KEYS.length; k++) W.f64(w, aux[COND_AUX_KEYS[k]] ?? 0);
   }
+  if (rules) {
+    W.u8(w, RULE_AUX_KEYS.length);
+    for (let k = 0; k < RULE_AUX_KEYS.length; k++) W.f64(w, aux[RULE_AUX_KEYS[k]] ?? 0);
+  }
 }
+/** U21: any per-match rule aux key off its default (rules tail of the FULL keyframe). */
+function anyRuleAux(a) { return !!(a.rSubs || a.bpRule || a.bpBan || (a.bpBy ?? -1) !== -1 || a.bpT); }
 
 /**
  * Decode a FULL keyframe into `state` (a MatchState with 22 players, reused in
@@ -580,6 +589,9 @@ export function decodeFull(bytes, state) {
   const nc = r.o < bytes.byteLength ? R.u8(r) : 0;     // U11 conditions tail (absent: normal / clear / calm)
   for (let k = 0; k < COND_AUX_KEYS.length; k++) state.aux[COND_AUX_KEYS[k]] = 0;
   for (let k = 0; k < nc; k++) { const x = R.f64(r); if (k < COND_AUX_KEYS.length) state.aux[COND_AUX_KEYS[k]] = x; }
+  const nr = r.o < bytes.byteLength ? R.u8(r) : 0;     // U21 rules tail (absent: no per-match rules)
+  for (let k = 0; k < RULE_AUX_KEYS.length; k++) state.aux[RULE_AUX_KEYS[k]] = RULE_AUX_KEYS[k] === 'bpBy' ? -1 : 0;
+  for (let k = 0; k < nr; k++) { const x = R.f64(r); if (k < RULE_AUX_KEYS.length) state.aux[RULE_AUX_KEYS[k]] = x; }
   return state;
 }
 

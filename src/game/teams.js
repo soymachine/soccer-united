@@ -156,7 +156,8 @@ export function pickKits(teamA, teamB) {
  *   U5: tactics [TacRec|null ×2], duties [number[11]|null ×2], lineups [number[11]|null ×2],
  *   offside (default true), auto [bool, bool] (CPU teams: tactics.autoTactic when no tactic
  *   is given; needs o.T with attachTactics), difficulty (autoTactic; default T.options),
- *   U6: insts [number[11]|null ×2] (per-slot instructions), ball { speed, gravity, drag, friction, bounce, curl } }
+ *   U6: insts [number[11]|null ×2] (per-slot instructions), ball { speed, gravity, drag, friction, bounce, curl },
+ *   U21: rules { maxSubs?, backPass? } (per-match rules; omitted = today's: gameplay.match.maxSubs, no back-pass rule) }
  * setup.autoWhy[t] reports the automatic choice (null for given tactics).
  */
 export function matchSetup(teamsJson, o = {}) {
@@ -194,7 +195,20 @@ export function matchSetup(teamsJson, o = {}) {
     ball: o.ball ?? null,                                    // U6 (D-U6-game-5): ball physics multipliers
     ...(o.knockout ? { knockout: true } : {}),               // knockout: extra time + shootout when level (aux.ko)
     ...(o.switchAssist ? { switchAssist: true } : {}),       // U9 (D-U9-3): assisted auto-switch (ctl.assist)
+    ...(normRules(o.rules) ? { rules: normRules(o.rules) } : {}),   // U21: per-match rules (only when any is set)
   };
+}
+
+/**
+ * U21 (MANAGER-EVENTS.md §4.1): normalise per-match rules { maxSubs?, backPass? } → a new object with
+ * only the keys that are set (maxSubs an integer 1..11, backPass true), or null when none is.
+ */
+export function normRules(r) {
+  if (!r || typeof r !== 'object') return null;
+  const o = {};
+  if (typeof r.maxSubs === 'number' && r.maxSubs >= 1 && r.maxSubs <= 11) o.maxSubs = r.maxSubs | 0;
+  if (r.backPass === true || r.backPass === 1) o.backPass = true;
+  return o.maxSubs !== undefined || o.backPass ? o : null;
 }
 
 // ---------------------------------------------------------------------------
@@ -221,9 +235,17 @@ export function benchOf(team, lineup) {
   return (team?.players ?? []).filter((p) => !lineup.includes(p.num)).sort((a, b) => (ord[a.pos] ?? 4) - (ord[b.pos] ?? 4) || a.num - b.num);
 }
 
-/** Substitutions left for team t (gameplay.match.maxSubs, default 5). */
+/**
+ * Substitutions allowed per team in this match: the match rule (setup.rules.maxSubs → aux.rSubs, U21)
+ * when set, else gameplay.match.maxSubs (default 5).
+ */
+export function maxSubsOf(T, state) {
+  const r = state?.aux?.rSubs | 0;
+  return r > 0 ? r : T?.gameplay?.match?.maxSubs ?? 5;
+}
+/** Substitutions left for team t (maxSubsOf: the match rule, else gameplay.match.maxSubs, default 5). */
 export function subsLeft(T, state, t) {
-  const max = T.gameplay.match.maxSubs ?? 5, n = t === 0 ? state.aux.subs0 : state.aux.subs1;
+  const max = maxSubsOf(T, state), n = t === 0 ? state.aux.subs0 : state.aux.subs1;
   return Math.max(0, max - (n | 0));
 }
 /** Shirt numbers team t has substituted off (no re-entry). */

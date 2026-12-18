@@ -396,7 +396,14 @@
     "soloBackPassMin_m": 8,
     "soloBackPassMax_m": 40,
     "soloBackPassFree_m": 10,
-    "soloBackPassMinP": 0.8
+    "soloBackPassMinP": 0.8,
+    "_U21_backpass_doc": "U21 (E-ENG, MANAGER-EVENTS.md §4.2; only with setup.rules.backPass, aux.bpRule): a deliberate foot kick by a team-mate (any kick type but shot / volley / header / penalty / throw-in / keeper throw) that reaches his keeper is not handled (actions.bpBanned: no catch, no parry, no gather in the hands); he traps it like an outfield team-mate (relative speed + bpTrapBonus_mps) and plays it with his feet (owner, no HELD). CPU keeper (ai/keeper.js bpFeet): runs to the ball's intercept point (no dive at a back pass); with it at his feet he settles bpSettle_s (at once with an opponent within bpPress_m), then passes on the ground to the best lane-safe team-mate within bpPassMax_m (lane chance ≥ bpPassMinP), else clears upfield toward the wings; after bpMax_s he always clears. A human keeper has the outfield controls (control.js, owner without HELD).",
+    "bpTrapBonus_mps": 4,
+    "bpSettle_s": 0.5,
+    "bpPress_m": 7,
+    "bpMax_s": 2.5,
+    "bpPassMax_m": 35,
+    "bpPassMinP": 0.75
   },
   "header": {
     "jumpTime_s": 0.35,

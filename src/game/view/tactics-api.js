@@ -357,7 +357,8 @@ export function wrapApi(T, mod = null) {
      * GAME's subInfo when present; else the gameplay limit and the sent-off flags.
      */
     subInfo(state, t) {
-      const max = T?.gameplay?.match?.maxSubs ?? 5;
+      // U21 (E-ENG): the match's own limit (setup.rules.maxSubs → aux.rSubs) before the tuning's
+      const max = has('maxSubsOf') ? mod.maxSubsOf(T, state) | 0 : (state?.aux?.rSubs | 0) > 0 ? state.aux.rSubs | 0 : T?.gameplay?.match?.maxSubs ?? 5;
       let left = max, off = [];
       if (has('subsLeft')) { try { left = mod.subsLeft(T, state, t) | 0; } catch { left = max; } }
       else if (state?.aux) left = Math.max(0, max - ((t ? state.aux.subs1 : state.aux.subs0) | 0));

@@ -59,6 +59,7 @@ export function kick(ctx, state, i, vx, vy, vz, type, power, atMult = 1) {
   b.lastTouch = i; b.lastTeam = p.team;
   aux.kickId = i; aux.kickT = 0; aux.passTo = -1; aux.shot = 0;
   aux.noDirect = type === 'throwin' ? i + 1 : 0;
+  if (aux.bpRule) bpMark(state, i, type);   // U21: back-pass rule (setup.rules.backPass)
   ctx.kickBy = i;
   // U5 (D-U5-design-4): positions frozen at the kick; a kick (header, volley, first-time pass) by a
   // team-mate frozen offside is itself the offence (ctx.offHit, rules.offsideCheck), not a new snapshot
@@ -84,6 +85,31 @@ export function kick(ctx, state, i, vx, vy, vz, type, power, atMult = 1) {
   if (p.ctrl >= 0) { state.ctl[p.ctrl].atKicker = i; if (ctx.stickK) aux.atRef = ctx.stickK[p.ctrl]; }
   if (state.phase !== 'play') ctx.taken = 1;
   ctx.kickEv = emit(ctx.events, state.tick, 'kick', 'by', i, 'team', p.team, 'type', type, 'power', power, 'to', -1);
+}
+
+/**
+ * U21 (E-ENG, MANAGER-EVENTS.md §4.2): back-pass rule. A deliberate foot kick by an outfield player —
+ * every kick type but a shot / volley / header / penalty (a shot at goal, a header) and a throw-in or
+ * keeper throw (hands) — bans his keeper from handling that ball (aux.bpBan = team + 1, bpBy = kicker);
+ * any other kick lifts the ban. Only called with aux.bpRule.
+ */
+function bpMark(state, i, type) {
+  const aux = state.aux;
+  aux.bpT = 0;
+  if (isGK(i) || type === 'shot' || type === 'volley' || type === 'header' || type === 'penalty' || type === 'throwin' || type === 'gkthrow') { aux.bpBan = 0; aux.bpBy = -1; return; }
+  aux.bpBan = state.players[i].team + 1; aux.bpBy = i;
+}
+
+/**
+ * U21: may team t's keeper NOT take the current ball in his hands (back-pass rule)? The ban of the last
+ * deliberate foot kick holds while the ball's last touch is that kicker or the keeper himself (a touch
+ * by anyone else — an opponent, a team-mate's deflection — lifts it). False when the rule is off.
+ */
+export function bpBanned(state, t) {
+  const aux = state.aux;
+  if (!aux.bpRule || aux.bpBan !== t + 1) return false;
+  const lt = state.ball.lastTouch;
+  return lt === aux.bpBy || lt === t * 11;
 }
 
 /**
@@ -1086,6 +1112,7 @@ export function keeperSaves(ctx, state) {
   for (let t = 0; t < 2; t++) {
     const i = t * 11, p = state.players[i];
     if (p.sentOff || isFloored(p.act) || p.act === 'kick') continue;
+    if (aux.bpRule && bpBanned(state, t)) continue;   // U21: a back pass is played with the feet (possession), never caught / parried
     if (aux.kickId === i && aux.kickT < 0.4) continue;
     if (aux.noOwnId === i && aux.noOwnT > 0) continue;
     const end = defendedEnd(t, state.half);
@@ -1340,14 +1367,14 @@ export function possession(ctx, state) {
       if (aux.kickId === j && aux.kickT < KICKER_IGNORE_S) continue;
       if (aux.noOwnId === j && aux.noOwnT > 0) continue;
       const qx = b.x - q.x, qy = b.y - q.y, d = sqrt(qx * qx + qy * qy);
-      const gkBox = isGK(j) && objInPenaltyBox(q, defendedEnd(q.team, state.half));
+      const gkBox = isGK(j) && objInPenaltyBox(q, defendedEnd(q.team, state.half)) && !(aux.bpRule && bpBanned(state, q.team));   // U21: back pass → trapped as a team-mate
       const mate = q.team === b.lastTeam;
       if (gkBox ? (d > 1.0 || b.z > 2.0) : (d > (mate ? (j === aux.passTo ? rD : mD) : D.trapDist_m) || b.z > (mate ? mZ : D.ownMaxZ_m))) continue;
       if (d < bd) { bd = d; best = j; }
     }
     if (best >= 0) {
       const q = state.players[best];
-      if (isGK(best) && objInPenaltyBox(q, defendedEnd(q.team, state.half))) {
+      if (isGK(best) && objInPenaltyBox(q, defendedEnd(q.team, state.half)) && !(aux.bpRule && bpBanned(state, q.team))) {
         const shot = aux.shot === 2 - q.team;
         if (shot) { if (q.team === 0) { aux.saves0++; aux.onTgt1++; } else { aux.saves1++; aux.onTgt0++; } }
         catchBall(ctx, state, best);
@@ -1360,6 +1387,7 @@ export function possession(ctx, state) {
         let thr = lerp2(D.trapRelSpeedByAttr_mps, clamp((q.attr.dribbling - 1) / 9, 0, 1));
         // (human-controlled receivers only: the CPU's slower pass table is tuned without it, fun gate)
         if (best === aux.passTo && b.lastTeam === q.team && q.ctrl >= 0) thr += D.trapRcvBonus_mps ?? 0;
+        if (aux.bpRule && isGK(best) && bpBanned(state, q.team)) thr += G.keeper.bpTrapBonus_mps ?? 0;   // U21: a keeper set for a back pass
         if (rvx * rvx + rvy * rvy <= thr * thr) {
           if (ctx.T.gameplay.tackle.contestRange_m > 0 && contestFoul(ctx, state, best)) return;
           gain(state, best, D.ownMaxZ_m);   // U11: a thigh / chest stop (ball above ownMaxZ_m) drops it at his feet

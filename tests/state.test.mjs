@@ -11,7 +11,7 @@ test('createMatch returns exactly the §4.3 shape', () => {
   const s = S.createMatch({ seed: 7 });
   // §4.3 keys + the S6 bookkeeping (form, ctl, aux; B2/S6a-sim)
   assert.deepEqual(Object.keys(s).sort(), ['aux', 'ball', 'clock', 'ctl', 'ctrlOf', 'form', 'half', 'phase', 'phaseT', 'players', 'referee', 'restart', 'rngState', 'score', 'tick', 'tac', 'duty', 'inst'].sort());   // U5: + tac, duty; U6: + inst
-  assert.deepEqual(Object.keys(s.aux), [...S.AUX_KEYS, 'pitch', ...S.KO_AUX_KEYS, ...S.COND_AUX_KEYS]);   // U11: match conditions after the knockout keys (hashed only when set)   // knockout keys after pitch (hashed only when aux.ko)   // U2: aux.pitch rides along, not hashed / not in AUX_KEYS (D-U2-game-1) assert.deepEqual(Object.keys(s.ctl[0]), [...S.CTL_KEYS]);
+  assert.deepEqual(Object.keys(s.aux), [...S.AUX_KEYS, 'pitch', ...S.KO_AUX_KEYS, ...S.COND_AUX_KEYS, ...S.RULE_AUX_KEYS]);   // U21: per-match rules (hashed only when set)   // U11: match conditions after the knockout keys (hashed only when set)   // knockout keys after pitch (hashed only when aux.ko)   // U2: aux.pitch rides along, not hashed / not in AUX_KEYS (D-U2-game-1) assert.deepEqual(Object.keys(s.ctl[0]), [...S.CTL_KEYS]);
   assert.equal(s.tick, 0); assert.equal(s.phase, 'kickoff'); assert.equal(s.half, 1);
   assert.deepEqual(s.score, [0, 0]); assert.equal(s.rngState, 7);
   assert.deepEqual(Object.keys(s.ball).sort(), ['at', 'flags', 'lastTeam', 'lastTouch', 'owner', 'spin', 'vx', 'vy', 'vz', 'x', 'y', 'z'].sort());

@@ -230,6 +230,25 @@ export const KO_AUX_KEYS = Object.freeze(['ko', 'soFirst', 'soN0', 'soN1', 'soG0
 export const COND_AUX_KEYS = Object.freeze(['surf', 'wthr', 'windX', 'windY']);
 /** True when the aux holds non-default conditions (hash / FULL tail). */
 export const hasConditions = (a) => !!(a && (a.surf || a.wthr || a.windX || a.windY));
+/**
+ * U21 (E-ENG, MANAGER-EVENTS.md §4): per-match rules (setup.rules = { maxSubs?, backPass? }); NOT in
+ * AUX_KEYS: hashed only when a rule is set (rSubs > 0 or bpRule), so matches without rules hash as before.
+ *  rSubs    substitutions allowed per team in this match (0 = gameplay.match.maxSubs)
+ *  bpRule   1 = back-pass rule: the keeper may not handle a team-mate's deliberate foot kick
+ *  bpBan    team + 1 whose keeper may not handle the current ball (0 none); valid while the ball's last
+ *           touch is the kicker (bpBy) or that keeper (actions.bpBanned)
+ *  bpBy     the kicker of the back pass (−1 none)
+ *  bpT      s the keeper has had a banned ball at his feet (ai/keeper.js feet play)
+ * Append only.
+ */
+export const RULE_AUX_KEYS = Object.freeze(['rSubs', 'bpRule', 'bpBan', 'bpBy', 'bpT']);
+/** True when the aux holds a per-match rule (hash). */
+export const hasRules = (a) => !!(a && (a.rSubs || a.bpRule));
+/** setup.rules.maxSubs → aux.rSubs (integer 1..11; anything else 0 = the tuning value). */
+function rulesSubs(setup) {
+  const v = setup.rules?.maxSubs;
+  return typeof v === 'number' && v >= 1 && v <= 11 ? v | 0 : 0;
+}
 export const BALL_OPT_KEYS = Object.freeze(['speed', 'gravity', 'drag', 'friction', 'bounce', 'curl']);
 export const BALL_AUX_KEYS = Object.freeze(['bpSpeed', 'bpGrav', 'bpDrag', 'bpRoll', 'bpBounce', 'bpCurl']);
 function ballOpt(setup, k) {
@@ -256,6 +275,7 @@ export function makeAux(setup = {}, rngState = 0) {
     pitch: PITCH_SCALE,
     ko: setup.knockout ? 1 : 0, soFirst: 0, soN0: 0, soN1: 0, soG0: 0, soG1: 0, soBits0: 0, soBits1: 0, soRes: 0,
     surf: cd.surf, wthr: cd.wthr, windX: cd.windX, windY: cd.windY,
+    rSubs: rulesSubs(setup), bpRule: setup.rules?.backPass ? 1 : 0, bpBan: 0, bpBy: -1, bpT: 0,   // U21
   });
 }
 const DEFAULT_ATTR = Object.freeze({ speed: 5, shooting: 5, passing: 5, tackling: 5, keeping: 5,
@@ -401,6 +421,8 @@ export function matchXI(team, lineup = null) { return lineupOf(team, lineup) ?? 
  * @param {object} [setup.ball]             U6: ball physics multipliers { speed, gravity, drag, friction, bounce, curl }
  * @param {boolean} [setup.knockout=false] knockout match: extra time + penalty shootout when level (aux.ko)
  * @param {object} [setup.conditions]     U11: { surface, weather, windDir, windStr } (game/conditions.js; aux.surf/wthr/windX/windY)
+ * @param {object} [setup.rules]          U21: per-match rules { maxSubs?: 1..11, backPass?: bool } (aux.rSubs / bpRule;
+ *                                          absent = gameplay.match.maxSubs and no back-pass rule)
  * @param {boolean} [setup.switchAssist=false] U9: assisted auto-switch for the human slots (ctl.assist)
  * @param {number} [setup.pitchScale]       U2: pitch size (pitch.PITCH_PRESETS; clamped). Applied
  *                                          with pitch.setPitchScale first; omitted → the active one.
@@ -607,6 +629,7 @@ function copyMatch(d, s) {
   y.ko = x.ko; y.soFirst = x.soFirst; y.soN0 = x.soN0; y.soN1 = x.soN1; y.soG0 = x.soG0; y.soG1 = x.soG1;
   y.soBits0 = x.soBits0; y.soBits1 = x.soBits1; y.soRes = x.soRes;
   y.surf = x.surf ?? 0; y.wthr = x.wthr ?? 0; y.windX = x.windX ?? 0; y.windY = x.windY ?? 0;   // U11
+  y.rSubs = x.rSubs ?? 0; y.bpRule = x.bpRule ?? 0; y.bpBan = x.bpBan ?? 0; y.bpBy = x.bpBy ?? -1; y.bpT = x.bpT ?? 0;   // U21
   for (let t = 0; t < 2; t++) {
     const st = s.tac[t], dt = d.tac[t];
     for (let i = 0; i < TAC_KEYS.length; i++) dt[TAC_KEYS[i]] = st[TAC_KEYS[i]];
@@ -735,6 +758,8 @@ export function hashState(state) {
   if (state.aux && state.aux.ko) { const a = state.aux; h.u32(7); for (let i = 0; i < KO_AUX_KEYS.length; i++) h.q(a[KO_AUX_KEYS[i]] ?? 0, Q.TIME); }
   // U11 match conditions: hashed only when not normal / clear / calm (older goldens unchanged)
   if (hasConditions(state.aux)) { const a = state.aux; h.u32(11); for (let i = 0; i < COND_AUX_KEYS.length; i++) h.q(a[COND_AUX_KEYS[i]] ?? 0, Q.TIME); }
+  // U21 per-match rules: hashed only when a rule is set (matches without setup.rules unchanged)
+  if (hasRules(state.aux)) { const a = state.aux; h.u32(21); for (let i = 0; i < RULE_AUX_KEYS.length; i++) h.q(a[RULE_AUX_KEYS[i]] ?? 0, Q.TIME); }
   const rf = state.referee;   // U3: the referee is sim state (absent in pre-U3 states: 0 marker)
   if (rf) h.u32(1).q(rf.x, Q.POS).q(rf.y, Q.POS).q(rf.vx, Q.VEL).q(rf.vy, Q.VEL).q(rf.face, Q.TIME).u32(indexOf(REF_ACTS, rf.act)).q(rf.actT, Q.TIME).i32(rf.target).u32(rf.next | 0);
   else h.u32(0);

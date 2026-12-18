@@ -40,9 +40,9 @@ import { atan2To } from '../../engine/math/dmath.js';
 import { BALL_FLAGS, makeBall } from '../state.js';
 import { stepBallP } from '../../engine/physics/ball.js';
 import { CX, GOAL, WIDTH, LENGTH, PENALTY_BOX, defendedEnd, goalLineY, intoPitch, objInPenaltyBox, inGoalArea } from '../pitch.js';
-import { startDive } from '../actions.js';
+import { startDive, bpBanned } from '../actions.js';
 import { REQ, atan2, sqrt, abs, clamp, dist, attackAngle, DEG, isScripted, isWindingUp } from '../common.js';
-import { posValue, nearestOpp, levelOf, gaussR } from './util.js';
+import { posValue, nearestOpp, levelOf, gaussR, gauss, request } from './util.js';
 import { laneMargin, marginToP } from './lanes.js';
 
 /**
@@ -78,6 +78,9 @@ export function keeperThink(ctx, state, i) {
   // ---- penalty guess (set by actions.restartKick at the kick) ----
   if (penaltyGuess(ctx, state, i)) return;
 
+  // ---- U21: back-pass rule (setup.rules.backPass): a team-mate's back pass is played with the feet ----
+  if (aux.bpRule && bpKeeper(ctx, state, i)) return;
+
   // U1-fix-game: the shot / dive / positioning paths are separate functions. A rare branch
   // (first dive, first near-post cover) deopted the whole keeperThink, which then ran in
   // baseline code for thousands of ticks and boxed every double (net loop 9.3 kB/frame).
@@ -107,6 +110,63 @@ export function keeperThink(ctx, state, i) {
     if (_s[11] === 1 && trySmother(ctx, state, i)) return;
   }
   moveTo(ctx, state, i);
+}
+
+/**
+ * U21 (E-ENG, MANAGER-EVENTS.md §4.2; only with aux.bpRule). The ball at his feet (owner, not HELD) →
+ * bpFeet. A loose ball he may not handle (actions.bpBanned) → no dive at it (keeperSaves would not save
+ * it anyway): he runs to its intercept point when that lies in his box (+ 4 m), else holds his arc
+ * (keeperPosition). True when it set his intent.
+ */
+function bpKeeper(ctx, state, i) {
+  const b = state.ball, p = state.players[i];
+  if (b.owner === i) { bpFeet(ctx, state, i); return true; }
+  if (b.owner >= 0 || state.phase !== 'play' || !bpBanned(state, p.team)) return false;
+  const k = ctx.ttk[i] * 3, ix = ctx.path[k], iy = ctx.path[k + 1];
+  const end = defendedEnd(p.team, state.half), depth = (iy - goalLineY(end)) * intoPitch(end), ax = ix - CX;
+  if (depth > -0.5 && depth < PENALTY_BOX.depth + 4 && ax < PENALTY_BOX.width / 2 + 4 && ax > -PENALTY_BOX.width / 2 - 4) {
+    _s[4] = ix; _s[5] = iy; _s[6] = ctx.T.gameplay.player.topSpeed_mps;
+  } else keeperPosition(ctx, state, i);
+  moveTo(ctx, state, i);
+  return true;
+}
+
+/**
+ * U21: the CPU keeper with a back pass at his feet (aux.bpT = s on it). He stands on it for
+ * keeper.bpSettle_s (no wait with an opponent within bpPress_m), then passes on the ground to the best
+ * team-mate 6..bpPassMax_m away whose lane chance (ai/lanes) is ≥ bpPassMinP (the distribute score:
+ * lane chance × freedom + position value; the CPU pass error by his passing), else — and always after
+ * bpMax_s — clears upfield toward the wing the ball is on (REQ.CLEAR).
+ */
+function bpFeet(ctx, state, i) {
+  const K = ctx.T.gameplay.keeper, p = state.players[i], b = state.ball, aux = state.aux, team = p.team;
+  aux.bpT += ctx.dt;
+  ctx.ivx[i] = 0; ctx.ivy[i] = 0;
+  if (aux.bpT < K.bpSettle_s && nearestOpp(state, team, p.x, p.y) > K.bpPress_m) return;
+  let best = -1, bu = -1e9;
+  if (aux.bpT < K.bpMax_s) {
+    const vAvg = ctx.T.gameplay.kicks.pass.v0Max_mps * ctx.AI.lanes.ballSpeedFrac;
+    for (let j = team * 11 + 1; j < team * 11 + 11; j++) {
+      const q = state.players[j];
+      if (q.sentOff || isScripted(q.act)) continue;
+      const d = dist(b.x, b.y, q.x, q.y);
+      if (d < 6 || d > K.bpPassMax_m) continue;
+      const pp = marginToP(ctx, laneMargin(ctx, state, team, b.x, b.y, q.x, q.y, vAvg));
+      if (pp < K.bpPassMinP) continue;
+      const free = clamp((nearestOpp(state, team, q.x, q.y) - 2) / 6, 0, 1);
+      const u = pp * (0.5 + 0.5 * free) + posValue(ctx, team, state.half, q.x, q.y);
+      if (u > bu) { bu = u; best = j; }
+    }
+  }
+  if (best >= 0) {
+    const q = state.players[best];
+    request(ctx, i, REQ.PASS, atan2(q.y - b.y, q.x - b.x), -1, best);
+    ctx.reqErr[i] = gauss(state, levelOf(ctx, state, team).passSigma_deg * (1.5 - 0.1 * p.attr.passing) * DEG);
+    return;
+  }
+  const att = attackAngle(team, state.half), sgnY = att > 0 ? 1 : -1;
+  const aimX = b.x < CX ? 8 : WIDTH - 8, landY = clamp(b.y + sgnY * 40, 5, LENGTH - 5);
+  request(ctx, i, REQ.CLEAR, atan2(landY - b.y, aimX - b.x) + (rand(state) - 0.5) * 20 * DEG, 1, -1);
 }
 
 /**

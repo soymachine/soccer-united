@@ -23,7 +23,9 @@
 //         halfLength_s, seed, formations?, sfx? (false: crowd only, e.g. the attract demo),
 //         pitchScale? (U2: pitch size, game/pitch.js PITCH_PRESETS; default = the active scale),
 //         U5: tactics? [TacRec|null ×2], duties? [number[11]|null ×2], lineups? [nums[11]|null ×2],
-//         offside? (bool), auto? [bool ×2] (tactics.md §9.4) }
+//         offside? (bool), auto? [bool ×2] (tactics.md §9.4),
+//         U21: rules? { maxSubs?: 1..11, backPass?: bool } (MANAGER-EVENTS.md §4; teams.matchSetup → setup.rules →
+//         state.aux.rSubs / bpRule; absent = gameplay.match.maxSubs and no back-pass rule) }
 // layout (optional, U2): main.js layout; the camera / HUD follow layout.fw × layout.fh
 // (the variable fill frame) at every render; without it the view is 320×256.
 // Inputs: human slot s reads input.player(s) (keyboard binding, pad s, touch for P1).
@@ -48,7 +50,8 @@ export async function createPlay({ T, teams, renderer, input = null, lib = null,
   const u5 = { tactics: cfg.tactics, duties: cfg.duties, lineups: cfg.lineups, offside: cfg.offside, auto: cfg.auto, insts: cfg.insts, ball: cfg.ball,
     knockout: cfg.knockout ? true : undefined,   // knockout (cup): extra time + penalty shootout when level
     switchAssist: cfg.switchAssist ? true : undefined,     // U9 (D-U9-3): assisted auto-switch (OPTIONS → SWITCH)
-    conditions: cfg.cond || undefined };                     // U11: pitch + weather (game/conditions.js → aux.surf/wthr/wind)
+    conditions: cfg.cond || undefined,                       // U11: pitch + weather (game/conditions.js → aux.surf/wthr/wind)
+    rules: cfg.rules || undefined };                         // U21 (E-ENG): per-match rules { maxSubs?, backPass? } → setup.rules
   const setup = online ? session.setup : matchSetup(teams, {
     home: cfg.home, away: cfg.away, seed: cfg.seed >>> 0, humans: cfg.humans || [{ team: 0 }, null],
     halfLength_s: cfg.halfLength_s, formations: cfg.formations,

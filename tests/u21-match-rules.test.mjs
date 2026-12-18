@@ -1,0 +1,188 @@
+// U21 / E-ENG (docs/design/MANAGER-EVENTS.md §4): per-match rules — setup.rules = { maxSubs?, backPass? }.
+//  - maxSubs: subsLeft / squadCheck / applySquadChange / tactics-api subInfo use the match's own limit;
+//  - backPass: a team-mate's deliberate foot kick to his keeper is played with the feet (owner, no HELD);
+//    shots, headers and an opponent's ball are still caught; the CPU keeper releases it within seconds;
+//  - rules absent (or empty) = the pre-U21 engine, hash for hash.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { loadData, matchSetup, ROOT } from './helpers/sim-harness.mjs';
+import { createMatch, createInput, hashState, clone, copyInto, BALL_FLAGS, inputFromVector } from '../src/game/state.js';
+import { createSim } from '../src/game/sim.js';
+import { attachTactics } from '../src/game/tactics.js';
+import { applySquadChange, squadCheck, subsLeft, maxSubsOf, benchOf, normRules } from '../src/game/teams.js';
+import { kick, bpBanned } from '../src/game/actions.js';
+import { wrapApi } from '../src/game/view/tactics-api.js';
+import { CX, goalLineY, defendedEnd, intoPitch } from '../src/game/pitch.js';
+
+const readJson = (p) => JSON.parse(fs.readFileSync(path.join(ROOT, p), 'utf8'));
+const D = loadData(); attachTactics(D.T, readJson('data/tactics.json'));
+const { T, teams } = D;
+const HELD = BALL_FLAGS.HELD;
+
+// ---------------------------------------------------------------------------
+// maxSubs
+// ---------------------------------------------------------------------------
+function subsUntilRefused(rules) {
+  const setup = matchSetup(teams, { seed: 5, home: 'ENG', away: 'FRA', ...(rules ? { rules } : {}) });
+  const st = createMatch(setup), team = setup.teams[0];
+  st.phase = 'foul';      // a dead ball (subs only then)
+  const xi = st.players.slice(1, 11).map((p) => p.num);
+  const bench = benchOf(team, st.players.slice(0, 11).map((p) => p.num)).filter((p) => p.pos !== 'GK');
+  let made = 0;
+  for (let k = 0; k < Math.min(xi.length, bench.length); k++) {
+    const ch = { kind: 'sub', out: xi[k], in: bench[k].num };
+    if (!applySquadChange(T, st, 0, ch, team)) {
+      assert.equal(squadCheck(T, st, 0, ch, team).why, 'limit', 'refused for the limit');
+      break;
+    }
+    made++;
+  }
+  return { st, made };
+}
+
+test('U21 maxSubs: 2 / 3 per match, default = gameplay.match.maxSubs (5)', () => {
+  assert.equal(T.gameplay.match.maxSubs, 5);
+  for (const [rules, n] of [[{ maxSubs: 2 }, 2], [{ maxSubs: 3 }, 3], [null, 5], [{}, 5], [{ backPass: true }, 5]]) {
+    const { st, made } = subsUntilRefused(rules);
+    assert.equal(made, n, `rules ${JSON.stringify(rules)}`);
+    assert.equal(subsLeft(T, st, 0), 0);
+    assert.equal(subsLeft(T, st, 1), n, 'the other team keeps its own count');
+    assert.equal(maxSubsOf(T, st), n);
+  }
+  // the pause screen reads the same limit (tactics-api subInfo → view/squad.js BENCH line "SUBS LEFT n")
+  const api = wrapApi(T, null);
+  const st = createMatch(matchSetup(teams, { seed: 5, home: 'ENG', away: 'FRA', rules: { maxSubs: 2 } }));
+  assert.equal(api.subInfo(st, 0).max, 2); assert.equal(api.subInfo(st, 0).left, 2);
+  const st5 = createMatch(matchSetup(teams, { seed: 5, home: 'ENG', away: 'FRA' }));
+  assert.equal(api.subInfo(st5, 0).max, 5);
+});
+
+test('U21 rules: normalised in matchSetup, carried by clone / copyInto, absent when empty', () => {
+  assert.equal(normRules(null), null); assert.equal(normRules({}), null); assert.equal(normRules({ backPass: false, maxSubs: 0 }), null);
+  assert.deepEqual(normRules({ maxSubs: 3.0, backPass: true, x: 1 }), { maxSubs: 3, backPass: true });
+  assert.equal('rules' in matchSetup(teams, { home: 'ENG', away: 'FRA', rules: {} }), false);
+  const s = matchSetup(teams, { home: 'ENG', away: 'FRA', rules: { maxSubs: 2, backPass: true } });
+  assert.deepEqual(s.rules, { maxSubs: 2, backPass: true });
+  const st = createMatch(s);
+  assert.equal(st.aux.rSubs, 2); assert.equal(st.aux.bpRule, 1);
+  const c = clone(st); assert.equal(c.aux.rSubs, 2); assert.equal(c.aux.bpRule, 1);
+  const d = createMatch(matchSetup(teams, { home: 'ENG', away: 'FRA' })); copyInto(d, st);
+  assert.equal(d.aux.rSubs, 2); assert.equal(d.aux.bpRule, 1); assert.equal(hashState(d), hashState(st));
+  // a rule is part of the state hash (online / replay checks), only when set
+  assert.notEqual(hashState(createMatch(s)), hashState(createMatch(matchSetup(teams, { home: 'ENG', away: 'FRA' }))));
+});
+
+test('U21 rules absent / empty: the pre-U21 engine, hash for hash (pinned from the U20 code)', () => {
+  // full CPU match, BRA v ENG seed 100, 90 s halves, automatic tactics: final hash recorded with the
+  // code before U21 (E-ENG cost note), and the same with rules: {} (no rule set)
+  for (const extra of [{}, { rules: {} }, { rules: { maxSubs: 0, backPass: false } }]) {
+    const st = createMatch(matchSetup(teams, { seed: 100, home: 'BRA', away: 'ENG', halfLength_s: 90, humans: [null, null], T, auto: [true, true], ...extra }));
+    const sim = createSim(T);
+    for (let n = 0; n < 60 * 400 && st.phase !== 'end'; n++) sim.step(st, [null, null]);
+    assert.equal(st.phase, 'end');
+    assert.deepEqual(st.score, [0, 1]);
+    assert.equal(hashState(st), 2622139361, JSON.stringify(extra));
+  }
+});
+
+// ---------------------------------------------------------------------------
+// back pass (scripted)
+// ---------------------------------------------------------------------------
+function put(p, x, y, face = 0) { p.x = x; p.y = y; p.vx = 0; p.vy = 0; p.face = face; p.act = 'idle'; p.actT = 0; }
+/** A live match (open play) with everybody but the keeper of team 0 and the kicker moved far upfield. */
+function scene(rules, kickerTeam = 0, humans = [null, null], seed = 3) {
+  const st = createMatch(matchSetup(teams, { seed, home: 'ENG', away: 'FRA', humans, ...(rules ? { rules } : {}) })), sim = createSim(T);
+  for (let k = 0; k < 2000 && st.phase !== 'play'; k++) sim.step(st, [null, null]);
+  assert.equal(st.phase, 'play');
+  const end = defendedEnd(0, st.half), gy = goalLineY(end), into = intoPitch(end);
+  const far = gy + into * 90;
+  for (let i = 1; i < 22; i++) if (i !== 11) put(st.players[i], 8 + (i % 11) * 6, far + (i < 11 ? 0 : 4));
+  put(st.players[11], CX, goalLineY(1 - end) - into * 1);            // the other keeper in his goal
+  put(st.players[0], CX, gy + into * 4, into > 0 ? Math.PI / 2 : -Math.PI / 2);
+  const ki = kickerTeam === 0 ? 5 : 16, kp = st.players[ki];
+  put(kp, CX + 2, gy + into * 16, into > 0 ? -Math.PI / 2 : Math.PI / 2);
+  const b = st.ball;
+  b.owner = ki; b.flags = 0; b.x = kp.x; b.y = kp.y - into * 0.5; b.z = 0; b.vx = b.vy = b.vz = 0; b.lastTouch = ki; b.lastTeam = kp.team;
+  st.aux.kickId = -1; st.aux.noOwnT = 0; st.aux.shot = 0;
+  return { st, sim, ki, gy, into };
+}
+/** Kick from ki toward the keeper (speed v, loft vz, kick type), then step until the keeper has it (or `ticks`). */
+function backPass(o, type, v = 11, vz = 0, ticks = 240) {
+  const { st, sim, ki } = o, b = st.ball, k = st.players[0];
+  sim.events.length = 0;
+  const dx = k.x - b.x, dy = k.y - b.y, d = Math.hypot(dx, dy);
+  kick(sim, st, ki, (dx / d) * v, (dy / d) * v, vz, type, -1);
+  put(st.players[ki], 4, o.gy + o.into * 60);      // the kicker leaves (no chase of his own slow ball)
+  const r = { banned: bpBanned(st, 0), owned: false, held: false, everHeld: false, tGot: -1, released: -1, kickType: null };
+  for (let n = 0; n < ticks; n++) {
+    const ev = sim.step(st, [null, null]);
+    if (b.owner === 0 && !r.owned) { r.owned = true; r.held = !!(b.flags & HELD); r.tGot = n; }
+    if (b.owner === 0 && (b.flags & HELD)) r.everHeld = true;
+    if (r.owned && r.released < 0) for (const e of ev) if (e.kind === 'kick' && e.by === 0) { r.released = n - r.tGot; r.kickType = e.type; }
+    if (r.released >= 0 || st.phase !== 'play') break;
+  }
+  return r;
+}
+
+test('U21 back pass: a team-mate\'s foot pass is played with the feet, then released', () => {
+  for (const type of ['pass', 'clear', 'lob']) {
+    const r = backPass(scene({ backPass: true }), type, type === 'lob' ? 9 : 11, type === 'lob' ? 2 : 0, 420);
+    assert.ok(r.banned, `${type}: banned at the kick`);
+    assert.ok(r.owned, `${type}: the keeper gets it`);
+    assert.equal(r.held, false, `${type}: not in his hands`);
+    assert.equal(r.everHeld, false, `${type}: never HELD`);
+    assert.ok(r.released >= 0 && r.released <= 60 * (T.gameplay.keeper.bpMax_s + 0.5), `${type}: released within bpMax_s (${r.released} ticks, ${r.kickType})`);
+    assert.ok(r.kickType === 'pass' || r.kickType === 'clear', r.kickType);
+  }
+});
+
+test('U21 back pass: headers, shots, an opponent\'s ball and the rule off are still caught', () => {
+  const cases = [
+    [{ backPass: true }, 0, 'header', 7, 0],     // a team-mate's header (allowed)
+    [{ backPass: true }, 0, 'shot', 5, 0],       // a (slow) shot: not a deliberate pass
+    [{ backPass: true }, 1, 'pass', 5, 0],       // the opponents' ball
+    [null, 0, 'pass', 11, 0],                    // rule off: as before
+    [{ maxSubs: 3 }, 0, 'pass', 11, 0],
+  ];
+  for (const [rules, kt, type, v, vz] of cases) {
+    const r = backPass(scene(rules, kt), type, v, vz);
+    assert.equal(r.banned, false, `${type} ${kt}: not banned`);
+    assert.ok(r.owned && r.held, `${JSON.stringify(rules)} ${type} team ${kt}: caught (HELD)`);
+  }
+});
+
+test('U21 back pass: an opponent\'s touch on the way lifts the ban', () => {
+  const o = scene({ backPass: true }), { st, sim } = o;
+  kick(sim, st, o.ki, 0, o.into * 9, 0, 'pass', -1);
+  assert.ok(bpBanned(st, 0));
+  st.ball.lastTouch = 14; st.ball.lastTeam = 1;   // a deflection off an opponent (sim playerContacts)
+  assert.equal(bpBanned(st, 0), false);
+  st.ball.lastTouch = 3; st.ball.lastTeam = 0;    // … or off another team-mate
+  assert.equal(bpBanned(st, 0), false);
+  st.ball.lastTouch = 0;                          // the keeper's own touch keeps a live ban
+  st.ball.lastTouch = o.ki; assert.ok(bpBanned(st, 0));
+  kick(sim, st, 0, 0, -o.into * 20, 5, 'clear', -1);   // the keeper's own kick ends it
+  assert.equal(bpBanned(st, 0), false);
+});
+
+test('U21 back pass: a human single-player keeper plays it with the outfield controls', () => {
+  const o = scene({ backPass: true }, 0, [{ team: 0, solo: true, player: 0 }, null]), { st, sim } = o, b = st.ball;
+  const dx = st.players[0].x - b.x, dy = st.players[0].y - b.y, d = Math.hypot(dx, dy);
+  kick(sim, st, o.ki, (dx / d) * 11, (dy / d) * 11, 0, 'pass', -1);
+  put(st.players[o.ki], 4, o.gy + o.into * 60);
+  const idle = createInput(), inp = [idle, null];
+  let got = -1, kicked = null, held = false;
+  for (let n = 0; n < 400 && !kicked; n++) {
+    // once he has it: FIRE pressed for a few ticks, stick upfield (a ground pass)
+    if (got >= 0 && n - got > 20) inp[0] = inputFromVector(0, -o.into, n - got < 24, false, createInput());
+    const ev = sim.step(st, inp);
+    if (b.owner === 0 && got < 0) got = n;
+    if (b.owner === 0 && (b.flags & HELD)) held = true;
+    for (const e of ev) if (e.kind === 'kick' && e.by === 0) kicked = e;
+  }
+  assert.ok(got >= 0, 'the human keeper gets the ball');
+  assert.equal(held, false, 'never in his hands');
+  assert.ok(kicked, 'FIRE plays it'); assert.equal(kicked.type, 'pass');
+});
