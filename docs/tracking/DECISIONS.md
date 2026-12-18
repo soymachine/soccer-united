@@ -1620,3 +1620,7 @@ FRONT codes against this; GAME owns every file named here. Everything is pure an
 - **Cap:** a club pays at most 50 % of its kitty for one tribunal fee (65 % for a transfer).
 - **Effect:** a cheap tribunal fee works like a bargain transfer. Measured fees are 0.55–0.65 × value, and summer absorption of good free agents stays at 99 %.
 - A stricter rule (no `fill` signings with fees, or a lower cap) was not needed: the targets hold, and before Bosman most out-of-contract players did move for a fee.
+
+### D-U20-O-5: UI overhaul = proposal A as the base (owner, U20)
+- The owner chose proposal A «pantalla ancha» (docs/design/UI-OVERHAUL-PROPOSALS.md, docs/design/ui-proposals/propA_*.png) with the orchestrator's additions: B's context menu on players (right click / pad X) and C's drop zones and cards where they help (shortlist strip, drop a player on your badge to bid, bench strip in SQUAD) plus C's compact 480×270 layout with bottom tabs for phones and tablets. The 320×256 match and HUD stay as they are. Historical rule events by season go in the same next round (U21).
+

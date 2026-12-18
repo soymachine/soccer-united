@@ -91,6 +91,7 @@ online multiplayer by room code on a free backend.
 - Expiring contracts: red hub warning from 2/3 of the season + CONTRACTS ENDING confirmation at NEXT SEASON. 5 impossible 1990 birth dates fixed (2 real dates, 3 plausible; override table + build validation 15..42).
 - Tests (with retention): non-browser 739: 735 pass / 2 fail (pre-existing knockout "winner after 90", match-view "22 figures") / 2 todo; manager 135/135; browser front files 52/52. QA tools/qa/u20-manager-shots.mjs → docs/tracking/rounds/U20/M4/ (30 shots).
 - Pre-Bosman retention (owner-approved): before 1995–96 an unrenewed player is retained one season; signing him costs a fixed compensation (value × 1.0/0.8/0.55/0.3 by age) to his last club; free-agent absorption unchanged (362/366), mean fee/value 0.84. From 1995 free.
+- UI overhaul: owner chose proposal A + B's context menu + C's drop zones / compact phone layout (D-U20-O-5); next round U21 (prompt: docs/design/NEXT-U21-PROMPT.md).
 - Next (owner idea): historical rule events by season (UEFA 3+2 1991, back-pass 1992, 3 points 1994–95/95–96, Bosman 1995, 3 subs).
 - Open: 35-man data squads must sell before buying; no job offers after a sacking (M6).
 
