@@ -45,7 +45,7 @@ export function runRealismMatch(T, teams, o) {
     shotZone: { six: [0, 0], box: [0, 0], out: [0, 0] },      // [shots, goals]
     passBin: [[0, 0], [0, 0], [0, 0], [0, 0]], pressed: [0, 0], free: [0, 0], longAll: 0, passAll: 0,
     goalMin: [0, 0, 0, 0, 0, 0], setPieceGoals: 0, ownGoals: 0, openGoals: 0, homeGoals: 0, awayGoals: 0,
-    attempts: 0, attemptsIn: 0, attemptsOn: 0, attNearSum: 0, attTight: 0, attFree: 0, attBlockers: 0, attBlocked: 0, attType: {}, attReb: 0, attSP: 0, lastAttTick: [-1e9, -1e9], foulKind: {}, cardWhy: {}, possN: 0, lossThird: [0, 0, 0], lossHow: {}, throwHow: {}, pOwnT: -1, pOwnTick: -1e9, pLastTouch: -1, kAny: null, boxEntries: 0, entryBehind: 0, entryHow: {}, entryAge: [0, 0, 0, 0], possT0: 0, pingPong: [0, 0, 0], lastLoss: [-1e9, -1e9], possTeam: -1, inBox: [0, 0], attAimIn: 0, attList: [], attSpin: [], goalList: [], lastKick: [null, null], liveS: 0, playS: 0, dist: 0, walkS: 0, fastS: 0, playerS: 0, sprints: 0, topKmh: 0, topKmhSum: 0,
+    attempts: 0, attemptsIn: 0, attemptsOn: 0, attNearSum: 0, attTight: 0, attFree: 0, attBlockers: 0, attBlocked: 0, attType: {}, attReb: 0, attSP: 0, lastAttTick: [-1e9, -1e9], foulKind: {}, cardWhy: {}, possN: 0, lossThird: [0, 0, 0], lossHow: {}, throwHow: {}, passFail: {}, pOwnT: -1, pOwnTick: -1e9, pLastTouch: -1, kAny: null, boxEntries: 0, entryBehind: 0, entryHow: {}, entryAge: [0, 0, 0, 0], possT0: 0, pingPong: [0, 0, 0], lastLoss: [-1e9, -1e9], possTeam: -1, inBox: [0, 0], attAimIn: 0, attList: [], attSpin: [], goalList: [], lastKick: [null, null], liveS: 0, playS: 0, dist: 0, walkS: 0, fastS: 0, playerS: 0, sprints: 0, topKmh: 0, topKmhSum: 0,
   };
   const n = 22, wasSprint = new Uint8Array(n), top = new Float64Array(n);
   let lastShot = [null, null];                   // per team: { zone, tick }
@@ -56,12 +56,19 @@ export function runRealismMatch(T, teams, o) {
   const CURL_M = T.ai?.carrier?.curlMaxBend_m ?? 0;
   let pendAtt = null;
   const onAtt = [-1, -1], prevOnT = [0, 0];      // U29: attempt row awaiting the sim's on-target count (goal / save), per team                            // U29: an attempt whose next touch may be an outfield opponent (blocked)
-  const endPass = (ok, bx, by) => {
+  const endPass = (ok, bx, by, why = '') => {
     if (!pass) return;
     const d = Math.hypot(bx - pass.x0, by - pass.y0), k = d < PASS_BINS[0] ? 0 : d < PASS_BINS[1] ? 1 : d < PASS_BINS[2] ? 2 : 3;
     x.passAll++; if (d >= LONG_M) x.longAll++;
     x.passBin[k][0]++; if (ok) x.passBin[k][1]++;
     const pr = pass.pressed ? x.pressed : x.free; pr[0]++; if (ok) pr[1]++;
+    // U34 (P25): why a pass failed — type, how (opp touch / opp gain / out / foul / offside / goal), where along
+    // passer → receiver (at the foot < 0.4, middle, at the receiver ≥ 0.85), receiver marked at the kick, pressed passer
+    if (!ok && why) {
+      const f = pass.dR > 0.5 ? d / pass.dR : 9, where = f < 0.4 ? 'foot' : f < 0.85 ? 'lane' : 'recv';
+      const k = pass.type + ' ' + why + ' ' + where + (pass.mk ? ' mk' : '') + (pass.pressed ? ' pr' : '');
+      x.passFail[k] = (x.passFail[k] ?? 0) + 1;
+    }
     pass = null;
   };
   const m = runFunMatch(T, teams, { ...o, onTick(st, evs, sim) {
@@ -76,7 +83,7 @@ export function runRealismMatch(T, teams, o) {
         const p = st.players[e.by];
         x.lastKick[p.team] = [e.type, Math.round(Math.abs(attackGoalY(p.team, st.half) - p.y) * 10) / 10, st.tick, e.by];
         x.kAny = [e.type, st.tick, e.by, p.team];
-        if (pass) endPass(p.team === pass.team, p.x, p.y);
+        if (pass) endPass(p.team === pass.team, p.x, p.y, 'touch');
         if (SHOT_TYPES.has(e.type)) {
           // zone by the kicker's spot relative to the goal he attacks; counted below when the sim counts the shot
           const gy = attackGoalY(p.team, st.half), dy = Math.abs(gy - p.y), dx = Math.abs(p.x - PITCH.CX);
@@ -110,7 +117,9 @@ export function runRealismMatch(T, teams, o) {
         } else if (PASS_TYPES.has(e.type)) {
           let near = 1e9;
           for (let j = 0; j < n; j++) { const q = st.players[j]; if (q.team === p.team || q.sentOff) continue; near = Math.min(near, Math.hypot(q.x - p.x, q.y - p.y)); }
-          pass = { team: p.team, x0: p.x, y0: p.y, pressed: near <= PRESS_M };
+          const r = st.aux.passTo, q = r >= 0 ? st.players[r] : null;
+          let mk = 0; if (q) for (let j = 0; j < n; j++) { const o2 = st.players[j]; if (o2.team !== p.team && !o2.sentOff && Math.hypot(o2.x - q.x, o2.y - q.y) < 2) mk = 1; }
+          pass = { team: p.team, x0: p.x, y0: p.y, pressed: near <= PRESS_M, type: e.type, dR: q ? Math.hypot(q.x - p.x, q.y - p.y) : 0, mk };
         }
       } else if (e.kind === 'tackle') {   // U32: tackle events (won / slide)
         const k = (e.slide ? 'slide' : 'stand') + (e.won ? ':won' : ':lost'); x.lossHow['ev ' + k] = (x.lossHow['ev ' + k] ?? 0) + 1;
@@ -123,9 +132,9 @@ export function runRealismMatch(T, teams, o) {
       }
       if (e.kind === 'foul') { const k = 'k' + (sim.foulKind ?? '?') + (e.penalty ? ':pen' : ''); x.foulKind[k] = (x.foulKind[k] ?? 0) + 1; }
       if (e.kind === 'out' || e.kind === 'foul' || e.kind === 'offside') {
-        endPass(false, b.x, b.y);
+        endPass(false, b.x, b.y, e.kind);
       } else if (e.kind === 'goal') {
-        endPass(false, b.x, b.y);
+        endPass(false, b.x, b.y, 'goal');
         const min = gameMinute(st, T); x.goalMin[Math.min(5, Math.floor(min / 15))]++;
         if (e.team === 0) x.homeGoals++; else x.awayGoals++;
         if (e.own) x.ownGoals++;
@@ -152,7 +161,7 @@ export function runRealismMatch(T, teams, o) {
       if (st.tick - pendAtt.tick > 60 || st.phase !== 'play') pendAtt = null;
       else if (lt >= 0 && lt !== pendAtt.by) { const q = st.players[lt]; if (q.team !== pendAtt.team && lt % 11 !== 0) x.attBlocked++; pendAtt = null; }
     }
-    if (b.owner >= 0 && pass) endPass(st.players[b.owner].team === pass.team, b.x, b.y);
+    if (b.owner >= 0 && pass) endPass(st.players[b.owner].team === pass.team, b.x, b.y, 'gain');
     if (st.phase === 'play' && b.owner >= 0) {   // U30 diagnostics: possessions (owner team changes in play), where the loser lost it, box entries
       const t = st.players[b.owner].team;
       if (t !== x.possTeam) {

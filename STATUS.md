@@ -1,6 +1,6 @@
 # STATUS — Soccer United (owned by orchestrator)
 
-_Last updated: 2026-12-19 — U33 (R8: SIMULATION fewer penalties; tempo measured, unchanged; on branch) — U32 (R7: SIMULATION pressed carrier decides at once, fewer slides, stricter shot choice; on branch) — U31 (R6: SIMULATION patient CPU tempo, fewer aerial penalties and corners; on branch) — U30 (R5: SIMULATION recovery sprint, close-shot keeper, fewer penalties and second yellows; on branch) — U29 (R4: SIMULATION defending, cards and finishing; probe counts penalties and curled shots; on branch) — U28 (R3: SIMULATION keeper and shot selection, realism probe counts real attempts; on branch) — U27 (R2: SIMULATION tempo + dead-ball time, CPU strike error; on branch) — U26 (R1: SIMULATION mode with real pitch, speeds and jogging; CPU receiver brakes; on branch) — U25 (R0 realism probe + academies, CPU throw-in fix; on branch) — U24 (exact aim line, free B, score on the HUD, faster A, CPU throw-ins, pad remap, realism plan; on branch) — U23 (free through pass, through lob, aim line) v0.9.0 — U22 (match feel: shot bar, through pass, first touch) v0.8.0 — U21 (new UI layer on every screen + historical rule events) v0.7.1 — U20 (manager M4) v0.6.0 — U19 (manager M3) v0.5.0 — U18 (M2, J3, R3) v0.4.0 — U17 — U16 (R1 dribbling, J1 single-player, M0 manager data probe; not deployed, next deploy 0.2.0) — previous: v0.1.2 (U15): CPU winger runs and short support, 2 v 1 and basculación, low keeper dive, cup fatigue/injuries/form, 23-man squads, pass power, HUGE ×1.3 (see CHANGELOG)_
+_Last updated: 2026-12-19 — U34 (R9: SIMULATION pass quality and tempo, fewer box slides and penalties; on branch) — U33 (R8: SIMULATION fewer penalties; tempo measured, unchanged; on branch) — U32 (R7: SIMULATION pressed carrier decides at once, fewer slides, stricter shot choice; on branch) — U31 (R6: SIMULATION patient CPU tempo, fewer aerial penalties and corners; on branch) — U30 (R5: SIMULATION recovery sprint, close-shot keeper, fewer penalties and second yellows; on branch) — U29 (R4: SIMULATION defending, cards and finishing; probe counts penalties and curled shots; on branch) — U28 (R3: SIMULATION keeper and shot selection, realism probe counts real attempts; on branch) — U27 (R2: SIMULATION tempo + dead-ball time, CPU strike error; on branch) — U26 (R1: SIMULATION mode with real pitch, speeds and jogging; CPU receiver brakes; on branch) — U25 (R0 realism probe + academies, CPU throw-in fix; on branch) — U24 (exact aim line, free B, score on the HUD, faster A, CPU throw-ins, pad remap, realism plan; on branch) — U23 (free through pass, through lob, aim line) v0.9.0 — U22 (match feel: shot bar, through pass, first touch) v0.8.0 — U21 (new UI layer on every screen + historical rule events) v0.7.1 — U20 (manager M4) v0.6.0 — U19 (manager M3) v0.5.0 — U18 (M2, J3, R3) v0.4.0 — U17 — U16 (R1 dribbling, J1 single-player, M0 manager data probe; not deployed, next deploy 0.2.0) — previous: v0.1.2 (U15): CPU winger runs and short support, 2 v 1 and basculación, low keeper dive, cup fatigue/injuries/form, 23-man squads, pass power, HUGE ×1.3 (see CHANGELOG)_
 
 ## Goal
 Browser 90s-style top-down pixel soccer, own WebGL engine (no libraries),
@@ -81,6 +81,17 @@ online multiplayer by room code on a free backend.
 - fun100 auto PASS on 3 seed sets (2.06–2.34 goals, 20.4–21.6 s/shot) but partly via a curled-shot stat fix: real shot volume 10.5/match vs U4 14.2.
 - All presets 30–70 % pts vs BALANCED on seeds 1–80 (LOW BLOCK 26 % on seeds 1001+). 7/9 presets still fail ≥1 fine identity check (MID BLOCK compactness, POSSESSION share, DIRECT pass length, PA/ASF PPDA).
 - node --test 430: 427 pass / 0 fail / 3 todo. Ref scene byte-identical. Report docs/tracking/rounds/U5/U5.md.
+
+## U34 result (R9: SIM passing, tempo, penalties; on branch) — 2026-12-19
+- Owner chose "Lo recomendado" (P25 A, P26 A, P24 B). Decisions D-U34-1/2; report in Spanish docs/research/REALISM-U34-SIM.md.
+- New probe diagnostic passFail; contestFoul honours the SIM-only boxFoulMul.
+- SIMULATION per 90:
+  - completion 0.70 → 0.77, passes per real min 15.6 → 12.0;
+  - penalties 1.25 → 0.95, goals 3.35, attempts 29.3;
+  - gate 2/8 with three near misses.
+- New problem: fouls 31 → 40 (more dribbling) → P27.
+- Arcade unchanged (6/8). Tests: no golden changed; suites pass except the known match-view failure.
+- Next: owner picks P27 (fouls), P28 (long balls / throw-ins) and P29 (gate near misses); merge / deploy only when asked.
 
 ## U33 result (R8: SIM penalties; on branch) — 2026-12-19
 - Owner chose "Lo recomendado" (P22 A, P23 A, P24 B). Decisions D-U33-1/2; report in Spanish docs/research/REALISM-U33-SIM.md. Tuning only.

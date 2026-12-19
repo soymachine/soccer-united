@@ -5206,3 +5206,41 @@ Stream G2 (UI-U21 §6.1 row G2): every INTERNATIONAL CUP screen and the TEAM EDI
   - Pass completion 0.70 and tempo 15.6 → P25.
   - Remaining penalties 1.25 (slides 0.45, charges 0.57) → P26.
   - Throw-ins 86 → P24.
+
+## U34/realism-R9 — 2026-12-19
+- Owner chose "Lo recomendado" (P25 A, P26 A, P24 B = wait). Report in Spanish: docs/research/REALISM-U34-SIM.md. Decisions: D-U34-1, D-U34-2.
+- **tools/qa/realism.mjs:** per-match `passFail`, keyed by:
+  - type;
+  - touch / gain / out / foul / offside / goal;
+  - foot / lane / recv along passer → receiver;
+  - `mk` (receiver marked);
+  - `pr` (passer pressed).
+- **src/game/actions.js `contestFoul`:** tackle.boxFoulMul now also applies when the contested receiver is in the defender's own box. The key is SIM-only, so arcade is bit-identical.
+- **data/tuning/gameplay.json `simulation.overlay` (`_U34_doc`):**
+  - ai.utility: longCost 0.12, longPressRelief 0, passCost 0.1, clearValue -0.13;
+  - ai.roles: boxSlideMul 1;
+  - tackle: refereeMul [0.07, 0.09, 0.12], boxFoulMul 0.06, boxStealFoulP 0.02;
+  - keeper: rushFoulP 0.08.
+  - Rejected after measuring: longCost 0.08, lanes.react_s 0.25, pressedDecide_m 6, shootOpenCone 0.6–0.65.
+- **tests/u34-sim-passing.test.mjs:** the new keys live only in the SIMULATION tuning.
+- **SIMULATION, 40 × 2×45 min, U33 → U34:**
+
+  | Metric | U33 | U34 |
+  |---|---|---|
+  | Passes per real min | 15.6 | 12.0 |
+  | Completion | 0.70 | 0.77 |
+  | Penalties | 1.25 | 0.95 |
+  | Goals | 3.08 | 3.35 |
+  | Attempts | 27.4 | 29.3 |
+  | Fouls | 31 | 40 |
+  | Fouls per yellow | 8.8 | 12.0 |
+  | Long-ball share | 0.08 | 0.05 |
+  | Gate | 3/8 | 2/8 |
+
+  - Goals per attempt 0.106 (in band).
+- **Arcade:** unchanged (1.275 goals, 6/8).
+- **Tests:** no golden changed. Non-browser 864: all pass except the known match-view failure, 1 todo. Browser 138: 136 pass, 2 todo, 0 fail.
+- **Open:**
+  - Fouls 40 (more dribbling) → P27.
+  - Long balls 5 % and throw-ins 82 → P28.
+  - Near misses on the gate: completion 0.771, on target 0.41, saves 0.78 → P29.

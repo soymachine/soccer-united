@@ -1616,6 +1616,8 @@ function contestFoul(ctx, state, g) {
   const behind = c < -0.5 ? 1 : 0, side = c >= -0.5 && c <= 0.5 ? 1 : 0;
   let pf = (Tk.ctBase + Tk.ctBehind * behind + Tk.ctSide * side - Tk.foulPerTackling * q.attr.tackling) * (Tk.refereeMul[state.aux.ref] ?? 1);
   if (q.ctrl < 0) pf *= levelOf(ctx, state, q.team).chFoulMul ?? 1;
+  // U34 P26 (D-U34-2, SIMULATION: tackle.boxFoulMul): the same care in the own box as challengeFoul
+  if (pf > 0 && Tk.boxFoulMul !== undefined && objInPenaltyBox(v, defendedEnd(q.team, state.half))) pf *= Tk.boxFoulMul;
   if (!(pf > 0) || rand(state) >= pf) return false;
   const sp = sqrt(q.vx * q.vx + q.vy * q.vy);
   ctx.foulBy = g; ctx.foulOn = r; ctx.foulX = v.x; ctx.foulY = v.y; ctx.foulKind = 1; ctx.foulPoss = 1;

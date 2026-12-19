@@ -2138,3 +2138,15 @@ browser tests.
   - a dearer pass;
   - more fear of losing the ball.
 - The dearer pass is the one that works on tempo. It breaks because passes fail (completion 0.64), so the next step is the pass quality itself (P25).
+
+### D-U34-1: no long-ball discount under pressure, and a dearer pass and clearance in SIMULATION (R9 P25 A, 2026-12-19)
+- realism.mjs passFail showed that 82 % of CPU passes left under pressure, and lobs touched in flight were ~40 % of the failures.
+- ai.utility.longCost 0.12 and longPressRelief 0 raise completion 0.70 → 0.77–0.82.
+- With passes arriving, passCost 0.1 lowers the tempo (15.6 → 12.0 per real minute) without the U33 side effects.
+- A dearer pass made clearances to touch win, so clearValue goes to -0.13.
+- refereeMul [0.07, 0.09, 0.12] offsets part of the extra contact, but fouls still rise to 40.
+
+### D-U34-2: no last-ditch slide boost and more care in the own box in SIMULATION (R9 P26 A, 2026-12-19)
+- roles.boxSlideMul 1 (arcade 4): slide penalties 0.45 → 0.13.
+- tackle.boxFoulMul 0.06, now also in contestFoul; boxStealFoulP 0.02; keeper rushFoulP 0.08.
+- Penalties per 90: 1.25 → 0.95.
