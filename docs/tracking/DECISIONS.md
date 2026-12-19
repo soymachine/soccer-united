@@ -2089,3 +2089,18 @@ browser tests.
 - Curled shots leave aimed outside the post, so ~15 % of goals were not linked to any attempt.
 - On target is now a goal or save that the sim counts within 4 s of the attempt, not the direction at the kick.
 - Arcade reads 6/8 under the corrected probe, with unchanged play.
+
+### D-U30-1: SIMULATION players sprint back when they are on the wrong side of the ball (R5 P13, 2026-12-19)
+- Owner chose P13 A (real-time pressing and recovery).
+- The probe found only 3.3 outfield defenders behind the ball at the opponents' box entry, and 65 % of entries came less than 5 s after a regain.
+- Five defensive levers were measured on 32–64 matches. Only the recovery sprint (roles.recoverBeyond_m 2) moved anything: 3.5 defenders behind the ball, box entries −5–10 %.
+- Conclusion: the volume of chances comes from the SIMULATION tempo (15.5 passes per real minute, ~570 possessions per 90), not from defending. Next proposal: P16.
+
+### D-U30-2: SIMULATION keeper reflexes for close shots, and fewer soft penalties (R5 P14, 2026-12-19)
+- Owner chose P14 A. With 64 matches, long shots (16–25 m) already converted ~5 % (real ~4 %); the gap was close flat shots (29 %).
+- Keeper reflexSaveP 0.6 and diveReach 3.0 m. Taking the keeper further off his line let curled long shots in (15 %), so it was rejected.
+- Penalties: keeper rushFoulP 0.15 and the new tackle.boxFoulMul 0.4.
+- Goals per attempt 0.108 (in band); saves per on target 0.81 (a bit above).
+
+### D-U30-3: more benefit of the doubt for a booked player in SIMULATION (R5 P15, 2026-12-19)
+- Owner chose P15 A: cards.secondYellowMargin 0.8 and secondYellowSpaMul 0.2. Reds 0.58 → 0.075 per 90 (real ~0.1–0.2).

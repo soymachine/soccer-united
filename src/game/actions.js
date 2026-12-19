@@ -1671,6 +1671,8 @@ function challengeFoul(ctx, state, o) {
     // U4-fix-game (D-U4-fix-game-5): a CPU defender at a HUMAN carrier who stands / shields (speed
     // < chStill_mps) plays for the ball (autoSteal); he neither keeps charging nor pulls him back
     if (q.ctrl < 0 && o.ctrl >= 0 && pf > 0 && o.vx * o.vx + o.vy * o.vy < stillV2) pf *= Tk.chStillMul ?? 1;
+    // U30 P14 (D-U30-2, SIMULATION: tackle.boxFoulMul): defenders are careful in their own box (fewer penalties)
+    if (pf > 0 && Tk.boxFoulMul !== undefined && objInPenaltyBox(o, defendedEnd(q.team, state.half))) pf *= Tk.boxFoulMul;
     if (!(pf > 0) || rand(state) >= pf) continue;
     ctx.foulBy = j; ctx.foulOn = i; ctx.foulX = o.x; ctx.foulY = o.y; ctx.foulKind = 1; ctx.foulPoss = 1;
     ctx.foulSev = tug ? Tk.sevBase * 0.5 + 0.5 * Tk.sevRand * rand(state)

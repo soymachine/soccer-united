@@ -212,6 +212,13 @@ function offBall(ctx, state, i, poss, sposs) {
       } else {
         formationTarget(ctx, state, i, sposs, _t);
         if (w.lineState[p.team] > 0 && p.role === 'DF') full = true;   // U5b: the trap steps up at a sprint
+        // U30 P13 (D-U30-1, SIMULATION: roles.recoverBeyond_m > 0): the opponents have the ball and he is
+        // more than recoverBeyond_m on the wrong side of it (farther from his own goal): sprint back
+        const RB = A.roles.recoverBeyond_m;
+        if (RB > 0 && sposs === 1 - p.team) {
+          const sg = attackSign(p.team, state.half), og = ownGoalY(p.team, state.half);
+          if ((p.y - og) * sg > (b.y - og) * sg + RB) full = true;
+        }
       }
       const rs = ctx.dutyFx[dutyRow(state, i) + FX.recSprint_m];
       moveToT(ctx, state, i, _t, full, rs > 0 ? rs : -1);

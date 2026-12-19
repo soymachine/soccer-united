@@ -45,7 +45,7 @@ export function runRealismMatch(T, teams, o) {
     shotZone: { six: [0, 0], box: [0, 0], out: [0, 0] },      // [shots, goals]
     passBin: [[0, 0], [0, 0], [0, 0], [0, 0]], pressed: [0, 0], free: [0, 0], longAll: 0, passAll: 0,
     goalMin: [0, 0, 0, 0, 0, 0], setPieceGoals: 0, ownGoals: 0, openGoals: 0, homeGoals: 0, awayGoals: 0,
-    attempts: 0, attemptsIn: 0, attemptsOn: 0, attNearSum: 0, attTight: 0, attFree: 0, attBlockers: 0, attBlocked: 0, attType: {}, attReb: 0, attSP: 0, lastAttTick: [-1e9, -1e9], foulKind: {}, cardWhy: {}, attAimIn: 0, attList: [], goalList: [], lastKick: [null, null], liveS: 0, playS: 0, dist: 0, walkS: 0, fastS: 0, playerS: 0, sprints: 0, topKmh: 0, topKmhSum: 0,
+    attempts: 0, attemptsIn: 0, attemptsOn: 0, attNearSum: 0, attTight: 0, attFree: 0, attBlockers: 0, attBlocked: 0, attType: {}, attReb: 0, attSP: 0, lastAttTick: [-1e9, -1e9], foulKind: {}, cardWhy: {}, possN: 0, lossThird: [0, 0, 0], boxEntries: 0, entryBehind: 0, entryHow: {}, entryAge: [0, 0, 0, 0], possT0: 0, pingPong: [0, 0, 0], lastLoss: [-1e9, -1e9], possTeam: -1, inBox: [0, 0], attAimIn: 0, attList: [], attSpin: [], goalList: [], lastKick: [null, null], liveS: 0, playS: 0, dist: 0, walkS: 0, fastS: 0, playerS: 0, sprints: 0, topKmh: 0, topKmhSum: 0,
   };
   const n = 22, wasSprint = new Uint8Array(n), top = new Float64Array(n);
   let lastShot = [null, null];                   // per team: { zone, tick }
@@ -102,7 +102,7 @@ export function runRealismMatch(T, teams, o) {
             if (st.tick - x.lastAttTick[p.team] < 180) x.attReb++;
             x.lastAttTick[p.team] = st.tick;
             // U29 diagnostics: one row per attempt [type, zone, dist m, nearest opp m, blockers, set piece kind | '', off m, goal 0/1, tick]
-            onAtt[p.team] = x.attList.length;
+            onAtt[p.team] = x.attList.length; x.attSpin.push(b.spin ? 1 : 0);
             x.attList.push([e.type, kickZone[p.team], Math.round(dy * 10) / 10, Math.round(near * 10) / 10, blk, restart && (st.tick - restart.tick) * dt <= SET_PIECE_S ? restart.kind : '', Math.round(off * 10) / 10, 0, st.tick, p.team]);
             if (restart && (st.tick - restart.tick) * dt <= SET_PIECE_S) { x.attSP++; x.attType['sp_' + restart.kind] = (x.attType['sp_' + restart.kind] ?? 0) + 1; }
           }
@@ -146,6 +146,29 @@ export function runRealismMatch(T, teams, o) {
       else if (lt >= 0 && lt !== pendAtt.by) { const q = st.players[lt]; if (q.team !== pendAtt.team && lt % 11 !== 0) x.attBlocked++; pendAtt = null; }
     }
     if (b.owner >= 0 && pass) endPass(st.players[b.owner].team === pass.team, b.x, b.y);
+    if (st.phase === 'play' && b.owner >= 0) {   // U30 diagnostics: possessions (owner team changes in play), where the loser lost it, box entries
+      const t = st.players[b.owner].team;
+      if (t !== x.possTeam) {
+        if (x.possTeam >= 0) { const og = attackGoalY(1 - x.possTeam, st.half), d = Math.abs(b.y - og) / PITCH.LENGTH; x.lossThird[d < 1 / 3 ? 0 : d < 2 / 3 ? 1 : 2]++; }
+        if (x.possTeam >= 0) {   // U30: ping-pong = this team lost the ball < 3 s ago (a 50/50 lost and won back); zone = third of t's own half … attack
+          x.lastLoss[x.possTeam] = st.tick;
+          if (st.tick - x.lastLoss[t] < 180) { const d = Math.abs(b.y - attackGoalY(1 - t, st.half)) / PITCH.LENGTH; x.pingPong[d < 1 / 3 ? 0 : d < 2 / 3 ? 1 : 2]++; }
+        }
+        x.possTeam = t; x.possN++; x.possT0 = st.tick;
+      }
+      const gy = attackGoalY(t, st.half), ib = Math.abs(gy - b.y) <= PITCH.PENALTY_BOX.depth && Math.abs(b.x - PITCH.CX) <= PITCH.PENALTY_BOX.width / 2 ? 1 : 0;
+      if (ib && !x.inBox[t]) {
+        x.boxEntries++;
+        let nb = 0; const og = attackGoalY(t, st.half);   // outfield defenders between the ball and their goal line
+        for (let j = (1 - t) * 11 + 1; j < (1 - t) * 11 + 11; j++) { const q = st.players[j]; if (!q.sentOff && Math.abs(q.y - og) < Math.abs(b.y - og)) nb++; }
+        x.entryBehind += nb;
+        const age = (st.tick - x.possT0) * dt; x.entryAge[age < 5 ? 0 : age < 10 ? 1 : age < 20 ? 2 : 3]++;
+        const lk = x.lastKick[t], how = lk && st.tick - lk[2] < 300 ? (lk[3] === b.owner ? 'dribble' : lk[0]) : 'carry';
+        x.entryHow[how] = (x.entryHow[how] ?? 0) + 1;
+      }
+      x.inBox[t] = ib; x.inBox[1 - t] = 0;
+    }
+    if (st.phase !== 'play') { x.inBox[0] = 0; x.inBox[1] = 0; }
     if (st.phase === 'play') {
       x.playS += dt;
       for (let j = 0; j < n; j++) {
@@ -172,7 +195,7 @@ export function summarizeRealism(list, o = {}) {
   const goals = S((m) => m.goals), shots = S((m) => m.shots[0] + m.shots[1]), onT = S((m) => m.onTarget[0] + m.onTarget[1]);
   const saves = S((m) => m.saves[0] + m.saves[1]), fouls = S((m) => m.fouls), yel = S((m) => m.yellows), reds = S((m) => m.reds);
   const att = R((x) => x.attempts ?? 0), attIn = R((x) => x.attemptsIn ?? 0), attOn = R((x) => x.attemptsOn ?? 0);
-  const attAim = R((x) => x.attAimIn ?? 0), attNear = R((x) => x.attNearSum ?? 0), attTight = R((x) => x.attTight ?? 0), attFree = R((x) => x.attFree ?? 0), attBlk = R((x) => x.attBlockers ?? 0), attBlocked = R((x) => x.attBlocked ?? 0), attReb = R((x) => x.attReb ?? 0), attSP = R((x) => x.attSP ?? 0);
+  const attAim = R((x) => x.attAimIn ?? 0), attNear = R((x) => x.attNearSum ?? 0), attTight = R((x) => x.attTight ?? 0), attFree = R((x) => x.attFree ?? 0), attBlk = R((x) => x.attBlockers ?? 0), attBlocked = R((x) => x.attBlocked ?? 0), attReb = R((x) => x.attReb ?? 0), attSP = R((x) => x.attSP ?? 0), possN = R((x) => x.possN ?? 0), boxEn = R((x) => x.boxEntries ?? 0), entB = R((x) => x.entryBehind ?? 0), lossT = [0, 1, 2].map((k) => R((x) => (x.lossThird ?? [0, 0, 0])[k]));
   const attType = {}; for (const m of list) for (const [k, v] of Object.entries(m.realism.attType ?? {})) attType[k] = (attType[k] ?? 0) + v;
   const offs = S((m) => m.offsides), liveS = R((x) => x.liveS), playS = R((x) => x.playS);
   const passAll = R((x) => x.passAll), passOk = R((x) => x.passBin.reduce((a, b) => a + b[1], 0)), longAll = R((x) => x.longAll);
@@ -199,6 +222,7 @@ export function summarizeRealism(list, o = {}) {
     ratios: {
       goalsPerShot: r3(div(goals - own, att)), onTargetPerShot: r3(div(attOn, att)),   // U28 (D-U28-3): per attempt; U29: on target = a goal or save the sim counts within 4 s of it
       goalsPerSimShot: r3(div(goals - own, shots)), onTargetPerSimShot: r3(div(onT, shots)),   // U25 definition (aux.shots)
+      possession: { possessions: r3(per90(possN)), boxEntries: r3(per90(boxEn)), behindAtEntry: r3(div(entB, boxEn)), lossOwnThird: r3(div(lossT[0], possN)), lossMidThird: r3(div(lossT[1], possN)), lossFinalThird: r3(div(lossT[2], possN)) },
       attemptPressure: { aimedInside: r3(div(attAim, att)), nearM: r3(div(attNear, att)), tightShare: r3(div(attTight, att)), freeShare: r3(div(attFree, att)), blockersPer: r3(div(attBlk, att)), blockedShare: r3(div(attBlocked, att)), reboundShare: r3(div(attReb, att)), setPieceShare: r3(div(attSP, att)), byType: Object.fromEntries(Object.entries(attType).map(([k, v]) => [k, r3(div(v, att))])) },   // U29 diagnostics (no real band)
       savesPerOnTarget: r3(div(saves, onT)),   // the sim's own on-target count (aux.onTgt: shots the keeper had to deal with)
       passCompletion: r3(div(passOk, passAll)), longBallShare: r3(div(longAll, passAll)),

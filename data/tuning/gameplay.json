@@ -535,17 +535,18 @@
     "_U29_defend_doc": "U29 P10 (D-U29-1): ai.roles BLOCK (roles.js block: the carrier within blockRange_m 28 m of our goal centre -> the nearest free / marking AI outfield player goes blockDist_m 2.5 m from him on his line to our goal centre; blockers 1) and the aerial contest (an opponent's ball in the air within aerialContest_m 30 m of our goal: a marker who reaches it within aerialSlack_s 0.3 s of his man attacks it, CHASE). Absent keys = off (arcade). 64 x 2x10 min (realism.mjs): blocked attempts 16 -> 22 %, corner attempts down; goals barely move on their own.",
     "_U29_aim_doc": "U29 P12 B (D-U29-3): ai.carrier.shotErr base_deg 3 -> 10 and press_deg 5 -> 10 in SIMULATION only (the CPU strike error of D-U27-3; arcade keeps 3 / 5).",
     "_U29_cards_doc": "U29 P11 A (D-U29-2): the card follows the foul itself, not how often the referee whistles: cards.strictnessSev 0 (in SIMULATION refereeMul only scales foul frequency), yellowSeverity 1.3 -> 0.9; refereeMul [0.15, 0.2, 0.26], CPU tugP x0.45 (levels), aerialFoulP 0.1 -> 0.03 and boxStealFoulP 0.5 -> 0.1 (penalties); DOGSO red within dogsoDist_m 18 with dogsoP 0.4 (rules.js cardFor: absent = always, no PRNG draw). 32-64 x 2x10 min: fouls per 90 52 -> ~26, fouls per yellow 11.7 -> ~5, reds 1.45 -> ~0.3, penalties 3.6 -> ~1.5.",
+    "_U30_doc": "U30 (D-U30-1..3). P13: ai.roles.recoverBeyond_m 2 (ai/team.js: out of possession, a player more than 2 m on the wrong side of the ball sprints back to his shape; outfield defenders behind the ball at the opponents' box entry 3.1 -> 3.5, box entries -5..10 %). More pressers, counter-press (overwritten by the team tactic), faster jog-back and a pass-reading CHASE were measured with no effect (64 x 2x10 min). P14: gameplay.keeper reflexSaveP 0.4 -> 0.6, diveReach_m 2.8 -> 3.0 (close shots: flat < 16 m 29 -> 26 %; 16-25 m already ~5 %, real ~4 %); a keeper further off his line (posMax_m / narrowFrac) let curled long shots in (15 %): rejected; penalties: keeper rushFoulP 0.4 -> 0.15, tackle.boxFoulMul 0.4 (actions.challengeFoul in the defender's own box; absent = 1). P15: cards.secondYellowMargin 0.3 -> 0.8, secondYellowSpaMul 0.5 -> 0.2 (a booked player gets more benefit of the doubt).",
     "overlay": {
       "gameplay": {
         "player": { "topSpeed_mps": 7.7, "speedAttrBase": 0.95, "speedAttrPerPoint": 0.015, "accel_mps2": 10, "decel_mps2": 14 },
         "match": { "restartExtra_s": { "throw": 4, "corner": 10, "goalkick": 9, "freekick": 10, "penalty": 20, "kickoff": 4 }, "goalFreeze_s": 15, "clockAlwaysRuns": true },
-        "tackle": { "refereeMul": [0.15, 0.2, 0.26], "yellowSeverity": 0.9, "aerialFoulP": 0.03, "boxStealFoulP": 0.1 },
-        "cards": { "strictnessSev": 0, "dogsoDist_m": 18, "dogsoP": 0.4 },
-        "keeper": { "diveSpeed_mps": 9.5, "reaction_s": 0.12, "edgeMiss": 0.65, "accelMul": 3.6 }
+        "tackle": { "refereeMul": [0.15, 0.2, 0.26], "yellowSeverity": 0.9, "aerialFoulP": 0.03, "boxStealFoulP": 0.1, "boxFoulMul": 0.4 },
+        "cards": { "strictnessSev": 0, "dogsoDist_m": 18, "dogsoP": 0.4, "secondYellowMargin": 0.8, "secondYellowSpaMul": 0.2 },
+        "keeper": { "diveSpeed_mps": 9.5, "reaction_s": 0.12, "edgeMiss": 0.65, "accelMul": 3.6, "reflexSaveP": 0.6, "diveReach_m": 3.0, "rushFoulP": 0.15 }
       },
       "ai": {
         "roles": { "returnSpeedMul": 0.3, "returnSprintBeyond_m": 40, "arriveK": 0.5, "headerAtGoal_m": 14,
-          "aerialContest_m": 30, "aerialSlack_s": 0.3, "blockRange_m": 28, "blockers": 1, "blockDist_m": 2.5, "blockStep_m": 3 },
+          "aerialContest_m": 30, "aerialSlack_s": 0.3, "blockRange_m": 28, "blockers": 1, "blockDist_m": 2.5, "blockStep_m": 3, "recoverBeyond_m": 2 },
         "keeper": { "hold_s": 4, "holdWait_s": 6 },
         "carrier": { "decideMul": 4, "dryAfter_s": 90, "dryRamp_s": 180, "shootRange_m": 28, "receiveHold_s": 2, "holdFreeR_m": 4, "holdSpeedMul": 0.4, "shootOpenCone": 0.4, "alwaysShoot_m": 6,
           "shotErr": { "base_deg": 10, "press_deg": 10 } },

@@ -5077,3 +5077,33 @@ Stream G2 (UI-U21 §6.1 row G2): every INTERNATIONAL CUP screen and the TEAM EDI
   - Long shots: 9 % conversion from 16–25 m (real ~4 %).
   - Penalties 2 per 90 → P14.
   - Reds 0.58 per 90 → P15.
+
+## U30/realism-R5 — 2026-12-19
+- Owner chose "Lo recomendado U30" (P13 A, P14 A, P15 A). Report in Spanish: docs/research/REALISM-U30-SIM.md. Decisions: D-U30-1..3.
+- **P13, src/game/ai/team.js:** with `roles.recoverBeyond_m` set (SIMULATION 2), an out-of-possession player more than that on the wrong side of the ball sprints back to his shape.
+  - Measured with no effect and not kept: two pressers / wider press, counter-press (the team tactic overwrites it), faster jog-back, and a pass-reading CHASE (code removed).
+- **P14:**
+  - src/game/actions.js `challengeFoul`: optional `tackle.boxFoulMul` in the defender's own box (absent = no change).
+  - SIMULATION overlay: keeper reflexSaveP 0.6, diveReach_m 3.0, rushFoulP 0.15; tackle boxFoulMul 0.4.
+- **P15:** SIMULATION overlay cards: secondYellowMargin 0.8, secondYellowSpaMul 0.2.
+- **tools/qa/realism.mjs:** `ratios.possession` (possessions, box entries, outfield defenders behind the ball at the entry, losses by third); per-match entry age, ping-pong possessions and attempt spin.
+- **SIMULATION, 40 × 2×45 min, U29 → U30:**
+
+  | Metric | U29 | U30 |
+  |---|---|---|
+  | Goals | 9.0 | 6.5 |
+  | Attempts | 58 | 57 |
+  | Goals per attempt | 0.15 | 0.108 (in band) |
+  | Saves per on target | 0.75 | 0.81 |
+  | Fouls per yellow | 5.5 | 6.7 |
+  | Reds | 0.58 | 0.075 |
+  | Penalties | 2.0 | 1.5 |
+  | Corners | 17.5 | 19.9 |
+  | Gate | 3/8 | 3/8 |
+
+- **Arcade:** unchanged (1.275 goals, 6/8).
+- **Tests:** new tests/u30-sim-recover.test.mjs (1); no golden changed. Non-browser 861: all pass except the known match-view failure, 1 todo. Browser 138: 136 pass, 2 todo, 0 fail.
+- **Open:**
+  - The SIMULATION tempo is the cause of the volume: 15.5 passes per real minute, ~570 possessions, 44 box entries and 57 attempts per 90 → P16.
+  - Aerial penalties 0.65 per 90 and corners 19.9 → P17.
+  - Ball in play 68 min → P18.
