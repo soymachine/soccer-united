@@ -2183,3 +2183,12 @@ browser tests.
 - match.restartExtra_s becomes throw-in 12, corner 25, goal kick 22, free kick 24 s, each × 0.75–1.25.
 - Ball in play 73 → 63 min.
 - Longer waits reached 61.7 min but left only 21 attempts, because less play means fewer attacks.
+
+### D-U38-1: set-piece goals counted as real stats do (R13 P35 A, 2026-12-19)
+- realism.mjs counted any goal within 10 s of any restart. About 0.46 of the 0.63 free-kick goals per 90 came from free kicks 25 m+ out, which are midfield restarts.
+- A free kick or throw-in now counts as a set piece only within 40 m of goal, scaled by pitch length.
+- SIM set-piece share 0.39 → 0.27–0.29, in band. Arcade share is 0.157.
+
+### D-U38-2: more CPU crosses and keeper parries to a corner in SIMULATION (R13 P34 A, 2026-12-19)
+- crossBase 0.03, crossPerMate 0.06 and parryOutChance 0.6.
+- Corners 5.2 → 7.2 per 90 (real ~10). Most real corners come from blocks and clearances (P38).

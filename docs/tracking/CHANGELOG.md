@@ -5341,3 +5341,31 @@ Stream G2 (UI-U21 §6.1 row G2): every INTERNATIONAL CUP screen and the TEAM EDI
   - Set-piece goal share 0.39 → P35.
   - Ball in play 63 min → P36.
   - Completion 0.76 and long balls 5 %.
+
+## U38/realism-R13 — 2026-12-19
+- Owner chose "Lo recomendado" (P34 A, P35 A, P36 B = wait). Report in Spanish: docs/research/REALISM-U38-SIM.md. Decisions: D-U38-1, D-U38-2.
+- **tools/qa/realism.mjs:**
+  - New per-match `spGoalKind`: restart kind × distance of the restart spot to the goal (<25 / 25–40 / 40 m+).
+  - New per-match `cornerHow`: defender's kick / touch-after / deflection by keeper or outfielder / loose.
+  - D-U38-1: a free kick or throw-in counts as a set piece only within SP_ZONE_M 40 m of goal, scaled by pitch length / 110 m.
+- **data/tuning/gameplay.json `simulation.overlay` (`_U38_doc`):** ai.utility crossBase 0.03, crossPerMate 0.06; keeper parryOutChance 0.6.
+- **tests/u38-sim-corners.test.mjs:** the new keys live only in the SIMULATION tuning.
+- **SIMULATION, 40 × 2×45 min, U37 → U38:**
+
+  | Metric | U37 | U38 |
+  |---|---|---|
+  | Corners | 5.2 | 7.2 |
+  | Set-piece goal share | 0.39 (old measure) | 0.29 (new measure) |
+  | Penalties | 0.45 | 0.33 |
+  | Goals | 3.03 | 3.43 |
+  | Attempts | 26.7 | 31.9 |
+  | On target | 0.42 | 0.39 |
+  | Gate | 2/8 | 4/8 |
+
+- **Arcade:** play unchanged (1.275 goals). Gate 6/8, set-piece share 0.157 under the new measure.
+- **Tests:** no golden changed. Non-browser 868: all pass except the known match-view failure, 1 todo. Browser 138: 136 pass, 2 todo, 0 fail.
+- **Open:**
+  - Goals 3.43 and attempts 31.9; the 24-match run gave 2.7, so part of the gap is noise → P37.
+  - Corners 7.2 (blocks and clearances) → P38.
+  - Completion 0.75 → P39.
+  - Saves 0.755 and fouls per yellow 8.1 sit just outside their bands.

@@ -28,6 +28,7 @@ const ATTEMPT_M = 40, ATTEMPT_VOLLEY_M = 25, ATTEMPT_WIDE_M = 7;   // U28: a sho
 const PASS_TYPES = new Set(['pass', 'lob', 'cross', 'gkthrow', 'throwin', 'throw']);
 const SET_PIECES = new Set(['corner', 'freekick', 'penalty', 'throw']);
 const SET_PIECE_S = 10;            // a goal within 10 s of a set-piece restart (no other restart between) = set-piece goal
+const SP_ZONE_M = 40;              // U38 (D-U38-1): a free kick / throw-in taken farther than this from the goal it attacks (× pitch length / 110 m) is a midfield restart (open play), as real set-piece stats count
 const LONG_M = 32;                 // real "long ball" threshold (Opta: 32 m / 35 yd)
 const PRESS_M = 3;                 // an opponent within 3 m of the passer at the kick = pass under pressure
 const SPRINT_KMH = 25;             // a sprint = above 25 km/h (real tracking threshold)
@@ -45,7 +46,7 @@ export function runRealismMatch(T, teams, o) {
     shotZone: { six: [0, 0], box: [0, 0], out: [0, 0] },      // [shots, goals]
     passBin: [[0, 0], [0, 0], [0, 0], [0, 0]], pressed: [0, 0], free: [0, 0], longAll: 0, passAll: 0,
     goalMin: [0, 0, 0, 0, 0, 0], setPieceGoals: 0, ownGoals: 0, openGoals: 0, homeGoals: 0, awayGoals: 0,
-    attempts: 0, attemptsIn: 0, attemptsOn: 0, attNearSum: 0, attTight: 0, attFree: 0, attBlockers: 0, attBlocked: 0, attType: {}, attReb: 0, attSP: 0, lastAttTick: [-1e9, -1e9], foulKind: {}, cardWhy: {}, possN: 0, lossThird: [0, 0, 0], lossHow: {}, throwHow: {}, passFail: {}, foulSub: {}, pOwnT: -1, pOwnTick: -1e9, lastTackleTick: -1e9, entry: null, entryOut: {}, pLastTouch: -1, kAny: null, boxEntries: 0, entryBehind: 0, entryHow: {}, entryAge: [0, 0, 0, 0], possT0: 0, pingPong: [0, 0, 0], lastLoss: [-1e9, -1e9], possTeam: -1, inBox: [0, 0], attAimIn: 0, attList: [], attSpin: [], goalList: [], lastKick: [null, null], liveS: 0, playS: 0, dist: 0, walkS: 0, fastS: 0, playerS: 0, sprints: 0, topKmh: 0, topKmhSum: 0,
+    attempts: 0, attemptsIn: 0, attemptsOn: 0, attNearSum: 0, attTight: 0, attFree: 0, attBlockers: 0, attBlocked: 0, attType: {}, attReb: 0, attSP: 0, lastAttTick: [-1e9, -1e9], foulKind: {}, cardWhy: {}, possN: 0, lossThird: [0, 0, 0], lossHow: {}, throwHow: {}, passFail: {}, foulSub: {}, pOwnT: -1, pOwnTick: -1e9, lastTackleTick: -1e9, entry: null, entryOut: {}, spGoalKind: {}, cornerHow: {}, spDg: -1, pLastTouch: -1, kAny: null, boxEntries: 0, entryBehind: 0, entryHow: {}, entryAge: [0, 0, 0, 0], possT0: 0, pingPong: [0, 0, 0], lastLoss: [-1e9, -1e9], possTeam: -1, inBox: [0, 0], attAimIn: 0, attList: [], attSpin: [], goalList: [], lastKick: [null, null], liveS: 0, playS: 0, dist: 0, walkS: 0, fastS: 0, playerS: 0, sprints: 0, topKmh: 0, topKmhSum: 0,
   };
   const n = 22, wasSprint = new Uint8Array(n), top = new Float64Array(n);
   let lastShot = [null, null];                   // per team: { zone, tick }
@@ -79,7 +80,8 @@ export function runRealismMatch(T, teams, o) {
     for (const e of evs) {
       if (e.kind === 'phase') {
         if (e.phase in x.restarts && e.prev !== e.phase) x.restarts[e.phase]++;
-        if (e.phase === 'play' && SET_PIECES.has(e.prev)) restart = { kind: e.prev, tick: st.tick };
+        if (SET_PIECES.has(e.phase) && st.restart) x.spDg = Math.round(Math.hypot(st.restart.x - PITCH.CX, st.restart.y - attackGoalY(st.restart.team, st.half)));   // U38: dg = restart spot to the goal it attacks (m)
+        if (e.phase === 'play' && SET_PIECES.has(e.prev)) restart = (e.prev === 'freekick' || e.prev === 'throw') && x.spDg >= SP_ZONE_M * PITCH.LENGTH / 110 ? null : { kind: e.prev, tick: st.tick, dg: x.spDg };
         else if (e.phase === 'play') restart = null;
       } else if (e.kind === 'kick') {
         const p = st.players[e.by];
@@ -129,6 +131,10 @@ export function runRealismMatch(T, teams, o) {
         }
       } else if (e.kind === 'tackle') {   // U32: tackle events (won / slide)
         const k = (e.slide ? 'slide' : 'stand') + (e.won ? ':won' : ':lost'); x.lossHow['ev ' + k] = (x.lossHow['ev ' + k] ?? 0) + 1; x.lastTackleTick = st.tick;
+      } else if (e.kind === 'out' && e.type === 'corner') {   // U38 (P34): why the ball went out over the defenders' goal line
+        const k = x.kAny, D = 1 - e.team, lt = b.lastTouch, ltK = lt >= 0 && lt % 11 === 0 ? 'gk' : 'out';
+        const how = k && st.tick - k[1] < 240 ? (k[3] === D ? (lt === k[2] ? 'def kick:' : 'def touch-after:') + k[0] : 'deflect ' + ltK + ':' + k[0]) : 'loose ' + ltK;
+        x.cornerHow[how] = (x.cornerHow[how] ?? 0) + 1;
       } else if (e.kind === 'out' && e.type === 'throw') {   // U32: why the ball went out over the touchline (conceding team = 1 − e.team)
         const L = 1 - e.team, k = x.kAny;
         const how = x.pOwnT === L && st.tick - x.pOwnTick < 20 ? 'carry' : k && st.tick - k[1] < 240 ? (k[3] === L ? (k[2] === x.pLastTouch ? 'kick:' : 'touch-after:') + k[0] : 'deflect:' + k[0]) : 'loose';
@@ -164,7 +170,7 @@ export function runRealismMatch(T, teams, o) {
         if (!e.own && ls && st.tick - ls.tick <= 4 * 60) x.shotZone[ls.zone][1]++;
         { const lk = x.lastKick[e.team], lt = b.lastTouch; x.goalList.push([e.own ? 1 : 0, lk ? lk[0] : '', lk ? lk[1] : -1, lk ? st.tick - lk[2] : -1, lt >= 0 ? (st.players[lt].team === e.team ? (lt === (lk && lk[3]) ? 'kicker' : 'mate') : (lt % 11 === 0 ? 'gk' : 'opp')) : '']); }
         if (!e.own) { for (let k = x.attList.length - 1; k >= 0; k--) { const a = x.attList[k]; if (a[9] !== e.team) continue; if (st.tick - a[8] <= 4 * 60) a[7] = 1; break; } }
-        if (restart && (st.tick - restart.tick) * dt <= SET_PIECE_S) x.setPieceGoals++; else x.openGoals++;
+        if (restart && (st.tick - restart.tick) * dt <= SET_PIECE_S) { x.setPieceGoals++; { const kk = restart.kind + (restart.dg < 0 ? '' : restart.dg < 25 ? ' <25m' : restart.dg < 40 ? ' 25-40m' : ' 40m+'); x.spGoalKind[kk] = (x.spGoalKind[kk] ?? 0) + 1; } } else x.openGoals++;   // U38: by restart kind
         lastShot = [null, null];
       }
     }
