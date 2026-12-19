@@ -2104,3 +2104,12 @@ browser tests.
 
 ### D-U30-3: more benefit of the doubt for a booked player in SIMULATION (R5 P15, 2026-12-19)
 - Owner chose P15 A: cards.secondYellowMargin 0.8 and secondYellowSpaMul 0.2. Reds 0.58 → 0.075 per 90 (real ~0.1–0.2).
+
+### D-U31-1: a patient CPU in SIMULATION, fewer aerial penalties and fewer parries for corners (R6 P16 A / P17 A, 2026-12-19)
+- U30 showed the volume of chances came from the tempo, at 15.5 passes per real minute.
+- The CPU receiver now holds 3.5 s when unpressed and decides every 1.5 s. Passes cost more (0.06), and losing the ball weighs ×2.5.
+- Fouls rise with the longer holds, so they are scaled back with refereeMul [0.1, 0.13, 0.17] and CPU tugP 0.08.
+- Aerial penalties drop to 0.01, and keeper parries go out for a corner 30 % of the time.
+- Result per 90: 10.8 passes per real minute, attempts 57 → 44, goals 6.5 → 5.4, penalties 1.5 → 0.85, corners 19.9 → 14.8.
+- Side effect: throw-ins 63 → 98, which is the next target (P19).
+- P18 B: ball in play is left for now (66 min).

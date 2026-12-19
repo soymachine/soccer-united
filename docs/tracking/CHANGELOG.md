@@ -5107,3 +5107,37 @@ Stream G2 (UI-U21 §6.1 row G2): every INTERNATIONAL CUP screen and the TEAM EDI
   - The SIMULATION tempo is the cause of the volume: 15.5 passes per real minute, ~570 possessions, 44 box entries and 57 attempts per 90 → P16.
   - Aerial penalties 0.65 per 90 and corners 19.9 → P17.
   - Ball in play 68 min → P18.
+
+## U31/realism-R6 — 2026-12-19
+- Owner chose "Lo recomendado U31" (P16 A, P17 A, P18 B = wait). Report in Spanish: docs/research/REALISM-U31-SIM.md. Decision: D-U31-1.
+- **data/tuning/gameplay.json `simulation.overlay` (tuning only, no code):**
+  - P16 tempo:
+    - ai.carrier: receiveHold_s 3.5, holdFreeR_m 3, decideMul 6;
+    - ai.utility: lossMul 2.5, passCost 0.06;
+    - fouls scaled back for the longer holds: tackle.refereeMul [0.1, 0.13, 0.17], tugP 0.05 / 0.08 / 0.09.
+  - P17: tackle.aerialFoulP 0.01; keeper parryOutChance 0.3.
+  - Rejected after measuring: passMin_m 8, passIfPressed_m 5, catchSpeedDiv_mps / catchClamp.
+- **SIMULATION, 40 × 2×45 min, U30 → U31:**
+
+  | Metric | U30 | U31 |
+  |---|---|---|
+  | Goals | 6.5 | 5.4 |
+  | Attempts | 57 | 44 |
+  | Passes | 1407 | 969 |
+  | Passes per real min | 15.5 | 10.8 |
+  | Penalties | 1.5 | 0.85 |
+  | Corners | 19.9 | 14.8 |
+  | Fouls | 30 | 33 |
+  | Fouls per yellow | 6.7 | 8.0 |
+  | Throw-ins | 63 | 98 |
+  | Pass completion | 0.75 | 0.71 |
+  | Gate | 3/8 | 2/8 |
+
+  - Goals per attempt 0.112 (in band).
+- **Arcade:** unchanged (1.275 goals, 6/8).
+- **Tests:** no golden changed; u27 and u29 read the new overlay values. Non-browser 861: all pass except the known match-view failure, 1 todo. Browser 138: 136 pass, 2 todo, 0 fail.
+- **Open:**
+  - SIMULATION throw-ins 98 and possessions ~650 per 90: the CPU loses the ball more, mostly out of the touchline → P19.
+  - Pass completion 0.71 → P19.
+  - Goals 5.4 → P20.
+  - Fouls 33 and 8.0 fouls per yellow → P21.
