@@ -79,7 +79,7 @@ import { CX, CY, GOAL, LENGTH, PENALTY_BOX, defendedEnd, objInPenaltyBox } from 
 import { startDive, diveHeadTarget } from './actions.js';
 import {
   REQ, cos, sin, atan2, wrapAngle, DEG, abs, clamp, dist, distToSeg, sqrt, isScripted, isGK, setControl,
-  attackAngle, attackGoalY, planSpeed, otherSlot,
+  attackAngle, attackGoalY, planSpeed, otherSlot, RESTART_LOFT, RESTART_THRU, RESTART_SHOT
 } from './common.js';
 import { barFrac } from './kickplan.js';
 import { canSkill, skillPick, startSkill, skillControl, stepoverSide, SK } from './skills.js';   // U16/R1 dribbling moves; U17/R2 stepover side
@@ -274,15 +274,29 @@ export function controlHumans(ctx, state, inputs) {
 
     // ---- set-piece taker ----
     if (ph !== 'play') {
-      c.nbT = -1; c.loftT = -1; c.thruT = -1;
-      if (!state.restart || state.restart.takerId !== i) { c.fireT = -1; c.shootT = -1; continue; }
+      c.nbT = -1;
+      if (!state.restart || state.restart.takerId !== i) { c.fireT = -1; c.shootT = -1; c.loftT = -1; c.thruT = -1; continue; }
       ctx.ivx[i] = 0; ctx.ivy[i] = 0;
       if (mag > 0) c.aim = clampAim(state, ctx.stickAng[s]);
       p.face = c.aim;
+      // U39-fix (owner): a corner / free kick also takes the open-play B lofted pass and Y through pass (their
+      // bars), and SHOOT = a shot (a corner's SHOOT was a power cross; the cross stays on a held A)
+      const rk = state.restart.kind, open = rk === 'corner' || rk === 'freekick';
+      if (!open) { c.loftT = -1; c.thruT = -1; }
+      else if (c.shootT < 0 && c.loftT < 0 && c.thruT < 0 && c.fireT < 0) { if (pressLoft) c.loftT = 0; else if (pressThru) c.thruT = 0; }
+      else { if (c.loftT >= 0 && fire2 && !thru) c.loftT += dt; if (c.thruT >= 0 && thru && !fire2) c.thruT += dt; }
+      if (c.loftT >= 0) {
+        if (!fire2 || thru || c.loftT >= barMax(C)) { requestTo(ctx, i, REQ.RESTART, c.aim, barFrac(C, c.loftT), RESTART_LOFT); c.loftT = -1; c.fireT = -1; }
+        continue;
+      }
+      if (c.thruT >= 0) {
+        if (!thru || fire2 || c.thruT >= barMax(C)) { requestTo(ctx, i, REQ.RESTART, c.aim, barFrac(C, c.thruT), RESTART_THRU); c.thruT = -1; c.fireT = -1; }
+        continue;
+      }
       // U7: SHOOT on a set piece = a driven kick with the power of the SHOOT hold
       if (pressS) c.shootT = 0; else if (shoot && c.shootT >= 0) c.shootT += dt;
       if (c.shootT >= 0 && (releaseS || c.shootT >= barMax(C, true))) {
-        request(ctx, i, REQ.RESTART, c.aim, shootPower(C, c.shootT)); c.shootT = -1; c.fireT = -1; continue;
+        requestTo(ctx, i, REQ.RESTART, c.aim, shootPower(C, c.shootT), rk === 'corner' ? RESTART_SHOT : -1); c.shootT = -1; c.fireT = -1; continue;
       }
       if (press) c.fireT = 0;
       else if (fire && c.fireT >= 0) c.fireT += dt;
@@ -710,6 +724,7 @@ export function isShotAim(ctx, state, i, aim) {
 }
 
 function request(ctx, i, kind, dir, pow) { ctx.req[i] = kind; ctx.reqDir[i] = dir; ctx.reqPow[i] = pow; ctx.reqTo[i] = -1; }
+function requestTo(ctx, i, kind, dir, pow, to) { ctx.req[i] = kind; ctx.reqDir[i] = dir; ctx.reqPow[i] = pow; ctx.reqTo[i] = to; }
 
 /** Throw-in aim: within ±aimSpread of the perpendicular into the pitch. */
 function clampAim(state, a) {

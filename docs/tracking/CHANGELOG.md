@@ -5408,3 +5408,19 @@ Stream G2 (UI-U21 §6.1 row G2): every INTERNATIONAL CUP screen and the TEAM EDI
   - browser suite: see the STATUS block;
   - no golden hash changed (SIM-only overlay values).
 - **Open issues:** pass choice against interceptors (P40), duels at the receiver (P41), blocks and clearances (P38).
+
+## U39/setpiece-buttons — 2026-12-19
+- Owner request: on a corner or free kick, allow the short pass, the lofted cross, the shot or the through pass. Decision D-U39-3.
+- **src/game/control.js:** the human taker of a corner or free kick has:
+  - B (lofted pass) and Y (through pass), with their charge bars and the aim line following the stick;
+  - SHOOT at a corner = a shot (it was a power cross; the cross stays on a held A);
+  - A tap / hold as before;
+  - new local `requestTo`.
+- **src/game/common.js:** RESTART_LOFT / RESTART_THRU / RESTART_SHOT (-3..-5), carried in ctx.reqTo.
+- **src/game/actions.js:** `restartKick` sends those modes to the open-play loftPass / thruPass / shoot. Human corners and free kicks only.
+- **Unchanged:** CPU takers, throw-ins, goal kicks, kick-offs and penalties.
+- **tests/u39-setpiece-buttons.test.mjs:** for a corner and a free kick, B = lob, Y = ground pass, SHOOT = shot, A tap = pass. Fails without the change.
+- **Verification:**
+  - non-browser 871 tests: only the known match-view failure plus 1 todo;
+  - browser 136 pass, 2 todo, 0 fail;
+  - no golden hash changed.

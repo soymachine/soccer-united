@@ -2203,3 +2203,14 @@ browser tests.
   - 58 % of ground passes won by the opponent are taken with the receiver 5 m+ away;
   - 42 % are duels within 5 m.
 - The fix belongs in the passer's choice (P40), not in the receiver. The WIP code was reverted to keep no dead keys.
+
+### D-U39-3: a human corner / free kick takes every open-play kick (owner request, 2026-12-19)
+- Owner: "on a corner or a free kick, allow the short pass, the lofted cross, the shot or the through pass".
+- The human taker of a corner or free kick now has:
+  - A tap: short pass (as before);
+  - A hold: cross / shot (as before);
+  - B: lofted pass, with its bar;
+  - Y: through pass, with its bar;
+  - SHOOT: shot. A corner's SHOOT was a power cross; that cross stays on a held A.
+- Throw-ins, goal kicks, kick-offs and penalties are unchanged. CPU takers are unchanged.
+- The mode travels in ctx.reqTo (common.RESTART_LOFT / RESTART_THRU / RESTART_SHOT, -3..-5) to actions.restartKick, which calls the open-play loftPass / thruPass / shoot.

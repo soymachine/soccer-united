@@ -23,7 +23,7 @@ import { pow as dpow } from '../engine/math/dmath.js';
 import { STEP as PATH_STEP, SAMPLES as PATH_SAMPLES } from './ai/intercept.js';
 import {
   REQ, cos, sin, atan2, wrapAngle, DEG, sqrt, abs, clamp, lerp, lerp2, dist, distToSeg, isScripted, isBusy, isFloored,
-  attackGoalY, attackAngle, isGK, setControl, slotFor, planSpeed, sincosAt,
+  attackGoalY, attackAngle, isGK, setControl, slotFor, planSpeed, sincosAt, RESTART_LOFT, RESTART_THRU, RESTART_SHOT
 } from './common.js';
 import { skillDribble, stepSkill, coolSkill, skillStealMul, skillDuel } from './skills.js';   // U16/R1 dribbling moves
 
@@ -757,6 +757,14 @@ function pick(ctx, state, i, ang, cone, maxD) {
 export function restartKick(ctx, state, i, ang, pw) {
   const K = ctx.T.gameplay.kicks, A = ctx.T.gameplay.aftertouch, b = state.ball, p = state.players[i];
   const tap = pw < 0, pp = tap ? 0 : pw, ai = p.ctrl < 0;
+  // U39-fix (owner): a human corner / free kick takes the open-play B lofted pass, Y through pass and SHOOT shot
+  const mode = ctx.reqTo[i], rk = state.restart.kind;
+  if (!ai && (rk === 'corner' || rk === 'freekick') && mode <= RESTART_LOFT) {
+    if (mode === RESTART_LOFT) loftPass(ctx, state, i, ang, pp);
+    else if (mode === RESTART_THRU) thruPass(ctx, state, i, ang, pp);
+    else { shoot(ctx, state, i, ang, pp); lobOk(state); }
+    return;
+  }
   switch (state.restart.kind) {
     case 'kickoff': {
       const j = tap ? pick(ctx, state, i, ang, 180, 25) : -1;
