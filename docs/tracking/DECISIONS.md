@@ -2160,3 +2160,14 @@ browser tests.
 - Passes fail because an opponent reaches the receiver first, not by aim error.
 - More shot error barely moved the on-target share and raised goals per attempt. Changing the lane model lowered completion.
 - Aim is left as it is.
+
+### D-U36-1: only a full reverse loses the ball in SIMULATION (R11 P28 A, 2026-12-19)
+- realism.mjs throwHow showed that most throw-ins came from the attacking team's loose ball, under 1 s after owning it, with no kick or tackle. The cause was actions.loseOnReverse firing on CPU turns near the lines at real speed.
+- gameplay.dribble.loseReverse_deg 175 in SIM.
+- Per 90: throw-ins 88 → 55 and possessions 557 → 454. Goals rise slightly (3.05 → 3.33), because fewer losses mean more attacks.
+
+### D-U36-2: fewer curled shots in SIMULATION; the in-box shooting rule waits (R11 P30 A, 2026-12-19)
+- realism.mjs entryOut showed that only 16 % of box entries end in an attempt: the carrier waits for a clear mouth and is robbed.
+- Shots from 16 m+ converted 11–13 % (curled 13 %).
+- curlChance 0.12 in SIM.
+- alwaysShoot_m 9–11 brought the set-piece share into band but goals to ~5, because 6–11 m shots convert 30–40 %. It waits for a close-shot study (P32).

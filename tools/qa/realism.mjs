@@ -45,7 +45,7 @@ export function runRealismMatch(T, teams, o) {
     shotZone: { six: [0, 0], box: [0, 0], out: [0, 0] },      // [shots, goals]
     passBin: [[0, 0], [0, 0], [0, 0], [0, 0]], pressed: [0, 0], free: [0, 0], longAll: 0, passAll: 0,
     goalMin: [0, 0, 0, 0, 0, 0], setPieceGoals: 0, ownGoals: 0, openGoals: 0, homeGoals: 0, awayGoals: 0,
-    attempts: 0, attemptsIn: 0, attemptsOn: 0, attNearSum: 0, attTight: 0, attFree: 0, attBlockers: 0, attBlocked: 0, attType: {}, attReb: 0, attSP: 0, lastAttTick: [-1e9, -1e9], foulKind: {}, cardWhy: {}, possN: 0, lossThird: [0, 0, 0], lossHow: {}, throwHow: {}, passFail: {}, foulSub: {}, pOwnT: -1, pOwnTick: -1e9, pLastTouch: -1, kAny: null, boxEntries: 0, entryBehind: 0, entryHow: {}, entryAge: [0, 0, 0, 0], possT0: 0, pingPong: [0, 0, 0], lastLoss: [-1e9, -1e9], possTeam: -1, inBox: [0, 0], attAimIn: 0, attList: [], attSpin: [], goalList: [], lastKick: [null, null], liveS: 0, playS: 0, dist: 0, walkS: 0, fastS: 0, playerS: 0, sprints: 0, topKmh: 0, topKmhSum: 0,
+    attempts: 0, attemptsIn: 0, attemptsOn: 0, attNearSum: 0, attTight: 0, attFree: 0, attBlockers: 0, attBlocked: 0, attType: {}, attReb: 0, attSP: 0, lastAttTick: [-1e9, -1e9], foulKind: {}, cardWhy: {}, possN: 0, lossThird: [0, 0, 0], lossHow: {}, throwHow: {}, passFail: {}, foulSub: {}, pOwnT: -1, pOwnTick: -1e9, lastTackleTick: -1e9, entry: null, entryOut: {}, pLastTouch: -1, kAny: null, boxEntries: 0, entryBehind: 0, entryHow: {}, entryAge: [0, 0, 0, 0], possT0: 0, pingPong: [0, 0, 0], lastLoss: [-1e9, -1e9], possTeam: -1, inBox: [0, 0], attAimIn: 0, attList: [], attSpin: [], goalList: [], lastKick: [null, null], liveS: 0, playS: 0, dist: 0, walkS: 0, fastS: 0, playerS: 0, sprints: 0, topKmh: 0, topKmhSum: 0,
   };
   const n = 22, wasSprint = new Uint8Array(n), top = new Float64Array(n);
   let lastShot = [null, null];                   // per team: { zone, tick }
@@ -71,6 +71,8 @@ export function runRealismMatch(T, teams, o) {
     }
     pass = null;
   };
+  // U36 (P30): how a box entry ends — the first of: an attempt, a foul, the ball out, offside, the other team owning it (loss), 20 s
+  const endEntry = (k) => { if (!x.entry) return; x.entryOut[k] = (x.entryOut[k] ?? 0) + 1; x.entry = null; };
   const m = runFunMatch(T, teams, { ...o, onTick(st, evs, sim) {
     const dt = sim.dt, b = st.ball;
     if (st.phase !== 'halftime' && st.phase !== 'end') x.liveS += dt;
@@ -94,6 +96,7 @@ export function runRealismMatch(T, teams, o) {
           // keeps only balls heading within 2 m of the mouth, so wide efforts were missing from shots
           const off0 = (gy - b.y) * b.vy > 0 ? Math.abs(b.x + (b.vx * (gy - b.y)) / b.vy - PITCH.CX) : 1e9, off = b.spin ? Math.max(0, off0 - Math.abs(b.spin) * CURL_M) : off0, toward = off < PITCH.GOAL.halfWidth + ATTEMPT_WIDE_M;   // U29: a curled shot bends back up to CURL_M
           if (toward && (e.type === 'header' ? kickZone[p.team] !== 'out' : dy <= (e.type === 'volley' ? ATTEMPT_VOLLEY_M : ATTEMPT_M))) {
+            if (x.entry && x.entry.t === p.team) endEntry('attempt:' + e.type);
             x.attempts++; if (kickZone[p.team] !== 'out') x.attemptsIn++; if (off0 < PITCH.GOAL.halfWidth) x.attAimIn++;   // U29: on target = the sim's goal / save count below (aimed inside at the kick = diagnostic)
             // U29 (P10): pressure on the shooter — nearest outfield opponent, and outfield opponents inside the
             // triangle shooter → posts (could block the shot)
@@ -122,11 +125,14 @@ export function runRealismMatch(T, teams, o) {
           pass = { team: p.team, x0: p.x, y0: p.y, pressed: near <= PRESS_M, type: e.type, dR: q ? Math.hypot(q.x - p.x, q.y - p.y) : 0, mk };
         }
       } else if (e.kind === 'tackle') {   // U32: tackle events (won / slide)
-        const k = (e.slide ? 'slide' : 'stand') + (e.won ? ':won' : ':lost'); x.lossHow['ev ' + k] = (x.lossHow['ev ' + k] ?? 0) + 1;
+        const k = (e.slide ? 'slide' : 'stand') + (e.won ? ':won' : ':lost'); x.lossHow['ev ' + k] = (x.lossHow['ev ' + k] ?? 0) + 1; x.lastTackleTick = st.tick;
       } else if (e.kind === 'out' && e.type === 'throw') {   // U32: why the ball went out over the touchline (conceding team = 1 − e.team)
         const L = 1 - e.team, k = x.kAny;
         const how = x.pOwnT === L && st.tick - x.pOwnTick < 20 ? 'carry' : k && st.tick - k[1] < 240 ? (k[3] === L ? (k[2] === x.pLastTouch ? 'kick:' : 'touch-after:') + k[0] : 'deflect:' + k[0]) : 'loose';
-        const tag = (L === x.possTeam ? 'att ' : 'def ') + how; x.throwHow[tag] = (x.throwHow[tag] ?? 0) + 1;
+        // U36 (P28): a loose ball — seconds since anybody owned it, since a tackle event, and who owned it last
+        let h2 = how;
+        if (how === 'loose') { const so = (st.tick - x.pOwnTick) / 60, stk = (st.tick - x.lastTackleTick) / 60; h2 = 'loose' + (stk < 2 ? ':tackle' : '') + (so < 1 ? ' own<1s' : so < 4 ? ' own1-4s' : ' own>4s') + (x.pOwnT === L ? ' L' : ' O'); }
+        const tag = (L === x.possTeam ? 'att ' : 'def ') + h2; x.throwHow[tag] = (x.throwHow[tag] ?? 0) + 1;
       } else if (e.kind === 'card') {
         const k = e.color + ':' + e.why; x.cardWhy[k] = (x.cardWhy[k] ?? 0) + 1;
       }
@@ -137,6 +143,12 @@ export function runRealismMatch(T, teams, o) {
         const q = st.players[e.by], dep = 1 - Math.abs(e.y - attackGoalY(q.team, st.half)) / PITCH.LENGTH;
         const k = 's' + (sim.foulSub ?? 0) + (dep < 1 / 3 ? ' own' : dep < 2 / 3 ? ' mid' : ' opp') + (q.ctrl >= 0 ? ' hum' : '');
         x.foulSub[k] = (x.foulSub[k] ?? 0) + 1;
+      }
+      if (x.entry) {
+        if (e.kind === 'foul') endEntry(st.players[e.by].team === x.entry.t ? 'foul by att' : e.penalty ? 'fouled:pen' : 'fouled');
+        else if (e.kind === 'offside') endEntry('offside');
+        else if (e.kind === 'out') endEntry('out:' + e.type + (e.team === x.entry.t ? ':ours' : ''));
+        else if (e.kind === 'goal') endEntry('goal-other');
       }
       if (e.kind === 'out' || e.kind === 'foul' || e.kind === 'offside') {
         endPass(false, b.x, b.y, e.kind);
@@ -177,7 +189,8 @@ export function runRealismMatch(T, teams, o) {
           x.lastLoss[x.possTeam] = st.tick;
           { const L = x.possTeam, k = x.kAny;   // U32: how team L lost it
             const how = x.pOwnT === L && st.tick - x.pOwnTick < 6 ? 'steal' : k && k[3] === L && st.tick - k[1] < 300 ? (x.pLastTouch >= 0 && x.pLastTouch !== k[2] && st.players[x.pLastTouch].team === L ? 'control-after:' + k[0] : 'kick:' + k[0]) : 'loose';
-            x.lossHow[how] = (x.lossHow[how] ?? 0) + 1; }
+            x.lossHow[how] = (x.lossHow[how] ?? 0) + 1;
+            if (x.entry && x.entry.t === L) endEntry('lost:' + how.replace(/:.*/, '')); }
           if (st.tick - x.lastLoss[t] < 180) { const d = Math.abs(b.y - attackGoalY(1 - t, st.half)) / PITCH.LENGTH; x.pingPong[d < 1 / 3 ? 0 : d < 2 / 3 ? 1 : 2]++; }
         }
         x.possTeam = t; x.possN++; x.possT0 = st.tick;
@@ -191,10 +204,12 @@ export function runRealismMatch(T, teams, o) {
         const age = (st.tick - x.possT0) * dt; x.entryAge[age < 5 ? 0 : age < 10 ? 1 : age < 20 ? 2 : 3]++;
         const lk = x.lastKick[t], how = lk && st.tick - lk[2] < 300 ? (lk[3] === b.owner ? 'dribble' : lk[0]) : 'carry';
         x.entryHow[how] = (x.entryHow[how] ?? 0) + 1;
+        if (!x.entry) x.entry = { t, tick: st.tick };
       }
       x.inBox[t] = ib; x.inBox[1 - t] = 0;
     }
     if (st.phase !== 'play') { x.inBox[0] = 0; x.inBox[1] = 0; }
+    if (x.entry && st.tick - x.entry.tick > 1200) endEntry('timeout');
     if (st.phase === 'play') {
       x.playS += dt;
       for (let j = 0; j < n; j++) {

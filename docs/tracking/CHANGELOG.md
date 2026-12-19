@@ -5274,3 +5274,35 @@ Stream G2 (UI-U21 §6.1 row G2): every INTERNATIONAL CUP screen and the TEAM EDI
   - Throw-ins 88 and long balls 5 % → P28.
   - Set-piece goal share 0.50 → P30.
   - Ball in play 71 min → P31.
+
+## U36/realism-R11 — 2026-12-19
+- Owner chose "Lo recomendado" (P28 A, P30 A, P31 B = wait). Report in Spanish: docs/research/REALISM-U36-SIM.md. Decisions: D-U36-1, D-U36-2.
+- **tools/qa/realism.mjs:**
+  - throwHow splits a loose ball by seconds since it was owned, a tackle within 2 s, and the owner's team.
+  - New per-match `entryOut`: how a box entry ends (attempt / foul / out / offside / loss / 20 s).
+- **data/tuning/gameplay.json `simulation.overlay` (`_U36_doc`):**
+  - gameplay.dribble.loseReverse_deg 175;
+  - ai.carrier.curlChance 0.12.
+  - Rejected after measuring: skillRate 0 and ownDist_m 1.6 (no throw-in change); alwaysShoot_m 7–11 (goals 3.7–5 per 90); shotErr perM_deg 1.0–1.5; keeper reflexSaveP 0.72.
+- **tests/u36-sim-dribble.test.mjs:** the new keys live only in the SIMULATION tuning.
+- **SIMULATION, 40 × 2×45 min, U35 → U36:**
+
+  | Metric | U35 | U36 |
+  |---|---|---|
+  | Throw-ins | 88 | 55 |
+  | Possessions | 557 | 454 |
+  | Set-piece goal share | 0.50 | 0.40 |
+  | Goals | 3.05 | 3.33 |
+  | Attempts | 27.5 | 28.9 |
+  | Goals per attempt | 0.100 | 0.111 |
+  | Penalties | 0.45 | 0.75 |
+  | Corners | 9.3 | 6.6 |
+  | Gate | 2/8 | 2/8 |
+
+- **Arcade:** unchanged (1.275 goals, 6/8).
+- **Tests:** no golden changed. Non-browser 866: all pass except the known match-view failure, 1 todo. Browser 138: 136 pass, 2 todo, 0 fail.
+- **Open:**
+  - 6–11 m open-play shots convert 30–40 % → P32.
+  - 16 steals per 90 among ~44 box entries, only 16 % of entries end in an attempt → P33.
+  - Ball in play 73 min → P31.
+  - Penalties 0.75, corners 6.6.
