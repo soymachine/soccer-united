@@ -2113,3 +2113,16 @@ browser tests.
 - Result per 90: 10.8 passes per real minute, attempts 57 → 44, goals 6.5 → 5.4, penalties 1.5 → 0.85, corners 19.9 → 14.8.
 - Side effect: throw-ins 63 → 98, which is the next target (P19).
 - P18 B: ball in play is left for now (66 min).
+
+### D-U32-1: a pressed CPU carrier decides at once, and the CPU slides less in SIMULATION (R7 P19 A, 2026-12-19)
+- Measured with realism.mjs lossHow. Steals (43 per 20 min) were the main loss: the carrier decided only every 1.5 s, so pressed carriers stood on the ball. Slides came ~140 times per 20 min (real 35–40 per 90).
+- New SIM-only key ai.carrier.pressedDecide_m 4: inside it, the carrier decides at the level interval. slideRate_perS goes to 0.25 / 0.6 / 0.8.
+- Steals 43 → ~31, possessions 150 → ~130 and throw-ins 22 → ~18 per 20 min.
+- A slower auto-steal was rejected: it only cut fouls.
+- Cost: more touches, 15.5 passes per real minute.
+
+### D-U32-2: stricter CPU shot choice in SIMULATION (R7 P20 A, 2026-12-19)
+- With fewer losses the CPU reached the box more often, so attempts rose.
+- The CPU now shoots with 70 % of the mouth open (shootOpenCone 0.7), within 22 m, at a shot cost of 0.14 and with no urgency bonus (dryShotBonus 0, dryAfter_s 240). Headers at goal only within 10 m.
+- Per 90: attempts 44 → 27.4 and goals 5.4 → 3.95.
+- Side effect: penalties 2.0 per 90 (35 % of goals), because more play reaches the box. This is the next target.

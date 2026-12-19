@@ -45,7 +45,7 @@ export function runRealismMatch(T, teams, o) {
     shotZone: { six: [0, 0], box: [0, 0], out: [0, 0] },      // [shots, goals]
     passBin: [[0, 0], [0, 0], [0, 0], [0, 0]], pressed: [0, 0], free: [0, 0], longAll: 0, passAll: 0,
     goalMin: [0, 0, 0, 0, 0, 0], setPieceGoals: 0, ownGoals: 0, openGoals: 0, homeGoals: 0, awayGoals: 0,
-    attempts: 0, attemptsIn: 0, attemptsOn: 0, attNearSum: 0, attTight: 0, attFree: 0, attBlockers: 0, attBlocked: 0, attType: {}, attReb: 0, attSP: 0, lastAttTick: [-1e9, -1e9], foulKind: {}, cardWhy: {}, possN: 0, lossThird: [0, 0, 0], boxEntries: 0, entryBehind: 0, entryHow: {}, entryAge: [0, 0, 0, 0], possT0: 0, pingPong: [0, 0, 0], lastLoss: [-1e9, -1e9], possTeam: -1, inBox: [0, 0], attAimIn: 0, attList: [], attSpin: [], goalList: [], lastKick: [null, null], liveS: 0, playS: 0, dist: 0, walkS: 0, fastS: 0, playerS: 0, sprints: 0, topKmh: 0, topKmhSum: 0,
+    attempts: 0, attemptsIn: 0, attemptsOn: 0, attNearSum: 0, attTight: 0, attFree: 0, attBlockers: 0, attBlocked: 0, attType: {}, attReb: 0, attSP: 0, lastAttTick: [-1e9, -1e9], foulKind: {}, cardWhy: {}, possN: 0, lossThird: [0, 0, 0], lossHow: {}, throwHow: {}, pOwnT: -1, pOwnTick: -1e9, pLastTouch: -1, kAny: null, boxEntries: 0, entryBehind: 0, entryHow: {}, entryAge: [0, 0, 0, 0], possT0: 0, pingPong: [0, 0, 0], lastLoss: [-1e9, -1e9], possTeam: -1, inBox: [0, 0], attAimIn: 0, attList: [], attSpin: [], goalList: [], lastKick: [null, null], liveS: 0, playS: 0, dist: 0, walkS: 0, fastS: 0, playerS: 0, sprints: 0, topKmh: 0, topKmhSum: 0,
   };
   const n = 22, wasSprint = new Uint8Array(n), top = new Float64Array(n);
   let lastShot = [null, null];                   // per team: { zone, tick }
@@ -75,6 +75,7 @@ export function runRealismMatch(T, teams, o) {
       } else if (e.kind === 'kick') {
         const p = st.players[e.by];
         x.lastKick[p.team] = [e.type, Math.round(Math.abs(attackGoalY(p.team, st.half) - p.y) * 10) / 10, st.tick, e.by];
+        x.kAny = [e.type, st.tick, e.by, p.team];
         if (pass) endPass(p.team === pass.team, p.x, p.y);
         if (SHOT_TYPES.has(e.type)) {
           // zone by the kicker's spot relative to the goal he attacks; counted below when the sim counts the shot
@@ -111,6 +112,12 @@ export function runRealismMatch(T, teams, o) {
           for (let j = 0; j < n; j++) { const q = st.players[j]; if (q.team === p.team || q.sentOff) continue; near = Math.min(near, Math.hypot(q.x - p.x, q.y - p.y)); }
           pass = { team: p.team, x0: p.x, y0: p.y, pressed: near <= PRESS_M };
         }
+      } else if (e.kind === 'tackle') {   // U32: tackle events (won / slide)
+        const k = (e.slide ? 'slide' : 'stand') + (e.won ? ':won' : ':lost'); x.lossHow['ev ' + k] = (x.lossHow['ev ' + k] ?? 0) + 1;
+      } else if (e.kind === 'out' && e.type === 'throw') {   // U32: why the ball went out over the touchline (conceding team = 1 − e.team)
+        const L = 1 - e.team, k = x.kAny;
+        const how = x.pOwnT === L && st.tick - x.pOwnTick < 20 ? 'carry' : k && st.tick - k[1] < 240 ? (k[3] === L ? (k[2] === x.pLastTouch ? 'kick:' : 'touch-after:') + k[0] : 'deflect:' + k[0]) : 'loose';
+        const tag = (L === x.possTeam ? 'att ' : 'def ') + how; x.throwHow[tag] = (x.throwHow[tag] ?? 0) + 1;
       } else if (e.kind === 'card') {
         const k = e.color + ':' + e.why; x.cardWhy[k] = (x.cardWhy[k] ?? 0) + 1;
       }
@@ -152,6 +159,9 @@ export function runRealismMatch(T, teams, o) {
         if (x.possTeam >= 0) { const og = attackGoalY(1 - x.possTeam, st.half), d = Math.abs(b.y - og) / PITCH.LENGTH; x.lossThird[d < 1 / 3 ? 0 : d < 2 / 3 ? 1 : 2]++; }
         if (x.possTeam >= 0) {   // U30: ping-pong = this team lost the ball < 3 s ago (a 50/50 lost and won back); zone = third of t's own half … attack
           x.lastLoss[x.possTeam] = st.tick;
+          { const L = x.possTeam, k = x.kAny;   // U32: how team L lost it
+            const how = x.pOwnT === L && st.tick - x.pOwnTick < 6 ? 'steal' : k && k[3] === L && st.tick - k[1] < 300 ? (x.pLastTouch >= 0 && x.pLastTouch !== k[2] && st.players[x.pLastTouch].team === L ? 'control-after:' + k[0] : 'kick:' + k[0]) : 'loose';
+            x.lossHow[how] = (x.lossHow[how] ?? 0) + 1; }
           if (st.tick - x.lastLoss[t] < 180) { const d = Math.abs(b.y - attackGoalY(1 - t, st.half)) / PITCH.LENGTH; x.pingPong[d < 1 / 3 ? 0 : d < 2 / 3 ? 1 : 2]++; }
         }
         x.possTeam = t; x.possN++; x.possT0 = st.tick;
@@ -180,6 +190,8 @@ export function runRealismMatch(T, teams, o) {
         const s = legs && kmh > SPRINT_KMH ? 1 : 0; if (s && !wasSprint[j]) x.sprints++; wasSprint[j] = s;
       }
     }
+    if (b.owner >= 0) { x.pOwnT = st.players[b.owner].team; x.pOwnTick = st.tick; }
+    x.pLastTouch = b.lastTouch;
     prevPhase = st.phase;
   } });
   let tsum = 0, tn = 0;

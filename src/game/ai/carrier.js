@@ -74,8 +74,12 @@ export function carrier(ctx, state, i) {
   const C = ctx.AI.carrier, H = C.receiveHold_s ?? 0;
   let hold = false;
   if (H > 0 && p.act === 'dribble' && p.actT < H) { R[0] = p.x; R[1] = p.y; nearestOppR(state, p.team, R, 0); hold = R[2] > C.holdFreeR_m; }
+  // U32 P19 (D-U32-1, SIMULATION: carrier.pressedDecide_m > 0): an opponent that close: he decides at the
+  // level's own rate (without decideMul), not 1.5 s later when the ball is already gone
+  let iv = interval;
+  if (!hold && C.pressedDecide_m > 0) { R[0] = p.x; R[1] = p.y; nearestOppR(state, p.team, R, 0); if (R[2] < C.pressedDecide_m) iv = Math.max(1, Math.round(interval / (C.decideMul ?? 1))); }
   if (!hold && ((p.act !== 'dribble' && p.act !== 'trap') || p.actT < ctx.dt * 1.5 || (H > 0 && p.actT >= H && p.actT < H + ctx.dt * 1.5)
-    || (state.tick + i * 7) % interval === 0 || humanCallFresh(state, p.team))) decide(ctx, state, i);
+    || (state.tick + i * 7) % iv === 0 || humanCallFresh(state, p.team))) decide(ctx, state, i);
   if (ctx.req[i] !== REQ.NONE) return;
   if (p.act === 'skill') { skillIntent(ctx, state, i); return; }   // U17/R2: decide just started a dribbling move
   // run along the committed dribble direction (p.actDir), steering off the lines

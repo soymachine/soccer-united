@@ -5141,3 +5141,40 @@ Stream G2 (UI-U21 §6.1 row G2): every INTERNATIONAL CUP screen and the TEAM EDI
   - Pass completion 0.71 → P19.
   - Goals 5.4 → P20.
   - Fouls 33 and 8.0 fouls per yellow → P21.
+
+## U32/realism-R7 — 2026-12-19
+- Owner chose "Lo recomendado" (P19 A, P20 A, P21 B = wait). Report in Spanish: docs/research/REALISM-U32-SIM.md. Decisions: D-U32-1, D-U32-2.
+- **src/game/ai/carrier.js:** new SIM-only key `ai.carrier.pressedDecide_m`. With an opponent within that radius, the carrier decides at the level interval (without decideMul). The key is absent in arcade, so arcade is bit-identical.
+- **data/tuning/gameplay.json `simulation.overlay` (`_U32_doc`):**
+  - P19: carrier.pressedDecide_m 4; levels slideRate_perS 0.25 / 0.6 / 0.8.
+  - P20:
+    - carrier: shootOpenCone 0.7, shootRange_m 22, dryAfter_s 240;
+    - utility: shotCost 0.14, dryShotBonus 0;
+    - roles: headerAtGoal_m 10.
+  - Rejected after measuring: autoStealInterval_s 0.25 / 0.4, slideRate alone, passCost 0.08, utility-only shot reducers.
+- **tools/qa/realism.mjs:** per match, `lossHow` (steal / kick:type / control-after:type / loose, plus slide and standing tackle won/lost events) and `throwHow` (attacking or defending side, carry / kick / deflect / touch-after / loose).
+- **tests/u32-sim-losses.test.mjs:** the new keys live only in the SIMULATION tuning.
+- **SIMULATION, 40 × 2×45 min, U31 → U32:**
+
+  | Metric | U31 | U32 |
+  |---|---|---|
+  | Goals | 5.4 | 3.95 |
+  | Attempts | 44 | 27.4 |
+  | Goals per attempt | 0.112 | 0.134 |
+  | Possessions | ~650 | 589 |
+  | Throw-ins | 98 | 85 |
+  | Corners | 14.8 | 9.5 |
+  | Penalties | 0.85 | 2.0 |
+  | Reds | 0.05 | 0.33 |
+  | Passes per real min | 10.8 | 15.5 |
+  | Completion | 0.71 | 0.70 |
+  | Gate | 2/8 | 2/8 |
+
+  - In 2×10 min probes, steals went 43 → ~31 per match.
+- **Arcade:** unchanged (1.275 goals, 6/8).
+- **Tests:** no golden changed. Non-browser 862: all pass except the known match-view failure, 1 todo. Browser 138: 136 pass, 2 todo, 0 fail.
+- **Open:**
+  - Penalties 2.0 per 90 (35 % of goals, mostly tug/standing fouls in the box), set-piece goal share 0.67 → P22.
+  - Tempo back to 15.5 passes per real min → P23.
+  - Throw-ins 85 (mostly clearances out) and ~190 slides per 90 → P24.
+  - DOGSO reds 0.23.

@@ -1,6 +1,6 @@
 # STATUS — Soccer United (owned by orchestrator)
 
-_Last updated: 2026-12-19 — U31 (R6: SIMULATION patient CPU tempo, fewer aerial penalties and corners; on branch) — U30 (R5: SIMULATION recovery sprint, close-shot keeper, fewer penalties and second yellows; on branch) — U29 (R4: SIMULATION defending, cards and finishing; probe counts penalties and curled shots; on branch) — U28 (R3: SIMULATION keeper and shot selection, realism probe counts real attempts; on branch) — U27 (R2: SIMULATION tempo + dead-ball time, CPU strike error; on branch) — U26 (R1: SIMULATION mode with real pitch, speeds and jogging; CPU receiver brakes; on branch) — U25 (R0 realism probe + academies, CPU throw-in fix; on branch) — U24 (exact aim line, free B, score on the HUD, faster A, CPU throw-ins, pad remap, realism plan; on branch) — U23 (free through pass, through lob, aim line) v0.9.0 — U22 (match feel: shot bar, through pass, first touch) v0.8.0 — U21 (new UI layer on every screen + historical rule events) v0.7.1 — U20 (manager M4) v0.6.0 — U19 (manager M3) v0.5.0 — U18 (M2, J3, R3) v0.4.0 — U17 — U16 (R1 dribbling, J1 single-player, M0 manager data probe; not deployed, next deploy 0.2.0) — previous: v0.1.2 (U15): CPU winger runs and short support, 2 v 1 and basculación, low keeper dive, cup fatigue/injuries/form, 23-man squads, pass power, HUGE ×1.3 (see CHANGELOG)_
+_Last updated: 2026-12-19 — U32 (R7: SIMULATION pressed carrier decides at once, fewer slides, stricter shot choice; on branch) — U31 (R6: SIMULATION patient CPU tempo, fewer aerial penalties and corners; on branch) — U30 (R5: SIMULATION recovery sprint, close-shot keeper, fewer penalties and second yellows; on branch) — U29 (R4: SIMULATION defending, cards and finishing; probe counts penalties and curled shots; on branch) — U28 (R3: SIMULATION keeper and shot selection, realism probe counts real attempts; on branch) — U27 (R2: SIMULATION tempo + dead-ball time, CPU strike error; on branch) — U26 (R1: SIMULATION mode with real pitch, speeds and jogging; CPU receiver brakes; on branch) — U25 (R0 realism probe + academies, CPU throw-in fix; on branch) — U24 (exact aim line, free B, score on the HUD, faster A, CPU throw-ins, pad remap, realism plan; on branch) — U23 (free through pass, through lob, aim line) v0.9.0 — U22 (match feel: shot bar, through pass, first touch) v0.8.0 — U21 (new UI layer on every screen + historical rule events) v0.7.1 — U20 (manager M4) v0.6.0 — U19 (manager M3) v0.5.0 — U18 (M2, J3, R3) v0.4.0 — U17 — U16 (R1 dribbling, J1 single-player, M0 manager data probe; not deployed, next deploy 0.2.0) — previous: v0.1.2 (U15): CPU winger runs and short support, 2 v 1 and basculación, low keeper dive, cup fatigue/injuries/form, 23-man squads, pass power, HUGE ×1.3 (see CHANGELOG)_
 
 ## Goal
 Browser 90s-style top-down pixel soccer, own WebGL engine (no libraries),
@@ -81,6 +81,17 @@ online multiplayer by room code on a free backend.
 - fun100 auto PASS on 3 seed sets (2.06–2.34 goals, 20.4–21.6 s/shot) but partly via a curled-shot stat fix: real shot volume 10.5/match vs U4 14.2.
 - All presets 30–70 % pts vs BALANCED on seeds 1–80 (LOW BLOCK 26 % on seeds 1001+). 7/9 presets still fail ≥1 fine identity check (MID BLOCK compactness, POSSESSION share, DIRECT pass length, PA/ASF PPDA).
 - node --test 430: 427 pass / 0 fail / 3 todo. Ref scene byte-identical. Report docs/tracking/rounds/U5/U5.md.
+
+## U32 result (R7: SIM ball losses and attempts; on branch) — 2026-12-19
+- Owner chose "Lo recomendado" (P19 A, P20 A, P21 B). Decisions D-U32-1/2; report in Spanish docs/research/REALISM-U32-SIM.md.
+- New SIM-only key ai.carrier.pressedDecide_m; the rest is overlay tuning.
+- SIMULATION per 90 real min:
+  - attempts 44 → 27.4 (in band), goals 5.4 → 3.95;
+  - possessions ~650 → 589, throw-ins 98 → 85, corners 14.8 → 9.5;
+  - gate 2/8.
+- New problems: penalties 2.0 (35 % of goals) → P22; tempo 15.5 passes per real min → P23.
+- Arcade unchanged (6/8). Tests: no golden changed; suites pass except the known match-view failure.
+- Next: owner picks P22 (penalties), P23 (tempo) and P24 (throw-ins and slides); merge / deploy only when asked.
 
 ## U31 result (R6: SIM tempo, aerial penalties, corners; on branch) — 2026-12-19
 - Owner chose "Lo recomendado U31" (P16 A, P17 A, P18 B). Decision D-U31-1; report in Spanish docs/research/REALISM-U31-SIM.md. Tuning only, no code.
