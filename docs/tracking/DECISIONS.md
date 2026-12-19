@@ -2171,3 +2171,15 @@ browser tests.
 - Shots from 16 m+ converted 11–13 % (curled 13 %).
 - curlChance 0.12 in SIM.
 - alwaysShoot_m 9–11 brought the set-piece share into band but goals to ~5, because 6–11 m shots convert 30–40 %. It waits for a close-shot study (P32).
+
+### D-U37-1: slower CPU strikes in SIMULATION, so the box carrier may shoot from 9 m (R12 P32 A, 2026-12-19)
+- The CPU used the arcade strike table (24–34 m/s × the shooting attribute) from any range: ~33 m/s from 8 m, which a 0.12 s keeper cannot reach. That is why 6–11 m shots scored 31 %.
+- kicks.shot.vxy_mps [16, 28] in SIM gives conversion by distance close to real football: 28 / 21 / 4 / 4 %.
+- alwaysShoot_m 9: the box carrier shoots instead of waiting for 70 % of the mouth.
+- Goals 3.03 and attempts 26.7 per 90.
+- Side effect: corners 6.6 → 5.2, because slower shots are caught.
+
+### D-U37-2: real restart times in SIMULATION (R12 P31 A, 2026-12-19)
+- match.restartExtra_s becomes throw-in 12, corner 25, goal kick 22, free kick 24 s, each × 0.75–1.25.
+- Ball in play 73 → 63 min.
+- Longer waits reached 61.7 min but left only 21 attempts, because less play means fewer attacks.

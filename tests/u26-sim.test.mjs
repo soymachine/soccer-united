@@ -38,7 +38,8 @@ test('simTuning: the overlay is merged on new objects, the rest stays shared, th
   assert.notEqual(T.gameplay.player.topSpeed_mps, ov.gameplay.player.topSpeed_mps);
   assert.equal(S.ai.roles.arriveK, ov.ai.roles.arriveK);
   assert.equal(T.ai.roles.arriveK, 2.5);
-  assert.equal(S.gameplay.kicks, T.gameplay.kicks);          // not overlaid: shared
+  assert.equal(S.gameplay.kicks.pass, T.gameplay.kicks.pass);   // not overlaid: shared (U37 overlays kicks.shot only)
+  assert.notEqual(S.gameplay.kicks.shot, T.gameplay.kicks.shot);
   assert.equal(S.gameplay.player.sprint, T.gameplay.player.sprint);
   assert.equal(S.tacRt, T.tacRt);
 });

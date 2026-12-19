@@ -5306,3 +5306,38 @@ Stream G2 (UI-U21 §6.1 row G2): every INTERNATIONAL CUP screen and the TEAM EDI
   - 16 steals per 90 among ~44 box entries, only 16 % of entries end in an attempt → P33.
   - Ball in play 73 min → P31.
   - Penalties 0.75, corners 6.6.
+
+## U37/realism-R12 — 2026-12-19
+- Owner chose "Lo recomendado" (P32 A, P33 B = wait, P31 A). Report in Spanish: docs/research/REALISM-U37-SIM.md. Decisions: D-U37-1, D-U37-2.
+- **tools/qa/realism.mjs:**
+  - attempt rows add [11] ball speed, [12] keeper metres off his line, [13] keeper lateral gap to the crossing point, [14] keeper act.
+  - On target is now stored at [10] instead of pushed.
+- **data/tuning/gameplay.json `simulation.overlay` (`_U37_doc`):**
+  - gameplay.kicks.shot.vxy_mps [16, 28];
+  - ai.carrier.alwaysShoot_m 9;
+  - match.restartExtra_s throw 12, corner 25, goalkick 22, freekick 24.
+- **tests:**
+  - u37-sim-finishing (new);
+  - u26-sim: the shared-branch example is now kicks.pass, because the overlay now holds kicks.shot.
+- **SIMULATION, 40 × 2×45 min, U36 → U37:**
+
+  | Metric | U36 | U37 |
+  |---|---|---|
+  | Goals | 3.33 | 3.03 |
+  | Attempts | 28.9 | 26.7 |
+  | Ball in play | 73 min | 63 min |
+  | Throw-ins | 55 | 45 |
+  | Passes | 1126 | 993 |
+  | Fouls per yellow | 8.0 | 7.4 (in band) |
+  | Penalties | 0.75 | 0.45 |
+  | Corners | 6.6 | 5.2 |
+  | Gate | 2/8 | 2/8 |
+
+  - Open-play conversion by distance: <6 m 28 %, 6–11 m 21 %, 11–16 m 4 %, 16 m+ 4 %.
+- **Arcade:** unchanged (1.275 goals, 6/8).
+- **Tests:** no golden changed. Non-browser 867: all pass except the known match-view failure, 1 todo; u26 updated as above. Browser 138: 136 pass, 2 todo, 0 fail.
+- **Open:**
+  - Corners 5.2 → P34.
+  - Set-piece goal share 0.39 → P35.
+  - Ball in play 63 min → P36.
+  - Completion 0.76 and long balls 5 %.

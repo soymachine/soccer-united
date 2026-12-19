@@ -114,7 +114,10 @@ export function runRealismMatch(T, teams, o) {
             x.lastAttTick[p.team] = st.tick;
             // U29 diagnostics: one row per attempt [type, zone, dist m, nearest opp m, blockers, set piece kind | '', off m, goal 0/1, tick]
             onAtt[p.team] = x.attList.length; x.attSpin.push(b.spin ? 1 : 0);
-            x.attList.push([e.type, kickZone[p.team], Math.round(dy * 10) / 10, Math.round(near * 10) / 10, blk, restart && (st.tick - restart.tick) * dt <= SET_PIECE_S ? restart.kind : '', Math.round(off * 10) / 10, 0, st.tick, p.team]);
+            x.attList.push([e.type, kickZone[p.team], Math.round(dy * 10) / 10, Math.round(near * 10) / 10, blk, restart && (st.tick - restart.tick) * dt <= SET_PIECE_S ? restart.kind : '', Math.round(off * 10) / 10, 0, st.tick, p.team, 0,
+              // U37 (P32): ball speed m/s, keeper: metres off his line, lateral gap to where the ball crosses the line, act
+              ...(() => { const gk = st.players[(1 - p.team) * 11], cx = (gy - b.y) * b.vy > 0 ? b.x + (b.vx * (gy - b.y)) / b.vy : b.x;
+                return [Math.round(Math.hypot(b.vx, b.vy) * 10) / 10, Math.round(Math.abs(gk.y - gy) * 10) / 10, Math.round(Math.abs(gk.x - cx) * 10) / 10, gk.act]; })()]);
             if (restart && (st.tick - restart.tick) * dt <= SET_PIECE_S) { x.attSP++; x.attType['sp_' + restart.kind] = (x.attType['sp_' + restart.kind] ?? 0) + 1; }
           }
         } else if (PASS_TYPES.has(e.type)) {
@@ -167,7 +170,7 @@ export function runRealismMatch(T, teams, o) {
     }
     for (let t = 0; t < 2; t++) {   // U29: an attempt is on target when the sim counts one for its team (goal or save) within 4 s
       const ot = st.aux[`onTgt${t}`] ?? 0;
-      if (ot > prevOnT[t] && onAtt[t] >= 0) { const a = x.attList[onAtt[t]]; if (st.tick - a[8] <= 240) { x.attemptsOn++; a.push(1); } onAtt[t] = -1; }
+      if (ot > prevOnT[t] && onAtt[t] >= 0) { const a = x.attList[onAtt[t]]; if (st.tick - a[8] <= 240) { x.attemptsOn++; a[10] = 1; } onAtt[t] = -1; }
       prevOnT[t] = ot;
     }
     for (let t = 0; t < 2; t++) {   // a shot = the sim's own count (aux.shots0/1), zone of that team's last shot-type kick
