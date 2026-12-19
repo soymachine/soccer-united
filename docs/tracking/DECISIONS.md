@@ -2150,3 +2150,13 @@ browser tests.
 - roles.boxSlideMul 1 (arcade 4): slide penalties 0.45 → 0.13.
 - tackle.boxFoulMul 0.06, now also in contestFoul; boxStealFoulP 0.02; keeper rushFoulP 0.08.
 - Penalties per 90: 1.25 → 0.95.
+
+### D-U35-1: fewer CPU tugs in SIMULATION (R10 P27 A, 2026-12-19)
+- realism.mjs foulSub showed that 81 % of SIM fouls were CPU tugs, rolled every 0.1 s by a beaten defender in his own half.
+- tugP becomes 0.02 / 0.03 / 0.035 for easy / normal / hard.
+- Per 90: fouls 40 → 24.6 (in band) and penalties 0.95 → 0.45. Yellows stay at 2.7.
+
+### D-U35-2: no aim change in SIMULATION (R10 P29 A, 2026-12-19)
+- Passes fail because an opponent reaches the receiver first, not by aim error.
+- More shot error barely moved the on-target share and raised goals per attempt. Changing the lane model lowered completion.
+- Aim is left as it is.

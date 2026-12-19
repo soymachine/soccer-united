@@ -5244,3 +5244,33 @@ Stream G2 (UI-U21 §6.1 row G2): every INTERNATIONAL CUP screen and the TEAM EDI
   - Fouls 40 (more dribbling) → P27.
   - Long balls 5 % and throw-ins 82 → P28.
   - Near misses on the gate: completion 0.771, on target 0.41, saves 0.78 → P29.
+
+## U35/realism-R10 — 2026-12-19
+- Owner chose "Lo recomendado" (P27 A, P28 B = wait, P29 A). Report in Spanish: docs/research/REALISM-U35-SIM.md. Decisions: D-U35-1, D-U35-2.
+- **src/game/sim.js and src/game/actions.js:** new `ctx.foulSub`, diagnostic only. It is set in challengeFoul / contestFoul: 1 front charge, 2 side, 3 behind, 4 tug, 5 contest. It draws no PRNG and changes no behaviour.
+- **tools/qa/realism.mjs:** per-match `foulSub`: standing fouls by subtype, third of the pitch (own / mid / opp) and a human-fouler flag.
+- **data/tuning/gameplay.json `simulation.overlay` (`_U35_doc`):** ai.levels tugP easy / normal / hard 0.02 / 0.03 / 0.035.
+  - P29 measured and not changed: passSigma_deg 2; shotErr 12–13; reflexSaveP 0.45–0.5 and edgeMiss 0.75; lanes contest_s / pBase / reach_m.
+- **tests/u35-sim-tugs.test.mjs:** SIM tug rates stay well below arcade.
+- **SIMULATION, 40 × 2×45 min, U34 → U35:**
+
+  | Metric | U34 | U35 |
+  |---|---|---|
+  | Fouls | 40 | 24.6 |
+  | Fouls per yellow | 12.0 | 9.1 |
+  | Penalties | 0.95 | 0.45 |
+  | Goals | 3.35 | 3.05 |
+  | Attempts | 27.5 | 27.5 |
+  | Reds | 0.15 | 0.10 |
+  | Set-piece goal share | 0.55 | 0.50 |
+  | Completion | 0.77 | 0.76 |
+  | Throw-ins | 82 | 88 |
+  | Ball in play | 67 min | 71 min |
+  | Gate | 2/8 | 2/8 |
+
+- **Arcade:** unchanged (1.275 goals, 6/8).
+- **Tests:** no golden changed. Non-browser 865: all pass except the known match-view failure, 1 todo. Browser 138: 136 pass, 2 todo, 0 fail.
+- **Open:**
+  - Throw-ins 88 and long balls 5 % → P28.
+  - Set-piece goal share 0.50 → P30.
+  - Ball in play 71 min → P31.

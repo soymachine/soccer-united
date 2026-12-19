@@ -70,7 +70,8 @@ export function createSim(T) {
     reqErr: new Float64Array(NUM_PLAYERS),          // CPU pass aim error (rad), ai/carrier.js
     // per-tick flags written by actions, read by rules
     taken: 0, foulBy: -1, foulOn: -1, foulX: 0, foulY: 0, foulSev: 0,
-    foulKind: 0, foulPoss: 0,                       // U3: 0 slide, 1 standing challenge, 2 aerial, 3 box steal; victim had / was getting the ball
+    foulKind: 0, foulPoss: 0, foulSub: 0,   // U35: foulSub (diagnostic only) 1 charge front, 2 side, 3 behind, 4 tug, 5 contest
+                          // U3: 0 slide, 1 standing challenge, 2 aerial, 3 box steal; victim had / was getting the ball
     actBall: -1,                                    // player whose act (slide/header) played the ball this tick
     // U5 (D-U5-design-2): per-team AI views (tactic + band applied, pitch-scaled) and the
     // per-slot duty effects (tactics.js DUTY_FX rows, team·11 + slot); rebuilt by syncTactics

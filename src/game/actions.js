@@ -1620,7 +1620,7 @@ function contestFoul(ctx, state, g) {
   if (pf > 0 && Tk.boxFoulMul !== undefined && objInPenaltyBox(v, defendedEnd(q.team, state.half))) pf *= Tk.boxFoulMul;
   if (!(pf > 0) || rand(state) >= pf) return false;
   const sp = sqrt(q.vx * q.vx + q.vy * q.vy);
-  ctx.foulBy = g; ctx.foulOn = r; ctx.foulX = v.x; ctx.foulY = v.y; ctx.foulKind = 1; ctx.foulPoss = 1;
+  ctx.foulBy = g; ctx.foulOn = r; ctx.foulX = v.x; ctx.foulY = v.y; ctx.foulKind = 1; ctx.foulPoss = 1; ctx.foulSub = 5;
   ctx.foulSev = Tk.sevBase * 0.5 + Tk.sevBehind * behind + sp / Tk.sevSpeedDiv_mps + Tk.sevRand * rand(state);
   knockDown(v, G.player.fallAfterFoul_s);
   emit(ctx.events, state.tick, 'tackle', 'by', g, 'victim', r, 'won', 0, 'slide', 0);
@@ -1676,7 +1676,7 @@ function challengeFoul(ctx, state, o) {
     // U30 P14 (D-U30-2, SIMULATION: tackle.boxFoulMul): defenders are careful in their own box (fewer penalties)
     if (pf > 0 && Tk.boxFoulMul !== undefined && objInPenaltyBox(o, defendedEnd(q.team, state.half))) pf *= Tk.boxFoulMul;
     if (!(pf > 0) || rand(state) >= pf) continue;
-    ctx.foulBy = j; ctx.foulOn = i; ctx.foulX = o.x; ctx.foulY = o.y; ctx.foulKind = 1; ctx.foulPoss = 1;
+    ctx.foulBy = j; ctx.foulOn = i; ctx.foulX = o.x; ctx.foulY = o.y; ctx.foulKind = 1; ctx.foulPoss = 1; ctx.foulSub = tug ? 4 : behind ? 3 : side ? 2 : 1;
     ctx.foulSev = tug ? Tk.sevBase * 0.5 + 0.5 * Tk.sevRand * rand(state)
       : Tk.sevBase * 0.5 + Tk.sevBehind * behind + closing / Tk.sevSpeedDiv_mps + Tk.sevRand * rand(state);
     knockDown(o, G.player.fallAfterFoul_s);

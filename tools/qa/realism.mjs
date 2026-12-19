@@ -45,7 +45,7 @@ export function runRealismMatch(T, teams, o) {
     shotZone: { six: [0, 0], box: [0, 0], out: [0, 0] },      // [shots, goals]
     passBin: [[0, 0], [0, 0], [0, 0], [0, 0]], pressed: [0, 0], free: [0, 0], longAll: 0, passAll: 0,
     goalMin: [0, 0, 0, 0, 0, 0], setPieceGoals: 0, ownGoals: 0, openGoals: 0, homeGoals: 0, awayGoals: 0,
-    attempts: 0, attemptsIn: 0, attemptsOn: 0, attNearSum: 0, attTight: 0, attFree: 0, attBlockers: 0, attBlocked: 0, attType: {}, attReb: 0, attSP: 0, lastAttTick: [-1e9, -1e9], foulKind: {}, cardWhy: {}, possN: 0, lossThird: [0, 0, 0], lossHow: {}, throwHow: {}, passFail: {}, pOwnT: -1, pOwnTick: -1e9, pLastTouch: -1, kAny: null, boxEntries: 0, entryBehind: 0, entryHow: {}, entryAge: [0, 0, 0, 0], possT0: 0, pingPong: [0, 0, 0], lastLoss: [-1e9, -1e9], possTeam: -1, inBox: [0, 0], attAimIn: 0, attList: [], attSpin: [], goalList: [], lastKick: [null, null], liveS: 0, playS: 0, dist: 0, walkS: 0, fastS: 0, playerS: 0, sprints: 0, topKmh: 0, topKmhSum: 0,
+    attempts: 0, attemptsIn: 0, attemptsOn: 0, attNearSum: 0, attTight: 0, attFree: 0, attBlockers: 0, attBlocked: 0, attType: {}, attReb: 0, attSP: 0, lastAttTick: [-1e9, -1e9], foulKind: {}, cardWhy: {}, possN: 0, lossThird: [0, 0, 0], lossHow: {}, throwHow: {}, passFail: {}, foulSub: {}, pOwnT: -1, pOwnTick: -1e9, pLastTouch: -1, kAny: null, boxEntries: 0, entryBehind: 0, entryHow: {}, entryAge: [0, 0, 0, 0], possT0: 0, pingPong: [0, 0, 0], lastLoss: [-1e9, -1e9], possTeam: -1, inBox: [0, 0], attAimIn: 0, attList: [], attSpin: [], goalList: [], lastKick: [null, null], liveS: 0, playS: 0, dist: 0, walkS: 0, fastS: 0, playerS: 0, sprints: 0, topKmh: 0, topKmhSum: 0,
   };
   const n = 22, wasSprint = new Uint8Array(n), top = new Float64Array(n);
   let lastShot = [null, null];                   // per team: { zone, tick }
@@ -131,6 +131,13 @@ export function runRealismMatch(T, teams, o) {
         const k = e.color + ':' + e.why; x.cardWhy[k] = (x.cardWhy[k] ?? 0) + 1;
       }
       if (e.kind === 'foul') { const k = 'k' + (sim.foulKind ?? '?') + (e.penalty ? ':pen' : ''); x.foulKind[k] = (x.foulKind[k] ?? 0) + 1; }
+      // U35 (P27): standing fouls by subtype (1 front charge, 2 side, 3 behind, 4 tug, 5 contest), third of the pitch
+      // (from the fouling side: own / mid / opp) and whether the victim was dribbling (owner) or receiving
+      if (e.kind === 'foul' && sim.foulKind === 1) {
+        const q = st.players[e.by], dep = 1 - Math.abs(e.y - attackGoalY(q.team, st.half)) / PITCH.LENGTH;
+        const k = 's' + (sim.foulSub ?? 0) + (dep < 1 / 3 ? ' own' : dep < 2 / 3 ? ' mid' : ' opp') + (q.ctrl >= 0 ? ' hum' : '');
+        x.foulSub[k] = (x.foulSub[k] ?? 0) + 1;
+      }
       if (e.kind === 'out' || e.kind === 'foul' || e.kind === 'offside') {
         endPass(false, b.x, b.y, e.kind);
       } else if (e.kind === 'goal') {
