@@ -2126,3 +2126,15 @@ browser tests.
 - The CPU now shoots with 70 % of the mouth open (shootOpenCone 0.7), within 22 m, at a shot cost of 0.14 and with no urgency bonus (dryShotBonus 0, dryAfter_s 240). Headers at goal only within 10 m.
 - Per 90: attempts 44 → 27.4 and goals 5.4 → 3.95.
 - Side effect: penalties 2.0 per 90 (35 % of goals), because more play reaches the box. This is the next target.
+
+### D-U33-1: SIMULATION defenders are more careful in their own box (R8 P22 A, 2026-12-19)
+- tackle.boxFoulMul 0.15 and boxStealFoulP 0.05.
+- Per 90: penalties 2.0 → 1.25, goals 3.95 → 3.08, DOGSO reds down, set-piece goal share 0.67 → 0.59. Gate 3/8.
+
+### D-U33-2: SIMULATION tempo left as is (R8 P23 A, 2026-12-19)
+- None of the measured tempo levers lowered passes per real minute without a worse side effect:
+  - longer unpressed decisions;
+  - a slower pressed decision;
+  - a dearer pass;
+  - more fear of losing the ball.
+- The dearer pass is the one that works on tempo. It breaks because passes fail (completion 0.64), so the next step is the pass quality itself (P25).

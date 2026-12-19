@@ -5178,3 +5178,31 @@ Stream G2 (UI-U21 §6.1 row G2): every INTERNATIONAL CUP screen and the TEAM EDI
   - Tempo back to 15.5 passes per real min → P23.
   - Throw-ins 85 (mostly clearances out) and ~190 slides per 90 → P24.
   - DOGSO reds 0.23.
+
+## U33/realism-R8 — 2026-12-19
+- Owner chose "Lo recomendado" (P22 A, P23 A, P24 B = wait). Report in Spanish: docs/research/REALISM-U33-SIM.md. Decisions: D-U33-1, D-U33-2.
+- **data/tuning/gameplay.json `simulation.overlay` (`_U33_doc`, tuning only):** tackle.boxFoulMul 0.4 → 0.15, boxStealFoulP 0.1 → 0.05.
+- **P23 (tempo) measured and not changed:**
+  - decideMul 8–10 and receiveHold_s 4.5–5: no effect.
+  - A slower pressed decision (trial key pressedDecideDiv, code removed): steals came back and fouls rose.
+  - passCost 0.08–0.1: completion fell to 0.64–0.67, fouls rose 40–90 % and goals per attempt fell to 0.08–0.11.
+  - lossMul 3.5: no effect.
+- **tests/u33-sim-box-fouls.test.mjs:** the box-foul keys are SIM-only.
+- **SIMULATION, 40 × 2×45 min, U32 → U33:**
+
+  | Metric | U32 | U33 |
+  |---|---|---|
+  | Goals | 3.95 | 3.08 |
+  | Penalties | 2.0 | 1.25 |
+  | Reds | 0.33 | 0.25 |
+  | Set-piece goal share | 0.67 | 0.59 |
+  | Goals per attempt | 0.134 | 0.102 |
+  | Gate | 2/8 | 3/8 |
+
+  - Attempts 27.4, passes per real min 15.6, completion 0.70 and throw-ins 86 are unchanged.
+- **Arcade:** unchanged (1.275 goals, 6/8).
+- **Tests:** no golden changed. Non-browser 863: all pass except the known match-view failure, 1 todo. Browser 138: 135 pass, 2 todo, 1 fail. The failure was the E2E join test (critic-b3-net); it passes alone (22/22), so it is a timing flake under load.
+- **Open:**
+  - Pass completion 0.70 and tempo 15.6 → P25.
+  - Remaining penalties 1.25 (slides 0.45, charges 0.57) → P26.
+  - Throw-ins 86 → P24.
