@@ -1,6 +1,6 @@
 # STATUS — Soccer United (owned by orchestrator)
 
-_Last updated: 2026-12-18 — U27 (R2: SIMULATION tempo + dead-ball time, CPU strike error; on branch) — U26 (R1: SIMULATION mode with real pitch, speeds and jogging; CPU receiver brakes; on branch) — U25 (R0 realism probe + academies, CPU throw-in fix; on branch) — U24 (exact aim line, free B, score on the HUD, faster A, CPU throw-ins, pad remap, realism plan; on branch) — U23 (free through pass, through lob, aim line) v0.9.0 — U22 (match feel: shot bar, through pass, first touch) v0.8.0 — U21 (new UI layer on every screen + historical rule events) v0.7.1 — U20 (manager M4) v0.6.0 — U19 (manager M3) v0.5.0 — U18 (M2, J3, R3) v0.4.0 — U17 — U16 (R1 dribbling, J1 single-player, M0 manager data probe; not deployed, next deploy 0.2.0) — previous: v0.1.2 (U15): CPU winger runs and short support, 2 v 1 and basculación, low keeper dive, cup fatigue/injuries/form, 23-man squads, pass power, HUGE ×1.3 (see CHANGELOG)_
+_Last updated: 2026-12-19 — U28 (R3: SIMULATION keeper and shot selection, realism probe counts real attempts; on branch) — U27 (R2: SIMULATION tempo + dead-ball time, CPU strike error; on branch) — U26 (R1: SIMULATION mode with real pitch, speeds and jogging; CPU receiver brakes; on branch) — U25 (R0 realism probe + academies, CPU throw-in fix; on branch) — U24 (exact aim line, free B, score on the HUD, faster A, CPU throw-ins, pad remap, realism plan; on branch) — U23 (free through pass, through lob, aim line) v0.9.0 — U22 (match feel: shot bar, through pass, first touch) v0.8.0 — U21 (new UI layer on every screen + historical rule events) v0.7.1 — U20 (manager M4) v0.6.0 — U19 (manager M3) v0.5.0 — U18 (M2, J3, R3) v0.4.0 — U17 — U16 (R1 dribbling, J1 single-player, M0 manager data probe; not deployed, next deploy 0.2.0) — previous: v0.1.2 (U15): CPU winger runs and short support, 2 v 1 and basculación, low keeper dive, cup fatigue/injuries/form, 23-man squads, pass power, HUGE ×1.3 (see CHANGELOG)_
 
 ## Goal
 Browser 90s-style top-down pixel soccer, own WebGL engine (no libraries),
@@ -81,6 +81,17 @@ online multiplayer by room code on a free backend.
 - fun100 auto PASS on 3 seed sets (2.06–2.34 goals, 20.4–21.6 s/shot) but partly via a curled-shot stat fix: real shot volume 10.5/match vs U4 14.2.
 - All presets 30–70 % pts vs BALANCED on seeds 1–80 (LOW BLOCK 26 % on seeds 1001+). 7/9 presets still fail ≥1 fine identity check (MID BLOCK compactness, POSSESSION share, DIRECT pass length, PA/ASF PPDA).
 - node --test 430: 427 pass / 0 fail / 3 todo. Ref scene byte-identical. Report docs/tracking/rounds/U5/U5.md.
+
+## U28 result (R3: SIM keeper, shot selection, real attempt count; on branch) — 2026-12-19
+- Owner chose "Haz lo recomendado en todas" (P7 A, P8 A, P9 A). Decisions D-U28-1..3; report in Spanish docs/research/REALISM-U28-SIM.md.
+- SIMULATION per 90 real min:
+  - goals 17.6 → 11.7; 51 attempts (real 25–30);
+  - saves per on target 0.59 → 0.69 (in band); in-box conversion 25 %;
+  - gate 1/8.
+- The realism probe now counts attempts as real stats do; arcade (unchanged play) reads 4/8 under it. P9 A: arcade keeps the strike error.
+- Finding: chances are too clear (0.61 on target per attempt), because SIMULATION defending still works to the arcade clock.
+- Tests: new u28-sim-shots (2); no golden changed.
+- Next: owner picks P10 (SIM defending), P11 (cards) and P12 (CPU aim); merge / deploy only when asked.
 
 ## U27 result (R2: tempo, dead-ball time, strike error; on branch) — 2026-12-18
 - Owner chose "Lo recomendado" (P4 A, P5 A, P6 A). Decisions D-U27-1..3; report in Spanish docs/research/REALISM-U27-SIM.md.

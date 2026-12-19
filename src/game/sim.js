@@ -623,6 +623,9 @@ function moverParams(ctx, p, withBall, mul, bucket, i) {
   m *= ctx.surfSpeed;                                    // U11: surface (1 on a normal pitch)
   const P = makeMoverParams(ctx.T, p.attr.speed, withBall, m, ctx.MP[i]);
   P.accel *= ctx.surfAccel; P.decel *= ctx.surfAccel;    // U11: less grip on wet / snow / mud
+  // U28 P7 (D-U28-1): a keeper's explosive set-up steps (gameplay.keeper.accelMul; SIMULATION overlay only)
+  const ka = isGK(i) ? ctx.T.gameplay.keeper.accelMul : undefined;
+  if (ka > 0) { P.accel *= ka; P.decel *= ka; }
 }
 
 /**

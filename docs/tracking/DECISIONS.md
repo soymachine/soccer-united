@@ -2053,3 +2053,18 @@ browser tests.
 - Owner chose P6 A. The CPU shot was nearly always true: 8 % went out, and 71 % from 11–18 m scored.
 - The new error is σ (3° + 0.4° per metre beyond 16 m + up to 5° when pressed), scaled by the shooting attribute.
 - Arcade becomes realistic in its proportions (gate 6/8, 0.107 goals per shot) but scores 1.3 goals per 5-min match. The fun floor drops from 2 to 1.5, and the owner can move it to SIMULATION only (P9 B).
+
+### D-U28-1: SIMULATION keeper set-up speed and dive (R3 P7, 2026-12-19)
+- Owner chose P7 A. In real time the keeper arrived late to set his position; saves per on target were 0.59.
+- The new `gameplay.keeper.accelMul` (3.6, overlay only) did most of the work. Dive 9.5 m/s, reaction 0.12 s and edgeMiss 0.65 complete it.
+- Saves per on target are now 0.69 (real 0.65–0.75). Arcade is untouched.
+
+### D-U28-2: SIMULATION CPU shot selection (R3 P8, 2026-12-19)
+- Owner chose P8 A. The CPU now shoots only with an open cone of 0.4 or more, or inside 6 m. A shot costs 0.06 xG, and the CPU crosses less and heads at goal only inside 14 m.
+- This cuts attempts by about 16 % but barely changes goals. The chances themselves are too clear, which leads to P10 (SIMULATION defending).
+
+### D-U28-3: the realism probe counts attempts the way real statistics do (R3, 2026-12-19)
+- The sim's `aux.shots` only counted kicks within ±2 m of the mouth: wide shots were missing, and long headers and volleys were included.
+- The probe now counts attempts: kicks toward goal crossing within 7 m of the post, shots up to 40 m, volleys up to 25 m, headers in the box only. The gate's goals and on-target ratios use attempts.
+- The old count stays as `simShots` / goalsPerSimShot, so U25–U27 numbers can still be compared.
+- P9 A: arcade keeps the D-U27-3 strike error, so realism stays the goal in every mode.

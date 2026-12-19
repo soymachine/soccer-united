@@ -5000,3 +5000,36 @@ Stream G2 (UI-U21 §6.1 row G2): every INTERNATIONAL CUP screen and the TEAM EDI
   - Arcade goals 1.3 → P9.
   - SIMULATION reds 1.3 per match (real ~0.1–0.2).
   - Max top speed 44.5 km/h in one match (knock-on dribble sprint).
+
+## U28/realism-R3 — 2026-12-19
+- Owner chose "Haz lo recomendado en todas" (P7 A, P8 A, P9 A). Report in Spanish: docs/research/REALISM-U28-SIM.md. Decisions: D-U28-1..3.
+- **P7, SIMULATION keeper:**
+  - src/game/sim.js `moverParams`: when the tuning has `gameplay.keeper.accelMul`, a keeper's accel and decel are multiplied by it. Arcade tuning has no such key.
+  - data/tuning/gameplay.json `simulation.overlay.gameplay.keeper`: accelMul 3.6, diveSpeed_mps 9.5, reaction_s 0.12, edgeMiss 0.65.
+- **P8, SIMULATION shot selection:** `simulation.overlay.ai`:
+  - carrier: shootOpenCone 0.4, alwaysShoot_m 6;
+  - utility: shotCost 0.06, crossBase 0, crossPerMate 0.02;
+  - roles: headerAtGoal_m 14.
+- **P9 A:** arcade keeps the U27 strike error; no change.
+- **D-U28-3, tools/qa/realism.mjs counts attempts as real stats do:**
+  - An attempt is a kick heading toward the goal that would cross within 7 m of the post.
+  - Distance limits: shots and chips up to 40 m, volleys up to 25 m, headers only in the box.
+  - New totals: attempts, attemptsInBox, attemptsOnTarget.
+  - The gate's goalsPerShot and onTargetPerShot now use attempts; the old count is kept as `shots` and in goalsPerSimShot.
+  - Fixed `savesPerOnTarget`, which an edit had left undefined.
+- **SIMULATION, 40 × 2×45 min, U27 → U28:**
+  - goals 17.6 → 11.7; sim shots 98 → 76; 51 attempts (31 on target);
+  - saves per on target 0.59 → 0.69, now in band; in-box conversion 30 % → 25 %;
+  - fouls 52, yellows 4.5, reds 1.45, passes 1266, ball in play 62 min;
+  - gate 0/8 → 1/8.
+- **Arcade:** play unchanged. Under the new attempt definitions the gate reads 4/8 (6/8 with the old ones); 0.14 goals per attempt, 1.3 goals per match.
+- **Tests:**
+  - New tests/u28-sim-shots.test.mjs (2): the keeper and shot-selection keys exist only in the SIMULATION tuning.
+  - No golden changed: arcade play is unchanged, and SIMULATION goldens don't cover these keys.
+- **Verified:**
+  - Non-browser 856: all pass except the known match-view failure. Three timing tests failed in the parallel run (aiThink cost, M4 season window, M4 pack) and pass alone.
+  - Browser 138: 136 pass, 2 todo, 0 fail.
+- **Open:**
+  - SIMULATION chances are too clear: on target 0.61 per attempt (real ~0.33) and in-box conversion 25 % (real ~15 %). Defending still works to the arcade clock → P10.
+  - SIM card severity: 11.7 fouls per yellow and 1.45 reds per match → P11.
+  - SIM pass completion 0.76.

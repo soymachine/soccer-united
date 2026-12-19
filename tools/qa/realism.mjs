@@ -24,6 +24,7 @@ const { gameMinute } = await imp('src/game/rules.js');
 const { attackGoalY } = await imp('src/game/common.js');
 
 const SHOT_TYPES = new Set(['shot', 'chip', 'volley', 'header']);
+const ATTEMPT_M = 40, ATTEMPT_VOLLEY_M = 25, ATTEMPT_WIDE_M = 7;   // U28: a shot / chip from farther, or a volley from beyond 25 m, is a long ball or a clearance; a header counts inside the box
 const PASS_TYPES = new Set(['pass', 'lob', 'cross', 'gkthrow', 'throwin', 'throw']);
 const SET_PIECES = new Set(['corner', 'freekick', 'penalty', 'throw']);
 const SET_PIECE_S = 10;            // a goal within 10 s of a set-piece restart (no other restart between) = set-piece goal
@@ -44,7 +45,7 @@ export function runRealismMatch(T, teams, o) {
     shotZone: { six: [0, 0], box: [0, 0], out: [0, 0] },      // [shots, goals]
     passBin: [[0, 0], [0, 0], [0, 0], [0, 0]], pressed: [0, 0], free: [0, 0], longAll: 0, passAll: 0,
     goalMin: [0, 0, 0, 0, 0, 0], setPieceGoals: 0, ownGoals: 0, openGoals: 0, homeGoals: 0, awayGoals: 0,
-    liveS: 0, playS: 0, dist: 0, walkS: 0, fastS: 0, playerS: 0, sprints: 0, topKmh: 0, topKmhSum: 0,
+    attempts: 0, attemptsIn: 0, attemptsOn: 0, liveS: 0, playS: 0, dist: 0, walkS: 0, fastS: 0, playerS: 0, sprints: 0, topKmh: 0, topKmhSum: 0,
   };
   const n = 22, wasSprint = new Uint8Array(n), top = new Float64Array(n);
   let lastShot = [null, null];                   // per team: { zone, tick }
@@ -76,6 +77,11 @@ export function runRealismMatch(T, teams, o) {
           const gy = attackGoalY(p.team, st.half), dy = Math.abs(gy - p.y), dx = Math.abs(p.x - PITCH.CX);
           kickZone[p.team] = dy <= PITCH.GOAL_AREA.depth && dx <= PITCH.GOAL_AREA.width / 2 ? 'six'
             : dy <= PITCH.PENALTY_BOX.depth && dx <= PITCH.PENALTY_BOX.width / 2 ? 'box' : 'out';
+          // U28 (D-U28-3): every attempt, as real stats count them: a shot / chip within ATTEMPT_M of the goal it attacks,
+          // a volley within ATTEMPT_VOLLEY_M, a header inside the box; heading at the goal line within ATTEMPT_WIDE_M of a post, moving toward that goal line. The sim's own count (aux.shots)
+          // keeps only balls heading within 2 m of the mouth, so wide efforts were missing from shots
+          const off = (gy - b.y) * b.vy > 0 ? Math.abs(b.x + (b.vx * (gy - b.y)) / b.vy - PITCH.CX) : 1e9, toward = off < PITCH.GOAL.halfWidth + ATTEMPT_WIDE_M;
+          if (toward && (e.type === 'header' ? kickZone[p.team] !== 'out' : dy <= (e.type === 'volley' ? ATTEMPT_VOLLEY_M : ATTEMPT_M))) { x.attempts++; if (kickZone[p.team] !== 'out') x.attemptsIn++; if (off < PITCH.GOAL.halfWidth) x.attemptsOn++; }
         } else if (PASS_TYPES.has(e.type)) {
           let near = 1e9;
           for (let j = 0; j < n; j++) { const q = st.players[j]; if (q.team === p.team || q.sentOff) continue; near = Math.min(near, Math.hypot(q.x - p.x, q.y - p.y)); }
@@ -125,6 +131,7 @@ export function summarizeRealism(list, o = {}) {
   const R = (f) => S((m) => f(m.realism));
   const goals = S((m) => m.goals), shots = S((m) => m.shots[0] + m.shots[1]), onT = S((m) => m.onTarget[0] + m.onTarget[1]);
   const saves = S((m) => m.saves[0] + m.saves[1]), fouls = S((m) => m.fouls), yel = S((m) => m.yellows), reds = S((m) => m.reds);
+  const att = R((x) => x.attempts ?? 0), attIn = R((x) => x.attemptsIn ?? 0), attOn = R((x) => x.attemptsOn ?? 0);
   const offs = S((m) => m.offsides), liveS = R((x) => x.liveS), playS = R((x) => x.playS);
   const passAll = R((x) => x.passAll), passOk = R((x) => x.passBin.reduce((a, b) => a + b[1], 0)), longAll = R((x) => x.longAll);
   const half = o.half ?? 150, per90 = (v) => v / N;   // every match shows 90 minutes
@@ -138,17 +145,19 @@ export function summarizeRealism(list, o = {}) {
   const s = {
     matches: N, halfLength_s: half, pitchScale: PITCH.PITCH_SCALE, pitch_m: [r3(PITCH.WIDTH), r3(PITCH.LENGTH)],
     totals: {   // per match (90 displayed minutes)
-      goals: r3(per90(goals)), shots: r3(per90(shots)), onTarget: r3(per90(onT)), saves: r3(per90(saves)),
+      goals: r3(per90(goals)), attempts: r3(per90(att)), attemptsInBox: r3(per90(attIn)), attemptsOnTarget: r3(per90(attOn)), shots: r3(per90(shots)), onTarget: r3(per90(onT)), saves: r3(per90(saves)),
       passes: r3(per90(passAll)), fouls: r3(per90(fouls)), yellows: r3(per90(yel)), reds: r3(per90(reds)), offsides: r3(per90(offs)),
       throwIns: r3(per90(rs('throw'))), corners: r3(per90(rs('corner'))), goalKicks: r3(per90(rs('goalkick'))), freeKicks: r3(per90(rs('freekick'))), penalties: r3(per90(rs('penalty'))),
       ballInPlay_min: r3(90 * div(playS, liveS)),
     },
     perRealMinute: {   // per real minute of match time (the clock is compressed half/45 min)
-      shots: r3(div(shots, liveS / 60)), passes: r3(div(passAll, liveS / 60)), throwIns: r3(div(rs('throw'), liveS / 60)), fouls: r3(div(fouls, liveS / 60)),
+      shots: r3(div(att, liveS / 60)), simShots: r3(div(shots, liveS / 60)), passes: r3(div(passAll, liveS / 60)), throwIns: r3(div(rs('throw'), liveS / 60)), fouls: r3(div(fouls, liveS / 60)),
       compression: r3(45 * 60 / half),
     },
     ratios: {
-      goalsPerShot: r3(div(goals - own, shots)), onTargetPerShot: r3(div(onT, shots)), savesPerOnTarget: r3(div(saves, onT)),
+      goalsPerShot: r3(div(goals - own, att)), onTargetPerShot: r3(div(attOn, att)),   // U28 (D-U28-3): per attempt (aimed inside the posts at the kick)
+      goalsPerSimShot: r3(div(goals - own, shots)), onTargetPerSimShot: r3(div(onT, shots)),   // U25 definition (aux.shots)
+      savesPerOnTarget: r3(div(saves, onT)),   // the sim's own on-target count (aux.onTgt: shots the keeper had to deal with)
       passCompletion: r3(div(passOk, passAll)), longBallShare: r3(div(longAll, passAll)),
       foulsPerYellow: r3(div(fouls, yel)), setPieceGoalShare: r3(div(spGoals, goals)), ballInPlayShare: r3(div(playS, liveS)),
     },
@@ -181,7 +190,7 @@ export function summarizeRealism(list, o = {}) {
   s.gatePassed = Object.values(s.gate).filter((v) => v.pass).length;
   s.pass = s.gatePassed === Object.keys(s.gate).length;
   s.real = {   // reference values per 90 min (docs/research/sim-realism-sources.md), shown next to the totals
-    goals: '2.6-2.9 (1990: ~2.1-2.5, UNVERIFIED)', shots: '25-30', onTarget: '8-10', passes: '850-945', fouls: '21-30', yellows: '3-5',
+    goals: '2.6-2.9 (1990: ~2.1-2.5, UNVERIFIED)', attempts: '25-30 (shots of every kind)', shots: 'sim count: within 2 m of the mouth', onTarget: '8-10', passes: '850-945', fouls: '21-30', yellows: '3-5',
     offsides: '3-4', throwIns: '35-45', corners: '9.5-10.6', ballInPlay_min: '55-59', metresPerRealMin: '110-128 (10-11.5 km / 90 min)', walkShare: '~0.4-0.5 (walking / standing, < 7 km/h)', over25kmhShare: '~0.02-0.03', topKmh: '32-35 (max ~37)',
   };
   return s;
