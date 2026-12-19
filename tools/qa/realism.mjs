@@ -23,7 +23,7 @@ const PITCH = await imp('src/game/pitch.js');
 const { gameMinute } = await imp('src/game/rules.js');
 const { attackGoalY } = await imp('src/game/common.js');
 
-const SHOT_TYPES = new Set(['shot', 'chip', 'volley', 'header']);
+const SHOT_TYPES = new Set(['shot', 'chip', 'volley', 'header', 'penalty']);   // U29: penalties are attempts too
 const ATTEMPT_M = 40, ATTEMPT_VOLLEY_M = 25, ATTEMPT_WIDE_M = 7;   // U28: a shot / chip from farther, or a volley from beyond 25 m, is a long ball or a clearance; a header counts inside the box
 const PASS_TYPES = new Set(['pass', 'lob', 'cross', 'gkthrow', 'throwin', 'throw']);
 const SET_PIECES = new Set(['corner', 'freekick', 'penalty', 'throw']);
@@ -45,7 +45,7 @@ export function runRealismMatch(T, teams, o) {
     shotZone: { six: [0, 0], box: [0, 0], out: [0, 0] },      // [shots, goals]
     passBin: [[0, 0], [0, 0], [0, 0], [0, 0]], pressed: [0, 0], free: [0, 0], longAll: 0, passAll: 0,
     goalMin: [0, 0, 0, 0, 0, 0], setPieceGoals: 0, ownGoals: 0, openGoals: 0, homeGoals: 0, awayGoals: 0,
-    attempts: 0, attemptsIn: 0, attemptsOn: 0, liveS: 0, playS: 0, dist: 0, walkS: 0, fastS: 0, playerS: 0, sprints: 0, topKmh: 0, topKmhSum: 0,
+    attempts: 0, attemptsIn: 0, attemptsOn: 0, attNearSum: 0, attTight: 0, attFree: 0, attBlockers: 0, attBlocked: 0, attType: {}, attReb: 0, attSP: 0, lastAttTick: [-1e9, -1e9], foulKind: {}, cardWhy: {}, attAimIn: 0, attList: [], goalList: [], lastKick: [null, null], liveS: 0, playS: 0, dist: 0, walkS: 0, fastS: 0, playerS: 0, sprints: 0, topKmh: 0, topKmhSum: 0,
   };
   const n = 22, wasSprint = new Uint8Array(n), top = new Float64Array(n);
   let lastShot = [null, null];                   // per team: { zone, tick }
@@ -53,6 +53,9 @@ export function runRealismMatch(T, teams, o) {
   let pass = null;                               // { team, x0, y0, pressed }
   let prevPhase = '';
   const kickZone = [null, null], prevShots = [0, 0];
+  const CURL_M = T.ai?.carrier?.curlMaxBend_m ?? 0;
+  let pendAtt = null;
+  const onAtt = [-1, -1], prevOnT = [0, 0];      // U29: attempt row awaiting the sim's on-target count (goal / save), per team                            // U29: an attempt whose next touch may be an outfield opponent (blocked)
   const endPass = (ok, bx, by) => {
     if (!pass) return;
     const d = Math.hypot(bx - pass.x0, by - pass.y0), k = d < PASS_BINS[0] ? 0 : d < PASS_BINS[1] ? 1 : d < PASS_BINS[2] ? 2 : 3;
@@ -71,6 +74,7 @@ export function runRealismMatch(T, teams, o) {
         else if (e.phase === 'play') restart = null;
       } else if (e.kind === 'kick') {
         const p = st.players[e.by];
+        x.lastKick[p.team] = [e.type, Math.round(Math.abs(attackGoalY(p.team, st.half) - p.y) * 10) / 10, st.tick, e.by];
         if (pass) endPass(p.team === pass.team, p.x, p.y);
         if (SHOT_TYPES.has(e.type)) {
           // zone by the kicker's spot relative to the goal he attacks; counted below when the sim counts the shot
@@ -80,14 +84,38 @@ export function runRealismMatch(T, teams, o) {
           // U28 (D-U28-3): every attempt, as real stats count them: a shot / chip within ATTEMPT_M of the goal it attacks,
           // a volley within ATTEMPT_VOLLEY_M, a header inside the box; heading at the goal line within ATTEMPT_WIDE_M of a post, moving toward that goal line. The sim's own count (aux.shots)
           // keeps only balls heading within 2 m of the mouth, so wide efforts were missing from shots
-          const off = (gy - b.y) * b.vy > 0 ? Math.abs(b.x + (b.vx * (gy - b.y)) / b.vy - PITCH.CX) : 1e9, toward = off < PITCH.GOAL.halfWidth + ATTEMPT_WIDE_M;
-          if (toward && (e.type === 'header' ? kickZone[p.team] !== 'out' : dy <= (e.type === 'volley' ? ATTEMPT_VOLLEY_M : ATTEMPT_M))) { x.attempts++; if (kickZone[p.team] !== 'out') x.attemptsIn++; if (off < PITCH.GOAL.halfWidth) x.attemptsOn++; }
+          const off0 = (gy - b.y) * b.vy > 0 ? Math.abs(b.x + (b.vx * (gy - b.y)) / b.vy - PITCH.CX) : 1e9, off = b.spin ? Math.max(0, off0 - Math.abs(b.spin) * CURL_M) : off0, toward = off < PITCH.GOAL.halfWidth + ATTEMPT_WIDE_M;   // U29: a curled shot bends back up to CURL_M
+          if (toward && (e.type === 'header' ? kickZone[p.team] !== 'out' : dy <= (e.type === 'volley' ? ATTEMPT_VOLLEY_M : ATTEMPT_M))) {
+            x.attempts++; if (kickZone[p.team] !== 'out') x.attemptsIn++; if (off0 < PITCH.GOAL.halfWidth) x.attAimIn++;   // U29: on target = the sim's goal / save count below (aimed inside at the kick = diagnostic)
+            // U29 (P10): pressure on the shooter — nearest outfield opponent, and outfield opponents inside the
+            // triangle shooter → posts (could block the shot)
+            let near = 1e9, blk = 0;
+            for (let j = 0; j < n; j++) {
+              const q = st.players[j]; if (q.team === p.team || q.sentOff || j % 11 === 0) continue;
+              near = Math.min(near, Math.hypot(q.x - p.x, q.y - p.y));
+              const f = (q.y - p.y) / (gy - p.y);
+              if (f > 0 && f < 1) { const cx = p.x + (PITCH.CX - p.x) * f, hw = (PITCH.GOAL.halfWidth + 0.5) * f + 0.5; if (Math.abs(q.x - cx) < hw) blk++; }
+            }
+            x.attNearSum += near; if (near < 2) x.attTight++; if (near > 5) x.attFree++; x.attBlockers += blk;
+            pendAtt = { team: p.team, tick: st.tick, by: e.by };
+            x.attType[e.type] = (x.attType[e.type] ?? 0) + 1;
+            if (st.tick - x.lastAttTick[p.team] < 180) x.attReb++;
+            x.lastAttTick[p.team] = st.tick;
+            // U29 diagnostics: one row per attempt [type, zone, dist m, nearest opp m, blockers, set piece kind | '', off m, goal 0/1, tick]
+            onAtt[p.team] = x.attList.length;
+            x.attList.push([e.type, kickZone[p.team], Math.round(dy * 10) / 10, Math.round(near * 10) / 10, blk, restart && (st.tick - restart.tick) * dt <= SET_PIECE_S ? restart.kind : '', Math.round(off * 10) / 10, 0, st.tick, p.team]);
+            if (restart && (st.tick - restart.tick) * dt <= SET_PIECE_S) { x.attSP++; x.attType['sp_' + restart.kind] = (x.attType['sp_' + restart.kind] ?? 0) + 1; }
+          }
         } else if (PASS_TYPES.has(e.type)) {
           let near = 1e9;
           for (let j = 0; j < n; j++) { const q = st.players[j]; if (q.team === p.team || q.sentOff) continue; near = Math.min(near, Math.hypot(q.x - p.x, q.y - p.y)); }
           pass = { team: p.team, x0: p.x, y0: p.y, pressed: near <= PRESS_M };
         }
-      } else if (e.kind === 'out' || e.kind === 'foul' || e.kind === 'offside') {
+      } else if (e.kind === 'card') {
+        const k = e.color + ':' + e.why; x.cardWhy[k] = (x.cardWhy[k] ?? 0) + 1;
+      }
+      if (e.kind === 'foul') { const k = 'k' + (sim.foulKind ?? '?') + (e.penalty ? ':pen' : ''); x.foulKind[k] = (x.foulKind[k] ?? 0) + 1; }
+      if (e.kind === 'out' || e.kind === 'foul' || e.kind === 'offside') {
         endPass(false, b.x, b.y);
       } else if (e.kind === 'goal') {
         endPass(false, b.x, b.y);
@@ -96,14 +124,26 @@ export function runRealismMatch(T, teams, o) {
         if (e.own) x.ownGoals++;
         const ls = lastShot[e.team];
         if (!e.own && ls && st.tick - ls.tick <= 4 * 60) x.shotZone[ls.zone][1]++;
+        { const lk = x.lastKick[e.team], lt = b.lastTouch; x.goalList.push([e.own ? 1 : 0, lk ? lk[0] : '', lk ? lk[1] : -1, lk ? st.tick - lk[2] : -1, lt >= 0 ? (st.players[lt].team === e.team ? (lt === (lk && lk[3]) ? 'kicker' : 'mate') : (lt % 11 === 0 ? 'gk' : 'opp')) : '']); }
+        if (!e.own) { for (let k = x.attList.length - 1; k >= 0; k--) { const a = x.attList[k]; if (a[9] !== e.team) continue; if (st.tick - a[8] <= 4 * 60) a[7] = 1; break; } }
         if (restart && (st.tick - restart.tick) * dt <= SET_PIECE_S) x.setPieceGoals++; else x.openGoals++;
         lastShot = [null, null];
       }
+    }
+    for (let t = 0; t < 2; t++) {   // U29: an attempt is on target when the sim counts one for its team (goal or save) within 4 s
+      const ot = st.aux[`onTgt${t}`] ?? 0;
+      if (ot > prevOnT[t] && onAtt[t] >= 0) { const a = x.attList[onAtt[t]]; if (st.tick - a[8] <= 240) { x.attemptsOn++; a.push(1); } onAtt[t] = -1; }
+      prevOnT[t] = ot;
     }
     for (let t = 0; t < 2; t++) {   // a shot = the sim's own count (aux.shots0/1), zone of that team's last shot-type kick
       const sh = st.aux[`shots${t}`] ?? 0;
       if (sh > prevShots[t]) { const zone = kickZone[t] ?? 'out'; x.shotZone[zone][0] += sh - prevShots[t]; lastShot[t] = { zone, tick: st.tick }; }
       prevShots[t] = sh;
+    }
+    if (pendAtt) {   // U29: blocked = the next touch within 1 s is an outfield opponent's
+      const lt = b.lastTouch;
+      if (st.tick - pendAtt.tick > 60 || st.phase !== 'play') pendAtt = null;
+      else if (lt >= 0 && lt !== pendAtt.by) { const q = st.players[lt]; if (q.team !== pendAtt.team && lt % 11 !== 0) x.attBlocked++; pendAtt = null; }
     }
     if (b.owner >= 0 && pass) endPass(st.players[b.owner].team === pass.team, b.x, b.y);
     if (st.phase === 'play') {
@@ -132,6 +172,8 @@ export function summarizeRealism(list, o = {}) {
   const goals = S((m) => m.goals), shots = S((m) => m.shots[0] + m.shots[1]), onT = S((m) => m.onTarget[0] + m.onTarget[1]);
   const saves = S((m) => m.saves[0] + m.saves[1]), fouls = S((m) => m.fouls), yel = S((m) => m.yellows), reds = S((m) => m.reds);
   const att = R((x) => x.attempts ?? 0), attIn = R((x) => x.attemptsIn ?? 0), attOn = R((x) => x.attemptsOn ?? 0);
+  const attAim = R((x) => x.attAimIn ?? 0), attNear = R((x) => x.attNearSum ?? 0), attTight = R((x) => x.attTight ?? 0), attFree = R((x) => x.attFree ?? 0), attBlk = R((x) => x.attBlockers ?? 0), attBlocked = R((x) => x.attBlocked ?? 0), attReb = R((x) => x.attReb ?? 0), attSP = R((x) => x.attSP ?? 0);
+  const attType = {}; for (const m of list) for (const [k, v] of Object.entries(m.realism.attType ?? {})) attType[k] = (attType[k] ?? 0) + v;
   const offs = S((m) => m.offsides), liveS = R((x) => x.liveS), playS = R((x) => x.playS);
   const passAll = R((x) => x.passAll), passOk = R((x) => x.passBin.reduce((a, b) => a + b[1], 0)), longAll = R((x) => x.longAll);
   const half = o.half ?? 150, per90 = (v) => v / N;   // every match shows 90 minutes
@@ -155,8 +197,9 @@ export function summarizeRealism(list, o = {}) {
       compression: r3(45 * 60 / half),
     },
     ratios: {
-      goalsPerShot: r3(div(goals - own, att)), onTargetPerShot: r3(div(attOn, att)),   // U28 (D-U28-3): per attempt (aimed inside the posts at the kick)
+      goalsPerShot: r3(div(goals - own, att)), onTargetPerShot: r3(div(attOn, att)),   // U28 (D-U28-3): per attempt; U29: on target = a goal or save the sim counts within 4 s of it
       goalsPerSimShot: r3(div(goals - own, shots)), onTargetPerSimShot: r3(div(onT, shots)),   // U25 definition (aux.shots)
+      attemptPressure: { aimedInside: r3(div(attAim, att)), nearM: r3(div(attNear, att)), tightShare: r3(div(attTight, att)), freeShare: r3(div(attFree, att)), blockersPer: r3(div(attBlk, att)), blockedShare: r3(div(attBlocked, att)), reboundShare: r3(div(attReb, att)), setPieceShare: r3(div(attSP, att)), byType: Object.fromEntries(Object.entries(attType).map(([k, v]) => [k, r3(div(v, att))])) },   // U29 diagnostics (no real band)
       savesPerOnTarget: r3(div(saves, onT)),   // the sim's own on-target count (aux.onTgt: shots the keeper had to deal with)
       passCompletion: r3(div(passOk, passAll)), longBallShare: r3(div(longAll, passAll)),
       foulsPerYellow: r3(div(fouls, yel)), setPieceGoalShare: r3(div(spGoals, goals)), ballInPlayShare: r3(div(playS, liveS)),

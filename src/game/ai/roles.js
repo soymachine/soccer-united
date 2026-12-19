@@ -15,6 +15,8 @@
 //   MARK     defending (or the ball loose and last played by the opponent):
 //            outfield players whose formation spot is within markRange of
 //            the ball take the free opponent nearest that spot (< markPick_m).
+//   BLOCK    U29 (D-U29-1, roles.blockRange_m > 0: SIMULATION only): the carrier within blockRange_m of
+//            our goal: the `blockers` nearest free AI outfield players step into his shooting line
 //   SUPPORT / RETURN  everyone else (ai/shape.js targets).
 // Ties resolve by player index, but each team only ever looks at its own
 // players, so neither team gets an index-order advantage here.
@@ -23,13 +25,13 @@
 // (BWM / PF bonus, noPress, pressRangeMul) and the marking (noMark).
 
 import { dist, isGK, isScripted, humanSlotOf, attackSign, ownGoalY, sincosAt } from '../common.js';
-import { WIDTH, LENGTH } from '../pitch.js';
+import { WIDTH, LENGTH, CX } from '../pitch.js';
 import { formationTarget } from './shape.js';
 import { FX, dutyRow } from '../tactics.js';
 import { slotOf } from '../state.js';
 import { formationOf } from '../teams.js';
 
-export const ROLE = Object.freeze({ NONE: 0, CHASE: 1, PRESS: 2, MARK: 3, RECEIVE: 4, SCREEN: 5, COVER: 6, OFFER: 7, RUN: 8, DOUBLE: 9 });
+export const ROLE = Object.freeze({ NONE: 0, CHASE: 1, PRESS: 2, MARK: 3, RECEIVE: 4, SCREEN: 5, COVER: 6, OFFER: 7, RUN: 8, DOUBLE: 9, BLOCK: 10 });
 const _t = new Float64Array(2);
 const _sc = new Float64Array(2);
 const KMAX = 5;
@@ -152,6 +154,8 @@ export function assignRoles(ctx, state, poss) {
     }
     // cover: a defender who stepped out (CHASE / PRESS) gets a team-mate behind him
     if (o && A.coverDrop_m > 0) cover(state, t, role, markOf);
+    // U29 (D-U29-1): close the shooting line (SIMULATION; blockRange_m absent = off)
+    if (o && A.blockRange_m > 0) block(state, t, o, role, markOf, A);
     // markers
     if (poss === 1 - t || (poss < 0 && b.lastTeam === 1 - t)) {
       let used = 0, spare = -1;
@@ -172,6 +176,17 @@ export function assignRoles(ctx, state, poss) {
         }
         if (best >= 0) { role[j] = ROLE.MARK; markOf[j] = best; used |= 1 << (best - (1 - t) * 11); }
       }
+      // U29 (D-U29-1, SIMULATION: aerialContest_m > 0): an opponent's ball in the air toward our box: a marker
+      // who reaches it within aerialSlack_s of his man attacks it (CHASE: header / dive header) instead of
+      // standing goal-side of him
+      if (A.aerialContest_m > 0 && b.owner < 0 && b.z > 0.8 && b.lastTeam === 1 - t) {
+        const og = ownGoalY(t, state.half), ax = b.x - CX, ay = b.y - og;
+        if (ax * ax + ay * ay < A.aerialContest_m * A.aerialContest_m) {
+          for (let j = t * 11 + 1; j < t * 11 + 11; j++) {
+            if (role[j] === ROLE.MARK && ctx.ttb[j] <= ctx.ttb[markOf[j]] + A.aerialSlack_s) role[j] = ROLE.CHASE;
+          }
+        }
+      }
     }
   }
 }
@@ -190,6 +205,32 @@ function cover(state, t, role, markOf) {
     }
     if (best >= 0) { role[best] = ROLE.COVER; markOf[best] = j; }
     return;
+  }
+}
+
+/**
+ * U29 BLOCK (D-U29-1): the opposing carrier o within blockRange_m of our goal centre: the `blockers`
+ * nearest AI outfield players that are free, marking or covering go to his shooting line, blockDist_m
+ * (+ blockStep_m for the second) from him toward the goal centre (target in ai/team.js; markOf = k).
+ */
+function block(state, t, o, role, markOf, A) {
+  const og = ownGoalY(t, state.half), gx = CX - o.x, gy = og - o.y, gd = Math.sqrt(gx * gx + gy * gy);
+  if (gd > A.blockRange_m || gd < 1) return;
+  const n = A.blockers > 0 ? A.blockers : 1;
+  for (let k = 0; k < n && k < 2; k++) {
+    const r = A.blockDist_m + k * A.blockStep_m;
+    if (r > gd - 1) break;
+    const px = o.x + (gx / gd) * r, py = o.y + (gy / gd) * r;
+    let best = -1, bd = 1e9;
+    for (let j = t * 11 + 1; j < t * 11 + 11; j++) {
+      const q = state.players[j], rj = role[j];
+      if (q.ctrl >= 0 || q.sentOff || isScripted(q.act) || q.act === 'down' || q.act === 'getup') continue;
+      if (rj !== 0 && rj !== ROLE.MARK && rj !== ROLE.COVER) continue;
+      const dx = q.x - px, dy = q.y - py, d2 = dx * dx + dy * dy;
+      if (d2 < bd) { bd = d2; best = j; }
+    }
+    if (best < 0) break;
+    role[best] = ROLE.BLOCK; markOf[best] = k;
   }
 }
 

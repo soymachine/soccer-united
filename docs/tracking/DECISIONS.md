@@ -2068,3 +2068,24 @@ browser tests.
 - The probe now counts attempts: kicks toward goal crossing within 7 m of the post, shots up to 40 m, volleys up to 25 m, headers in the box only. The gate's goals and on-target ratios use attempts.
 - The old count stays as `simShots` / goalsPerSimShot, so U25–U27 numbers can still be compared.
 - P9 A: arcade keeps the D-U27-3 strike error, so realism stays the goal in every mode.
+
+### D-U29-1: SIMULATION defenders close the shooting line and contest crosses (R4 P10, 2026-12-19)
+- Owner chose P10 A. The probe showed the shooter was usually under pressure (nearest opponent 3 m), but more than half of the shots left with nobody in the cone, and those scored 28 %.
+- New BLOCK role: one defender steps into the carrier's line within 28 m of goal. New aerial contest: a marker who is as quick to a cross as his man attacks the ball.
+- Blocked attempts went from 16 % to 23 % (real ~25 %). The keys are absent in arcade.
+- Recovery speed (returnSpeedMul / returnSprintBeyond_m) was tested and changed nothing measurable.
+
+### D-U29-2: SIMULATION cards follow the foul, and fewer soft penalties (R4 P11, 2026-12-19)
+- Owner chose P11 A. In U27, refereeMul was lowered to cut foul frequency in real time. Through cards.strictnessSev it also cut severity, so reckless yellows vanished.
+- In SIMULATION severity is no longer scaled (strictnessSev 0). The foul frequency now comes from refereeMul and the CPU tug rate.
+- The box-steal and aerial penalty chances come down to 0.1 and 0.03. DOGSO reds apply within 18 m and are seen 40 % of the time (cards.dogsoP; absent = always, with no PRNG draw).
+- Result per 90: fouls 52 → 28, 5.5 fouls per yellow, reds 1.45 → 0.58, penalties 2.95 → 2.0.
+
+### D-U29-3: a larger CPU strike error in SIMULATION only (R4 P12 B, 2026-12-19)
+- Owner chose P12 B: base 10° and pressed 10° in SIMULATION. Arcade keeps 3° / 5°, so its goals stay put.
+
+### D-U29-4: the realism probe counts penalties and curled shots, and on target from the outcome (R4, 2026-12-19)
+- Penalties are attempts in real statistics.
+- Curled shots leave aimed outside the post, so ~15 % of goals were not linked to any attempt.
+- On target is now a goal or save that the sim counts within 4 s of the attempt, not the direction at the kick.
+- Arcade reads 6/8 under the corrected probe, with unchanged play.

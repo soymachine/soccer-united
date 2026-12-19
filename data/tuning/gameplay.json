@@ -532,19 +532,25 @@
     "_U27_tempo_doc": "U27 P4 (D-U27-1): real tempo. ai.carrier: receiveHold_s 2 (an unpressed receiver, no opponent within holdFreeR_m 4, controls and carries the ball at holdSpeedMul 0.4 x his top speed for 2 s before deciding; arcade decides on the first tick), decideMul 4 (decisions every 1 s instead of 0.25 s; on top of the tactic tempoMul), dryAfter_s 90 / dryRamp_s 180 (shot urgency after 1.5 min without a shot, not 4 s: the arcade value is for its x18 clock), shootRange_m 28 (45); ai.utility.shotCost 0.04 (0). Measured (12 x 2x10 min): passes per real minute 33 -> 10.6 (real ~10), shots 3.2 -> 0.73 (real ~0.3).",
     "_U27_overlay_doc": "U27 P5 (D-U27-2): real dead-ball time. match.restartExtra_s (throw 4, corner 10, goal kick 9, free kick 10, penalty 20, kick-off 4): extra seconds the CPU taker waits after arriving (x 0.75..1.25; rules.award / beginKickoff; the walk to the ball at jogging speed adds the rest); goalFreeze_s 15 (arcade 2.5) + kickoff 4 s after a goal; clockAlwaysRuns: the clock runs through goals, kick-offs, staged fouls and run-ins (arcade stops it); ai.keeper hold_s 4 / holdWait_s 6 (arcade 1.2 / 2.8): the keeper holds a caught ball like a real one. A human taker still takes when he presses.",
     "_overlay_doc": "U26 P1 (D-U26-1), measured with realism.mjs --sim (40 matches, 2 x 45 min): real speeds and jogging. player: topSpeed 7.7 m/s with a narrower pace spread (base 0.95 + 0.015 per point: pace 1..10 = 0.965..1.1, real sprinters differ ~10 %, arcade 0.88..1.15); a CPU player running flat out adds x1.2 (ai/util.js moveToT) -> ~31-32 km/h mean top, ~38 max; accel 10 / decel 14 m/s2 (arcade 36.4 / 54.6: full speed in ~0.8 s instead of 0.3 s). ai.roles: returnSpeedMul 0.3 (a CPU player getting back into shape jogs ~8-9 km/h; arcade 0.7), returnSprintBeyond_m 40 (he only sprints back from farther; scaled with the pitch like the arcade 20), arriveK 0.5 (nearly in place he walks; arcade 2.5).",
+    "_U29_defend_doc": "U29 P10 (D-U29-1): ai.roles BLOCK (roles.js block: the carrier within blockRange_m 28 m of our goal centre -> the nearest free / marking AI outfield player goes blockDist_m 2.5 m from him on his line to our goal centre; blockers 1) and the aerial contest (an opponent's ball in the air within aerialContest_m 30 m of our goal: a marker who reaches it within aerialSlack_s 0.3 s of his man attacks it, CHASE). Absent keys = off (arcade). 64 x 2x10 min (realism.mjs): blocked attempts 16 -> 22 %, corner attempts down; goals barely move on their own.",
+    "_U29_aim_doc": "U29 P12 B (D-U29-3): ai.carrier.shotErr base_deg 3 -> 10 and press_deg 5 -> 10 in SIMULATION only (the CPU strike error of D-U27-3; arcade keeps 3 / 5).",
+    "_U29_cards_doc": "U29 P11 A (D-U29-2): the card follows the foul itself, not how often the referee whistles: cards.strictnessSev 0 (in SIMULATION refereeMul only scales foul frequency), yellowSeverity 1.3 -> 0.9; refereeMul [0.15, 0.2, 0.26], CPU tugP x0.45 (levels), aerialFoulP 0.1 -> 0.03 and boxStealFoulP 0.5 -> 0.1 (penalties); DOGSO red within dogsoDist_m 18 with dogsoP 0.4 (rules.js cardFor: absent = always, no PRNG draw). 32-64 x 2x10 min: fouls per 90 52 -> ~26, fouls per yellow 11.7 -> ~5, reds 1.45 -> ~0.3, penalties 3.6 -> ~1.5.",
     "overlay": {
       "gameplay": {
         "player": { "topSpeed_mps": 7.7, "speedAttrBase": 0.95, "speedAttrPerPoint": 0.015, "accel_mps2": 10, "decel_mps2": 14 },
         "match": { "restartExtra_s": { "throw": 4, "corner": 10, "goalkick": 9, "freekick": 10, "penalty": 20, "kickoff": 4 }, "goalFreeze_s": 15, "clockAlwaysRuns": true },
-        "tackle": { "refereeMul": [0.25, 0.35, 0.45] },
+        "tackle": { "refereeMul": [0.15, 0.2, 0.26], "yellowSeverity": 0.9, "aerialFoulP": 0.03, "boxStealFoulP": 0.1 },
+        "cards": { "strictnessSev": 0, "dogsoDist_m": 18, "dogsoP": 0.4 },
         "keeper": { "diveSpeed_mps": 9.5, "reaction_s": 0.12, "edgeMiss": 0.65, "accelMul": 3.6 }
       },
       "ai": {
-        "roles": { "returnSpeedMul": 0.3, "returnSprintBeyond_m": 40, "arriveK": 0.5, "headerAtGoal_m": 14 },
+        "roles": { "returnSpeedMul": 0.3, "returnSprintBeyond_m": 40, "arriveK": 0.5, "headerAtGoal_m": 14,
+          "aerialContest_m": 30, "aerialSlack_s": 0.3, "blockRange_m": 28, "blockers": 1, "blockDist_m": 2.5, "blockStep_m": 3 },
         "keeper": { "hold_s": 4, "holdWait_s": 6 },
-        "carrier": { "decideMul": 4, "dryAfter_s": 90, "dryRamp_s": 180, "shootRange_m": 28, "receiveHold_s": 2, "holdFreeR_m": 4, "holdSpeedMul": 0.4, "shootOpenCone": 0.4, "alwaysShoot_m": 6 },
+        "carrier": { "decideMul": 4, "dryAfter_s": 90, "dryRamp_s": 180, "shootRange_m": 28, "receiveHold_s": 2, "holdFreeR_m": 4, "holdSpeedMul": 0.4, "shootOpenCone": 0.4, "alwaysShoot_m": 6,
+          "shotErr": { "base_deg": 10, "press_deg": 10 } },
         "utility": { "shotCost": 0.06, "crossBase": 0, "crossPerMate": 0.02 },
-        "levels": { "easy": { "tugP": 0.18, "slideRate_perS": 0.5 }, "normal": { "tugP": 0.27, "slideRate_perS": 2.0 }, "hard": { "tugP": 0.3, "slideRate_perS": 2.8 } }
+        "levels": { "easy": { "tugP": 0.08, "slideRate_perS": 0.5 }, "normal": { "tugP": 0.12, "slideRate_perS": 2.0 }, "hard": { "tugP": 0.14, "slideRate_perS": 2.8 } }
       }
     }
   }

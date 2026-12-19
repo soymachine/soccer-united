@@ -5033,3 +5033,47 @@ Stream G2 (UI-U21 §6.1 row G2): every INTERNATIONAL CUP screen and the TEAM EDI
   - SIMULATION chances are too clear: on target 0.61 per attempt (real ~0.33) and in-box conversion 25 % (real ~15 %). Defending still works to the arcade clock → P10.
   - SIM card severity: 11.7 fouls per yellow and 1.45 reds per match → P11.
   - SIM pass completion 0.76.
+
+## U29/realism-R4 — 2026-12-19
+- Owner chose "Lo recomendado U29" (P10 A, P11 A, P12 B). Report in Spanish: docs/research/REALISM-U29-SIM.md. Decisions: D-U29-1..4.
+- **P10, SIMULATION defending:**
+  - src/game/ai/roles.js: new ROLE.BLOCK and `block()`. When the carrier is within `roles.blockRange_m` of our goal centre, the `blockers` nearest free, marking or covering AI outfield players take the role.
+  - Aerial contest: when an opponent's ball is in the air within `aerialContest_m` of our goal, a MARK player who reaches it within `aerialSlack_s` of his man becomes CHASE.
+  - src/game/ai/team.js: the BLOCK target is blockDist_m (+ blockStep_m) from the carrier, on his line to our goal centre.
+  - Every key is absent in the arcade tuning, so arcade play is unchanged.
+- **P11, cards and fouls:**
+  - src/game/rules.js `cardFor`: optional `cards.dogsoP`. When absent there is no PRNG draw, so arcade is unchanged.
+  - SIMULATION overlay:
+    - cards: strictnessSev 0, dogsoDist_m 18, dogsoP 0.4;
+    - tackle: refereeMul [0.15, 0.2, 0.26], yellowSeverity 0.9, aerialFoulP 0.03, boxStealFoulP 0.1;
+    - levels: tugP 0.08 / 0.12 / 0.14.
+- **P12 B:** SIMULATION overlay `ai.carrier.shotErr` base_deg 10 and press_deg 10. The other shotErr keys merge in from the base.
+- **tools/qa/realism.mjs:**
+  - Attempts include penalties and curled shots (CURL_M = carrier.curlMaxBend_m).
+  - On target is a goal or save the sim counts within 4 s of the attempt; aimedInside at the kick is kept as a diagnostic.
+  - New `ratios.attemptPressure`: nearest opponent, blockers in the shot cone, blocked share, rebound and set-piece shares, attempts by type and set piece.
+  - Per-match `attList` and `goalList`, plus foul kinds and card reasons.
+- **SIMULATION, 40 × 2×45 min, U28 → U29:**
+
+  | Metric | U28 | U29 |
+  |---|---|---|
+  | Goals | 11.7 | 9.0 |
+  | Attempts | 51 | 58 |
+  | Goals per attempt | 0.22 | 0.15 |
+  | Saves per on target | 0.69 | 0.75 |
+  | Blocked attempts | ~16 % | 23 % |
+  | Fouls | 52 | 28 |
+  | Fouls per yellow | 11.7 | 5.5 |
+  | Reds | 1.45 | 0.58 |
+  | Penalties | 2.95 | 2.0 |
+  | Ball in play (min) | 62 | 68 |
+  | Gate | 1/8 | 3/8 |
+
+- **Arcade:** play unchanged (1.275 goals); gate 6/8 under the corrected probe.
+- **Tests:** new tests/u29-sim-defend.test.mjs (2): BLOCK only in SIMULATION; the overlay keys are present and shotErr is merged. No golden changed.
+- **Verified:** non-browser 860: all pass except the known match-view failure, 1 todo. Browser 138: 136 pass, 2 todo, 0 fail.
+- **Open:**
+  - SIMULATION attempts 58 (real 25–30); with half the fouls, more play reaches the box → P13.
+  - Long shots: 9 % conversion from 16–25 m (real ~4 %).
+  - Penalties 2 per 90 → P14.
+  - Reds 0.58 per 90 → P15.

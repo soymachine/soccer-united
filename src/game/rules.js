@@ -980,7 +980,8 @@ function cardFor(ctx, state, by, victim, pen, defEnd) {
       if (j === by || q.sentOff || q.act === 'down' || q.act === 'getup' || q.act === 'roll') continue;
       if (Math.abs(q.y - gy) < dv - 0.5 && Math.abs(q.x - v.x) < Math.abs(q.y - v.y) + 6) goalSide++;
     }
-    if (dGoal < C.dogsoDist_m && goalSide <= C.dogsoMaxDefenders) {
+    // U29 (D-U29-2): cards.dogsoP (SIMULATION) = the referee sees an obvious chance; absent = always (no PRNG draw)
+    if (dGoal < C.dogsoDist_m && goalSide <= C.dogsoMaxDefenders && (C.dogsoP === undefined || rand(state) < C.dogsoP)) {
       if (!(pen && ctx.foulKind === 0)) return 3;
       return 1;
     }

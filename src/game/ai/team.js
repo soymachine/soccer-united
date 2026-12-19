@@ -154,6 +154,15 @@ function offBall(ctx, state, i, poss, sposs) {
       moveToT(ctx, state, i, _t, false, -1);   // −1 = roles.returnSprintBeyond_m (util.moveToT; U10: no double argument)
       return;
     }
+    case ROLE.BLOCK: {
+      // U29 (D-U29-1): into the carrier's shooting line, blockDist_m (+ blockStep_m) toward our goal centre
+      const o = state.players[b.owner], R = A.roles;
+      const ogy = ownGoalY(p.team, state.half), dx = CX - o.x, dy = ogy - o.y, l = sqrt(dx * dx + dy * dy) || 1;
+      const r = R.blockDist_m + w.markOf[i] * R.blockStep_m;
+      _t[0] = o.x + (dx / l) * r; _t[1] = o.y + (dy / l) * r;
+      moveToT(ctx, state, i, _t, true, 0);
+      return;
+    }
     case ROLE.COVER: {
       // U5: behind the defender who stepped out, toward our goal
       const c = state.players[w.markOf[i]];
