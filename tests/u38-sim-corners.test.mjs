@@ -8,7 +8,7 @@ const { T } = loadData();
 
 test('U38 keys only in the SIMULATION tuning', () => {
   const S = simTuning(T);
-  assert.ok(S.ai.utility.crossPerMate >= 0.05);
+  assert.ok(S.ai.utility.crossPerMate >= 0.03);   // U39 (D-U39-1): 0.06 -> 0.04
   assert.ok(S.gameplay.keeper.parryOutChance >= 0.5);
   assert.notEqual(T.gameplay.keeper.parryOutChance, S.gameplay.keeper.parryOutChance, 'arcade parry unchanged');
 });

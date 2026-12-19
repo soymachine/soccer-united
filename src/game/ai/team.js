@@ -41,7 +41,6 @@ import { diveHeadTarget } from '../actions.js';
 export { initAI, formationTarget, ROLE };
 
 const _t = new Float64Array(2);
-const _rm = new Float64Array(3);   // U39: receiver meet check (nearestOppR register)
 const AI_HEADER_MAX_V = 20;
 const AI_DIVE_SCAN_M = 12;       // m: U13 diving-header scan only for a ball this close (a flight_s look-ahead never reaches further)      // m/s: faster balls are blocked by the body, not headed (CPU, D-S6-4)
 
@@ -97,9 +96,7 @@ function offBall(ctx, state, i, poss, sposs) {
       const k = ctx.ttk[i], RB = A.roles.receive;
       // U26 (P3, D-U26-3): the pass receiver with time to spare jogs to a later point of the ball's path and
       // waits for it (arrives braking, faces it) instead of sprinting into the earliest one
-      let kw = w.role[i] === ROLE.RECEIVE && RB && RB.brake && b.owner < 0 ? receiveSpot(ctx, state, i, RB) : -1;
-      // U39 (P39, D-U39-2, SIM only): an opponent closing on the receiver: no waiting, he attacks the ball (meets the pass)
-      if (kw >= 0 && RB.meet_m > 0) { _rm[0] = p.x; _rm[1] = p.y; nearestOppR(state, p.team, _rm, 0); if (_rm[2] < RB.meet_m) kw = -1; }
+      const kw = w.role[i] === ROLE.RECEIVE && RB && RB.brake && b.owner < 0 ? receiveSpot(ctx, state, i, RB) : -1;
       if (kw >= 0) { _t[0] = ctx.path[kw * 3]; _t[1] = ctx.path[kw * 3 + 1]; moveToT(ctx, state, i, _t, false, 9999); }
       else { _t[0] = ctx.path[k * 3]; _t[1] = ctx.path[k * 3 + 1]; moveToT(ctx, state, i, _t, true, 0); }
       const ex = p.x - b.x, ey = p.y - b.y, d = sqrt(ex * ex + ey * ey), zc = b.z + ctx.BP.r, C = ctx.T.gameplay.controls;

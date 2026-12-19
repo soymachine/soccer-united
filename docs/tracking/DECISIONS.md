@@ -2192,3 +2192,14 @@ browser tests.
 ### D-U38-2: more CPU crosses and keeper parries to a corner in SIMULATION (R13 P34 A, 2026-12-19)
 - crossBase 0.03, crossPerMate 0.06 and parryOutChance 0.6.
 - Corners 5.2 → 7.2 per 90 (real ~10). Most real corners come from blocks and clearances (P38).
+
+### D-U39-1: SIMULATION crosses halfway between U38 and none (R14 P37 A, 2026-12-19)
+- 80 × 2×45 min per arm: crosses add ~4 attempts per 90 and no corners. The goal difference (0.16) is within noise.
+- With no crosses, onT per attempt leaves the real band (0.42). The middle values crossBase 0.015 and crossPerMate 0.04 keep crosses in the game with fewer attempts.
+
+### D-U39-2: receiver "meet the ball" not shipped; pass losses are a passer choice problem (R14 P39 A, 2026-12-19)
+- The receiver meeting the ball under pressure (4 / 7 m) and a larger waiting margin changed nothing. receiveSpot already stops waiting when an opponent can reach the path first.
+- Probe `gainRecv`:
+  - 58 % of ground passes won by the opponent are taken with the receiver 5 m+ away;
+  - 42 % are duels within 5 m.
+- The fix belongs in the passer's choice (P40), not in the receiver. The WIP code was reverted to keep no dead keys.

@@ -5369,3 +5369,42 @@ Stream G2 (UI-U21 §6.1 row G2): every INTERNATIONAL CUP screen and the TEAM EDI
   - Corners 7.2 (blocks and clearances) → P38.
   - Completion 0.75 → P39.
   - Saves 0.755 and fouls per yellow 8.1 sit just outside their bands.
+
+## U39/realism-R14 — 2026-12-19
+- Owner chose "Lo recomendado" (P37 A, P38 B = wait, P39 A). Report in Spanish: docs/research/REALISM-U39-SIM.md. Decisions: D-U39-1, D-U39-2.
+- **P37 A, crosses (80 × 2×45 min per arm, seed 201):**
+  - U38 crosses: 3.38 goals, 31.7 attempts, corners 6.66.
+  - Almost no crosses: 3.21 goals, 27.8 attempts, corners 6.69, and onT 0.42 (out of band).
+  - So crosses add ~4 attempts and no corners.
+  - `data/tuning/gameplay.json` `simulation.overlay` (`_U39_doc`): ai.utility crossBase 0.03 → 0.015, crossPerMate 0.06 → 0.04.
+- **P39 A, receiver meets the ball:**
+  - `ai.roles.receive.meet_m` (4 / 7 m) and receive.safe_s 0.8 left "pass gain recv pr" unchanged (~10.1 per 20 min, 64 × 2×10 min).
+  - The src/game/ai/team.js key was committed as WIP (1cc5561) and is now reverted. No game code changes this round.
+- **tools/qa/realism.mjs:** new per-match `gainRecv` for ground passes won by the opponent:
+  - receiver distance to the ball (<2 / 2–5 / 5–10 / 10+ m), time since the kick, ball speed at the kick;
+  - pass state now keeps `r`, `tick`, `v`;
+  - result: 42 % within 5 m, 58 % 5 m+ (43 % 10 m+), 91 % at 16 m/s+.
+- **Rejected trial:** ai.utility lossMul 3.5 gave completion 0.767 but 12.1 ppm.
+- **Tests:**
+  - new `tests/u39-sim-crosses.test.mjs`;
+  - `tests/u38-sim-corners.test.mjs` bound changed to crossPerMate ≥ 0.03.
+- **SIMULATION, 40 × 2×45 min, U38 → U39:**
+
+  | Metric | U38 | U39 |
+  |---|---|---|
+  | Goals | 3.43 | 3.10 |
+  | Attempts | 31.9 | 30.0 |
+  | onT per attempt | 0.39 | 0.41 |
+  | Saves per on-target | 0.755 | 0.782 |
+  | Completion | 0.753 | 0.758 |
+  | Corners | 7.2 | 6.8 |
+  | Set-piece share | 0.29 | 0.33 |
+  | Fouls per yellow | 8.1 | 7.2 |
+
+  - Gate 2/8: onT, set-piece share and late goals sit on band edges (noise).
+- **Arcade:** 1.275 goals, gate 6/8, unchanged.
+- **Verification:**
+  - non-browser 869 tests: only the known match-view failure plus 1 todo;
+  - browser suite: see the STATUS block;
+  - no golden hash changed (SIM-only overlay values).
+- **Open issues:** pass choice against interceptors (P40), duels at the receiver (P41), blocks and clearances (P38).

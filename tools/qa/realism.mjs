@@ -46,7 +46,7 @@ export function runRealismMatch(T, teams, o) {
     shotZone: { six: [0, 0], box: [0, 0], out: [0, 0] },      // [shots, goals]
     passBin: [[0, 0], [0, 0], [0, 0], [0, 0]], pressed: [0, 0], free: [0, 0], longAll: 0, passAll: 0,
     goalMin: [0, 0, 0, 0, 0, 0], setPieceGoals: 0, ownGoals: 0, openGoals: 0, homeGoals: 0, awayGoals: 0,
-    attempts: 0, attemptsIn: 0, attemptsOn: 0, attNearSum: 0, attTight: 0, attFree: 0, attBlockers: 0, attBlocked: 0, attType: {}, attReb: 0, attSP: 0, lastAttTick: [-1e9, -1e9], foulKind: {}, cardWhy: {}, possN: 0, lossThird: [0, 0, 0], lossHow: {}, throwHow: {}, passFail: {}, foulSub: {}, pOwnT: -1, pOwnTick: -1e9, lastTackleTick: -1e9, entry: null, entryOut: {}, spGoalKind: {}, cornerHow: {}, spDg: -1, pLastTouch: -1, kAny: null, boxEntries: 0, entryBehind: 0, entryHow: {}, entryAge: [0, 0, 0, 0], possT0: 0, pingPong: [0, 0, 0], lastLoss: [-1e9, -1e9], possTeam: -1, inBox: [0, 0], attAimIn: 0, attList: [], attSpin: [], goalList: [], lastKick: [null, null], liveS: 0, playS: 0, dist: 0, walkS: 0, fastS: 0, playerS: 0, sprints: 0, topKmh: 0, topKmhSum: 0,
+    attempts: 0, attemptsIn: 0, attemptsOn: 0, attNearSum: 0, attTight: 0, attFree: 0, attBlockers: 0, attBlocked: 0, attType: {}, attReb: 0, attSP: 0, lastAttTick: [-1e9, -1e9], foulKind: {}, cardWhy: {}, possN: 0, lossThird: [0, 0, 0], lossHow: {}, throwHow: {}, passFail: {}, gainRecv: {}, foulSub: {}, pOwnT: -1, pOwnTick: -1e9, lastTackleTick: -1e9, entry: null, entryOut: {}, spGoalKind: {}, cornerHow: {}, spDg: -1, pLastTouch: -1, kAny: null, boxEntries: 0, entryBehind: 0, entryHow: {}, entryAge: [0, 0, 0, 0], possT0: 0, pingPong: [0, 0, 0], lastLoss: [-1e9, -1e9], possTeam: -1, inBox: [0, 0], attAimIn: 0, attList: [], attSpin: [], goalList: [], lastKick: [null, null], liveS: 0, playS: 0, dist: 0, walkS: 0, fastS: 0, playerS: 0, sprints: 0, topKmh: 0, topKmhSum: 0,
   };
   const n = 22, wasSprint = new Uint8Array(n), top = new Float64Array(n);
   let lastShot = [null, null];                   // per team: { zone, tick }
@@ -127,7 +127,7 @@ export function runRealismMatch(T, teams, o) {
           for (let j = 0; j < n; j++) { const q = st.players[j]; if (q.team === p.team || q.sentOff) continue; near = Math.min(near, Math.hypot(q.x - p.x, q.y - p.y)); }
           const r = st.aux.passTo, q = r >= 0 ? st.players[r] : null;
           let mk = 0; if (q) for (let j = 0; j < n; j++) { const o2 = st.players[j]; if (o2.team !== p.team && !o2.sentOff && Math.hypot(o2.x - q.x, o2.y - q.y) < 2) mk = 1; }
-          pass = { team: p.team, x0: p.x, y0: p.y, pressed: near <= PRESS_M, type: e.type, dR: q ? Math.hypot(q.x - p.x, q.y - p.y) : 0, mk };
+          pass = { team: p.team, x0: p.x, y0: p.y, pressed: near <= PRESS_M, type: e.type, dR: q ? Math.hypot(q.x - p.x, q.y - p.y) : 0, mk, r, tick: st.tick, v: Math.round(Math.hypot(b.vx, b.vy)) };
         }
       } else if (e.kind === 'tackle') {   // U32: tackle events (won / slide)
         const k = (e.slide ? 'slide' : 'stand') + (e.won ? ':won' : ':lost'); x.lossHow['ev ' + k] = (x.lossHow['ev ' + k] ?? 0) + 1; x.lastTackleTick = st.tick;
@@ -188,6 +188,12 @@ export function runRealismMatch(T, teams, o) {
       const lt = b.lastTouch;
       if (st.tick - pendAtt.tick > 60 || st.phase !== 'play') pendAtt = null;
       else if (lt >= 0 && lt !== pendAtt.by) { const q = st.players[lt]; if (q.team !== pendAtt.team && lt % 11 !== 0) x.attBlocked++; pendAtt = null; }
+    }
+    // U39 (P39): an opponent gains a ground pass: receiver's distance to the ball, time since the kick, ball speed at the kick
+    if (b.owner >= 0 && pass && pass.type === 'pass' && pass.r >= 0 && st.players[b.owner].team !== pass.team) {
+      const q = st.players[pass.r], rd = Math.hypot(q.x - b.x, q.y - b.y), ts = (st.tick - pass.tick) * sim.dt;
+      const k = 'rd' + (rd < 2 ? '<2' : rd < 5 ? '2-5' : rd < 10 ? '5-10' : '10+') + ' t' + (ts < 1 ? '<1' : ts < 2 ? '1-2' : '2+') + ' v' + (pass.v < 12 ? '<12' : pass.v < 16 ? '12-16' : '16+');
+      x.gainRecv[k] = (x.gainRecv[k] ?? 0) + 1;
     }
     if (b.owner >= 0 && pass) endPass(st.players[b.owner].team === pass.team, b.x, b.y, 'gain');
     if (st.phase === 'play' && b.owner >= 0) {   // U30 diagnostics: possessions (owner team changes in play), where the loser lost it, box entries
