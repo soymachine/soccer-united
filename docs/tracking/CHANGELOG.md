@@ -5653,3 +5653,29 @@ Stream G2 (UI-U21 §6.1 row G2): every INTERNATIONAL CUP screen and the TEAM EDI
   - browser 136 pass, 2 todo, 0 fail;
   - no golden hash changed.
 - **Open issues:** goals 3.36 above band (P55), fouls per yellow 8.2 (P56), set-piece share 0.305.
+
+## U48/realism-R23 — 2026-12-20
+- Owner chose "Lo recomendado U48" (P55 A, P56 A wait). Report in Spanish: docs/research/REALISM-U48-SIM.md. Decision: D-U48-1.
+- **data/tuning/gameplay.json `simulation.overlay` (`_U48_doc`):** ai.carrier.shotErr press_deg 10 → 22, pressR_m 2.5 → 4. SIM only, the same gauss draw.
+- **Measured and not shipped (40 × 2×45):** press_deg 16 (goals 2.98).
+- **tests/u48-sim-shot-pressure.test.mjs:** the values live only in the SIMULATION tuning; arcade keeps 5 / 2.5.
+- **Cause (U47 rows, 80 × 2×45):**
+  - open-play foot shots in the box: 4.9 per 90, 1.37 goals, 28 %;
+  - under 9 m: ~40 %;
+  - a defender 1–2 m away gave 31 % against 26 % at 2–4 m, so pressure had no effect.
+- **SIMULATION, 80 × 2×45 min:**
+
+  | Metric | U47 | U48 |
+  |---|---|---|
+  | Goals | 3.36 | 2.95 |
+  | Goals per attempt | 0.126 | 0.111 |
+  | Attempts | 25.6 | 25.7 |
+  | Saves per on-target | 0.728 | 0.771 |
+
+  - Gate 3/8: saves out; late goals 79 v 80 and set-piece share 0.305 miss by noise.
+- **Arcade:** 1.275 goals, gate 6/8, unchanged.
+- **Verification:**
+  - non-browser 880 tests: the known match-view failure plus 1 todo;
+  - browser 136 pass, 2 todo, 0 fail;
+  - no golden hash changed.
+- **Open issues:** saves 0.77 (P57; pressed shots also go nearer the keeper), probe noise at 80 matches (P58), fouls per yellow 8.8.

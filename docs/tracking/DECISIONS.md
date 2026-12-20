@@ -2290,3 +2290,10 @@ browser tests.
   - gameplay.header.headErr_deg 4 → 14, so more headers miss (arcade keeps 4: same PRNG draws).
 - 80 × 2×45: on target 14.6 → 11.7, saves 0.80 → 0.73 (in band), gate 5/8; goals 3.03 → 3.36 (above band, P55).
 - Rejected: k 0.7 (more goals, the same saves); error 8 (onT 0.44).
+
+### D-U48-1: SIMULATION pressed CPU shots less accurate (R23 P55 A, 2026-12-20)
+- U47 rows: open-play box shots converted 28 % (real ~12–15 %), and a defender 1–2 m away did not lower it (31 % against 26 % at 2–4 m).
+- SIM ai.carrier.shotErr press_deg 10 → 22 and pressR_m 2.5 → 4. Same gauss draw; arcade keeps 5 / 2.5.
+- 80 × 2×45: goals 3.36 → 2.95, goals per attempt 0.111.
+- Trade-off: saves per on-target 0.73 → 0.77, because the extra error also sends shots nearer the keeper. Gate 5/8 → 3/8 (two of the misses are noise).
+- Rejected: press_deg 16 (goals 2.98 on 40 matches).
