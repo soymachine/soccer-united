@@ -5679,3 +5679,30 @@ Stream G2 (UI-U21 §6.1 row G2): every INTERNATIONAL CUP screen and the TEAM EDI
   - browser 136 pass, 2 todo, 0 fail;
   - no golden hash changed.
 - **Open issues:** saves 0.77 (P57; pressed shots also go nearer the keeper), probe noise at 80 matches (P58), fouls per yellow 8.8.
+
+## U49/realism-R24 — 2026-12-20
+- Owner chose "P57 A y P58 A". Report in Spanish: docs/research/REALISM-U49-SIM.md. Decision: D-U49-1.
+- **src/game/ai/carrier.js:** SIM only (`ai.carrier.shotErr.pressOut`). The inward share of the pressure part of a CPU shot error is turned toward the aimed post. Same gauss draw.
+- **data/tuning/gameplay.json `simulation.overlay` (`_U49_doc`):** shotErr.pressOut 1.
+- **Measured and not shipped:** pressOut 0.5.
+- **tests/u49-sim-shot-pressout.test.mjs:** the key lives only in the SIMULATION tuning.
+- **P58 A:** the final SIM probe uses 120 matches. The same config gave gate 7/8 on 40 matches and 4/8 on 120.
+- **SIMULATION, 120 × 2×45 min:**
+
+  | Metric | U48 (80) | U49 (120) |
+  |---|---|---|
+  | Goals | 2.95 | 2.79 |
+  | Goals per attempt | 0.111 | 0.102 |
+  | onT per attempt | 0.407 | 0.378 (in band) |
+  | Saves per on-target | 0.771 | 0.767 |
+  | Penalty goals | 0.43 | 0.52 |
+  | Set-piece share | 0.305 | 0.34 |
+  | Corners | 9.5 | 8.9 |
+
+  - Gate 4/8.
+- **Arcade:** 1.275 goals, gate 6/8, unchanged.
+- **Verification:**
+  - non-browser 881 tests: the known match-view failure plus 1 todo;
+  - browser 136 pass, 2 todo, 0 fail;
+  - no golden hash changed.
+- **Open issues:** penalty goals 0.52 (P59), saves 0.77 not caused by pressed shots (P60), corners 8.9, fouls per yellow 8.7.

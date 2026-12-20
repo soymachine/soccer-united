@@ -2297,3 +2297,9 @@ browser tests.
 - 80 × 2×45: goals 3.36 → 2.95, goals per attempt 0.111.
 - Trade-off: saves per on-target 0.73 → 0.77, because the extra error also sends shots nearer the keeper. Gate 5/8 → 3/8 (two of the misses are noise).
 - Rejected: press_deg 16 (goals 2.98 on 40 matches).
+
+### D-U49-1: SIMULATION pressure error sends a shot wide, not at the keeper; final probe 120 matches (R24 P57 A / P58 A, 2026-12-20)
+- U48's pressure error was symmetric, so half of it pushed corner-aimed shots toward the keeper.
+- SIM ai.carrier.shotErr.pressOut 1: the inward share of the pressure part is turned toward the aimed post. Same draw; arcade has no key.
+- 120 × 2×45: goals 2.79, onT per attempt 0.378 (in band); saves 0.767, unchanged, so the save excess is not from pressed shots. Gate 4/8.
+- P58 A: final SIM probes now run 120 matches; 40 matches gave 7/8 for the same config (noise ±0.27 goals).

@@ -347,11 +347,19 @@ function decide(ctx, state, i) {
       const SE = Cr.shotErr;
       if (SE) {
         R[0] = b.x; R[1] = b.y; nearestOppR(state, team, R, 0);
-        let sg = SE.base_deg;
+        let sg = SE.base_deg, sp = 0;
         if (dGoal > SE.fromM) sg += (dGoal - SE.fromM) * SE.perM_deg;
-        if (R[2] < SE.pressR_m) sg += SE.press_deg * (1 - R[2] / SE.pressR_m);
+        if (R[2] < SE.pressR_m) { sp = SE.press_deg * (1 - R[2] / SE.pressR_m); sg += sp; }
         gaussR(state, R, 22);
-        R[14] += R[22] * sg * (SE.attrBase - SE.attrPerPoint * p.attr.shooting) * DEG;
+        const am = (SE.attrBase - SE.attrPerPoint * p.attr.shooting) * DEG;
+        R[14] += R[22] * sg * am;
+        // U49 (P57 A, D-U49-1, SIM only: shotErr.pressOut absent in arcade): pressOut of the pressure part of
+        // the error goes toward the aimed post (out, not at the keeper): its inward share is turned outward.
+        // Same draw. A CCW turn moves the crossing point by −sign(gy − y) in x; out = sign(shotX − CX).
+        if (SE.pressOut !== undefined && sp > 0 && shotX !== CX) {
+          const ep = R[22] * sp * am, out = (shotX > CX ? 1 : -1) * (gy > b.y ? -1 : 1);
+          R[14] += SE.pressOut * ((ep < 0 ? -ep : ep) * out - ep);
+        }
       }
       request(ctx, i, REQ.SHOT, R[14] + aimNoise(ctx, state, Cr.shotNoiseBase + Cr.shotNoisePerPow * pw, team), pw, -1);
       ctx.reqErr[i] = R[15];                                  // SHOT requests: CPU spin (actions.executeRequests)
