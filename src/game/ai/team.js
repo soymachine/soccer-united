@@ -22,7 +22,7 @@
 
 import { skillAdvantage, skillIntent, skillDuel, knockChase, SK } from '../skills.js';   // U16/R1: a dribbling move's advantage window; U17/R2: CPU moves
 import { rand } from '../../engine/math/prng.js';
-import { CX, LENGTH, WIDTH, defendedEnd, objInPenaltyBox } from '../pitch.js';
+import { CX, LENGTH, WIDTH, GOAL, defendedEnd, objInPenaltyBox } from '../pitch.js';
 import { REQ, atan2, atan2R, sincosAt, sqrt, abs, isScripted, isGK, isBusy, attackGoalY, attackAngle, ownGoalY, attackSign } from '../common.js';
 import { keeperThink } from './keeper.js';
 import { carrier } from './carrier.js';
@@ -41,6 +41,7 @@ import { diveHeadTarget } from '../actions.js';
 export { initAI, formationTarget, ROLE };
 
 const _t = new Float64Array(2);
+const _rm = new Float64Array(3);   // U43: nearestOppR register (header clearance)
 const AI_HEADER_MAX_V = 20;
 const AI_DIVE_SCAN_M = 12;       // m: U13 diving-header scan only for a ball this close (a flight_s look-ahead never reaches further)      // m/s: faster balls are blocked by the body, not headed (CPU, D-S6-4)
 
@@ -386,7 +387,16 @@ const _n = new Float64Array(3);
 
 /** Header/volley aim: at goal when within 30 m of it, else upfield. */
 function headerAim(ctx, state, i) {
-  const p = state.players[i], agy = attackGoalY(p.team, state.half);
+  const p = state.players[i], agy = attackGoalY(p.team, state.half), HO = ctx.AIt[p.team].roles.headerOut;
+  // U43 (P45, D-U43-1, SIM only: roles.headerOut absent in arcade): a defender heading in his own box with an
+  // opponent within press_m puts it behind (toward his goal line, out_m outside the near post) with chance p
+  if (HO && objInPenaltyBox(p, defendedEnd(p.team, state.half))) {
+    _rm[0] = p.x; _rm[1] = p.y; nearestOppR(state, p.team, _rm, 0);
+    if (_rm[2] < HO.press_m && rand(state) < HO.p) {
+      const ogy = ownGoalY(p.team, state.half), sx = p.x < CX ? -1 : 1;
+      return atan2(ogy - p.y, CX + sx * (GOAL.halfWidth + HO.out_m) - p.x);
+    }
+  }
   return abs(agy - p.y) < (ctx.AIt[p.team].roles.headerAtGoal_m ?? 30) ? atan2(agy - p.y, CX - p.x) : attackAngle(p.team, state.half);
 }
 

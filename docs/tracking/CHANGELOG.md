@@ -5500,3 +5500,30 @@ Stream G2 (UI-U21 §6.1 row G2): every INTERNATIONAL CUP screen and the TEAM EDI
   - browser 136 pass, 2 todo, 0 fail;
   - no golden hash changed.
 - **Open issues:** corners from defenders' clearances (P45), long-ball share 0.048 (P46), fouls per yellow 8.8 (P47).
+
+## U43/realism-R18 — 2026-12-20
+- Owner chose "Lo recomendado U43" (P45 A, P46 A, P47 B). Report in Spanish: docs/research/REALISM-U43-SIM.md. Decisions: D-U43-1, D-U43-2.
+- **src/game/ai/team.js:** headerAim, a pressed defender in his own box heads it behind with `roles.headerOut` (SIM only); new `_rm` register; GOAL import.
+- **data/tuning/gameplay.json `simulation.overlay` (`_U43_doc`):** ai.roles.headerOut { press_m 3, p 0.25, out_m 6 }.
+- **tools/qa/realism.mjs:** 'punt' (goal kicks, keeper punts) counted as a pass type (Opta).
+- **Measured and not shipped:** headerOut p 0.35 / 0.6; utility.longCost 0.06 / 0.
+- **tests/u43-sim-corners.test.mjs:** the key lives only in the SIMULATION tuning.
+- **SIMULATION, 40 × 2×45 min, U42 → U43:**
+
+  | Metric | U42 | U43 |
+  |---|---|---|
+  | Corners | 5.9 | 9.5 |
+  | Throw-ins | 38.8 | 37.0 |
+  | Completion | 0.808 | 0.802 |
+  | Long-ball share | 0.048 | 0.067 (new count) |
+  | Goals | 2.98 | 3.00 |
+  | onT per attempt | 0.39 | 0.44 |
+  | Set-piece share | 0.31 | 0.35 |
+
+  - Gate 3/8.
+- **Arcade:** 1.275 goals, gate 6/8; completion 0.822 and long-ball share 0.14 under the new count.
+- **Verification:**
+  - non-browser 875 tests: only the known match-view failure plus 1 todo;
+  - browser 136 pass, 2 todo, 0 fail;
+  - no golden hash changed.
+- **Open issues:** CPU long-ball accuracy (P48), set-piece share and onT (P49).

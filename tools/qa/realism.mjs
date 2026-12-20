@@ -25,7 +25,8 @@ const { attackGoalY } = await imp('src/game/common.js');
 
 const SHOT_TYPES = new Set(['shot', 'chip', 'volley', 'header', 'penalty']);   // U29: penalties are attempts too
 const ATTEMPT_M = 40, ATTEMPT_VOLLEY_M = 25, ATTEMPT_WIDE_M = 7;   // U28: a shot / chip from farther, or a volley from beyond 25 m, is a long ball or a clearance; a header counts inside the box
-const PASS_TYPES = new Set(['pass', 'lob', 'cross', 'gkthrow', 'throwin', 'throw']);
+// U43 (P46, D-U43-2): 'punt' = goal kicks and keeper punts, which Opta counts as passes (and long balls)
+const PASS_TYPES = new Set(['pass', 'lob', 'cross', 'gkthrow', 'throwin', 'throw', 'punt']);
 const SET_PIECES = new Set(['corner', 'freekick', 'penalty', 'throw']);
 const SET_PIECE_S = 10;            // a goal within 10 s of a set-piece restart (no other restart between) = set-piece goal
 const SP_ZONE_M = 40;              // U38 (D-U38-1): a free kick / throw-in taken farther than this from the goal it attacks (× pitch length / 110 m) is a midfield restart (open play), as real set-piece stats count

@@ -2241,3 +2241,15 @@ browser tests.
 - throwHow: CPU clearances straight into touch went 8.4 → 12.2 per 90 after U41 (more clearances).
 - ai.carrier.clearAngle_deg [5, 20] in SIM. Arcade keeps 20..45 with the same single draw.
 - 64 × 2×10: clearances into touch 2.27 → 0.61 per match. 40 × 2×45: throw-ins 51.4 → 38.8, in band.
+
+### D-U43-1: SIMULATION pressed defenders head crosses behind (R18 P45 A, 2026-12-20)
+- ai/team.js headerAim with ai.roles.headerOut (SIM only; absent in arcade, so no PRNG draw):
+  - a CPU defender heading in his own box with an opponent within press_m 3;
+  - he heads toward his goal line, out_m 6 outside the near post, with chance p 0.25.
+- 64 × 2×10: corners 1.52 → 2.56 (p 0.35: 2.80). 40 × 2×45: corners 5.9 → 9.5, in band.
+- Set-piece share 0.31 → 0.35 and goals per corner 0.039 → 0.029.
+
+### D-U43-2: goal kicks and keeper punts count as passes in the realism probe (R18 P46 A, 2026-12-20)
+- realism.mjs PASS_TYPES now includes 'punt' (goal kicks, keeper punts), as Opta counts them.
+- SIM long-ball share 0.047 → 0.067, completion 0.804 → 0.800. Arcade gate unchanged (6/8).
+- A cheaper CPU long ball (longCost 0.06 / 0) reached a 0.105 / 0.143 share but completion fell to 0.736 / 0.667: CPU long balls succeed ~31 %. Not shipped; long-ball accuracy proposed as P48.
