@@ -5621,3 +5621,35 @@ Stream G2 (UI-U21 §6.1 row G2): every INTERNATIONAL CUP screen and the TEAM EDI
   - browser 136 pass, 2 todo, 0 fail;
   - no golden hash changed.
 - **Open issues:** on-target 14.6 per 90 (real 8–10) and saves 0.80 (P54), goals 3.03 (P55), fouls per yellow 8.8.
+
+## U47/realism-R22 — 2026-12-20
+- Owner chose "Lo recomendado" (P54 A, P55 A wait). Report in Spanish: docs/research/REALISM-U47-SIM.md. Decision: D-U47-1.
+- **src/game/ai/team.js `headerAim`:** SIM only (`ai.roles.headerCorner`). A header at goal aims k of the way from the goal centre to openGoalR's open point away from the keeper. No PRNG draw.
+- **data/tuning/gameplay.json `simulation.overlay` (`_U47_doc`):**
+  - ai.roles.headerCorner { block_m 0.6, k 1 };
+  - gameplay.header.headErr_deg 4 → 14 (arcade keeps 4, so the PRNG draws are the same).
+- **Measured and not shipped (40 × 2×45):** k 0.7, and header error 8 / none.
+- **tests/u47-sim-header-corner.test.mjs:** the keys and values live only in the SIMULATION tuning.
+- **Cause (U46 rows, 80 × 2×45):**
+  - foot shots on target already go to the corners (44 % scored there);
+  - of 6.6 on-target headers per 90, 3.5 crossed within 1 m of the centre, and headers scored 7 %;
+  - headerAim aimed at CX.
+- **SIMULATION, 80 × 2×45 min:**
+
+  | Metric | U46 | U47 |
+  |---|---|---|
+  | On target | 14.6 | 11.7 |
+  | Saves per on-target | 0.80 | 0.728 (in band) |
+  | onT per attempt | 0.45 | 0.407 |
+  | Attempts | 29.1 | 25.6 |
+  | Goals per attempt | 0.099 | 0.126 |
+  | Goals | 3.03 | 3.36 |
+  | Corners | 10.8 | 9.2 |
+
+  - Gate 5/8.
+- **Arcade:** 1.275 goals, gate 6/8, unchanged.
+- **Verification:**
+  - non-browser 879 tests: the known match-view failure plus 1 todo;
+  - browser 136 pass, 2 todo, 0 fail;
+  - no golden hash changed.
+- **Open issues:** goals 3.36 above band (P55), fouls per yellow 8.2 (P56), set-piece share 0.305.

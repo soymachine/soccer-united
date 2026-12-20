@@ -2281,3 +2281,12 @@ browser tests.
 - SIM ai.roles.headerLay { far_m 15, mate_m 12, free_m 2.5, side_deg 40 }: from 15 m out, head to the freest mate, else wide. No PRNG draw; arcade has no key.
 - 80 × 2×45: attempts 32.1 → 29.1 (in band), goals per attempt 0.099 (in band), saves 0.80, goals 3.03, gate 4/8.
 - Rejected: stronger lay-offs leave 20–24 attempts, mostly on target (onT 0.49–0.58).
+
+### D-U47-1: SIMULATION headers at goal aim at the open corner, with a wider error (R22 P54 A, 2026-12-20)
+- U46 rows: foot shots on target already go to the corners.
+- Headers did not: 3.5 of 6.6 on-target headers per 90 crossed within 1 m of the centre (keeper saves), because headerAim aimed at CX.
+- SIM:
+  - ai.roles.headerCorner { block_m 0.6, k 1 }: aim at openGoalR's point away from the keeper, as shots do;
+  - gameplay.header.headErr_deg 4 → 14, so more headers miss (arcade keeps 4: same PRNG draws).
+- 80 × 2×45: on target 14.6 → 11.7, saves 0.80 → 0.73 (in band), gate 5/8; goals 3.03 → 3.36 (above band, P55).
+- Rejected: k 0.7 (more goals, the same saves); error 8 (onT 0.44).

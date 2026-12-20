@@ -23,7 +23,7 @@
 import { skillAdvantage, skillIntent, skillDuel, knockChase, SK } from '../skills.js';   // U16/R1: a dribbling move's advantage window; U17/R2: CPU moves
 import { rand } from '../../engine/math/prng.js';
 import { CX, LENGTH, WIDTH, GOAL, defendedEnd, attackedEnd, objInPenaltyBox } from '../pitch.js';
-import { REQ, atan2, atan2R, sincosAt, sqrt, abs, isScripted, isGK, isBusy, attackGoalY, attackAngle, ownGoalY, attackSign } from '../common.js';
+import { REQ, openGoalR, atan2, atan2R, sincosAt, sqrt, abs, isScripted, isGK, isBusy, attackGoalY, attackAngle, ownGoalY, attackSign } from '../common.js';
 import { keeperThink } from './keeper.js';
 import { carrier } from './carrier.js';
 import { keeperCallPass } from './backpass.js';   // U17 J2: the single-player keeper's CALL (back pass)
@@ -41,6 +41,7 @@ import { diveHeadTarget } from '../actions.js';
 export { initAI, formationTarget, ROLE };
 
 const _t = new Float64Array(2);
+const _hc = new Float64Array(5);   // U47: openGoalR register (header placement)
 const _rm = new Float64Array(3);   // U43: nearestOppR register (header clearance)
 const AI_HEADER_MAX_V = 20;
 const AI_DIVE_SCAN_M = 12;       // m: U13 diving-header scan only for a ball this close (a flight_s look-ahead never reaches further)      // m/s: faster balls are blocked by the body, not headed (CPU, D-S6-4)
@@ -397,7 +398,17 @@ function headerAim(ctx, state, i) {
       return atan2(ogy - p.y, CX + sx * (GOAL.halfWidth + HO.out_m) - p.x);
     }
   }
-  if (abs(agy - p.y) < (ctx.AIt[p.team].roles.headerAtGoal_m ?? 30)) return atan2(agy - p.y, CX - p.x);
+  if (abs(agy - p.y) < (ctx.AIt[p.team].roles.headerAtGoal_m ?? 30)) {
+    // U47 (P54 A, D-U47-1, SIM only: roles.headerCorner absent in arcade): the header at goal went to the
+    // middle of the mouth (CX), straight at the keeper; aim k of the way to the open point far from him
+    // (openGoalR, block_m). No PRNG draw.
+    const HC = ctx.AIt[p.team].roles.headerCorner;
+    if (HC) {
+      _hc[0] = p.x; _hc[1] = p.y; _hc[2] = HC.block_m; openGoalR(state, p.team, agy, _hc, 0);
+      return atan2(agy - p.y, CX + (_hc[3] - CX) * HC.k - p.x);
+    }
+    return atan2(agy - p.y, CX - p.x);
+  }
   // U46 (P52 A, D-U46-1, SIM only: roles.headerLay absent in arcade): in the attacked box but too far to head
   // at goal, the straight-upfield header crossed the goal line inside the frame (a weak attempt the keeper always
   // had): from far_m out, head it to the freest mate within mate_m instead (opponent ≥ free_m from him), else lay it wide (side_deg
