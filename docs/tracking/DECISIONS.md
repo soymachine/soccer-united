@@ -2253,3 +2253,12 @@ browser tests.
 - realism.mjs PASS_TYPES now includes 'punt' (goal kicks, keeper punts), as Opta counts them.
 - SIM long-ball share 0.047 → 0.067, completion 0.804 → 0.800. Arcade gate unchanged (6/8).
 - A cheaper CPU long ball (longCost 0.06 / 0) reached a 0.105 / 0.143 share but completion fell to 0.736 / 0.667: CPU long balls succeed ~31 %. Not shipped; long-ball accuracy proposed as P48.
+
+### D-U44-1: SIMULATION long balls to free landing points, more of them (R19 P48 A, 2026-12-20)
+- Probe lobLand (first bounce of a CPU lofted pass), per 20 min:
+  - within 2 m of the receiver 3.4, 88 % kept;
+  - touched in the air 3.0, 85 % lost;
+  - 10 m+ off with an opponent nearer 1.9, nearly all lost.
+- Aim is fine; the choice was the problem. SIM ai.utility longContestMul 0.6 → 0.3, longCost 0.12 → 0.08.
+- 80 × 2×45 (P49 B: 80 matches for less noise): long-ball share 0.085, 32 m+ passes kept 0.53, completion 0.785, goals 2.83, gate 4/8.
+- Set-piece goals: free kicks 0.46 per match is the excess (corners 0.23, penalties 0.28 are about real).

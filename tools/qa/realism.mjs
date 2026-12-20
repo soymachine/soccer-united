@@ -47,7 +47,7 @@ export function runRealismMatch(T, teams, o) {
     shotZone: { six: [0, 0], box: [0, 0], out: [0, 0] },      // [shots, goals]
     passBin: [[0, 0], [0, 0], [0, 0], [0, 0]], pressed: [0, 0], free: [0, 0], longAll: 0, passAll: 0,
     goalMin: [0, 0, 0, 0, 0, 0], setPieceGoals: 0, ownGoals: 0, openGoals: 0, homeGoals: 0, awayGoals: 0,
-    attempts: 0, attemptsIn: 0, attemptsOn: 0, attNearSum: 0, attTight: 0, attFree: 0, attBlockers: 0, attBlocked: 0, attType: {}, attReb: 0, attSP: 0, lastAttTick: [-1e9, -1e9], foulKind: {}, cardWhy: {}, possN: 0, lossThird: [0, 0, 0], lossHow: {}, throwHow: {}, passFail: {}, gainRecv: {}, lobAll: {}, lobFail: {}, lobWhere: {}, foulSub: {}, pOwnT: -1, pOwnTick: -1e9, lastTackleTick: -1e9, entry: null, entryOut: {}, spGoalKind: {}, cornerHow: {}, spDg: -1, pLastTouch: -1, kAny: null, boxEntries: 0, entryBehind: 0, entryHow: {}, entryAge: [0, 0, 0, 0], possT0: 0, pingPong: [0, 0, 0], lastLoss: [-1e9, -1e9], possTeam: -1, inBox: [0, 0], attAimIn: 0, attList: [], attSpin: [], goalList: [], lastKick: [null, null], liveS: 0, playS: 0, dist: 0, walkS: 0, fastS: 0, playerS: 0, sprints: 0, topKmh: 0, topKmhSum: 0,
+    attempts: 0, attemptsIn: 0, attemptsOn: 0, attNearSum: 0, attTight: 0, attFree: 0, attBlockers: 0, attBlocked: 0, attType: {}, attReb: 0, attSP: 0, lastAttTick: [-1e9, -1e9], foulKind: {}, cardWhy: {}, possN: 0, lossThird: [0, 0, 0], lossHow: {}, throwHow: {}, passFail: {}, gainRecv: {}, lobAll: {}, lobFail: {}, lobWhere: {}, lobLand: {}, foulSub: {}, pOwnT: -1, pOwnTick: -1e9, lastTackleTick: -1e9, entry: null, entryOut: {}, spGoalKind: {}, cornerHow: {}, spDg: -1, pLastTouch: -1, kAny: null, boxEntries: 0, entryBehind: 0, entryHow: {}, entryAge: [0, 0, 0, 0], possT0: 0, pingPong: [0, 0, 0], lastLoss: [-1e9, -1e9], possTeam: -1, inBox: [0, 0], attAimIn: 0, attList: [], attSpin: [], goalList: [], lastKick: [null, null], liveS: 0, playS: 0, dist: 0, walkS: 0, fastS: 0, playerS: 0, sprints: 0, topKmh: 0, topKmhSum: 0,
   };
   const n = 22, wasSprint = new Uint8Array(n), top = new Float64Array(n);
   let lastShot = [null, null];                   // per team: { zone, tick }
@@ -69,6 +69,7 @@ export function runRealismMatch(T, teams, o) {
     // U41 (P42): lofted passes by the receiver's freedom at the kick (<3 / 3-6 / 6 m+) and length; on a failure
     // also the receiver's distance to the ball when it was lost (lobAll / lobFail)
     if (pass.type === 'lob' && pass.r >= 0) {
+      const lk = (pass.land ?? 'noBounce') + (ok ? ' ok' : ' fail'); x.lobLand[lk] = (x.lobLand[lk] ?? 0) + 1;
       const kb = 'f' + (pass.rf < 3 ? '<3' : pass.rf < 6 ? '3-6' : '6+') + ' d' + (pass.dR < 25 ? '<25' : pass.dR < 40 ? '25-40' : '40+');
       x.lobAll[kb] = (x.lobAll[kb] ?? 0) + 1;
       if (!ok && why) {
@@ -90,6 +91,13 @@ export function runRealismMatch(T, teams, o) {
   const m = runFunMatch(T, teams, { ...o, onTick(st, evs, sim) {
     const dt = sim.dt, b = st.ball;
     if (st.phase !== 'halftime' && st.phase !== 'end') x.liveS += dt;
+    // U44 (P48): a CPU lofted pass's first bounce: receiver / nearest opponent distance to the ball there
+    if (pass && pass.type === 'lob' && pass.q && pass.land === undefined && b.owner < 0 && b.z < 0.3 && st.tick - pass.tick > 20) {
+      let od = 1e9;
+      for (let j = 0; j < st.players.length; j++) { const o2 = st.players[j]; if (o2.team !== pass.team && !o2.sentOff) od = Math.min(od, Math.hypot(o2.x - b.x, o2.y - b.y)); }
+      const rd = Math.hypot(pass.q.x - b.x, pass.q.y - b.y), bk = (v) => (v < 2 ? '<2' : v < 5 ? '2-5' : v < 10 ? '5-10' : '10+');
+      pass.land = 'r' + bk(rd) + (od < rd ? ' oppNearer' : ' rcvNearer');
+    }
     for (const e of evs) {
       if (e.kind === 'phase') {
         if (e.phase in x.restarts && e.prev !== e.phase) x.restarts[e.phase]++;

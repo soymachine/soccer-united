@@ -5527,3 +5527,31 @@ Stream G2 (UI-U21 §6.1 row G2): every INTERNATIONAL CUP screen and the TEAM EDI
   - browser 136 pass, 2 todo, 0 fail;
   - no golden hash changed.
 - **Open issues:** CPU long-ball accuracy (P48), set-piece share and onT (P49).
+
+## U44/realism-R19 — 2026-12-20
+- Owner chose "Lo recomendado U44" (P48 A, P49 B). Report in Spanish: docs/research/REALISM-U44-SIM.md. Decision: D-U44-1.
+- **tools/qa/realism.mjs:** per-match `lobLand`: a CPU lofted pass's first bounce (receiver distance bucket, who is nearer, or no bounce) × outcome.
+- **data/tuning/gameplay.json `simulation.overlay` (`_U44_doc`):** ai.utility longContestMul 0.3, longCost 0.08.
+- **Measured and not shipped:** 0.3/0.06, 0.2+0.3 s/0.03, 0.2+0.3 s/0.08, 0.3/0.09.
+- **tests/u44-sim-longball.test.mjs:** the values live only in the SIMULATION tuning.
+- **SIMULATION, 80 × 2×45 min (P49 B):**
+
+  | Metric | U43 (40 matches) | U44 (80 matches) |
+  |---|---|---|
+  | Long-ball share | 0.067 | 0.085 |
+  | 32 m+ passes kept | — | 0.53 |
+  | Completion | 0.802 | 0.785 |
+  | Goals | 3.00 | 2.83 |
+  | Attempts | 29.6 | 32.3 |
+  | onT per attempt | 0.44 | 0.40 |
+  | Corners | 9.5 | 10.7 |
+  | Set-piece share | 0.35 | 0.345 |
+
+  - Gate 4/8.
+  - Free-kick goals per match: 0.46 (0.25 within 25 m, 0.21 at 25–40 m).
+- **Arcade:** 1.275 goals, gate 6/8, unchanged.
+- **Verification:**
+  - non-browser 876 tests: only the known match-view failure plus 1 todo;
+  - browser 136 pass, 2 todo, 0 fail;
+  - no golden hash changed.
+- **Open issues:** free-kick goals (P50), saves per on-target 0.81 and attempts 32 (P51), fouls per yellow 8.5.
