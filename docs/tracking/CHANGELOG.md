@@ -5809,3 +5809,7 @@ Stream G2 (UI-U21 §6.1 row G2): every INTERNATIONAL CUP screen and the TEAM EDI
   - local headless check: title shows V0.10.0, no console or page errors;
   - live https://soccer-united-game.web.app serves version.js 0.10.0, no console errors;
   - `/.env` returns 404.
+
+## U52/orchestrator — main merged at 0.10.0 (2026-12-20)
+- The owner approved the merge ("Merge a main"). `main` fast-forwarded 805832a → aa2aca6: 36 commits, U24–U52 plus the 0.10.0 deploy record, no merge commit.
+- `main` now matches the deployed Hosting version 0421db61b8267cd4.
