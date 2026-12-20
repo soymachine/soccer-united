@@ -2220,3 +2220,13 @@ browser tests.
 - ai/lanes.js only counts an interceptor at a point if he also beats the receiver there by contest_s. SIM ai.lanes.contest_s -0.05 → -0.3.
 - 64 × 2×10 min: completion 0.752 → 0.772, opponent gains 17.9 → 11.7, 9.8 ppm. -0.3 was the peak of -0.2 / -0.3 / -0.5. react_s 0, pBase 0.45 and ballSpeedFrac 0.65 lowered completion.
 - 40 × 2×45: goals 3.10 → 2.80 and passes 982 → 889, both in the real band. Completion only 0.758 → 0.760, because failed lofted passes and crosses now weigh more.
+
+### D-U41-1: SIMULATION long ball checks who reaches its landing point (R16 P42 A, 2026-12-20)
+- Probe lobAll / lobFail / lobWhere: ~52 % of CPU lofted passes failed even with the receiver 6 m+ free at the kick. Most were lost with him 10 m+ from the ball.
+- ai/carrier.js longContested (SIM only; keys absent in arcade): an opponent reaching the landing point within the flight time + longLand_s contests it, so pL × longContestMul. Values: longLand_s 0, longContestMul 0.6.
+- 32 × 2×10: completion 0.768 → 0.795, long-ball share 0.063 → 0.056. Harsher versions (× 0.4, +0.5 s) gave more completion but fewer long balls, already below the real band.
+- 40 × 2×45: completion 0.760 → 0.807, in band. Throw-ins 45.8 → 51.4.
+
+### D-U41-2: blocks need a new defender action; no tuning shipped (R16 P38 A, 2026-12-20)
+- Tested without effect on corners: 2 blockers, closer blockers, shotBlock.outChance 0.8 / 0.95, and a cap on an outfielder trapping a shot.
+- Shots deflected out off an outfielder are ~0.02 per 20 min: SIM shots almost never touch the blocker. A block act (leg / slide into the shot) is proposed as P43.

@@ -5448,3 +5448,30 @@ Stream G2 (UI-U21 §6.1 row G2): every INTERNATIONAL CUP screen and the TEAM EDI
   - browser 136 pass, 2 todo, 0 fail;
   - no golden hash changed.
 - **Open issues:** failed lofted passes (~60 per 90) and crosses (~51) now dominate pass failures (P42); duels at the receiver (P41); blocks and clearances (P38).
+
+## U41/realism-R16 — 2026-12-20
+- Owner chose "Recomendado" (P42 A, P41 B, P38 A). Report in Spanish: docs/research/REALISM-U41-SIM.md. Decisions: D-U41-1, D-U41-2.
+- **src/game/ai/carrier.js:** `longContested` plus the long-ball pL scaling under `U.longLand_s !== undefined` (SIM only; no PRNG draw).
+- **data/tuning/gameplay.json `simulation.overlay` (`_U41_doc`):** ai.utility longLand_s 0, longContestMul 0.6.
+- **tools/qa/realism.mjs:** per-match `lobAll` / `lobFail` (receiver freedom × length), `lobWhere` (failure kind × receiver distance). The pass record keeps the receiver `q` and `rf`.
+- **P38, measured and not shipped:** roles.blockers 2, blockDist_m 1.8 / blockStep_m 2, gameplay.shotBlock.outChance 0.8 / 0.95, and a dribble.shotTrapMax_mps cap of 5 / 8 (code reverted).
+- **tests/u41-sim-longball.test.mjs:** the keys live only in the SIMULATION tuning.
+- **SIMULATION, 40 × 2×45 min, U40 → U41:**
+
+  | Metric | U40 | U41 |
+  |---|---|---|
+  | Completion | 0.760 | 0.807 |
+  | Goals | 2.80 | 2.58 |
+  | Attempts | 29.4 | 28.0 |
+  | Passes | 889 | 860 |
+  | Long-ball share | 0.061 | 0.048 |
+  | Throw-ins | 45.8 | 51.4 |
+  | Corners | 5.8 | 6.0 |
+
+  - Gate 3/8: onT, completion, set-piece share.
+- **Arcade:** 1.275 goals, gate 6/8, unchanged.
+- **Verification:**
+  - non-browser 873 tests: only the known match-view failure plus 1 todo;
+  - browser 136 pass, 2 todo, 0 fail;
+  - no golden hash changed.
+- **Open issues:** a real block act (P43), throw-ins and long-ball share (P44), duels at the receiver (P41).

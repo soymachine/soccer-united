@@ -290,7 +290,10 @@ function decide(ctx, state, i) {
       if ((q.y - og) * sgn > offLim) continue;
       R[0] = q.x; R[1] = q.y; nearestOppR(state, team, R, 0);
       const lf = (R[2] - U.longFreeMin_m) / U.longFreeRange_m + (q.attr.heading - 5) * U.pLPerHeading;   // U5 heading
-      const pL = lf < U.longPClamp[0] ? U.longPClamp[0] : lf > U.longPClamp[1] ? U.longPClamp[1] : lf;
+      let pL = lf < U.longPClamp[0] ? U.longPClamp[0] : lf > U.longPClamp[1] ? U.longPClamp[1] : lf;
+      // U41 (P42, D-U41-1, SIM only): an opponent who reaches the landing point (actions.longBall: the mate's
+      // position + his run × flight time × lead) within longLand_s of the ball contests it: pL × longContestMul
+      if (U.longLand_s !== undefined) { R[0] = q.x; R[1] = q.y; R[2] = q.vx; R[3] = q.vy; if (longContested(ctx, state, team, R, U.longLand_s)) pL *= U.longContestMul; }
       R[0] = q.x; R[1] = q.y; posValueR(ctx, team, half, R, 0);
       const vMine = R[2];
       R[0] = q.x; R[1] = q.y; posValueR(ctx, 1 - team, half, R, 0);
@@ -539,4 +542,20 @@ function curlShot(ctx, p, gy, shotX, pw) {
   R[20] = (S.vxy_mps[0] + (S.vxy_mps[1] - S.vxy_mps[0]) * pw) * (S.attrBase + S.attrPerPoint * p.attr.shooting);
   curlAimR(ctx, ctx.AI.carrier.curlSpin, R, 16);
   R[14] = R[16]; R[15] = R[17];
+}
+
+/**
+ * U41 (P42): would an opponent reach the landing point of a long ball to a mate at R[0..1] running R[2..3]
+ * no later than the ball's flight time + slack s? (react 0.12 s + distance − 1 m reach over his top speed)
+ */
+function longContested(ctx, state, team, R, slack) {
+  const K = ctx.T.gameplay.kicks.long, pl = ctx.T.gameplay.player;
+  const t = (2 * K.vz_mps * ctx.BP.aimVzK) / ctx.BP.g, lx = R[0] + R[2] * t * K.lead, ly = R[1] + R[3] * t * K.lead;
+  for (let k = (1 - team) * 11; k < (1 - team) * 11 + 11; k++) {
+    const o = state.players[k];
+    if (o.sentOff) continue;
+    const dx = lx - o.x, dy = ly - o.y, d = sqrt(dx * dx + dy * dy) - 1;
+    if (0.12 + (d > 0 ? d : 0) / (pl.topSpeed_mps * (pl.speedAttrBase + pl.speedAttrPerPoint * o.attr.speed)) <= t + slack) return true;
+  }
+  return false;
 }
