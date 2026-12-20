@@ -2273,3 +2273,11 @@ browser tests.
   - no PRNG draw; arcade has no key.
 - 80 × 2×45: free-kick goals 0.46 → 0.225, set-piece share 0.345 → 0.258, goals 2.76, gate 4/8.
 - Rejected: gap 1.2 (−92 % in the short probe, too tight); zone 16 / gap 2 (similar, kept the wider zone).
+
+### D-U46-1: SIMULATION far box headers go to a free mate or wide, not straight upfield (R21 P52 A, 2026-12-20)
+- U45 rows (80 × 2×45): 20 of 32 attempts per 90 were headers converting ~1 % (real ~15–25 % of attempts, ~10 %).
+- 10.2 of those headers came from 12 m+, with 0.04 goals and onT 0.2.
+- Cause: beyond roles.headerAtGoal_m (10) headerAim heads straight upfield, which inside the box crosses the goal frame (a weak attempt) and keeps header chains going.
+- SIM ai.roles.headerLay { far_m 15, mate_m 12, free_m 2.5, side_deg 40 }: from 15 m out, head to the freest mate, else wide. No PRNG draw; arcade has no key.
+- 80 × 2×45: attempts 32.1 → 29.1 (in band), goals per attempt 0.099 (in band), saves 0.80, goals 3.03, gate 4/8.
+- Rejected: stronger lay-offs leave 20–24 attempts, mostly on target (onT 0.49–0.58).

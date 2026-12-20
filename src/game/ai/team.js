@@ -22,7 +22,7 @@
 
 import { skillAdvantage, skillIntent, skillDuel, knockChase, SK } from '../skills.js';   // U16/R1: a dribbling move's advantage window; U17/R2: CPU moves
 import { rand } from '../../engine/math/prng.js';
-import { CX, LENGTH, WIDTH, GOAL, defendedEnd, objInPenaltyBox } from '../pitch.js';
+import { CX, LENGTH, WIDTH, GOAL, defendedEnd, attackedEnd, objInPenaltyBox } from '../pitch.js';
 import { REQ, atan2, atan2R, sincosAt, sqrt, abs, isScripted, isGK, isBusy, attackGoalY, attackAngle, ownGoalY, attackSign } from '../common.js';
 import { keeperThink } from './keeper.js';
 import { carrier } from './carrier.js';
@@ -397,7 +397,27 @@ function headerAim(ctx, state, i) {
       return atan2(ogy - p.y, CX + sx * (GOAL.halfWidth + HO.out_m) - p.x);
     }
   }
-  return abs(agy - p.y) < (ctx.AIt[p.team].roles.headerAtGoal_m ?? 30) ? atan2(agy - p.y, CX - p.x) : attackAngle(p.team, state.half);
+  if (abs(agy - p.y) < (ctx.AIt[p.team].roles.headerAtGoal_m ?? 30)) return atan2(agy - p.y, CX - p.x);
+  // U46 (P52 A, D-U46-1, SIM only: roles.headerLay absent in arcade): in the attacked box but too far to head
+  // at goal, the straight-upfield header crossed the goal line inside the frame (a weak attempt the keeper always
+  // had): from far_m out, head it to the freest mate within mate_m instead (opponent ≥ free_m from him), else lay it wide (side_deg
+  // off the attack axis toward his own side). No PRNG draw.
+  const HL = ctx.AIt[p.team].roles.headerLay;
+  if (HL && abs(agy - p.y) >= HL.far_m && objInPenaltyBox(p, attackedEnd(p.team, state.half))) {
+    let best = -1, bf = HL.free_m;
+    for (let j = p.team * 11 + 1; j < p.team * 11 + 11; j++) {
+      const q = state.players[j];
+      if (j === i || q.sentOff) continue;
+      const dx = q.x - p.x, dy = q.y - p.y;
+      if (dx * dx + dy * dy > HL.mate_m * HL.mate_m) continue;
+      _rm[0] = q.x; _rm[1] = q.y; nearestOppR(state, p.team, _rm, 0);
+      if (_rm[2] > bf) { bf = _rm[2]; best = j; }
+    }
+    if (best >= 0) return atan2(state.players[best].y - p.y, state.players[best].x - p.x);
+    const a = attackAngle(p.team, state.half), s = (p.x < CX ? 1 : -1) * attackSign(p.team, state.half);
+    return a + s * HL.side_deg * Math.PI / 180;
+  }
+  return attackAngle(p.team, state.half);
 }
 
 /** CPU slide tackle near an opposing carrier (rate level.slideRate_perS, from in front/side). */

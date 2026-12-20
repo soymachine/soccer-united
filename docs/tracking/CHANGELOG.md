@@ -5589,3 +5589,35 @@ Stream G2 (UI-U21 §6.1 row G2): every INTERNATIONAL CUP screen and the TEAM EDI
   - browser 136 pass, 2 todo, 0 fail;
   - no golden hash changed.
 - **Open issues:** saves 0.82 and attempts 32 (P52), fouls per yellow 7.7 (P53), onT 0.41 just above its band.
+
+## U46/realism-R21 — 2026-12-20
+- Owner chose "Sigue lo recomendado" (P52 A, P53 A wait). Report in Spanish: docs/research/REALISM-U46-SIM.md. Decision: D-U46-1.
+- **src/game/ai/team.js `headerAim`:** SIM only (`ai.roles.headerLay`). In the attacked box, at far_m or more from goal, a CPU header goes to the freest mate within mate_m (nearest opponent > free_m), else side_deg wide toward his own side, instead of straight upfield. No PRNG draw.
+- **data/tuning/gameplay.json `simulation.overlay` (`_U46_doc`):** ai.roles.headerLay { far_m 15, mate_m 12, free_m 2.5, side_deg 40 }.
+- **Measured and not shipped (40 × 2×45):**
+  - far 0 / 13: too few attempts (19.8 / 23.0), onT 0.54 / 0.49;
+  - headerAtGoal_m 13 plus lay-off: 23.6.
+- **tests/u46-sim-header-lay.test.mjs:** the key lives only in the SIMULATION tuning.
+- **Cause (U45 rows, 80 × 2×45):**
+  - 20 of 32 attempts per 90 were headers converting ~1 %;
+  - 10.2 of them from 12 m+ (0.04 goals, onT 0.2): straight-upfield headers whose line crosses the goal frame.
+- **SIMULATION, 80 × 2×45 min:**
+
+  | Metric | U45 | U46 |
+  |---|---|---|
+  | Attempts | 32.1 | 29.1 |
+  | Headers | 20.2 | 16.9 |
+  | Goals | 2.76 | 3.03 |
+  | Goals per attempt | 0.080 | 0.099 (in band) |
+  | onT per attempt | 0.41 | 0.45 |
+  | Saves per on-target | 0.817 | 0.80 |
+  | Set-piece goal share | 0.258 | 0.31 |
+  | Fouls per yellow | 7.7 | 8.8 |
+
+  - Gate 4/8.
+- **Arcade:** 1.275 goals, gate 6/8, unchanged.
+- **Verification:**
+  - non-browser 878 tests: the known match-view failure plus 1 todo;
+  - browser 136 pass, 2 todo, 0 fail;
+  - no golden hash changed.
+- **Open issues:** on-target 14.6 per 90 (real 8–10) and saves 0.80 (P54), goals 3.03 (P55), fouls per yellow 8.8.
