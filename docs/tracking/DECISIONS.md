@@ -2214,3 +2214,9 @@ browser tests.
   - SHOOT: shot. A corner's SHOOT was a power cross; that cross stays on a held A.
 - Throw-ins, goal kicks, kick-offs and penalties are unchanged. CPU takers are unchanged.
 - The mode travels in ctx.reqTo (common.RESTART_LOFT / RESTART_THRU / RESTART_SHOT, -3..-5) to actions.restartKick, which calls the open-play loftPass / thruPass / shoot.
+
+### D-U40-1: SIMULATION passer wants the receiver 0.3 s clearer of an interceptor (R15 P40 A, 2026-12-20)
+- U39's gainRecv showed 58 % of ground passes won by the opponent are cut well before the receiver.
+- ai/lanes.js only counts an interceptor at a point if he also beats the receiver there by contest_s. SIM ai.lanes.contest_s -0.05 → -0.3.
+- 64 × 2×10 min: completion 0.752 → 0.772, opponent gains 17.9 → 11.7, 9.8 ppm. -0.3 was the peak of -0.2 / -0.3 / -0.5. react_s 0, pBase 0.45 and ballSpeedFrac 0.65 lowered completion.
+- 40 × 2×45: goals 3.10 → 2.80 and passes 982 → 889, both in the real band. Completion only 0.758 → 0.760, because failed lofted passes and crosses now weigh more.

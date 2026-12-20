@@ -5424,3 +5424,27 @@ Stream G2 (UI-U21 §6.1 row G2): every INTERNATIONAL CUP screen and the TEAM EDI
   - non-browser 871 tests: only the known match-view failure plus 1 todo;
   - browser 136 pass, 2 todo, 0 fail;
   - no golden hash changed.
+
+## U40/realism-R15 — 2026-12-20
+- Owner said "Sí" to the recommended options (P40 A, P41 B, P38 B). Report in Spanish: docs/research/REALISM-U40-SIM.md. Decision: D-U40-1.
+- **data/tuning/gameplay.json `simulation.overlay` (`_U40_doc`):** ai.lanes.contest_s -0.3. Arcade keeps -0.05.
+- **Measured and not shipped (64 × 2×10 min):** contest_s -0.2 / -0.5, lanes react_s 0, pBase 0.45, ballSpeedFrac 0.65.
+- **tests/u40-sim-lanes.test.mjs:** the key lives only in the SIMULATION tuning.
+- **SIMULATION, 40 × 2×45 min, U39 → U40:**
+
+  | Metric | U39 | U40 |
+  |---|---|---|
+  | Goals | 3.10 | 2.80 |
+  | Attempts | 30.0 | 29.4 |
+  | Passes | 982 | 889 |
+  | Completion | 0.758 | 0.760 |
+  | Ground passes won by the opponent | 93 | 66 |
+  | Corners | 6.8 | 5.8 |
+
+  - Gate 3/8.
+- **Arcade:** 1.275 goals, gate 6/8, unchanged.
+- **Verification:**
+  - non-browser 872 tests: only the known match-view failure plus 1 todo;
+  - browser 136 pass, 2 todo, 0 fail;
+  - no golden hash changed.
+- **Open issues:** failed lofted passes (~60 per 90) and crosses (~51) now dominate pass failures (P42); duels at the receiver (P41); blocks and clearances (P38).
