@@ -5,6 +5,7 @@
 //   ?home=BRA&away=SCO  teams.json codes (default: first two teams)
 //   ?half=<s>           half length in seconds (default gameplay.match.halfLength_s)
 //   ?cpu=1              CPU vs CPU (no humans)      ?p2=1  P2 human on the away team
+//   ?sim=1              U53: SIMULATION match (aux.sim, its tuning, real pitch) for visual QA
 //   ?diff=easy|normal|hard   difficulty               ?form=4-3-3,5-3-2  formations
 //   ?seed=<n>           (main.js) match seed
 //   ?net=loopback       S8a dev mode: host + guest in one page through the
@@ -57,7 +58,10 @@ export async function create(ctx) {
     home: q.home, away: q.away, seed: params.seed >>> 0, humans,
     halfLength_s: Number(q.half) > 0 ? Number(q.half) : undefined,
     formations: form && form.length === 2 ? form : undefined,
+    // U53 (P66 A): ?sim=1 = a SIMULATION match (aux.sim: its own tuning, the real pitch) for visual QA
+    ...(q.sim === '1' ? { sim: true, pitchScale: 1 } : {}),
   });
+  if (q.sim === '1') setup.sim = true;   // (matchSetup may not copy it, as in scenes/play.js)
   const state = createMatch(setup);
   const prev = createMatch(setup);
   const sim = createSim(T);

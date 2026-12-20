@@ -108,6 +108,7 @@ export function runRealismMatch(T, teams, o) {
         if (restart) { restart.n = (restart.n ?? 0) + 1; if (restart.n === 1) restart.t1 = e.type; }   // U45 (P50): kicks since the restart
         const p = st.players[e.by];
         x.lastKick[p.team] = [e.type, Math.round(Math.abs(attackGoalY(p.team, st.half) - p.y) * 10) / 10, st.tick, e.by];
+        const kPrev = x.kAny;   // U53 (P65): the kick before this one (what a header / shot came from)
         x.kAny = [e.type, st.tick, e.by, p.team];
         if (pass) endPass(p.team === pass.team, p.x, p.y, 'touch');
         if (SHOT_TYPES.has(e.type)) {
@@ -141,7 +142,9 @@ export function runRealismMatch(T, teams, o) {
             x.attList.push([e.type, kickZone[p.team], Math.round(dy * 10) / 10, Math.round(near * 10) / 10, blk, restart && (st.tick - restart.tick) * dt <= SET_PIECE_S ? restart.kind : '', Math.round(off * 10) / 10, 0, st.tick, p.team, 0,
               // U37 (P32): ball speed m/s, keeper: metres off his line, lateral gap to where the ball crosses the line, act
               ...(() => { const gk = st.players[(1 - p.team) * 11], cx = (gy - b.y) * b.vy > 0 ? b.x + (b.vx * (gy - b.y)) / b.vy : b.x;
-                return [Math.round(Math.hypot(b.vx, b.vy) * 10) / 10, Math.round(Math.abs(gk.y - gy) * 10) / 10, Math.round(Math.abs(gk.x - cx) * 10) / 10, gk.act]; })()]);
+                return [Math.round(Math.hypot(b.vx, b.vy) * 10) / 10, Math.round(Math.abs(gk.y - gy) * 10) / 10, Math.round(Math.abs(gk.x - cx) * 10) / 10, gk.act]; })(),
+              // U53 (P65): the previous kick: type, by a team-mate (1) / opponent (0), seconds before
+              kPrev ? kPrev[0] : '', kPrev ? (kPrev[3] === p.team ? 1 : 0) : -1, kPrev ? Math.round((st.tick - kPrev[1]) * dt * 10) / 10 : -1]);
             if (restart && (st.tick - restart.tick) * dt <= SET_PIECE_S) { x.attSP++; x.attType['sp_' + restart.kind] = (x.attType['sp_' + restart.kind] ?? 0) + 1; }
           }
         } else if (PASS_TYPES.has(e.type)) {

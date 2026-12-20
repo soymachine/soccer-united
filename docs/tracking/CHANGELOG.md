@@ -5813,3 +5813,24 @@ Stream G2 (UI-U21 §6.1 row G2): every INTERNATIONAL CUP screen and the TEAM EDI
 ## U52/orchestrator — main merged at 0.10.0 (2026-12-20)
 - The owner approved the merge ("Merge a main"). `main` fast-forwarded 805832a → aa2aca6: 36 commits, U24–U52 plus the 0.10.0 deploy record, no merge commit.
 - `main` now matches the deployed Hosting version 0421db61b8267cd4.
+
+## U53/realism-R28 — 2026-12-20
+- **What changed:** the owner chose "Sí" (P65 A + P66 A). There are no tuning changes.
+- `tools/qa/realism.mjs`: each attempt row now carries the previous kick (type, mate 1 / opponent 0, seconds since).
+- `src/scenes/match.js`: `?sim=1` gives a SIMULATION match (aux.sim, real pitch) for visual QA.
+- **P65 headers (40 × 2×45, 13.3 per match):** mate crosses 4.65, corners 2.23, after an opponent's header ~4.2.
+  - Tried: a free attacker controls instead of heading (headerLoose / boxControlFree). Headers fell to 11.9, but goals fell 2.93 → 2.23.
+  - Reverted, not shipped.
+- **P66 visual review (seed 501, 16 frames, `docs/tracking/rounds/U53/view/`):**
+  - positions, keeper, referee, goal and kick-off look right; no console errors;
+  - dead-ball holds of 18–24 s look like a frozen screen.
+- **Verified:**
+  - SIM 120 matches: gate 8/8, goals 2.96;
+  - arcade 6/8;
+  - `tests/u53-sim-view-header-source.test.mjs`;
+  - non-browser: 884 pass, plus the known match-view failure and 1 todo;
+  - browser: 136 pass, 2 todo.
+- **Open:**
+  - static dead-ball time on screen (P67);
+  - aerial ping-pong (P68).
+- Report: `docs/research/REALISM-U53-SIM.md`.

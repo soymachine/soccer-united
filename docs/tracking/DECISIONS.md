@@ -2328,3 +2328,11 @@ browser tests.
 - The tactical booking chance is spaP × refereeMul; SIM refereeMul 0.07–0.12 left it at ~9 % (0.27 tactical yellows per 90).
 - SIM cards.spaP 1 → 4 (same draw; arcade 1).
 - 120 × 2×45: yellows 3.9 (1.55 tactical), fouls per yellow 5.9. Gate 8/8 for the first time.
+
+### D-U53-1: header source measured; the free-attacker control is not shipped (R28 P65 A, 2026-12-20)
+- Most of the extra SIM headers come from crosses (6.9 per match) and aerial ping-pong after an opponent's header (~4.2).
+- Letting a free attacker chest or foot the ball cut headers only to 11.9 and goals to 2.23 (out of band). Reverted.
+
+### D-U53-2: `?scene=match&cpu=1&sim=1` for visual QA of SIMULATION (R28 P66 A, 2026-12-20)
+- QA-only URL flag; it does not change the menus or arcade play.
+- The first review found static dead-ball holds of 18–24 s (faithful clock, frozen picture). Left for the owner to decide (P67).
