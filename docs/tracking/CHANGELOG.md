@@ -5799,3 +5799,13 @@ Stream G2 (UI-U21 §6.1 row G2): every INTERNATIONAL CUP screen and the TEAM EDI
   - browser 136 pass, 2 todo, 0 fail;
   - no golden hash changed.
 - **Open issues:** headers 14.6 per 90 (real ~5) (P65), goals 2.96 and corners 9.46 just outside their bands.
+
+## U52/orchestrator — 0.10.0 hosting deploy (2026-12-20)
+- **Hosting:** the owner asked to update the website ("Actualiza en la web, de momento").
+  - `src/version.js` 0.10.0 (U24–U52: SIMULATION mode and the realism rounds R0–R27).
+  - Deployed from the development branch `claude/fervent-albattani-j1ihyn` (commit d869aec) through the Firebase MCP deploy, as Hosting version 0421db61b8267cd4.
+  - **`main` was not merged:** it stays at 0.9.0 until the owner asks.
+- **Verification:**
+  - local headless check: title shows V0.10.0, no console or page errors;
+  - live https://soccer-united-game.web.app serves version.js 0.10.0, no console errors;
+  - `/.env` returns 404.
