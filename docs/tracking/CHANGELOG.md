@@ -5740,3 +5740,29 @@ Stream G2 (UI-U21 §6.1 row G2): every INTERNATIONAL CUP screen and the TEAM EDI
   - browser 136 pass, 2 todo, 0 fail;
   - no golden hash changed.
 - **Open issues:** keeper over-saves headers and placed long shots (P61), corners 8.7 (P62), fouls per yellow 8.9.
+
+## U51/realism-R26 — 2026-12-20
+- Owner chose "P61 A y P62 A". Report in Spanish: docs/research/REALISM-U51-SIM.md. Decision: D-U51-1.
+- **data/tuning/gameplay.json `simulation.overlay` (`_U51_doc`):** keeper.edgeRefSpeed_mps 30 → 25, keeper.parryOutChance 0.6 → 0.7. The same draws; arcade keeps 30 / its own value.
+- **Measured and dropped:** keeper.headReactMul (a slower reaction to headers; code reverted), no effect (saves 0.745 → 0.74).
+- **tests/u51-sim-keeper.test.mjs:** the values live only in the SIMULATION tuning.
+- **Cause:**
+  - P61: the fingertip escape scales with v / edgeRefSpeed, so 17 m/s headers almost never slipped past (saved 81–98 %);
+  - P62: corners came from defender headers behind 2.9, keeper touches 1.8, deflections 2.5, defender passes / clears 0.8, loose balls 0.6.
+- **SIMULATION, 120 × 2×45 min:**
+
+  | Metric | U50 | U51 |
+  |---|---|---|
+  | Saves per on-target | 0.772 | 0.736 (in band) |
+  | Corners | 8.7 | 9.55 (in band) |
+  | Goals | 2.66 | 3.11 |
+  | Goals per attempt | 0.097 | 0.110 |
+  | On target | 11.2 | 11.4 |
+
+  - Gate 7/8 (only fouls per yellow out).
+- **Arcade:** 1.275 goals, gate 6/8, unchanged.
+- **Verification:**
+  - non-browser 883 tests: the known match-view failure plus 1 todo;
+  - browser 136 pass, 2 todo, 0 fail;
+  - no golden hash changed.
+- **Open issues:** goals 3.11 with on-target 11.4 per 90 (P63), fouls per yellow 8.9 (P64).

@@ -2310,3 +2310,10 @@ browser tests.
 - SIM tackle.aerialFoulP 0.01 → 0.004, boxStealFoulP 0.02 → 0.01, keeper.rushFoulP 0.08 → 0.04 (same draws; arcade values untouched).
 - 120 × 2×45: penalties 0.41, penalty goals 0.32, set-piece share 0.279 (in band), goals 2.66, gate 5/8.
 - P60 A (measured only): the keeper saves 81–98 % of on-target headers and 84 % of placed shots from 11 m+. That is the save excess (input for P61).
+
+### D-U51-1: SIMULATION slow balls slip past the keeper more, parries go behind more (R26 P61 A / P62 A, 2026-12-20)
+- The fingertip escape scales with v / edgeRefSpeed_mps (30), so headers at ~17 m/s were saved 81–98 %.
+- SIM keeper.edgeRefSpeed_mps 25 and keeper.parryOutChance 0.7 (more corners, fewer box rebounds). Same draws; arcade unchanged.
+- Dropped: a slower keeper reaction to headers (no measurable effect).
+- 120 × 2×45: saves 0.736 and corners 9.55, both in band; gate 7/8.
+- Goals 3.11, above band: the root is on-target volume (11.4 vs 8–10), which is P63.
