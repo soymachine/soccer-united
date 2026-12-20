@@ -5766,3 +5766,36 @@ Stream G2 (UI-U21 §6.1 row G2): every INTERNATIONAL CUP screen and the TEAM EDI
   - browser 136 pass, 2 todo, 0 fail;
   - no golden hash changed.
 - **Open issues:** goals 3.11 with on-target 11.4 per 90 (P63), fouls per yellow 8.9 (P64).
+
+## U52/realism-R27 — 2026-12-20
+- Owner chose "P63 A y P64 A". Report in Spanish: docs/research/REALISM-U52-SIM.md. Decisions: D-U52-1/2.
+- **data/tuning/gameplay.json `simulation.overlay` (`_U52_doc`):**
+  - ai.utility.crossPerMate 0.04 → 0.03;
+  - gameplay.header.headErr_deg 14 → 20 (arcade 4);
+  - gameplay.cards.spaP 4 (arcade 1; the same draw).
+- **Measured and not shipped:** crossPerMate 0.02 (attempts 23, corners 8.8), and the cross cut without header error.
+- **P64 A:** the second half (more yellows for tackles from behind) was not done; tactical bookings alone reached the band.
+- **tests/u52-sim-crosses-cards.test.mjs:** the values live only in the SIMULATION tuning.
+- **Cause:**
+  - P63: headers ~5 of 9.8 attempts on target per 90, from 16 header attempts, mostly from crosses;
+  - P64: tactical booking = spaP × refereeMul (SIM 0.07–0.12), about 9 %, so 0.27 tactical yellows per 90.
+- **SIMULATION, 120 × 2×45 min:**
+
+  | Metric | U51 | U52 |
+  |---|---|---|
+  | Fouls per yellow | 8.9 | 5.9 |
+  | Yellows (tactical) | 2.6 (0.3) | 3.9 (1.55) |
+  | Headers (on target) | 16 (5.0) | 14.6 (4.8) |
+  | On target (sim / probe) | 11.4 / 9.8 | 11.0 / 9.4 |
+  | Attempts | 27.2 | 25.2 |
+  | Goals | 3.11 | 2.96 |
+  | Saves | 0.736 | 0.742 |
+  | Corners | 9.55 | 9.46 |
+
+  - Gate 8/8, the first time.
+- **Arcade:** 1.275 goals, gate 6/8, unchanged.
+- **Verification:**
+  - non-browser 884 tests: the known match-view failure plus 1 todo;
+  - browser 136 pass, 2 todo, 0 fail;
+  - no golden hash changed.
+- **Open issues:** headers 14.6 per 90 (real ~5) (P65), goals 2.96 and corners 9.46 just outside their bands.

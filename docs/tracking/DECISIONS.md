@@ -2317,3 +2317,14 @@ browser tests.
 - Dropped: a slower keeper reaction to headers (no measurable effect).
 - 120 × 2×45: saves 0.736 and corners 9.55, both in band; gate 7/8.
 - Goals 3.11, above band: the root is on-target volume (11.4 vs 8–10), which is P63.
+
+### D-U52-1: SIMULATION fewer crosses, less accurate headers (R27 P63 A, 2026-12-20)
+- Headers were ~5 of 9.8 attempts on target per 90 (real ~1.5–2), from 16 header attempts, mostly from crosses.
+- SIM ai.utility.crossPerMate 0.04 → 0.03; gameplay.header.headErr_deg 14 → 20 (arcade 4).
+- 120 × 2×45: headers 14.6, on target (probe) 9.4, attempts 25.2, goals 2.96.
+- Rejected: crossPerMate 0.02 (attempts 23, corners 8.8).
+
+### D-U52-2: SIMULATION books tactical fouls (R27 P64 A, 2026-12-20)
+- The tactical booking chance is spaP × refereeMul; SIM refereeMul 0.07–0.12 left it at ~9 % (0.27 tactical yellows per 90).
+- SIM cards.spaP 1 → 4 (same draw; arcade 1).
+- 120 × 2×45: yellows 3.9 (1.55 tactical), fouls per yellow 5.9. Gate 8/8 for the first time.
