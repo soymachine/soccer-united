@@ -10,6 +10,8 @@
 //              hold; everyone else takes his formation spot
 //   freekick   the wall (defenders within wallHold_m of the ball) holds;
 //              near goal the attacking FW/MF move into box spots
+//              (U45, SIM: ai.setPieces.fkMark, the defenders not in the wall
+//              mark those runners goal-side)
 //   throw      the two nearest team-mates offer short options
 //   goalkick   formation spots (the taking team in its attacking shape)
 //   Opponents of the taking team always keep wallDistance from the ball.
@@ -31,6 +33,7 @@ import { formationTarget } from './shape.js';
 
 const _t = new Float64Array(4);
 const _c = new Float64Array(5);          // curlAimR register (direct free kick)
+const _mk = new Int16Array(22);          // U45 (D-U45-1, SIM): free-kick marker → attacker it marks, −1 none
 
 /** Intents of every AI player while the ball is dead (any phase but 'play'). */
 export function deadPhase(ctx, state) {
@@ -47,6 +50,9 @@ export function deadPhase(ctx, state) {
       if (d < d1) { off2 = off1; d2 = d1; off1 = j; d1 = d; } else if (d < d2) { off2 = j; d2 = d; }
     }
   }
+  const FM = S.fkMark;                       // U45 (SIM only): mark the box runners at a free kick near goal
+  const marking = r && ph === 'freekick' && FM !== undefined && abs(attackGoalY(r.team, state.half) - r.y) < FM.box_m;
+  if (marking) fkMarkers(state, r, S.wallHold_m, FM.zone_m);
   for (let i = 0; i < state.players.length; i++) {
     const p = state.players[i];
     if (p.ctrl >= 0 || p.sentOff) continue;
@@ -80,7 +86,13 @@ export function deadPhase(ctx, state) {
       moveToT(ctx, state, i, _t, false, 6);
       continue;
     }
-    formationTarget(ctx, state, i, r.team, _t);
+    if (marking && !mine && _mk[i] >= 0) {
+      // goal-side of the runner, gap_m toward the middle of the goal (U45, D-U45-1)
+      const q = state.players[_mk[i]], gy = attackGoalY(r.team, state.half);
+      const gx = CX - q.x, gyy = gy - q.y, gd = sqrt(gx * gx + gyy * gyy);
+      const k = gd > 1e-6 ? FM.gap_m / gd : 0;
+      _t[0] = q.x + gx * k; _t[1] = q.y + gyy * k;
+    } else formationTarget(ctx, state, i, r.team, _t);
     if (mine && ph === 'freekick' && p.role !== 'DF') {
       const gy = attackGoalY(p.team, state.half);
       if (abs(gy - b.y) < S.freeKickBox_m) { _t[1] = gy - attackSign(p.team, state.half) * (8 + (i % 3) * 3); _t[0] = CX + ((i % 4) - 1.5) * 5; }
@@ -92,6 +104,39 @@ export function deadPhase(ctx, state) {
     moveToT(ctx, state, i, _t, false, 15);
   }
 }
+
+/**
+ * U45 (D-U45-1, SIM only): free kick within fkMark.box_m of the defended goal.
+ * Every outfield runner of the taking team within zone_m of that goal line
+ * (nearest the goal first) gets the nearest free outfield defender who is not
+ * in the wall (≥ wallHold_m from the ball). Fills _mk; no PRNG draw.
+ */
+function fkMarkers(state, r, wallHold, zone) {
+  _mk.fill(-1);
+  const gy = attackGoalY(r.team, state.half), b = state.ball, d0 = (1 - r.team) * 11;
+  for (let pass = 0; pass < 10; pass++) {
+    // the unmarked runner nearest the goal line
+    let a = -1, ad = zone;
+    for (let j = r.team * 11 + 1; j < r.team * 11 + 11; j++) {
+      const q = state.players[j];
+      if (j === r.takerId || q.sentOff || isMarked(j)) continue;
+      const d = abs(gy - q.y);
+      if (d < ad) { ad = d; a = j; }
+    }
+    if (a < 0) return;
+    const q = state.players[a];
+    let m = -1, md = 1e9;
+    for (let k = d0 + 1; k < d0 + 11; k++) {
+      const p = state.players[k];
+      if (p.sentOff || p.ctrl >= 0 || _mk[k] >= 0 || dist(b.x, b.y, p.x, p.y) < wallHold) continue;
+      const d = dist(p.x, p.y, q.x, q.y);
+      if (d < md) { md = d; m = k; }
+    }
+    if (m < 0) return;
+    _mk[m] = a;
+  }
+}
+function isMarked(j) { for (let k = 0; k < 22; k++) if (_mk[k] === j) return true; return false; }
 
 /**
  * Best lane-safe pass target for the taker (ground pass speeds); returns

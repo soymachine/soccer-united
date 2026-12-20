@@ -2262,3 +2262,14 @@ browser tests.
 - Aim is fine; the choice was the problem. SIM ai.utility longContestMul 0.6 → 0.3, longCost 0.12 → 0.08.
 - 80 × 2×45 (P49 B: 80 matches for less noise): long-ball share 0.085, 32 m+ passes kept 0.53, completion 0.785, goals 2.83, gate 4/8.
 - Set-piece goals: free kicks 0.46 per match is the excess (corners 0.23, penalties 0.28 are about real).
+
+### D-U45-1: SIMULATION defenders mark the box runners at a free kick near goal (R20 P50 A, 2026-12-20)
+- Probe spGoalHow (free-kick / corner goal: restart distance, direct or n-th kick after, first kick type), 40 × 2×45:
+  - 0.45 free-kick goals per 90, 0.07–0.10 of them direct (real);
+  - the rest come from box shots right after the kick: nearest defender 2.3 m, conversion 42 %.
+- Cause: the attacking MF/FW walk into box spots, while defenders outside the wall stay on formation spots.
+- SIM ai.setPieces.fkMark { box_m 40, zone_m 20, gap_m 1.6 }:
+  - each runner gets the nearest free non-wall defender, who stands goal-side of him;
+  - no PRNG draw; arcade has no key.
+- 80 × 2×45: free-kick goals 0.46 → 0.225, set-piece share 0.345 → 0.258, goals 2.76, gate 4/8.
+- Rejected: gap 1.2 (−92 % in the short probe, too tight); zone 16 / gap 2 (similar, kept the wider zone).

@@ -5555,3 +5555,37 @@ Stream G2 (UI-U21 §6.1 row G2): every INTERNATIONAL CUP screen and the TEAM EDI
   - browser 136 pass, 2 todo, 0 fail;
   - no golden hash changed.
 - **Open issues:** free-kick goals (P50), saves per on-target 0.81 and attempts 32 (P51), fouls per yellow 8.5.
+
+## U45/realism-R20 — 2026-12-20
+- Owner chose "Lo recomendado U45" (P50 A, P51 B). Report in Spanish: docs/research/REALISM-U45-SIM.md. Decision: D-U45-1.
+- **tools/qa/realism.mjs:** per-match `spGoalHow`, for free-kick and corner goals: restart distance, direct (the restart kick) or the 1st / 2+ kick after it, and the first kick's type. `restart.n` / `restart.t1` are counted at each kick.
+- **src/game/ai/setpiece.js:** `fkMarkers`, SIM only (`ai.setPieces.fkMark`):
+  - at a free kick within box_m of the defended goal, each runner within zone_m of that goal line gets the nearest free outfield defender outside the wall;
+  - the defender stands gap_m goal-side of the runner;
+  - no PRNG draw.
+- **data/tuning/gameplay.json `simulation.overlay` (`_U45_doc`):** ai.setPieces.fkMark { box_m 40, zone_m 20, gap_m 1.6 }.
+- **Measured and not shipped:** zone 16 / gap 2, and gap 1.2 (too tight).
+- **tests/u45-sim-freekick-marking.test.mjs:** the key lives only in the SIMULATION tuning.
+- **Cause (40 × 2×45, seed 501):**
+  - 1.25 box attempts per 90 right after a free kick, converting 28 %;
+  - nearest defender 2.3 m against 1.8 m in open play; box shots convert 42 % against 27 %;
+  - direct free-kick goals 0.07–0.10 (real).
+- **SIMULATION, 80 × 2×45 min:**
+
+  | Metric | U44 | U45 |
+  |---|---|---|
+  | Free-kick goals | 0.46 | 0.225 |
+  | Set-piece goal share | 0.345 | 0.258 (in band) |
+  | Goals | 2.83 | 2.76 |
+  | Attempts | 32.3 | 32.1 |
+  | onT per attempt | 0.398 | 0.41 |
+  | Saves per on-target | 0.813 | 0.817 |
+  | Fouls per yellow | 8.45 | 7.7 |
+
+  - Gate 4/8.
+- **Arcade:** 1.275 goals, gate 6/8, unchanged.
+- **Verification:**
+  - non-browser 877 tests: the known match-view failure plus 1 todo; 4 timing tests failed only while the browser suite ran alongside and pass on their own (44/44);
+  - browser 136 pass, 2 todo, 0 fail;
+  - no golden hash changed.
+- **Open issues:** saves 0.82 and attempts 32 (P52), fouls per yellow 7.7 (P53), onT 0.41 just above its band.

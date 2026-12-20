@@ -47,7 +47,7 @@ export function runRealismMatch(T, teams, o) {
     shotZone: { six: [0, 0], box: [0, 0], out: [0, 0] },      // [shots, goals]
     passBin: [[0, 0], [0, 0], [0, 0], [0, 0]], pressed: [0, 0], free: [0, 0], longAll: 0, passAll: 0,
     goalMin: [0, 0, 0, 0, 0, 0], setPieceGoals: 0, ownGoals: 0, openGoals: 0, homeGoals: 0, awayGoals: 0,
-    attempts: 0, attemptsIn: 0, attemptsOn: 0, attNearSum: 0, attTight: 0, attFree: 0, attBlockers: 0, attBlocked: 0, attType: {}, attReb: 0, attSP: 0, lastAttTick: [-1e9, -1e9], foulKind: {}, cardWhy: {}, possN: 0, lossThird: [0, 0, 0], lossHow: {}, throwHow: {}, passFail: {}, gainRecv: {}, lobAll: {}, lobFail: {}, lobWhere: {}, lobLand: {}, foulSub: {}, pOwnT: -1, pOwnTick: -1e9, lastTackleTick: -1e9, entry: null, entryOut: {}, spGoalKind: {}, cornerHow: {}, spDg: -1, pLastTouch: -1, kAny: null, boxEntries: 0, entryBehind: 0, entryHow: {}, entryAge: [0, 0, 0, 0], possT0: 0, pingPong: [0, 0, 0], lastLoss: [-1e9, -1e9], possTeam: -1, inBox: [0, 0], attAimIn: 0, attList: [], attSpin: [], goalList: [], lastKick: [null, null], liveS: 0, playS: 0, dist: 0, walkS: 0, fastS: 0, playerS: 0, sprints: 0, topKmh: 0, topKmhSum: 0,
+    attempts: 0, attemptsIn: 0, attemptsOn: 0, attNearSum: 0, attTight: 0, attFree: 0, attBlockers: 0, attBlocked: 0, attType: {}, attReb: 0, attSP: 0, lastAttTick: [-1e9, -1e9], foulKind: {}, cardWhy: {}, possN: 0, lossThird: [0, 0, 0], lossHow: {}, throwHow: {}, passFail: {}, gainRecv: {}, lobAll: {}, lobFail: {}, lobWhere: {}, lobLand: {}, foulSub: {}, pOwnT: -1, pOwnTick: -1e9, lastTackleTick: -1e9, entry: null, entryOut: {}, spGoalKind: {}, spGoalHow: {}, cornerHow: {}, spDg: -1, pLastTouch: -1, kAny: null, boxEntries: 0, entryBehind: 0, entryHow: {}, entryAge: [0, 0, 0, 0], possT0: 0, pingPong: [0, 0, 0], lastLoss: [-1e9, -1e9], possTeam: -1, inBox: [0, 0], attAimIn: 0, attList: [], attSpin: [], goalList: [], lastKick: [null, null], liveS: 0, playS: 0, dist: 0, walkS: 0, fastS: 0, playerS: 0, sprints: 0, topKmh: 0, topKmhSum: 0,
   };
   const n = 22, wasSprint = new Uint8Array(n), top = new Float64Array(n);
   let lastShot = [null, null];                   // per team: { zone, tick }
@@ -105,6 +105,7 @@ export function runRealismMatch(T, teams, o) {
         if (e.phase === 'play' && SET_PIECES.has(e.prev)) restart = (e.prev === 'freekick' || e.prev === 'throw') && x.spDg >= SP_ZONE_M * PITCH.LENGTH / 110 ? null : { kind: e.prev, tick: st.tick, dg: x.spDg };
         else if (e.phase === 'play') restart = null;
       } else if (e.kind === 'kick') {
+        if (restart) { restart.n = (restart.n ?? 0) + 1; if (restart.n === 1) restart.t1 = e.type; }   // U45 (P50): kicks since the restart
         const p = st.players[e.by];
         x.lastKick[p.team] = [e.type, Math.round(Math.abs(attackGoalY(p.team, st.half) - p.y) * 10) / 10, st.tick, e.by];
         x.kAny = [e.type, st.tick, e.by, p.team];
@@ -193,7 +194,9 @@ export function runRealismMatch(T, teams, o) {
         if (!e.own && ls && st.tick - ls.tick <= 4 * 60) x.shotZone[ls.zone][1]++;
         { const lk = x.lastKick[e.team], lt = b.lastTouch; x.goalList.push([e.own ? 1 : 0, lk ? lk[0] : '', lk ? lk[1] : -1, lk ? st.tick - lk[2] : -1, lt >= 0 ? (st.players[lt].team === e.team ? (lt === (lk && lk[3]) ? 'kicker' : 'mate') : (lt % 11 === 0 ? 'gk' : 'opp')) : '']); }
         if (!e.own) { for (let k = x.attList.length - 1; k >= 0; k--) { const a = x.attList[k]; if (a[9] !== e.team) continue; if (st.tick - a[8] <= 4 * 60) a[7] = 1; break; } }
-        if (restart && (st.tick - restart.tick) * dt <= SET_PIECE_S) { x.setPieceGoals++; { const kk = restart.kind + (restart.dg < 0 ? '' : restart.dg < 25 ? ' <25m' : restart.dg < 40 ? ' 25-40m' : ' 40m+'); x.spGoalKind[kk] = (x.spGoalKind[kk] ?? 0) + 1; } } else x.openGoals++;   // U38: by restart kind
+        if (restart && (st.tick - restart.tick) * dt <= SET_PIECE_S) { x.setPieceGoals++; { const kk = restart.kind + (restart.dg < 0 ? '' : restart.dg < 25 ? ' <25m' : restart.dg < 40 ? ' 25-40m' : ' 40m+'); x.spGoalKind[kk] = (x.spGoalKind[kk] ?? 0) + 1; }
+          // U45 (P50): a free-kick / corner goal: direct (the restart kick itself) or the n-th kick after it, and the first kick's type
+          if (restart.kind === 'freekick' || restart.kind === 'corner') { const n = restart.n ?? 0, kh = restart.kind + (restart.dg < 25 ? ' <25m' : ' 25-40m') + (n === 0 ? ' direct' : n === 1 ? ' 1st after' : ' 2+ after') + ' (' + (restart.t1 ?? '-') + ')'; x.spGoalHow[kh] = (x.spGoalHow[kh] ?? 0) + 1; } } else x.openGoals++;   // U38: by restart kind
         lastShot = [null, null];
       }
     }
