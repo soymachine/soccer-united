@@ -5475,3 +5475,28 @@ Stream G2 (UI-U21 §6.1 row G2): every INTERNATIONAL CUP screen and the TEAM EDI
   - browser 136 pass, 2 todo, 0 fail;
   - no golden hash changed.
 - **Open issues:** a real block act (P43), throw-ins and long-ball share (P44), duels at the receiver (P41).
+
+## U42/realism-R17 — 2026-12-20
+- Owner chose "Lo recomendado U42" (P43 A, P44 A, P41 B). Report in Spanish: docs/research/REALISM-U42-SIM.md. Decisions: D-U42-1, D-U42-2.
+- **src/game/ai/carrier.js:** CPU clearance angle from `Cr.clearAngle_deg` when defined. Same single rand draw, so arcade is bit-identical.
+- **data/tuning/gameplay.json `simulation.overlay` (`_U42_doc`):** ai.carrier.clearAngle_deg [5, 20].
+- **P43 block act:** sim.js legBlock (shotBlock.legReach_m / legBlockP / legKeep / legSpread_deg / legMaxZ_m) measured at reach 1.2 / 1.8 / 2.2 / 2.5 m and P 0.3 / 0.5 / 0.6. Corners unchanged and goals per attempt lower; reverted.
+- **tests/u42-sim-clearance.test.mjs:** the key lives only in the SIMULATION tuning; no block keys.
+- **SIMULATION, 40 × 2×45 min, U41 → U42:**
+
+  | Metric | U41 | U42 |
+  |---|---|---|
+  | Throw-ins | 51.4 | 38.8 |
+  | Completion | 0.807 | 0.808 |
+  | Goals | 2.58 | 2.98 |
+  | Attempts | 28.0 | 30.6 |
+  | Goals per attempt | 0.084 | 0.094 |
+  | Corners | 6.0 | 5.9 |
+
+  - Gate 3/8.
+- **Arcade:** 1.275 goals, gate 6/8, unchanged.
+- **Verification:**
+  - non-browser 874 tests: only the known match-view failure plus 1 todo;
+  - browser 136 pass, 2 todo, 0 fail;
+  - no golden hash changed.
+- **Open issues:** corners from defenders' clearances (P45), long-ball share 0.048 (P46), fouls per yellow 8.8 (P47).

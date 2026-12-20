@@ -376,8 +376,9 @@ function decide(ctx, state, i) {
       return;
     case 5: {
       // hoof upfield, angled toward the near touchline (away from the middle of the own box)
-      const side = b.x < CX ? -1 : 1;
-      request(ctx, i, REQ.CLEAR, att + side * (20 + 25 * rand(state)) * DEG * (sgn > 0 ? -1 : 1), 1, -1);
+      // U42 (P44, D-U42-2, SIM only): carrier.clearAngle_deg [lo, hi] (arcade: 20..45, same single draw)
+      const side = b.x < CX ? -1 : 1, CA = Cr.clearAngle_deg, r = rand(state);
+      request(ctx, i, REQ.CLEAR, att + side * (CA ? CA[0] + (CA[1] - CA[0]) * r : 20 + 25 * r) * DEG * (sgn > 0 ? -1 : 1), 1, -1);
       return;
     }
     default:

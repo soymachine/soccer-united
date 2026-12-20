@@ -2230,3 +2230,14 @@ browser tests.
 ### D-U41-2: blocks need a new defender action; no tuning shipped (R16 P38 A, 2026-12-20)
 - Tested without effect on corners: 2 blockers, closer blockers, shotBlock.outChance 0.8 / 0.95, and a cap on an outfielder trapping a shot.
 - Shots deflected out off an outfielder are ~0.02 per 20 min: SIM shots almost never touch the blocker. A block act (leg / slide into the shot) is proposed as P43.
+
+### D-U42-1: block act measured and not shipped (R17 P43 A, 2026-12-20)
+- sim.js legBlock (reverted): an outfield defender the shot passes within legReach_m of sticks a leg out with legBlockP. Behind with outChance, else back at legKeep × speed.
+- Only 1.5–2.4 chances per 20 min at 1.2–2.5 m reach: 55 % of attempts are headers.
+- At 2.2 m × 0.6, blocked-out corners went 0.02 → 0.17, but keeper deflections out went 0.20 → 0.09: the same shots. Corners did not change and goals per attempt fell below the band.
+- Real corners mostly come from defenders' clearances of crosses (P45).
+
+### D-U42-2: SIMULATION clearances closer to straight upfield (R17 P44 A, 2026-12-20)
+- throwHow: CPU clearances straight into touch went 8.4 → 12.2 per 90 after U41 (more clearances).
+- ai.carrier.clearAngle_deg [5, 20] in SIM. Arcade keeps 20..45 with the same single draw.
+- 64 × 2×10: clearances into touch 2.27 → 0.61 per match. 40 × 2×45: throw-ins 51.4 → 38.8, in band.
