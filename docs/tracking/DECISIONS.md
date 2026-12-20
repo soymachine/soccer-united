@@ -2303,3 +2303,10 @@ browser tests.
 - SIM ai.carrier.shotErr.pressOut 1: the inward share of the pressure part is turned toward the aimed post. Same draw; arcade has no key.
 - 120 × 2×45: goals 2.79, onT per attempt 0.378 (in band); saves 0.767, unchanged, so the save excess is not from pressed shots. Gate 4/8.
 - P58 A: final SIM probes now run 120 matches; 40 matches gave 7/8 for the same config (noise ±0.27 goals).
+
+### D-U50-1: SIMULATION fewer penalties from keeper rushes, box steals and aerial duels (R25 P59 A, 2026-12-20)
+- U49: 0.67 penalties per 90 (real ~0.28).
+- By foul kind: keeper rush / box steal 0.20, aerial 0.125, charge 0.075, slide 0.075 (40 matches).
+- SIM tackle.aerialFoulP 0.01 → 0.004, boxStealFoulP 0.02 → 0.01, keeper.rushFoulP 0.08 → 0.04 (same draws; arcade values untouched).
+- 120 × 2×45: penalties 0.41, penalty goals 0.32, set-piece share 0.279 (in band), goals 2.66, gate 5/8.
+- P60 A (measured only): the keeper saves 81–98 % of on-target headers and 84 % of placed shots from 11 m+. That is the save excess (input for P61).

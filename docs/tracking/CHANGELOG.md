@@ -5706,3 +5706,37 @@ Stream G2 (UI-U21 §6.1 row G2): every INTERNATIONAL CUP screen and the TEAM EDI
   - browser 136 pass, 2 todo, 0 fail;
   - no golden hash changed.
 - **Open issues:** penalty goals 0.52 (P59), saves 0.77 not caused by pressed shots (P60), corners 8.9, fouls per yellow 8.7.
+
+## U50/realism-R25 — 2026-12-20
+- Owner chose "P59 A y P60 A". Report in Spanish: docs/research/REALISM-U50-SIM.md. Decision: D-U50-1.
+- **data/tuning/gameplay.json `simulation.overlay` (`_U50_doc`):** tackle.aerialFoulP 0.01 → 0.004, tackle.boxStealFoulP 0.02 → 0.01, keeper.rushFoulP 0.08 → 0.04. The same draws.
+- **tests/u50-sim-penalties.test.mjs:** the values live only in the SIMULATION tuning; arcade rushFoulP stays 0.4.
+- **Cause (40 × 2×45, seed 501), penalties per 90 by foul kind:**
+  - keeper rush / box steal 0.20;
+  - aerial 0.125;
+  - charge 0.075;
+  - slide 0.075.
+- **After the change:** 0.025 / 0.05 / 0.10 / 0.075, total 0.25.
+- **P60 A (measured only, U49 rows):** saved share of on-target attempts:
+  - headers to the corner under 11 m with the keeper 3 m+ away: 81 %;
+  - other headers: 85–98 %;
+  - foot shots to the corner from 11 m+: 84 %;
+  - foot shots to the corner under 11 m: 28 %.
+- **SIMULATION, 120 × 2×45 min:**
+
+  | Metric | U49 | U50 |
+  |---|---|---|
+  | Penalties | 0.67 | 0.41 |
+  | Penalty goals | 0.52 | 0.32 |
+  | Set-piece share | 0.34 | 0.279 (in band) |
+  | Goals | 2.79 | 2.66 |
+  | Saves per on-target | 0.767 | 0.772 |
+  | Corners | 8.9 | 8.7 |
+
+  - Gate 5/8.
+- **Arcade:** 1.275 goals, gate 6/8, unchanged.
+- **Verification:**
+  - non-browser 882 tests: the known match-view failure plus 1 todo;
+  - browser 136 pass, 2 todo, 0 fail;
+  - no golden hash changed.
+- **Open issues:** keeper over-saves headers and placed long shots (P61), corners 8.7 (P62), fouls per yellow 8.9.
