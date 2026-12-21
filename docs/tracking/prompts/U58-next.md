@@ -33,7 +33,10 @@ scratch: plain ES modules plus WebGL2, no runtime libraries and no build step. T
    - No external runtime libraries. Everything is rendered procedurally. Do not edit `ref/`.
    - `FAL_KEY` lives in `.env`: never print, copy or commit it.
    - Use altered player names only, and no assets from existing games.
-2. **Branch:** commit on the session's development branch and push there.
+2. **Branch:** start from `main`, which holds 0.13.0 (2d7081e or later). First check with
+   `git log --oneline -3` and `grep GAME_VERSION src/version.js` (it must say 0.13.0). If the checkout is older,
+   run `git fetch origin main` and base your work on it. Commit on the development branch that this session's
+   system instructions name (`claude/...`), and push only there.
    **Never merge to `main` and never deploy (Firebase Hosting) without asking the owner first.**
    The current version is 0.13.0 in `src/version.js`. Bump it only when the owner approves a deploy (0.13.x for fixes
    and tuning, 0.14.0 for new features). Deploy with the Firebase MCP tool (`firebase_deploy` with only `hosting`).
