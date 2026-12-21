@@ -89,7 +89,7 @@ const yearOf = (d) => (d ? parseInt(String(d).slice(0, 4), 10) || null : null);
 const pad = (n, w = 4) => String(n).padStart(w, '0');
 
 /** Real (cache) records of one club: probe squad + native additions; sure first, edge spells as reserve. */
-function clubRecords(club, nativeClub) {
+export function clubRecords(club, nativeClub) {
   const all = [...club.squad, ...(nativeClub?.add ?? [])].map((r) => ({ ...r, src: { ...(r.src ?? {}) } }));
   // native season-page patches (it.wikipedia "Rosa"/"Statistiche"): league apps for known players; a player in the
   // season squad (not sold during the season) is a sure member

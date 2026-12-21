@@ -9,11 +9,11 @@
 //               go first, never below 2 keepers and the line minimums), then, only up to SELECT.fill = 22,
 //               the others by evidence: career table (games a season at the club), season squad list with
 //               0 games, undated spells, Wikidata alone
-//     reserves  the season-page players without a game (and the cut ones) who are young enough, ≤ SELECT.reserves
+//     reserves  the players without a game (and the cut ones) who are young enough, ≤ SELECT.reserves
 import { fold } from './wikitext.mjs';
 import { splitName } from './names.mjs';
 
-export const SELECT = Object.freeze({ max: 26, fill: 22, reserves: 8, reserveAge: 22, min: Object.freeze({ GK: 2, DF: 5, MF: 5, FW: 3 }) });
+export const SELECT = Object.freeze({ max: 26, fill: 22, rate: 4, reserves: 8, reserveAge: 22, min: Object.freeze({ GK: 2, DF: 5, MF: 5, FW: 3 }) });
 
 const yearOf = (d) => (d ? parseInt(String(d).slice(0, 4), 10) || null : null);
 const cleanName = (r) => (r.name ?? r.title ?? '').replace(/^(fr|de|it|es|wd):/, '').replace(/\s*\(.*\)$/, '').trim();
@@ -98,9 +98,10 @@ export function selectSquad(records, { year = 1990 } = {}) {
     return (r.member === 'wikidata' ? 0 : 3) + Math.min(2, (rate ?? 0) / 20);
   };
   const played = records.filter((r) => r.apps > 0).sort((a, b) => b.apps - a.apps || evid(b) - evid(a) || (a.key < b.key ? -1 : 1));
-  // without counts on the page, its whole list is the squad (best evidence first)
+  // without counts on the page: its list, but only who played for the club by his career table (≥ SELECT.rate league
+  // games a season); the rest of the list only fills
   const rest = records.filter((r) => !(r.apps > 0)).sort((a, b) => evid(b) - evid(a) || (a.key < b.key ? -1 : 1));
-  const listed = counted ? [] : rest.filter((r) => r.member === 'season');
+  const listed = counted ? [] : rest.filter((r) => r.member === 'season' && (spellRate(r) ?? 0) >= S.rate);
   let first = [...played, ...listed];
   const n = (pos) => first.filter((r) => r.pos === pos).length;
   const cut = [];
