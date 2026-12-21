@@ -188,11 +188,17 @@ function decide(ctx, state, i) {
   }
 
   // ---- through ball (U5-fix-game, D-U5-fix-game-2): into the space behind a high line ----
-  const offL = ctx.aiw.offLine[team], space = LENGTH - offL;
-  if (space >= U.throughMinSpace_m && depth > LENGTH * U.throughMinDepth) {
-    const plT = ctx.T.gameplay.player, lf = U.throughLeadFrac * space;
-    let lead = lf > U.throughLead_m ? lf : U.throughLead_m;
-    if (lead > space - U.throughKeeper_m) lead = space - U.throughKeeper_m;
+  // U55 (D-U55-1, owner: a line held at the box edge leaves space behind it): utility.throughShort — a short
+  // through ball into the pocket between a low line and the keeper (space minSpace_m .. throughMinSpace_m):
+  // lead ≥ lead_m, stopping keeper_m short of the goal line; the race with the keeper decides it
+  const offL = ctx.aiw.offLine[team], space = LENGTH - offL, TS = U.throughShort;
+  const shortOn = TS !== undefined && TS.minSpace_m > 0 && space < U.throughMinSpace_m && space >= TS.minSpace_m;
+  if ((shortOn || space >= U.throughMinSpace_m) && depth > LENGTH * U.throughMinDepth) {
+    const plT = ctx.T.gameplay.player, lf = U.throughLeadFrac * space, kM = shortOn ? TS.keeper_m : U.throughKeeper_m;
+    const lMin = shortOn ? TS.lead_m : U.throughLead_m;
+    let lead = lf > lMin ? lf : lMin;
+    if (lead > space - kM) lead = space - kM;
+    const sF = shortOn ? TS.gainMul : 1 + U.throughSpaceMul * (space - U.throughMinSpace_m) / U.throughMinSpace_m;
     for (let j = team * 11 + 1; j < team * 11 + 11; j++) {
       const q = state.players[j];
       if (j === i || q.sentOff || q.role === 'DF' || isScripted(q.act)) continue;
@@ -231,9 +237,9 @@ function decide(ctx, state, i) {
           if (pp < p0) p0 = pp < pc[0] ? pc[0] : pp;
         }
         // the runner carries it on unopposed: value where he gets to (throughCarry_m on, ≤ throughKeeper_m from goal)
-        const vd = td + U.throughCarry_m > LENGTH - U.throughKeeper_m ? LENGTH - U.throughKeeper_m : td + U.throughCarry_m;
+        const vd = td + U.throughCarry_m > LENGTH - kM ? LENGTH - kM : td + U.throughCarry_m;
         R[0] = tx + (CX - tx) * 0.3; R[1] = og + sgn * vd; posValueR(ctx, team, half, R, 0);
-        const gain = R[2] * (1 + U.throughSpaceMul * (space - U.throughMinSpace_m) / U.throughMinSpace_m) + U.throughBonus + fwdB * (ty - by) * sgn * 0.1 +
+        const gain = R[2] * sF + U.throughBonus + fwdB * (ty - by) * sgn * 0.1 +
           (ctx.aiw.call[j] !== 0 ? U.callThroughBonus : 0);       // U15: the runner asked for it
         gaussR(state, R, 10);
         const u = p0 * gain - (1 - p0) * vOppHere * U.lossMul - U.passCost * (1 - U.pressPassRelief * press) + R[10] * noise;
@@ -341,6 +347,7 @@ function decide(ctx, state, i) {
   // (the doubles go through the register R[21]: no boxed double crosses the call)
   if ((bestK === 3 || bestK === 2) && lvl.skillRate > 0) { R[21] = bestU - dribU; if (cpuSkill(ctx, state, i, lvl, Cr)) return; }
 
+  if (ctx.probe !== undefined) ctx.probe.decide(ctx, state, i, bestK, depth);   // U55: QA probe hook (tools only; never set in play)
   switch (bestK) {
     case 1: {
       const pw = clamp(Cr.shotPowerBase + dGoal * Cr.shotPowerPerM + 0.2 * rand(state), 0.5, 1);

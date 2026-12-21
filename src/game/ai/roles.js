@@ -53,6 +53,7 @@ export function initAI(ctx) {
     engage: new Float64Array(2),    // U5: engage depth this tick (m from own goal)
     early: new Int8Array(22),       // U5: 1 = this support run is mistimed (shape.supportTarget; sprinted)
     call: new Int8Array(22),        // U15: 1 = this player calls for the ball (winger run; HUD hand, carrier bonus)
+    runRef: new Int16Array(22),     // U55: RUN markOf 4 (third man): the forward whose lane he runs into (set the same tick)
     tmp: new Float64Array(8),
   };
 }
@@ -321,6 +322,7 @@ function attackRoles(ctx, state, t, role, markOf, w) {
       role[j] = ROLE.RUN; markOf[j] = ph < Lc ? 0 : 1; w.call[j] = 1; n++;
     }
   }
+  if (A.dummy !== undefined && A.dummy.every_s > 0) dummyRuns(ctx, state, t, role, markOf, w, A.dummy, ballD, o);
   let pressed = A.offerPress_m <= 0;
   if (!pressed) {                                           // offerPress_m > 0: only a carrier with an opponent that close
     const pr2 = A.offerPress_m * A.offerPress_m;
@@ -345,3 +347,43 @@ function attackRoles(ctx, state, t, role, markOf, w) {
     }
   }
 }
+
+/**
+ * U55 (D-U55-2/3, owner: beat a low block with movement) — roles.dummy, team t in possession with the ball beyond
+ * from·L and the carrier within range_m:
+ *   AMAGO   a forward on the last line (within near_m of the offside line, onside) in his window (every_s, phase by
+ *           player, at most one at once): check_s coming short (markOf 2: check_m toward the ball, away from goal),
+ *           then go_s turning and sprinting in behind (markOf 3: go_m beyond the line, calling for the ball)
+ *   TERCER HOMBRE  (third 1) while that forward comes short, the nearest midfielder within thirdNear_m of him runs
+ *           in behind into the lane he left (markOf 3), calling for the ball
+ * Stateless (the phase comes from the tick), like the U15 winger runs. Targets: ai/team.js runTarget.
+ */
+function dummyRuns(ctx, state, t, role, markOf, w, DM, ballD, o) {
+  if (ballD < DM.from * LENGTH) return;
+  const sgn = attackSign(t, state.half), og = ownGoalY(t, state.half), offL = w.offLine[t];
+  const P = Math.max(1, Math.round(DM.every_s / ctx.dt)), C = Math.round(DM.check_s / ctx.dt), G = Math.round(DM.go_s / ctx.dt);
+  const rr2 = DM.range_m * DM.range_m;
+  for (let j = t * 11 + 1; j < t * 11 + 11; j++) {
+    const q = state.players[j];
+    if (j === state.ball.owner || q.ctrl >= 0 || q.sentOff || role[j] !== 0 || q.role !== 'FW' || isScripted(q.act)) continue;
+    const ph = (state.tick + j * 173) % P;
+    if (ph >= C + G) continue;
+    const dq = (q.y - og) * sgn;
+    if (dq < offL - DM.near_m || (ph < C && dq > offL)) continue;   // on the last line; starts onside
+    if ((q.x - o.x) * (q.x - o.x) + (q.y - o.y) * (q.y - o.y) > rr2) continue;
+    role[j] = ROLE.RUN; markOf[j] = ph < C ? 2 : 3; if (ph >= C) w.call[j] = 1;
+    if (DM.third > 0 && ph < C) {                              // the third man goes while the forward comes short
+      let best = -1, bd = DM.thirdNear_m * DM.thirdNear_m;
+      for (let k = t * 11 + 1; k < t * 11 + 11; k++) {
+        const m = state.players[k];
+        if (k === state.ball.owner || m.ctrl >= 0 || m.sentOff || role[k] !== 0 || m.role !== 'MF' || isScripted(m.act)) continue;
+        if ((m.y - og) * sgn > offL) continue;                  // onside
+        const d2 = (m.x - q.x) * (m.x - q.x) + (m.y - q.y) * (m.y - q.y);
+        if (d2 < bd) { bd = d2; best = k; }
+      }
+      if (best >= 0) { role[best] = ROLE.RUN; markOf[best] = 4; w.call[best] = 1; w.runRef[best] = j; }
+    }
+    return;                                                     // one at a time
+  }
+}
+

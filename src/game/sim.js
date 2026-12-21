@@ -80,6 +80,7 @@ export function createSim(T) {
     offHit: -1,                                     // U5: a masked offside player kicked the ball this tick (actions.kick)
     kickBy: -1,                                     // U5: who kicked the ball this tick (actions.kick; slideWinBall)
     kickEv: null,                                   // U6: the last 'kick' event record (actions.handOver sets its `to`)
+    probe: undefined,                               // U55: QA probe hook (tools/; the carrier reports its decision) — never set in play
     bpKey: new Float64Array(6).fill(1),             // U6 (D-U6-game-5): aux bp* the ball params were built with
     bpOpts: { speed: 1, gravity: 1, drag: 1, friction: 1, bounce: 1, curl: 1, surf: null, windX: 0, windY: 0, mudCx: 0, mudCy: 0, mudLen: 0 },
     // U11 (game/conditions.js): aux surf / windX / windY the ball and mover params were built for,

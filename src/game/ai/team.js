@@ -133,9 +133,11 @@ function offBall(ctx, state, i, poss, sposs) {
     }
     case ROLE.RUN: {
       // U15: winger run (roles.attackRoles); calling for it first (markOf 0), then sprinting (1)
-      runTarget(ctx, state, i, _t);
-      moveToT(ctx, state, i, _t, w.markOf[i] === 1, -1);
-      if (w.markOf[i] === 1) runSprint(ctx, state, i);
+      // U55: markOf 2 = AMAGO coming short, 3 = AMAGO going in behind, 4 = third man in behind (roles.dummyRuns)
+      const mk = w.markOf[i];
+      if (mk >= 2) dummyTarget(ctx, state, i, mk, _t); else runTarget(ctx, state, i, _t);
+      moveToT(ctx, state, i, _t, mk !== 0, -1);
+      if (mk === 1 || mk >= 3) runSprint(ctx, state, i);
       return;
     }
     case ROLE.OFFER: {
@@ -376,6 +378,26 @@ function runTarget(ctx, state, i, out) {
   if (d > LENGTH - 8) d = LENGTH - 8;
   if (w.markOf[i] === 0) tx = p.x + (tx - p.x) * 0.3;            // calling: a step toward the lane, arm up
   out[0] = tx < 2 ? 2 : tx > WIDTH - 2 ? WIDTH - 2 : tx; out[1] = og + sgn * d;
+}
+
+/**
+ * U55 (D-U55-2/3) AMAGO / third-man target of i into out (ai.roles.dummy): coming short (mk 2) check_m back
+ * toward the ball and a little toward it sideways; in behind (mk 3) go_m beyond the offside line, angled
+ * toward the goal; the third man (mk 4) the same, in the lane of the forward who came short (aiw.runRef).
+ * At most LENGTH − 6 deep.
+ */
+function dummyTarget(ctx, state, i, mk, out) {
+  const p = state.players[i], b = state.ball, t = p.team, DM = ctx.AIt[t].roles.dummy, w = ctx.aiw;
+  const sgn = attackSign(t, state.half), og = ownGoalY(t, state.half);
+  if (mk === 2) {
+    out[0] = p.x + (b.x - p.x) * 0.15; out[1] = p.y - sgn * DM.check_m;
+    return;
+  }
+  const lx = mk === 4 ? state.players[w.runRef[i]].x : p.x;
+  let d = w.offLine[t] + DM.go_m;
+  if (d > LENGTH - 6) d = LENGTH - 6;
+  const tx = lx + (CX - lx) * 0.25;
+  out[0] = tx < 3 ? 3 : tx > WIDTH - 3 ? WIDTH - 3 : tx; out[1] = og + sgn * d;
 }
 
 /** Stateless hash of (window, player, salt) → [0, 1). */
