@@ -5917,3 +5917,8 @@ Stream G2 (UI-U21 §6.1 row G2): every INTERNATIONAL CUP screen and the TEAM EDI
   - the owner should playtest vs the CPU.
 - Report: `docs/research/REALISM-U55-SIM.md`.
 
+
+## U55/orchestrator — 0.11.0 hosting deploy (2026-12-21)
+- `src/version.js` 0.10.0 → 0.11.0 (U54 + U55). Deployed Firebase Hosting from the dev branch (owner: "Sí, despliega"); hosting version `b546bbe3ad544391`. main not merged (still aa2aca6).
+- Verified live (https://soccer-united-game.web.app): version.js serves 0.11.0; headless Chromium on the title and `?scene=match&cpu=1`, no console errors; `/.env` 404.
+- New `docs/tracking/prompts/U56-players-dribbles.md`: self-contained prompt for the next session (slimmer / taller v2 player model; dribble inventory + right-stick trigger for gamepad), with the deferred U55 follow-ups listed so they are not dropped (also in STATUS).
