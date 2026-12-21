@@ -1,0 +1,42 @@
+{
+ "base": {
+  "top": 12.4,
+  "shoulders": 8.16,
+  "waist": 4.3,
+  "thigh": 2,
+  "topPct": 0,
+  "shPct": 0,
+  "waistPct": 0,
+  "thighPct": 0
+ },
+ "A": {
+  "top": 12.87,
+  "shoulders": 7.7,
+  "waist": 3.96,
+  "thigh": 1.8,
+  "topPct": 3.8,
+  "shPct": -5.6,
+  "waistPct": -7.9,
+  "thighPct": -10
+ },
+ "B": {
+  "top": 13.06,
+  "shoulders": 7.43,
+  "waist": 3.74,
+  "thigh": 1.7,
+  "topPct": 5.3,
+  "shPct": -8.9,
+  "waistPct": -13,
+  "thighPct": -15
+ },
+ "C": {
+  "top": 13.28,
+  "shoulders": 7.23,
+  "waist": 3.57,
+  "thigh": 1.6,
+  "topPct": 7.1,
+  "shPct": -11.4,
+  "waistPct": -17,
+  "thighPct": -20
+ }
+}

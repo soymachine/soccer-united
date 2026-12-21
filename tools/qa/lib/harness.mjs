@@ -98,8 +98,9 @@ const HOLD_SCRIPT = `(() => {
  * Returns { page, ok, error, info, console } where info describes which
  * features exist (scene, loop, renderer, passes, readLowRes, ...).
  */
-export async function openScene(browser, baseUrl, params, { hold = false, viewport = { width: 640, height: 512 }, timeoutMs = 20000 } = {}) {
+export async function openScene(browser, baseUrl, params, { hold = false, viewport = { width: 640, height: 512 }, timeoutMs = 20000, init = null } = {}) {
   const page = await browser.newPage({ viewport });
+  if (init) await page.addInitScript(init.fn, init.arg);   // U56: extra init script (e.g. a fetch override)
   const consoleMsgs = [];
   page.on('console', (m) => { if ((m.type() === 'error' || m.type() === 'warning') && !NOISE.test(m.text())) consoleMsgs.push(`${m.type()}: ${m.text()}`); });
   page.on('pageerror', (e) => consoleMsgs.push(`pageerror: ${e.message}`));

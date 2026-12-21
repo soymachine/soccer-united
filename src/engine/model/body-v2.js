@@ -57,6 +57,10 @@ export function setBodyDef(d) { current = d && d.compiled ? d : compileBodyDef(d
 export function compileBodyDef(json) {
   if (!json || !Array.isArray(json.parts)) throw new Error('body-v2: parts missing');
   const prio = json.prio || {};
+  // U56 (D-U56-1): girth = radius factors by class (body: torso / shorts parts incl. neck and
+  // shoulders; limb: arms and legs). Head, hair, hands / gloves and boots keep their size.
+  const G = json.girth || {}, gf = (k) => (Number.isFinite(+G[k]) && +G[k] > 0 ? +G[k] : 1);
+  const girthOf = (cls) => (cls === 'torso' || cls === 'shorts' ? gf('body') : cls === 'arm' || cls === 'leg' ? gf('limb') : 1);
   const endpoint = (e, where) => {
     if (typeof e === 'string') { if (!(e in V2)) throw new Error(`body-v2 ${where}: unknown point ${e}`); return { t: 0, i: V2[e] }; }
     if (Array.isArray(e)) {
@@ -86,7 +90,7 @@ export function compileBodyDef(json) {
     if (/^toeCap/.test(p.name || '')) flags |= PFLAG.TOE;
     return {
       name: p.name || `part${idx}`, idx, a: endpoint(p.a, p.name), b: endpoint(p.b, p.name),
-      r0: +p.r0, r1: +(p.r1 ?? p.r0), sx: +(p.sx ?? 1), sy: +(p.sy ?? 1), eA: +(p.eA ?? 1), eB: +(p.eB ?? 1),
+      r0: +p.r0 * girthOf(cls), r1: +(p.r1 ?? p.r0) * girthOf(cls), sx: +(p.sx ?? 1), sy: +(p.sy ?? 1), eA: +(p.eA ?? 1), eB: +(p.eB ?? 1),
       frame, mat, prio: +(prio[cls] ?? { head: 6, hand: 5, arm: 4, torso: 3, shorts: 2, boot: 1.5, leg: 1 }[cls]), flags,
       only: p.only === 'pixel' ? 1 : p.only === '3d' ? 2 : 3,
       when: p.when === 'keeper' ? 1 : p.when === 'outfield' ? 0 : -1,

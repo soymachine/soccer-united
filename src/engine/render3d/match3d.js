@@ -616,8 +616,8 @@ export function createMatch3D(glc, T, opts = {}) {
         bPrims[o + 6] * k, bPrims[o + 7] * k, bPrims[o + 8], bPrims[o + 9], ux * c - uy * s, ux * s + uy * c, bPrims[o + 14],
         col, m === BMAT.torso ? pmat : 0, m === BMAT.torso ? cols.shirt2 : null, bPrims[o + 10], bPrims[o + 11]);
     }
-    // eyes on the head sphere (head frame from the draw's axes, yawed)
-    const J = d.joints, A = d.axes;
+    // eyes on the head sphere (head frame from the draw's axes, yawed); U56: the derived (stature-scaled) head
+    const J = bodyB.pose.P, A = d.axes;
     const hx = X(J[9], J[10]), hy = Y(J[9], J[10]), hz = J[11] * k, hr = bodyB.def.headR * bodyB.headScale * unit * k;
     const rot = (cI, out) => { const x = A[18 + cI], y = A[21 + cI]; out[0] = x * c - y * s; out[1] = x * s + y * c; out[2] = A[24 + cI]; return out; };
     const HF = rot(1, EV[0]), HU = rot(2, EV[1]), HR = rot(0, EV[2]);

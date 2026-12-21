@@ -349,11 +349,12 @@ export function createCharactersV2Pass(glc, { T, margin = 1, maxCharacters, def 
     const hid = hairId(c);
     look.hair = hid;
     const n = builder.build(J, A, rpM, look, TARGET.PIXEL, prims);
+    const JD = builder.pose.P;   // U56: the derived (stature-scaled) points; = J's 18 posed points at stature 1
     const upright = headZ >= shape.uprightMinZ_m;
     // arm width clamp (v1 armMaxX_px): arm parts at most am px from the spine column
     const am = shape.armMaxX_px;
     const clampArms = am < 50 && !c.armFree && upright;
-    const cx = SXp * J[3];
+    const cx = SXp * JD[3];
     let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
     let tor = -1, toeN = 0;
     for (let p = 0; p < n; p++) {
@@ -396,14 +397,14 @@ export function createCharactersV2Pass(glc, { T, margin = 1, maxCharacters, def 
     }
     // head (centre, radius) + frame in view space
     let o = base + H_HEAD * 4;
-    put(o, J[9], J[10], J[11]); data[o + 3] = def.headR * rpM * SXp;
+    put(o, JD[9], JD[10], JD[11]); data[o + 3] = def.headR * rpM * SXp;
     toView(A, 18, 1, vF); toView(A, 18, 2, vU); toView(A, 9, 0, vR);
     o = base + H_HF * 4;
     data[o] = vF[0]; data[o + 1] = vF[1]; data[o + 2] = vF[2]; data[o + 3] = vF[2] > shape.chinVis ? 1 : 0;
     o = base + H_HU * 4;
     data[o] = vU[0]; data[o + 1] = vU[1]; data[o + 2] = vU[2]; data[o + 3] = vR[0] >= 0 ? 1 : -1;
     // face features (v1 rule, v2 head radius / face definition)
-    const hx = J[9], hy = J[10], hz = J[11];
+    const hx = JD[9], hy = JD[10], hz = JD[11];
     for (let f = 0; f < 4; f++) {
       const lx = feat[f * 3], ly = feat[f * 3 + 1], lz = feat[f * 3 + 2];
       const wx = A[18] * lx + A[19] * ly + A[20] * lz, wy = A[21] * lx + A[22] * ly + A[23] * lz, wz = A[24] * lx + A[25] * ly + A[26] * lz;

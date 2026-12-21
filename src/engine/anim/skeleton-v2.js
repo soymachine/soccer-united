@@ -82,6 +82,15 @@ export const DEFAULT_SKELETON = Object.freeze({
   jawFwd_rp: 0.75, jawDown_rp: 0.95,
   hairUp_rp: 0.3, hairBack_rp: 0.25,
   kneeFwd_rp: 0.25,
+  // U56 (D-U56-1): stature = bone-length factors applied to the posed figure before the
+  // derivation (presentation only; the clips, the rig and the sim are untouched). Each bone
+  // keeps its direction and its length × the factor of its group; the figure is then moved
+  // up / down so its lowest ankle / toe stays exactly where the clip put it (feet planted,
+  // a jump keeps its clearance). All 1 = the identity (byte-identical figures).
+  //   torso  pelvis→spine, spine→neck      neck   neck→head
+  //   leg    hip→knee, knee→ankle          arm    shoulder→elbow, elbow→hand
+  //   shoulderW  spine→shoulder (the shoulder span)   hipW  pelvis→hip (the hip span)
+  stature: null,
 });
 
 export function createV2Pose() {
@@ -105,8 +114,33 @@ export function createDeriver(cfg = null) {
     C.jawFwd_rp, C.jawDown_rp, C.hairUp_rp, C.hairBack_rp, C.kneeFwd_rp,                          // 24-28
   ]);
   const T3 = new Float64Array(12);   // scratch vectors
+  // U56 stature: factor per child joint (index 1..15; 0 = the pelvis, the chain root)
+  const St = C.stature || {};
+  const f = (k) => (Number.isFinite(+St[k]) && +St[k] > 0 ? +St[k] : 1);
+  const BF = new Float64Array([1, f('torso'), f('torso'), f('neck'), f('shoulderW'), f('arm'), f('arm'),
+    f('shoulderW'), f('arm'), f('arm'), f('hipW'), f('leg'), f('leg'), f('hipW'), f('leg'), f('leg')]);
+  let statOn = false;
+  for (let j = 1; j < 16; j++) if (BF[j] !== 1) statOn = true;
+  const JS = new Float32Array(54);
+  // parents of the 18 posed points (skeleton.js PARENTS + the toes on their ankles)
+  const PAR = [-1, 0, 1, 2, 1, 4, 5, 1, 7, 8, 0, 10, 11, 0, 13, 14, 12, 15];
+  function stature(J) {
+    JS[0] = J[0]; JS[1] = J[1]; JS[2] = J[2];
+    for (let j = 1; j < 18; j++) {          // parents come before children in this order
+      const q = PAR[j], k = j < 16 ? BF[j] : 1;
+      JS[j * 3] = JS[q * 3] + (J[j * 3] - J[q * 3]) * k;
+      JS[j * 3 + 1] = JS[q * 3 + 1] + (J[j * 3 + 1] - J[q * 3 + 1]) * k;
+      JS[j * 3 + 2] = JS[q * 3 + 2] + (J[j * 3 + 2] - J[q * 3 + 2]) * k;
+    }
+    // keep the lowest foot point (ankles, toes) at its clip height
+    const lo0 = Math.min(J[38], J[47], J[50], J[53]), lo1 = Math.min(JS[38], JS[47], JS[50], JS[53]);
+    const dz = lo0 - lo1;
+    for (let j = 0; j < 18; j++) JS[j * 3 + 2] += dz;
+    return JS;
+  }
 
   return function derive(J, A, unit, out) {
+    if (statOn) J = stature(J);
     const P = out.P, V = out.V, u = unit;
     for (let k = 0; k < 54; k++) P[k] = J[k];
     // bone frame columns: A[m*9 + row*3 + col]
