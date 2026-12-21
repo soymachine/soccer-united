@@ -6058,3 +6058,12 @@ Stream G2 (UI-U21 §6.1 row G2): every INTERNATIONAL CUP screen and the TEAM EDI
   - near-post shots go in 9 of 10 with +35 %: keeper speed or a lower multiplier if the owner finds it too easy;
   - deferred U55 items are kept.
 - **Report:** `docs/research/U57-CAMBIOS-JUEGO.md`.
+
+## U57/orchestrator — 0.13.0 hosting deploy, main merged (2026-12-21)
+- `src/version.js` 0.12.0 → 0.13.0 (U57 game changes). The owner approved: "Desplegar 0.13.0".
+- Deployed Firebase Hosting from `claude/inspiring-darwin-071dad` (commit ea1fe35) as hosting version `1ee2a9ceba912694`. main fast-forwarded to the same commit.
+- Verified live (https://soccer-united-game.web.app):
+  - version.js serves 0.13.0 and room.js PROTO 12;
+  - `/.env` returns 404;
+  - headless Chromium on the title and on `?go=match`: the match plays, with no console or page errors.
+- Online play needs both players on 0.13.0 (PROTO 12).
