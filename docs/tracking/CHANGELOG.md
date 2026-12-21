@@ -6130,3 +6130,29 @@ Stream G2 (UI-U21 §6.1 row G2): every INTERNATIONAL CUP screen and the TEAM EDI
   - version.js serves 0.14.0, and room.js PROTO 12 is unchanged (online play works with 0.13.0 too);
   - `/.env` returns 404;
   - headless Chromium on the title and on `?go=match`: no console or page errors.
+
+## U59/editor — 2026-12-21
+- **What changed:** the owner's request to modernise the `?scene=poses` animation editor.
+  - `src/scenes/poses.js` rewritten (layout + editor; the defect report / capture / export flow and its QA API are kept):
+    - a large 3D stage (drag = orbit, wheel = zoom) with the real pixel figure auto-zoomed in its corner;
+    - a transport bar (play / pause, frame steps, time slider, 0.1–1× speed, loop);
+    - the frame sheet in a right drawer, hidden by default (Ctrl / Shift / multi selection);
+    - NOTAS (annotate the selected frames: body parts, text, a sketch over the 3D view);
+    - FORMAS (body-v2 shape sliders, editor only);
+    - Spanish labels.
+  - New `src/scenes/pose-motion.js`: match motion. It replays the root turn and travel the sim adds to roulette / stepover / cut / drag-back / knock-on / slide, with `game/skills.js` `skillMove` + `skillDribble` on a one-player state and the actions.js slide formula. The clip runs at the match view's rate; the pixel steps use the match facing hysteresis.
+  - New `src/scenes/pose-notes.js`: notes (localStorage `su.poseNotes`, export `su-pose-notes/1`) and shape multipliers applied to a copy of body-v2.json (`su.poseShape`).
+  - `src/scenes/poses-ref3d.js`: `center` / `gridR` / `stripes` / `paths` / `root` options.
+  - `src/scenes/pose-inspector.js` `poseSpec`: `ballAt` (the real ball of the match motion, never hidden after contact).
+  - Tools: `tools/qa/model-v2-shots.mjs` uses `#poses-stage`; `u16-skill-shots.mjs` and `u56-body-variants.mjs` open the drawer (`&frames=1`).
+- **Why:** the old page stacked the sheet and two small views, so it was impractical. The roulette looked weak because its 360° spin and 1.8 m drift live in the sim, not in the clip, and the editor showed the clip alone.
+- **Verified:**
+  - new `tests/u59-pose-editor.test.mjs` (5 tests: roulette motion equals the skills.js formula; cut, drag-back, stepover, knock-on and slide paths; notes; shape; a browser session), listed in `nb.txt`;
+  - `tests/browser-poses.test.mjs` updated for the drawer, tabs and transport ids; it and `browser-model-v2` pass;
+  - screenshots in `docs/tracking/rounds/U59/`;
+  - full suite: see the STATUS U59 block.
+- **Open:**
+  - no match motion yet for the keeper dive or the fouled player's fall;
+  - the shapes the owner picks still need applying to `data/model/body-v2.json`;
+  - not deployed.
+- **Report:** `docs/research/U59-EDITOR-ANIMACIONES.md`.

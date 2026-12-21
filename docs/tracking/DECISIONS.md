@@ -2507,3 +2507,22 @@ browser tests.
 ### D-U58-5: fun acceptance test over 120 matches (2026-12-21)
 - With the run-on, seeds 1–60 gave save 0.83, against the ≤ 0.82 band. Seeds 61–180 gave 0.74–0.75, and 180 matches give 0.77 against 0.76 without it: sampling noise.
 - The regression now runs 120 matches. The bands are unchanged.
+
+### D-U59-1: the editor shows the match motion with the sim's own code (2026-12-21)
+- **Problem:** the move clips (roulette, cut, drag-back, stepover, knock-on, slide) only move the limbs. The turn and travel come from the sim (`skills.js` `moveR2` / `skillMove`, actions.js slide).
+- **Fix:** `scenes/pose-motion.js` runs those functions tick by tick on a one-player state instead of copying formulas, so a tuning change shows up in the editor at once. The knock-on (moved by the mover, not a script) is an approximation.
+- The pixel figure uses the match's 8-step facing with hysteresis; the 3D figure uses the exact facing.
+- The motion is on by default where the clip has one; a checkbox turns it off.
+
+### D-U59-2: editor layout — stage first, sheet on demand (2026-12-21)
+- Owner order:
+  - 3D stage in the centre (orbit by drag);
+  - the pixel figure large in a corner;
+  - the frame sheet in a hidden right drawer;
+  - play / pause plus a time slider;
+  - multi-frame selection plus notes.
+- The QA API (`state` / `set` / `selectCell` / `report` …) is kept, so the earlier tests and tools still drive it.
+
+### D-U59-3: notes and shape sliders stay local until exported (2026-12-21)
+- Notes (frames, parts, text, pixel strip, 3D snapshot with the owner's sketch) live in localStorage and export as `su-pose-notes/1`.
+- Shape sliders multiply body-v2.json values (girth, stature, part radii) in a copy used only by the editor. The game's body changes only when the developer applies the exported numbers.

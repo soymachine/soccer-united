@@ -1,4 +1,6 @@
-// POSE INSPECTOR in the browser (headless Chromium; skipped without Playwright):
+// POSE INSPECTOR / ANIMATION EDITOR in the browser (headless Chromium; skipped without Playwright):
+//  (U59: the sheet lives in the FOTOGRAMAS drawer, the report form in the NOTAS tab, the frame
+//   buttons in the transport bar — tests/u59-pose-editor-browser.test.mjs covers the new editor)
 //  - ?scene=poses boots without errors, the sheet is 8 facings × the clip's keys through the real
 //    renderer, a tap on a sheet cell selects that clip time + facing, the detail figure is drawn;
 //  - REPORT DEFECT with a note → the list + localStorage; EXPORT → JSON (download + text box)
@@ -43,6 +45,7 @@ test('pose inspector: sheet, detail, report, export / import, match capture', as
 
     // pick the shot clip in the DOM select, then tap the cell (facing 5 NW, key 5)
     await page.selectOption('#poses-root select[title="clip"]', 'shot');
+    await page.click('#poses-frames');                    // U59: the sheet is in the drawer, hidden until asked for
     await page.evaluate(() => __SU.scene.renderNow());
     const cell = await page.evaluate(() => __SU.scene.cells().find((c) => c.row === 5 && c.col === 5));
     const box = await page.locator('#poses-sheet').boundingBox();
@@ -51,15 +54,16 @@ test('pose inspector: sheet, detail, report, export / import, match capture', as
     assert.equal(s.spec.clip, 'shot'); assert.equal(s.spec.yawStep, 5); assert.equal(s.key, 5);
     assert.ok(s.bbox, 'shot figure drawn');
     // frame / facing buttons and the angle slider (GAME quantization keeps the step near a boundary)
-    await page.click('#poses-root button:text("frame ▶")');
+    await page.click('#poses-next');
     assert.equal((await page.evaluate(() => __SU.scene.state())).key, 6);
-    await page.click('#poses-root button:text("◀ frame")');
+    await page.click('#poses-prev');
     s = await page.evaluate(() => __SU.scene.set({ angle_deg: 225 + 22.5 + 3 }));
     assert.equal(s.spec.yawStep, 5, 'hysteresis keeps step 5 just past the boundary');
     s = await page.evaluate(() => __SU.scene.set({ angle_deg: 225 }));
     await shot(page, 'poses-desk-top');
 
-    // REPORT DEFECT with a note
+    // REPORT DEFECT with a note (U59: NOTAS tab, CASO DE DEFECTO)
+    await page.click('#poses-tab-notas');
     await page.fill('#poses-note', 'left leg vanishes behind the right one');
     await page.click('#poses-report');
     s = await page.evaluate(() => __SU.scene.state());

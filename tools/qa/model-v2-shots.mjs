@@ -47,9 +47,9 @@ try {
     }, c);
     // the detail column: pixel compare + 3D reference
     await saveCanvas(page, '#poses-pix', path.join(OUT, `case-${c.clip}-k${c.key}-f${c.face}-pixel.png`));
-    await saveCanvas(page, '#poses-ref', path.join(OUT, `case-${c.clip}-k${c.key}-f${c.face}-ref3d-v2.png`));
+    await saveCanvas(page, '#poses-stage', path.join(OUT, `case-${c.clip}-k${c.key}-f${c.face}-ref3d-v2.png`));
     await page.evaluate(() => __SU.scene.set({ model: 'v1' }));
-    await saveCanvas(page, '#poses-ref', path.join(OUT, `case-${c.clip}-k${c.key}-f${c.face}-ref3d-v1.png`));
+    await saveCanvas(page, '#poses-stage', path.join(OUT, `case-${c.clip}-k${c.key}-f${c.face}-ref3d-v1.png`));
   }
   if (!args.includes('--no3d')) {
     for (const model of ['v1', 'v2']) {

@@ -2,3 +2,4 @@ tests/u56-rstick.test.mjs
 tests/u56-body-drill.test.mjs
 tests/u57-game.test.mjs
 tests/u58-game.test.mjs
+tests/u59-pose-editor.test.mjs

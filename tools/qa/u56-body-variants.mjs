@@ -84,7 +84,7 @@ if (isMain) {
           fs.writeFileSync(path.join(out, `match-t${t}-${k}-x3.png`), encodePNG(upscale(px, 320, 256, 3), 960, 768));
         }
         await page.close();
-        const ps = await openScene(browser, server.url, { scene: 'poses', clip: 'run' }, { init, viewport: { width: 1600, height: 1200 } });
+        const ps = await openScene(browser, server.url, { scene: 'poses', clip: 'run', frames: '1' }, { init, viewport: { width: 1600, height: 1200 } });
         if (!ps.ok) throw new Error(`poses ${k}: ${ps.error}`);
         await ps.page.evaluate(() => { __SU.scene.st.sheetScale = 4; });
         for (const clip of ['idle', 'run', 'dive', 'header']) {

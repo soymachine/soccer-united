@@ -204,7 +204,8 @@ export function poseSpec(specIn, { lib, T }) {
     else { a.t = Math.min(spec.t, (clip.nKeys - 1) / clip.fps); a.holdEnd = true; }
     if (clip.mode !== 'phase') speed = 0;
     an.state.blendSpeed = speed;
-    const b = spec.ball ? ballSpot(clip, face) : null;
+    // U59: the editor's match motion gives the real ball (relative m) instead of the contact spot
+    const b = spec.ball ? (specIn.ballAt ? { held: false, ...specIn.ballAt } : ballSpot(clip, face)) : null;
     if (b && b.held) held = true;
     else if (b) ball = b;
   }
@@ -217,7 +218,7 @@ export function poseSpec(specIn, { lib, T }) {
   if (held) { const off = [0, 0, 0]; if (an.heldBall(off)) heldOff = off; else held = false; }
   // the ball is shown until one key after contact (then it would have left)
   let showBall = ball;
-  if (ball && clip && clip.mode !== 'phase') {
+  if (ball && clip && clip.mode !== 'phase' && !specIn.ballAt) {   // U59: a real (match motion) ball stays
     const ak = alignKeyOf(clip);
     if (ak >= 0 && clip.events.contact && spec.t * clip.fps > ak + 1 + 1e-6) showBall = null;
   }

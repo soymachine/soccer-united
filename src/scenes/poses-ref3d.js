@@ -62,8 +62,11 @@ export function drawPoseRef(g, o) {
   else { const n = Math.hypot(SZ, SY); V = [0, SZ / n, SY / n]; }   // the oblique projection's direction
   const R = view === 'orbit' ? [cy, sy_, 0] : [1, 0, 0];
   const U = cross(R, V);
+  // U59: o.center = the world point (m) drawn at `ground` (the editor's camera target; joints may be offset)
+  const CX0 = o.center ? o.center[0] : 0, CY0 = o.center ? o.center[1] : 0;
   /** world m → [canvas x, canvas y, depth (larger = nearer)] */
   function P(x, y, z, out = [0, 0, 0]) {
+    x -= CX0; y -= CY0;
     if (view === 'orbit') {
       out[0] = gx + scale * (R[0] * x + R[1] * y + R[2] * z);
       out[1] = gy - scale * (U[0] * x + U[1] * y + U[2] * z);
@@ -84,19 +87,34 @@ export function drawPoseRef(g, o) {
   g.fillStyle = o.bg || '#4f7a1c'; g.fillRect(0, 0, W, H);
   // ground grid (1 m) + root cross
   if (o.grid !== false) {
+    // U59: o.gridR (m, default 3) around the camera target, o.stripes = mown bands every 2 m
+    const GR = o.gridR || 3, gx0 = Math.round(CX0), gy0 = Math.round(CY0);
+    if (o.stripes) {
+      for (let i = -GR; i < GR; i += 2) {
+        const q = [P(gx0 + i, gy0 - GR, 0), P(gx0 + i + 1, gy0 - GR, 0), P(gx0 + i + 1, gy0 + GR, 0), P(gx0 + i, gy0 + GR, 0)];
+        g.fillStyle = 'rgba(255,255,255,0.05)'; g.beginPath(); q.forEach((v, n) => (n ? g.lineTo(v[0], v[1]) : g.moveTo(v[0], v[1]))); g.closePath(); g.fill();
+      }
+    }
     g.lineWidth = 1; g.strokeStyle = 'rgba(255,255,255,0.18)';
-    for (let i = -3; i <= 3; i++) {
-      line(g, P(i, -3, 0), P(i, 3, 0)); line(g, P(-3, i, 0), P(3, i, 0));
+    for (let i = -GR; i <= GR; i++) {
+      line(g, P(gx0 + i, gy0 - GR, 0), P(gx0 + i, gy0 + GR, 0)); line(g, P(gx0 - GR, gy0 + i, 0), P(gx0 + GR, gy0 + i, 0));
     }
     g.strokeStyle = 'rgba(255,255,255,0.5)';
     line(g, P(-0.15, 0, 0), P(0.15, 0, 0)); line(g, P(0, -0.15, 0), P(0, 0.15, 0));
   }
-  // soft ground shadow + facing arrow
+  // U59: o.paths = [{ pts: [[x, y], …], col, w, dash }] on the ground (root / ball trajectory)
+  for (const path of o.paths || []) {
+    if (!path.pts || path.pts.length < 2) continue;
+    g.strokeStyle = path.col || '#ffe040'; g.lineWidth = path.w || 2; g.setLineDash(path.dash || []);
+    g.beginPath(); path.pts.forEach((q, n) => { const v = P(q[0], q[1], 0); if (n) g.lineTo(v[0], v[1]); else g.moveTo(v[0], v[1]); }); g.stroke();
+    g.setLineDash([]);
+  }
+  // soft ground shadow + facing arrow (U59: from o.root = [x, y], the offset ground point)
   if (o.face !== undefined) {
-    const f = o.face, L = 0.9 * rp / 0.14;
-    const a0 = P(0, 0, 0), a1 = P(Math.cos(f) * L, Math.sin(f) * L, 0);
+    const f = o.face, L = 0.9 * rp / 0.14, r0x = o.root ? o.root[0] : 0, r0y = o.root ? o.root[1] : 0;
+    const a0 = P(r0x, r0y, 0), a1 = P(r0x + Math.cos(f) * L, r0y + Math.sin(f) * L, 0);
     const hx = Math.cos(f + 2.6) * 0.18, hy = Math.sin(f + 2.6) * 0.18, hx2 = Math.cos(f - 2.6) * 0.18, hy2 = Math.sin(f - 2.6) * 0.18;
-    const e = [Math.cos(f) * L, Math.sin(f) * L];
+    const e = [r0x + Math.cos(f) * L, r0y + Math.sin(f) * L];
     g.strokeStyle = '#ffe040'; g.fillStyle = '#ffe040'; g.lineWidth = 2;
     line(g, a0, a1);
     const p1 = P(e[0] + hx, e[1] + hy, 0), p2 = P(e[0] + hx2, e[1] + hy2, 0);

@@ -91,7 +91,7 @@ try {
   }
   // pose inspector sheets
   for (const clip of ['skill_cut', 'skill_knockon', 'skill_dragback', 'skill_stepover', 'skill_roulette']) {
-    const r = await openScene(browser, srv.url, { scene: 'poses', clip }, { viewport: { width: 1100, height: 1400 } });
+    const r = await openScene(browser, srv.url, { scene: 'poses', clip, frames: '1' }, { viewport: { width: 1100, height: 1400 } });
     if (!r.ok) { console.log('poses', clip, r.error); await r.page.close(); continue; }
     await r.page.waitForTimeout(800);
     const file = path.join(outDir, `poses_${clip}.png`);
