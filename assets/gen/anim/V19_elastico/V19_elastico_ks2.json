@@ -1,0 +1,22 @@
+{
+  "endpoint": "fal-ai/kling-video/v2.5-turbo/pro/image-to-video",
+  "label": "V19_elastico_ks2",
+  "request_id": "01a29a94-909c-7070-a8ad-38944a9dd65a",
+  "input": {
+    "prompt": "A round black-and-white association football (a soccer ball, NOT an American football, NOT a rugby ball) rests on the ground just in front of the cartoon soccer player's right foot. He performs ONE elastico (flip flap) soccer dribble, shown in slow motion: standing on his planted left leg, he touches the ball outward to his right with the OUTSIDE of his right foot (the little-toe side of the boot), moving it only a few centimetres; without losing contact his right foot then wraps around the ball and, with the INSIDE of the same right foot, snaps the ball back across in front of him to his left. Both touches flow into one quick whip-like movement of the same foot, like a rubber band; the ball stays glued to the boot and never leaves the ground. His upper body leans to his right to sell the fake, then shifts to his left as he takes one step to his left with the ball. Only one elastico, no other tricks, no kicks. Seen from his side. Locked-off static camera, orthographic-looking long lens, no zoom, no pan, no cuts. Full body always in frame including both feet. Plain flat light-grey studio background, no props, even soft lighting. Same character, same proportions and same plain kit as the first frame.",
+    "duration": "5",
+    "image_url": "<data-uri 137774b>"
+  },
+  "output": {
+    "video": {
+      "url": "https://v3b.fal.media/files/b/0ab75cbe/_gn-P9lw2dQDvMtg3D6Jj_J8gNzRVX.mp4",
+      "content_type": "video/mp4",
+      "file_name": "_gn-P9lw2dQDvMtg3D6Jj_J8gNzRVX.mp4",
+      "file_size": 3380763
+    }
+  },
+  "files": [
+    "assets/gen/anim/V19_elastico/V19_elastico_ks2.mp4"
+  ],
+  "seconds": 150.628
+}

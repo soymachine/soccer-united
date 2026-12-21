@@ -1,0 +1,23 @@
+{
+  "endpoint": "fal-ai/veo3/fast",
+  "label": "elastico_veo_side",
+  "request_id": "01a29aa3-b74e-71d3-bbfb-1e2776fb5314",
+  "input": {
+    "prompt": "Ronaldinho, the Brazilian footballer, performs his famous elastico (flip flap) dribble against a defender on a grass football pitch with a normal round soccer ball: in one quick whip of his right foot he pushes the ball outward to his right with the outside of the boot, then instantly wraps the same foot around the ball and drags it back to his left with the inside of the boot, and goes past the defender on the left. Slow motion, real match footage style. Broadcast TV camera, side view.",
+    "duration": "6s",
+    "generate_audio": false,
+    "aspect_ratio": "16:9"
+  },
+  "output": {
+    "video": {
+      "url": "https://v3b.fal.media/files/b/0ab75d17/8O43UpvUwHGtkMMbrE8Hi_8a68b0a4c4d84abdb4730ae0e9d521c3.mp4",
+      "content_type": "video/mp4",
+      "file_name": "8a68b0a4c4d84abdb4730ae0e9d521c3.mp4",
+      "file_size": 4024726
+    }
+  },
+  "files": [
+    "assets/gen/anim/V19_elastico_t2v/elastico_veo_side.mp4"
+  ],
+  "seconds": 43.537
+}

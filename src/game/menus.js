@@ -1205,7 +1205,7 @@ export function createMenus({ teams, options, env }) {
     // U16/R1 (D-U16-R1-2): double tap SPRINT = dribbling move by the stick; U17/R2 (D-U17-R2-1): + no stick =
     // stepover, back diagonal = roulette (spin), touch D button = the double tap
     ['', 'SPRINT X2 (TOUCH D): SIDE CUT FWD PUSH'],
-    ['', 'BACK DRAG BACK-DIAG SPIN NONE STEPOVER'],
+    ['', 'BACK DRAG BACK-DIAG SPIN NONE ELASTICO'],   // U60: kind 4 = elastico
     ['WITHOUT THE BALL', 'FIRE: SWITCH, THE STICK PICKS WHO'],
     ['', 'B: SLIDE TACKLE  X: HEADER / VOLLEY'],   // U57 (controls.tackleOnB): B tackles, X heads, FIRE switches on the press
     ['', 'Y LB RB: SWITCH  AIR BALL: X/FIRE=HEAD'],

@@ -23,7 +23,9 @@
 // wrong-footed (autoSteal × advStealMul; a CPU defender jockeying him reads him late, ai/team.js).
 //
 // U17/R2 (D-U17-R2-1..5): kind 4 STEPOVER (neutral stick at the second tap; bit 3 = the feint goes
-// to HIS LEFT): he slows, the ball does not move, and at biteAt of the move every CPU defender within
+// to HIS LEFT). U60 (D-U60-2): kind 4 is now the ELASTICO: the outside of the foot shows the ball to the
+// feint side, the inside drags it back across and he leaves side_m to the other side (moveR2,
+// skillDribble); the bite below is unchanged (the defender lunges at the feint). Before U60: he slows, the ball does not move, and at biteAt of the move every CPU defender within
 // biteRange_m ahead of him rolls (match PRNG) to "bite": p = clamp(biteBase + bitePerPoint ·
 // (dribbling − (tackling + positioning) / 2)). A bitten defender gets act 'skill' kind 6 (BITE) for
 // bite_s: he lunges along the feint (actDir = the lunge, world angle) and cannot steal or slide. A human
@@ -253,7 +255,15 @@ function moveR2(ctx, state, i, k) {
     let along = p.vx * ux + p.vy * uy;
     const lo = top * K.fwd;
     if (along > lo) { along -= K.brake_mps2 * dt; if (along < lo) along = lo; } else if (along < 0) along = 0;
-    p.vx = ux * along; p.vy = uy * along;
+    // U60 ELASTICO: after the feint (feintTo of the move) he goes the other way: exact lateral side_m·x²
+    // over the rest of the move toward the side opposite the feint (bit 3 = feint to his left → away right)
+    let vl = 0;
+    if (K.side_m) {
+      const t0 = Math.round(n * K.feintTo), n2 = n - t0, t2 = t - t0;
+      if (t2 >= 0 && t2 < n2) vl = (2 * K.side_m * (t2 + 0.5)) / (n2 * n2 * dt);
+    }
+    const sx = p.skill & SK_MIRROR ? 1 : -1;      // exit side: his right (+1) when the feint went left
+    p.vx = ux * along - uy * sx * vl; p.vy = uy * along + ux * sx * vl;
     p.face = p.actDir;
   } else if (k === SK.ROULETTE) {
     const K = S.roulette, sg = p.skill & SK_MIRROR ? -1 : 1, a = K.exit ?? 0;
@@ -344,9 +354,21 @@ export function skillDribble(ctx, state, i) {
     const f = D.leadStill_m * (1 - 2 * (x > 1 ? 1 : x));
     tx += _s[1] * f; ty += _s[0] * f;
   } else if (k === SK.STEPOVER) {
-    // U17/R2: the ball stays where it is under him (he steps over it, not on it): plain lead along the run
+    // U60 ELASTICO: the outside of the foot takes the ball ballOut_m out to the feint side (by feintTo of
+    // the move), the inside drags it back across (smoothstep over swing of the move) to ballIn_m on the exit side
+    const K = S.stepover, sf = p.skill & SK_MIRROR ? -1 : 1;   // feint side: + = his right
     _s[0] = p.actDir; sincosAt(_s, 0);
-    tx += _s[1] * D.leadStill_m; ty += _s[0] * D.leadStill_m;
+    let lat = 0;
+    if (K.ballOut_m) {
+      const xa = K.feintTo;
+      if (x < xa) { const u = x / xa; lat = K.ballOut_m * u * (2 - u); }   // ease-out (no transcendental Math in the sim)
+      else {
+        let r = (x - xa) / K.swing; r = r > 1 ? 1 : r;
+        lat = K.ballOut_m + (-K.ballIn_m - K.ballOut_m) * r * r * (3 - 2 * r);
+      }
+      lat *= sf;
+    }
+    tx += _s[1] * D.leadStill_m - _s[0] * lat; ty += _s[0] * D.leadStill_m + _s[1] * lat;
   } else if (k === SK.ROULETTE) {
     // U17/R2: the ball rolls on along the drift line under the sole while he spins round it
     const sg = p.skill & SK_MIRROR ? -1 : 1;

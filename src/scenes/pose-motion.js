@@ -27,7 +27,7 @@ const R2D = 180 / Math.PI;
 /** Clip name → the sim move it is drawn for (view/match.js 'skill' / 'slide' mapping). */
 export const MOTION_CLIPS = Object.freeze({
   skill_roulette: { kind: SK.ROULETTE, mirror: true }, skill_roulette_R: { kind: SK.ROULETTE, mirror: false },
-  skill_stepover: { kind: SK.STEPOVER, mirror: true }, skill_stepover_R: { kind: SK.STEPOVER, mirror: false },
+  skill_elastico: { kind: SK.STEPOVER, mirror: true }, skill_elastico_R: { kind: SK.STEPOVER, mirror: false },
   skill_cut: { kind: SK.CUT, mirror: true }, skill_cut_R: { kind: SK.CUT, mirror: false },
   skill_dragback: { kind: SK.DRAGBACK, mirror: false }, skill_knockon: { kind: SK.KNOCKON, mirror: false },
   slide: { kind: 'slide' }, slide_R: { kind: 'slide' },

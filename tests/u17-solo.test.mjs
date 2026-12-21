@@ -261,7 +261,8 @@ test('camera LOOK: 40 s of AI play with LOOK pressed now and then — always eas
     const since = (t % 600) - 360;
     // (U22: not during a kick-off after a goal: the players are teleported and this bare camera, with no
     // director cut, eases over; a goal at 28.5 s with the U22 sim — nothing to do with LOOK)
-    if (since >= 60 && cam.solo.on && st.phase !== 'kickoff') { framedAfter++; if (!inView(...onScreen(st, 4, out))) off++; }
+    // (U60: nor at a free kick: the set-up teleports the players (U57), a free kick at 37 s since the elastico)
+    if (since >= 60 && cam.solo.on && st.phase !== 'kickoff' && st.phase !== 'freekick') { framedAfter++; if (!inView(...onScreen(st, 4, out))) off++; }
   }
   assert.ok(framedAfter > 300);
   assert.equal(off, 0, `${off} ticks off screen ≥ 1 s after a release`);

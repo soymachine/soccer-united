@@ -59,7 +59,7 @@ function stepTaps(c, n, sx, sy, each) {
   return start;
 }
 
-test('STEPOVER: neutral stick at the 2nd tap; he slows, the ball stays at his feet, dur_s long; feint to the defender side', () => {
+test('STEPOVER (U60: the ELASTICO): neutral stick at the 2nd tap; the ball stays at his feet, dur_s long; feint to the defender side, away to the other side', () => {
   for (const lat of [1, -1]) {
     const c = scene({ dist: 3.2, lat });
     let kind = -1, end = null, maxBall = 0, x0 = 0;
@@ -76,7 +76,8 @@ test('STEPOVER: neutral stick at the 2nd tap; he slows, the ball stays at his fe
     assert.equal(end.t - s + 1, skillTicks(ctx0, SK.STEPOVER));
     assert.equal(end.owner, c.i, 'the ball stays with him');
     assert.ok(maxBall < T.gameplay.dribble.ownDist_m, `ball ${maxBall.toFixed(2)} m from him`);
-    assert.ok(Math.abs(end.dx) < 0.05, 'no sideways step');
+    // U60 (D-U60-2): the elastico leaves side_m to the side opposite the feint (feint right → away left, −x)
+    assert.ok(Math.abs(end.dx + lat * S.stepover.side_m) < 0.08, `away from the feint: dx ${end.dx.toFixed(2)} (lat ${lat})`);
   }
   assert.equal(skillStealMul(ctx0, { act: 'skill', actT: 0.2, skill: SK.STEPOVER, skCd: S.cooldown_s }), 1, 'no risk / advantage of its own');
   assert.ok(!skillAdvantage(ctx0, { act: 'run', actT: 0, skill: SK.STEPOVER, skCd: S.cooldown_s - 0.5 }), 'no advantage window after it');

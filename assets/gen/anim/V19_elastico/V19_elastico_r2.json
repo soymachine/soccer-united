@@ -1,0 +1,26 @@
+{
+  "endpoint": "fal-ai/bytedance/seedance/v1/pro/fast/image-to-video",
+  "label": "V19_elastico_r2",
+  "request_id": "01a29aa0-92a4-7e72-afd2-54e8fb79f7ad",
+  "input": {
+    "prompt": "Soccer. A round black-and-white soccer ball is at the cartoon player's feet. He performs the famous elastico (flip flap) exactly as Ronaldinho made it famous: dribbling slowly forward, with his RIGHT foot he pushes the ball to his right with the outside of the boot, and in the same instant flips the same foot around the ball and snaps it back to his left with the inside of the boot, one fast rubber-band whip of the right foot; the ball moves right a few centimetres and then left, never leaving the boot. Then he accelerates past to his left with the ball. One elastico only, filmed in slow motion. The character keeps his own look: a generic cartoon player, not a real person. Seen from a three-quarter front angle. Locked-off static camera, orthographic-looking long lens, no zoom, no pan, no cuts. Full body always in frame including both feet. Plain flat light-grey studio background, no props, even soft lighting. Same character, same proportions and same plain kit as the first frame.",
+    "duration": "5",
+    "resolution": "480p",
+    "aspect_ratio": "16:9",
+    "camera_fixed": true,
+    "image_url": "<data-uri 1396110b>"
+  },
+  "output": {
+    "video": {
+      "url": "https://v3b.fal.media/files/b/0ab75d00/SllD5xpkOGwyaGUr4fuz1_video.mp4",
+      "content_type": "video/mp4",
+      "file_name": "video.mp4",
+      "file_size": 1120099
+    },
+    "seed": 1399590001
+  },
+  "files": [
+    "assets/gen/anim/V19_elastico/V19_elastico_r2.mp4"
+  ],
+  "seconds": 27.94
+}

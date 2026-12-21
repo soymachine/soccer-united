@@ -47,9 +47,14 @@ test('match motion: cut / drag-back / stepover / knock-on / slide follow their t
   assert.ok(motionOf('skill_cut', { T, speed: 5, face: 0 }).y[cut.n] < 0, 'the unmirrored cut goes to his left');
   const db = motionOf('skill_dragback', { T, speed: 5, face: 0 });
   assert.ok(Math.abs(Math.abs((db.face[db.n] - db.face[0]) * R2D) - 180) < 1, 'drag-back ends facing back');
-  const so = motionOf('skill_stepover', { T, speed: 5, face: 0 });
-  assert.ok(so.face.every((f) => Math.abs(f) < 1e-9), 'stepover keeps the facing');
-  assert.ok(so.x[so.n] > 0.5, 'stepover keeps moving on');
+  // U60: kind 4 = the elastico: feint to his left (unmirrored), away to his right (+y at face 0) by side_m
+  const so = motionOf('skill_elastico', { T, speed: 5, face: 0 });
+  assert.ok(so.face.every((f) => Math.abs(f) < 1e-9), 'elastico keeps the facing');
+  assert.ok(so.x[so.n] > 0.3, 'elastico keeps moving on');
+  assert.ok(Math.abs(so.y[so.n] - S.stepover.side_m) < 0.05, `elastico goes the other way ${so.y[so.n]}`);
+  const kMax = Math.round(so.n * S.stepover.feintTo);
+  assert.ok(so.by[kMax] - so.y[kMax] < -0.25, `the ball is shown to the feint side first ${so.by[kMax] - so.y[kMax]}`);
+  assert.ok(motionOf('skill_elastico_R', { T, speed: 5, face: 0 }).y[so.n] < -0.8, 'the mirror goes to his left');
   const ko = motionOf('skill_knockon', { T, speed: 5, face: 0 });
   assert.ok(ko.bx[ko.n] > ko.x[ko.n], 'knock-on: the ball runs ahead');
   const sl = motionOf('slide', { T, speed: 0, face: 0 });

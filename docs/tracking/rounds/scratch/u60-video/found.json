@@ -1,0 +1,20 @@
+[
+ {
+  "tick": 4184,
+  "i": 17,
+  "mirror": false,
+  "seed": 3
+ },
+ {
+  "tick": 9120,
+  "i": 19,
+  "mirror": false,
+  "seed": 7
+ },
+ {
+  "tick": 3953,
+  "i": 5,
+  "mirror": true,
+  "seed": 8
+ }
+]

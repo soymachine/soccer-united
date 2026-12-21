@@ -1,0 +1,22 @@
+{
+  "endpoint": "fal-ai/kling-video/v2.5-turbo/pro/image-to-video",
+  "label": "V19_elastico_ks",
+  "request_id": "01a29a8e-2565-7b81-ac93-7bb5a7bd456a",
+  "input": {
+    "prompt": "A football lies just in front of the cartoon footballer's right foot. He performs an elastico (flip-flap) dribble: in one quick continuous motion he touches the ball outward to his right with the OUTSIDE of his right foot, and while the ball is still rolling right he whips the same right foot around the ball and drags it back to his left with the INSIDE of the same foot, then he bursts off to his left with the ball. The right ankle snaps out and then in, like a rubber band; the hips and shoulders lean right on the first touch and then shift sharply to the left. The ball never leaves the ground and stays very close to the foot. Fast, exaggerated, very clear footwork. He is seen from his side. Locked-off static camera, orthographic-looking long lens, no zoom, no pan, no cuts. Full body always in frame including both feet. Plain flat light-grey studio background, no props, even soft lighting. Same character, same proportions and same plain kit as the first frame.",
+    "duration": "5",
+    "image_url": "<data-uri 137774b>"
+  },
+  "output": {
+    "video": {
+      "url": "https://v3b.fal.media/files/b/0ab75c92/llQd_VetWWnlY9AYl10Bs_vAYGBpKJ.mp4",
+      "content_type": "video/mp4",
+      "file_name": "llQd_VetWWnlY9AYl10Bs_vAYGBpKJ.mp4",
+      "file_size": 4030683
+    }
+  },
+  "files": [
+    "assets/gen/anim/V19_elastico/V19_elastico_ks.mp4"
+  ],
+  "seconds": 128.678
+}

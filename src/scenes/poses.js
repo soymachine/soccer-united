@@ -1410,7 +1410,7 @@ CENTRO   el fotograma en 3D. Arrastra para girar el mundo, rueda = zoom, doble c
          Arriba a la derecha, el pixel art REAL tal y como lo pinta el juego (×2..×6 en AJUSTES → Vista).
 ABAJO    ▶ / ❚❚ (espacio) reproduce; ◀ fotograma / fotograma ▶ (← →) paso a paso; la barra va a cualquier
          momento; 0.1×..1× velocidad; bucle.
-         MOVIMIENTO DE PARTIDO: en los clips marcados ⟳ (ruleta, bicicleta, recorte, arrastre, autopase,
+         MOVIMIENTO DE PARTIDO: en los clips marcados ⟳ (ruleta, elástica, recorte, arrastre, autopase,
          entrada) el partido añade el giro y el desplazamiento del jugador entero. Con la casilla activa
          el editor lo reproduce con el mismo código del juego: el 3D gira y se mueve sobre el césped (línea
          amarilla = su recorrido, blanca = el balón) y el pixel art cambia de orientación en los 8 pasos

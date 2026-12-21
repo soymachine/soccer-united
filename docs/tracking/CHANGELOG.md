@@ -6176,3 +6176,17 @@ Stream G2 (UI-U21 §6.1 row G2): every INTERNATIONAL CUP screen and the TEAM EDI
 - Open:
   - the skeleton keeps the game's chunky proportions (about 4.5 heads tall), so the figure is better shaped but not realistically proportioned;
   - the face is still the dot face.
+
+## U60/elastica — 2026-12-21
+- WIP: skill kind 4 is now the ELASTICA (flip flap) instead of the stepover: clip `data/anim/skill_elastico.json`
+  (`tools/anim/specs/gen/u60_elastico.py`), mapping in `src/engine/anim/clip.js`, `src/game/view/match.js`,
+  `src/scenes/pose-motion.js`; sim kinematics + ball path in `src/game/skills.js` (polynomial ease, no Math.sin);
+  tuning `data/tuning/gameplay.json` stepover block; help texts in `src/game/menus.js`, `src/scenes/poses.js`.
+- Tests: `tests/u59-pose-editor.test.mjs` (elastica checks), `tests/u17-skills.test.mjs` (exits side_m away from
+  the feint), `tests/u17-solo.test.mjs` (camera LOOK ignores free-kick set-up teleports). Full suite: only the known
+  failures (match view clip mapping, room sub under parallel load, alloc TODO).
+- Video tools: `tools/qa/u60-elastico-video.mjs` + `.py` → `docs/tracking/rounds/U60/elastica-u60.mp4`.
+- fal reference, ~$2.2: 9 clips (`assets/gen/anim/V19_elastico/` kf2/ks2/kv2/r1-r3 image-to-video,
+  `assets/gen/anim/V19_elastico_t2v/` Veo 3 fast ×2 + Kling 2.5 text-to-video). Owner review: NONE shows a real
+  elastica (first takes even drew an American/rugby ball). The clip is keyed from the technique description only.
+- Open issues: needs a real reference of the move (owner) before the clip keys can be trusted; goldens not re-pinned.
