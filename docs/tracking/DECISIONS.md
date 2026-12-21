@@ -2526,3 +2526,8 @@ browser tests.
 ### D-U59-3: notes and shape sliders stay local until exported (2026-12-21)
 - Notes (frames, parts, text, pixel strip, 3D snapshot with the owner's sketch) live in localStorage and export as `su-pose-notes/1`.
 - Shape sliders multiply body-v2.json values (girth, stature, part radii) in a copy used only by the editor. The game's body changes only when the developer applies the exported numbers.
+
+## D-U60-1 — Anatomical 3D body is editor-only and ray-cast (2026-12-21)
+- The pixel pass and the shader are capped at MAXP 40 primitives, and the game 3D view is tuned around them. The anatomical body needs about 55 parts, and its muscles need true occlusion: the painter's sort by part centre made the muscles overlap wrongly.
+- So the anatomical body lives in its own file, data/model/body-anat.json, and is drawn only on the editor's stage, with a per-pixel z-buffer ray-cast.
+- The skeleton is shared, so the animation shown is exactly the game's.

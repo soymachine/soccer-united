@@ -72,7 +72,7 @@ export function applyShape(json, mods = {}) {
       j.skeleton = j.skeleton || {}; j.skeleton.stature = j.skeleton.stature || {};
       j.skeleton.stature[g.key] = r3((+j.skeleton.stature[g.key] || 1) * v);
     } else {
-      for (const p of j.parts) if (g.parts.includes(p.name)) { p.r0 = r3(p.r0 * v); p.r1 = r3(p.r1 * v); }
+      for (const p of j.parts) if (g.parts.includes(p.name) || (p.shape && g.id === `part.${p.shape}`)) { p.r0 = r3(p.r0 * v); p.r1 = r3(p.r1 * v); }
       if (g.head && j.head && Number.isFinite(+j.head.r)) j.head.r = r3(j.head.r * v);
     }
   }

@@ -34,7 +34,7 @@ import { createBallView } from '../game/view/ball.js';
 import { SX, SY, SZ, PLAYER_SCALE, WORLD_SCALE } from '../game/pitch.js';
 import * as M from './pose-inspector.js';
 import { drawPoseRef } from './poses-ref3d.js';
-import { loadBodyDef, setBodyDef, bodyDef } from '../engine/model/body-v2.js';
+import { loadBodyDef, setBodyDef, bodyDef, compileBodyDef } from '../engine/model/body-v2.js';
 import { defaultCharModel } from '../engine/render/char-model.js';
 import { motionOf, sampleMotion, pixelSteps, hasMotion } from './pose-motion.js';
 import * as N from './pose-notes.js';
@@ -64,6 +64,18 @@ export async function create(ctx) {
   let def = null, def0 = null, bodyJson = null;
   try { def = def0 = await loadBodyDef(); } catch (e) { console.warn('pose editor: model v2 unavailable', e); }
   try { if (def) { const r = await fetch('data/model/body-v2.json', { cache: 'no-store' }); bodyJson = r.ok ? await r.json() : null; } } catch { bodyJson = null; }
+  // U60: the anatomical 3D body (data/model/body-anat.json; the 3D stage only, the pixel figure keeps body-v2)
+  let anatJson = null, defAnat = null;
+  try { if (bodyJson) { const r = await fetch('data/model/body-anat.json', { cache: 'no-store' }); anatJson = r.ok ? await r.json() : null; } } catch { anatJson = null; }
+  /** Compile the anatomical body: body-v2's skeleton / stature / hair / face + the anatomical parts, both shaped. */
+  function compileAnat(mods) {
+    if (!bodyJson || !anatJson) return null;
+    try {
+      const b = N.applyShape(bodyJson, mods), a = N.applyShape(anatJson, mods);
+      return compileBodyDef({ ...b, parts: a.parts, girth: a.girth, d3: { ...(b.d3 || {}), ...(anatJson.d3 || {}) } });
+    } catch (e) { console.warn('pose editor: anatomical body', e); return null; }
+  }
+  defAnat = compileAnat({});
 
   // ------------------------------------------------------------------ render service
   const lay = { scale: 1, x: 0, y: 0, w: CW * COLS, h: CH * ROWS, cw: CW * COLS, ch: CH * ROWS, fw: CW * COLS, fh: CH * ROWS };
@@ -174,6 +186,7 @@ export async function create(ctx) {
       quantize: Q.angle !== undefined ? 'raw' : 'game', team: Q.team || teamList[0]?.code || '', kit: Q.kit || 'home',
     }, lib),
     cols: 'keys', evenN: 8, page: 0,
+    body3d: Q.body3d === 'game' ? 'game' : 'anat',
     model: def && ['v1', 'v2', 'compare'].includes(Q.model) ? Q.model : (def ? defaultCharModel() : 'v1'),
     zoom: 0, sheetScale: 0, refView: 'orbit', yaw: 0, elev: 32, zoom3d: 1, grid: false, labels: false,
     prevStep: 2,
@@ -462,7 +475,7 @@ export async function create(ctx) {
     const base = Math.min(w * 0.8, h);   // the figure (~2.5 world m tall at PLAYER_SCALE) ≈ 45 % of the height
     drawPoseRef(cv.getContext('2d'), {
       joints, axes: posed.axes, cols, hairStyle: item.hairStyle, kind: item.kind, pattern: item.pattern,
-      model: st.model === 'v1' || !def ? 'v1' : 'v2', def,
+      ...(st.model !== 'v1' && def && st.body3d === 'anat' && defAnat ? { model: 'v2', def: defAnat, anat: true } : { model: st.model === 'v1' || !def ? 'v1' : 'v2', def }),
       view: st.refView, yaw_deg: st.yaw, elev_deg: st.elev, depthScale, SX, SY, SZ, rpM: 0.14 * PLAYER_SCALE,
       w, h, ball, face: posed.face, root: stage.root, labels: st.labels, center: stage.center, paths: stage.paths, gridR: stage.gridR || 3, stripes: true,
       // the match motion's whole path stays in view (span + the figure)
@@ -567,6 +580,10 @@ export async function create(ctx) {
   function setSource(s) {
     if (s === 'capture' && !st.capture) { const c = capList()[0]; if (!c) { note('AÚN NO HAY CAPTURAS: ?debug=true, pausa un partido, CAPTURE POSES'); return; } st.capture = c; }
     st.source = s; if (s === 'capture') st.playing = false; dirty.sheet = dirty.detail = true;
+  }
+  function setBody3d(b) {
+    if (!['anat', 'game'].includes(b)) return false;
+    st.body3d = b; if (ui) ui.bodySel.value = b; dirty.detail = true; return true;
   }
   function setMotion(on) { st.motion = !!on; mCache = null; dirty.detail = true; dirty.sheetPaint = true; }
 
@@ -803,6 +820,7 @@ export async function create(ctx) {
     if (!bodyJson) return false;
     try { def = setBodyDef(N.applyShape(bodyJson, st.shape)); }
     catch (e) { note(`FORMAS: ${e.message}`); return false; }
+    defAnat = compileAnat(st.shape);
     if (storage) N.saveShape(storage, st.shape);
     newRS();
     dirty.sheet = dirty.detail = true;
@@ -908,6 +926,10 @@ export async function create(ctx) {
     modelSel.append(el('option', { value: 'v1', text: 'MODELO v1' }), el('option', { value: 'v2', text: 'MODELO v2' }), el('option', { value: 'compare', text: 'MODELO v1 | v2' }));
     modelSel.disabled = !def;
     modelSel.onchange = () => setModel(modelSel.value);
+    const bodySel = el('select', { title: 'cuerpo del 3D', id: 'poses-body3d' });
+    bodySel.append(el('option', { value: 'anat', text: '3D ANATÓMICO' }), el('option', { value: 'game', text: '3D COMO EL PIXEL' }));
+    bodySel.disabled = !anatJson;
+    bodySel.onchange = () => setBody3d(bodySel.value);
     const bClip = btn('CLIPS', () => setSource('clip'));
     const bCap = btn('CAPTURA DE PARTIDO', () => setSource('capture'));
     const capSel = el('select', { title: 'saved match captures' });
@@ -915,7 +937,7 @@ export async function create(ctx) {
     const bFrames = btn('FOTOGRAMAS', () => toggleDrawer()); bFrames.id = 'poses-frames';
     const bHelp = btn('?', () => overlay('help', HELP));
     const spacer = el('span'); spacer.style.flex = '1';
-    bar.append(h1, clipSel, modelSel, bClip, bCap, capSel, spacer, bFrames, bHelp);
+    bar.append(h1, clipSel, modelSel, bodySel, bClip, bCap, capSel, spacer, bFrames, bHelp);
     const msg = el('div', { class: 'msg' });
 
     // ---- left: tabs
@@ -1123,7 +1145,7 @@ export async function create(ctx) {
     document.body.append(root);
     // the canvas behind stays hidden (the renderer draws off-screen)
     const scr = document.getElementById('screen'); if (scr) scr.style.visibility = 'hidden';
-    return { root, msg, sheet, sheetWrap, pageInfo, selInfo, pix, pixCap, pixBox, modelSel, stage, stageWrap, info, clipSel, colsSel, bPrevPage, bNextPage, tSl, tLab, aSl, aLab, qSel, sSl, sLab,
+    return { root, msg, sheet, sheetWrap, pageInfo, selInfo, pix, pixCap, pixBox, modelSel, bodySel, stage, stageWrap, info, clipSel, colsSel, bPrevPage, bNextPage, tSl, tLab, aSl, aLab, qSel, sSl, sLab,
       teamSel, kitSel, skinSel, hairSel, styleSel, hSel, ikC, ballC, stepC, zoomSel, refSel, note: noteTa, listTitle, items, notesTitle, notesItems, notesHead, partBtns,
       bClip, bCap, capSel, faceBtns, bPlay, rateSel, loopC, motionC, drawer, bFrames, tabs, panes, shapeRows, bDraw };
   }
@@ -1169,7 +1191,7 @@ export async function create(ctx) {
     ui.teamSel.value = teamOf(s.team).code; ui.kitSel.value = s.kit;
     ui.skinSel.value = s.look.skin; ui.hairSel.value = s.look.hairColor; ui.styleSel.value = s.look.hairStyle; ui.hSel.value = s.look.height;
     ui.ikC.input.checked = s.ik; ui.ballC.input.checked = s.ball; ui.stepC.input.checked = s.stepped;
-    ui.zoomSel.value = st.zoom; ui.refSel.value = st.refView; ui.modelSel.value = st.model;
+    ui.zoomSel.value = st.zoom; ui.refSel.value = st.refView; ui.modelSel.value = st.model; ui.bodySel.value = st.body3d;
     const pages = Math.ceil(tl.nKeys / KEYS_PER_PAGE);
     ui.bPrevPage.style.display = ui.bNextPage.style.display = !cap && st.cols === 'keys' && pages > 1 ? '' : 'none';
     syncTransport();
@@ -1295,7 +1317,7 @@ export async function create(ctx) {
       return { source: st.source, spec: { ...st.spec, look: { ...st.spec.look } }, key: detail?.posed?.key ?? null, capSel: st.capSel, capAngle: st.capAngle,
         capture: st.capture ? { id: st.capture.id, n: st.capture.figures.length } : null, figure: st.source === 'capture' && f ? { yawStep: f.yawStep, player: f.player || null } : null,
         reports: st.reports.length, cells: (ensureSheet(), sheetImgs ? sheetImgs.cellImgs.length : 0), bbox: detail?.bbox || null, msg: st.msg, model: st.model, charModel: RS?.r.charModel ?? null, playerScale: PLAYER_SCALE, worldScale: WORLD_SCALE,
-        playing: st.playing, rate: st.rate, motion: !!mc, mt: st.mt, drawer: st.drawer, sel: st.sel.length, notes: st.notes.length, shape: { ...st.shape },
+        playing: st.playing, rate: st.rate, motion: !!mc, mt: st.mt, drawer: st.drawer, sel: st.sel.length, notes: st.notes.length, shape: { ...st.shape }, body3d: st.body3d, anat: !!defAnat,
         root: detail?.stage?.root ?? null, face: detail?.stage?.posed?.face ?? null, pixStep: detail?.posed?.yawStep ?? null, at: detail?.item?.at ?? null };
     },
     set(o = {}) {
@@ -1327,6 +1349,7 @@ export async function create(ctx) {
     clearSelection() { clearSel(); renderNow(); },
     annotate(text, parts) { return annotate(text, parts); },
     notes: () => st.notes, exportNotes, importNotes, openNote, deleteNote,
+    setBody3d(b) { const ok = setBody3d(b); renderNow(); return ok; },
     setShape(mods) { const ok = setShape(mods, { now: true }); renderNow(); return ok; }, resetShape() { resetShape(); renderNow(); },
     /**
      * QA sweep: every key × facing of a clip through the real renderer → per cell the figure bbox

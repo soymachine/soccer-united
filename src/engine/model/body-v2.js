@@ -36,7 +36,16 @@ export const HAIR_IDS = Object.freeze(['short', 'long', 'bald', 'afro', 'ponytai
 
 // definition material names → codes (negative = resolved per figure)
 const MAT_IN = { torso: 0, shirt: 1, shirt2: 2, shorts: 3, socks: 4, skin: 5, boots: 6, glove: 7, hair: 8, head: 9, sole: 10, sleeve: -1, forearm: -2, hand: -3 };
-const FRAMES = { pelvis: 0, waist: 1, chest: 2, head: 3, palmL: 4, palmR: 5, auto: 6 };
+const FRAMES = { pelvis: 0, waist: 1, chest: 2, head: 3, palmL: 4, palmR: 5, auto: 6, bone: 7 };
+// U60 'bone' endpoints (the editor's anatomical 3D body, data/model/body-anat.json):
+// { bone: [a, b], t, off: [side, front, along] rp, ref } = the point at t along a → b, offset in
+// the bone's own frame. front = the bone's anatomical front, by ref:
+//   knee   thigh: toward where the shin is NOT (perp(knee − ankle)) + the pelvis forward
+//   foot   shin: the foot's forward
+//   elbow  upper arm: toward the forearm (perp(hand − elbow)) + the chest forward
+//   chest  any bone: the chest forward
+// side = along × front. A part with frame 'bone' flattens (sx / sy) in that frame.
+const BONE_REF = { knee: 1, foot: 2, elbow: 3, chest: 4 };
 
 /** Fetch (browser) or read (getJson) and compile data/model/body-v2.json; cached per base. */
 let cached = null;
@@ -67,6 +76,16 @@ export function compileBodyDef(json) {
       for (const n of e.slice(0, 2)) if (!(n in V2)) throw new Error(`body-v2 ${where}: unknown point ${n}`);
       return { t: 1, i: V2[e[0]], j: V2[e[1]], k: +e[2] };
     }
+    if (e && typeof e === 'object' && Array.isArray(e.bone)) {
+      const [na, nb] = e.bone;
+      for (const n of [na, nb]) if (!(n in V2)) throw new Error(`body-v2 ${where}: unknown point ${n}`);
+      const ref = BONE_REF[e.ref || 'chest'];
+      if (!ref) throw new Error(`body-v2 ${where}: unknown bone ref ${e.ref}`);
+      const sd = /L$/.test(nb) ? 'L' : /R$/.test(nb) ? 'R' : /L$/.test(na) ? 'L' : 'R';
+      const o = (e.off || [0, 0, 0]).map(Number);
+      return { t: 3, i: V2[na], j: V2[nb], k: +(e.t ?? 0), off: [o[0] || 0, o[1] || 0, o[2] || 0], ref,
+        rA: V2[(ref === 1 ? 'kn' : 'ha') + sd], rB: V2[(ref === 1 ? 'an' : 'el') + sd], rV: sd === 'L' ? 4 : 5 };
+    }
     if (e && typeof e === 'object') {
       if (!(e.p in V2)) throw new Error(`body-v2 ${where}: unknown point ${e.p}`);
       const f = FRAMES[e.frame || 'pelvis'];
@@ -82,6 +101,7 @@ export function compileBodyDef(json) {
     if (!(cls in prio) && !['head', 'hand', 'arm', 'torso', 'shorts', 'boot', 'leg'].includes(cls)) throw new Error(`body-v2 ${p.name}: unknown cls ${cls}`);
     const frame = FRAMES[p.frame || 'auto'];
     if (frame === undefined) throw new Error(`body-v2 ${p.name}: unknown frame ${p.frame}`);
+    if (frame === 7 && !(p.a && Array.isArray(p.a.bone)) && !(p.b && Array.isArray(p.b.bone))) throw new Error(`body-v2 ${p.name}: frame 'bone' needs a bone endpoint`);
     let flags = extraFlags;
     if (p.line) flags |= PFLAG.LINE;
     if (cls === 'head' || p.head) flags |= PFLAG.HEAD;
@@ -94,9 +114,11 @@ export function compileBodyDef(json) {
       frame, mat, prio: +(prio[cls] ?? { head: 6, hand: 5, arm: 4, torso: 3, shorts: 2, boot: 1.5, leg: 1 }[cls]), flags,
       only: p.only === 'pixel' ? 1 : p.only === '3d' ? 2 : 3,
       when: p.when === 'keeper' ? 1 : p.when === 'outfield' ? 0 : -1,
+      edge: p.edge == null ? undefined : +p.edge,   // U60: outline strength (the editor's anatomical 3D)
     };
   };
   const parts = json.parts.map((p, i) => part(p, i));
+  for (const q of parts) if (q.frame === 7) q.boneE = q.a.t === 3 ? q.a : q.b;
   const hair = {};
   for (const style of HAIR_IDS) {
     const h = json.hair?.[style] || { up: 0.225, back: 0.6, volumes: [] };
@@ -116,13 +138,41 @@ export function compileBodyDef(json) {
 }
 
 /** Builder: derives the v2 skeleton and writes the primitive list (allocation-free). */
-export function createBodyBuilder(def) {
+export function createBodyBuilder(def, { maxp = MAXP } = {}) {
   const derive = createDeriver(def.skeleton);
   const pose = createV2Pose();
   const P = pose.P, V = pose.V;
   const E = new Float64Array(3);
   const AX = new Float64Array(9);   // frame columns R, F, U of the current part
   let A = null;
+  const BF = new Float64Array(9);   // bone frame: side, front, along
+  /** The bone frame of a 'bone' endpoint into BF (unit vectors). */
+  function boneFrame(e) {
+    const i = e.i * 3, j = e.j * 3;
+    let wx = P[j] - P[i], wy = P[j + 1] - P[i + 1], wz = P[j + 2] - P[i + 2];
+    const L = Math.hypot(wx, wy, wz) || 1e-9; wx /= L; wy /= L; wz /= L;
+    let fx = 0, fy = 0, fz = 0, bx = 0, by = 0, bz = 0;
+    if (e.ref === 1 || e.ref === 3) {
+      const a = e.rA * 3, b = e.rB * 3;
+      fx = P[a] - P[b]; fy = P[a + 1] - P[b + 1]; fz = P[a + 2] - P[b + 2];
+      if (e.ref === 3) { fx = -fx; fy = -fy; fz = -fz; }   // elbow: toward the hand
+      const h = 0.5 * L;
+      if (e.ref === 1) { bx = A[1] * h; by = A[4] * h; bz = A[7] * h; } else { bx = V[30] * h; by = V[31] * h; bz = V[32] * h; }
+    } else if (e.ref === 2) { const v = e.rV * 3; fx = V[v]; fy = V[v + 1]; fz = V[v + 2]; }
+    else { fx = V[30]; fy = V[31]; fz = V[32]; }
+    fx += bx; fy += by; fz += bz;
+    const d = fx * wx + fy * wy + fz * wz; fx -= d * wx; fy -= d * wy; fz -= d * wz;
+    let fl = Math.hypot(fx, fy, fz);
+    if (fl < 1e-6) {   // degenerate: the chest forward, then any perpendicular
+      fx = V[30]; fy = V[31]; fz = V[32];
+      const d2 = fx * wx + fy * wy + fz * wz; fx -= d2 * wx; fy -= d2 * wy; fz -= d2 * wz;
+      fl = Math.hypot(fx, fy, fz);
+      if (fl < 1e-6) { fx = -wy; fy = wx; fz = 0; fl = Math.hypot(fx, fy) || 1; }
+    }
+    fx /= fl; fy /= fl; fz /= fl;
+    BF[0] = wy * fz - wz * fy; BF[1] = wz * fx - wx * fz; BF[2] = wx * fy - wy * fx;
+    BF[3] = fx; BF[4] = fy; BF[5] = fz; BF[6] = wx; BF[7] = wy; BF[8] = wz;
+  }
 
   function frameAxes(f) {
     if (f === 1) { for (let k = 0; k < 9; k++) AX[k] = V[18 + k]; return; }   // waist: R, F, U consecutive
@@ -147,6 +197,15 @@ export function createBodyBuilder(def) {
       E[0] = P[i] + (P[j] - P[i]) * k; E[1] = P[i + 1] + (P[j + 1] - P[i + 1]) * k; E[2] = P[i + 2] + (P[j + 2] - P[i + 2]) * k;
       return;
     }
+    if (e.t === 3) {
+      const j = e.j * 3, k = e.k;
+      boneFrame(e);
+      const o = e.off, x = o[0] * unit, y = o[1] * unit, z = o[2] * unit;
+      E[0] = P[i] + (P[j] - P[i]) * k + BF[0] * x + BF[3] * y + BF[6] * z;
+      E[1] = P[i + 1] + (P[j + 1] - P[i + 1]) * k + BF[1] * x + BF[4] * y + BF[7] * z;
+      E[2] = P[i + 2] + (P[j + 2] - P[i + 2]) * k + BF[2] * x + BF[5] * y + BF[8] * z;
+      return;
+    }
     frameAxes(e.f);
     const o = e.off, x = o[0] * unit, y = o[1] * unit, z = o[2] * unit;
     E[0] = P[i] + AX[0] * x + AX[3] * y + AX[6] * z;
@@ -165,7 +224,8 @@ export function createBodyBuilder(def) {
       else mat = keeper ? 7 : 5;
     }
     out[o + 6] = r0 * unit; out[o + 7] = r1 * unit; out[o + 8] = p.sx; out[o + 9] = p.sy; out[o + 10] = p.eA; out[o + 11] = p.eB;
-    frameAxes(p.frame);
+    if (p.frame === 7) { boneFrame(p.boneE); for (let q = 0; q < 6; q++) AX[q] = BF[q]; }
+    else frameAxes(p.frame);
     out[o + 12] = AX[0]; out[o + 13] = AX[1]; out[o + 14] = AX[2];
     out[o + 15] = AX[3]; out[o + 16] = AX[4]; out[o + 17] = AX[5];
     out[o + 18] = mat; out[o + 19] = p.prio; out[o + 20] = p.flags; out[o + 21] = p.idx;
@@ -193,14 +253,14 @@ export function createBodyBuilder(def) {
     derive(J, axes, unit, pose);
     let n = 0;
     const parts = def.parts, keeper = look.keeper ? 1 : 0;
-    for (let k = 0; k < parts.length && n < MAXP; k++) {
+    for (let k = 0; k < parts.length && n < maxp; k++) {
       const p = parts[k];
       if (!(p.only & target)) continue;
       if (p.when >= 0 && p.when !== keeper) continue;
       emit(p, unit, look, out, n++);
     }
     const h = hairList[look.hair | 0] || hairList[0];
-    for (let k = 0; k < h.volumes.length && n < MAXP; k++) {
+    for (let k = 0; k < h.volumes.length && n < maxp; k++) {
       const p = h.volumes[k];
       if (!(p.only & target)) continue;
       emit(p, unit, look, out, n++);

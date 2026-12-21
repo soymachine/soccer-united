@@ -6157,3 +6157,22 @@ Stream G2 (UI-U21 §6.1 row G2): every INTERNATIONAL CUP screen and the TEAM EDI
   - not deployed.
 - **Report:** `docs/research/U59-EDITOR-ANIMACIONES.md`.
 - Deployed as v0.15.0 (src/version.js bumped; hosting f5c39cbab617d035). Verified live: version.js serves 0.15.0, /.env 404, no console errors on /, ?go=match and ?scene=poses. main fast-forwarded.
+
+## U60/anatomia — 2026-12-21
+- Owner asked for a more anatomical 3D body in the animation editor; this is a first test (branch only, not deployed).
+- New data/model/body-anat.json: 3D-only body for the editor stage (same skeleton / stature / hair / face as body-v2, merged at load). It has a tapered ribcage with lats, trapezius, deltoids, biceps / triceps, a forearm thick at the elbow, glutes, quadriceps / hamstrings / adductors, kneecaps, calves, slim ankles and a smaller head (d3.headScale 0.72). The pixel figure and the match are unchanged.
+- src/engine/model/body-v2.js:
+  - 'bone' endpoints: { bone: [a, b], t, off: [side, front, along], ref: knee | foot | elbow | chest };
+  - frame 'bone';
+  - optional per-part `edge`;
+  - `createBodyBuilder(def, { maxp })`.
+  - Existing parts and MAXP are unchanged.
+- src/scenes/poses-ref3d.js: `o.anat` ray-casts the body per pixel. Each part becomes a chain of ellipsoids with exact ray / ellipsoid hits in a z-buffer. Normals are swept-tube normals, so there is no banding. Shading uses a camera-relative key light with half-Lambert, sky fill and rim. Lines are the silhouette and depth creases (none on muscles). The ball is in the z-buffer too.
+- src/scenes/poses.js: selector #poses-body3d ("3D ANATÓMICO" by default, "3D COMO EL PIXEL"; `&body3d=game`) and API setBody3d. FORMAS applies to the anatomical body as well; pose-notes.js `applyShape` also matches `part.shape`.
+- Verified:
+  - model-v2, u59, browser-poses and browser-model-v2 pass (15 / 15);
+  - render cost 20 → 28 ms per frame on the stage;
+  - comparison image docs/tracking/rounds/U60/anatomia-comparativa.png.
+- Open:
+  - the skeleton keeps the game's chunky proportions (about 4.5 heads tall), so the figure is better shaped but not realistically proportioned;
+  - the face is still the dot face.

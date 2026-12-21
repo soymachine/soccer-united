@@ -1,0 +1,1226 @@
+{
+ "_doc": "U60 anatomical 3D body for the animation editor (?scene=poses, 3D stage only; the pixel figure and the match keep data/model/body-v2.json). Same skeleton, stature, hair and face as body-v2.json (merged at load); its own parts: a tapered ribcage with lats, trapezius, deltoids, biceps / triceps, a forearm that is thick at the elbow and thin at the wrist, glutes, quadriceps / hamstrings / adductors, kneecaps, calves, slim ankles. Endpoints may be 'bone' points ({ bone: [a, b], t, off: [side, front, along], ref }, engine/model/body-v2.js). edge = outline strength of a detail part (muscle lines). girth 1: radii are final. shape = the FORMAS group a part follows (scenes/pose-notes.js).",
+ "girth": {
+  "body": 1,
+  "limb": 1
+ },
+ "d3": {
+  "headScale": 0.72
+ },
+ "parts": [
+  {
+   "name": "head",
+   "a": "head",
+   "b": "head",
+   "r0": 2.3,
+   "r1": 2.3,
+   "mat": "head",
+   "cls": "head"
+  },
+  {
+   "name": "jaw",
+   "a": "jaw",
+   "b": "jaw",
+   "r0": 1.25,
+   "r1": 1.25,
+   "sx": 0.95,
+   "sy": 0.9,
+   "frame": "head",
+   "mat": "skin",
+   "cls": "head",
+   "head": true
+  },
+  {
+   "name": "neck",
+   "shape": "neck",
+   "a": "neck",
+   "b": "neckTop",
+   "r0": 0.74,
+   "r1": 0.66,
+   "mat": "skin",
+   "cls": "torso"
+  },
+  {
+   "name": "trapL",
+   "shape": "shoulders",
+   "a": {
+    "p": "neck",
+    "off": [
+     -0.3,
+     -0.25,
+     0.12
+    ],
+    "frame": "chest"
+   },
+   "b": "shoulderL",
+   "r0": 0.46,
+   "r1": 0.42,
+   "sy": 0.85,
+   "frame": "chest",
+   "mat": "shirt",
+   "cls": "torso",
+   "edge": 0.1,
+   "sx": 0.55
+  },
+  {
+   "name": "trapR",
+   "shape": "shoulders",
+   "a": {
+    "p": "neck",
+    "off": [
+     0.3,
+     -0.25,
+     0.12
+    ],
+    "frame": "chest"
+   },
+   "b": "shoulderR",
+   "r0": 0.46,
+   "r1": 0.42,
+   "sy": 0.85,
+   "frame": "chest",
+   "mat": "shirt",
+   "cls": "torso",
+   "edge": 0.1,
+   "sx": 0.55
+  },
+  {
+   "name": "chest",
+   "shape": "chest",
+   "a": {
+    "p": "waist",
+    "off": [
+     0,
+     0,
+     0.25
+    ],
+    "frame": "waist"
+   },
+   "b": {
+    "p": "chestTop",
+    "off": [
+     0,
+     0,
+     -0.95
+    ],
+    "frame": "chest"
+   },
+   "r0": 1.8,
+   "r1": 2.3,
+   "sy": 0.62,
+   "eA": 0.4,
+   "eB": 0.45,
+   "frame": "chest",
+   "mat": "torso",
+   "cls": "torso"
+  },
+  {
+   "name": "latL",
+   "shape": "chest",
+   "a": {
+    "p": "chest",
+    "off": [
+     -1.4,
+     -0.3,
+     0.1
+    ],
+    "frame": "chest"
+   },
+   "b": {
+    "p": "waist",
+    "off": [
+     -1.05,
+     -0.2,
+     0.25
+    ],
+    "frame": "waist"
+   },
+   "r0": 0.6,
+   "r1": 0.45,
+   "sy": 0.7,
+   "frame": "chest",
+   "mat": "torso",
+   "cls": "torso",
+   "edge": 0.1
+  },
+  {
+   "name": "latR",
+   "shape": "chest",
+   "a": {
+    "p": "chest",
+    "off": [
+     1.4,
+     -0.3,
+     0.1
+    ],
+    "frame": "chest"
+   },
+   "b": {
+    "p": "waist",
+    "off": [
+     1.05,
+     -0.2,
+     0.25
+    ],
+    "frame": "waist"
+   },
+   "r0": 0.6,
+   "r1": 0.45,
+   "sy": 0.7,
+   "frame": "chest",
+   "mat": "torso",
+   "cls": "torso",
+   "edge": 0.1
+  },
+  {
+   "name": "shoulders",
+   "shape": "shoulders",
+   "a": "clavL",
+   "b": "clavR",
+   "r0": 0.7,
+   "r1": 0.7,
+   "sy": 0.75,
+   "frame": "chest",
+   "mat": "shirt",
+   "cls": "torso"
+  },
+  {
+   "name": "deltoidL",
+   "shape": "shoulders",
+   "a": "shoulderL",
+   "b": {
+    "bone": [
+     "shoulderL",
+     "elL"
+    ],
+    "t": 0.3,
+    "off": [
+     0,
+     0,
+     0
+    ],
+    "ref": "elbow"
+   },
+   "r0": 0.82,
+   "r1": 0.66,
+   "mat": "sleeve",
+   "cls": "arm",
+   "edge": 0.28
+  },
+  {
+   "name": "sleeveL",
+   "shape": "upperArm",
+   "a": "shoulderL",
+   "b": "sleeveL",
+   "r0": 0.74,
+   "r1": 0.68,
+   "eB": 0.5,
+   "mat": "sleeve",
+   "cls": "arm",
+   "line": true
+  },
+  {
+   "name": "upperArmL",
+   "shape": "upperArm",
+   "a": "sleeveL",
+   "b": "elL",
+   "r0": 0.55,
+   "r1": 0.42,
+   "mat": "forearm",
+   "cls": "arm",
+   "line": true
+  },
+  {
+   "name": "bicepsL",
+   "shape": "upperArm",
+   "a": {
+    "bone": [
+     "shoulderL",
+     "elL"
+    ],
+    "t": 0.56,
+    "off": [
+     0,
+     0.17,
+     0
+    ],
+    "ref": "elbow"
+   },
+   "b": {
+    "bone": [
+     "shoulderL",
+     "elL"
+    ],
+    "t": 0.84,
+    "off": [
+     0,
+     0.14,
+     0
+    ],
+    "ref": "elbow"
+   },
+   "r0": 0.36,
+   "r1": 0.27,
+   "eA": 0.6,
+   "frame": "bone",
+   "mat": "forearm",
+   "cls": "arm",
+   "edge": 0.18
+  },
+  {
+   "name": "tricepsL",
+   "shape": "upperArm",
+   "a": {
+    "bone": [
+     "shoulderL",
+     "elL"
+    ],
+    "t": 0.56,
+    "off": [
+     0,
+     -0.17,
+     0
+    ],
+    "ref": "elbow"
+   },
+   "b": {
+    "bone": [
+     "shoulderL",
+     "elL"
+    ],
+    "t": 0.86,
+    "off": [
+     0,
+     -0.12,
+     0
+    ],
+    "ref": "elbow"
+   },
+   "r0": 0.36,
+   "r1": 0.25,
+   "eA": 0.6,
+   "frame": "bone",
+   "mat": "forearm",
+   "cls": "arm",
+   "edge": 0.18
+  },
+  {
+   "name": "elbowL",
+   "shape": "forearm",
+   "a": "elL",
+   "b": "elL",
+   "r0": 0.36,
+   "r1": 0.36,
+   "mat": "forearm",
+   "cls": "arm",
+   "edge": 0.28
+  },
+  {
+   "name": "forearmUpL",
+   "shape": "forearm",
+   "a": "elL",
+   "b": {
+    "bone": [
+     "elL",
+     "haL"
+    ],
+    "t": 0.32,
+    "off": [
+     0,
+     0,
+     0
+    ],
+    "ref": "chest"
+   },
+   "r0": 0.4,
+   "r1": 0.46,
+   "sy": 0.85,
+   "frame": "bone",
+   "mat": "forearm",
+   "cls": "arm",
+   "line": true,
+   "edge": 0.18
+  },
+  {
+   "name": "forearmL",
+   "shape": "forearm",
+   "a": {
+    "bone": [
+     "elL",
+     "haL"
+    ],
+    "t": 0.32,
+    "off": [
+     0,
+     0,
+     0
+    ],
+    "ref": "chest"
+   },
+   "b": "haL",
+   "r0": 0.46,
+   "r1": 0.27,
+   "sy": 0.8,
+   "frame": "bone",
+   "mat": "forearm",
+   "cls": "arm",
+   "line": true
+  },
+  {
+   "name": "handL",
+   "shape": "hands",
+   "a": "haL",
+   "b": "handL",
+   "r0": 0.36,
+   "r1": 0.42,
+   "sy": 0.72,
+   "frame": "palmL",
+   "mat": "hand",
+   "cls": "hand",
+   "when": "outfield"
+  },
+  {
+   "name": "gloveL",
+   "shape": "hands",
+   "a": "haL",
+   "b": "handL",
+   "r0": 0.6,
+   "r1": 0.72,
+   "sy": 0.65,
+   "frame": "palmL",
+   "mat": "hand",
+   "cls": "hand",
+   "when": "keeper"
+  },
+  {
+   "name": "deltoidR",
+   "shape": "shoulders",
+   "a": "shoulderR",
+   "b": {
+    "bone": [
+     "shoulderR",
+     "elR"
+    ],
+    "t": 0.3,
+    "off": [
+     0,
+     0,
+     0
+    ],
+    "ref": "elbow"
+   },
+   "r0": 0.82,
+   "r1": 0.66,
+   "mat": "sleeve",
+   "cls": "arm",
+   "edge": 0.28
+  },
+  {
+   "name": "sleeveR",
+   "shape": "upperArm",
+   "a": "shoulderR",
+   "b": "sleeveR",
+   "r0": 0.74,
+   "r1": 0.68,
+   "eB": 0.5,
+   "mat": "sleeve",
+   "cls": "arm",
+   "line": true
+  },
+  {
+   "name": "upperArmR",
+   "shape": "upperArm",
+   "a": "sleeveR",
+   "b": "elR",
+   "r0": 0.55,
+   "r1": 0.42,
+   "mat": "forearm",
+   "cls": "arm",
+   "line": true
+  },
+  {
+   "name": "bicepsR",
+   "shape": "upperArm",
+   "a": {
+    "bone": [
+     "shoulderR",
+     "elR"
+    ],
+    "t": 0.56,
+    "off": [
+     0,
+     0.17,
+     0
+    ],
+    "ref": "elbow"
+   },
+   "b": {
+    "bone": [
+     "shoulderR",
+     "elR"
+    ],
+    "t": 0.84,
+    "off": [
+     0,
+     0.14,
+     0
+    ],
+    "ref": "elbow"
+   },
+   "r0": 0.36,
+   "r1": 0.27,
+   "eA": 0.6,
+   "frame": "bone",
+   "mat": "forearm",
+   "cls": "arm",
+   "edge": 0.18
+  },
+  {
+   "name": "tricepsR",
+   "shape": "upperArm",
+   "a": {
+    "bone": [
+     "shoulderR",
+     "elR"
+    ],
+    "t": 0.56,
+    "off": [
+     0,
+     -0.17,
+     0
+    ],
+    "ref": "elbow"
+   },
+   "b": {
+    "bone": [
+     "shoulderR",
+     "elR"
+    ],
+    "t": 0.86,
+    "off": [
+     0,
+     -0.12,
+     0
+    ],
+    "ref": "elbow"
+   },
+   "r0": 0.36,
+   "r1": 0.25,
+   "eA": 0.6,
+   "frame": "bone",
+   "mat": "forearm",
+   "cls": "arm",
+   "edge": 0.18
+  },
+  {
+   "name": "elbowR",
+   "shape": "forearm",
+   "a": "elR",
+   "b": "elR",
+   "r0": 0.36,
+   "r1": 0.36,
+   "mat": "forearm",
+   "cls": "arm",
+   "edge": 0.28
+  },
+  {
+   "name": "forearmUpR",
+   "shape": "forearm",
+   "a": "elR",
+   "b": {
+    "bone": [
+     "elR",
+     "haR"
+    ],
+    "t": 0.32,
+    "off": [
+     0,
+     0,
+     0
+    ],
+    "ref": "chest"
+   },
+   "r0": 0.4,
+   "r1": 0.46,
+   "sy": 0.85,
+   "frame": "bone",
+   "mat": "forearm",
+   "cls": "arm",
+   "line": true,
+   "edge": 0.18
+  },
+  {
+   "name": "forearmR",
+   "shape": "forearm",
+   "a": {
+    "bone": [
+     "elR",
+     "haR"
+    ],
+    "t": 0.32,
+    "off": [
+     0,
+     0,
+     0
+    ],
+    "ref": "chest"
+   },
+   "b": "haR",
+   "r0": 0.46,
+   "r1": 0.27,
+   "sy": 0.8,
+   "frame": "bone",
+   "mat": "forearm",
+   "cls": "arm",
+   "line": true
+  },
+  {
+   "name": "handR",
+   "shape": "hands",
+   "a": "haR",
+   "b": "handR",
+   "r0": 0.36,
+   "r1": 0.42,
+   "sy": 0.72,
+   "frame": "palmR",
+   "mat": "hand",
+   "cls": "hand",
+   "when": "outfield"
+  },
+  {
+   "name": "gloveR",
+   "shape": "hands",
+   "a": "haR",
+   "b": "handR",
+   "r0": 0.6,
+   "r1": 0.72,
+   "sy": 0.65,
+   "frame": "palmR",
+   "mat": "hand",
+   "cls": "hand",
+   "when": "keeper"
+  },
+  {
+   "name": "shorts",
+   "shape": "shorts",
+   "a": {
+    "p": "pelvis",
+    "off": [
+     0,
+     0,
+     -0.2
+    ],
+    "frame": "pelvis"
+   },
+   "b": {
+    "p": "pelvis",
+    "off": [
+     0,
+     0,
+     0.65
+    ],
+    "frame": "pelvis"
+   },
+   "r0": 1.8,
+   "r1": 1.68,
+   "sy": 0.72,
+   "eA": 0.45,
+   "eB": 0.25,
+   "frame": "pelvis",
+   "mat": "shorts",
+   "cls": "shorts"
+  },
+  {
+   "name": "gluteL",
+   "shape": "shorts",
+   "a": {
+    "p": "pelvis",
+    "off": [
+     -0.62,
+     -0.62,
+     -0.3
+    ],
+    "frame": "pelvis"
+   },
+   "b": {
+    "p": "pelvis",
+    "off": [
+     -0.62,
+     -0.62,
+     -0.3
+    ],
+    "frame": "pelvis"
+   },
+   "r0": 0.82,
+   "r1": 0.82,
+   "sy": 0.7,
+   "frame": "pelvis",
+   "mat": "shorts",
+   "cls": "shorts",
+   "edge": 0.15
+  },
+  {
+   "name": "shortsLegL",
+   "shape": "shorts",
+   "a": "hipL",
+   "b": "hemL",
+   "r0": 0.98,
+   "r1": 1.04,
+   "eB": 0.45,
+   "mat": "shorts",
+   "cls": "shorts"
+  },
+  {
+   "name": "gluteR",
+   "shape": "shorts",
+   "a": {
+    "p": "pelvis",
+    "off": [
+     0.62,
+     -0.62,
+     -0.3
+    ],
+    "frame": "pelvis"
+   },
+   "b": {
+    "p": "pelvis",
+    "off": [
+     0.62,
+     -0.62,
+     -0.3
+    ],
+    "frame": "pelvis"
+   },
+   "r0": 0.82,
+   "r1": 0.82,
+   "sy": 0.7,
+   "frame": "pelvis",
+   "mat": "shorts",
+   "cls": "shorts",
+   "edge": 0.15
+  },
+  {
+   "name": "shortsLegR",
+   "shape": "shorts",
+   "a": "hipR",
+   "b": "hemR",
+   "r0": 0.98,
+   "r1": 1.04,
+   "eB": 0.45,
+   "mat": "shorts",
+   "cls": "shorts"
+  },
+  {
+   "name": "thighL",
+   "shape": "thigh",
+   "a": "hemL",
+   "b": "knL",
+   "r0": 0.86,
+   "r1": 0.5,
+   "mat": "skin",
+   "cls": "leg",
+   "line": true
+  },
+  {
+   "name": "quadL",
+   "shape": "thigh",
+   "a": {
+    "bone": [
+     "hipL",
+     "knL"
+    ],
+    "t": 0.48,
+    "off": [
+     -0.06,
+     0.3,
+     0
+    ],
+    "ref": "knee"
+   },
+   "b": {
+    "bone": [
+     "hipL",
+     "knL"
+    ],
+    "t": 0.86,
+    "off": [
+     -0.1,
+     0.2,
+     0
+    ],
+    "ref": "knee"
+   },
+   "r0": 0.6,
+   "r1": 0.36,
+   "eA": 0.6,
+   "frame": "bone",
+   "sy": 0.85,
+   "mat": "skin",
+   "cls": "leg",
+   "edge": 0.18
+  },
+  {
+   "name": "hamL",
+   "shape": "thigh",
+   "a": {
+    "bone": [
+     "hipL",
+     "knL"
+    ],
+    "t": 0.48,
+    "off": [
+     0,
+     -0.28,
+     0
+    ],
+    "ref": "knee"
+   },
+   "b": {
+    "bone": [
+     "hipL",
+     "knL"
+    ],
+    "t": 0.84,
+    "off": [
+     0,
+     -0.18,
+     0
+    ],
+    "ref": "knee"
+   },
+   "r0": 0.55,
+   "r1": 0.34,
+   "eA": 0.6,
+   "frame": "bone",
+   "sy": 0.85,
+   "mat": "skin",
+   "cls": "leg",
+   "edge": 0.18
+  },
+  {
+   "name": "adductorL",
+   "shape": "thigh",
+   "a": {
+    "bone": [
+     "hipL",
+     "knL"
+    ],
+    "t": 0.48,
+    "off": [
+     0.3,
+     0,
+     0
+    ],
+    "ref": "knee"
+   },
+   "b": {
+    "bone": [
+     "hipL",
+     "knL"
+    ],
+    "t": 0.7,
+    "off": [
+     0.18,
+     0,
+     0
+    ],
+    "ref": "knee"
+   },
+   "r0": 0.5,
+   "r1": 0.34,
+   "eA": 0.6,
+   "mat": "skin",
+   "cls": "leg",
+   "edge": 0.18
+  },
+  {
+   "name": "kneeL",
+   "shape": "thigh",
+   "a": "knL",
+   "b": "sockL",
+   "r0": 0.48,
+   "r1": 0.5,
+   "mat": "skin",
+   "cls": "leg",
+   "line": true
+  },
+  {
+   "name": "kneeCapL",
+   "shape": "thigh",
+   "a": "kneeCapL",
+   "b": "kneeCapL",
+   "r0": 0.3,
+   "r1": 0.3,
+   "sy": 0.7,
+   "mat": "skin",
+   "cls": "leg",
+   "edge": 0.28
+  },
+  {
+   "name": "calfUpL",
+   "shape": "calf",
+   "a": {
+    "bone": [
+     "knL",
+     "anL"
+    ],
+    "t": 0.24,
+    "off": [
+     0,
+     -0.22,
+     0
+    ],
+    "ref": "foot"
+   },
+   "b": {
+    "bone": [
+     "knL",
+     "anL"
+    ],
+    "t": 0.6,
+    "off": [
+     0,
+     -0.14,
+     0
+    ],
+    "ref": "foot"
+   },
+   "r0": 0.6,
+   "r1": 0.38,
+   "eA": 0.7,
+   "frame": "bone",
+   "sy": 0.9,
+   "mat": "socks",
+   "cls": "leg",
+   "edge": 0.18
+  },
+  {
+   "name": "calfLoL",
+   "shape": "calf",
+   "a": "sockL",
+   "b": "anL",
+   "r0": 0.52,
+   "r1": 0.33,
+   "mat": "socks",
+   "cls": "leg",
+   "line": true
+  },
+  {
+   "name": "ankleL",
+   "shape": "calf",
+   "a": "anL",
+   "b": "anL",
+   "r0": 0.38,
+   "r1": 0.38,
+   "mat": "socks",
+   "cls": "leg",
+   "edge": 0.28
+  },
+  {
+   "name": "bootL",
+   "shape": "boots",
+   "a": "heelL",
+   "b": "ballL",
+   "r0": 0.52,
+   "r1": 0.5,
+   "mat": "boots",
+   "cls": "boot",
+   "line": true
+  },
+  {
+   "name": "toeCapL",
+   "shape": "boots",
+   "a": "ballL",
+   "b": "tipL",
+   "r0": 0.46,
+   "r1": 0.32,
+   "mat": "boots",
+   "cls": "boot",
+   "line": true
+  },
+  {
+   "name": "soleL",
+   "shape": "boots",
+   "a": {
+    "p": "heelL",
+    "off": [
+     0,
+     0,
+     -0.38
+    ],
+    "frame": "pelvis"
+   },
+   "b": {
+    "p": "tipL",
+    "off": [
+     0,
+     0,
+     -0.27
+    ],
+    "frame": "pelvis"
+   },
+   "r0": 0.44,
+   "r1": 0.32,
+   "sy": 0.35,
+   "frame": "pelvis",
+   "mat": "sole",
+   "cls": "boot"
+  },
+  {
+   "name": "thighR",
+   "shape": "thigh",
+   "a": "hemR",
+   "b": "knR",
+   "r0": 0.86,
+   "r1": 0.5,
+   "mat": "skin",
+   "cls": "leg",
+   "line": true
+  },
+  {
+   "name": "quadR",
+   "shape": "thigh",
+   "a": {
+    "bone": [
+     "hipR",
+     "knR"
+    ],
+    "t": 0.48,
+    "off": [
+     0.06,
+     0.3,
+     0
+    ],
+    "ref": "knee"
+   },
+   "b": {
+    "bone": [
+     "hipR",
+     "knR"
+    ],
+    "t": 0.86,
+    "off": [
+     0.1,
+     0.2,
+     0
+    ],
+    "ref": "knee"
+   },
+   "r0": 0.6,
+   "r1": 0.36,
+   "eA": 0.6,
+   "frame": "bone",
+   "sy": 0.85,
+   "mat": "skin",
+   "cls": "leg",
+   "edge": 0.18
+  },
+  {
+   "name": "hamR",
+   "shape": "thigh",
+   "a": {
+    "bone": [
+     "hipR",
+     "knR"
+    ],
+    "t": 0.48,
+    "off": [
+     0,
+     -0.28,
+     0
+    ],
+    "ref": "knee"
+   },
+   "b": {
+    "bone": [
+     "hipR",
+     "knR"
+    ],
+    "t": 0.84,
+    "off": [
+     0,
+     -0.18,
+     0
+    ],
+    "ref": "knee"
+   },
+   "r0": 0.55,
+   "r1": 0.34,
+   "eA": 0.6,
+   "frame": "bone",
+   "sy": 0.85,
+   "mat": "skin",
+   "cls": "leg",
+   "edge": 0.18
+  },
+  {
+   "name": "adductorR",
+   "shape": "thigh",
+   "a": {
+    "bone": [
+     "hipR",
+     "knR"
+    ],
+    "t": 0.48,
+    "off": [
+     -0.3,
+     0,
+     0
+    ],
+    "ref": "knee"
+   },
+   "b": {
+    "bone": [
+     "hipR",
+     "knR"
+    ],
+    "t": 0.7,
+    "off": [
+     -0.18,
+     0,
+     0
+    ],
+    "ref": "knee"
+   },
+   "r0": 0.5,
+   "r1": 0.34,
+   "eA": 0.6,
+   "mat": "skin",
+   "cls": "leg",
+   "edge": 0.18
+  },
+  {
+   "name": "kneeR",
+   "shape": "thigh",
+   "a": "knR",
+   "b": "sockR",
+   "r0": 0.48,
+   "r1": 0.5,
+   "mat": "skin",
+   "cls": "leg",
+   "line": true
+  },
+  {
+   "name": "kneeCapR",
+   "shape": "thigh",
+   "a": "kneeCapR",
+   "b": "kneeCapR",
+   "r0": 0.3,
+   "r1": 0.3,
+   "sy": 0.7,
+   "mat": "skin",
+   "cls": "leg",
+   "edge": 0.28
+  },
+  {
+   "name": "calfUpR",
+   "shape": "calf",
+   "a": {
+    "bone": [
+     "knR",
+     "anR"
+    ],
+    "t": 0.24,
+    "off": [
+     0,
+     -0.22,
+     0
+    ],
+    "ref": "foot"
+   },
+   "b": {
+    "bone": [
+     "knR",
+     "anR"
+    ],
+    "t": 0.6,
+    "off": [
+     0,
+     -0.14,
+     0
+    ],
+    "ref": "foot"
+   },
+   "r0": 0.6,
+   "r1": 0.38,
+   "eA": 0.7,
+   "frame": "bone",
+   "sy": 0.9,
+   "mat": "socks",
+   "cls": "leg",
+   "edge": 0.18
+  },
+  {
+   "name": "calfLoR",
+   "shape": "calf",
+   "a": "sockR",
+   "b": "anR",
+   "r0": 0.52,
+   "r1": 0.33,
+   "mat": "socks",
+   "cls": "leg",
+   "line": true
+  },
+  {
+   "name": "ankleR",
+   "shape": "calf",
+   "a": "anR",
+   "b": "anR",
+   "r0": 0.38,
+   "r1": 0.38,
+   "mat": "socks",
+   "cls": "leg",
+   "edge": 0.28
+  },
+  {
+   "name": "bootR",
+   "shape": "boots",
+   "a": "heelR",
+   "b": "ballR",
+   "r0": 0.52,
+   "r1": 0.5,
+   "mat": "boots",
+   "cls": "boot",
+   "line": true
+  },
+  {
+   "name": "toeCapR",
+   "shape": "boots",
+   "a": "ballR",
+   "b": "tipR",
+   "r0": 0.46,
+   "r1": 0.32,
+   "mat": "boots",
+   "cls": "boot",
+   "line": true
+  },
+  {
+   "name": "soleR",
+   "shape": "boots",
+   "a": {
+    "p": "heelR",
+    "off": [
+     0,
+     0,
+     -0.38
+    ],
+    "frame": "pelvis"
+   },
+   "b": {
+    "p": "tipR",
+    "off": [
+     0,
+     0,
+     -0.27
+    ],
+    "frame": "pelvis"
+   },
+   "r0": 0.44,
+   "r1": 0.32,
+   "sy": 0.35,
+   "frame": "pelvis",
+   "mat": "sole",
+   "cls": "boot"
+  }
+ ]
+}
