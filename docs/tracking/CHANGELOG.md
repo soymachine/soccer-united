@@ -6122,3 +6122,11 @@ Stream G2 (UI-U21 §6.1 row G2): every INTERNATIONAL CUP screen and the TEAM EDI
   - the face-down `fall` get-up is not yet from video;
   - deferred U55 items are kept.
 - **Report:** `docs/research/U58-COMENTARIOS-0.13.md`.
+
+## U58/orchestrator — 0.14.0 hosting deploy, main merged (2026-12-21)
+- `src/version.js` 0.13.0 → 0.14.0 (U58 features). The owner approved: "Desplegar 0.14.0".
+- Deployed Firebase Hosting from `claude/practical-archimedes-9w8a1q` as hosting version `1aac270d134b4904`. main fast-forwarded to the branch.
+- Verified live (https://soccer-united-game.web.app):
+  - version.js serves 0.14.0, and room.js PROTO 12 is unchanged (online play works with 0.13.0 too);
+  - `/.env` returns 404;
+  - headless Chromium on the title and on `?go=match`: no console or page errors.
