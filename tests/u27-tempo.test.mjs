@@ -28,7 +28,8 @@ function probe(sim, seed, ticks) {
 
 test('SIMULATION: the CPU taker waits a real restart (restartExtra_s), arcade keeps its short beat', { timeout: 120000 }, () => {
   const a = probe(false, 3, 60 * 300), s = probe(true, 3, 60 * 900);
-  assert.ok(a.maxTake > 0 && a.maxTake < 2, `arcade take ${a.maxTake}`);
+  // U58: + match.fkSetupWait_s (U57: the CPU waits 4 s more at a free kick near the box; seed 3 now has one)
+  assert.ok(a.maxTake > 0 && a.maxTake < 2 + (T.gameplay.match.fkSetupWait_s ?? 0), `arcade take ${a.maxTake}`);
   assert.ok(s.minTake < 1e9, 'a SIMULATION restart was taken');
   assert.ok(s.minTake > a.maxTake, `sim min ${s.minTake} vs arcade max ${a.maxTake}`);
 });

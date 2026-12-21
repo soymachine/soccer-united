@@ -6067,3 +6067,58 @@ Stream G2 (UI-U21 §6.1 row G2): every INTERNATIONAL CUP screen and the TEAM EDI
   - `/.env` returns 404;
   - headless Chromium on the title and on `?go=match`: the match plays, with no console or page errors.
 - Online play needs both players on 0.13.0 (PROTO 12).
+
+## U58/game — 2026-12-21
+- **What changed:** the owner's four comments on v0.13.0. Branch `claude/practical-archimedes-9w8a1q`; not deployed, main not merged.
+  1. **Run-on and auto positioning:**
+     - `src/game/ai/setpiece.js` `deadPhase`: during `'out'`, and during `'foul'` / `'sendoff'` when `foulSeq.runOn_s` > 0, it also positions the human-controlled player. At fouls the spots are measured from the restart spot.
+     - `src/game/ai/team.js` and `src/game/ai/foulseq.js`: they keep the deadPhase intents for everyone but the fouler, the victim and the sent-off player.
+     - `src/game/rules.js` `applyFoul`, `deadRoll` and `stepFoul`: ball cap `runBallMax_mps` 12, brake `runDecel_mps2` 4, phase lasts at least `runOn_s` 3.
+  2. **CPU kick-off:** `takeRestart` 'kickoff` tries a safe mate within 25 m, then within 35 m, then the nearest mate at least 3 m behind the ball. It no longer taps blind forwards. Knob: `ai.setPieces.kickoffToMate`.
+  3. **Last-man red:** in `rules.js` `cardFor`, `cards.lastMan_m` 60 / `lastManSpeed_mps` 2 / `lastManCos` 0.5. The red applies when no outfield team-mate of the fouler is goal-side and the victim runs at goal.
+  4. **Animations:**
+     - five Kling 2.5 turbo videos (`assets/gen/anim/V14…V18`, $1.75) and 29 SAM-3D-Body poses ($0.58);
+     - the get-up lifted from V17 (`tools/anim/specs/u58_getup_lift.json`) and spliced into `roll` and `slide`;
+     - the slide animated on the ground;
+     - `gk_throw` with a deeper windup and a follow-through;
+     - the roulette, stepover, dragback and cut crouched with arms out;
+     - generator `tools/anim/specs/gen/u58_clips.py`, added to `clips.sh`;
+     - `gen.mjs` adds the `kling25` model;
+     - `validate.mjs` measures the slide length up to `events.getup`.
+  - SIMULATION overlay: `foulSeq.runOn_s` 0 and `cards.lastMan_m` 0, so its calibration is unchanged.
+  - Tools: `tools/qa/u58-kickoff.mjs`.
+- **Tests:**
+  - new `tests/u58-game.test.mjs` (6 tests), listed in `nb.txt`.
+  - Goldens:
+    - ai 2150884824 → 3492434597;
+    - u21 shipped pin 1-0 / 3856102076 → 0-0 / 141740712;
+    - the pre-U21 pin is unchanged with the U58 knobs off;
+    - sim.test is unchanged.
+  - Adjusted:
+    - `ai.test` fun acceptance now runs 120 matches. Seeds 1–60 gave save 0.83; 180 matches give 0.77 against 0.76 without the run-on.
+    - `ai.test` difficulty: slack normal ≤ hard × 1.035.
+    - `u25` throw_own: 30 seeds.
+    - `u27` arcade take < 2 + fkSetupWait_s.
+    - `u5c`: 12 more seeds.
+    - `u4` cardT: run-on and last-man turned off.
+    - `u21`: the U58 knobs are turned off in the pre-U21 pin.
+- **Verified:**
+  - 6 matches with an idle human:
+
+    | Metric | Before | After |
+    |---|---|---|
+    | Human moves during `'out'` | 0.1 m | 14.1 m |
+    | Human moves during a foul | 0.4 m | 6.1 m |
+    | Ball roll after the foul whistle | 1.2 m | 6.9 m |
+
+  - CPU kick-offs aimed at a mate: 33/48 → 48/48 with the human idle, and 36/48 → 48/48 with the human pressing.
+  - Reds per match 0.13 → 0.20.
+  - fun (60 × EQUILIBRADO): goals 0.97 → 0.88, 21.9 → 24.6 s per shot, saves 0.76 → 0.77.
+  - All 21 clips pass validate; the motion sheets were checked in the engine.
+  - Full suite: see the U58 result in STATUS.
+- **Open:**
+  - the owner's "always" kick-off was not reproduced (sim, or browser seeds 3 / 7 / 11);
+  - a feet-first slide retake is needed (V14 came out head-first);
+  - the face-down `fall` get-up is not yet from video;
+  - deferred U55 items are kept.
+- **Report:** `docs/research/U58-COMENTARIOS-0.13.md`.

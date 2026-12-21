@@ -11,7 +11,7 @@ const TUN = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'tuning', 'anim.j
 const GP = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'tuning', 'gameplay.json'), 'utf8'));
 // §4.7 "clip lengths are authored to match the tuning action durations" (D/clips-outfield). [frames-or-range, seconds, what]
 const DUR = {
-  slide: [c => c.frames.length, GP.tackle.slideDuration_s + GP.tackle.downTime_s, 'tackle.slideDuration_s + downTime_s'],
+  slide: [c => c.events.getup ?? c.frames.length, GP.tackle.slideDuration_s + GP.tackle.downTime_s, 'tackle.slideDuration_s + downTime_s (keys before events.getup; U58)'],
   fall: [c => c.frames.length, GP.player.fallAfterFoul_s, 'player.fallAfterFoul_s'],
   dive: [c => c.frames.length, GP.keeper.diveTime_s + GP.keeper.diveGround_s, 'keeper.diveTime_s + diveGround_s'],   // D/clips-keeper-setpiece
   celeb_kneeslide: [c => c.frames.length, GP.match.goalFreeze_s, 'match.goalFreeze_s'],

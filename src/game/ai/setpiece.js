@@ -45,7 +45,7 @@ export function deadPhase(ctx, state) {
   // spots are measured from the restart spot, not from the ball still rolling away
   const sp = state.phase, run = sp === 'out' || ((sp === 'foul' || sp === 'sendoff') && (ctx.T.gameplay.foulSeq.runOn_s ?? 0) > 0);
   const ph = (sp === 'reset' || run) && r ? r.kind : sp;
-  const bx = run && r ? r.x : b.x, by = run && r ? r.y : b.y;
+  const bx = run && r && sp !== 'out' ? r.x : b.x, by = run && r && sp !== 'out' ? r.y : b.y;
   let off1 = -1, off2 = -1;                   // throw-in: the two nearest mates offer
   if (r && ph === 'throw') {
     let d1 = 1e9, d2 = 1e9;
@@ -218,9 +218,11 @@ function takeRestart(ctx, state, i) {
       // straight ahead (actions.restartKick kickAlong 16 m/s at att) into the opponents. Now: a looser lane check
       // further out, else the nearest mate behind the ball (a back pass at a kick-off is never contested)
       let j = safeMate(ctx, state, i, 25, 0.5);
-      if (j < 0) j = safeMate(ctx, state, i, 35, 0.2);
-      if (j < 0) j = backMate(state, i, 3);
-      request(ctx, i, REQ.RESTART, j >= 0 ? atan2(state.players[j].y - b.y, state.players[j].x - b.x) : att, -1, j);
+      if (S.kickoffToMate !== false) {             // ai.setPieces.kickoffToMate (false = the pre-U58 kick-off)
+        if (j < 0) j = safeMate(ctx, state, i, 35, 0.2);
+        if (j < 0) j = backMate(state, i, 3);
+        request(ctx, i, REQ.RESTART, j >= 0 ? atan2(state.players[j].y - b.y, state.players[j].x - b.x) : att, -1, j);
+      } else request(ctx, i, REQ.RESTART, att, -1, j);
       break;
     }
     case 'throw': {

@@ -69,4 +69,9 @@ python3 tools/anim/specs/gen/kneeslide_spec.py
 splice celeb_kneeslide V11_kneeslide/h1
 # --- U13 hand-keyed clips: slide (one-leg, replaces the V6 lift), divehead, roll ---
 node tools/anim/specs/gen/u13_clips.mjs
+# --- U16/U17 dribbling moves, then U58: slide / roll get-up lifted from fal V17_tumble/k1 (SAM-3D-Body, f31-58),
+#     animated slide, skills crouch / arms out / stepover dip (fal V16_roulette, V18_stepover as reference) ---
+node tools/anim/specs/gen/u16_skills.mjs
+python3 tools/anim/lift.py assets/gen/anim/V17_tumble/k1 --name u58_getup_ref --out tools/anim/specs/u58_getup_lift.json --mode oneshot --heading camL --calib 1 --frames 31-58 --depth planar --ground-body --reviewer "U58 self-review"
+python3 tools/anim/specs/gen/u58_clips.py
 node tools/anim/validate.mjs --all

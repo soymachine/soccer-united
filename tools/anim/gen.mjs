@@ -4,7 +4,7 @@
 // plus <take>.json (fal meta) and a line in assets/gen/anim/<clip>/takes.jsonl.
 //
 //   node tools/anim/gen.mjs --clip V2_run --take t1 --image ref/locked/I4s_firstframe_side.png \
-//        --prompt "..." [--model hailuo02|hailuo02-768|seedance-fast|seedance-fast-720|kling21] [--dur 6] [--dry]
+//        --prompt "..." [--model hailuo02|hailuo02-768|seedance-fast|seedance-fast-720|kling21|kling25] [--dur 6] [--dry]
 //
 // The standard framing suffix (locked camera / tracking, plain grey, full body) is appended
 // unless --no-suffix. Never re-run a take label that already has a ledger entry (fal.mjs records
@@ -28,6 +28,8 @@ const MODELS = {
                        input: (p, d) => ({ prompt: p, duration: String(d), resolution: '480p', aspect_ratio: '16:9', camera_fixed: CAMFIXED }), durs: [2,3,4,5,6,7,8,9,10,11,12] },
   'seedance-fast-720': { ep: 'fal-ai/bytedance/seedance/v1/pro/fast/image-to-video', est: d => 1280 * 720 * 24 * d / 1024 / 1e6 + 0.005,
                        input: (p, d) => ({ prompt: p, duration: String(d), resolution: '720p', aspect_ratio: '16:9', camera_fixed: CAMFIXED }), durs: [2,3,4,5,6,7,8,9,10,11,12] },
+  'kling25':         { ep: 'fal-ai/kling-video/v2.5-turbo/pro/image-to-video', est: d => d <= 5 ? 0.35 : 0.70,   // U58: $0.35 / 5 s (fal.mjs info 2026-12-21)
+                       input: (p, d) => ({ prompt: p, duration: String(d <= 5 ? 5 : 10) }), durs: [5, 10] },
   'kling21':         { ep: 'fal-ai/kling-video/v2.1/standard/image-to-video', est: d => d <= 5 ? 0.28 : 0.56,
                        input: (p, d) => ({ prompt: p, duration: String(d <= 5 ? 5 : 10) }), durs: [5, 10] },
 };

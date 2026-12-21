@@ -321,6 +321,8 @@
     "smotherLead_s": 0.12
   },
   "setPieces": {
+    "_kickoffToMate_doc": "U58 (D-U58-2, owner: 'the CPU kick-off always gives the ball to my team'): with no lane-safe mate within 25 m the CPU taker tries a looser lane check within 35 m, then the nearest mate 3 m behind the ball; never the blind tap straight ahead. false = the pre-U58 kick-off.",
+    "kickoffToMate": true,
     "_doc": "CPU set pieces (ai/setpiece.js). Throw-in: two nearest mates offer throwOfferIn_m into the pitch, ± throwOfferAlong_m; taker needs p ≥ throwMinP else throws long. shortCorner / shortGoalKick chances of a short option (if lane-safe). Free kick: shoot within freeKickShoot_m; attacking MF/FW move into the box when the kick is within freeKickBox_m of the goal line; defenders within wallHold_m of the ball (the wall) hold. Direct free kicks (B3-fix-game) are struck at freeKickPower and curled round the wall (carrier.curlSpin, ai/util.js curlAimR).",
     "throwOfferIn_m": 9,
     "throwOfferAlong_m": 7,

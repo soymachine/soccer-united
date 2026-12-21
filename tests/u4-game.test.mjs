@@ -30,6 +30,9 @@ function giveBall(st, i) { const b = st.ball, p = st.players[i]; b.owner = i; b.
 function cardT(kind) {
   const T = loadData().T, Tk = T.gameplay.tackle;
   Tk.chBase = 1; Tk.autoStealClamp = [0, 0]; T.gameplay.cards.dogsoDist_m = 0; T.gameplay.cards.spaP = 0;
+  // U58: the U4 staged foul as pinned here (everyone still in the freeze, the dead ball stops); the run-on
+  // (foulSeq.runOn_s) and the last-man red (cards.lastMan_m) are tested in tests/u58-game.test.mjs
+  T.gameplay.foulSeq.runOn_s = 0; T.gameplay.cards.lastMan_m = 0;
   Tk.yellowSeverity = kind === 'none' ? 99 : -20; Tk.redSeverity = kind === 'red' ? -10 : 99;
   return T;
 }

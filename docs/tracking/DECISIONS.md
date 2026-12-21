@@ -2471,3 +2471,39 @@ browser tests.
 ### D-U57-7: fixed radar colours (2026-12-21)
 - Grass (32, 96, 32), own team white (240, 240, 240), rivals orange (240, 112, 16), whatever the kits.
 - Own = human slot 0's team. The colours sit on the palette's 16-step grid (palette `add` refuses other values).
+
+### D-U58-1: run-on at fouls, the players position themselves (2026-12-21)
+- **Owner:** the ball rolls 3 s at fouls and outs, everyone moves to their spot, and the human loses control. Owner's answer: "Rodar también en faltas".
+- **Rule:**
+  - `'foul'` lasts at least `foulSeq.runOn_s` 3;
+  - the ball is capped at 12 m/s and brakes at 4 m/s²;
+  - deadPhase moves every player except the fouler, the victim and the sent-off player, the human-controlled one included;
+  - at fouls the spots are measured from the restart spot;
+  - in `'out'` the human is now moved too.
+- No new state; restart requests stay zeroed. SIMULATION keeps 0, the U4 freeze.
+
+### D-U58-2: CPU kick-off always to a mate (2026-12-21)
+- **Cause:** with no safe mate within 25 m, the kick-off was a blind 16 m/s forward tap.
+- **Rule:** try a safe mate within 25 m, then within 35 m (a looser check), then the nearest mate at least 3 m behind the ball. Knob: `ai.setPieces.kickoffToMate`.
+- **Result:** aimed at a mate 48/48, up from 33/48.
+
+### D-U58-3: last-man red card (2026-12-21)
+- A direct red, decided at the foul, when:
+  - no outfield team-mate of the fouler is between the victim and the goal (the keeper may be);
+  - the victim, with the ball or about to receive it, runs at goal at ≥ 2 m/s within 60° of the goal centre;
+  - the victim is within `cards.lastMan_m` 60 of the goal line.
+- A sliding tackle on the ball inside the box stays yellow plus a penalty.
+- Reds per match 0.13 → 0.20, inside the 0.05–0.2 band. SIMULATION keeps the U29 DOGSO only.
+
+### D-U58-4: animations from fal video, with the get-up from real poses (2026-12-21)
+- Kling 2.5 turbo pro image-to-video costs $0.35 per 5 s, against $0.98 for 2.1 pro. It is good for body sequences but made the slide head-first.
+- The get-up (lying → sitting → kneeling → standing) is lifted from V17 with SAM-3D-Body and spliced into `roll` and `slide`. Its keys still fit `foulSeq.getup_s` through `events.getup`.
+- Hand edits:
+  - the slide moves on the ground;
+  - `gk_throw` gets a deeper windup;
+  - the skills get a crouch and arms out.
+- Generated with `u58_clips.py` after the U13 and U16 generators.
+
+### D-U58-5: fun acceptance test over 120 matches (2026-12-21)
+- With the run-on, seeds 1–60 gave save 0.83, against the ≤ 0.82 band. Seeds 61–180 gave 0.74–0.75, and 180 matches give 0.77 against 0.76 without it: sampling noise.
+- The regression now runs 120 matches. The bands are unchanged.

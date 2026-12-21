@@ -1,0 +1,22 @@
+{
+  "endpoint": "fal-ai/kling-video/v2.5-turbo/pro/image-to-video",
+  "label": "V16_roulette_k1",
+  "request_id": "01a29972-c390-7ae3-a331-cf94de5613f0",
+  "input": {
+    "prompt": "A football lies at the cartoon footballer's feet. He performs a full 360-degree spin dribbling move on the spot: he puts his right sole on top of the ball and drags it backwards as his body turns around to his left with his back passing toward the camera, then he plants his right foot, puts his left sole on the ball and drags it on as he completes the full turn, and jogs away with the ball. Clear, fast, exaggerated rotation of the whole body. Locked-off static camera, orthographic-looking long lens, no zoom, no pan, no cuts. Full body always in frame including both feet. Plain flat light-grey studio background, no props, even soft lighting. Same character, same proportions and same plain kit as the first frame.",
+    "duration": "5",
+    "image_url": "<data-uri 1396110b>"
+  },
+  "output": {
+    "video": {
+      "url": "https://v3b.fal.media/files/b/0ab7555d/9JWqDuFjG9P_fuWjp647D_JNz6eJ7v.mp4",
+      "content_type": "video/mp4",
+      "file_name": "9JWqDuFjG9P_fuWjp647D_JNz6eJ7v.mp4",
+      "file_size": 6995391
+    }
+  },
+  "files": [
+    "assets/gen/anim/V16_roulette/V16_roulette_k1.mp4"
+  ],
+  "seconds": 259.783
+}
