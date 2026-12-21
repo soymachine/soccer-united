@@ -5969,3 +5969,12 @@ Stream G2 (UI-U21 §6.1 row G2): every INTERNATIONAL CUP screen and the TEAM EDI
   - keyboard and touch get no gestures (owner: not worth it).
   - Deferred U55 items are kept: wall pass with the dragged forward, the dropping forward turning when unfollowed, cut-backs from the byline, through balls into the low block (72/130 cut out), late runners.
 - Report: `docs/research/U56-JUGADORES-REGATES.md`.
+
+## U56/orchestrator — 0.12.0 hosting deploy (2026-12-21)
+- `src/version.js` 0.11.0 → 0.12.0 (U56: variant C players, right-stick dribble gestures, DRIBBLE PRACTICE). The owner approved: "Despliega 0.12.0".
+- Deployed Firebase Hosting from the dev branch `claude/inspiring-darwin-071dad` (commit 31b4bf5) as hosting version `17ba39320f35c580`. main is not merged (still aa2aca6).
+- Verified live (https://soccer-united-game.web.app):
+  - version.js serves 0.12.0 and `src/engine/input/rstick.js` is served;
+  - `/.env` returns 404;
+  - headless Chromium on the title and on `?go=drill`: no console or page errors, and the drill starts.
+- Online play needs both players on 0.12.0 (PROTO 11).
