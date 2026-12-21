@@ -43,7 +43,7 @@ export function createEntry(ms, api) {
       return;
     }
     const pw = Math.min(300, rect.x1 - rect.x0 - 20), px0 = cx - (pw >> 1), px1 = px0 + pw;
-    const saved = api.saved(), w = api.world();
+    const saved = api.saved(), w = saved ? api.savedWorld() : api.world();
     if (saved && w) {
       const ph = compact ? 50 : 58;
       const club = w.clubById.get(saved.user.club);

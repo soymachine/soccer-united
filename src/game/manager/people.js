@@ -7,6 +7,7 @@
 //                             ret?:1, fa?:year, lc?:clubId, ln?:{ from, y }, rt?:1 } },   // lc = last club of a free agent / retired player
 //                                                                        // rt = U20 M4-R pre-Bosman retention (lc is owed a fee in season fa)
 //                                                                        // ln = U20 M4 loan: club = the borrower, from = the parent club
+//                                                                        // res = U61 1 in the club's reserves, 0 in the first team (over the data / add record's `res`)
 //                                                                        // cy = U21 first season of the spell in his club's country (UEFA 3+2
 //                                                                        //      assimilation; transfer.js spellStart estimates it when absent)
 //     add:    [ generated players: players.json record shape (attrs ints 1..10), id `y<year>-<clubId>-<n>`, src:'gen', youth:1 ],
@@ -29,7 +30,7 @@ import { pow } from '../../engine/math/dmath.js';
 import { indexWorld, ageOn, bestXI, playerOvr } from './squad.js';
 import { ATTRS, TARGET, genPlayer, fillPlan } from './names.js';
 import { expireContracts, wageDemand, levelOf, ovrOf, tenthsOf } from './contracts.js';
-import { returnLoans } from './transfer.js';
+import { returnLoans, MAX_SQUAD } from './transfer.js';
 import { rulesFor } from './events.js';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -76,6 +77,7 @@ export function applyPeople(data, people, year = null) {
       if (o.pot != null) rec.potential = o.pot;
       if (o.k) rec.contract = { until: o.k.until, wage: o.k.wage };
       if (o.ln && !o.ret && o.club) rec.loan = { from: o.ln.from, y: o.ln.y };   // U20 M4: on loan at rec.club
+      if (o.res === 1) rec.res = 1; else if (o.res === 0) delete rec.res;   // U61
       if (o.cy != null) rec.cy = o.cy;   // U21: spell start in the country (transfer.js spellStart)
       if (o.ret) { rec.club = null; rec.retired = true; rec.lc = o.lc ?? base.club; delete rec.contract; }
       else if (o.club === null) {
@@ -161,8 +163,8 @@ const GROW_KEYS = {
   GK: new Set(['keeping', 'positioning', 'speed', 'endurance', 'passing', 'vision']),
   OUT: new Set(ATTRS.filter((k) => k !== 'keeping')),
 };
-/** Minutes of a CPU player by squad rank: XI 1.0, the next 7 (bench) 0.35, the rest 0.15. */
-export const CPU_MINUTES = Object.freeze({ xi: 1, bench: 0.35, rest: 0.15 });
+/** Minutes of a CPU player by squad rank: XI 1.0, the next 7 (bench) 0.35, the rest 0.15 (any club's reserves 0.4). */
+export const CPU_MINUTES = Object.freeze({ xi: 1, bench: 0.35, rest: 0.15, res: 0.4 });   // U61: res = the reserve league
 
 /** Stochastic rounding of a tenths delta (seeded). */
 const sround = (x, u) => { const f = Math.floor(x); return f + (u < x - f ? 1 : 0); };
@@ -213,6 +215,7 @@ export function seasonEndPeople(c, world, { minutes = null } = {}) {
   const old = c.people || emptyPeople();
   const people = { y: ny, p: {}, add: old.add.slice() };
   for (const [id, e] of Object.entries(old.p)) people.p[id] = { ...e };
+  if (old.rsv) people.rsv = 1;   // U61: the user's reserves were set up (reserves.js ensureReserves)
   if (old.talks) people.talks = old.talks;   // read by expireContracts (user renewals report), removed below
   // U20 M4-R: last season's retention marks lapse (expireContracts marks this summer's leavers again)
   for (const e of Object.values(people.p)) delete e.rt;
@@ -269,7 +272,7 @@ export function seasonEndPeople(c, world, { minutes = null } = {}) {
     // minutes: the user's from `minutes`, CPU by rank, free agents none
     // (a returning loan: the minutes he had at the borrower)
     const mc = borrower.get(p.id) ?? club;
-    const m = club === null ? 0 : mc === user && minutes ? +minutes[p.id] || 0 : cpuMin.get(p.id) ?? CPU_MINUTES.rest;
+    const m = club === null ? 0 : mc === user && minutes ? +minutes[p.id] || 0 : cpuMin.get(p.id) ?? (p.res ? CPU_MINUTES.res : CPU_MINUTES.rest);
     const ageNow = ageOn(p.birth, y) ?? 25;
     const t = developPlayer(p, clamp(ageNow, 16, 45), m, key(`dev:${p.id}`));
     const cur = tenthsOf(p);
@@ -281,17 +284,46 @@ export function seasonEndPeople(c, world, { minutes = null } = {}) {
     const pot = Math.max(p.potential ?? 1, Math.round(ovr1));
     if (ne.pot != null || pot !== p.potential) ne.pot = pot;
     if (Object.keys(ne).length) people.p[p.id] = ne;
-    active.push({ p, club, ovr0: ovr0.get(p.id), ovr1 });
+    active.push({ p, club, res: !!p.res, ovr0: ovr0.get(p.id), ovr1 });
   }
 
   // 4. youth fill (the M1 rule), per club in data order
   const squads = new Map();
-  for (const a of active) if (a.club) { if (!squads.has(a.club)) squads.set(a.club, []); squads.get(a.club).push({ pos: a.p.pos, ovr: a.ovr1 }); }
-  const youth = [];
+  const resBy = new Map();
+  for (const a of active) if (a.club && a.res) { if (!resBy.has(a.club)) resBy.set(a.club, []); resBy.get(a.club).push(a); }
+  for (const a of active) if (a.club && !a.res) { if (!squads.has(a.club)) squads.set(a.club, []); squads.get(a.club).push({ pos: a.p.pos, ovr: a.ovr1 }); }
+  const youth = [], promoted = [], resLeft = [], intake = [];
   for (const [id, club] of world.clubById) {
     const sq = squads.get(id) || [];
-    if (sq.length >= 35) continue;
-    const plan = fillPlan(sq, TARGET);
+    // U61: the club's reserves first — the best one of the line a gap needs; then the ones too old for the
+    // reserves (22) join a squad with room (CPU, if they are good enough) or leave as free agents
+    const res = (resBy.get(id) || []).sort((a, b) => b.ovr1 - a.ovr1 || (a.p.id < b.p.id ? -1 : 1));
+    const up = (a) => {
+      const e = people.p[a.p.id] || (people.p[a.p.id] = {}), named = { ...a.p, a10: e.a ?? tenthsOf(a.p), ovr: a.ovr1 };
+      e.res = 0;
+      e.k = { until: ny + 3, wage: wageDemand(named, { age: ageOn(a.p.birth, ny) ?? 18, year: ny, clubRep: club.reputation ?? 4 }) };
+      sq.push({ pos: a.p.pos, ovr: a.ovr1 }); res.splice(res.indexOf(a), 1);
+      promoted.push({ id: a.p.id, club: id });
+    };
+    const plan = [];
+    for (const pos of fillPlan(sq, TARGET).slice(0, Math.max(0, MAX_SQUAD - sq.length))) {
+      const a = res.find((q) => q.p.pos === pos);
+      if (a) up(a); else plan.push(pos);
+    }
+    for (const a of res.slice()) {
+      if ((ageOn(a.p.birth, ny) ?? 18) <= RESERVES.age) continue;
+      const worst = sq.length ? Math.min(...sq.map((q) => q.ovr)) : 0;
+      if (id !== user && sq.length + plan.length < TARGET.total + 2 && a.ovr1 >= worst) { up(a); continue; }
+      const e = people.p[a.p.id] || (people.p[a.p.id] = {});
+      e.club = null; e.fa = ny; e.lc = id; e.res = 0; delete e.k;
+      res.splice(res.indexOf(a), 1);
+      resLeft.push({ id: a.p.id, club: id });
+    }
+    // the user's reserves get up to RESERVES.intake new boys a season
+    if (id === user && people.rsv) {
+      const have = res.map((a) => ({ pos: a.p.pos })), n0 = Math.max(0, Math.min(RESERVES.intake, RESERVES.size - have.length));
+      for (const rec of reserveIntake({ clubId: id, club, year: ny, seed, have, n: n0, level: xiMean[id] ?? 4 })) { people.add.push(rec); intake.push({ id: rec.id, club: id }); }
+    }
     if (!plan.length) continue;
     const top = sq.map((q) => q.ovr).sort((a, b) => b - a).slice(0, 11);
     const xm = top.length ? top.reduce((s, v) => s + v, 0) / top.length : xiMean[id] ?? 4;
@@ -330,10 +362,12 @@ export function seasonEndPeople(c, world, { minutes = null } = {}) {
     left: k.userLeft.filter((id) => !retired.some((r) => r.id === id)),
     renewed: k.userRenewed,
     youth: youth.filter((x) => x.club === user).map((x) => x.id),
+    promoted: promoted.filter((x) => x.club === user).map((x) => x.id),      // U61: reserves who joined the first team
+    intake: intake.map((x) => x.id), resLeft: resLeft.filter((x) => x.club === user).map((x) => x.id),
     risers: risers.slice(0, 5), fallers: fallers.slice(0, 5),
     counts: {
       players: ovr0.size, retired: retired.length, retiredContracted: retired.filter((r) => r.club !== null).length,
-      expired: k.left.length + k.renewed.length, left: k.left.length, renewed: k.renewed.length, youth: youth.length,
+      expired: k.left.length + k.renewed.length, left: k.left.length, renewed: k.renewed.length, youth: youth.length, promoted: promoted.length,
       free: active.filter((a) => a.club === null).length,
     },
   };
@@ -365,6 +399,39 @@ function loanView(world, people, borrower) {
     return squads.get(cid);
   };
   return { ...world, playerById, squadOf };
+}
+
+/**
+ * U61: reserves — at most `max` in a club, kept until 21 (`age`); the user's reserves are filled to `size`
+ * when a career starts (or an older save is first loaded) and get up to `intake` boys of 16–18 a season.
+ */
+export const RESERVES = Object.freeze({ age: 21, size: 8, intake: 3, max: 12, level: 0.62, potSpread: 3 });
+const RES_WANT = ['GK', 'DF', 'MF', 'FW', 'DF', 'MF', 'DF', 'MF', 'FW', 'GK', 'DF', 'MF'];
+/** `n` generated boys for a club's reserves (people.add records with res: 1), the lines `have` lacks first. */
+export function reserveIntake({ clubId, club, year, seed, have = [], n, level, tag = 'r' }) {
+  const count = {}, out = [];
+  for (const q of have) count[q.pos] = (count[q.pos] || 0) + 1;
+  const rep = club?.reputation ?? 4, seen = {}, names = new Set(have.map((q) => q.short));
+  for (const pos of RES_WANT) {
+    if (out.length >= n) break;
+    seen[pos] = (seen[pos] || 0) + 1;
+    if ((count[pos] || 0) >= seen[pos]) continue;
+    const id = `y${year}-${clubId}-${tag}${out.length}`, sk = `${seed}:${id}`;
+    const age = 16 + Math.floor(r01(`${sk}:age`) * 3);
+    const lvl = clamp(level * RESERVES.level + (r01(`${sk}:lvl`) - 0.5) * YOUTH.spread, 2, 6);
+    const xn = r01(`${sk}:nat`), F = FOREIGN[club?.country] || ['ENG'];
+    const nat = xn < 0.94 ? club?.country ?? 'ENG' : F[Math.floor(((xn - 0.94) / 0.06) * F.length) % F.length];
+    let g = genPlayer({ seedKey: sk, pos, nat, level: lvl, age, year });
+    for (let k = 1; k < 6 && names.has(g.short); k++) g = genPlayer({ seedKey: `${sk}:${k}`, pos, nat, level: lvl, age, year });
+    names.add(g.short);
+    const rec = { id, club: clubId, ...g };
+    const potF = lvl + YOUTH.potAge * (24 - age) + YOUTH.potRep * (rep - 5) + (r01(`${sk}:pot`) - 0.5) * RESERVES.potSpread;
+    rec.potential = clamp(Math.round(potF), Math.max(1, Math.round(ovrOf(rec))), 10);
+    rec.contract = { until: year + 3, wage: wageDemand(rec, { age, year, clubRep: rep }) };
+    rec.res = 1;
+    out.push(rec);
+  }
+  return out;
 }
 
 /** Youth intake tuning (D-U19-P-4). */

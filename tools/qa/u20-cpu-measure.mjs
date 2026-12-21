@@ -33,7 +33,7 @@ export function measure({ seasons = 5, club = 'eng-luton', seed = 7, data = DATA
   const checkClubs = (tag) => {
     for (const id of world.clubById.keys()) {
       const sq = world.squadOf(id), n = (pos) => sq.filter((p) => p.pos === pos).length;
-      if (sq.length < 18 || sq.length > 35) bad.push(`${tag} ${id} size ${sq.length}`);
+      if (sq.length < 18 || sq.length > 26) bad.push(`${tag} ${id} size ${sq.length}`);
       if (n('GK') < 2 || n('DF') < 5 || n('MF') < 5 || n('FW') < 3) bad.push(`${tag} ${id} lines ${n('GK')}/${n('DF')}/${n('MF')}/${n('FW')}`);
     }
   };

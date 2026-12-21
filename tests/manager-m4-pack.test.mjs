@@ -202,14 +202,17 @@ test('player-id strings with odd characters and negative / large numbers survive
 // ---------------------------------------------------------------------------
 // Data: the 5 impossible birth dates (M3 leftover)
 // ---------------------------------------------------------------------------
+const rd1 = (f) => JSON.parse(fs.readFileSync(path.join(ROOT, 'data/manager/1990-r1', f), 'utf8'));
+const R1 = { leagues: rd1('leagues.json'), clubs: rd1('clubs.json'), players: rd1('players.json') };   // U61: the archived data these checks were written for (older saves still use it)
 const OVR = JSON.parse(fs.readFileSync(path.join(ROOT, 'tools/data/manager/birth-overrides.json'), 'utf8'));
 const FIXED = Object.entries(OVR).filter(([k]) => k !== '_doc');
 
 test('every 1990 player is 15..42 in the data year; the overrides are applied', () => {
+  assert.deepEqual(validateAges(R1.players.players, 1990), []);
   assert.deepEqual(validateAges(DATA.players.players, 1990), []);
   assert.deepEqual(AGE_RANGE, { min: 15, max: 42 });
   assert.equal(FIXED.length, 5);
-  const byId = new Map(DATA.players.players.map((p) => [p.id, p]));
+  const byId = new Map(R1.players.players.map((p) => [p.id, p]));
   for (const [key, ov] of FIXED) {
     const p = byId.get(ov.id);
     if (ov.drop) { assert.ok(!p, `${ov.id} (duplicate) removed`); continue; }   // U21
@@ -226,14 +229,14 @@ test('every 1990 player is 15..42 in the data year; the overrides are applied', 
 
 test('only the 5 overridden records differ from the committed players.json (when it still has the old dates)', (t) => {
   let head;
-  try { head = JSON.parse(execFileSync('git', ['show', 'HEAD:data/manager/1990/players.json'], { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 << 20 })); } catch { t.skip('no git HEAD'); return; }
+  try { head = JSON.parse(execFileSync('git', ['show', 'HEAD:data/manager/1990-r1/players.json'], { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 << 20 })); } catch { t.skip('no git HEAD'); return; }
   const dropped = new Set(FIXED.filter(([, ov]) => ov.drop).map(([, ov]) => ov.id));   // U21: duplicates removed
-  const now = DATA.players.players, before = head.players.filter((p) => !dropped.has(p.id));
+  const now = R1.players.players, before = head.players.filter((p) => !dropped.has(p.id));
   assert.equal(now.length, before.length);
   for (const id of dropped) assert.ok(!now.some((p) => p.id === id), `${id} removed`);
-  assert.deepEqual({ ...DATA.players, players: null }, { ...head, players: null });
+  assert.deepEqual({ ...R1.players, players: null }, { ...head, players: null });
   const ids = new Set(FIXED.map(([, ov]) => ov.id));
-  const clubs = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/manager/1990/clubs.json'), 'utf8')).clubs;
+  const clubs = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/manager/1990-r1/clubs.json'), 'utf8')).clubs;
   const leagueOf = new Map(clubs.map((c) => [c.id, c.league]));
   for (let i = 0; i < now.length; i++) {
     const a = now[i], b = before[i];
@@ -256,6 +259,6 @@ test('only the 5 overridden records differ from the committed players.json (when
     }
   }
   // the text keeps build.mjs's one-record-per-line format
-  const txt = fs.readFileSync(path.join(ROOT, 'data/manager/1990/players.json'), 'utf8');
+  const txt = fs.readFileSync(path.join(ROOT, 'data/manager/1990-r1/players.json'), 'utf8');
   assert.equal(txt.split('\n').length, now.length + 3);
 });

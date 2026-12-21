@@ -4,7 +4,8 @@
 // Math.random, no clock.
 //
 //   const world = indexWorld({ leagues, clubs, players })   // the three parsed files
-//   world.leagues / leagueById / clubById / playerById / squadOf(clubId)
+//   world.leagues / leagueById / clubById / playerById / squadOf(clubId) / reservesOf(clubId)   (U61: `res` players are
+//                                      in playerById but in no squad; world.rev = the data revision, leagues.json `rev`)
 //   clubCodes(world, reserved?)      → { [clubId]: 'LON' }  unique 3-letter codes (HUD, saved tactics)
 //   buildTeam(world, clubId, code)   → { code, name, short, kits, gk, formation '4-4-2', players:[...] } (memoised)
 //   playerOvr(p) / teamOvr(team)     → 1..10 position-weighted rating / the XI's teamRating().ovr
@@ -52,19 +53,22 @@ export function indexWorld(data) {
   const leagues = (L.leagues || []).map((l) => ({ ...l, clubs: l.clubs.slice() }));
   const leagueById = new Map(leagues.map((l) => [l.id, l]));
   const clubById = new Map((C.clubs || []).map((c) => [c.id, c]));
-  const playerById = new Map(), squads = new Map();
+  const playerById = new Map(), squads = new Map(), reserves = new Map();
   for (const raw of P.players || []) {
     const p = { ...raw };
     keys.forEach((k, i) => { p[k] = raw.attrs?.[i] ?? 5; });
     p.ovr = playerOvr(p);
     playerById.set(p.id, p);
-    if (!squads.has(p.club)) squads.set(p.club, []);
-    squads.get(p.club).push(p);
+    const by = p.res ? reserves : squads;
+    if (!by.has(p.club)) by.set(p.club, []);
+    by.get(p.club).push(p);
   }
   return {
     year: L.year ?? P.year ?? 1990, season: L.season || `${L.year}-${String((L.year + 1) % 100).padStart(2, '0')}`,
+    rev: L.rev ?? 1,
     leagues, leagueById, clubById, playerById,
     squadOf: (id) => squads.get(id) || [],
+    reservesOf: (id) => reserves.get(id) || [],
     cache: { teams: new Map() },
   };
 }

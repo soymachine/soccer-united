@@ -9,7 +9,7 @@
     "shirt": "#F00000",
     "shirt2": "#FFFFFF",
     "shorts": "#FFFFFF",
-    "socks": "#FFFFFF",
+    "socks": "#F00000",
     "pattern": "sleeves"
    },
    "away": {
@@ -1616,7 +1616,7 @@
     "shirt2": "#FFFFFF",
     "shorts": "#FFFFFF",
     "socks": "#2050C0",
-    "pattern": "plain"
+    "pattern": "vstripes"
    },
    "away": {
     "shirt": "#FFFFFF",
@@ -1638,6 +1638,1442 @@
    "away": {
     "shirt": "#FFFFFF",
     "shorts": "#FFFFFF",
+    "socks": "#FFFFFF"
+   }
+  }
+ },
+ "eng2": {
+  "Oldham Athletic": {
+   "name": "Oldham",
+   "short": "OLDHAM",
+   "nameSource": "city",
+   "home": {
+    "shirt": "#2050C0",
+    "shirt2": "#FFFFFF",
+    "shorts": "#2050C0",
+    "socks": "#2050C0",
+    "pattern": "plain"
+   },
+   "away": {
+    "shirt": "#F00000",
+    "shorts": "#F00000",
+    "socks": "#F00000"
+   }
+  },
+  "West Ham United": {
+   "name": "Upton Park",
+   "short": "UPTON PARK",
+   "nameSource": "district",
+   "home": {
+    "shirt": "#901020",
+    "shirt2": "#70B0F0",
+    "shorts": "#FFFFFF",
+    "socks": "#FFFFFF",
+    "pattern": "sleeves"
+   },
+   "away": {
+    "shirt": "#FFFFFF",
+    "shorts": "#FFFFFF",
+    "socks": "#FFFFFF"
+   }
+  },
+  "Sheffield Wednesday": {
+   "name": "Owlerton",
+   "short": "OWLERTON",
+   "nameSource": "district",
+   "home": {
+    "shirt": "#2050C0",
+    "shirt2": "#FFFFFF",
+    "shorts": "#000000",
+    "socks": "#000000",
+    "pattern": "vstripes"
+   },
+   "away": {
+    "shirt": "#000000",
+    "shorts": "#000000",
+    "socks": "#000000"
+   }
+  },
+  "Notts County": {
+   "name": "Trentside",
+   "short": "TRENTSIDE",
+   "nameSource": "district",
+   "home": {
+    "shirt": "#000000",
+    "shirt2": "#FFFFFF",
+    "shorts": "#FFFFFF",
+    "socks": "#FFFFFF",
+    "pattern": "vstripes"
+   },
+   "away": {
+    "shirt": "#F0E000",
+    "shorts": "#000000",
+    "socks": "#F0E000"
+   }
+  },
+  "Millwall": {
+   "name": "Bermondsey",
+   "short": "BERMONDSEY",
+   "nameSource": "district",
+   "home": {
+    "shirt": "#102050",
+    "shirt2": "#FFFFFF",
+    "shorts": "#FFFFFF",
+    "socks": "#102050",
+    "pattern": "plain"
+   },
+   "away": {
+    "shirt": "#FFFFFF",
+    "shorts": "#102050",
+    "socks": "#FFFFFF"
+   }
+  },
+  "Brighton & Hove Albion": {
+   "name": "Brighton",
+   "short": "BRIGHTON",
+   "nameSource": "city",
+   "home": {
+    "shirt": "#2050C0",
+    "shirt2": "#FFFFFF",
+    "shorts": "#2050C0",
+    "socks": "#2050C0",
+    "pattern": "vstripes"
+   },
+   "away": {
+    "shirt": "#F00000",
+    "shorts": "#F00000",
+    "socks": "#F00000"
+   }
+  },
+  "Middlesbrough": {
+   "name": "Middlesbrough",
+   "short": "M-BROUGH",
+   "nameSource": "city",
+   "home": {
+    "shirt": "#F00000",
+    "shirt2": "#FFFFFF",
+    "shorts": "#FFFFFF",
+    "socks": "#F00000",
+    "pattern": "plain"
+   },
+   "away": {
+    "shirt": "#FFFFFF",
+    "shorts": "#000000",
+    "socks": "#FFFFFF"
+   }
+  },
+  "Barnsley": {
+   "name": "Barnsley",
+   "short": "BARNSLEY",
+   "nameSource": "city",
+   "home": {
+    "shirt": "#F00000",
+    "shirt2": "#FFFFFF",
+    "shorts": "#FFFFFF",
+    "socks": "#F00000",
+    "pattern": "plain"
+   },
+   "away": {
+    "shirt": "#FFFFFF",
+    "shorts": "#000000",
+    "socks": "#FFFFFF"
+   }
+  },
+  "Bristol City": {
+   "name": "Bristol",
+   "short": "BRISTOL",
+   "nameSource": "city",
+   "home": {
+    "shirt": "#F00000",
+    "shirt2": "#FFFFFF",
+    "shorts": "#FFFFFF",
+    "socks": "#F00000",
+    "pattern": "plain"
+   },
+   "away": {
+    "shirt": "#FFFFFF",
+    "shorts": "#000000",
+    "socks": "#FFFFFF"
+   }
+  },
+  "Oxford United": {
+   "name": "Oxford",
+   "short": "OXFORD",
+   "nameSource": "city",
+   "home": {
+    "shirt": "#F0E000",
+    "shirt2": "#102050",
+    "shorts": "#102050",
+    "socks": "#F0E000",
+    "pattern": "plain"
+   },
+   "away": {
+    "shirt": "#2050C0",
+    "shorts": "#2050C0",
+    "socks": "#2050C0"
+   }
+  },
+  "Newcastle United": {
+   "name": "Newcastle",
+   "short": "NEWCASTLE",
+   "nameSource": "city",
+   "home": {
+    "shirt": "#000000",
+    "shirt2": "#FFFFFF",
+    "shorts": "#000000",
+    "socks": "#000000",
+    "pattern": "vstripes"
+   },
+   "away": {
+    "shirt": "#F0E000",
+    "shorts": "#00A040",
+    "socks": "#F0E000"
+   }
+  },
+  "Wolverhampton Wanderers": {
+   "name": "Wolverhampton",
+   "short": "WOLVERHAM.",
+   "nameSource": "city",
+   "home": {
+    "shirt": "#F0B000",
+    "shirt2": "#000000",
+    "shorts": "#000000",
+    "socks": "#F0B000",
+    "pattern": "plain"
+   },
+   "away": {
+    "shirt": "#FFFFFF",
+    "shorts": "#FFFFFF",
+    "socks": "#FFFFFF"
+   }
+  },
+  "Bristol Rovers": {
+   "name": "Eastville",
+   "short": "EASTVILLE",
+   "nameSource": "district",
+   "home": {
+    "shirt": "#2050C0",
+    "shirt2": "#FFFFFF",
+    "shorts": "#FFFFFF",
+    "socks": "#2050C0",
+    "pattern": "halves"
+   },
+   "away": {
+    "shirt": "#F0E000",
+    "shorts": "#F0E000",
+    "socks": "#F0E000"
+   }
+  },
+  "Ipswich Town": {
+   "name": "Ipswich",
+   "short": "IPSWICH",
+   "nameSource": "city",
+   "home": {
+    "shirt": "#2050C0",
+    "shirt2": "#FFFFFF",
+    "shorts": "#FFFFFF",
+    "socks": "#2050C0",
+    "pattern": "plain"
+   },
+   "away": {
+    "shirt": "#FFFFFF",
+    "shorts": "#000000",
+    "socks": "#FFFFFF"
+   }
+  },
+  "Port Vale": {
+   "name": "Burslem",
+   "short": "BURSLEM",
+   "nameSource": "district",
+   "home": {
+    "shirt": "#FFFFFF",
+    "shirt2": "#000000",
+    "shorts": "#000000",
+    "socks": "#FFFFFF",
+    "pattern": "plain"
+   },
+   "away": {
+    "shirt": "#F0E000",
+    "shorts": "#F0E000",
+    "socks": "#F0E000"
+   }
+  },
+  "Charlton Athletic": {
+   "name": "Greenwich",
+   "short": "GREENWICH",
+   "nameSource": "district",
+   "home": {
+    "shirt": "#F00000",
+    "shirt2": "#FFFFFF",
+    "shorts": "#FFFFFF",
+    "socks": "#F00000",
+    "pattern": "plain"
+   },
+   "away": {
+    "shirt": "#FFFFFF",
+    "shorts": "#000000",
+    "socks": "#FFFFFF"
+   }
+  },
+  "Portsmouth": {
+   "name": "Portsmouth",
+   "short": "PORTSMOUTH",
+   "nameSource": "city",
+   "home": {
+    "shirt": "#2050C0",
+    "shirt2": "#FFFFFF",
+    "shorts": "#FFFFFF",
+    "socks": "#F00000",
+    "pattern": "plain"
+   },
+   "away": {
+    "shirt": "#FFFFFF",
+    "shorts": "#2050C0",
+    "socks": "#FFFFFF"
+   }
+  },
+  "Plymouth Argyle": {
+   "name": "Plymouth",
+   "short": "PLYMOUTH",
+   "nameSource": "city",
+   "home": {
+    "shirt": "#006030",
+    "shirt2": "#FFFFFF",
+    "shorts": "#000000",
+    "socks": "#FFFFFF",
+    "pattern": "vstripes"
+   },
+   "away": {
+    "shirt": "#FFFFFF",
+    "shorts": "#006030",
+    "socks": "#FFFFFF"
+   }
+  },
+  "Blackburn Rovers": {
+   "name": "Blackburn",
+   "short": "BLACKBURN",
+   "nameSource": "city",
+   "home": {
+    "shirt": "#2050C0",
+    "shirt2": "#FFFFFF",
+    "shorts": "#FFFFFF",
+    "socks": "#2050C0",
+    "pattern": "halves"
+   },
+   "away": {
+    "shirt": "#F00000",
+    "shorts": "#000000",
+    "socks": "#F00000"
+   }
+  },
+  "Watford": {
+   "name": "Watford",
+   "short": "WATFORD",
+   "nameSource": "city",
+   "home": {
+    "shirt": "#F0E000",
+    "shirt2": "#000000",
+    "shorts": "#000000",
+    "socks": "#F0E000",
+    "pattern": "plain"
+   },
+   "away": {
+    "shirt": "#FFFFFF",
+    "shorts": "#000000",
+    "socks": "#FFFFFF"
+   }
+  },
+  "Swindon Town": {
+   "name": "Swindon",
+   "short": "SWINDON",
+   "nameSource": "city",
+   "home": {
+    "shirt": "#F00000",
+    "shirt2": "#FFFFFF",
+    "shorts": "#F00000",
+    "socks": "#F00000",
+    "pattern": "plain"
+   },
+   "away": {
+    "shirt": "#FFFFFF",
+    "shorts": "#2050C0",
+    "socks": "#FFFFFF"
+   }
+  },
+  "Leicester City": {
+   "name": "Leicester",
+   "short": "LEICESTER",
+   "nameSource": "city",
+   "home": {
+    "shirt": "#2050C0",
+    "shirt2": "#FFFFFF",
+    "shorts": "#FFFFFF",
+    "socks": "#2050C0",
+    "pattern": "plain"
+   },
+   "away": {
+    "shirt": "#F00000",
+    "shorts": "#F00000",
+    "socks": "#F00000"
+   }
+  },
+  "West Bromwich Albion": {
+   "name": "West Bromwich",
+   "short": "W BROMWICH",
+   "nameSource": "city",
+   "home": {
+    "shirt": "#102050",
+    "shirt2": "#FFFFFF",
+    "shorts": "#FFFFFF",
+    "socks": "#102050",
+    "pattern": "vstripes"
+   },
+   "away": {
+    "shirt": "#F0E000",
+    "shorts": "#2050C0",
+    "socks": "#F0E000"
+   }
+  },
+  "Hull City": {
+   "name": "Hull",
+   "short": "HULL",
+   "nameSource": "city",
+   "home": {
+    "shirt": "#F0B000",
+    "shirt2": "#000000",
+    "shorts": "#000000",
+    "socks": "#F0B000",
+    "pattern": "vstripes"
+   },
+   "away": {
+    "shirt": "#FFFFFF",
+    "shorts": "#FFFFFF",
+    "socks": "#FFFFFF"
+   }
+  }
+ },
+ "esp2": {
+  "Albacete Bp.": {
+   "name": "Albacete",
+   "short": "ALBACETE",
+   "nameSource": "city",
+   "home": {
+    "shirt": "#FFFFFF",
+    "shirt2": "#000000",
+    "shorts": "#FFFFFF",
+    "socks": "#FFFFFF",
+    "pattern": "plain"
+   },
+   "away": {
+    "shirt": "#F00000",
+    "shorts": "#F00000",
+    "socks": "#F00000"
+   }
+  },
+  "Deportivo de La Coruña": {
+   "name": "A Coruña",
+   "short": "A CORUNA",
+   "nameSource": "city",
+   "home": {
+    "shirt": "#2050C0",
+    "shirt2": "#FFFFFF",
+    "shorts": "#2050C0",
+    "socks": "#2050C0",
+    "pattern": "vstripes"
+   },
+   "away": {
+    "shirt": "#F00000",
+    "shorts": "#2050C0",
+    "socks": "#F00000"
+   }
+  },
+  "Real Murcia": {
+   "name": "Murcia",
+   "short": "MURCIA",
+   "nameSource": "city",
+   "home": {
+    "shirt": "#F00000",
+    "shirt2": "#FFFFFF",
+    "shorts": "#FFFFFF",
+    "socks": "#F00000",
+    "pattern": "plain"
+   },
+   "away": {
+    "shirt": "#FFFFFF",
+    "shorts": "#FFFFFF",
+    "socks": "#FFFFFF"
+   }
+  },
+  "CD Málaga": {
+   "name": "Málaga",
+   "short": "MALAGA",
+   "nameSource": "city",
+   "home": {
+    "shirt": "#70B0F0",
+    "shirt2": "#FFFFFF",
+    "shorts": "#2050C0",
+    "socks": "#FFFFFF",
+    "pattern": "vstripes"
+   },
+   "away": {
+    "shirt": "#102050",
+    "shorts": "#102050",
+    "socks": "#102050"
+   }
+  },
+  "Orihuela Deportiva": {
+   "name": "Orihuela",
+   "short": "ORIHUELA",
+   "nameSource": "city",
+   "home": {
+    "shirt": "#F0E000",
+    "shirt2": "#2050C0",
+    "shorts": "#2050C0",
+    "socks": "#F0E000",
+    "pattern": "plain"
+   },
+   "away": {
+    "shirt": "#FFFFFF",
+    "shorts": "#FFFFFF",
+    "socks": "#FFFFFF"
+   }
+  },
+  "UE Lleida": {
+   "name": "Lleida",
+   "short": "LLEIDA",
+   "nameSource": "city",
+   "home": {
+    "shirt": "#2050C0",
+    "shirt2": "#FFFFFF",
+    "shorts": "#FFFFFF",
+    "socks": "#2050C0",
+    "pattern": "plain"
+   },
+   "away": {
+    "shirt": "#F00000",
+    "shorts": "#F00000",
+    "socks": "#F00000"
+   }
+  },
+  "UE Figueres": {
+   "name": "Figueres",
+   "short": "FIGUERES",
+   "nameSource": "city",
+   "home": {
+    "shirt": "#2050C0",
+    "shirt2": "#FFFFFF",
+    "shorts": "#FFFFFF",
+    "socks": "#2050C0",
+    "pattern": "vstripes"
+   },
+   "away": {
+    "shirt": "#00A040",
+    "shorts": "#FFFFFF",
+    "socks": "#00A040"
+   }
+  },
+  "Sestao": {
+   "name": "Sestao",
+   "short": "SESTAO",
+   "nameSource": "city",
+   "home": {
+    "shirt": "#00A040",
+    "shirt2": "#000000",
+    "shorts": "#000000",
+    "socks": "#00A040",
+    "pattern": "vstripes"
+   },
+   "away": {
+    "shirt": "#FFFFFF",
+    "shorts": "#000000",
+    "socks": "#FFFFFF"
+   }
+  },
+  "Real Avilés": {
+   "name": "Avilés",
+   "short": "AVILES",
+   "nameSource": "city",
+   "home": {
+    "shirt": "#2050C0",
+    "shirt2": "#FFFFFF",
+    "shorts": "#2050C0",
+    "socks": "#2050C0",
+    "pattern": "vstripes"
+   },
+   "away": {
+    "shirt": "#F00000",
+    "shorts": "#F00000",
+    "socks": "#F00000"
+   }
+  },
+  "SD Eibar": {
+   "name": "Eibar",
+   "short": "EIBAR",
+   "nameSource": "city",
+   "home": {
+    "shirt": "#2050C0",
+    "shirt2": "#901020",
+    "shorts": "#2050C0",
+    "socks": "#2050C0",
+    "pattern": "vstripes"
+   },
+   "away": {
+    "shirt": "#FFFFFF",
+    "shorts": "#FFFFFF",
+    "socks": "#FFFFFF"
+   }
+  },
+  "Rayo Vallecano": {
+   "name": "Vallecas",
+   "short": "VALLECAS",
+   "nameSource": "district",
+   "home": {
+    "shirt": "#FFFFFF",
+    "shirt2": "#F00000",
+    "shorts": "#FFFFFF",
+    "socks": "#FFFFFF",
+    "pattern": "sash"
+   },
+   "away": {
+    "shirt": "#F00000",
+    "shorts": "#F00000",
+    "socks": "#F00000"
+   }
+  },
+  "CE Sabadell FC": {
+   "name": "Sabadell",
+   "short": "SABADELL",
+   "nameSource": "city",
+   "home": {
+    "shirt": "#2050C0",
+    "shirt2": "#FFFFFF",
+    "shorts": "#2050C0",
+    "socks": "#2050C0",
+    "pattern": "checks"
+   },
+   "away": {
+    "shirt": "#F00000",
+    "shorts": "#FFFFFF",
+    "socks": "#F00000"
+   }
+  },
+  "Bilbao Athletic": {
+   "name": "Lezama",
+   "short": "LEZAMA",
+   "nameSource": "district",
+   "home": {
+    "shirt": "#F00000",
+    "shirt2": "#FFFFFF",
+    "shorts": "#000000",
+    "socks": "#000000",
+    "pattern": "vstripes"
+   },
+   "away": {
+    "shirt": "#2050C0",
+    "shorts": "#2050C0",
+    "socks": "#2050C0"
+   }
+  },
+  "Celta de Vigo": {
+   "name": "Vigo",
+   "short": "VIGO",
+   "nameSource": "city",
+   "home": {
+    "shirt": "#70B0F0",
+    "shirt2": "#FFFFFF",
+    "shorts": "#FFFFFF",
+    "socks": "#70B0F0",
+    "pattern": "plain"
+   },
+   "away": {
+    "shirt": "#F00000",
+    "shorts": "#000000",
+    "socks": "#F00000"
+   }
+  },
+  "UD Las Palmas": {
+   "name": "Las Palmas",
+   "short": "LAS PALMAS",
+   "nameSource": "city",
+   "home": {
+    "shirt": "#F0E000",
+    "shirt2": "#2050C0",
+    "shorts": "#2050C0",
+    "socks": "#F0E000",
+    "pattern": "plain"
+   },
+   "away": {
+    "shirt": "#FFFFFF",
+    "shorts": "#FFFFFF",
+    "socks": "#FFFFFF"
+   }
+  },
+  "Palamós CF": {
+   "name": "Palamós",
+   "short": "PALAMOS",
+   "nameSource": "city",
+   "home": {
+    "shirt": "#F0E000",
+    "shirt2": "#2050C0",
+    "shorts": "#2050C0",
+    "socks": "#F0E000",
+    "pattern": "plain"
+   },
+   "away": {
+    "shirt": "#FFFFFF",
+    "shorts": "#FFFFFF",
+    "socks": "#FFFFFF"
+   }
+  },
+  "Elche CF": {
+   "name": "Elche",
+   "short": "ELCHE",
+   "nameSource": "city",
+   "home": {
+    "shirt": "#FFFFFF",
+    "shirt2": "#006030",
+    "shorts": "#FFFFFF",
+    "socks": "#FFFFFF",
+    "pattern": "plain"
+   },
+   "away": {
+    "shirt": "#00A040",
+    "shorts": "#FFFFFF",
+    "socks": "#00A040"
+   }
+  },
+  "UD Salamanca": {
+   "name": "Salamanca",
+   "short": "SALAMANCA",
+   "nameSource": "city",
+   "home": {
+    "shirt": "#FFFFFF",
+    "shirt2": "#000000",
+    "shorts": "#000000",
+    "socks": "#FFFFFF",
+    "pattern": "plain"
+   },
+   "away": {
+    "shirt": "#2050C0",
+    "shorts": "#2050C0",
+    "socks": "#2050C0"
+   }
+  },
+  "Levante UD": {
+   "name": "Orriols",
+   "short": "ORRIOLS",
+   "nameSource": "district",
+   "home": {
+    "shirt": "#2050C0",
+    "shirt2": "#901020",
+    "shorts": "#2050C0",
+    "socks": "#2050C0",
+    "pattern": "vstripes"
+   },
+   "away": {
+    "shirt": "#FFFFFF",
+    "shorts": "#FFFFFF",
+    "socks": "#FFFFFF"
+   }
+  },
+  "Xerez CD": {
+   "name": "Jerez",
+   "short": "JEREZ",
+   "nameSource": "city",
+   "home": {
+    "shirt": "#2050C0",
+    "shirt2": "#FFFFFF",
+    "shorts": "#FFFFFF",
+    "socks": "#2050C0",
+    "pattern": "plain"
+   },
+   "away": {
+    "shirt": "#F00000",
+    "shorts": "#FFFFFF",
+    "socks": "#F00000"
+   }
+  }
+ },
+ "ita2": {
+  "Foggia": {
+   "name": "Foggia",
+   "short": "FOGGIA",
+   "nameSource": "city",
+   "home": {
+    "shirt": "#F00000",
+    "shirt2": "#000000",
+    "shorts": "#000000",
+    "socks": "#000000",
+    "pattern": "vstripes"
+   },
+   "away": {
+    "shirt": "#FFFFFF",
+    "shorts": "#FFFFFF",
+    "socks": "#FFFFFF"
+   }
+  },
+  "Verona": {
+   "name": "Verona",
+   "short": "VERONA",
+   "nameSource": "city",
+   "home": {
+    "shirt": "#102050",
+    "shirt2": "#F0E000",
+    "shorts": "#102050",
+    "socks": "#102050",
+    "pattern": "plain"
+   },
+   "away": {
+    "shirt": "#F0E000",
+    "shorts": "#102050",
+    "socks": "#F0E000"
+   }
+  },
+  "Cremonese": {
+   "name": "Cremona",
+   "short": "CREMONA",
+   "nameSource": "city",
+   "home": {
+    "shirt": "#F00000",
+    "shirt2": "#A0A0A0",
+    "shorts": "#F00000",
+    "socks": "#F00000",
+    "pattern": "vstripes"
+   },
+   "away": {
+    "shirt": "#FFFFFF",
+    "shorts": "#FFFFFF",
+    "socks": "#FFFFFF"
+   }
+  },
+  "Ascoli": {
+   "name": "Ascoli",
+   "short": "ASCOLI",
+   "nameSource": "city",
+   "home": {
+    "shirt": "#000000",
+    "shirt2": "#FFFFFF",
+    "shorts": "#000000",
+    "socks": "#000000",
+    "pattern": "vstripes"
+   },
+   "away": {
+    "shirt": "#F00000",
+    "shorts": "#F00000",
+    "socks": "#F00000"
+   }
+  },
+  "Padova": {
+   "name": "Padova",
+   "short": "PADOVA",
+   "nameSource": "city",
+   "home": {
+    "shirt": "#FFFFFF",
+    "shirt2": "#F00000",
+    "shorts": "#FFFFFF",
+    "socks": "#FFFFFF",
+    "pattern": "plain"
+   },
+   "away": {
+    "shirt": "#F00000",
+    "shorts": "#F00000",
+    "socks": "#F00000"
+   }
+  },
+  "Lucchese": {
+   "name": "Lucca",
+   "short": "LUCCA",
+   "nameSource": "city",
+   "home": {
+    "shirt": "#F00000",
+    "shirt2": "#000000",
+    "shorts": "#000000",
+    "socks": "#000000",
+    "pattern": "vstripes"
+   },
+   "away": {
+    "shirt": "#FFFFFF",
+    "shorts": "#FFFFFF",
+    "socks": "#FFFFFF"
+   }
+  },
+  "Reggiana": {
+   "name": "Reggio Emilia",
+   "short": "REGGIO EM.",
+   "nameSource": "city",
+   "home": {
+    "shirt": "#901020",
+    "shirt2": "#FFFFFF",
+    "shorts": "#102050",
+    "socks": "#901020",
+    "pattern": "plain"
+   },
+   "away": {
+    "shirt": "#FFFFFF",
+    "shorts": "#102050",
+    "socks": "#FFFFFF"
+   }
+  },
+  "Udinese": {
+   "name": "Udine",
+   "short": "UDINE",
+   "nameSource": "city",
+   "home": {
+    "shirt": "#000000",
+    "shirt2": "#FFFFFF",
+    "shorts": "#FFFFFF",
+    "socks": "#000000",
+    "pattern": "vstripes"
+   },
+   "away": {
+    "shirt": "#F0E000",
+    "shorts": "#000000",
+    "socks": "#F0E000"
+   }
+  },
+  "Brescia": {
+   "name": "Brescia",
+   "short": "BRESCIA",
+   "nameSource": "city",
+   "home": {
+    "shirt": "#2050C0",
+    "shirt2": "#FFFFFF",
+    "shorts": "#FFFFFF",
+    "socks": "#2050C0",
+    "pattern": "plain"
+   },
+   "away": {
+    "shirt": "#FFFFFF",
+    "shorts": "#2050C0",
+    "socks": "#FFFFFF"
+   }
+  },
+  "Ancona": {
+   "name": "Ancona",
+   "short": "ANCONA",
+   "nameSource": "city",
+   "home": {
+    "shirt": "#F00000",
+    "shirt2": "#FFFFFF",
+    "shorts": "#FFFFFF",
+    "socks": "#F00000",
+    "pattern": "plain"
+   },
+   "away": {
+    "shirt": "#FFFFFF",
+    "shorts": "#F00000",
+    "socks": "#FFFFFF"
+   }
+  },
+  "Taranto": {
+   "name": "Taranto",
+   "short": "TARANTO",
+   "nameSource": "city",
+   "home": {
+    "shirt": "#F00000",
+    "shirt2": "#2050C0",
+    "shorts": "#2050C0",
+    "socks": "#2050C0",
+    "pattern": "vstripes"
+   },
+   "away": {
+    "shirt": "#FFFFFF",
+    "shorts": "#FFFFFF",
+    "socks": "#FFFFFF"
+   }
+  },
+  "Messina": {
+   "name": "Messina",
+   "short": "MESSINA",
+   "nameSource": "city",
+   "home": {
+    "shirt": "#F0E000",
+    "shirt2": "#F00000",
+    "shorts": "#F00000",
+    "socks": "#F0E000",
+    "pattern": "plain"
+   },
+   "away": {
+    "shirt": "#FFFFFF",
+    "shorts": "#FFFFFF",
+    "socks": "#FFFFFF"
+   }
+  },
+  "Modena": {
+   "name": "Modena",
+   "short": "MODENA",
+   "nameSource": "city",
+   "home": {
+    "shirt": "#F0E000",
+    "shirt2": "#2050C0",
+    "shorts": "#2050C0",
+    "socks": "#F0E000",
+    "pattern": "plain"
+   },
+   "away": {
+    "shirt": "#2050C0",
+    "shorts": "#2050C0",
+    "socks": "#2050C0"
+   }
+  },
+  "Pescara": {
+   "name": "Pescara",
+   "short": "PESCARA",
+   "nameSource": "city",
+   "home": {
+    "shirt": "#70B0F0",
+    "shirt2": "#FFFFFF",
+    "shorts": "#70B0F0",
+    "socks": "#70B0F0",
+    "pattern": "vstripes"
+   },
+   "away": {
+    "shirt": "#FFFFFF",
+    "shorts": "#FFFFFF",
+    "socks": "#FFFFFF"
+   }
+  },
+  "Avellino": {
+   "name": "Avellino",
+   "short": "AVELLINO",
+   "nameSource": "city",
+   "home": {
+    "shirt": "#00A040",
+    "shirt2": "#FFFFFF",
+    "shorts": "#00A040",
+    "socks": "#00A040",
+    "pattern": "plain"
+   },
+   "away": {
+    "shirt": "#FFFFFF",
+    "shorts": "#FFFFFF",
+    "socks": "#FFFFFF"
+   }
+  },
+  "Cosenza": {
+   "name": "Cosenza",
+   "short": "COSENZA",
+   "nameSource": "city",
+   "home": {
+    "shirt": "#F00000",
+    "shirt2": "#2050C0",
+    "shorts": "#2050C0",
+    "socks": "#2050C0",
+    "pattern": "vstripes"
+   },
+   "away": {
+    "shirt": "#FFFFFF",
+    "shorts": "#FFFFFF",
+    "socks": "#FFFFFF"
+   }
+  },
+  "Salernitana": {
+   "name": "Salerno",
+   "short": "SALERNO",
+   "nameSource": "city",
+   "home": {
+    "shirt": "#901020",
+    "shirt2": "#FFFFFF",
+    "shorts": "#901020",
+    "socks": "#901020",
+    "pattern": "plain"
+   },
+   "away": {
+    "shirt": "#FFFFFF",
+    "shorts": "#FFFFFF",
+    "socks": "#FFFFFF"
+   }
+  },
+  "Reggina": {
+   "name": "Reggio Calabria",
+   "short": "REGGIO CAL",
+   "nameSource": "city",
+   "home": {
+    "shirt": "#901020",
+    "shirt2": "#FFFFFF",
+    "shorts": "#901020",
+    "socks": "#901020",
+    "pattern": "plain"
+   },
+   "away": {
+    "shirt": "#FFFFFF",
+    "shorts": "#FFFFFF",
+    "socks": "#FFFFFF"
+   }
+  },
+  "Triestina": {
+   "name": "Trieste",
+   "short": "TRIESTE",
+   "nameSource": "city",
+   "home": {
+    "shirt": "#F00000",
+    "shirt2": "#FFFFFF",
+    "shorts": "#FFFFFF",
+    "socks": "#F00000",
+    "pattern": "plain"
+   },
+   "away": {
+    "shirt": "#FFFFFF",
+    "shorts": "#F00000",
+    "socks": "#FFFFFF"
+   }
+  },
+  "Barletta": {
+   "name": "Barletta",
+   "short": "BARLETTA",
+   "nameSource": "city",
+   "home": {
+    "shirt": "#F00000",
+    "shirt2": "#FFFFFF",
+    "shorts": "#FFFFFF",
+    "socks": "#F00000",
+    "pattern": "vstripes"
+   },
+   "away": {
+    "shirt": "#2050C0",
+    "shorts": "#2050C0",
+    "socks": "#2050C0"
+   }
+  }
+ },
+ "ger2": {
+  "Schalke 04": {
+   "name": "Gelsenkirchen",
+   "short": "G-KIRCHEN",
+   "nameSource": "city",
+   "home": {
+    "shirt": "#2050C0",
+    "shirt2": "#FFFFFF",
+    "shorts": "#FFFFFF",
+    "socks": "#2050C0",
+    "pattern": "plain"
+   },
+   "away": {
+    "shirt": "#FFFFFF",
+    "shorts": "#2050C0",
+    "socks": "#FFFFFF"
+   }
+  },
+  "MSV Duisburg": {
+   "name": "Duisburg",
+   "short": "DUISBURG",
+   "nameSource": "city",
+   "home": {
+    "shirt": "#2050C0",
+    "shirt2": "#FFFFFF",
+    "shorts": "#FFFFFF",
+    "socks": "#2050C0",
+    "pattern": "hoops"
+   },
+   "away": {
+    "shirt": "#F00000",
+    "shorts": "#F00000",
+    "socks": "#F00000"
+   }
+  },
+  "Stuttgarter Kickers": {
+   "name": "Degerloch",
+   "short": "DEGERLOCH",
+   "nameSource": "district",
+   "home": {
+    "shirt": "#2050C0",
+    "shirt2": "#FFFFFF",
+    "shorts": "#FFFFFF",
+    "socks": "#2050C0",
+    "pattern": "plain"
+   },
+   "away": {
+    "shirt": "#F00000",
+    "shorts": "#F00000",
+    "socks": "#F00000"
+   }
+  },
+  "FC Homburg": {
+   "name": "Homburg",
+   "short": "HOMBURG",
+   "nameSource": "city",
+   "home": {
+    "shirt": "#00A040",
+    "shirt2": "#FFFFFF",
+    "shorts": "#FFFFFF",
+    "socks": "#00A040",
+    "pattern": "plain"
+   },
+   "away": {
+    "shirt": "#FFFFFF",
+    "shorts": "#00A040",
+    "socks": "#FFFFFF"
+   }
+  },
+  "1. FC Saarbrücken": {
+   "name": "Saarbrücken",
+   "short": "SAARBRUCKN",
+   "nameSource": "city",
+   "home": {
+    "shirt": "#2050C0",
+    "shirt2": "#000000",
+    "shorts": "#000000",
+    "socks": "#2050C0",
+    "pattern": "plain"
+   },
+   "away": {
+    "shirt": "#FFFFFF",
+    "shorts": "#FFFFFF",
+    "socks": "#FFFFFF"
+   }
+  },
+  "Blau-Weiß 90 Berlin": {
+   "name": "Mariendorf",
+   "short": "MARIENDORF",
+   "nameSource": "district",
+   "home": {
+    "shirt": "#2050C0",
+    "shirt2": "#FFFFFF",
+    "shorts": "#FFFFFF",
+    "socks": "#2050C0",
+    "pattern": "plain"
+   },
+   "away": {
+    "shirt": "#FFFFFF",
+    "shorts": "#2050C0",
+    "socks": "#FFFFFF"
+   }
+  },
+  "Waldhof Mannheim": {
+   "name": "Mannheim",
+   "short": "MANNHEIM",
+   "nameSource": "city",
+   "home": {
+    "shirt": "#2050C0",
+    "shirt2": "#000000",
+    "shorts": "#000000",
+    "socks": "#2050C0",
+    "pattern": "plain"
+   },
+   "away": {
+    "shirt": "#F00000",
+    "shorts": "#F00000",
+    "socks": "#F00000"
+   }
+  },
+  "Mainz 05": {
+   "name": "Mainz",
+   "short": "MAINZ",
+   "nameSource": "city",
+   "home": {
+    "shirt": "#F00000",
+    "shirt2": "#FFFFFF",
+    "shorts": "#FFFFFF",
+    "socks": "#F00000",
+    "pattern": "plain"
+   },
+   "away": {
+    "shirt": "#FFFFFF",
+    "shorts": "#F00000",
+    "socks": "#FFFFFF"
+   }
+  },
+  "SC Freiburg": {
+   "name": "Freiburg",
+   "short": "FREIBURG",
+   "nameSource": "city",
+   "home": {
+    "shirt": "#F00000",
+    "shirt2": "#FFFFFF",
+    "shorts": "#000000",
+    "socks": "#F00000",
+    "pattern": "plain"
+   },
+   "away": {
+    "shirt": "#FFFFFF",
+    "shorts": "#000000",
+    "socks": "#FFFFFF"
+   }
+  },
+  "Hannover 96": {
+   "name": "Hannover",
+   "short": "HANNOVER",
+   "nameSource": "city",
+   "home": {
+    "shirt": "#F00000",
+    "shirt2": "#000000",
+    "shorts": "#000000",
+    "socks": "#F00000",
+    "pattern": "plain"
+   },
+   "away": {
+    "shirt": "#00A040",
+    "shorts": "#00A040",
+    "socks": "#00A040"
+   }
+  },
+  "Fortuna Köln": {
+   "name": "Köln Südstadt",
+   "short": "K-SUDSTADT",
+   "nameSource": "district",
+   "home": {
+    "shirt": "#FFFFFF",
+    "shirt2": "#F00000",
+    "shorts": "#F00000",
+    "socks": "#FFFFFF",
+    "pattern": "plain"
+   },
+   "away": {
+    "shirt": "#F00000",
+    "shorts": "#F00000",
+    "socks": "#F00000"
+   }
+  },
+  "VfB Oldenburg": {
+   "name": "Oldenburg",
+   "short": "OLDENBURG",
+   "nameSource": "city",
+   "home": {
+    "shirt": "#2050C0",
+    "shirt2": "#FFFFFF",
+    "shorts": "#FFFFFF",
+    "socks": "#2050C0",
+    "pattern": "plain"
+   },
+   "away": {
+    "shirt": "#FFFFFF",
+    "shorts": "#2050C0",
+    "socks": "#FFFFFF"
+   }
+  },
+  "Eintracht Braunschweig": {
+   "name": "Braunschweig",
+   "short": "B-SCHWEIG",
+   "nameSource": "city",
+   "home": {
+    "shirt": "#F0E000",
+    "shirt2": "#2050C0",
+    "shorts": "#2050C0",
+    "socks": "#F0E000",
+    "pattern": "plain"
+   },
+   "away": {
+    "shirt": "#2050C0",
+    "shorts": "#2050C0",
+    "socks": "#2050C0"
+   }
+  },
+  "VfL Osnabrück": {
+   "name": "Osnabrück",
+   "short": "OSNABRUCK",
+   "nameSource": "city",
+   "home": {
+    "shirt": "#6030A0",
+    "shirt2": "#FFFFFF",
+    "shorts": "#FFFFFF",
+    "socks": "#6030A0",
+    "pattern": "plain"
+   },
+   "away": {
+    "shirt": "#FFFFFF",
+    "shorts": "#6030A0",
+    "socks": "#FFFFFF"
+   }
+  },
+  "Rot-Weiss Essen": {
+   "name": "Essen",
+   "short": "ESSEN",
+   "nameSource": "city",
+   "home": {
+    "shirt": "#F00000",
+    "shirt2": "#FFFFFF",
+    "shorts": "#FFFFFF",
+    "socks": "#F00000",
+    "pattern": "plain"
+   },
+   "away": {
+    "shirt": "#FFFFFF",
+    "shorts": "#F00000",
+    "socks": "#FFFFFF"
+   }
+  },
+  "SV Meppen": {
+   "name": "Meppen",
+   "short": "MEPPEN",
+   "nameSource": "city",
+   "home": {
+    "shirt": "#2050C0",
+    "shirt2": "#FFFFFF",
+    "shorts": "#FFFFFF",
+    "socks": "#2050C0",
+    "pattern": "plain"
+   },
+   "away": {
+    "shirt": "#FFFFFF",
+    "shorts": "#2050C0",
+    "socks": "#FFFFFF"
+   }
+  },
+  "Darmstadt 98": {
+   "name": "Darmstadt",
+   "short": "DARMSTADT",
+   "nameSource": "city",
+   "home": {
+    "shirt": "#2050C0",
+    "shirt2": "#FFFFFF",
+    "shorts": "#FFFFFF",
+    "socks": "#2050C0",
+    "pattern": "plain"
+   },
+   "away": {
+    "shirt": "#FFFFFF",
+    "shorts": "#2050C0",
+    "socks": "#FFFFFF"
+   }
+  },
+  "Preußen Münster": {
+   "name": "Münster",
+   "short": "MUNSTER",
+   "nameSource": "city",
+   "home": {
+    "shirt": "#000000",
+    "shirt2": "#00A040",
+    "shorts": "#000000",
+    "socks": "#000000",
+    "pattern": "plain"
+   },
+   "away": {
+    "shirt": "#FFFFFF",
+    "shorts": "#FFFFFF",
+    "socks": "#FFFFFF"
+   }
+  },
+  "TSV Havelse": {
+   "name": "Garbsen",
+   "short": "GARBSEN",
+   "nameSource": "town",
+   "home": {
+    "shirt": "#F00000",
+    "shirt2": "#FFFFFF",
+    "shorts": "#FFFFFF",
+    "socks": "#F00000",
+    "pattern": "plain"
+   },
+   "away": {
+    "shirt": "#FFFFFF",
+    "shorts": "#F00000",
+    "socks": "#FFFFFF"
+   }
+  },
+  "FC Schweinfurt 05": {
+   "name": "Schweinfurt",
+   "short": "SCHWEINFRT",
+   "nameSource": "city",
+   "home": {
+    "shirt": "#00A040",
+    "shirt2": "#FFFFFF",
+    "shorts": "#FFFFFF",
+    "socks": "#00A040",
+    "pattern": "plain"
+   },
+   "away": {
+    "shirt": "#FFFFFF",
+    "shorts": "#00A040",
     "socks": "#FFFFFF"
    }
   }

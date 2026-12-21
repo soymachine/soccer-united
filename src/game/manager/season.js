@@ -67,7 +67,8 @@ import { strengthOf, leagueNorm, tacticFor, simMatch, TACTICS } from './quicksim
 import { emptyPeople, careerWorld, refreshWorld, seasonEndPeople, remapByNumber } from './people.js';
 import { releasePlayer, offerRenewal } from './contracts.js';
 import { initFinance, matchdayLedger, seasonEndLedger, book, fmtMoney } from './finance.js';
-import { windowAt, marketState } from './transfer.js';
+import { windowAt, marketState, MAX_SQUAD } from './transfer.js';
+import { ensureReserves, promotePlayer, sendDown, squadOver } from './reserves.js';
 import { bidFee, offerTerms, bidLoan, listPlayer, loanOut, marketHousekeeping } from './market.js';
 import { cpuMarketWeek, cpuSummerOpening, cpuBidsForUser, answerBid, pruneInbox } from './cpu-market.js';
 import { packCareer, unpackCareer, isPacked } from './pack.js';
@@ -98,7 +99,7 @@ export function createCareer(world, { clubId, seed = 1, reserved = [], comp = nu
   const ul = leagues.find((l) => l.clubs.includes(clubId));
   if (!ul) throw new Error(`club ${clubId} is in no league`);
   const c = {
-    kind: CAREER_KIND, v: CAREER_VERSION, dataYear: world.year, year: y, seed,
+    kind: CAREER_KIND, v: CAREER_VERSION, dv: world.rev ?? 1, dataYear: world.year, year: y, seed,
     season: `${y}-${String((y + 1) % 100).padStart(2, '0')}`,
     user: { club: clubId, league: ul.id, tactic: 'BAL' },
     codes: codes || clubCodes(world, reserved),
@@ -382,6 +383,18 @@ export function answerUserBid(c, world, index, action) {
   pushNews(c, b.loan ? `${name} GOES ON LOAN TO ${clubName(world, b.from)}` : `${name} SOLD TO ${clubName(world, b.from)} FOR ${fmtMoney(r.fee)}`);
   return { ...r, ...sq };
 }
+/** U61: a reserve into the first team / a young player to the reserves; the world and the squad records follow. */
+function reserveMove(c, world, id, fn, text) {
+  if (isSacked(c)) return { ok: false, reason: 'over' };
+  const oldTeam = clubTeam(c, world, c.user.club);
+  const r = fn(c, world, id);
+  if (!r.ok) return r;
+  const sq = refreshUserSquad(c, world, oldTeam);
+  pushNews(c, `${pName(world, id)} ${text}`);
+  return { ...r, ...sq };
+}
+export const promoteUserPlayer = (c, world, id) => reserveMove(c, world, id, promotePlayer, 'JOINS THE FIRST TEAM');
+export const demoteUserPlayer = (c, world, id) => reserveMove(c, world, id, sendDown, 'MOVES TO THE RESERVES');
 /** The user's player on the transfer list (mode 1), the loan list (2) or neither (0). */
 export function listUserPlayer(c, world, id, mode) {
   const bad = noMarket(c, world);
@@ -686,6 +699,8 @@ export function advanceSeason(c, world, data = null, { market = true } = {}) {
     people, finFrom: c.fin || null, boardFrom: c.board || null,
   });
   n.user.tactic = c.user.tactic;
+  const pm = seasonMinutes(c);   // U61: last season's share of the games by player (reserves.js squadRoles)
+  if (pm) n.prevMin = Object.fromEntries(Object.entries(pm).filter(([, v]) => v > 0));
   // U21: the rules that start this season (events.js), before the market lines
   const rules = eventsAt(n.year).map((ev) => newsFor(ev, userCountry(n, w2))).filter(Boolean);
   for (const t of rules) pushNews(n, t);
@@ -705,9 +720,12 @@ export function advanceSeason(c, world, data = null, { market = true } = {}) {
     if (mine.retired.length) parts.push(`${mine.retired.length} RETIRED`);
     if (mine.left.length) parts.push(`${mine.left.length} LEFT`);
     if (mine.youth.length) parts.push(`${mine.youth.length} YOUTH IN`);
+    if (mine.promoted?.length) parts.push(`${mine.promoted.length} FROM RESERVES`);
     if (parts.length) pushNews(n, `PRE-SEASON: ${parts.join(', ')}`);
     if (mine.renewed.length) pushNews(n, mine.renewed.length > 1 ? `${mine.renewed.length} PLAYERS STAY ON NEW CONTRACTS` : 'ONE PLAYER STAYS ON A NEW CONTRACT');
   }
+  const over = squadOver(n, w2);   // U61: loans back home can take the first team over the cap
+  if (over) pushNews(n, `SQUAD OVER THE LIMIT: ${MAX_SQUAD + over} OF ${MAX_SQUAD} PLAYERS`);
   return { career: n, world: w2 };
 }
 export function nextSeason(c, world, data = null) { return advanceSeason(c, world, data)?.career ?? null; }
@@ -726,6 +744,7 @@ export function worldFor(c, data) { return careerWorld(data, c.people || emptyPe
 export function prepareCareer(c, data) {
   const w = worldFor(c, data);
   migrateCareer(c, w);
+  if (ensureReserves(c, w)) refreshWorld(w, c.people, c.year);   // U61: the user's reserves (new careers, older saves)
   return w;
 }
 export function migrateCareer(c, world) {

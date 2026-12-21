@@ -28,6 +28,7 @@ import {
   createCareer, nextUserFixture, recordUserResult, simulateUserMatch, leagueTable, topScorers, roundOf, playedRounds,
   userTeam, clubTeam, clubName, leagueOf, setTactic, goalText, ordinal, serializeCareer, loadCareer,
   advanceSeason, prepareCareer, isSacked, releaseUserPlayer, renewUserPlayer, remapLineup,
+  promoteUserPlayer, demoteUserPlayer,   // U61
   bidUserFee, signUserTerms, loanUserIn, answerUserBid, listUserPlayer, userLoanedOut, expiringPlayers, hasMarket, matchRules,   // U20 M4
 } from '../manager/season.js';
 import { searchPlayers, talkState } from '../manager/market.js';
@@ -73,7 +74,8 @@ const pShort = (p) => asciiName(p?.shortAscii || p?.short || p?.name || '?');
 
 export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, U, playMatch, editTactic }) {
   const ms = {
-    world: null, data: null, loading: null, loadErr: '',
+    world: null, data: null, loadErr: '', loading: null,
+    dataBy: {},   // U61: the data files by revision (a career keeps the one it began with)
     career: null, saved: null, store: null,
     league: 0, club: 0, clubScroll: 0,          // NEW CAREER picks
     tLeague: 0, tPage: 0,                        // table: league index, page
@@ -102,11 +104,30 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
     if (!ms.loading) {
       ms.loadErr = '';
       ms.loading = (env.mgrData?.() || loadManagerData(1990)).then((d) => {
-        ms.data = d; ms.baseWorld = ms.world = indexWorld(d); return ms.world;
+        ms.data = d; ms.baseWorld = ms.world = indexWorld(d); ms.dataBy[ms.baseWorld.rev] = d; return ms.world;
       }).catch((e) => { ms.loadErr = 'COULD NOT LOAD THE DATA'; ms.loading = null; console.warn('manager data', e); throw e; });
     }
     return ms.loading;
   }
+  /**
+   * U61: the data revision a saved career began with (c.dv; older saves have none = 1). Player and club ids
+   * differ between revisions, so an older save keeps its own files (data/manager/1990-r1). → true when it fits
+   */
+  async function dataFor(cr) {
+    const rev = cr?.dv ?? 1;
+    if (!ms.dataBy[rev]) {
+      if (rev !== 1) return false;
+      ms.dataBy[1] = await (env.mgrDataOld?.() || loadManagerData('1990-r1'));
+    }
+    return !!ms.dataBy[rev]?.clubs?.clubs?.some((x) => x.id === cr.user.club);
+  }
+  /** The clubs of the saved career's own data revision (the entry screen names its club). */
+  const savedWorld = () => {
+    const rev = ms.saved?.dv ?? 1, d = ms.dataBy[rev];
+    if (!d || !ms.baseWorld || ms.baseWorld.rev === rev) return ms.baseWorld || ms.world;
+    if (ms.savedW?.rev !== rev) ms.savedW = indexWorld(d);
+    return ms.savedW;
+  };
   function save() {
     const cr = c();
     if (!cr) return;
@@ -119,11 +140,11 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
     ms.saved = null;
     // U21 C: the v2 entry redraws on events only; poke it when the data / the save arrive
     const poke = () => { if (m.screen === 'mgr') ms.v2rt?.closeOverlays?.(); };
-    ensureData().then(() => { poke(); return store().load(); }).then((s) => {
-      if (s && ms.world?.clubById.has(s.user.club)) ms.saved = s;
+    ensureData().then(() => { poke(); return store().load(); }).then(async (s) => {
+      if (s && await dataFor(s)) ms.saved = s;
       if (m.screen === 'mgr') m.sel = 0;
       poke();
-    }).catch(() => { poke(); /* loadErr shown */ });
+    }).catch(() => { if (ms.world && !ms.loadErr) ms.loadErr = 'COULD NOT LOAD YOUR SAVE'; poke(); });
   }
   function hub() {
     if (!c()) { to('mgr'); return; }
@@ -134,6 +155,7 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
   /** U19 M3: take a career (new, loaded, imported) and build its world (player overlay; v1 saves upgraded). */
   function useCareer(cr) {
     ms.career = cr;
+    if (cr) ms.data = ms.dataBy[cr.dv ?? 1] || ms.data;   // U61
     if (cr && ms.data) ms.world = prepareCareer(cr, ms.data);
     ms.cSel = 0; ms.offer = null; ms.endShown = false; ms.note = null;
     ms.card = null; ms.mkMemo = null; ms.oSel = 0; ms.oMsg = null; ms.tPageT = 0; ms.mk.page = 0;   // U20 M4
@@ -177,7 +199,7 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
     if (!txt) return;
     await ensureData().catch(() => null);
     const cr = loadCareer(txt);
-    if (!cr || !ms.world?.clubById.has(cr.user.club)) { note('NOT A MANAGER SAVE'); return; }
+    if (!cr || !(await dataFor(cr).catch(() => false))) { note('NOT A MANAGER SAVE'); return; }
     useCareer(cr); save(); hub();
   }
   function exportSave() {
@@ -363,6 +385,12 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
     ms.offer = null;
     note(`${pShort(p)} RELEASED - ${fmtMoney(r.cost)} PAID`);
     to('mgrcontracts');
+  }
+  /** U61: a reserve into the first team / a young player to the reserves (season.js); the saved tactic follows. */
+  function reserveMove(fn, id) {
+    const r = fn(c(), world(), id);
+    if (r.ok) { ms.world = r.world; ms.offer = null; ms.mkMemo = null; remapSavedTactic(r.oldTeam, r.newTeam); save(); }
+    return r;
   }
   /** U20 M4: how the CONTRACTS panel's player stands: 'own' (at the club), 'out' (loaned out by the user), 'in' (borrowed). */
   function playerKind(p) {
@@ -925,7 +953,7 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
       const s = ms.saved;
       panel(L, 50, 76, 269, 126);
       drawTextC(L, 'SAVED CAREER', 82, W);
-      drawTextC(L, clubName(world(), s.user.club).slice(0, 30), 94, U()[0]);
+      drawTextC(L, clubName(savedWorld(), s.user.club).slice(0, 30), 94, U()[0]);
       const f = nextUserFixture(s);
       drawTextC(L, `${s.season}  ${isSacked(s) ? 'SACKED' : s.finished ? 'SEASON OVER' : f ? `MATCHDAY ${f.round + 1}/${f.rounds}` : ''}`, 106, isSacked(s) ? R : G);
       drawTextC(L, leagueTitle(s.user.league).slice(0, 40), 116, G);
@@ -1689,7 +1717,7 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
     invalidate: () => { ms.mkMemo = null; },
     // U21 C: entry / league + club pick / contracts / results / season end / sacked
     items: (s) => items(s) || [],
-    saved: () => ms.saved, loadErr: () => ms.loadErr, loading: () => !ms.world,
+    saved: () => ms.saved, savedWorld, loadErr: () => ms.loadErr, loading: () => !ms.world,
     noteNow: () => (ms.note && m.t - ms.noteT < 180 ? ms.note : null),
     continueCareer: () => { if (ms.saved) { useCareer(ms.saved); hub(); } },
     newCareer: () => { ms.world = ms.baseWorld || ms.world; to('mgrleague'); },
@@ -1699,6 +1727,7 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
     conList, offerInit, closePlayer, stepWage, makeOffer, doRelease, toggleList, playerKind,
     stepYears: (d) => { const o = ms.offer; if (o) o.years = Math.max(1, Math.min(5, o.years + d)); },
     openPlayerPanel: (id) => { offerInit(id); to0('mgrcontracts'); },
+    promote: (id) => reserveMove(promoteUserPlayer, id), demote: (id) => reserveMove(demoteUserPlayer, id),   // U61
     openSquadStatus2: () => { ms.sqPage = 0; to('mgrsquad'); },
     resultsContinue: () => { const it = items('mgrresults')[0]; if (it) it.fire(); },
     openResultsAt: (r) => { const cr = c(); if (!cr) return; ms.rRound = Math.max(0, Math.min(Math.max(0, playedRounds(cr) - 1), r)); ms.rNext = 'mgrhub'; to('mgrresults'); },

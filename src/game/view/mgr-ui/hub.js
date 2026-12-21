@@ -13,6 +13,7 @@ import {
 import { TACTICS, TACTIC_NAMES } from '../../manager/quicksim.js';
 import { VERDICT_TEXT } from '../../manager/board.js';
 import { fmtMoney, wageBill } from '../../manager/finance.js';
+import { MAX_SQUAD } from '../../manager/transfer.js';
 import { ageOn } from '../../manager/squad.js';
 import { clubInks, tableWindow, lastResults, newsRows, windowPill } from './model.js';
 import { kv } from './common.js';
@@ -143,6 +144,7 @@ export function createHub(ms, api, shell) {
     const bal = c.fin?.bal ?? 0, bill = wageBill(c, w), bud = c.fin?.budget?.wage || 0;
     const kw = 70, ww = x1 - x0 - 10;
     let y = y0 + 15;
+    { const n = w.squadOf(c.user.club).length; TR(L, `SQUAD ${n}/${MAX_SQUAD}`, x1 - 5, y0 + 2, n > MAX_SQUAD ? C.R : C.GR); }
     kv(L, x0 + 5, y, 'BALANCE', fmtMoney(bal), { kw, w: ww, ink: bal < 0 ? C.R : C.W }); y += 10;
     kv(L, x0 + 5, y, 'WAGES', `${fmtMoney(bill)} / ${fmtMoney(bud)}`, { kw, w: ww, ink: bill > bud ? C.R : C.W }); y += 10;
     kv(L, x0 + 5, y, 'TRANSFERS', fmtMoney(c.fin?.budget?.transfer || 0), { kw, w: ww, ink: C.Y }); y += 10;

@@ -1,6 +1,6 @@
 // U21 E-MGR — historical rule events by season (src/game/manager/events.js, docs/design/MANAGER-EVENTS.md):
 // the table, points by year, UEFA 3+2 with assimilation, Bosman, match rules, NEXT SEASON news, the squad
-// cap 40 and the compact c.mkt.tx. node --test, real data (data/manager/1990), assertions on ids only.
+// cap 26 and the compact c.mkt.tx. node --test, real data (data/manager/1990), assertions on ids only.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -247,14 +247,15 @@ test('NEXT SEASON: one news line per new rule, before the market lines, and in t
   assert.ok(!n96.report?.rules && !n96.news.some((x) => /^NEW RULE|BOSMAN/.test(x.t)));
 });
 
-test('squad cap 40: a 35-man data squad can sign; the CPU still trims to its own bounds', () => {
-  assert.equal(T.MAX_SQUAD, 40);
+test('squad cap 26 (U61): a data squad with room can sign; the CPU trims to its own bounds', () => {
+  assert.equal(T.MAX_SQUAD, 26);
   const w = careerWorld(DATA, emptyPeople());
   const c = S.createCareer(w, { clubId: 'eng-manchester', seed: 7 });
-  assert.equal(w.squadOf('eng-manchester').length, 35);
-  const native = [...w.playerById.values()].find((p) => p.club && p.club.startsWith('eng-') && p.club !== 'eng-manchester' && p.nat === 'ENG');
-  assert.equal(T.canRegister(c, w, 'eng-manchester', native).ok, true);
-  assert.equal(M.CPU.releaseAbove, 30);
+  assert.ok(w.squadOf('eng-manchester').length <= 26);
+  const club = [...w.clubById.keys()].find((id) => id.startsWith('eng-') && w.squadOf(id).length < 26);
+  const native = [...w.playerById.values()].find((p) => p.club && p.club.startsWith('eng-') && p.club !== club && p.nat === 'ENG');
+  assert.equal(T.canRegister(c, w, club, native).ok, true);
+  assert.equal(M.CPU.releaseAbove, 26);
 });
 
 test('pack: c.mkt.tx as one string (exact round trip, ~10× smaller); odd moves verbatim; c.short kept', () => {

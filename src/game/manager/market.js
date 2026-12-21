@@ -133,7 +133,7 @@ export function searchPlayers(c, world, filters = {}) {
   const q = f.name ? String(f.name).toUpperCase() : null;
   const all = [];
   for (const p of world.playerById.values()) {
-    if (p.retired || p.club === me || p.loan?.from === me) continue;
+    if (p.retired || p.res || p.club === me || p.loan?.from === me) continue;
     const pf = isFree(p);
     if (free ? !pf : lid && lg.get(p.club) !== lid) continue;
     if (pos && p.pos !== pos) continue;

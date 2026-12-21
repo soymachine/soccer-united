@@ -32,6 +32,11 @@ export const LEAGUES = {
   esp1: { country: 'ESP', page: (s) => `${s} La Liga` },
   ita1: { country: 'ITA', page: (s) => `${s} Serie A` },
   ger1: { country: 'GER', page: (s) => `${s} Bundesliga` },
+  // U61: second divisions
+  eng2: { country: 'ENG', page: (s, y) => (y >= 1992 ? `${s} Football League First Division` : `${s} Football League Second Division`) },
+  esp2: { country: 'ESP', page: (s) => `${s} Segunda División` },
+  ita2: { country: 'ITA', page: (s) => `${s} Serie B` },
+  ger2: { country: 'GER', page: (s) => `${s} 2. Bundesliga` },
 };
 
 export const seasonLabel = (y) => `${y}–${String((y + 1) % 100).padStart(2, '0')}`;

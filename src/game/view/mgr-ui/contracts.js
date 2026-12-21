@@ -12,7 +12,7 @@ import { T, TR, TC, fit, pane, fillRect, POS_INK } from '../../ui/kit.js';
 import { button, table, stepper, sortRows } from '../../ui/widgets.js';
 import { contractStatus, releaseCost, preferredYears, MAX_TALKS } from '../../manager/contracts.js';
 import { clubName, expiringPlayers, hasMarket, leagueOf } from '../../manager/season.js';
-import { preBosman, foreignState, foreignLimits } from '../../manager/transfer.js';
+import { preBosman, foreignState, foreignLimits, MAX_SQUAD } from '../../manager/transfer.js';
 import { fmtMoney, wageBill } from '../../manager/finance.js';
 import { ageOn } from '../../manager/squad.js';
 import { section, answerLine } from './common.js';
@@ -194,7 +194,7 @@ export function createContracts(ms, api, shell) {
     // header: count, wages, foreigners, expiring
     const fs = foreignState(wd, cr.user.club, cr.year), fl = foreignLimits(cr, wd, cr.user.club), fline = foreignLine(fs, fl);
     const nExp = list.filter((r) => r.expiring).length, bill = wageBill(cr, wd), bud = cr.fin?.budget?.wage || 0;
-    T(L, `${list.length} PLAYERS`, X0, Y0 + 2, C.W);
+    { const n = wd.squadOf(cr.user.club).length; T(L, `SQUAD ${n}/${MAX_SQUAD}`, X0, Y0 + 2, n > MAX_SQUAD ? C.R : C.W); }
     T(L, `WAGES ${fmtMoney(bill)}/${fmtMoney(bud)}`, X0 + 74, Y0 + 2, bill > bud ? C.R : C.GR);
     if (!compact) T(L, fline.text, X0 + 200, Y0 + 2, fline.over ? C.R : C.GR);
     if (nExp) TR(L, `${nExp} ENDING IN JUNE ${cr.year + 1}`, X1, Y0 + 2, C.R);

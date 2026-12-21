@@ -148,7 +148,7 @@ export function releaseCost(c, p) {
  */
 export function releasePlayer(c, world, id) {
   const p = world.playerById.get(id);
-  if (!p || p.club !== c.user.club || p.free || p.retired) return { ok: false, cost: 0, reason: 'not-yours' };
+  if (!p || p.club !== c.user.club || p.free || p.retired || p.res) return { ok: false, cost: 0, reason: 'not-yours' };
   if (p.loan) return { ok: false, cost: 0, reason: 'loan' };   // U20 M4: a borrowed player is not the user's to release
   const squad = world.squadOf(c.user.club);
   if (squad.length - 1 < MIN_SQUAD) return { ok: false, cost: 0, reason: 'squad' };
@@ -185,7 +185,7 @@ export function expireContracts(people, world, { year, userClub, seed = 1, xiMea
   const out = { left: [], renewed: [], userLeft: [], userRenewed: [] };
   const retain = year + 1 < bosmanYear;
   for (const p of world.playerById.values()) {
-    if (p.free || p.retired || !p.club || !p.contract) continue;
+    if (p.free || p.retired || p.res || !p.club || !p.contract) continue;   // U61: reserves: people.js
     const e0 = people.p[p.id];
     if (e0 && (e0.ret || e0.club === null)) continue;
     const until = p.contract.until;

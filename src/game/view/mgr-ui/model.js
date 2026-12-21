@@ -12,7 +12,7 @@
 
 import { UI, nearestUI } from '../../ui/palette.js';
 import { fmtMoney, wageBill } from '../../manager/finance.js';
-import { windowAt, foreignText, MKT } from '../../manager/transfer.js';
+import { windowAt, foreignText, MKT, MAX_SQUAD } from '../../manager/transfer.js';
 import { leagueOf, leagueTable, nextUserFixture, playedRounds, ordinal, isSacked } from '../../manager/season.js';
 import { asciiName } from '../../cup.js';
 
@@ -66,6 +66,7 @@ export function frameModel(c, world, opts = {}) {
   const badges = {};
   if (opts.offers) badges.offers = opts.offers;
   if (opts.expiring) badges.contracts = '!';
+  if (world.squadOf(c.user.club).length > MAX_SQUAD) badges.squad = '!';   // U61: over the cap
   if (opts.news) badges.news = opts.news;
   return {
     club: String(club?.short || club?.name || c.user.club).toUpperCase().slice(0, 14),
@@ -170,7 +171,7 @@ export function rowFlag(row, ctx = {}) {
     if (row.block === 'budget') return { code: 'BUDG', ink: C.R, tip: ['OVER BUDGET', { s: `ASKING ${fmtMoney(row.asking)} > BUDGET ${fmtMoney(budget)}`, ink: C.BR }, { s: 'RAISE IT: SELL OR ASK THE BOARD', ink: C.BR }] };
     if (row.block === 'nfs') { const why = ctx.nfsWhy ? ctx.nfsWhy(row.id) : null; return { code: 'NFS', ink: C.R, tip: ['NOT FOR SALE', { s: NFS_WHY[why] || 'HIS CLUB WILL NOT SELL', ink: C.BR }] }; }
     if (row.block === 'window') return { code: 'SHUT', ink: C.GR, tip: ['TRANSFER WINDOW SHUT', { s: 'FEE DEALS WAIT FOR THE NEXT WINDOW', ink: C.BR }] };
-    if (row.block === 'full') return { code: 'FULL', ink: C.R, tip: [foreignText(row.reg || { ok: false, reason: 'full', max: 40 }) || 'YOUR SQUAD IS FULL', { s: 'RELEASE OR SELL A PLAYER FIRST', ink: C.BR }] };
+    if (row.block === 'full') return { code: 'FULL', ink: C.R, tip: [foreignText(row.reg || { ok: false, reason: 'full', max: 26 }) || 'YOUR SQUAD IS FULL', { s: 'RELEASE OR SELL A PLAYER FIRST', ink: C.BR }] };
     const code = BLOCK_FLAG[row.block];
     return code ? { code, ink: C.GR, tip: null } : null;
   }

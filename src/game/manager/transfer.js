@@ -21,8 +21,8 @@ import { ageOn, bestXI } from './squad.js';
 import { wageDemand, yearsFactor, MIN_SQUAD, MIN_GK, BOSMAN_YEAR } from './contracts.js';
 import { rulesFor, isEU } from './events.js';
 
-/** U21: the registration cap (35 → 40: the 1990 data has 35-man squads; 1990 had no squad cap). The CPU trims above CPU.releaseAbove. */
-export const MAX_SQUAD = 40;
+/** The registration cap: a first team has at most 26 players (U61, owner decision; 40 before). Reserves (`res`) do not count. */
+export const MAX_SQUAD = 26;
 
 export const MKT = Object.freeze({
   // windows in weeks of the shared calendar (c.week = the next week to play; c.G weeks a season)
@@ -252,7 +252,7 @@ export function retentionFee(c, world, p, buyer = null) {
  */
 export function sellerStance(c, world, id, { bid = null, buyer = c.user?.club ?? null } = {}) {
   const p = world.playerById.get(id);
-  if (!p || p.retired) return { forSale: false, asking: 0, min: 0, loanable: false, role: null, reason: 'gone' };
+  if (!p || p.retired || p.res) return { forSale: false, asking: 0, min: 0, loanable: false, role: null, reason: 'gone' };   // U61: reserves are not on the market
   if (p.free || !p.club) {
     const fee = retentionFee(c, world, p, buyer);
     if (fee) return { forSale: true, asking: fee, min: fee, loanable: false, role: null, free: true, retained: true, owner: p.lc ?? c.people?.p?.[id]?.lc };
@@ -360,6 +360,7 @@ export function executeTransfer(c, world, { id, to, fee = 0, wage, years, kind =
   const e = entry(c, id);
   if (e.ln) { delete e.ln; }
   delete e.rt;
+  if (p.res) e.res = 0;   // U61: a reserve who moves joins the first team
   e.club = to;
   e.k = { until: c.year + clamp(years | 0, 1, 5), wage: Math.round(wage) };
   delete e.fa;

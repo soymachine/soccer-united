@@ -5,7 +5,7 @@ import { rng32, fnv1a, genName } from './names.mjs';
 import { attrsFrom, potentialOf } from './ratings.mjs';
 import { fold } from './wikitext.mjs';
 
-export const RULES = { min: 18, max: 35, minGK: 2, minDF: 5, minMF: 5, minFW: 3 };
+export const RULES = { min: 18, max: 26, minGK: 2, minDF: 5, minMF: 5, minFW: 3 };
 /** Fill target: a playable 90s squad (3 GK when the squad reaches 24). */
 export const TARGET = { total: 22, GK: 2, DF: 7, MF: 7, FW: 4 };
 

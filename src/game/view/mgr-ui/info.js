@@ -5,9 +5,11 @@
 
 import { UI } from '../../ui/palette.js';
 import { T, TR, TC, fit, pane, fillRect, meter, POS_INK } from '../../ui/kit.js';
-import { table, button } from '../../ui/widgets.js';
+import { table, button, tabs } from '../../ui/widgets.js';
 import { clubName, goalText, ordinal, seasonRules, leagueTable, topScorers } from '../../manager/season.js';
-import { foreignState, foreignLimits, foreignClass } from '../../manager/transfer.js';
+import { foreignState, foreignLimits, foreignClass, MAX_SQUAD } from '../../manager/transfer.js';
+import { canPromote, canSendDown, squadOver, reserveText, squadRoles, ROLE_ORDER } from '../../manager/reserves.js';
+import { RESERVES } from '../../manager/people.js';
 import { VERDICT_TEXT } from '../../manager/board.js';
 import { fmtMoney } from '../../manager/finance.js';
 import { ageOn } from '../../manager/squad.js';
@@ -21,71 +23,154 @@ const FORM_ARW = { '-2': '▼▼', '-1': '▼', 0: '-', 1: '▲', 2: '▲▲' };
 const COUNTRY = { ENG: 'ENGLAND', ESP: 'SPAIN', ITA: 'ITALY', GER: 'W GERMANY', FRA: 'FRANCE' };
 
 // ---------------------------------------------------------------- SQUAD STATUS
+// U61: two tabs — FIRST TEAM (n / 26, sorted by line and level: ROLE starter / sub / youth, this season's
+// games and, in the data season, the real league games of 1990–91) and RESERVES (promote; the first team's
+// players of 21 and under can be sent down). The selected player's action is the button under the list.
+const ROLE_INK = { STARTER: C.W, SUB: C.GR, YOUTH: C.CY };
 export function createSquadStatus(ms, api, shell) {
-  let memo = null;
-  const st = ms.v2sq || (ms.v2sq = { sort: null });
+  let memo = null, resMemo = null;
+  const st = ms.v2sq || (ms.v2sq = { sort: null, tab: 0, sel: null });
+  const LINE = { GK: 0, DF: 1, MF: 2, FW: 3 };
+  const byLine = (a, b) => LINE[a.pos] - LINE[b.pos] || b.ovr - a.ovr || (a.id < b.id ? -1 : 1);
   function rows() {
     const cr = api.c(), w = api.world();
-    const key = `${cr.year}|${cr.md}|${cr.week}|${w.squadOf(cr.user.club).length}|${cr.mkt?.tx?.length}`;
+    const key = `${cr.year}|${cr.md}|${cr.week}|${w.squadOf(cr.user.club).length}|${w.reservesOf(cr.user.club).length}|${cr.mkt?.tx?.length}|${st.ver | 0}`;
     if (memo && memo.key === key && memo.w === w) return memo.rows;
-    const team = api.userTeam();
+    const team = api.userTeam(), roles = squadRoles(cr, w);
     const country = w.clubById.get(cr.user.club)?.country, dy = w.data?.leagues?.year ?? 1990;
-    const rows = team.players.slice().sort((a, b) => a.num - b.num).map((tp) => {
+    const rows = team.players.map((tp) => {
       const p = w.playerById.get(tp.id);
       const fc = p ? foreignClass(p, country, cr.year, dy, w) : null;
       const fit = Math.round(100 * (1 - (tp.cupFat || 0)));
       return { id: tp.id, num: tp.num, name: asciiName(tp.shortAscii || tp.short || tp.name), pos: tp.pos, age: tp.age ?? (p ? ageOn(p.birth, cr.year) : null),
-        ovr: p ? p.ovr : 0, form: tp.cupForm | 0, fit, inj: tp.cupInj | 0, xi: !!tp.starter, fc, nat: p?.nat || tp.nat || '' };
-    });
+        ovr: p ? p.ovr : 0, form: tp.cupForm | 0, fit, inj: tp.cupInj | 0, xi: !!tp.starter, fc, nat: p?.nat || tp.nat || '',
+        role: roles.get(tp.id) || 'SUB', gp: Math.ceil(cr.min?.[tp.id] || 0), real: p?.apps ?? null, loan: !!p?.loan };
+    }).sort(byLine);
     memo = { key, w, rows };
     return rows;
+  }
+  function resRows() {
+    const cr = api.c(), w = api.world(), list = w.reservesOf(cr.user.club);
+    const key = `${cr.year}|${list.map((p) => p.id).join()}`;
+    if (resMemo && resMemo.key === key && resMemo.w === w) return resMemo.rows;
+    const rows = list.map((p) => ({ id: p.id, name: api.pShort(p), pos: p.pos, age: ageOn(p.birth, cr.year) ?? 18, ovr: p.ovr, pot: Math.max(p.potential ?? 0, Math.round(p.ovr)), nat: p.nat || '', foot: p.foot })).sort(byLine);
+    resMemo = { key, w, rows };
+    return rows;
+  }
+  const refresh = () => { memo = null; resMemo = null; st.ver = (st.ver | 0) + 1; };
+  function promote(ui, id) {
+    const cr = api.c(), w = api.world(), p = w.playerById.get(id), ok = canPromote(cr, w, id), name = api.pShort(p);
+    if (!ok.ok) { ui.toast({ kind: 'bad', lines: [reserveText(ok), ...(ok.reason === 'full' ? [{ s: 'SELL, LOAN OR SEND SOMEONE DOWN FIRST', ink: C.GR }] : [])] }); return; }
+    ui.modal({
+      title: `PROMOTE ${name}?`,
+      lines: ['HE JOINS THE FIRST TEAM', { s: 'ON A THREE-YEAR CONTRACT', ink: C.GR }, { s: `FIRST TEAM ${w.squadOf(cr.user.club).length + 1} OF ${MAX_SQUAD}`, ink: C.GR }],
+      buttons: [{ label: 'PROMOTE', kind: 'primary', run: () => { const r = api.promote(id); refresh(); st.sel = null; ui.toast({ kind: r.ok ? 'done' : 'bad', lines: [r.ok ? `${name} JOINS THE FIRST TEAM` : reserveText(r)] }); } }, { label: 'CANCEL', cancel: true }], def: 0,
+    });
+  }
+  function down(ui, id) {
+    const cr = api.c(), w = api.world(), p = w.playerById.get(id), ok = canSendDown(cr, w, id), name = api.pShort(p);
+    if (!ok.ok) { ui.toast({ kind: 'bad', lines: [reserveText(ok)] }); return; }
+    ui.modal({
+      title: `SEND ${name} DOWN?`, lines: ['HE PLAYS FOR THE RESERVES', { s: 'YOU CAN PROMOTE HIM AT ANY TIME', ink: C.GR }],
+      buttons: [{ label: 'SEND DOWN', kind: 'primary', run: () => { const r = api.demote(id); refresh(); st.sel = null; ui.toast({ kind: r.ok ? 'done' : 'bad', lines: [r.ok ? `${name} MOVES TO THE RESERVES` : reserveText(r)] }); } }, { label: 'CANCEL', cancel: true }], def: 0,
+    });
   }
   function draw(ui, uctx) {
     ms.v2rt = ui;
     const rect = shell.frame(ui, uctx, 'squad');
     const L = ui.layer, cr = api.c(), w = api.world(), compact = uctx.mode === 'compact';
     const X0 = rect.x0 + 3, X1 = rect.x1 - 4, Y0 = rect.y0 + 3, Y1 = rect.y1 - 3;
-    const list = rows();
-    const fs = foreignState(w, cr.user.club, cr.year), fl = foreignLimits(cr, w, cr.user.club), fline = foreignLine(fs, fl);
-    const inj = list.filter((r) => r.inj > 0).length, xi = list.filter((r) => r.xi && !r.inj).length;
-    T(L, `${list.length} PLAYERS`, X0, Y0 + 2, C.W);
-    T(L, `${inj} INJURED`, X0 + 74, Y0 + 2, inj ? C.R : C.GR);
-    const fx = X0 + 140;
-    ui.region('sq:foreign', fx - 2, Y0, fx + 6 * fline.text.length + 2, Y0 + 10, { focus: false,
-      tip: [fl.rule === 'bosman' ? 'NON-EU PLAYERS (BOSMAN)' : fl.rule === '3+2' ? 'UEFA 3+2' : 'FOREIGN PLAYERS',
-        { s: fl.rule === '3+2' ? `${fl.foreign} FOREIGNERS + ${fl.total - fl.foreign} ASSIMILATED (5 SEASONS HERE)` : fl.rule === 'bosman' ? `UP TO ${fl.foreign} FROM OUTSIDE THE EU` : `UP TO ${fl.total} A SQUAD`, ink: C.BR }] });
-    T(L, fline.text, fx, Y0 + 2, fline.over ? C.R : C.CY);
-    if (api.hasTactics() && !compact) button(ui, 'sq:tactic', X1 - 104, Y0 - 1, 'SQUAD + TACTIC', { w: 104, group: 'acts', fire: () => api.tactics(), help: 'LINE-UP AND FORMATION' });
-    const COLS = [
-      { key: 'num', label: 'NO', w: 22, align: 'r', sort: 'asc', ink: C.GR },
-      { key: 'name', label: 'NAME', w: Math.max(90, X1 - X0 - 12 - 22 - 28 - 28 - 32 - 36 - 70 - 58 - (compact ? 0 : 50)), sort: 'asc', ink: (r) => (r.inj ? C.GR : r.xi ? C.W : C.GR) },
-      { key: 'pos', label: 'POS', w: 28, sort: 'asc', ink: (r) => POS_INK[r.pos] ?? C.GR },
-      { key: 'age', label: 'AGE', w: 28, align: 'r', sort: 'asc', ink: C.GR, fmt: (r) => (r.age != null ? String(r.age) : '-') },
-      { key: 'ovr', label: 'OVR', w: 32, align: 'r', sort: 'desc', fmt: (r) => r.ovr.toFixed(1), ink: (r) => (r.ovr >= 8 ? C.Y : C.W) },
-      { key: 'form', label: 'FORM', w: 36, align: 'r', sort: 'desc', fmt: (r) => FORM_ARW[r.form] ?? '-', ink: (r) => (r.form > 0 ? C.GA : r.form < 0 ? C.R : C.GR),
-        tip: () => ['FORM', { s: 'FROM HIS LAST MATCHES', ink: C.BR }] },
-      { key: 'fit', label: 'FITNESS', w: 70, align: 'r', sort: 'desc', fmt: (r) => `${r.fit}%`, ink: (r) => (r.fit < 70 ? C.R : r.fit < 85 ? C.OR : C.W) },
-      { key: 'inj', label: '  STATUS', w: 58, sort: 'desc', fmt: (r) => (r.inj ? `  INJ ${r.inj}` : r.xi ? '  XI' : ''), ink: (r) => (r.inj ? C.R : C.GA),
-        tip: (r) => (r.inj ? ['INJURED', { s: `OUT FOR ${r.inj} MATCH${r.inj > 1 ? 'ES' : ''}`, ink: C.BR }] : r.xi ? ['IN THE STARTING XI'] : null) },
-      ...(compact ? [] : [{ key: 'fc', label: 'NAT', w: 50, sort: 'asc', fmt: (r) => (r.fc === 'assim' ? 'ASSIM' : r.fc ? (fl.rule === 'bosman' ? 'NON-EU' : 'FRGN') : ''), value: (r) => (r.fc ? (r.fc === 'assim' ? 1 : 0) : 2),
-        ink: (r) => (r.fc === 'assim' ? C.GR : C.OR), tip: (r) => (r.fc ? [r.fc === 'assim' ? 'ASSIMILATED FOREIGNER' : 'FOREIGN PLAYER', { s: `${r.nat}${r.fc === 'assim' ? ' - 5+ SEASONS IN THE COUNTRY' : ''}`, ink: C.BR }] : null) }]),
-    ];
-    const shown = st.sort ? sortRowsBy(list, COLS, st.sort) : list;
-    const fitX = X0 + 6 + COLS.slice(0, 6).reduce((a, c) => a + c.w, 0);
-    const rowH = shown.length * 10 <= Y1 - Y0 - 40 ? 10 : 9;
-    const res = table(ui, 'sq:list', [X0, Y0 + 13, X1, Y1 - 11], {
-      columns: COLS, rows: shown, rowH, sort: st.sort, onSort: (k, d) => { st.sort = { key: k, dir: d }; },
-      rowKey: (r) => r.id, selectOnFocus: false,
-      rowHelp: (r) => `${r.num}. ${r.name} - ${r.pos} - FITNESS ${r.fit}%${r.inj ? ` - INJURED ${r.inj}` : ''}`,
-    });
-    // fitness bars beside the % (inside the FITNESS column)
-    for (let k = 0; k < res.count; k++) {
-      const r = shown[res.first + k], y = Y0 + 13 + 15 + k * rowH;
-      meter(L, fitX + 6, y + 1, 28, r.fit / 100, r.fit < 70 ? C.R : r.fit < 85 ? C.OR : C.GA, 4);
+    const list = rows(), res = resRows(), over = squadOver(cr, w), resTab = st.tab === 1;
+    const inj = list.filter((r) => r.inj > 0).length;
+    const tw1 = tabs(ui, 'sq:tab', X0, Y0 - 1, [`FIRST TEAM ${list.length}/${MAX_SQUAD}`, `RESERVES ${res.length}`], resTab ? 1 : 0, (i) => { st.tab = i; st.sel = null; st.sort = null; }, { group: 'tabs',
+      tips: [['THE FIRST TEAM', { s: `AT MOST ${MAX_SQUAD} PLAYERS`, ink: C.BR }], ['THE RESERVES', { s: `YOUNG PLAYERS UP TO ${RESERVES.age}: PROMOTE THEM ANY TIME`, ink: C.BR }]] });
+    let tx = X0 + tw1 + 8;
+    if (over) { T(L, `${over} OVER THE LIMIT`, tx, Y0 + 2, C.R); tx += 6 * 17 + 8; }
+    else { T(L, `${inj} INJURED`, tx, Y0 + 2, inj ? C.R : C.GR); tx += 74; }
+    if (!compact) {
+      const fs = foreignState(w, cr.user.club, cr.year), fl = foreignLimits(cr, w, cr.user.club), fline = foreignLine(fs, fl);
+      const room = X1 - 108 - tx;
+      ui.region('sq:foreign', tx - 2, Y0, Math.min(X1 - 108, tx + 6 * fline.text.length + 2), Y0 + 10, { focus: false,
+        tip: [fl.rule === 'bosman' ? 'NON-EU PLAYERS (BOSMAN)' : fl.rule === '3+2' ? 'UEFA 3+2' : 'FOREIGN PLAYERS',
+          { s: fl.rule === '3+2' ? `${fl.foreign} FOREIGNERS + ${fl.total - fl.foreign} ASSIMILATED (5 SEASONS HERE)` : fl.rule === 'bosman' ? `UP TO ${fl.foreign} FROM OUTSIDE THE EU` : `UP TO ${fl.total} A SQUAD`, ink: C.BR }] });
+      T(L, fit(fline.text, room), tx, Y0 + 2, fline.over ? C.R : C.CY);
+      if (api.hasTactics()) button(ui, 'sq:tactic', X1 - 104, Y0 - 1, 'SQUAD + TACTIC', { w: 104, group: 'acts', fire: () => api.tactics(), help: 'LINE-UP AND FORMATION' });
     }
-    T(L, fit(`WHITE: FIT XI - ${xi} FIT STARTERS`, X1 - X0), X0, Y1 - 8, C.GR);
+    if (resTab) drawReserves(ui, res, X0, Y0, X1, Y1, inj); else drawFirst(ui, list, X0, Y0, X1, Y1, compact, over);
   }
-  return { id: 'squad', draw, event: (ev) => ev.type !== 'back' };
+  function drawFirst(ui, list, X0, Y0, X1, Y1, compact, over) {
+    const L = ui.layer, cr = api.c(), w = api.world();
+    const fl = foreignLimits(cr, w, cr.user.club), real = cr.year === (w.data?.leagues?.year ?? 1990) && list.some((r) => r.real != null);
+    const tail = [
+      { key: 'num', label: 'NO', w: 22, align: 'r', sort: 'asc', ink: C.GR },
+      { key: 'pos', label: 'POS', w: 28, sort: 'asc', value: (r) => LINE[r.pos] * 100 - r.ovr, ink: (r) => POS_INK[r.pos] ?? C.GR },
+      { key: 'age', label: 'AGE', w: 26, align: 'r', sort: 'asc', ink: C.GR, fmt: (r) => (r.age != null ? String(r.age) : '-') },
+      { key: 'ovr', label: 'OVR', w: 30, align: 'r', sort: 'desc', fmt: (r) => r.ovr.toFixed(1), ink: (r) => (r.ovr >= 8 ? C.Y : C.W) },
+      { key: 'role', label: ' ROLE', w: 54, sort: 'asc', fmt: (r) => ` ${r.role}`, value: (r) => ROLE_ORDER.indexOf(r.role), ink: (r) => ROLE_INK[r.role],
+        tip: (r) => (r.role === 'STARTER' ? ['REGULAR STARTER'] : r.role === 'YOUTH' ? ['YOUNG PLAYER', { s: r.age <= RESERVES.age ? 'HE CAN GO TO THE RESERVES' : '', ink: C.BR }] : ['SUBSTITUTE']) },
+      { key: 'gp', label: 'GP', w: 24, align: 'r', sort: 'desc', ink: (r) => (r.gp ? C.W : C.HI), headTip: ['GAMES PLAYED THIS SEASON'] },
+      ...(real ? [{ key: 'real', label: 'REAL', w: 32, align: 'r', sort: 'desc', value: (r) => r.real ?? -1, fmt: (r) => (r.real == null ? '-' : String(r.real)), ink: C.CY,
+        headTip: ['REAL LEAGUE GAMES IN 1990-91', { s: '- : NO RECORD', ink: C.BR }] }] : []),
+      { key: 'form', label: 'FORM', w: 34, align: 'r', sort: 'desc', fmt: (r) => FORM_ARW[r.form] ?? '-', ink: (r) => (r.form > 0 ? C.GA : r.form < 0 ? C.R : C.GR),
+        tip: () => ['FORM', { s: 'FROM HIS LAST MATCHES', ink: C.BR }] },
+      { key: 'fit', label: 'FIT', w: compact ? 34 : 66, align: 'r', sort: 'desc', fmt: (r) => `${r.fit}%`, ink: (r) => (r.fit < 70 ? C.R : r.fit < 85 ? C.OR : C.W) },
+      { key: 'inj', label: ' STATUS', w: compact ? 42 : 52, sort: 'desc', fmt: (r) => (r.inj ? ` INJ ${r.inj}` : r.loan ? ' LOAN' : r.xi ? ' XI' : ''), ink: (r) => (r.inj ? C.R : r.loan ? C.CY : C.GA),
+        tip: (r) => (r.inj ? ['INJURED', { s: `OUT FOR ${r.inj} MATCH${r.inj > 1 ? 'ES' : ''}`, ink: C.BR }] : r.loan ? ['ON LOAN HERE'] : r.xi ? ['IN THE STARTING XI'] : null) },
+      ...(compact ? [] : [{ key: 'fc', label: 'NAT', w: 44, sort: 'asc', fmt: (r) => (r.fc === 'assim' ? 'ASSIM' : r.fc ? (fl.rule === 'bosman' ? 'NON-EU' : 'FRGN') : r.nat), value: (r) => (r.fc ? (r.fc === 'assim' ? 1 : 0) : 2),
+        ink: (r) => (r.fc && r.fc !== 'assim' ? C.OR : C.GR), tip: (r) => (r.fc ? [r.fc === 'assim' ? 'ASSIMILATED FOREIGNER' : 'FOREIGN PLAYER', { s: `${r.nat}${r.fc === 'assim' ? ' - 5+ SEASONS IN THE COUNTRY' : ''}`, ink: C.BR }] : null) }]),
+    ];
+    const rest = tail.reduce((a, c) => a + c.w, 0);
+    const name = { key: 'name', label: 'NAME', w: Math.max(70, Math.min(150, X1 - X0 - 16 - rest)), sort: 'asc', ink: (r) => (r.inj ? C.GR : ROLE_INK[r.role]) };
+    const COLS = [tail[0], name, ...tail.slice(1)];
+    const shown = st.sort ? sortRowsBy(list, COLS, st.sort) : list;
+    const iFit = COLS.findIndex((c) => c.key === 'fit'), fitX = X0 + 6 + COLS.slice(0, iFit).reduce((a, c) => a + c.w, 0);
+    const rowH = shown.length * 10 <= Y1 - Y0 - 46 ? 10 : 9;
+    const sel = shown.findIndex((r) => r.id === st.sel);
+    const res = table(ui, 'sq:list', [X0, Y0 + 13, X1, Y1 - 17], {
+      columns: COLS, rows: shown, rowH, sort: st.sort, onSort: (k, d) => { st.sort = { key: k, dir: d }; },
+      rowKey: (r) => r.id, selected: sel, onSelect: (r) => { st.sel = r.id; }, onFire: (r) => api.openPlayerPanel(r.id),
+      rowCtx: (r) => [{ label: 'CONTRACT...', run: () => api.openPlayerPanel(r.id) }, { label: 'SEND TO THE RESERVES...', disabled: !canSendDown(api.c(), api.world(), r.id).ok, run: () => down(ui, r.id) }],
+      rowHelp: (r) => `${r.num}. ${r.name} - ${r.pos} - ${r.role}${r.real != null && real ? ` - ${r.real} REAL GAMES` : ''}${r.inj ? ` - INJURED ${r.inj}` : ''}`,
+    });
+    // fitness bars beside the % (inside the FIT column; the full layout only)
+    if (!compact) for (let k = 0; k < res.count; k++) {
+      const r = shown[res.first + k], y = Y0 + 13 + 15 + k * rowH;
+      meter(L, fitX + 4, y + 1, 26, r.fit / 100, r.fit < 70 ? C.R : r.fit < 85 ? C.OR : C.GA, 4);
+    }
+    const s = shown[sel];
+    let bx = X1;
+    if (s) {
+      const ok = canSendDown(cr, w, s.id);
+      if (s.age <= RESERVES.age) { bx -= 90; button(ui, 'sq:down', bx, Y1 - 14, 'TO RESERVES', { w: 90, group: 'acts', disabled: !ok.ok, fire: () => down(ui, s.id), tip: ok.ok ? ['SEND HIM TO THE RESERVES'] : [reserveText(ok)] }); bx -= 4; }
+      bx -= 66; button(ui, 'sq:con', bx, Y1 - 14, 'CONTRACT', { w: 66, group: 'acts', fire: () => api.openPlayerPanel(s.id), help: `${s.name}: RENEW, LIST, LOAN OR RELEASE` });
+    }
+    const txt = over ? `${over} PLAYER${over > 1 ? 'S' : ''} TOO MANY: SELL, LOAN, RELEASE OR SEND DOWN` : list.length >= MAX_SQUAD ? 'THE FIRST TEAM IS FULL: MAKE ROOM BEFORE YOU SIGN' : `ROOM FOR ${MAX_SQUAD - list.length} MORE - WHITE: STARTERS, BLUE: YOUTH`;
+    T(L, fit(txt, bx - X0 - 6), X0, Y1 - 10, over ? C.R : list.length >= MAX_SQUAD ? C.OR : C.GR);
+  }
+  function drawReserves(ui, list, X0, Y0, X1, Y1, inj) {
+    const L = ui.layer, cr = api.c(), w = api.world();
+    const cols = [
+      { key: 'name', label: 'NAME', w: Math.max(100, Math.min(170, X1 - X0 - 16 - 196)), sort: 'asc' },
+      { key: 'pos', label: 'POS', w: 30, sort: 'asc', value: (r) => LINE[r.pos] * 100 - r.ovr, ink: (r) => POS_INK[r.pos] ?? C.GR },
+      { key: 'age', label: 'AGE', w: 32, align: 'r', sort: 'asc', ink: C.GR },
+      { key: 'ovr', label: 'OVR', w: 36, align: 'r', sort: 'desc', fmt: (r) => r.ovr.toFixed(1) },
+      { key: 'pot', label: 'POT', w: 32, align: 'r', sort: 'desc', ink: (r) => (r.pot >= 8 ? C.Y : C.W), headTip: ['HOW GOOD HE CAN BECOME'] },
+      { key: 'nat', label: ' NAT', w: 36, fmt: (r) => ` ${r.nat}`, ink: C.GR },
+    ];
+    const shown = st.sort && cols.some((c) => c.key === st.sort.key) ? sortRowsBy(list, cols, st.sort) : list;
+    let sel = shown.findIndex((r) => r.id === st.sel);
+    if (sel < 0 && shown.length) { sel = 0; st.sel = shown[0].id; }
+    table(ui, 'sq:res', [X0, Y0 + 13, X1, Y1 - 17], {
+      columns: cols, rows: shown, rowH: 10, sort: st.sort, onSort: (k, d) => { st.sort = { key: k, dir: d }; }, empty: 'NOBODY IN THE RESERVES',
+      rowKey: (r) => r.id, selected: sel, onSelect: (r) => { st.sel = r.id; }, onFire: (r) => promote(ui, r.id),
+      rowCtx: (r) => [{ label: 'PROMOTE...', run: () => promote(ui, r.id) }],
+      rowHelp: (r) => `${r.name} - ${r.pos} - AGE ${r.age} - AGAIN: PROMOTE HIM`,
+    });
+    const s = shown[sel];
+    if (s) { const ok = canPromote(cr, w, s.id); button(ui, 'sq:up', X1 - 70, Y1 - 14, 'PROMOTE', { w: 70, kind: 'primary', group: 'acts', disabled: !ok.ok, fire: () => promote(ui, s.id), tip: ok.ok ? [`${s.name} INTO THE FIRST TEAM`] : [reserveText(ok)] }); }
+    T(L, fit(inj ? `${inj} INJURED IN THE FIRST TEAM - PROMOTE COVER IF YOU NEED IT` : `UP TO ${RESERVES.age} YEARS - THEY COST NO WAGES UNTIL PROMOTED`, X1 - X0 - 78), X0, Y1 - 10, inj ? C.OR : C.GR);
+  }
+  return { id: 'squad', draw, state: st, rows, resRows, promote, down, event: (ev) => ev.type !== 'back' };
 }
 function sortRowsBy(rows, cols, sort) {
   const col = cols.find((c) => c.key === sort.key), val = col?.value || ((r) => r[sort.key]);
@@ -130,7 +215,7 @@ export function createReport(ms, api, shell) {
     if (!r) { TC(L, 'NO REPORT', (X0 + X1) >> 1, Y0 + 30, C.GR); button(ui, 'rp:continue', X1 - 80, Y1 - 15, 'CONTINUE', { w: 80, kind: 'primary', fire: () => api.hub() }); return; }
     const P = (id) => w.playerById.get(id);
     T(L, `PRE-SEASON REPORT - ${cr.season}`, X0, Y0 + 2, C.W);
-    TR(L, fit(`RENEWED ${r.renewed.length} - SQUAD NOW ${w.squadOf(cr.user.club).length}`, X1 - X0 - 200), X1, Y0 + 2, C.GR);
+    TR(L, fit(`RENEWED ${r.renewed.length} - SQUAD NOW ${w.squadOf(cr.user.club).length}/${MAX_SQUAD}`, X1 - X0 - 200), X1, Y0 + 2, squadOver(cr, w) ? C.R : C.GR);
     let y = Y0 + 13;
     // new rules (U21: c.report.rules) and this season's rules
     const rules = r.rules || [];
@@ -143,8 +228,8 @@ export function createReport(ms, api, shell) {
     T(L, fit(`${sr.winPoints} PTS A WIN - ${sr.maxSubs} SUBSTITUTES - ${sr.foreignRule === '3+2' ? 'UEFA 3+2' : sr.foreignRule === 'bosman' ? 'BOSMAN: EU PLAYERS FREE' : 'FOREIGN LIMIT'}${sr.backPass ? ' - NO BACK PASS TO THE KEEPER' : ''}`, X1 - X0 - 12), X0 + 6, yy + 1, C.GR);
     y += rh + 5;
     const leftWord = (id) => { const p = P(id); return p?.club ? `TO ${cr.codes[p.club] || '?'}` : p?.retained ? 'RETAINED' : 'FREE'; };
-    const leaving = [...r.retired.map((id) => ({ id, name: api.pShort(P(id)), how: 'RETIRED' })), ...r.left.map((id) => ({ id, name: api.pShort(P(id)), how: leftWord(id) }))];
-    const youth = r.youth.map((id) => { const p = P(id); return { id, name: api.pShort(p), pos: p?.pos || '', age: ageOn(p?.birth, cr.year) ?? '-', ovr: p?.ovr ?? 0 }; });
+    const leaving = [...r.retired.map((id) => ({ id, name: api.pShort(P(id)), how: 'RETIRED' })), ...[...r.left, ...(r.resLeft || [])].map((id) => ({ id, name: api.pShort(P(id)), how: leftWord(id) }))];
+    const youth = [...(r.promoted || []), ...r.youth, ...(r.intake || [])].map((id) => { const p = P(id); return { id, name: api.pShort(p), pos: p?.pos || '', age: ageOn(p?.birth, cr.year) ?? '-', ovr: p?.ovr ?? 0, to: p?.res ? 'RES' : 'TEAM' }; });
     const dl = (arr) => arr.map((e) => ({ id: e.id, name: api.pShort(P(e.id)), d: e.d }));
     const midY = y + (((Y1 - 18 - y) / 2) | 0), midX = (X0 + X1) >> 1;
     const by1 = Y1 - 18;
@@ -152,8 +237,8 @@ export function createReport(ms, api, shell) {
     list(ui, 'rp:leave', X0, y, midX - 3, midY - 3, `LEAVING (${leaving.length})`, leaving, [
       { key: 'name', label: 'PLAYER', w: nmW(X0, midX, 70) }, { key: 'how', label: '', w: 66, align: 'r', ink: (e) => (e.how === 'FREE' ? C.R : e.how === 'RETIRED' ? C.GR : C.Y) }], 'NOBODY');
     list(ui, 'rp:youth', midX + 3, y, X1, midY - 3, `YOUTH ARRIVALS (${youth.length})`, youth, [
-      { key: 'name', label: 'PLAYER', w: nmW(midX, X1, 96) }, { key: 'pos', label: 'POS', w: 28, ink: (e) => POS_INK[e.pos] ?? C.GR }, { key: 'age', label: 'AGE', w: 30, align: 'r', ink: C.GR },
-      { key: 'ovr', label: 'OVR', w: 36, align: 'r', fmt: (e) => e.ovr.toFixed(1), ink: C.Y }], 'NONE NEEDED');
+      { key: 'name', label: 'PLAYER', w: nmW(midX, X1, 126) }, { key: 'pos', label: 'POS', w: 28, ink: (e) => POS_INK[e.pos] ?? C.GR }, { key: 'age', label: 'AGE', w: 30, align: 'r', ink: C.GR },
+      { key: 'ovr', label: 'OVR', w: 34, align: 'r', fmt: (e) => e.ovr.toFixed(1), ink: C.Y }, { key: 'to', label: ' TO', w: 32, fmt: (e) => ` ${e.to}`, ink: (e) => (e.to === 'RES' ? C.CY : C.W) }], 'NONE NEEDED');
     const dcols = (x0, x1, ink) => [{ key: 'name', label: 'PLAYER', w: nmW(x0, x1, 46) }, { key: 'd', label: '', w: 44, align: 'r', fmt: (e) => `${e.d > 0 ? '+' : ''}${e.d.toFixed(1)}`, ink }];
     list(ui, 'rp:up', X0, midY + 2, midX - 3, by1 - 3, 'BIGGEST RISERS', dl(r.risers), dcols(X0, midX, C.GA), 'NONE');
     list(ui, 'rp:down', midX + 3, midY + 2, X1, by1 - 3, 'BIGGEST FALLERS', dl(r.fallers), dcols(midX, X1, C.R), 'NONE');

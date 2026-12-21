@@ -40,17 +40,17 @@ export const CPU = Object.freeze({
   oldAge: 31,                // a starter this old is replaced by a younger player of about his level
   oldMaxAge: 28,             // … by a player at most this old
   depthBelow: 1.2,           // a depth signing (line below TARGET) may be this much below the weakest starter
-  fillerSize: 26,            // under this size a club takes a free agent at bench level (≥ its fillerRank-th player)
-  fillerRank: 20,
+  fillerSize: 23,            // under this size a club takes a free agent at bench level (≥ its fillerRank-th player)
+  fillerRank: 18,
   reach: 1.5,                // a club looks no higher than its XI mean + reach
   scan: 40,                  // candidates scored per need (best overall first) …
   scanMax: 160,              // … out of at most this many looked at
   // squad bounds the CPU keeps (stricter than transfer.js: the season-end tests ask 18 / 5-5-3)
   keepMin: 19,               // a CPU seller keeps at least this many players
   lineMin: { GK: 2, DF: 5, MF: 5, FW: 3 },
-  buyMax: 28,                // a club stops buying depth at this size (upgrades still, up to listAbove + 2)
-  listAbove: 26,             // above this size the club lists its surplus (others pay × MKT.listed)
-  releaseAbove: 30,          // above this size the club releases its worst surplus (pays releaseCost)
+  buyMax: 24,                // a club stops buying depth at this size (upgrades still, up to listAbove + 2)
+  listAbove: 24,             // above this size the club lists its surplus (others pay × MKT.listed)
+  releaseAbove: 26,          // above this size the club releases its worst surplus (pays releaseCost)
   // money
   feeShare: 0.65,            // at most this share of the kitty on one fee
   maxPay: 1.5,               // at most this × value (a key player: MKT.keyNfsK × value, see starRep)
@@ -60,6 +60,7 @@ export const CPU = Object.freeze({
   bill: { t1: 145000, t1r: 24000, t2: 60000, t2r: 37000 },   // refBill fitted to the 1990 data (fallback without world.data)
   // loans: a big club's young surplus to a smaller club
   loanRep: 6, loanAge: 21, loanChance: 0.25,
+  outAge: 22, outSize: 20, outMax: 2, outRoom: 23,   // U61 loanOutPass: young surplus of a squad above outSize, ≤ outMax a club, to squads under outRoom
   // the user's players
   bidChance: { listed: 0.35, loan: 0.3, key: 0.06, xi: 0.05, bench: 0.03, surplus: 0.02 },
   bidLow: 0.8, bidHigh: 1.1,  // fee = asking × U(bidLow, bidHigh)
@@ -215,7 +216,7 @@ function makePool(c, v) {
   const user = c.user?.club, moved = new Set(marketState(c).tx.map((t) => t.id));
   const by = { GK: [], DF: [], MF: [], FW: [] }, free = { GK: [], DF: [], MF: [], FW: [] };
   for (const p of v._world.playerById.values()) {
-    if (p.retired || p.club === user || p.loan || moved.has(p.id) || !by[p.pos]) continue;
+    if (p.retired || p.res || p.club === user || p.loan || moved.has(p.id) || !by[p.pos]) continue;
     by[p.pos].push(p);
     if (!p.club) free[p.pos].push(p);
   }
@@ -409,6 +410,38 @@ function pass(c, v, pool, key, out, { active = 1, freeOnly = false }) {
   return done;
 }
 
+/**
+ * U61: the young surplus goes out on loan — a player ≤ CPU.outAge outside the XI and the next 7 men
+ * of a squad above CPU.outSize to a smaller club of his country (then anywhere) where he would play:
+ * no worse than its weakest starter of the line − 0.4. Each club lends at most CPU.outMax a summer.
+ */
+function loanOutPass(c, v, pool, key, out) {
+  const order = clubOrder(c, v, key);
+  for (const id of order) {
+    const ev = evalClub(c, v, id);
+    if (ev.size <= CPU.outSize) continue;
+    const roles = ev.roles, sq = ev.sorted.filter((p) => roles.get(p.id) === 'surplus' && !p.loan && v._age(p) <= CPU.outAge && !pool.taken.has(p.id));
+    let n = 0;
+    for (const p of sq.sort((a, b) => (b.potential ?? 0) - (a.potential ?? 0) || byOvr(a, b))) {
+      if (n >= CPU.outMax) break;
+      if (!sellerKeeps(c, v, id, p)) continue;
+      let best = null;
+      for (const to of order) {
+        if (to === id || repOf(v, to) > ev.rep) continue;
+        const sz = v.squadOf(to).length;
+        if (sz >= CPU.outRoom) continue;
+        const te = evalClub(c, v, to), l = te.line[p.pos], weak = l.weak ? l.weak.ovr : 0;
+        if (p.ovr < weak - 0.4 || p.ovr > te.mean + CPU.reach) continue;
+        const s = (v.clubById.get(to)?.country === v.clubById.get(id)?.country ? 1 : 0) + (p.ovr - weak) + 0.4 * noise(seedFrom(`${key}:${p.id}`), to);
+        if (!best || s > best.s) best = { s, to };
+      }
+      if (!best || !canRegister(c, v, best.to, p).ok) continue;
+      doDeal(c, v, pool, best.to, { p, kind: 'loan' }, out);
+      n++;
+    }
+  }
+}
+
 function newsOf(c, v, out) {
   const user = c.user?.club, ul = c.user?.league;
   const inUL = (id) => id && leagueOfClub(c, v, id)?.id === ul;
@@ -457,6 +490,7 @@ export function cpuSummerOpening(c, world) {
   m.last = Math.max(m.last, c.week | 0);
   pass(c, v, pool, `${key}:f0`, out, { freeOnly: true });
   for (let i = 1; i < CPU.summerPasses; i++) pass(c, v, pool, `${key}:p${i}`, out, { active: 0.7 });
+  loanOutPass(c, v, pool, `${key}:lo`, out);
   pass(c, v, pool, `${key}:f1`, out, { freeOnly: true });
   for (const id of clubOrder(c, v, key)) trimSquad(c, v, id, out, { release: true });
   out.mine = out.userNews || [];   // the user's own sales: always shown (season.js caps the rest)

@@ -97,7 +97,7 @@ test('season end x5: every club valid, league XI mean drifts < 0.3 a season, 6â€
     const w = st.world;
     for (const id of w.clubById.keys()) {
       const sq = w.squadOf(id), n = (pos) => sq.filter((p) => p.pos === pos).length;
-      assert.ok(sq.length >= 18 && sq.length <= 35, `${st.year} ${id} size ${sq.length}`);
+      assert.ok(sq.length >= 18 && sq.length <= 26, `${st.year} ${id} size ${sq.length}`);
       assert.ok(n('GK') >= 2 && n('DF') >= 5 && n('MF') >= 5 && n('FW') >= 3, `${st.year} ${id} lines`);
       for (const p of sq) {
         assert.ok(!p.free && !p.retired && p.contract && p.contract.until > st.year, `${p.id} contract`);

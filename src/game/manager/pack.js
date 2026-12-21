@@ -174,7 +174,7 @@ function unpackRes(s, rounds, ids) {
 // ---------------------------------------------------------------------------
 // Overlay entries (people.p)
 // ---------------------------------------------------------------------------
-const E = { a: 1, pot: 2, k: 4, ret: 8, lc: 16, club: 32, fa: 64, cy: 128, rt: 256 };   // U21: cy (spell start), rt (retention)
+const E = { a: 1, pot: 2, k: 4, ret: 8, lc: 16, club: 32, fa: 64, cy: 128, rt: 256, res: 512 };   // U21: cy (spell start), rt (retention); U61: res (1 reserves, 0 first team)
 const okK = (k) => k && typeof k === 'object' && !Array.isArray(k) && Object.keys(k).length === 2 && isInt(k.until) && isUint(k.wage);
 const okA = (a) => Array.isArray(a) && a.length === 10 && a.every((v) => isInt(v) && v >= 10 && v <= 10 + NSYM - 1);
 
@@ -193,6 +193,7 @@ function packEntry(w, e, Y, clubs, extra) {
       case 'club': ok = v === null || typeof v === 'string'; break;
       case 'fa': case 'cy': ok = isInt(v); break;
       case 'rt': ok = v === 1; break;
+      case 'res': ok = v === 1 || v === 0; break;
       default: ok = false;
     }
     if (ok) mask |= E[key]; else x[key] = v;
@@ -205,6 +206,7 @@ function packEntry(w, e, Y, clubs, extra) {
   if (mask & E.k) { w.i(e.k.until - Y); w.u(e.k.wage); }
   if (mask & E.pot) w.u(e.pot);
   if (mask & E.cy) w.i(e.cy - Y);
+  if (mask & E.res) w.u(e.res);
   if (Object.keys(x).length) extra(x);
 }
 function unpackEntry(r, Y, clubs) {
@@ -216,6 +218,7 @@ function unpackEntry(r, Y, clubs) {
   if (mask & E.k) { const until = Y + r.i(); e.k = { until, wage: r.u() }; }
   if (mask & E.pot) e.pot = r.u();
   if (mask & E.cy) e.cy = Y + r.i();
+  if (mask & E.res) e.res = r.u();
   if (mask & E.ret) e.ret = 1;
   if (mask & E.rt) e.rt = 1;
   return e;

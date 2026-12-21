@@ -9,11 +9,11 @@ import { overallReal, potentialOf, attrsFrom, regularity, capsScore, ATTRS, appl
 
 const sq = (spec) => Object.entries(spec).flatMap(([pos, n]) => Array.from({ length: n }, () => ({ pos })));
 
-test('validation rules: size 18..35, ≥ 2 GK, balanced lines', () => {
+test('validation rules: size 18..26, ≥ 2 GK, balanced lines', () => {
   assert.equal(validateSquad(sq({ GK: 2, DF: 7, MF: 7, FW: 4 })).ok, true);
   assert.deepEqual(validateSquad(sq({ GK: 1, DF: 7, MF: 7, FW: 4 })).issues, ['GK 1 < 2']);
   assert.ok(validateSquad(sq({ GK: 2, DF: 5, MF: 5, FW: 3 })).issues.some((i) => /players 15 < 18/.test(i)));
-  assert.ok(validateSquad(sq({ GK: 3, DF: 12, MF: 12, FW: 9 })).issues.some((i) => /> 35/.test(i)));
+  assert.ok(validateSquad(sq({ GK: 3, DF: 12, MF: 12, FW: 9 })).issues.some((i) => /> 26/.test(i)));
   assert.ok(validateSquad(sq({ GK: 2, DF: 12, MF: 2, FW: 4 })).issues.some((i) => /MF/.test(i)));
   assert.ok(validateSquad([...sq({ GK: 2, DF: 7, MF: 7, FW: 4 }), { pos: null }]).issues.includes('player without position'));
 });
@@ -126,10 +126,10 @@ test('shipped data/manager/1990: schema, valid squads, no Wikidata ids or articl
     byClub.set(p.club, [...(byClub.get(p.club) ?? []), p]);
   }
   for (const c of C.clubs) {
-    const v = validateSquad(byClub.get(c.id) ?? []);
+    const v = validateSquad((byClub.get(c.id) ?? []).filter((p) => !p.res));
     assert.ok(v.ok, `${c.id}: ${v.issues.join(', ')}`);
     for (const k of ['home', 'away']) for (const f of ['shirt', 'shirt2', 'shorts', 'socks']) assert.match(c.kits[k][f], /^#[0-9A-F]{6}$/);
   }
   assert.equal(new Set(P.players.map((p) => p.id)).size, P.players.length);
-  assert.ok(RULES.max >= 35);
+  assert.equal(RULES.max, 26);
 });
