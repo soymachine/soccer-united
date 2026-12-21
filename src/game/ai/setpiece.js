@@ -40,7 +40,12 @@ export function deadPhase(ctx, state) {
   const r = state.restart, b = state.ball, M = ctx.T.gameplay.match, S = ctx.AI.setPieces;
   // U4: during the walk back after a foul ('reset') everyone positions for the kind being awarded
   // U57: while the ball rolls out ('out') they jog toward the positions for the kind about to be awarded
-  const ph = (state.phase === 'reset' || state.phase === 'out') && r ? r.kind : state.phase;
+  // U58 (owner: "the players must position themselves and I lose control of mine"): during the run-on ('out', and
+  // 'foul' / 'sendoff' with foulSeq.runOn_s) the human-controlled players are positioned too (auto), and the
+  // spots are measured from the restart spot, not from the ball still rolling away
+  const sp = state.phase, run = sp === 'out' || ((sp === 'foul' || sp === 'sendoff') && (ctx.T.gameplay.foulSeq.runOn_s ?? 0) > 0);
+  const ph = (sp === 'reset' || run) && r ? r.kind : sp;
+  const bx = run && r ? r.x : b.x, by = run && r ? r.y : b.y;
   let off1 = -1, off2 = -1;                   // throw-in: the two nearest mates offer
   if (r && ph === 'throw') {
     let d1 = 1e9, d2 = 1e9;
@@ -56,7 +61,7 @@ export function deadPhase(ctx, state) {
   if (marking) fkMarkers(state, r, S.wallHold_m, FM.zone_m);
   for (let i = 0; i < state.players.length; i++) {
     const p = state.players[i];
-    if (p.ctrl >= 0 || p.sentOff) continue;
+    if ((p.ctrl >= 0 && !run) || p.sentOff) continue;
     ctx.ivx[i] = 0; ctx.ivy[i] = 0;
     if (isScripted(p.act) || ph === 'halftime' || ph === 'end') continue;
     if (ph === 'goal') {
@@ -78,7 +83,7 @@ export function deadPhase(ctx, state) {
     const mine = p.team === r.team;
     // hold set-up positions
     if (ph === 'corner' && objInPenaltyBox(p, attackedEnd(r.team, state.half))) continue;
-    if (ph === 'freekick' && !mine) { const wx = b.x - p.x, wy = b.y - p.y; if (sqrt(wx * wx + wy * wy) < S.wallHold_m) continue; }
+    if (ph === 'freekick' && !mine) { const wx = bx - p.x, wy = by - p.y; if (sqrt(wx * wx + wy * wy) < S.wallHold_m) continue; }
     if (ph === 'throw' && (i === off1 || i === off2)) {
       // short option: 9 m into the pitch, ± 7 m along the line
       const into = r.x < CX ? 1 : -1, along = (i === off1 ? 1 : -1) * attackSign(r.team, state.half);
@@ -101,7 +106,7 @@ export function deadPhase(ctx, state) {
     } else formationTarget(ctx, state, i, r.team, _t);
     if (mine && ph === 'freekick' && p.role !== 'DF') {
       const gy = attackGoalY(p.team, state.half);
-      if (abs(gy - b.y) < S.freeKickBox_m) {
+      if (abs(gy - by) < S.freeKickBox_m) {
         // U57 (ai.setPieces.fkBox): the first n non-defenders (index order) take the box spots; the rest the U45 band
         const bk = S.fkBox && marking ? boxRank(state, r, i) : -1;
         if (bk >= 0 && bk < S.fkBox.n && bk < S.fkBox.spots.length) { const z = S.fkBox.spots[bk]; _t[0] = CX + z[0]; _t[1] = gy - attackSign(p.team, state.half) * z[1]; }
@@ -109,8 +114,8 @@ export function deadPhase(ctx, state) {
       }
     }
     if (!mine) {             // keep the distance from the ball
-      const dx = _t[0] - b.x, dy = _t[1] - b.y, d = sqrt(dx * dx + dy * dy), R = M.wallDistance_m + 0.5;
-      if (d < R) { const k = d > 1e-6 ? R / d : 0; _t[0] = b.x + (d > 1e-6 ? dx * k : 0); _t[1] = b.y + (d > 1e-6 ? dy * k : R); }
+      const dx = _t[0] - bx, dy = _t[1] - by, d = sqrt(dx * dx + dy * dy), R = M.wallDistance_m + 0.5;
+      if (d < R) { const k = d > 1e-6 ? R / d : 0; _t[0] = bx + (d > 1e-6 ? dx * k : 0); _t[1] = by + (d > 1e-6 ? dy * k : R); }
     }
     moveToT(ctx, state, i, _t, false, 15);
   }
@@ -167,6 +172,21 @@ function zoneRank(state, r, i, wallHold) {
   return k;
 }
 
+/** U58: the nearest outfield mate at least `back` m behind the ball (toward his own goal), −1 none. */
+function backMate(state, i, back) {
+  const b = state.ball, team = state.players[i].team, sg = attackSign(team, state.half);
+  let best = -1, bd = 1e9;
+  for (let j = team * 11 + 1; j < team * 11 + 11; j++) {
+    const q = state.players[j];
+    if (j === i || q.sentOff || isScripted(q.act)) continue;
+    const dx = q.x - b.x, dy = q.y - b.y;
+    if (dy * sg > -back) continue;
+    const d = dx * dx + dy * dy;
+    if (d < bd) { bd = d; best = j; }
+  }
+  return best;
+}
+
 /**
  * Best lane-safe pass target for the taker (ground pass speeds); returns
  * the player index or −1 if nobody reaches minP. maxD limits the distance.
@@ -194,8 +214,13 @@ function takeRestart(ctx, state, i) {
   const att = attackAngle(team, state.half), gy = attackGoalY(team, state.half);
   switch (r.kind) {
     case 'kickoff': {
-      const j = safeMate(ctx, state, i, 25, 0.5);
-      request(ctx, i, REQ.RESTART, att, -1, j);
+      // U58 (owner: "the CPU kick-off always goes to my team"): with no lane-safe mate within 25 m the tap went
+      // straight ahead (actions.restartKick kickAlong 16 m/s at att) into the opponents. Now: a looser lane check
+      // further out, else the nearest mate behind the ball (a back pass at a kick-off is never contested)
+      let j = safeMate(ctx, state, i, 25, 0.5);
+      if (j < 0) j = safeMate(ctx, state, i, 35, 0.2);
+      if (j < 0) j = backMate(state, i, 3);
+      request(ctx, i, REQ.RESTART, j >= 0 ? atan2(state.players[j].y - b.y, state.players[j].x - b.x) : att, -1, j);
       break;
     }
     case 'throw': {

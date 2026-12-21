@@ -53,7 +53,12 @@ export function aiThink(ctx, state) {
   if (state.phase !== 'play') {
     const ph = state.phase;
     // U4 (D-U4-game-1): staged foul — everybody stands ('foul', 'sendoff') or walks back ('reset')
-    if (ph === 'foul' || ph === 'sendoff') { foulSeqIntents(ctx, state); return; }
+    if (ph === 'foul' || ph === 'sendoff') {
+      // U58 (owner: "at a foul let the ball roll 3 s, the players position themselves"): with foulSeq.runOn_s
+      // everybody but the offender / victim jogs to the free-kick positions (deadPhase) while the ball rolls on
+      if ((ctx.T.gameplay.foulSeq.runOn_s ?? 0) > 0 && state.restart) { prepareShape(ctx, state, state.restart.team); deadPhase(ctx, state); }
+      foulSeqIntents(ctx, state); return;
+    }
     // U57: offSpot first, so deadPhase already sees the re-armed approach (a guest that saw the award only in
     // a snapshot; the taker now arrives running from the run-on and must not be turned to his aim first)
     const appr = ph !== 'reset' && ph !== 'out' && (state.aux.spWait !== 0 || offSpot(ctx, state));

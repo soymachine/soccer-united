@@ -125,9 +125,12 @@ export function foulSeqIntents(ctx, state) {
   if (ph === 'foul' || ph === 'sendoff') {
     const step = (F.watchTurn_degps * Math.PI / 180) * ctx.dt;
     const off = aux.fsBy >= 0 ? state.players[aux.fsBy] : null;
+    const run = (F.runOn_s ?? 0) > 0 && r;           // U58: the others keep their deadPhase intents (positioning)
     for (let i = 0; i < n; i++) {
       const p = state.players[i];
-      ctx.ivx[i] = 0; ctx.ivy[i] = 0; ctx.req[i] = 0;
+      ctx.req[i] = 0;
+      if (run && i !== aux.fsBy && i !== aux.fsOn && !p.sentOff) continue;
+      ctx.ivx[i] = 0; ctx.ivy[i] = 0;
       if (p.sentOff || isScripted(p.act)) continue;
       if (p.vx * p.vx + p.vy * p.vy > 1) continue;            // still braking
       if (ph === 'sendoff' && off) turnTo(p, off.x, off.y, step);

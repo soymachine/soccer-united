@@ -852,7 +852,9 @@ function applyFoul(ctx, state) {
   // dead ball: nobody owns it; it rolls to a stop (stepFoul). U4-fix-game (D-U4-fix-game-4): a ball
   // moving fast at the whistle (a pass / shot just played) is capped at foulSeq.deadBallMax_mps so
   // it stops within ~2 m instead of rolling 10-20 m out of the frame as if play went on
-  const bs = sqrt(b.vx * b.vx + b.vy * b.vy), bm = G.foulSeq?.deadBallMax_mps ?? 1e9;
+  // U58 (owner: "let the ball roll a bit"): with foulSeq.runOn_s the cap is runBallMax_mps (it rolls on, slowing at runDecel)
+  const ro = (G.foulSeq?.runOn_s ?? 0) > 0;
+  const bs = sqrt(b.vx * b.vx + b.vy * b.vy), bm = (ro ? G.foulSeq.runBallMax_mps : G.foulSeq?.deadBallMax_mps) ?? 1e9;
   if (bs > bm) { b.vx *= bm / bs; b.vy *= bm / bs; }
   b.owner = -1; b.flags &= ~BALL_FLAGS.HELD; b.at.t = AT_NEVER; b.at.kicker = -1;
   aux.kickId = -1; aux.passTo = -1; aux.shot = 0; aux.noDirect = 0; aux.holdT = 0;
@@ -888,7 +890,8 @@ function deadRoll(ctx, state) {
     b.vz -= ctx.BP.g * dt; b.z += b.vz * dt;
     if (b.z <= 0) { b.z = 0; b.vz = b.vz < -2 ? -b.vz * 0.4 : 0; }
   }
-  const s = sqrt(b.vx * b.vx + b.vy * b.vy), ns = s - F.ballDecel_mps2 * dt, k = ns > 0 && s > 1e-9 ? ns / s : 0;
+  const dec = (F.runOn_s ?? 0) > 0 && state.phase === 'foul' && state.phaseT < F.runOn_s ? F.runDecel_mps2 : F.ballDecel_mps2;   // U58: the run-on
+  const s = sqrt(b.vx * b.vx + b.vy * b.vy), ns = s - dec * dt, k = ns > 0 && s > 1e-9 ? ns / s : 0;
   b.vx = b.vx * k + 0; b.vy = b.vy * k + 0; b.x += b.vx * dt; b.y += b.vy * dt;   // + 0: a stopped ball has v = 0, never −0 (clone ≡ JSON)
   if (b.x < 0.3) { b.x = 0.3; b.vx = 0; } else if (b.x > WIDTH - 0.3) { b.x = WIDTH - 0.3; b.vx = 0; }
   if (b.y < 0.3) { b.y = 0.3; b.vy = 0; } else if (b.y > LENGTH - 0.3) { b.y = LENGTH - 0.3; b.vy = 0; }
@@ -908,7 +911,8 @@ function stepFoul(ctx, state) {
     return;
   }
   const cardDone = !aux.fsCard || (aux.fsShown && rf.act !== 'yellow' && rf.act !== 'red' && rf.act !== 'whistle');
-  if ((t >= F.freezeMin_s && upright(state, aux.fsOn) && upright(state, by) && cardDone) || t >= F.foulMax_s) {
+  const fm = (F.runOn_s ?? 0) > F.freezeMin_s ? F.runOn_s : F.freezeMin_s;    // U58: at least the run-on
+  if ((t >= fm && upright(state, aux.fsOn) && upright(state, by) && cardDone) || t >= F.foulMax_s) {
     if (aux.fsCard >= 2) { sendOff(ctx, state, by); setPhase(ctx, state, 'sendoff'); }
     else beginReset(ctx, state);
   }
@@ -1009,11 +1013,21 @@ function cardFor(ctx, state, by, victim, pen, defEnd) {
   const v = victim >= 0 ? state.players[victim] : null, poss = ctx.foulPoss;
   if (v && poss) {
     const gy = goalLineY(defEnd), dv = Math.abs(v.y - gy), dGoal = dist(v.x, v.y, CX, gy);
-    let goalSide = 0;
+    let goalSide = 0, fieldSide = 0;
     for (let j = state.players[by].team * TEAM_SIZE; j < state.players[by].team * TEAM_SIZE + TEAM_SIZE; j++) {
       const q = state.players[j];
       if (j === by || q.sentOff || q.act === 'down' || q.act === 'getup' || q.act === 'roll') continue;
-      if (Math.abs(q.y - gy) < dv - 0.5 && Math.abs(q.x - v.x) < Math.abs(q.y - v.y) + 6) goalSide++;
+      if (Math.abs(q.y - gy) < dv - 0.5 && Math.abs(q.x - v.x) < Math.abs(q.y - v.y) + 6) { goalSide++; if (!isGK(j)) fieldSide++; }
+    }
+    // U58 (D-U58-3, owner: "red card if he is the last defender and the attacker is going toward goal"): no outfield
+    // team-mate of the fouler goal-side of the victim (the keeper alone may be), the victim within cards.lastMan_m of
+    // the goal line and moving toward the goal (speed ≥ lastManSpeed_mps, within lastManCone_deg of the goal centre).
+    // In the box a slide at the ball stays a yellow (penalty given), as for the dogso above. No PRNG draw.
+    const LM = C.lastMan_m ?? 0;
+    if (LM > 0 && fieldSide === 0 && !isGK(by) && dv < LM) {
+      const vs2 = v.vx * v.vx + v.vy * v.vy, gx = CX - v.x, gyy = gy - v.y, gd = Math.sqrt(gx * gx + gyy * gyy);
+      const ms = C.lastManSpeed_mps ?? 2, cosC = C.lastManCos ?? 0.5;
+      if (vs2 >= ms * ms && gd > 1e-6 && (v.vx * gx + v.vy * gyy) >= cosC * Math.sqrt(vs2) * gd) return pen && ctx.foulKind === 0 ? 1 : 3;
     }
     // U29 (D-U29-2): cards.dogsoP (SIMULATION) = the referee sees an obvious chance; absent = always (no PRNG draw)
     if (dGoal < C.dogsoDist_m && goalSide <= C.dogsoMaxDefenders && (C.dogsoP === undefined || rand(state) < C.dogsoP)) {

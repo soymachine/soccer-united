@@ -281,7 +281,11 @@
     "spaP": 1.0,
     "strictnessSev": 0.5,
     "secondYellowMargin": 0.3,
-    "secondYellowSpaMul": 0.5
+    "secondYellowSpaMul": 0.5,
+    "_lastMan_doc": "U58 (D-U58-3, owner: 'red card if he is the last defender and the rival is going toward goal'). rules.cardFor: a foul on a player who has / is getting the ball, with no OUTFIELD team-mate of the fouler goal-side of him (the keeper may be), within lastMan_m of the goal line, running at >= lastManSpeed_mps toward the goal (cos of the angle to the goal centre >= lastManCos, 0.5 = 60 deg) = red (dogso). The fouler is not the keeper. 0 = off (SIMULATION keeps the U29 dogso).",
+    "lastMan_m": 60,
+    "lastManSpeed_mps": 2,
+    "lastManCos": 0.5
   },
   "referee": {
     "_doc": "U3 (D-U3-game-3) referee (src/game/ai/referee.js): diagonal-system positioning, keepAway_m from the ball (+2 m at dead balls), at most diagMaxOff_m across from it, pathClear_m off the predicted ball path; jog/sprint speeds, accel. Foul: whistle for whistleHold_s, card shown for cardShow_s, then he points until the kick is taken; the CPU taker waits half the whistle + the card.",
@@ -324,7 +328,11 @@
     "resetFar_m": 15,
     "settleTol_m": 0.35,
     "resetMax_s": 8,
-    "ballReturn_mps": 15
+    "ballReturn_mps": 15,
+    "_runOn_doc": "U58 (D-U58-1, owner: 'at a foul or when the ball goes out leave 3 s for the ball to roll a bit, the players position themselves and I lose control of mine'). runOn_s > 0: the 'foul' phase lasts at least runOn_s; the ball keeps rolling (speed capped at runBallMax_mps at the whistle, slowing at runDecel_mps2 instead of ballDecel_mps2 for runOn_s); everybody but the offender and the victim (human-controlled players too) jogs to the free-kick positions (ai/setpiece.js deadPhase). 0 = the U4 freeze (SIMULATION).",
+    "runOn_s": 3,
+    "runBallMax_mps": 12,
+    "runDecel_mps2": 4
   },
   "foulRoll": {
     "_doc": "U13 (D-U13-3, owner: 'if the tackle is on a running player and it happens violently, sometimes he could roll on the ground'). rules.applyFoul: a victim running at >= minSpeed_mps (his speed at the whistle) of a HARD foul (a slide, a closing speed >= hardClosing_mps, or a card) rolls with p = clamp(base + perSpeed x (speed - minSpeed_mps) + perSev x severity, 0, max); one sim PRNG draw, only for eligible fouls. Act 'roll' (time_s): he tumbles along his running direction from min(speed x speedMul, maxSpeed_mps), braking decel_mps2, stopped at the apron like 'down'; then 'down' / 'getup' for the rest of the victim's down time (foulSeq). Clip data/anim/roll.json.",
@@ -575,9 +583,9 @@
         "dribble": { "loseReverse_deg": 175 },
         "kicks": { "shot": { "vxy_mps": [16, 28], "powerMul": 1 }, "header": { "powerMul": 1 }, "thruPass": { "powerMul": 1 }, "loftPass": { "freeKickMul": 1 } },
         "player": { "topSpeed_mps": 7.7, "speedAttrBase": 0.95, "speedAttrPerPoint": 0.015, "accel_mps2": 10, "decel_mps2": 14 },
-        "match": { "restartExtra_s": { "throw": 12, "corner": 25, "goalkick": 22, "freekick": 24, "penalty": 20, "kickoff": 4 }, "goalFreeze_s": 15, "clockAlwaysRuns": true, "outRun_s": 0, "fkSetupWait_s": 0 },
+        "match": { "restartExtra_s": { "throw": 12, "corner": 25, "goalkick": 22, "freekick": 24, "penalty": 20, "kickoff": 4 }, "goalFreeze_s": 15, "clockAlwaysRuns": true, "outRun_s": 0, "fkSetupWait_s": 0 }, "foulSeq": { "_doc": "U58: SIMULATION keeps the U4 foul freeze (no run-on)", "runOn_s": 0 },
         "tackle": { "refereeMul": [0.07, 0.09, 0.12], "yellowSeverity": 0.9, "aerialFoulP": 0.004, "boxStealFoulP": 0.01, "boxFoulMul": 0.06 },
-        "cards": { "strictnessSev": 0, "dogsoDist_m": 18, "dogsoP": 0.4, "spaP": 4, "secondYellowMargin": 0.8, "secondYellowSpaMul": 0.2 },
+        "cards": { "lastMan_m": 0, "strictnessSev": 0, "dogsoDist_m": 18, "dogsoP": 0.4, "spaP": 4, "secondYellowMargin": 0.8, "secondYellowSpaMul": 0.2 },
         "keeper": { "diveSpeed_mps": 9.5, "reaction_s": 0.12, "edgeMiss": 0.65, "accelMul": 3.6, "reflexSaveP": 0.6, "diveReach_m": 3.0, "rushFoulP": 0.04, "parryOutChance": 0.7, "edgeRefSpeed_mps": 25 }
       },
       "ai": {
