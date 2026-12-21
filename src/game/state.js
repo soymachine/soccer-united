@@ -779,12 +779,19 @@ export function hashState(state) {
 // [u8 ang, u8 (mag << 4) | buttons, u8 buttons2] (SYNTHESIS §4.3/§5; U10: + the third byte, SPRINT; U11: KEEPER bit 1).
 // ang 0 = +x (right), 64 = +y (down-screen), 128 = left, 192 = up.
 // ---------------------------------------------------------------------------
-export function createInput() { return { ang: 0, mag: 0, fire: false, fire2: false, shoot: false, thru: false, sprint: false, keeper: false }; }
+export function createInput() { return { ang: 0, mag: 0, fire: false, fire2: false, shoot: false, thru: false, sprint: false, keeper: false, skReq: 0 }; }
+// U56 (D-U56-2): skReq = a dribble request from the pad's right stick (engine/input/rstick.js), byte 2 bits 2..7
+// (6 bits; older frames carry 0 there = no request). 0 none; FLICK + d (d = 0..15, absolute direction d·TAU/16,
+// the InputFrame angle convention) = a flick; ZIG + d = a side-to-side flick starting toward d (stepover feinting
+// that way); SPIN + o·2 + w (o = 0..7 the octant the stick ends at, w = 1 when the sweep went the way the angle
+// grows) = a half circle (roulette); R3 = the stick pressed (stepover, side automatic).
+export const SKREQ = Object.freeze({ NONE: 0, FLICK: 1, ZIG: 17, SPIN: 33, R3: 49, MAX: 49 });
 
 /** Build an InputFrame from a stick vector (any length; clamped to 1). */
-export function inputFromVector(dx, dy, fire = false, fire2 = false, out = createInput(), shoot = false, thru = false, sprint = false, keeper = false) {
+export function inputFromVector(dx, dy, fire = false, fire2 = false, out = createInput(), shoot = false, thru = false, sprint = false, keeper = false, skReq = 0) {
   const l = Math.sqrt(dx * dx + dy * dy);
   out.fire = !!fire; out.fire2 = !!fire2; out.shoot = !!shoot; out.thru = !!thru; out.sprint = !!sprint; out.keeper = !!keeper;
+  out.skReq = skReq > 0 && skReq <= SKREQ.MAX ? skReq | 0 : 0;   // U56
   if (l < 1e-6) { out.ang = 0; out.mag = 0; return out; }
   out.ang = Math.round((atan2(dy, dx) / TAU) * 256) & 255;
   const m = Math.round((l > 1 ? 1 : l) * 15);
@@ -801,7 +808,7 @@ export function inputVector(inp, out = [0, 0]) {
 export function encodeInput(inp, out = new Uint8Array(INPUT_FRAME), offset = 0) {
   out[offset] = inp.ang & 255;
   out[offset + 1] = ((inp.mag & 15) << 4) | (inp.fire ? BUTTONS.FIRE : 0) | (inp.fire2 ? BUTTONS.FIRE2 : 0) | (inp.shoot ? BUTTONS.SHOOT : 0) | (inp.thru ? BUTTONS.THRU : 0);
-  out[offset + 2] = (inp.sprint ? BUTTONS2.SPRINT : 0) | (inp.keeper ? BUTTONS2.KEEPER : 0);
+  out[offset + 2] = (inp.sprint ? BUTTONS2.SPRINT : 0) | (inp.keeper ? BUTTONS2.KEEPER : 0) | (((inp.skReq | 0) & 63) << 2);   // U56: skReq bits 2..7
   return out;
 }
 /** Bytes → InputFrame. */
@@ -809,6 +816,7 @@ export function decodeInput(bytes, offset = 0, out = createInput()) {
   out.ang = bytes[offset]; const b = bytes[offset + 1];
   out.mag = b >> 4; out.fire = (b & BUTTONS.FIRE) !== 0; out.fire2 = (b & BUTTONS.FIRE2) !== 0; out.shoot = (b & BUTTONS.SHOOT) !== 0; out.thru = (b & BUTTONS.THRU) !== 0;
   out.sprint = (bytes[offset + 2] & BUTTONS2.SPRINT) !== 0; out.keeper = (bytes[offset + 2] & BUTTONS2.KEEPER) !== 0;
+  const q = bytes[offset + 2] >> 2; out.skReq = q <= SKREQ.MAX ? q : 0;   // U56 (codes above MAX: none)
   return out;
 }
 

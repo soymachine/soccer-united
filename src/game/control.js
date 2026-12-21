@@ -82,7 +82,7 @@ import {
   attackAngle, attackGoalY, planSpeed, otherSlot, RESTART_LOFT, RESTART_THRU, RESTART_SHOT
 } from './common.js';
 import { barFrac } from './kickplan.js';
-import { canSkill, skillPick, startSkill, skillControl, stepoverSide, SK } from './skills.js';   // U16/R1 dribbling moves; U17/R2 stepover side
+import { canSkill, skillPick, startSkill, skillControl, stepoverSide, skillFromRequest, REQ_STICK, SK } from './skills.js';   // U16/R1 dribbling moves; U17/R2 stepover side
 import { keeperArcSpot } from './ai/keeper.js';   // U17 J2: the single-player keeper's assisted repositioning
 
 // 16-direction stick LUT (dmath, built once at load: deterministic)
@@ -340,12 +340,18 @@ export function controlHumans(ctx, state, inputs) {
     if (owns) {
       const aim = mag > 0 ? ctx.stickAng[s] : p.face;
       // U16/R1 (D-U16-R1-2): SPRINT double tap → a dribbling move picked by the stick vs the run
-      if (dbl && c.shootT < 0 && c.loftT < 0 && c.thruT < 0 && canSkill(ctx, state, i)) {
-        let sub = skillPick(SKT, c.sprA, ctx.stickAng[s], mag);
-        if (sub === SK.STEPOVER) sub |= stepoverSide(ctx, state, i, c.sprA);   // U17/R2: neutral stick = stepover
+      // U56 (D-U56-2): or a right-stick request (InputFrame.skReq, held a few ticks by the input layer), judged
+      // against his facing with the same bands; a double tap in the same tick wins
+      const rq = SKT && SKT.enabled !== false && !dbl ? (inp?.skReq | 0) : 0;
+      if ((dbl || rq) && c.shootT < 0 && c.loftT < 0 && c.thruT < 0 && canSkill(ctx, state, i)) {
+        let sub, run, stick;
+        if (dbl) {
+          sub = skillPick(SKT, c.sprA, ctx.stickAng[s], mag); run = c.sprA; stick = ctx.stickAng[s];
+          if (sub === SK.STEPOVER) sub |= stepoverSide(ctx, state, i, c.sprA);   // U17/R2: neutral stick = stepover
+        } else { run = p.face; sub = skillFromRequest(ctx, state, i, rq, run); stick = REQ_STICK[0]; }
         if (sub) {
           c.fireT = -1; ctx.sprint[i] = 0;
-          startSkill(ctx, state, i, sub, c.sprA, ctx.stickAng[s]);
+          startSkill(ctx, state, i, sub, run, stick);
           skillControl(ctx, state, i, SPR && SPR.enabled !== false ? sprintMul(SPR, p.attr.speed) : 1);
           continue;
         }

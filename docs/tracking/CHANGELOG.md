@@ -5922,3 +5922,50 @@ Stream G2 (UI-U21 §6.1 row G2): every INTERNATIONAL CUP screen and the TEAM EDI
 - `src/version.js` 0.10.0 → 0.11.0 (U54 + U55). Deployed Firebase Hosting from the dev branch (owner: "Sí, despliega"); hosting version `b546bbe3ad544391`. main not merged (still aa2aca6).
 - Verified live (https://soccer-united-game.web.app): version.js serves 0.11.0; headless Chromium on the title and `?scene=match&cpu=1`, no console errors; `/.env` 404.
 - New `docs/tracking/prompts/U56-players-dribbles.md`: self-contained prompt for the next session (slimmer / taller v2 player model; dribble inventory + right-stick trigger for gamepad), with the deferred U55 follow-ups listed so they are not dropped (also in STATUS).
+
+## U56/players-dribbles — 2026-12-21
+- **Variant C player body (owner choice), default:**
+  - `data/model/body-v2.json` adds `girth` {body 0.83, limb 0.8} and `skeleton.stature` {torso 1.12, neck 1.07, leg 1.12, arm 1.08, shoulderW 0.9, hipW 0.86};
+  - `src/engine/anim/skeleton-v2.js`: bone-length factors applied before the derivation, with the lowest ankle or toe kept at its clip height (feet stay planted);
+  - `src/engine/model/body-v2.js`: radius factor per part class;
+  - `characters-v2.js` and `match3d.js` place the head and face from the derived pose (the face had lost its eyes).
+  - Measured against the old body: height +7.1 %, shoulders −11.4 %, waist −17 %, thigh −20 %.
+  - Tools: `tools/qa/u56-body-variants.mjs`, `docs/tracking/rounds/U56/body/`.
+- **Dribble inventory and a match video:** `tools/qa/u56-skill-video.mjs`, `u56-skill-human.mjs` and `u56-skill-video.py` → `docs/tracking/rounds/U56/regates-u56.mp4`.
+- **Right-stick dribble gestures (gamepad):**
+  - new `src/engine/input/rstick.js`: a deterministic per-poll recognizer that reports flick, zig-zag, half circle and R3;
+  - `gamepad.js` / `input/index.js`: output `skReq`, with an on/off option persisted in `su.rstick` (default on);
+  - `src/game/state.js`: `SKREQ` codes; the InputFrame carries `skReq` in byte 2, bits 2..7 (old frames decode to 0);
+  - `src/net/sync.js`: copies `skReq`; `src/net/room.js`: PROTO 11;
+  - `src/game/skills.js` `skillFromRequest` maps the request to a move:
+    - flick: through `skillPick` with the flick angle, like the SPRINT double tap;
+    - zig-zag: stepover feinting to the first side;
+    - half circle: roulette;
+    - R3: stepover with the side picked automatically;
+  - `src/game/control.js` starts the move. The double tap still works and takes priority.
+- **CONTROLS:** an `R-STICK DRIBBLE ON/OFF` button and gesture tips.
+- **DRIBBLE PRACTICE:**
+  - new `src/game/drill.js`: a 1 v 1 against one defender;
+  - a new row in the PLAY menu, plus `?go=drill`;
+  - `src/scenes/play.js` runs the drill hook in place of the replay.
+- **Why:** owner request. The gamepad is the target control: gestures on the right stick trigger dribbles.
+- **Tests:**
+  - new `tests/u56-rstick.test.mjs`: the recognizer; the InputFrame round trip; a flick gives the same move, start tick and state hash as the equivalent double tap;
+  - new `tests/u56-body-drill.test.mjs`: stature and girth, and the drill reps;
+  - `tests/critic-b2-net.test.mjs`: the fuzz randomises `skReq`;
+  - `tests/state.test.mjs`: the codec round-trip covers `skReq`;
+  - `tests/critic-b3-net.test.mjs`: 11 is now the valid version and 10 is rejected;
+  - `tests/model-v2.test.mjs`: the shoulder test compares against the derived joint;
+  - `nb.txt` (new) lists the U56 tests.
+  - No golden changed: `skReq` is 0 unless a pad gesture is made.
+- **Verified:**
+  - fake-gamepad Playwright run in DRIBBLE PRACTICE (`tools/qa/u56-rstick-drill.mjs`): 6 of 6 gestures gave the right move, about 7 ticks after the stick is released;
+  - video `docs/tracking/rounds/U56/practica-stick-derecho.mp4` (`tools/qa/u56-drill-video.py`);
+  - CONTROLS and PLAY screenshots show no page errors;
+  - full suite: 1031 of 1037 pass, 3 todo. The 3 failures were the two version tests (fixed and re-run) and the known match-view failure.
+- **Open:**
+  - test the feel on a real pad (dead zones and the 160° half-circle threshold are guesses, set in `RSTICK_DEFAULTS`);
+  - check header and keeper visuals with the taller body;
+  - keyboard and touch get no gestures (owner: not worth it).
+  - Deferred U55 items are kept: wall pass with the dragged forward, the dropping forward turning when unfollowed, cut-backs from the byline, through balls into the low block (72/130 cut out), late runners.
+- Report: `docs/research/U56-JUGADORES-REGATES.md`.

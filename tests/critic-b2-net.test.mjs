@@ -177,6 +177,7 @@ test('INPUT packet fuzz: exact 33 B (U10: 3-byte frames, was 25), every frame ro
       inp.ang = Math.floor(r.float() * 256); inp.mag = Math.floor(r.float() * 16); inp.fire = r.float() < 0.5; inp.fire2 = r.float() < 0.5; inp.shoot = r.float() < 0.5; inp.thru = r.float() < 0.5;   // U9: + THRU
       inp.sprint = r.float() < 0.5;   // U10: + SPRINT
       inp.keeper = r.float() < 0.5;   // U11: + KEEPER
+      inp.skReq = Math.floor(r.float() * 50);   // U56: + right-stick dribble request (0..SKREQ.MAX)
       encodeInput(inp, ring, k);
     }
     const newest = it % 5 === 0 ? (it % 10) : Math.floor(r.float() * 4e9);   // includes 0..9 (pre-start ticks)
@@ -188,7 +189,7 @@ test('INPUT packet fuzz: exact 33 B (U10: 3-byte frames, was 25), every frame ro
     for (let k = 0; k < 8; k++) {
       const t = newest - 7 + k;
       decodeInput(d.data, k * INPUT_FRAME, out);
-      if (t < 0) { assert.deepEqual(out, { ang: 0, mag: 0, fire: false, fire2: false, shoot: false, thru: false, sprint: false, keeper: false }); continue; }
+      if (t < 0) { assert.deepEqual(out, { ang: 0, mag: 0, fire: false, fire2: false, shoot: false, thru: false, sprint: false, keeper: false, skReq: 0 }); continue; }
       assert.deepEqual(out, decodeInput(ring, (t & mask) * INPUT_FRAME, createInput()), `tick ${t}`);
     }
   }

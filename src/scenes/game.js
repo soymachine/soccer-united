@@ -311,13 +311,14 @@ export async function create(ctx) {
         : sel.solo ? [{ team: hs, solo: true, player: sel.solo.player | 0, gkAssist: options.keeperAssist !== false }, null]   // U16 J1: single-player mode (one human, offline); U17 J2: KEEPER ASSIST
           : [{ team: hs }, null],
       ...(sel.solo ? { solo: { player: sel.solo.player | 0 } } : {}),
+      ...(sel.drill ? { drill: sel.drill } : {}),   // U56 (D-U56-3): DRIBBLE PRACTICE
       knockout: !!sel.knockout,                      // cup knockouts: extra time + shoot-out (rules.js)
       ...(sel.cup ? { cup: { ...sel.cup } } : {}),
       ...(sel.teamOverride ? { teamOverride: sel.teamOverride } : {}),   // U15: cup condition of the user's nation
       ...(sel.mgr ? { mgr: { ...sel.mgr } } : {}),                       // U18 M2: MANAGER fixture (full time → season)
       ...(sel.rules ? { rules: { ...sel.rules } } : {}),                 // U21: manager season rules { maxSubs, backPass } (play.js → setup.rules)
       ...(sel.extraTeams ? { extraTeams: sel.extraTeams } : {}),         // U18 M2: club teams (not in teams.json)
-      halfLength_s: matchHalf(), seed: nextSeed(), cond,   // U11: pitch + weather; U26: SIMULATION half
+      halfLength_s: sel.drill ? 1800 : matchHalf(), seed: nextSeed(), cond,   // U56: a practice runs 30 min a half; U11: pitch + weather; U26: SIMULATION half
       pitchScale: matchPitchScale(),   // U2; U26: the real pitch in SIMULATION
       ...(simMode() ? { sim: true } : {}),   // U26 (D-U26-2): OPTIONS → MODE SIMULATION
       // U5: SQUAD / TACTIC picks (menus) and the offside option; CPU sides adjust by the score
@@ -506,6 +507,7 @@ export async function create(ctx) {
     captureKey: (on) => input.captureKey(on),
     padMap: () => input.padMap,                                        // U24 (D-U24-6)
     setPadMap: (m) => { input.setPadMap(m); savePadMap(m); },
+    rstick: () => input.rstick, setRstick: (on) => input.setRstick(on),   // U56 (D-U56-2): right-stick dribbles (saved by gamepad.js)
     capturePad: (on) => input.capturePad(on),
     // U6: TEAM EDITOR (owner item 4): GAME's pure importer, Wikipedia fetch, custom teams
     importer: async () => { if (!TI) TI = await import('../game/teamimport/index.js'); return TI; },
@@ -777,6 +779,8 @@ export async function create(ctx) {
     await startMatch(matchCfg({ mode: q.p2 === '1' ? 'local2' : 'cpu', home: q.home || 'BRA', away: q.away || 'ARG', kits: undefined,
       ...(q.player != null && q.p2 !== '1' ? { solo: { player: Number(q.player) | 0 } } : {}) }));   // U16 J1 QA: &player=k = PLAYER MODE on slot k
     if (Number(q.half) > 0) match.state.aux.halfLen = Number(q.half);
+  } else if (q.go === 'drill') {   // U56: ?go=drill = DRIBBLE PRACTICE straight away
+    await startMatch(matchCfg({ mode: 'cpu', home: q.home || 'BRA', away: q.away || 'ARG', kits: undefined, drill: 'dribble' }));
   } else if (q.go === 'teams') { menus.go('play'); menus.openTeams(q.p2 === '1' ? 'local2' : 'cpu', null, q.solo === '1'); }   // U16 J1: &solo=1
   else if (q.go) { menus.go('play'); if (q.go !== 'play') menus.go(q.go); }
   // U21 dev / QA: ?uitest=1 shows the UI test screen (scenes/uikit.js) over the attract demo

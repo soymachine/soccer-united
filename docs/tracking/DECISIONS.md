@@ -2403,3 +2403,28 @@ browser tests.
   - ≤ 25 → ≤ 28 s per shot;
   - saves ≤ 0.75 → ≤ 0.82.
 - The aiThink allocation test now bounds the median over seeds 3–5. A single frozen state can sit on a rare deopt path: U54 seed 4 was 283 B; U55 seed 3 is 255 B.
+
+### D-U56-1: variant C player body, default; stature and girth are data (2026-12-21)
+- Owner chose variant C out of A/B/C.
+- `body-v2.json` `skeleton.stature` holds bone-length factors and `girth` holds radius factors. Factors of 1 give the old body exactly (tested).
+- This is presentation only: the sim, collisions and reach are unchanged.
+
+### D-U56-2: dribbles from right-stick gestures (2026-12-21)
+- The owner sees the gamepad as the target control.
+- **Gestures:**
+  - flick ahead → knock-on;
+  - flick to a side → cut to that side;
+  - flick back → drag-back;
+  - half circle (≥ 160° of sweep) → roulette;
+  - zig-zag side to side → stepover feinting toward the first side;
+  - R3 → stepover with the side picked automatically.
+- **Recognition:** done in the input layer, which may use floats and is not part of the sim. The result travels as a 6-bit code in the InputFrame (byte 2, bits 2..7). The sim maps it with integer and angle maths it already uses, so rollback and determinism hold.
+- **Netcode:** PROTO goes to 11 because older peers ignore the bits.
+- A flick goes through `skillPick` with the flick direction as the stick, which makes it exactly equivalent to a SPRINT double tap with the left stick in that direction (tested by state hash).
+- The double tap stays, and the gestures can be turned off in CONTROLS.
+
+### D-U56-3: DRIBBLE PRACTICE (2026-12-21)
+- An offline 1 v 1 drill to learn the gestures: the carrier starts 26 m from goal, with one defender 10 m ahead and the others parked away.
+- A rep ends when he beats the defender, loses the ball, or after 9 s.
+- Dead balls restart play at once.
+- It reuses the normal match scene, so it needs no new sim state: the hook only edits the state between steps, and it is offline only.

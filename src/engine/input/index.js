@@ -8,7 +8,8 @@
 //               tabPrev tabNext auto (U5: Q/E/Tab, Y; pad LB/RB, Y)
 //               pdown pmove pup pcancel { x, y, kind } (U6: menu pointer drag, frame px; a pup is followed by the tap)
 //   inp.textEntry(on, { full })        // U6: full = any printable char, case kept (team editor names / URLs)
-//   inp.player(slot, out)               // out = { dx, dy, fire, fire2, shoot, thru, sprint, keeper, look } for human slot 0 / 1
+//   inp.player(slot, out)               // out = { dx, dy, fire, fire2, shoot, thru, sprint, keeper, look, skReq } for human slot 0 / 1
+//                                       // (U56: skReq = pad right-stick dribble request, rstick.js; inp.rstick / setRstick(on))
 //   inp.setMode('menu' | 'play')        // touch overlay only in play
 //   inp.textEntry(on)                   // hidden <input> to raise the OS keyboard (room code, touch)
 //   inp.secondDevice()                  // a 2nd pad is connected (local 2P hint)
@@ -328,6 +329,8 @@ export function createInput({ getFrameRect, bindings = DEFAULT_BINDINGS, padMap 
     /** U24 (D-U24-6): the pad's in-match button map / replace it; capture the next button as { type: 'padcap', pad, btn }. */
     get padMap() { return pads.map; },
     setPadMap(m) { pads.setMap(m); },
+    get rstick() { return pads.rstick; },          // U56: right-stick dribble gestures on / off
+    setRstick(on) { pads.setRstick(on); },
     capturePad(on) { pads.capture(on); },
     player(slot, out) {
       const B = bindings[slot];
@@ -335,6 +338,7 @@ export function createInput({ getFrameRect, bindings = DEFAULT_BINDINGS, padMap 
       let fire = anyDown(B.fire), fire2 = anyDown(B.fire2), shoot = B.shoot ? anyDown(B.shoot) : false, thru = B.thru ? anyDown(B.thru) : false, sprint = B.sprint ? anyDown(B.sprint) : false;
       let keeper = B.keeper ? anyDown(B.keeper) : false;   // U11
       let look = B.look ? anyDown(B.look) : false;         // U17 J2
+      let skReq = 0;                                       // U56
       const p = pads.state(slot);
       if (p.connected) {
         if (p.dx || p.dy) { dx = p.dx; dy = p.dy; }
@@ -342,6 +346,7 @@ export function createInput({ getFrameRect, bindings = DEFAULT_BINDINGS, padMap 
         sprint = sprint || p.sprint;   // U10: RT
         keeper = keeper || p.keeper;   // U11: LT + RT
         look = look || p.look;         // U17 J2: L3
+        skReq = p.skReq;               // U56: right-stick dribble gesture
       }
       if (slot === 0 && touch.active) {
         if (touch.stick.mag > 0) { dx = touch.stick.dx; dy = touch.stick.dy; }
@@ -350,7 +355,7 @@ export function createInput({ getFrameRect, bindings = DEFAULT_BINDINGS, padMap 
         if (touch.dribActive) sprint = touch.dribSpr;   // U17/R2: the D button plays a SPRINT double tap (overrides S for 3 ticks)
         keeper = keeper || touch.keeper;   // U11: touch GK
       }
-      out.dx = dx; out.dy = dy; out.fire = fire; out.fire2 = fire2; out.shoot = shoot; out.thru = thru; out.sprint = sprint; out.keeper = keeper; out.look = look;
+      out.dx = dx; out.dy = dy; out.fire = fire; out.fire2 = fire2; out.shoot = shoot; out.thru = thru; out.sprint = sprint; out.keeper = keeper; out.look = look; out.skReq = skReq;
       return out;
     },
     dispose() {

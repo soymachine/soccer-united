@@ -35,7 +35,7 @@
 // Rare paths: these run only while a move is on (never in CPU-only matches), so a few boxed
 // doubles here do not touch the per-tick allocation budget of ordinary play.
 
-import { AT_NEVER, BALL_FLAGS } from './state.js';
+import { AT_NEVER, BALL_FLAGS, SKREQ } from './state.js';
 import { atan2, wrapAngle, DEG, sqrt, sincosAt, planSpeed, isBusy, isGK } from './common.js';
 import { rand } from '../engine/math/prng.js';
 
@@ -99,6 +99,39 @@ export function stepoverSide(ctx, state, i, run) {
   if (lat > 0.3) return 0;
   if (lat < -0.3) return SK_MIRROR;
   return state.tick & 1 ? SK_MIRROR : 0;
+}
+
+/**
+ * U56 (D-U56-2): the move a right-stick request asks for (InputFrame.skReq, state.js SKREQ), judged against
+ * the run `run` (his facing) with the same bands as the SPRINT double tap (skillPick):
+ *   FLICK + d   the flick direction d·TAU/16 as the stick at the second tap (KNOCK-ON / CUT / ROULETTE / DRAG-BACK)
+ *   ZIG + d     STEPOVER feinting toward d's side of the run (d ahead / behind: stepoverSide)
+ *   SPIN + o,w  ROULETTE to the side the stick ended at (octant o); ended ahead / behind: w = 1 (the sweep went the
+ *               way the angle grows: from behind that ends on his left) → his left
+ *   R3          STEPOVER, side automatic (stepoverSide)
+ * Returns the subtype (0 = none); REQ_STICK[0] = the stick angle startSkill gets (the knock-on's push direction).
+ */
+export const REQ_STICK = new Float64Array(1);
+const TAU16 = (2 * Math.PI) / 16, TAU8 = (2 * Math.PI) / 8;
+export function skillFromRequest(ctx, state, i, q, run) {
+  const S = ctx.T.gameplay.skill;
+  REQ_STICK[0] = run;
+  if (!(q > 0) || q > SKREQ.MAX) return 0;
+  if (q < SKREQ.ZIG) { const a = (q - SKREQ.FLICK) * TAU16; REQ_STICK[0] = a; return skillPick(S, run, a, 1); }
+  if (q < SKREQ.SPIN) {
+    if (!S.stepover) return 0;
+    const d = wrapAngle((q - SKREQ.ZIG) * TAU16 - run), ad = d < 0 ? -d : d;
+    if (ad < 20 * DEG || ad > 160 * DEG) return SK.STEPOVER | stepoverSide(ctx, state, i, run);
+    return SK.STEPOVER | (d < 0 ? SK_MIRROR : 0);
+  }
+  if (q < SKREQ.R3) {
+    if (!S.roulette) return 0;
+    const o = (q - SKREQ.SPIN) >> 1, w = (q - SKREQ.SPIN) & 1;
+    const d = wrapAngle(o * TAU8 - run), ad = d < 0 ? -d : d;
+    if (ad < 30 * DEG || ad > 150 * DEG) return SK.ROULETTE | (w ? SK_MIRROR : 0);
+    return SK.ROULETTE | (d < 0 ? SK_MIRROR : 0);
+  }
+  return S.stepover ? SK.STEPOVER | stepoverSide(ctx, state, i, run) : 0;
 }
 
 /** Player i (the carrier) may start a move now. */

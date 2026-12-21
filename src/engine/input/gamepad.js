@@ -11,7 +11,8 @@
 // B (1) = B / fire2 (U9: lofted pass with the ball, switch without), X (2) = SHOOT (U7), Y (3) = THRU (U9:
 // through pass with the ball, switch without), LB (4) / RB (5) = sw (U9: switch only), RT (7) = SPRINT (U10, held),
 // LT (6) + RT (7) pressed together = keeper (U11: select / leave the goalkeeper), L3 (10) = look (U17 J2, held),
-// Start (9) = pause. Nav types: up down left right fire back pause
+// Start (9) = pause. U56 (D-U56-2): the right stick (axes 2 / 3) + R3 (11) = dribble gestures (rstick.js) →
+// state(i).skReq while gp.rstick is on (OPTIONS / CONTROLS, saved as 'su.rstick'; default on). Nav types: up down left right fire back pause
 // (U5: LB (4) / RB (5) = tabPrev / tabNext, Y (3) = auto — SQUAD / TACTIC screen).
 // U21 (UI-U21.md §2): X (2) = ctx, SELECT/BACK (8) = info, LT (6) / RT (7) = pageUp / pageDown.
 // These four are emitted always; input/index.js passes them on only in menu mode (in play
@@ -24,6 +25,12 @@ const REPEAT_FIRST = 18, REPEAT_EVERY = 6;   // ticks
 // Map: action → button indices (W3C standard). keeper [] = LT + the SPRINT button(s) together (U11). The
 // menu navigation keeps the physical layout (A = OK, B = back, d-pad / stick); SELECT (8), START (9) and the
 // d-pad (12-15) are reserved. Saved as 'su.pad'.
+import { createStickGestures } from './rstick.js';
+
+/** U56: right-stick dribbles on / off (saved; default on). */
+export function loadRstick(storage = globalThis.localStorage) { try { return storage?.getItem('su.rstick') !== '0'; } catch { return true; } }
+export function saveRstick(on, storage = globalThis.localStorage) { try { storage?.setItem('su.rstick', on ? '1' : '0'); } catch { /* private mode */ } }
+
 export const PAD_ACTIONS = Object.freeze(['fire', 'fire2', 'shoot', 'thru', 'sw', 'sprint', 'look', 'keeper']);
 export const DEFAULT_PAD_MAP = Object.freeze({ fire: [0], fire2: [1], shoot: [2], thru: [3], sw: [4, 5], sprint: [7], look: [10], keeper: [] });
 export const PAD_RESERVED = new Set([8, 9, 12, 13, 14, 15]);
@@ -68,16 +75,19 @@ export function rebindPad(m, a, k) {
 }
 
 export function createGamepads(nav = typeof navigator !== 'undefined' ? navigator : null, now = () => performance.now()) {
-  const pads = [0, 1, 2, 3].map(() => ({ connected: false, dx: 0, dy: 0, fire: false, fire2: false, shoot: false, thru: false, sw: false, sprint: false, keeper: false, look: false, start: false,
+  const pads = [0, 1, 2, 3].map(() => ({ connected: false, dx: 0, dy: 0, skReq: 0, gest: createStickGestures(), fire: false, fire2: false, shoot: false, thru: false, sw: false, sprint: false, keeper: false, look: false, start: false,
     prev: { u: false, d: false, l: false, r: false, a: false, b: false, s: false, lb: false, rb: false, y: false, x: false, sel: false, lt: false, rt: false },
     cur: { u: false, d: false, l: false, r: false, a: false, b: false, s: false, lb: false, rb: false, y: false, x: false, sel: false, lt: false, rt: false },
     hold: 0, lastUse: 0 }));
-  let seen = false, map = copyPadMap(DEFAULT_PAD_MAP), capture = false;
+  let seen = false, map = copyPadMap(DEFAULT_PAD_MAP), capture = false, rstick = loadRstick();
   if (typeof window !== 'undefined') window.addEventListener('gamepadconnected', () => { seen = true; });
   // pads connected before this page loaded show up on the first button press as a gamepadconnected event too
   const gp = {
     count: 0,
     lastUse: 0,
+    /** U56: right-stick dribble gestures on / off. */
+    get rstick() { return rstick; },
+    setRstick(on) { rstick = !!on; saveRstick(rstick); for (const p of pads) { p.gest.reset(); p.skReq = 0; } },
     state: (i) => pads[i],
     /** U24: the in-match button map in use / replace it. */
     get map() { return map; },
@@ -91,7 +101,7 @@ export function createGamepads(nav = typeof navigator !== 'undefined' ? navigato
       gp.count = 0;
       for (let i = 0; i < 4; i++) {
         const p = pads[i], g = list && list[i];
-        if (!g || !g.connected) { p.connected = false; p.dx = p.dy = 0; p.fire = p.fire2 = p.shoot = p.thru = p.sw = p.sprint = p.keeper = p.look = p.start = false; continue; }
+        if (!g || !g.connected) { p.connected = false; p.dx = p.dy = 0; p.skReq = 0; p.gest.reset(); p.fire = p.fire2 = p.shoot = p.thru = p.sw = p.sprint = p.keeper = p.look = p.start = false; continue; }
         p.connected = true; gp.count++;
         const btn = (k) => !!(g.buttons[k] && (g.buttons[k].pressed || ((k === 6 || k === 7) && g.buttons[k].value > 0.3)));   // triggers: analog > 30 %
         const any = (ks) => { for (let j = 0; j < ks.length; j++) if (btn(ks[j])) return true; return false; };
@@ -101,6 +111,7 @@ export function createGamepads(nav = typeof navigator !== 'undefined' ? navigato
           for (let k = 0; k < 20; k++) { const on = btn(k); if (on && !prev[k] && got < 0) got = k; prev[k] = on ? 1 : 0; }
           if (got >= 0) onNav('padcap', i, got);
           p.dx = p.dy = 0; p.fire = p.fire2 = p.shoot = p.thru = p.sw = p.sprint = p.keeper = p.look = p.start = false;
+          p.skReq = 0; p.gest.reset();
           continue;
         }
         let dx = g.axes[0] || 0, dy = g.axes[1] || 0;
@@ -112,6 +123,10 @@ export function createGamepads(nav = typeof navigator !== 'undefined' ? navigato
         p.thru = any(map.thru); p.sw = any(map.sw); p.sprint = any(map.sprint);
         p.keeper = map.keeper.length ? any(map.keeper) : p.sprint && btn(6);
         p.look = any(map.look);
+        // U56: right-stick gestures (R3 = button 11 unless the map gave it to an action)
+        let r3 = btn(11);
+        if (r3) for (const a of PAD_ACTIONS) if (map[a].includes(11)) { r3 = false; break; }
+        p.skReq = rstick ? p.gest.update(g.axes[2] || 0, g.axes[3] || 0, r3) : 0;
         // (U21: a reused object per pad; was a fresh literal per poll)
         const cur = p.cur;
         // menus: the physical layout, whatever the in-match map (U24)

@@ -38,6 +38,7 @@ import { createBallView } from '../game/view/ball.js';
 import { createHud } from '../game/hud.js';
 import { createDirector } from '../game/director.js';
 import { createReplay } from '../game/replay.js';
+import { createDribbleDrill } from '../game/drill.js';   // U56 (D-U56-3): DRIBBLE PRACTICE
 import { PX } from '../game/pitch.js';
 import { createWeatherView } from '../game/view/weather.js';
 import { posAid } from '../game/posaid.js';   // U17 J2: single-player position aid
@@ -113,12 +114,14 @@ export async function createPlay({ T, teams, renderer, input = null, lib = null,
   const soloSlot = humans ? humans.findIndex((h) => h && h.solo) : -1;
   if (soloSlot >= 0) cam.setSolo(soloSlot);
   cam.reset(state);
-  const replay = online ? null : createReplay({ T, setup });
+  // U56: DRIBBLE PRACTICE re-arranges the state after each step (offline only; no replay of it)
+  const drill = cfg.drill === 'dribble' && !online ? createDribbleDrill(T) : null;
+  const replay = online || drill ? null : createReplay({ T, setup });
   const director = createDirector({ T, cam, replay, audio, online, sfx: cfg.sfx !== false });
   director.start(state);
 
   const frames = [createInput(), createInput()];
-  const vec = { dx: 0, dy: 0, fire: false, fire2: false, shoot: false, thru: false, sprint: false, keeper: false, look: false };
+  const vec = { dx: 0, dy: 0, fire: false, fire2: false, shoot: false, thru: false, sprint: false, keeper: false, look: false, skReq: 0 };
   // U17 J2: single-player position aid (hud.js drawPosAid) — filled per render from the sim context that stepped
   const aid = { on: false, slot: soloSlot, x: 0, y: 0, d: 0 }, aidOut = new Float64Array(3);
   const inputs = [null, null];
@@ -130,7 +133,7 @@ export async function createPlay({ T, teams, renderer, input = null, lib = null,
     // no human kick-off while the camera still pans to the ball (the 1.4 s intro pan,
     // post-goal pans): the buttons read as released until it arrives (B3-fix-ui)
     if (state.phase === 'kickoff' && cam.mode === 'pan') { vec.fire = false; vec.fire2 = false; vec.shoot = false; vec.thru = false; }
-    return inputFromVector(vec.dx, vec.dy, vec.fire, vec.fire2, frames[slot], vec.shoot, vec.thru, vec.sprint, vec.keeper);   // U10: + SPRINT; U11: + KEEPER
+    return inputFromVector(vec.dx, vec.dy, vec.fire, vec.fire2, frames[slot], vec.shoot, vec.thru, vec.sprint, vec.keeper, vec.skReq);   // U10: + SPRINT; U11: + KEEPER; U56: + right-stick dribble
   }
   const NO_EVENTS = [];
   const evBuf = [];
@@ -150,7 +153,7 @@ export async function createPlay({ T, teams, renderer, input = null, lib = null,
   const hudReplay = { state: null, prev: null, alpha: 1, camPx: null, replay: true, paused: false, radar: false, quickRestarts: true, net: null, roots: null };
 
   const pr = {
-    online, setup, state, prev, cam, view, hud, mv, session, director, replay, sim,   // sim: local sim context (debug retune)
+    online, setup, state, prev, cam, view, hud, mv, session, director, replay, sim, drill,   // sim: local sim context (debug retune); drill: U56 DRIBBLE PRACTICE
     solo: soloSlot >= 0,                            // U16 J1: single-player mode (radar forced on, ball arrow)
     qaLook: null,                                   // U17 J2 QA: true / false forces LOOK (null = the input)
     qaAid: false,
@@ -170,7 +173,8 @@ export async function createPlay({ T, teams, renderer, input = null, lib = null,
         inputs[0] = humans[0] ? readInput(0) : null;
         inputs[1] = humans[1] ? readInput(1) : null;
         ev = sim.step(state, inputs);
-        replay.record(state, inputs, ev);
+        if (drill) drill.after(state);
+        else replay.record(state, inputs, ev);
       }
       if (ev) wv.onEvents(ev);                       // U11: splashes on wet / snow / mud
       // U17 J2 (D-U17-J2-5): LOOK held (B / L / pad L3) = the single-player camera looks at the play (presentation only)
@@ -183,7 +187,7 @@ export async function createPlay({ T, teams, renderer, input = null, lib = null,
       cam.update(state, 1 / 60);
       hud.update(state, ev);
       director.live(state, ev || NO_EVENTS);
-      if (director.holdSim) replay.bind(mv);         // the replay draws take the live kits / looks
+      if (director.holdSim && replay) replay.bind(mv);         // the replay draws take the live kits / looks
       // keep the fire state current while live: a button still held from the goal must not skip the replay
       for (let k = 0; k < 2; k++) { const f = inputs[k]; fireWas[k] = f ? (f.fire || f.fire2) : true; }
       return ev || NO_EVENTS;
@@ -195,7 +199,7 @@ export async function createPlay({ T, teams, renderer, input = null, lib = null,
         view.frameW = layout.fw; view.frameH = layout.fh;
         cam.setView(layout.fw, layout.fh);
       }
-      if (director.showReplay && replay.viewAt(director.vTick, view, director.vFrac)) {
+      if (director.showReplay && replay && replay.viewAt(director.vTick, view, director.vFrac)) {
         // replay: the recorded frame (figures, ball, camera) + REPLAY tag, tape noise
         if (layer && hudOpts) {
           const rs = replay.stateAt(director.vTick) || state;

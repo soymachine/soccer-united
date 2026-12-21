@@ -526,6 +526,8 @@ export function createMenus({ teams, options, env }) {
   const padMap = () => env.padMap?.() || DEFAULT_PAD_MAP;
   const defaultPad = () => PAD_ACTIONS.every((a) => padMap()[a].join() === DEFAULT_PAD_MAP[a].join());
   function setPadMap(mp) { env.setPadMap?.(mp); }
+  const rstick = () => env.rstick?.() !== false;               // U56: right-stick dribbles
+  function setRstick(on) { env.setRstick?.(on); }
   function startPadCapture(a) { if (ctl.wait) stopCapture(); ctl.padWait = a; env.capturePad?.(true); }
   function stopPadCapture() { ctl.padWait = null; env.capturePad?.(false); }
   function controlsInput(ev) {
@@ -582,6 +584,8 @@ export function createMenus({ teams, options, env }) {
           { label: 'VS CPU', fire: () => openTeams('cpu') },
           // U16 J1 (D-U16-J1-5): single-player mode — you are ONE footballer of your team for the whole match
           { label: 'PLAYER MODE', fire: () => openTeams('cpu', null, true) },
+          // U56 (D-U56-3): one man to beat, again and again (game/drill.js)
+          { label: 'DRIBBLE PRACTICE', fire: () => env.actions('start', { mode: 'cpu', home: 'BRA', away: 'ARG', drill: 'dribble' }) },
           { label: 'INTERNATIONAL CUP', fire: () => cup.open() },
           { label: 'MANAGER', fire: () => mgr.open() },   // U18 M2: 1990-91 club seasons (view/manager-screens.js)
           { label: 'LOCAL 2 PLAYERS', disabled: !!touch, hint: hint2, fire: () => openTeams('local2') },
@@ -1359,6 +1363,7 @@ export function createMenus({ teams, options, env }) {
     // CONTROLS
     ctl, keys, setKeys, startCapture, stopCapture, controlsInput, KEY_ROWS, keyLabel, defaultKeys, note, DEFAULT_BINDINGS,
     padMap, setPadMap, startPadCapture, stopPadCapture, defaultPad, PAD_ACTIONS, PAD_LABEL, padActionLabel, DEFAULT_PAD_MAP,   // U24
+    rstick, setRstick,   // U56
     // HOW TO PLAY
     HOW, HOW2, get howPage() { return howPage; }, set howPage(v) { howPage = v ? 1 : 0; },
     // BALL PHYSICS

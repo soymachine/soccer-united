@@ -104,7 +104,15 @@ export function createControls(m, api, fm) {
       py += lh;
     }
     if (py + lh <= half - 20) { keycap(L, px0 + 6, py - 1, 'START', 'pad'); T(L, 'PAUSE (FIXED)', px0 + 6 + keycapW('START') + 5, py, C.GR); py += lh; }
-    button(ui, 'ct:padreset', px0 + 6, half - (compact ? 18 : 21), 'RESET PAD', { group: 'acts', disabled: api.defaultPad(), fire: () => { api.setPadMap(api.DEFAULT_PAD_MAP); api.note('PAD RESET'); }, tip: ['ALL PAD BUTTONS BACK TO THE DEFAULTS'] });
+    const rbx = px0 + 6 + button(ui, 'ct:padreset', px0 + 6, half - (compact ? 18 : 21), 'RESET PAD', { group: 'acts', disabled: api.defaultPad(), fire: () => { api.setPadMap(api.DEFAULT_PAD_MAP); api.note('PAD RESET'); }, tip: ['ALL PAD BUTTONS BACK TO THE DEFAULTS'] }) + 6;
+    // U56 (D-U56-2): right-stick dribble gestures on / off
+    if (api.rstick) {
+      const rs = api.rstick();
+      button(ui, 'ct:rstick', rbx, half - (compact ? 18 : 21), compact ? (rs ? 'RS ON' : 'RS OFF') : (rs ? 'R-STICK DRIBBLE ON' : 'R-STICK DRIBBLE OFF'), {
+        group: 'acts', fire: () => { api.setRstick(!rs); api.note(rs ? 'R-STICK DRIBBLES OFF' : 'R-STICK DRIBBLES ON'); },
+        tip: ['DRIBBLE WITH THE RIGHT STICK, RELATIVE TO YOUR RUN:', { s: 'FLICK AHEAD KNOCK-ON  SIDE CUT  BACK DRAG-BACK', ink: C.GR }, { s: 'HALF CIRCLE ROULETTE  SIDE-SIDE / R3 STEPOVER', ink: C.GR }],
+      });
+    }
     if (!compact) {
       pane(L, px0, half + 3, x1, bot, { title: 'TOUCH', right: 'SEE TOUCH LAYOUT' });
       let ty = half + 19;
