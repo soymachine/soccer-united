@@ -6156,3 +6156,4 @@ Stream G2 (UI-U21 §6.1 row G2): every INTERNATIONAL CUP screen and the TEAM EDI
   - the shapes the owner picks still need applying to `data/model/body-v2.json`;
   - not deployed.
 - **Report:** `docs/research/U59-EDITOR-ANIMACIONES.md`.
+- Deployed as v0.15.0 (src/version.js bumped; hosting f5c39cbab617d035). Verified live: version.js serves 0.15.0, /.env 404, no console errors on /, ?go=match and ?scene=poses. main fast-forwarded.
