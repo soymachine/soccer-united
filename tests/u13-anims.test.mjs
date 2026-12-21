@@ -135,6 +135,7 @@ function chargeFoul(o = {}) {
   T.ai.roles.doubleChance = 0; T.ai.roles.offerN = 0; T.ai.roles.wingRunEvery_s = 0; T.ai.formations.bascula = 0;
   // U54: the staged foul keeps the pre-U54 movers (CPU sprint, box-edge line, loose-ball hand-over move the charger / victim)
   T.ai.roles.turbo = { chase_m: 0, run_m: 0, carryFree_m: 0 }; T.ai.formations.boxFloor_m = 0; T.ai.switching.looseTake_s = 0;
+  T.ai.roles.pin.from = 0; T.ai.roles.follow.out_m = 0; T.ai.roles.gapRun.stepOut_m = 0; T.ai.roles.dummy.every_s = 0; T.ai.utility.throughShort.minSpace_m = 0;   // U55 low-block behaviours off: a staged foul
   const st = createMatch(matchSetup(D.teams, { seed: o.seed ?? 5, home: 'ENG', away: 'FRA', halfLength_s: 150, humans: [null, { team: 1 }] }));
   const ctx = createSim(T);
   ctx.step(st, [null, null]);

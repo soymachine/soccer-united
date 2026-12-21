@@ -20,7 +20,8 @@ function runRoles(seed, ticks, home = 'ESP', away = 'BRA') {
     const r = sim.aiw.role, b = st.ball;
     let nOffer = [0, 0];
     for (let i = 0; i < 22; i++) {
-      if (r[i] === ROLE.RUN) seen.run++;
+      if (r[i] === ROLE.RUN && sim.aiw.markOf[i] < 2) seen.run++;   // U55: winger runs only (markOf 2-4 = AMAGO / third man / gap run)
+      if (r[i] === ROLE.RUN && sim.aiw.markOf[i] >= 2 && sim.aiw.call[i]) seen.call--;
       if (r[i] === ROLE.DOUBLE) seen.double++;
       if (sim.aiw.call[i]) seen.call++;
       if (r[i] === ROLE.OFFER) {

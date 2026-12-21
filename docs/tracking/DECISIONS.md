@@ -2365,3 +2365,41 @@ browser tests.
 ### D-U55-0: owner principle — realism means on-pitch behaviour, not matching statistics (2026-12-21)
 - Owner, on the low-block round: realism is "comportamientos en el campo que den paso a tácticas, estrategias, etc." more than making the simulation's numbers match reality.
 - From U55 on, a behaviour that is football-correct and gives the players a tactic to use (or to beat) is the goal. The probes' real-data bands and the fun bands are guards to report, not targets to tune to.
+
+### D-U55-1: short through ball into the pocket behind a low line (R30, 2026-12-21)
+- The CPU through ball needed `throughMinSpace_m` (40 m, pitch-scaled) behind the line. With the line at the box edge it was never tried in the last third. The owner was right: a higher line leaves space behind it.
+- `ai.utility.throughShort`: {minSpace_m 12, lead_m 4, keeper_m 6, gainMul 0.7, passerMin_m 22}.
+  - When the space behind the line is between 12 m and throughMinSpace_m, the ball is played at least 4 m beyond the line and stops 6 m short of the goal line.
+  - The passer must be at least 22 m from the goal line.
+- At gainMul 1, the 3 v 1 academy (30 seeds) passed instead of shooting: shot 0.13, goal 0.03. With 0.7: shot 0.40.
+
+### D-U55-2/3: AMAGO and the third man (R30, 2026-12-21)
+- `ai.roles.dummy` {every_s 5, check_s 0.6, go_s 1.4, check_m 5, go_m 10, from 0.6, near_m 8, range_m 40, third 1, thirdNear_m 30}.
+- A forward on the last line comes short, then spins in behind, calling for the ball. While he comes short, the nearest midfielder runs into his lane.
+- The phase comes from the tick, so the behaviour is stateless and rollback-safe, like the U15 winger runs.
+- Alone it does not open space: the low block was zonal, and its markers stood ~11 m off and did not follow. Hence D-U55-4.
+
+### D-U55-4: SALIR CON EL DELANTERO, the defender follows the forward in front of his line (R30, 2026-12-21)
+- `ai.roles.follow` {out_m 10, reach_m 35, zone_m 9, n 1}.
+- An opposing FW or MF (not the carrier) in front of our line, from line − 2 to line + 10 m and within 35 m of the ball, is marked by the free DF in or near the line who is laterally nearest. That DF steps out with him; the rest of the line holds.
+- Before this, in a low block, forwards in the last 40 % were marked 5 % of the time and DFs held zone 93 % of the time.
+- The strongest single effect on goals: AI-vs-AI goals 1.50 → 1.02 on its own.
+
+### D-U55-5: FIJAR LA LÍNEA (R30, 2026-12-21)
+- `ai.roles.pin` {from 0.5, fw_m 1.5, mf_m 9}: in possession with the ball beyond 0.5·L:
+  - a forward's support spot is at least on the opponents' last line;
+  - a midfielder ahead of the ball takes the pocket 9 m short of it.
+- Measured before: the forwards stood 10–50 m in front of a low block, with no one to follow and no gap to attack.
+
+### D-U55-6: ATACAR LA ESPALDA DEL CENTRAL (R30, 2026-12-21)
+- `ai.roles.gapRun` {stepOut_m 4, drag_m 3, runNear_m 22}.
+- When a DF has been dragged 4 m or more out of his line by one of ours, our nearest other onside FW or MF runs into his lane, calling for the ball.
+
+### D-U55-7: everything on, the box-edge line included; fun bands lowered (owner "Encender todo", 2026-12-21)
+- `ai.formations.boxFloor_m` 16.5 and D-U55-1..6 are on, in arcade and SIMULATION alike.
+- AI-vs-AI (60 × 2×150 s, EQUILIBRADO): goals 1.50 → 0.77, 24.5 s per shot, saves 0.80.
+- Fun bands (`tools/qa/fun.mjs`) changed under D-U55-0 (behaviour first):
+  - goals ≥ 1.5 → ≥ 0.7;
+  - ≤ 25 → ≤ 28 s per shot;
+  - saves ≤ 0.75 → ≤ 0.82.
+- The aiThink allocation test now bounds the median over seeds 3–5. A single frozen state can sit on a rare deopt path: U54 seed 4 was 283 B; U55 seed 3 is 255 B.

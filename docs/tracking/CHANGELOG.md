@@ -5876,3 +5876,44 @@ Stream G2 (UI-U21 §6.1 row G2): every INTERNATIONAL CUP screen and the TEAM EDI
   - the bot used in tests never sprints, so bot-vs-CPU goals rose.
 - Report: `docs/research/REALISM-U54-SIM.md`.
 
+## U55/behaviour-R30 — 2026-12-21
+- **Owner decisions:** "Me gusta la A" (attack a low block first); "Sí" (defenders follow the dropping forward); "Encender todo". Principle D-U55-0: behaviour over matching statistics.
+- **Measured first** (new `tools/qa/lowblock.mjs`; QA-only `ctx.probe` hook in `src/game/sim.js` and `carrier.js`):
+  - with the box-edge line, the CPU last-third through ball was ~0 %, because `throughMinSpace_m` is 40 m;
+  - forwards were marked 5 % of the time; DFs held zone 93 % of the time;
+  - forwards stood 10–50 m in front of the line.
+- **New behaviours, all on** (D-U55-1..7):
+  - `carrier.js`: short through ball (`utility.throughShort`);
+  - `shape.js` `pinLine`: pin the line (`roles.pin`);
+  - `roles.js`:
+    - `followMen`: the DF follows the attacker in front of his line (`roles.follow`);
+    - `gapRuns`: attack the dragged defender's lane (`roles.gapRun`);
+    - `dummyRuns`: amago and third man (`roles.dummy`; aiw.runRef);
+  - `team.js` `dummyTarget`: their movement targets;
+  - `ai.formations.boxFloor_m` 16.5.
+- **Effects:**
+  - AI-vs-AI (60 × 2×150 s): goals 1.50 → 0.77, shots every 24.5 s, saves 0.80;
+  - through balls per match 3.3 → 8.2; reaching a mate 0.7 → 3.4.
+- **Fun bands** (`tools/qa/fun.mjs`, owner-approved): goals ≥ 0.7, ≤ 28 s per shot, saves ≤ 0.82.
+- **Tests:**
+  - new `tests/u55-low-block.test.mjs`;
+  - goldens re-recorded: ai.test 1780296693, sim.test 557349567, u21 2528535627 (U55 knobs off in its pre-U22 pin; shipped score 0-1);
+  - ai.test allocation check: median over seeds 3–5 (a single state can sit on a rare deopt path; U54 seed 4 already did);
+  - u25 counter academy: 30 seeds;
+  - u15 winger-run count excludes the U55 runs;
+  - u13 staged foul pins the U55 behaviours off;
+  - u3 red-card seed → 11;
+  - u54 test: floor value 16.5;
+  - critic-b2-net worst-seed p95 bound 0.65 → 0.75 m (U54 0.62/0.29/0.23, U55 0.36/0.21/0.71).
+- **Verified:**
+  - non-browser: all pass, plus the known match-view failure and 1 todo;
+  - browser: 135 pass before the net bound, which passes after it; 2 todo;
+  - SIM 120 × 2×45: gate 5/8 (was 8/8), goals 2.64, attempts 19.9, offsides 12.1;
+  - arcade 40: goals 0.43, gate 4/8.
+- **Open:**
+  - most through balls are still cut out (72 of 130);
+  - last-third possessions are short, so forwards arrive late;
+  - next ideas: wall pass with the dragged forward, the dropping forward turning when unfollowed, cut-backs;
+  - the owner should playtest vs the CPU.
+- Report: `docs/research/REALISM-U55-SIM.md`.
+

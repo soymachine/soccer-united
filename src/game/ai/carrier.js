@@ -192,7 +192,7 @@ function decide(ctx, state, i) {
   // through ball into the pocket between a low line and the keeper (space minSpace_m .. throughMinSpace_m):
   // lead ≥ lead_m, stopping keeper_m short of the goal line; the race with the keeper decides it
   const offL = ctx.aiw.offLine[team], space = LENGTH - offL, TS = U.throughShort;
-  const shortOn = TS !== undefined && TS.minSpace_m > 0 && space < U.throughMinSpace_m && space >= TS.minSpace_m;
+  const shortOn = TS !== undefined && TS.minSpace_m > 0 && space < U.throughMinSpace_m && space >= TS.minSpace_m && LENGTH - depth >= TS.passerMin_m;   // from outside the box: inside it he shoots
   if ((shortOn || space >= U.throughMinSpace_m) && depth > LENGTH * U.throughMinDepth) {
     const plT = ctx.T.gameplay.player, lf = U.throughLeadFrac * space, kM = shortOn ? TS.keeper_m : U.throughKeeper_m;
     const lMin = shortOn ? TS.lead_m : U.throughLead_m;

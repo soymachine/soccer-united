@@ -13,7 +13,7 @@ import { ownGoalY, attackSign } from '../src/game/common.js';
 const D = loadData();
 
 test('U54 line: with boxFloor_m on, never deeper than the box edge with the ball far; CPU sprints when chasing', () => {
-  assert.equal(D.T.ai.formations.boxFloor_m, 0, 'shipped off (D-U54-1, owner decision pending)');
+  assert.equal(D.T.ai.formations.boxFloor_m, 16.5, 'on since U55 (owner: "Encender todo", D-U55-7)');
   assert.equal(D.T.gameplay.simulation.overlay.ai.roles.turbo.chase_m, 0, 'CPU turbo off in SIMULATION (D-U54-2)');
   const T1 = loadData().T; T1.ai.formations.boxFloor_m = 16.5;   // the mechanism with the owner's value
   const F = T1.ai.formations;

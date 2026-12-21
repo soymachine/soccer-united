@@ -300,12 +300,16 @@ export function summarize(ms) {
   };
   s.acceptance = {
     // U27 (D-U27-3): floor 2 → 1.5 goals: the CPU strike error (realism first, owner U26/U27) takes arcade to ~1.6
-    goals: { value: s.goalsPerMatch, target: '1.5–8', pass: s.goalsPerMatch >= 1.5 && s.goalsPerMatch <= 8 },
+    // U55 (D-U55-7, owner "Encender todo"): floor 1.5 → 0.7: the low block at the box edge and the defender who
+    // follows the dropping forward take AI-vs-AI to ~0.77 (behaviour first, D-U55-0)
+    goals: { value: s.goalsPerMatch, target: '0.7–8', pass: s.goalsPerMatch >= 0.7 && s.goalsPerMatch <= 8 },
     stuck: { value: s.stuckStates, target: '0', pass: s.stuckStates === 0 },
     restartDead: { value: s.restartDeadMedian_s, target: '≤ 3 s median', pass: s.restartDeadMedian_s <= 3 },
-    shotRate: { value: s.secondsPerShot, target: '≤ 25 s per shot', pass: s.secondsPerShot <= 25 },
+    // U55 (D-U55-7): ≤ 25 → ≤ 28 s (the low block: ~26.4 s)
+    shotRate: { value: s.secondsPerShot, target: '≤ 28 s per shot', pass: s.secondsPerShot <= 28 },
     // U1 (D-U1-ai-7): upper bound 0.70 → 0.75 — the owner asked for a keeper that saves more (target 0.65–0.75, D-U1-8)
-    saveRate: { value: s.saveRate, target: '0.45–0.75', pass: s.saveRate >= 0.45 && s.saveRate <= 0.75 },
+    // U55 (D-U55-7): upper 0.75 → 0.82 (shots from outside a low block: ~0.80)
+    saveRate: { value: s.saveRate, target: '0.45–0.82', pass: s.saveRate >= 0.45 && s.saveRate <= 0.82 },
     aiBudget: { value: s.aiP99MsPerTick, target: '≤ 0.3 ms p99 (22 players)', pass: s.aiP99MsPerTick == null || s.aiP99MsPerTick <= 0.3 },
   };
   s.pass = Object.values(s.acceptance).every((a) => a.pass);

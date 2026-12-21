@@ -392,8 +392,8 @@ function dummyRuns(ctx, state, t, role, markOf, w, DM, ballD, o) {
 /**
  * U55 (D-U55-4, owner: the low block should react to movement) — roles.follow: SALIR CON EL DELANTERO. Defending,
  * an opposing attacker (FW / MF, not the carrier) in front of our line (line − 2 .. line + out_m) within reach_m of the
- * ball is picked up by the defender of that zone: the free DF of our line whose formation spot is laterally nearest him
- * (within zone_m) marks him (ROLE.MARK, goal-side, team.js) and so steps out with him when he comes short; the rest of
+ * ball is picked up by the defender of that zone: the free DF of our line laterally nearest him
+ * (within zone_m; a DF in or near the line, by where he stands) marks him (ROLE.MARK, goal-side, team.js) and so steps out with him when he comes short; the rest of
  * the line holds, leaving the gap behind the follower (what a third man or a short through ball attacks).
  * At most n followers, nearest attackers to the ball first. Returns the opponents taken (bit mask, as the markers' `used`).
  */
@@ -416,8 +416,8 @@ function followMen(ctx, state, t, role, markOf, FL) {
     for (let j = t * 11 + 1; j < t * 11 + 11; j++) {
       const q = state.players[j];
       if (role[j] !== 0 || q.ctrl >= 0 || q.sentOff || q.role !== 'DF') continue;
-      formationTarget(ctx, state, j, 1 - t, _t);
-      const dx = _t[0] > o.x ? _t[0] - o.x : o.x - _t[0];
+      if (((q.y - og) * sgn) > line + 4) continue;              // in (or near) the line: his zone is where he stands
+      const dx = q.x > o.x ? q.x - o.x : o.x - q.x;
       if (dx < bx) { bx = dx; bj = j; }
     }
     tried |= 1 << (bk - (1 - t) * 11);                         // no DF in that zone: the usual markers may take him

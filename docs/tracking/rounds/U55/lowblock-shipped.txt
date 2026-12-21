@@ -1,0 +1,5 @@
+current goals 0.69 shots 47.44 inBox 1.50 thruKicks 8.19 thruToMate 3.38 offsides 1.75 meanSpace 20.3 runTicks/match 612/2034/52/157/190 thruToDummy 1.00 next {"mate":54,"gk":4,"opp":72,"other":0}
+space 0-20: share 0.60 pass 17.8% dribble 72.6% shoot 8.5% cross 0.3% thru 0.8%
+space 20-30: share 0.30 pass 20.6% dribble 75.7% thru 2.2% shoot 1.5%
+space 30-45: share 0.10 dribble 77.4% pass 15.4% thru 6.5% shoot 0.7%
+space 45-1000000000: share 0.00 dribble 75.0% pass 25.0%
