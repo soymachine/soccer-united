@@ -304,6 +304,18 @@ export function supportTarget(ctx, state, i, out) {
       if ((out[1] - og) * sgn > lim) out[1] = og + sgn * lim;
     }
   }
+  // U55 (D-U55-5, owner: movement that beats a low block) — roles.pin, FIJAR LA LÍNEA: in possession with the ball
+  // beyond from·L, a forward stands on the opponents' last line (fw_m short of it, onside) and a midfielder whose
+  // spot is ahead of the ball takes the pocket between the lines (mf_m short of it); never pulled back
+  const PN = A.pin;
+  if (PN !== undefined && PN.from > 0 && p.role !== 'DF' && state.aux.passTo !== i) {
+    const ballD = (b.y - og) * sgn;
+    if (ballD > PN.from * LENGTH) {
+      const offL = ctx.aiw.offLine[t], d = (out[1] - og) * sgn;
+      const want = p.role === 'FW' ? offL - PN.fw_m : d > ballD ? offL - PN.mf_m : -1;
+      if (want > d) out[1] = og + sgn * want;
+    }
+  }
   if ((gy - out[1]) * sgn < 6) out[1] = gy - sgn * 6;
   // lateral options: keep the one with the best lane from the ball
   const L = ctx.AI.lanes;

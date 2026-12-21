@@ -161,6 +161,7 @@ export function assignRoles(ctx, state, poss) {
     if (poss === 1 - t || (poss < 0 && b.lastTeam === 1 - t)) {
       let used = 0, spare = -1;
       if (A.spareMan > 0) spare = spareOf(ctx, state, t);
+      if (A.follow !== undefined && A.follow.out_m > 0) used = followMen(ctx, state, t, role, markOf, A.follow);
       for (let j = t * 11 + 1; j < t * 11 + 11; j++) {
         const q = state.players[j];
         if (role[j] !== 0 || q.ctrl >= 0 || q.sentOff || q.role === 'FW' || j === spare) continue;
@@ -322,6 +323,7 @@ function attackRoles(ctx, state, t, role, markOf, w) {
       role[j] = ROLE.RUN; markOf[j] = ph < Lc ? 0 : 1; w.call[j] = 1; n++;
     }
   }
+  if (A.gapRun !== undefined && A.gapRun.stepOut_m > 0) gapRuns(ctx, state, t, role, markOf, w, A.gapRun, o);
   if (A.dummy !== undefined && A.dummy.every_s > 0) dummyRuns(ctx, state, t, role, markOf, w, A.dummy, ballD, o);
   let pressed = A.offerPress_m <= 0;
   if (!pressed) {                                           // offerPress_m > 0: only a carrier with an opponent that close
@@ -384,6 +386,76 @@ function dummyRuns(ctx, state, t, role, markOf, w, DM, ballD, o) {
       if (best >= 0) { role[best] = ROLE.RUN; markOf[best] = 4; w.call[best] = 1; w.runRef[best] = j; }
     }
     return;                                                     // one at a time
+  }
+}
+
+/**
+ * U55 (D-U55-4, owner: the low block should react to movement) — roles.follow: SALIR CON EL DELANTERO. Defending,
+ * an opposing attacker (FW / MF, not the carrier) in front of our line (line − 2 .. line + out_m) within reach_m of the
+ * ball is picked up by the defender of that zone: the free DF of our line whose formation spot is laterally nearest him
+ * (within zone_m) marks him (ROLE.MARK, goal-side, team.js) and so steps out with him when he comes short; the rest of
+ * the line holds, leaving the gap behind the follower (what a third man or a short through ball attacks).
+ * At most n followers, nearest attackers to the ball first. Returns the opponents taken (bit mask, as the markers' `used`).
+ */
+function followMen(ctx, state, t, role, markOf, FL) {
+  const b = state.ball, w = ctx.aiw, sgn = attackSign(t, state.half), og = ownGoalY(t, state.half), line = w.line[t];
+  let used = 0, tried = 0;
+  for (let n = 0; n < FL.n; n++) {
+    let bk = -1, bd = FL.reach_m * FL.reach_m;
+    for (let k = (1 - t) * 11 + 1; k < (1 - t) * 11 + 11; k++) {
+      const o = state.players[k];
+      if (o.sentOff || k === b.owner || o.role === 'DF' || (tried & (1 << (k - (1 - t) * 11)))) continue;
+      const dk = (o.y - og) * sgn;
+      if (dk < line - 2 || dk > line + FL.out_m) continue;
+      const d2 = (o.x - b.x) * (o.x - b.x) + (o.y - b.y) * (o.y - b.y);
+      if (d2 < bd) { bd = d2; bk = k; }
+    }
+    if (bk < 0) return used;
+    const o = state.players[bk];
+    let bj = -1, bx = FL.zone_m;
+    for (let j = t * 11 + 1; j < t * 11 + 11; j++) {
+      const q = state.players[j];
+      if (role[j] !== 0 || q.ctrl >= 0 || q.sentOff || q.role !== 'DF') continue;
+      formationTarget(ctx, state, j, 1 - t, _t);
+      const dx = _t[0] > o.x ? _t[0] - o.x : o.x - _t[0];
+      if (dx < bx) { bx = dx; bj = j; }
+    }
+    tried |= 1 << (bk - (1 - t) * 11);                         // no DF in that zone: the usual markers may take him
+    if (bj >= 0) { role[bj] = ROLE.MARK; markOf[bj] = bk; used |= 1 << (bk - (1 - t) * 11); }
+  }
+  return used;
+}
+
+/**
+ * U55 (D-U55-6, owner: movement that opens a low block) — roles.gapRun, ATACAR LA ESPALDA DEL CENTRAL: team t in
+ * possession; an opposing DF who has stepped out of his line (stepOut_m or more in front of the opponents' offside
+ * line) with one of our players within drag_m of him has been dragged out: the nearest other FW / MF of ours
+ * (not the carrier, onside, within runNear_m of that spot) runs in behind into his lane (RUN markOf 4, runRef = that
+ * DF; ai/team.js dummyTarget), calling for the ball (the carrier's through ball). Stateless; one at a time.
+ */
+function gapRuns(ctx, state, t, role, markOf, w, GR, o) {
+  const sgn = attackSign(t, state.half), og = ownGoalY(t, state.half), offL = w.offLine[t];
+  for (let k = (1 - t) * 11 + 1; k < (1 - t) * 11 + 11; k++) {
+    const d = state.players[k];
+    if (d.sentOff || d.role !== 'DF') continue;
+    const dd = (d.y - og) * sgn;                                // his depth, from our goal
+    if (dd > offL - GR.stepOut_m) continue;                      // still in his line
+    let dragged = false;
+    for (let j = t * 11 + 1; j < t * 11 + 11 && !dragged; j++) {
+      const q = state.players[j];
+      if (!q.sentOff && (q.x - d.x) * (q.x - d.x) + (q.y - d.y) * (q.y - d.y) < GR.drag_m * GR.drag_m) dragged = true;
+    }
+    if (!dragged) continue;
+    let best = -1, bd = GR.runNear_m * GR.runNear_m;
+    for (let j = t * 11 + 1; j < t * 11 + 11; j++) {
+      const q = state.players[j];
+      if (j === state.ball.owner || q.ctrl >= 0 || q.sentOff || role[j] !== 0 || q.role === 'DF' || isScripted(q.act)) continue;
+      if ((q.y - og) * sgn > offL) continue;                     // onside
+      const qx = q.x - d.x, qy = q.y - d.y, d2 = qx * qx + qy * qy;
+      if (d2 < GR.drag_m * GR.drag_m) continue;                  // not the dragged man himself
+      if (d2 < bd) { bd = d2; best = j; }
+    }
+    if (best >= 0) { role[best] = ROLE.RUN; markOf[best] = 4; w.call[best] = 1; w.runRef[best] = k; return; }
   }
 }
 

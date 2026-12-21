@@ -2361,3 +2361,7 @@ browser tests.
 - `isDefending` no longer counts a loose ball we reach first as defending.
 - Uncontrolled first-time kicks by human-team mates: 60 → 3 per 6 matches.
 
+
+### D-U55-0: owner principle — realism means on-pitch behaviour, not matching statistics (2026-12-21)
+- Owner, on the low-block round: realism is "comportamientos en el campo que den paso a tácticas, estrategias, etc." more than making the simulation's numbers match reality.
+- From U55 on, a behaviour that is football-correct and gives the players a tactic to use (or to beat) is the goal. The probes' real-data bands and the fun bands are guards to report, not targets to tune to.
