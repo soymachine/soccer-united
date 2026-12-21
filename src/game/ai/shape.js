@@ -81,6 +81,13 @@ export function prepareShape(ctx, state, poss) {
     w.lineState[t] = ls;
     if (poss !== t && line > ballD - F.lineBehindBall_m) line = ballD - F.lineBehindBall_m;   // goal-side of the ball
     if (line > F.lineMax_m) line = F.lineMax_m;
+    // U54 (D-U54-1, owner: "even in a low block the defenders should not drop deeper than the edge of
+    // the box"): the line stops at boxFloor_m (the box edge) while the ball is farther than boxFloor_m +
+    // floorGap_m; a nearer ball takes it deeper, floorGap_m behind the ball (down to minLineDepth)
+    if (F.boxFloor_m > 0) {
+      const g = ballD - F.floorGap_m, bf = g < F.boxFloor_m ? g : F.boxFloor_m;
+      if (line < bf) line = bf;
+    }
     if (line < F.minLineDepth_m) line = F.minLineDepth_m;
     w.line[t] = line;
     w.ballD[t] = ballD;

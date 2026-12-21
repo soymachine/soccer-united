@@ -108,7 +108,9 @@ test('diving header: CPU dives (and heads it) only when the ball passes ahead be
 test('diving header: a human FIRE press dives at a ball passing ahead; same press within reach is a jump header', () => {
   const d = crossScenario({ lat: 2.5, human: true, pressAt: 14 });
   assert.ok(d.dive && d.t0 === 14 && d.hit === 'header', JSON.stringify(d));
-  const s = crossScenario({ lat: 0.5, human: true, pressAt: 14 });
+  // U54 (D-U54-3): pressed once the ball is within header reach (tick 16). The old press at tick 14 was out of
+  // reach: a tap that switched to player 10 and let the AI head with 9; the loose-ball hand-over now gives 9 back
+  const s = crossScenario({ lat: 0.5, human: true, pressAt: 16 });
   assert.ok(!s.dive && s.header, JSON.stringify(s));
 });
 
@@ -131,6 +133,8 @@ function chargeFoul(o = {}) {
   Tk.yellowSeverity = o.card ? -20 : 99; Tk.redSeverity = 99;
   // U15: the new roles (2 v 1, a mate coming short, winger runs, basculación) move players into the staged foul
   T.ai.roles.doubleChance = 0; T.ai.roles.offerN = 0; T.ai.roles.wingRunEvery_s = 0; T.ai.formations.bascula = 0;
+  // U54: the staged foul keeps the pre-U54 movers (CPU sprint, box-edge line, loose-ball hand-over move the charger / victim)
+  T.ai.roles.turbo = { chase_m: 0, run_m: 0, carryFree_m: 0 }; T.ai.formations.boxFloor_m = 0; T.ai.switching.looseTake_s = 0;
   const st = createMatch(matchSetup(D.teams, { seed: o.seed ?? 5, home: 'ENG', away: 'FRA', halfLength_s: 150, humans: [null, { team: 1 }] }));
   const ctx = createSim(T);
   ctx.step(st, [null, null]);

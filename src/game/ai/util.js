@@ -218,3 +218,15 @@ export function nearestOpp(state, team, x, y) {
   }
   return sqrt(best);
 }
+
+/** SPRINT this tick for CPU player i (runSprint / turbo): boost while p.spr lasts, else hold (no recharge). */
+export function sprintNow(ctx, state, i) {
+  const SP = ctx.T.gameplay.player.sprint, p = state.players[i];
+  if (!SP || SP.enabled === false || state.phase !== 'play') return;
+  // out of energy: like a human still holding SPRINT (1 = no boost, no recharge), so he does not flick
+  // between sprint and run every tick as the energy recharges a hair (and rebuild his mover params)
+  if (p.spr <= 0) { ctx.sprint[i] = 1; return; }
+  ctx.sprint[i] = 2;
+  const m0 = SP.speedMul + SP.speedMulPerPoint * (p.attr.speed - 5), m = m0 < 1 ? 1 : m0;
+  ctx.ivx[i] *= m; ctx.ivy[i] *= m;
+}

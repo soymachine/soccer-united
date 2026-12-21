@@ -48,7 +48,7 @@
     "follow": [0.45, 0.9],
     "attackShift_m": 30,
     "defendShift_m": -12,
-    "minLineDepth_m": 6,
+    "minLineDepth_m": 6, "boxFloor_m": 0, "floorGap_m": 12, "_boxFloor_doc": "U54 (D-U54-1, owner: the line should not drop deeper than the box edge): the defensive line (shape.prepareShape) stops at boxFloor_m from its goal while the ball is farther than boxFloor_m + lineBehindBall_m; a ball nearer takes it goal-side of the ball (down to minLineDepth_m). Not pitch-scaled (tied to the box). 0 = off (the pre-U54 line fell to 6 m with the ball 30-45 m out). SHIPPED OFF (owner decision pending, D-U54-1): 16.5 / 12 cut AI-vs-AI goals 1.5 -> 0.65 (fun acceptance, 60 x 2x150 s) and SIM attempts 25 -> 20 with offsides 9 -> 14: the CPU attack has no answer to a block at the box edge (through balls need throughMinSpace_m, nobody arrives in the box).",
     "lineAttackMul": 0.6,
     "lineBehindBall_m": 3,
     "lineMax_m": 77,
@@ -83,7 +83,7 @@
   "roles": {
     "_U15_doc": "U15 (owner): RUN = winger runs (wingers: slot ≥ wingSlotX from the centre, MF/FW; every wingRunEvery_s per player, wingCall_s calling for the ball then wingRun_s sprinting, ball beyond wingRunFrom·L, carrier within wingRunRange_m; down the flank wingWide_m in from the touchline or diagonal inside when the ball is on his wing, onside), OFFER = offerN nearest mates within offerRange_m come short (offerDist_m from the carrier, best lane − offerMoveW per 10 m run − crowding within offerSpace_m), DOUBLE = 2 v 1 on a carrier with (dribbling + speed)/2 ≥ doubleMinAttr in some doubleWindow_s windows (chance doubleChance, + 12 % per point above), the nearest AI mate within doubleRange_m closes him doubleSide_m to the side of the first defender (within doubleFirst_m). runSprint (U15b): the running winger uses SPRINT (sprint energy, × sprintMul by pace) like a human.",
     "offerN": 1, "offerMaxDepth": 0.68, "offerPress_m": 12, "offerRange_m": 26, "offerDist_m": 11, "offerMoveW": 0.25, "offerSpace_m": 7,
-    "runSprint": 1, "wingRunEvery_s": 6, "wingCall_s": 0.7, "wingRun_s": 2.4, "wingRunFrom": 0.35, "wingRunRange_m": 55, "wingSlotX": 18, "wingWide_m": 7, "wingAhead_m": 4, "wingRunDepth_m": 18,
+    "runSprint": 1, "turbo": { "chase_m": 4, "run_m": 10, "carryFree_m": 6 }, "_turbo_doc": "U54 (D-U54-2, owner: the CPU should sprint): CPU players use SPRINT (player.sprint: x sprintMul by pace, energy drain_s / recharge_s, as a human holding it): a carrier with no opponent within carryFree_m dribbling toward goal, and a full-speed run (EASY: levels.easy.turbo 0, no turbo) longer than chase_m to a loose ball, a pass to receive or the carrier to press, and longer than run_m as a marker, a cover or a defender / attacker sprinting back to (or up to) his spot. Before U54 only a winger run sprinted (CPU on the turbo 0.2-0.9 % of play, 0 % chasing the carrier). chase_m 0 = off.", "wingRunEvery_s": 6, "wingCall_s": 0.7, "wingRun_s": 2.4, "wingRunFrom": 0.35, "wingRunRange_m": 55, "wingSlotX": 18, "wingWide_m": 7, "wingAhead_m": 4, "wingRunDepth_m": 18,
     "doubleChance": 0.35, "doubleMinAttr": 6.5, "doubleWindow_s": 2.5, "doubleFirst_m": 7, "doubleRange_m": 16, "doubleSide_m": 1.6,
     "_doc": "Roles are recomputed every tick (ai/roles.js). CHASE = min time-to-ball (intercept solver step/horizon). PRESS second quickest within pressRange, pressGoalSide_m goal-side of the carrier. MARK: formation spot within markRange of the ball, nearest free opponent within markPick_m, markGoalSide_m goal-side and markBallSide of the way toward the ball (lane cut). SUPPORT: formation spot ± supportShift_m sideways for the most open lane (a side step must win by supportStay_s), one forward run of runDepth_m for runTime_s every supportRunEvery_s. CPU headers/volleys only once the ball has been in flight headerGap_s since the last kick. Challenge timing (B2-fix-game): a CHASE player within jockeyRange_m of the opposing carrier stands level.jockey_m goal-side of him and commits only in challengeWindow_s windows whose stateless hash < level.challengeCommit.",
     "repick_s": 0.2,
@@ -365,7 +365,8 @@
     "behindCap_m": 25,
     "assistMaxMag": 0.75,
     "assistCooldown_s": 0.6,
-    "assistMargin_s": 0.3
+    "assistMargin_s": 0.3,
+    "looseTake_s": 0.5, "looseMargin_s": 0.15, "looseKickGap_s": 0.4, "looseHold_s": 0.6, "_looseTake_doc": "U54 (D-U54-3, owner: always control the player who gets the ball or is about to): a loose ball one of our team-mates reaches first (time to ball below every opponent's) within looseTake_s hands control to him (control.looseHandOver), (the player who kicked it less than looseKickGap_s ago does not count, on either side) unless the controlled player is within looseMargin_s of him, busy (slide / header / dive / kick / floor), still steering his kick or switched to less than looseHold_s ago (no A-B-A flip-flop); and a loose ball we reach first no longer counts as defending for the switch score (no goal-side bias). Before: 10 open-play headers / volleys a match (6 x 150 s, HUGE, scripted human) by uncontrolled team-mates. 0 = off."
   },
   "difficulty": "normal",
   "matesLevel": "normal",
@@ -377,7 +378,7 @@
       "aimSigma_deg": 4,
       "stealMul": 0.5,
       "slideRate_perS": 1.0,
-      "cpuSpeedMul": 0.96,
+      "cpuSpeedMul": 0.96, "turbo": 0,
       "keeperReaction_s": 0.26,
       "decisionNoise": 0.03,
       "passSigma_deg": 3.5,

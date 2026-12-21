@@ -811,10 +811,23 @@ function mateScore(ctx, state, s, j, defending, sgn, gx, gy) {
 }
 
 /** Is slot s's team defending (opponent ball, or a loose ball the opponents touched last)? */
-function isDefending(state, team) {
+function isDefending(ctx, state, team) {
   const b = state.ball;
   if (b.owner >= 0) return state.players[b.owner].team !== team;
-  return b.lastTeam >= 0 && b.lastTeam !== team;
+  if (!(b.lastTeam >= 0 && b.lastTeam !== team)) return false;
+  // U54 (D-U54-3): a loose ball one of us reaches first (ctx.ttb) is ours to take, not to defend: the switch
+  // goes to the quickest mate to it, not to a goal-side defender (owner: "I try to switch to the mate about to
+  // receive it and it gives me another one")
+  if (ctx.AI.switching.looseTake_s > 0) {
+    let us = 1e9, them = 1e9;
+    for (let k = 0; k < NUM_PLAYERS; k++) {
+      const q = state.players[k];
+      if (q.sentOff) continue;
+      if (q.team === team) { if (ctx.ttb[k] < us) us = ctx.ttb[k]; } else if (ctx.ttb[k] < them) them = ctx.ttb[k];
+    }
+    if (us < them) return false;
+  }
+  return true;
 }
 
 /**
@@ -834,7 +847,7 @@ function bestMate(ctx, state, s, skip, useStick) {
   const ux = _bm[1], uy = _bm[0];
   const W = SW.stickBonus_s ?? 0.9, minCos = SW.stickMinCos ?? -0.2;
   const action = (SW.mode ?? 'action') === 'action';
-  const defending = action && isDefending(state, team);
+  const defending = action && isDefending(ctx, state, team);
   const gy = defendedEnd(team, state.half) === 0 ? 0 : LENGTH, sgn = gy > b.y ? 1 : -1;
   let best = -1, bs = 1e18, any = -1, as = 1e18;
   for (let j = team * 11 + 1; j < team * 11 + 11; j++) {
@@ -874,7 +887,7 @@ function assistSwitch(ctx, state, s) {
   if (keep && dist(p.x, p.y, b.x, b.y) < SWITCH_KEEP_M) return;
   const j = bestMate(ctx, state, s, cur, false);
   if (j < 0) return;
-  const defending = isDefending(state, team);
+  const defending = isDefending(ctx, state, team);
   const gy = defendedEnd(team, state.half) === 0 ? 0 : LENGTH, sgn = gy > b.y ? 1 : -1;
   const sj = mateScore(ctx, state, s, j, defending, sgn, CX, gy);
   const sc = keep ? mateScore(ctx, state, s, cur, defending, sgn, CX, gy) : 1e9;
@@ -924,11 +937,45 @@ function autoSwitch(ctx, state, s) {
     if (b.owner !== cur && !otherSlot(state, s, b.owner)) setControl(state, s, b.owner);
     return;
   }
+  if (b.owner < 0 && ctx.AI.switching.looseTake_s > 0 && !state.ctl[s].gk) looseHandOver(ctx, state, s, cur);
   // the keeper is only controlled while he holds the ball (after his throw / punt, or a
   // restart he took): to the team-mate nearest the ball once the kick's gesture window is over
   if ((isGK(cur) && !state.ctl[s].gk && !(b.flags & BALL_FLAGS.HELD && b.owner === cur) && !(b.at.kicker === cur && b.at.t < (ctx.T.gameplay.aftertouch.gesture_s ?? 0))) || p.sentOff) {
     switchNearest(ctx, state, s, false);
   }
+}
+
+/**
+ * U54 (D-U54-3, owner: "I should always control at least the player who gets the ball or is about to"):
+ * a loose ball (after a clearance, a deflection, a header, an opponent's pass) that one of our team-mates
+ * will reach first (ctx.ttb below every opponent's) within switching.looseTake_s goes to him at once, so a
+ * CPU team-mate no longer heads / volleys / passes it on his own before the user can switch to him.
+ * Not when the controlled player is that quick himself (within looseMargin_s), is in a slide / header /
+ * dive / on the floor, is still steering his own kick (aftertouch gesture window), is the receiver of our
+ * pass, can reach the ball with a diving header, or got control less than looseHold_s ago.
+ */
+function looseHandOver(ctx, state, s, cur) {
+  const SW = ctx.AI.switching, b = state.ball, p = state.players[cur], team = p.team;
+  if (b.flags & BALL_FLAGS.HELD) return;
+  if (p.act === 'slide' || p.act === 'header' || p.act === 'dive' || p.act === 'kick') return;
+  if (b.at.kicker === cur && b.at.t < (ctx.T.gameplay.aftertouch.gesture_s ?? 0)) return;
+  if (state.aux.passTo === cur && b.lastTeam === team) return;     // our pass to him: he stays the receiver
+  if (diveHeadTarget(ctx, state, cur) >= 0) return;                // the ball passes within his diving header
+  if (state.ctl[s].switchT < (SW.looseHold_s ?? 0.6)) return;     // no A → B → A: a just-switched player keeps it a moment
+  let j = -1, tj = 1e9, to = 1e9;
+  const kid = state.aux.kickT < (SW.looseKickGap_s ?? 0.4) ? state.aux.kickId : -1;   // who just kicked it: not "about to win it"
+  for (let k = 0; k < NUM_PLAYERS; k++) {
+    const q = state.players[k];
+    if (q.sentOff || k === kid) continue;
+    const t = ctx.ttb[k];
+    if (q.team !== team) { if (t < to) to = t; continue; }
+    if (k === cur || isGK(k) || q.act === 'down' || q.act === 'getup' || q.act === 'roll' || otherSlot(state, s, k)) continue;
+    if (t < tj) { tj = t; j = k; }
+  }
+  if (j < 0 || tj > SW.looseTake_s || tj >= to) return;
+  const down = isGK(cur) || p.sentOff || p.act === 'down' || p.act === 'getup' || p.act === 'roll';
+  if (!down && ctx.ttb[cur] <= tj + (SW.looseMargin_s ?? 0.15)) return;
+  setControl(state, s, j);
 }
 
 /** U1 automatic control (owner, keeper with the ball, set-piece taker, min time-to-ball). */

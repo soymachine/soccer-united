@@ -22,6 +22,9 @@ import { buildCases, runCase, summarize as sum1v1 } from '../tools/qa/keeper-1v1
 import { buildStraight, aimStraight, solveLaunch, runShot, analyse } from '../tools/qa/keeper-dive-probe.mjs';
 
 const { T, teams } = loadData();
+// U54 (D-U54-2): the staged keeper scenes keep the pre-U54 CPU pace: a sprinting chaser / runner reaches the
+// loose / through ball first (no keeper claim, a touch on the bouncing shot) and changes the scene under test
+T.ai.roles.turbo = { chase_m: 0, run_m: 0, carryFree_m: 0 };
 const K = T.gameplay.keeper;
 /** T with the U11 keeper features off (the pre-U11 behaviour, edge values as now). */
 function tOff() {

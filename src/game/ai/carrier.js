@@ -30,7 +30,7 @@ import { CX, CY, WIDTH, LENGTH } from '../pitch.js';
 import { PI, TAU } from '../../engine/math/dmath.js';
 import { REQ, atan2, abs, clamp, sqrt, DEG, attackSign, attackAngle, attackGoalY, ownGoalY,
   openGoalR, isScripted, atan2R, sincosAt, planSpeed } from '../common.js';
-import { request, aimNoise, gauss, levelOf, posValueR, shotXGR, nearestOppR, gaussR, curlAimR } from './util.js';
+import { request, aimNoise, gauss, levelOf, posValueR, shotXGR, nearestOppR, gaussR, curlAimR, sprintNow } from './util.js';
 import { laneMarginR, leadTargetR } from './lanes.js';
 import { FX, dutyRow } from '../tactics.js';
 import { canSkill, startSkill, skillIntent, SK, SK_MIRROR } from '../skills.js';   // U17/R2: CPU dribbling moves
@@ -91,6 +91,13 @@ export function carrier(ctx, state, i) {
     _o[0] = CY - p.y; _o[1] = CX - p.x; atan2R(_o, 0); p.actDir = _o[0]; sincosAt(_o, 0);
   }
   ctx.ivx[i] = _o[1] * top; ctx.ivy[i] = _o[0] * top;
+  // U54 (D-U54-2): a carrier with space runs with the ball at a sprint (like a human holding SPRINT): no
+  // opponent within roles.turbo.carryFree_m and the dribble heading toward the goal he attacks
+  const TB = ctx.AIt[p.team].roles.turbo;
+  if (!hold && TB && TB.carryFree_m > 0 && levelOf(ctx, state, p.team).turbo !== 0 && _o[0] * attackSign(p.team, state.half) > 0.5) {
+    R[0] = p.x; R[1] = p.y; nearestOppR(state, p.team, R, 0);
+    if (R[2] > TB.carryFree_m) sprintNow(ctx, state, i);
+  }
 }
 
 // Register file for decide (B3/sim-alloc-balance): every helper reads its

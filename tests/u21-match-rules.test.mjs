@@ -79,8 +79,8 @@ test('U21 rules absent / empty: the pre-U21 engine, hash for hash (pinned from t
   // code before U21 (E-ENG cost note), and the same with rules: {} (no rule set)
   // U22 (D-U22-A1/B1) changed the CPU match on purpose: with its two sim knobs back at the pre-U22 values
   // (dribble.firstTouch off, thruPass.ahead_m [3, 22]) the pin is unchanged; the shipped values are pinned too
-  // U25 (throwIn.toMate, the R0 academy throw fix), U26 (ai.roles.receive.brake, P3) and U27 (ai.carrier.shotErr, P6) are such knobs too: off in the pre-U22 pin
-  const G = T.gameplay, ft0 = G.dribble.firstTouch.enabled, ah0 = G.kicks.thruPass.ahead_m, tm0 = G.kicks.throwIn.toMate, rb0 = T.ai.roles.receive.brake, se0 = T.ai.carrier.shotErr;
+  // U25 (throwIn.toMate, the R0 academy throw fix), U26 (ai.roles.receive.brake, P3) and U27 (ai.carrier.shotErr, P6) and U54 (ai.roles.turbo, D-U54-2) are such knobs too: off in the pre-U22 pin
+  const G = T.gameplay, ft0 = G.dribble.firstTouch.enabled, ah0 = G.kicks.thruPass.ahead_m, tm0 = G.kicks.throwIn.toMate, rb0 = T.ai.roles.receive.brake, se0 = T.ai.carrier.shotErr, tb0 = T.ai.roles.turbo;
   const play = (extra) => {
     const st = createMatch(matchSetup(teams, { seed: 100, home: 'BRA', away: 'ENG', halfLength_s: 90, humans: [null, null], T, auto: [true, true], ...extra }));
     const sim = createSim(T);
@@ -90,14 +90,14 @@ test('U21 rules absent / empty: the pre-U21 engine, hash for hash (pinned from t
   };
   for (const extra of [{}, { rules: {} }, { rules: { maxSubs: 0, backPass: false } }]) {
     try {
-      G.dribble.firstTouch.enabled = false; G.kicks.thruPass.ahead_m = [3, 22]; G.kicks.throwIn.toMate = null; T.ai.roles.receive.brake = false; T.ai.carrier.shotErr = null;
+      G.dribble.firstTouch.enabled = false; G.kicks.thruPass.ahead_m = [3, 22]; G.kicks.throwIn.toMate = null; T.ai.roles.receive.brake = false; T.ai.carrier.shotErr = null; T.ai.roles.turbo = null;
       const st = play(extra);
       assert.deepEqual(st.score, [0, 1]);
       assert.equal(hashState(st), 2622139361, JSON.stringify(extra));
-    } finally { G.dribble.firstTouch.enabled = ft0; G.kicks.thruPass.ahead_m = ah0; G.kicks.throwIn.toMate = tm0; T.ai.roles.receive.brake = rb0; T.ai.carrier.shotErr = se0; }
+    } finally { G.dribble.firstTouch.enabled = ft0; G.kicks.thruPass.ahead_m = ah0; G.kicks.throwIn.toMate = tm0; T.ai.roles.receive.brake = rb0; T.ai.carrier.shotErr = se0; T.ai.roles.turbo = tb0; }
     const st = play(extra);
-    assert.deepEqual(st.score, [0, 1]);   // U27 CPU strike error (ai.carrier.shotErr): was 0-0
-    assert.equal(hashState(st), 4180694251, `U22 + U25 + U26 + U27 ${JSON.stringify(extra)}`);   // U27 CPU strike error, was 2237975688; U26 braking receiver, was 2565690641; U25 throwIn.toMate (R0 throw fix), was 1428595346
+    assert.deepEqual(st.score, [0, 0]);   // U54 CPU turbo: was 0-1; U27 CPU strike error (ai.carrier.shotErr): was 0-0
+    assert.equal(hashState(st), 3955155204, `U22 + U25 + U26 + U27 + U54 ${JSON.stringify(extra)}`);   // U54 CPU turbo (D-U54-2), was 4180694251; U27 CPU strike error, was 2237975688; U26 braking receiver, was 2565690641; U25 throwIn.toMate (R0 throw fix), was 1428595346
   }
 });
 

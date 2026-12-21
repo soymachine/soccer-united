@@ -17,7 +17,9 @@ test('academies are deterministic (same seed, same outcome)', () => {
 test('3 v 1 at 28 m: the attackers often shoot (U25 baseline shot 0.58, goal 0.42; U26 braking receiver 0.33 / 0.25 on these 12 seeds, 0.40 / 0.30 vs 0.43 / 0.27 without it on 30)', () => {
   const r = academy(T, teams, 'three_v_one', N);
   assert.ok(r.shot >= 0.25, `shot ${r.shot}`);
-  assert.ok(r.reachedBox >= 0.6, `box ${r.reachedBox}`);
+  // U54 (D-U54-2): sprinting carriers shoot sooner, some from outside the box (30 seeds: shot 0.30 -> 0.40, goal 0.27 -> 0.23,
+  // box 0.90 -> 0.57)
+  assert.ok(r.reachedBox >= 0.4, `box ${r.reachedBox}`);
 });
 
 test('counter-attack 3 v 2 from the own half: reaches the box sometimes (U25 baseline box 0.25, lost 0.58)', () => {

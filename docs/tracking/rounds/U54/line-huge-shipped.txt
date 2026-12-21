@@ -1,0 +1,10 @@
+pitch 1.95 len 214.5 sim false matches 8
+ballD 0-16.5: share 0.009 line 6.0 back4 8.3 deepest 5.8 back4<16.5 1.000
+ballD 16.5-30: share 0.013 line 6.0 back4 11.2 deepest 6.9 back4<16.5 0.874
+ballD 30-45: share 0.056 line 6.1 back4 16.4 deepest 9.7 back4<16.5 0.613
+ballD 45-60: share 0.121 line 7.2 back4 18.7 deepest 12.3 back4<16.5 0.554
+ballD 60-90: share 0.333 line 14.0 back4 28.4 deepest 21.5 back4<16.5 0.347
+ballD 90-1000000000: share 0.469 line 62.0 back4 73.1 deepest 66.8 back4<16.5 0.004
+ball >30 m and back four inside the box, share of defending time: 0.219
+back4 depth hist (5 m bins) when ball >30 m: 0.000 0.143 0.066 0.051 0.063 0.057 0.051 0.042 0.051 0.061 0.039 0.376
+CPU sprint share 0.1929, at top run speed 0.221, chasing carrier <12 m: sprint 0.3186

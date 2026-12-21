@@ -196,7 +196,8 @@ test('knockout match with a winner after 90 has no extra time', () => {
   let st;
   // KEEPER-DIVE: 0-0 is the norm at HALF=12; the dive change moved the first decided seed from 23 to 51
   // U11: the reception reach change moved it again (first decided seed 8 → 71 in the U11 tree); search to 150
-  for (let seed = 2; seed < 150; seed++) { st = newMatch({ knockout: true, seed }); run(st); if (st.half === 2) break; }
+  // U54: the CPU turbo / loose-ball hand-over left seeds 2–149 all drawn at HALF=12; search to 600
+  for (let seed = 2; seed < 600; seed++) { st = newMatch({ knockout: true, seed }); run(st); if (st.half === 2) break; }
   assert.equal(st.phase, 'end');
   assert.notEqual(st.score[0], st.score[1], 'a seed with a winner in 90');
   assert.equal(st.half, 2);

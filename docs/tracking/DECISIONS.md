@@ -2336,3 +2336,28 @@ browser tests.
 ### D-U53-2: `?scene=match&cpu=1&sim=1` for visual QA of SIMULATION (R28 P66 A, 2026-12-20)
 - QA-only URL flag; it does not change the menus or arcade play.
 - The first review found static dead-ball holds of 18–24 s (faithful clock, frozen picture). Left for the owner to decide (P67).
+
+### D-U54-1: defensive line floor at the box edge, built and shipped off (R29, 2026-12-21)
+- `ai.formations.boxFloor_m` (0 = off) / `floorGap_m` 12: the line target never goes below the floor while the ball is more than floorGap beyond it.
+- At 16.5 m on HUGE: "back four inside the box with the ball >30 m" falls from 21.9 % to 1.1 %.
+- Goals collapse because the CPU attack cannot beat a low block (through balls need 40 m of space): fun metric 1.62 → 0.65 (1.3 with gap 40); SIM gate 8/8 → 4–5/8.
+- Shipped off; the owner chooses (P69).
+
+### D-U54-2: CPU uses the sprint (turbo) like a human (R29, 2026-12-21)
+- `ai.roles.turbo` uses the same sprint energy and speedMul as the human, when:
+  - chasing or pressing more than 4 m away;
+  - marking or making full-speed runs more than 10 m away;
+  - carrying forward with no opponent within 6 m.
+- Off on EASY, so EASY stays easier than NORMAL.
+- Off in SIMULATION: with it on there, goals rose 2.96 → 3.18 and the late-goal shape inverted (gate 7/8). SIM keeps its own recovery sprint.
+
+### D-U54-3: loose-ball hand-over to the mate who will get the ball (R29, 2026-12-21)
+- `ai.switching.looseTake_s` 0.5 / `looseMargin_s` 0.15 / `looseKickGap_s` 0.4 / `looseHold_s` 0.6.
+- With the ball loose, the human gets the mate who reaches it first, if all of these hold:
+  - within looseTake_s;
+  - before every opponent;
+  - clearly before the current man.
+- Never mid-gesture, never on our own pass to the current man, never in the kicker's first 0.4 s, never within 0.6 s of a switch.
+- `isDefending` no longer counts a loose ball we reach first as defending.
+- Uncontrolled first-time kicks by human-team mates: 60 → 3 per 6 matches.
+

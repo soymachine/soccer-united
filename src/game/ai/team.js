@@ -32,7 +32,7 @@ import { foulSeqIntents } from './foulseq.js';
 import { approachStep, offSpot } from './approach.js';
 import { ROLE, assignRoles, initAI } from './roles.js';
 import { prepareShape, formationTarget, supportTarget } from './shape.js';
-import { request, moveToT, levelOf, nearestOppR } from './util.js';
+import { request, moveToT, levelOf, nearestOppR, sprintNow } from './util.js';
 import { receiveSpot } from './intercept.js';   // U26 (P3): the pass receiver waits for the ball
 import { laneMarginR } from './lanes.js';
 import { FX, dutyRow } from '../tactics.js';
@@ -100,7 +100,7 @@ function offBall(ctx, state, i, poss, sposs) {
       // waits for it (arrives braking, faces it) instead of sprinting into the earliest one
       const kw = w.role[i] === ROLE.RECEIVE && RB && RB.brake && b.owner < 0 ? receiveSpot(ctx, state, i, RB) : -1;
       if (kw >= 0) { _t[0] = ctx.path[kw * 3]; _t[1] = ctx.path[kw * 3 + 1]; moveToT(ctx, state, i, _t, false, 9999); }
-      else { _t[0] = ctx.path[k * 3]; _t[1] = ctx.path[k * 3 + 1]; moveToT(ctx, state, i, _t, true, 0); }
+      else { _t[0] = ctx.path[k * 3]; _t[1] = ctx.path[k * 3 + 1]; moveToT(ctx, state, i, _t, true, 0); turbo(ctx, state, i, 0); }
       const ex = p.x - b.x, ey = p.y - b.y, d = sqrt(ex * ex + ey * ey), zc = b.z + ctx.BP.r, C = ctx.T.gameplay.controls;
       // no header straight back at a ball that was just played (stops "header tennis")
       if (b.owner < 0 && zc >= C.airBallZ_m[0] && zc <= C.airBallZ_m[1] && d < 1.6 && !isBusy(p) &&
@@ -127,6 +127,7 @@ function offBall(ctx, state, i, poss, sposs) {
         _t[0] += (o.x + (ex / el) * 1.5 - _t[0]) * sh; _t[1] += (o.y + (ey / el) * 1.5 - _t[1]) * sh;
       }
       moveToT(ctx, state, i, _t, true, 0);
+      turbo(ctx, state, i, 1);
       maybeSlide(ctx, state, i, poss);
       return;
     }
@@ -195,6 +196,7 @@ function offBall(ctx, state, i, poss, sposs) {
         if ((_t[1] - ogy) * sg < lim) _t[1] = ogy + sg * lim;
       }
       moveToT(ctx, state, i, _t, true, 0);
+      turbo(ctx, state, i, 2);
       return;
     }
     default: {
@@ -224,8 +226,24 @@ function offBall(ctx, state, i, poss, sposs) {
       }
       const rs = ctx.dutyFx[dutyRow(state, i) + FX.recSprint_m];
       moveToT(ctx, state, i, _t, full, rs > 0 ? rs : -1);
+      if (full) turbo(ctx, state, i, 2);
     }
   }
+}
+
+/**
+ * U54 (D-U54-2, owner: "the CPU players should be able to sprint"): a CPU run at full speed to _t uses
+ * SPRINT like a human holding it (runSprint: top speed x sprintMul by pace while the energy p.spr lasts;
+ * an empty tank = no boost and no recharge until the run ends) when it is long enough:
+ * kind 0 chase / receive a loose ball, 1 press the carrier (roles.turbo.chase_m), 2 a marker or a
+ * defender / attacker far from his spot on a full-speed run (turbo.run_m). No PRNG draw.
+ */
+function turbo(ctx, state, i, kind) {
+  const TB = ctx.AIt[state.players[i].team].roles.turbo;
+  if (!TB || !(TB.chase_m > 0) || levelOf(ctx, state, state.players[i].team).turbo === 0) return;   // EASY CPU: no turbo
+  const p = state.players[i], dx = _t[0] - p.x, dy = _t[1] - p.y, lim = kind === 2 ? TB.run_m : TB.chase_m;
+  if (dx * dx + dy * dy < lim * lim) return;
+  sprintNow(ctx, state, i);
 }
 
 /**
@@ -262,15 +280,10 @@ function jockey(ctx, state, i) {
  * and his intent is scaled by the same factor (as control.js does for a human).
  */
 function runSprint(ctx, state, i) {
-  const SP = ctx.T.gameplay.player.sprint, p = state.players[i];
-  if (!SP || SP.enabled === false || ctx.AIt[p.team].roles.runSprint !== 1 || state.phase !== 'play') return;
-  // out of energy: like a human still holding SPRINT (1 = no boost, no recharge), so he does not flick
-  // between sprint and run every tick as the energy recharges a hair (and rebuild his mover params)
-  if (p.spr <= 0) { ctx.sprint[i] = 1; return; }
-  ctx.sprint[i] = 2;
-  const m0 = SP.speedMul + SP.speedMulPerPoint * (p.attr.speed - 5), m = m0 < 1 ? 1 : m0;
-  ctx.ivx[i] *= m; ctx.ivy[i] *= m;
+  if (ctx.AIt[state.players[i].team].roles.runSprint !== 1) return;
+  sprintNow(ctx, state, i);
 }
+
 
 /** U15 DOUBLE: close the carrier from the side away from the first defender (markOf), and challenge. */
 function doubleMove(ctx, state, i, poss) {

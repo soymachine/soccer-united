@@ -5834,3 +5834,45 @@ Stream G2 (UI-U21 §6.1 row G2): every INTERNATIONAL CUP screen and the TEAM EDI
   - static dead-ball time on screen (P67);
   - aerial ping-pong (P68).
 - Report: `docs/research/REALISM-U53-SIM.md`.
+
+## U54/behaviour-R29 — 2026-12-21
+- **Request:** the owner asked for three changes: the defensive line not deeper than the box edge, CPU sprints, and control of the loose-ball receiver.
+- **Line (D-U54-1):** `src/game/ai/shape.js` `prepareShape` gets a box-edge floor (`ai.formations.boxFloor_m` / `floorGap_m`).
+  - Shipped OFF (`boxFloor_m: 0`).
+  - On HUGE it cuts "ball >30 m and back four inside the box" from 21.9 % to 1.1 % of defending time.
+  - But arcade goals fall 1.62 → 0.65–1.3 in the fun metric, and SIM gate falls 8/8 → 4–5/8.
+  - Owner decides (P69).
+- **CPU turbo (D-U54-2):**
+  - `src/game/ai/team.js` adds `turbo()` for chase / press / mark / full-speed runs.
+  - `src/game/ai/carrier.js` adds the free carrier sprint forward.
+  - `sprintNow` moved to `src/game/ai/util.js`.
+  - Tuning: `ai.roles.turbo` {chase_m 4, run_m 10, carryFree_m 6}; EASY has `levels.easy.turbo 0`; the SIM overlay turns it off (`gameplay.simulation.overlay.ai.roles.turbo`).
+  - CPU sprint share went 0.2 % → 19 %; chasing the carrier 0 % → 32 %.
+- **Loose-ball hand-over (D-U54-3):**
+  - `src/game/control.js` `looseHandOver`: control goes to the mate first to a loose ball within 0.5 s, ahead of every opponent and 0.15 s ahead of the current man.
+  - Guards: the hold, the gesture, own pass, diving header, 0.6 s after a switch, and the kicker excluded for 0.4 s.
+  - `isDefending`: a loose ball we reach first is not "defending".
+  - Tuning in `ai.switching`.
+  - Uncontrolled first-time kicks by human-team mates (bot vs CPU, HUGE, 6 matches): 60 → 3.
+- **Tests:**
+  - new `tests/u54-line-sprint-handover.test.mjs`;
+  - goldens re-recorded: `ai.test`, `sim.test`, `u21-match-rules`, the last with the turbo off in its pre-U22 pin;
+  - staged scenario tests pin the turbo off: u10-controls, u11-keeper, keeper-dive, u13-anims, u15-ai T2;
+  - seed-dependent tests moved:
+    - u3-game red card → seed 10;
+    - knockout seed search → 600;
+    - u15 doubling counts seeds 3 + 5;
+  - u13 within-reach header now presses at tick 16;
+  - u3 flip-flop test allows loose-ball hand-overs;
+  - u25 3v1 `reachedBox ≥ 0.4`.
+- **Verified:**
+  - non-browser: 886 pass, plus the known match-view failure and 1 todo;
+  - browser: 136 pass, 2 todo;
+  - SIM 120 × 2×45: gate 8/8, goals 2.96 (identical to U53);
+  - arcade 40: goals 1.3, gate 5/8 (U53 6/8);
+  - fun metric 60 × 2×150: goals 1.50, shot every 21.4 s, saves 0.68.
+- **Open:**
+  - P69 (enable the line floor; the CPU attack vs a low block);
+  - the bot used in tests never sprints, so bot-vs-CPU goals rose.
+- Report: `docs/research/REALISM-U54-SIM.md`.
+

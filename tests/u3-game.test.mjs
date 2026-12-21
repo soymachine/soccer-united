@@ -83,7 +83,7 @@ test('switching: a team-mate who gains the ball gets control at once (the only a
   assert.equal(st.ctrlOf[0], 8);
 });
 
-test('switching: no flip-flop — a full match with a passive human slot switches only to our carriers', () => {
+test('switching: no flip-flop — a full match with a passive human slot switches only to our carriers (and, U54, to the mate winning a loose ball)', () => {
   const st = createMatch(SET({ seed: 9 })), sim = createSim(D.T), inp = idle();
   const dbg = [];
   let prev = st.ctrlOf[0], switches = 0, bad = 0, flips = 0;
@@ -99,7 +99,9 @@ test('switching: no flip-flop — a full match with a passive human slot switche
       // (U3-fix-game) the carrier may lose the ball again in the same tick (a steal / foul after
       // the switch): the switch went to the ball owner at the start of the tick
       const b = st.ball, toCarrier = b.owner === c || ownerBefore === c, taker = st.restart && st.restart.takerId === c;
-      if (!toCarrier && !taker && prev % 11 !== 0) { bad++; dbg.push([st.tick, prev, c, b.owner, ownerBefore, st.phase]); }     // only the keeper (after his release) may hand control to a non-carrier
+      // U54 (D-U54-3): a loose ball our mate wins within switching.looseTake_s (this tick's time to ball) is his
+      const loose = ownerBefore < 0 && sim.ttb[c] <= D.T.ai.switching.looseTake_s + 1e-9;
+      if (!toCarrier && !taker && !loose && prev % 11 !== 0) { bad++; dbg.push([st.tick, prev, c, b.owner, ownerBefore, st.phase]); }     // only the keeper (after his release) may hand control to a non-carrier
       hist.push([st.tick, prev, c]);
       const k = hist.length;
       // A → B → A within 0.5 s, unless the way back is to our ball carrier (B lost it and A won it
@@ -109,7 +111,7 @@ test('switching: no flip-flop — a full match with a passive human slot switche
     }
   }
   assert.ok(switches > 3, `${switches} switches`);
-  assert.equal(bad, 0, 'every automatic switch went to our ball carrier / taker ' + JSON.stringify(dbg));
+  assert.equal(bad, 0, 'every automatic switch went to our ball carrier / taker / loose-ball winner ' + JSON.stringify(dbg));
   assert.equal(flips, 0, 'no A→B→A within 0.5 s');
 });
 
@@ -316,7 +318,7 @@ test('codec: snapshot stays 215 B and carries the referee exactly; FULL v3 carri
 test('loopback host + guest with a red card: guest gets the card event, the sent-off flag and the referee; keyframes match', () => {
   const T = loadData().T;
   T.gameplay.tackle.chBase = 0.9; T.gameplay.tackle.yellowSeverity = 0.2; T.gameplay.tackle.redSeverity = 1.0;
-  const setup = matchSetup(D.teams, { seed: 9,   /* U24: seed 7 draws none after the human pass / throw-in changes (5, 6, 9-11 do); U15: seed 6 draws none after the U15 AI roles (5, 7–11 do); U9: seed 5 draws none with the SHOOT-bar test bot; U4-fix-game: seed 3 drew no red after the tap/hold and foul-sequence tuning; U5b-game: seed 4 draws none after the U5b AI tuning (seeds 5–8 do) */ home: 'BRA', away: 'SCO', humans: [{ team: 0 }, { team: 1 }], halfLength_s: 150 });
+  const setup = matchSetup(D.teams, { seed: 10,   /* U54: seed 9 draws none after the CPU turbo / loose-ball hand-over (5, 6, 10-12 do); U24: seed 7 draws none after the human pass / throw-in changes (5, 6, 9-11 do); U15: seed 6 draws none after the U15 AI roles (5, 7–11 do); U9: seed 5 draws none with the SHOOT-bar test bot; U4-fix-game: seed 3 drew no red after the tap/hold and foul-sequence tuning; U5b-game: seed 4 draws none after the U5b AI tuning (seeds 5–8 do) */ home: 'BRA', away: 'SCO', humans: [{ team: 0 }, { team: 1 }], halfLength_s: 150 });
   const hostState = createMatch(setup);
   const link = createLoopback({ latencyMs: 60, jitterMs: 10, loss: 0.03, seed: 7 });
   const { host, guest } = wireLoopback(link, { T, state: hostState, sim: createSim(T) },
