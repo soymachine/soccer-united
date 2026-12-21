@@ -15,7 +15,7 @@
 import { CX, LENGTH } from './pitch.js';
 import { attackAngle, attackGoalY } from './common.js';
 
-const DEAD = new Set(['goal', 'throw', 'corner', 'goalkick', 'freekick', 'penalty', 'foul', 'reset', 'sendoff']);
+const DEAD = new Set(['goal', 'throw', 'corner', 'goalkick', 'freekick', 'penalty', 'foul', 'reset', 'sendoff', 'out']);
 export const DRILL = Object.freeze({ startDist_m: 26, defAhead_m: 10, finish_m: 20, maxRep_s: 9, pause_s: 0.6, parkY_m: 6 });
 
 export function createDribbleDrill(T, cfg = {}) {

@@ -13,6 +13,17 @@
 //   dir.drawOverlay(L)               // … and the tape noise into the HUD layer (rewind / return)
 //   dir.phase                        // 'live' | 'banner' | 'rewind' | 'replay' | 'return'
 //   dir.forceReplay(state, endTick)  // QA: replay the buffer up to endTick now (no goal needed)
+//   dir.kind                         // U57: 'goal' | 'offside' (the replay running)
+//   dir.offView                      // U57: during an offside replay { passer, by, team, hold } (hud + camera), else null
+//   dir.frameOffside(rs, view, lim)  // U57: re-aim the replayed frame's camera on the passer and the offside player
+//   dir.zoomNeed                     // U57: { w, h } px the frame needs to hold both (game.js picks a zoom level), or null
+//
+// U57 (owner: "on an offside, a replay where you see the moment of the pass and the advanced position; zoom out
+// if needed so the passer and the receiver both fit"): an 'offside' event (local play) arms it; offside.wait_s later
+// (the whistle and the referee's point seen live) the buffer is scanned back for the pass (the first tick of the
+// run of aux.offMask ≠ 0 that the offside call ended), and the replay runs from pre_s before the pass to after_s
+// after the call, frozen hold_s on the pass (OFFSIDE line + marks, hud.js), then at slowRate. The camera frames
+// both players; game.js zooms out a level while the replay needs it (and back after).
 //   dir.stats                        // { replays, skipped, pans, sounds: {name: n} }
 //
 // Sequence on a goal (local play; online the host's sim never waits, so the
@@ -45,7 +56,7 @@
 // goal of the team out of possession, fast shots), roar on goals.
 
 import { T_BANNER } from './hud.js';
-import { PX, LENGTH, attackedEnd, defendedEnd } from './pitch.js';
+import { PX, SX, SY, LENGTH, attackedEnd, defendedEnd } from './pitch.js';
 import { attackSign } from './common.js';
 
 const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
@@ -61,15 +72,22 @@ export function createDirector({ T, cam, replay = null, audio = null, online = f
   const RETURN = Math.max(1, Math.round((D.return_s ?? 0.2) * hz));
   const LEN = Math.round((R.replay_s ?? 8) * hz), AFTER = Math.round((R.afterGoal_s ?? 1) * hz);
   const SLOW = Math.round((R.slow_s ?? 2) * hz), RATE = R.slowRate ?? 0.5;
+  const OF = R.offside || {}, OFF_ON = OF.enabled !== false;
+  const OWAIT = Math.round((OF.wait_s ?? 1.2) * hz), OPRE = Math.round((OF.pre_s ?? 1.2) * hz);
+  const OHOLD = Math.round((OF.hold_s ?? 1.8) * hz), OAFTER = Math.round((OF.after_s ?? 0.5) * hz), OMARGIN = OF.margin_px ?? 40;
+  const off = { pending: false, tick: -1, by: -1, team: -1, passTick: -1, passer: -1, hold: false };
+  const zoomNeed = { w: 0, h: 0 };
 
   const dir = {
     phase: 'live', t: 0, vTick: -1, vFrac: 0,
-    goalTick: -1, scorer: -1,
-    win: { start: 0, end: 0, slowFrom: 0, pos: 0 },
+    goalTick: -1, scorer: -1, kind: 'goal',
+    win: { start: 0, end: 0, slowFrom: 0, pos: 0, hold: -1, holdLeft: 0 },
     stats: { replays: 0, skipped: 0, pans: 0, sounds: {}, cardCams: 0, sendOffCams: 0 },
     card: { stage: '', player: -1, t: 0 },
     get holdSim() { return dir.phase === 'rewind' || dir.phase === 'replay' || dir.phase === 'return'; },
     get showReplay() { return dir.phase === 'rewind' || dir.phase === 'replay'; },
+    get offView() { return dir.kind === 'offside' && (dir.phase === 'rewind' || dir.phase === 'replay') ? off : null; },
+    get zoomNeed() { return dir.kind === 'offside' && dir.holdSim && zoomNeed.w > 0 ? zoomNeed : null; },
   };
 
   function sound(name, a, b) {
@@ -201,7 +219,10 @@ export function createDirector({ T, cam, replay = null, audio = null, online = f
 
         } else if (e.kind === 'phase' && e.phase === 'kickoff' && dir.phase !== 'live') {
           cam.focus(-1); cam.panToBall(state, panS); dir.stats.pans++; dir.phase = 'live';
+        } else if (e.kind === 'offside' && OFF_ON && !online && replay && dir.phase === 'live') {
+          off.pending = true; off.tick = state.tick; off.by = e.by; off.team = e.team;
         } else if (e.kind === 'goal') {
+          off.pending = false;
           dir.card.stage = '';
           dir.phase = 'banner'; dir.t = 0; dir.goalTick = state.tick; dir.scorer = e.scorer;
           if (T.camera.holdOnScorer !== false && e.scorer >= 0 && !e.own) cam.focus(e.scorer);
@@ -209,6 +230,7 @@ export function createDirector({ T, cam, replay = null, audio = null, online = f
       }
     }
     crowdLevel(state);
+    if (off.pending && dir.phase === 'live' && state.tick - off.tick >= OWAIT) { off.pending = false; beginOffside(); }
     if (dir.phase === 'live') cardCam(state);
     if (dir.phase === 'banner') {
       dir.t = state.tick - dir.goalTick;              // the banner is drawn for ticks goal .. goal + T_BANNER − 1
@@ -219,11 +241,50 @@ export function createDirector({ T, cam, replay = null, audio = null, online = f
     }
   };
 
-  function beginReplay(end) {
+  /** U57: the offside replay (see the header). The pass = the first tick of the offMask run the call ended. */
+  function beginOffside() {
+    if (!replay || !replay.has(off.tick - 1)) return;
+    let t = off.tick - 1;
+    while (t > replay.oldest) { const s = replay.stateAt(t - 1); if (!s || !s.aux || s.aux.offMask === 0) break; t--; }
+    const s = replay.stateAt(t);
+    if (!s || !s.aux || s.aux.offMask === 0) return;
+    off.passTick = t;
+    off.passer = s.aux.kickId >= 0 ? s.aux.kickId : s.ball.lastTouch;
+    if (off.passer < 0 || off.by < 0) return;
+    beginReplay(Math.min(replay.newest, off.tick + OAFTER), 'offside');
+  }
+
+  /** U57: the camera of an offside replay frame: centred between the passer and the offside player (camPx = top-left). */
+  dir.frameOffside = (rs, view, lim) => {
+    if (dir.kind !== 'offside' || !rs) return;
+    const a = rs.players[off.passer], b = rs.players[off.by];
+    if (!a || !b) return;
+    const fw = view.frameW || 320, fh = view.frameH || 256;
+    let x = (a.x + b.x) * 0.5 * SX - fw / 2, y = (a.y + b.y) * 0.5 * SY - fh / 2;
+    if (lim) { x = x < lim.x0 ? lim.x0 : x > lim.x1 ? lim.x1 : x; y = y < lim.y0 ? lim.y0 : y > lim.y1 ? lim.y1 : y; }
+    view.camPx[0] = Math.round(x); view.camPx[1] = Math.round(y);
+  };
+
+  function beginReplay(end, kind = 'goal') {
     const W = dir.win;
+    dir.kind = kind;
     W.end = end;
-    W.start = Math.max(replay.oldest, end - LEN + 1);
-    W.slowFrom = Math.max(W.start, end - SLOW + 1);
+    W.hold = -1; W.holdLeft = 0;
+    if (kind === 'offside') {
+      W.start = Math.max(replay.oldest, off.passTick - OPRE);
+      W.slowFrom = off.passTick; W.hold = off.passTick; W.holdLeft = OHOLD;
+      // the frame both players need at the pass and at the call (+ a margin), for game.js's zoom
+      zoomNeed.w = 0; zoomNeed.h = 0;
+      for (const tk of [off.passTick, off.tick]) {
+        const s = replay.stateAt(tk); if (!s) continue;
+        const a = s.players[off.passer], b = s.players[off.by];
+        const w = Math.abs(a.x - b.x) * SX + 2 * OMARGIN, h = Math.abs(a.y - b.y) * SY + 2 * OMARGIN;
+        if (w > zoomNeed.w) zoomNeed.w = w; if (h > zoomNeed.h) zoomNeed.h = h;
+      }
+    } else {
+      W.start = Math.max(replay.oldest, end - LEN + 1);
+      W.slowFrom = Math.max(W.start, end - SLOW + 1);
+    }
     W.pos = W.start;
     dir.phase = 'rewind'; dir.t = 0;
     dir.vTick = end; dir.vFrac = 0;
@@ -252,8 +313,12 @@ export function createDirector({ T, cam, replay = null, audio = null, online = f
     }
     if (dir.phase === 'replay') {
       if (skip) { endReplay(true); return; }
+      // U57: an offside replay freezes holdLeft ticks on the pass (off.hold: the hud draws the line and marks)
+      if (W.holdLeft > 0 && W.pos >= W.hold) { W.holdLeft--; off.hold = W.holdLeft > 0; dir.vTick = W.hold; dir.vFrac = 0; return; }
+      off.hold = false;
       const prevTick = Math.floor(W.pos);
       W.pos += W.pos >= W.slowFrom ? RATE : 1;
+      if (W.holdLeft > 0 && W.pos > W.hold) W.pos = W.hold;
       const t = Math.floor(W.pos);
       if (t > W.end) { endReplay(false); return; }
       for (let k = prevTick + 1; k <= t; k++) replayed(k);

@@ -103,7 +103,7 @@ export async function createPlay({ T, teams, renderer, input = null, lib = null,
     r3o.state = state; r3o.prev = prev; r3o.alpha = alpha; r3o.layer = view.hudLayer; r3o.replay = replaying;
     r3d.frame(view, r3o);
   }
-  const hud = createHud({ T, setup: { ...setup, kits: mv?.kits || setup.kits }, palette: renderer.palette });
+  const hud = createHud({ T, setup: { ...setup, humans: humans || setup.humans, kits: mv?.kits || setup.kits }, palette: renderer.palette });
   // U11: pitch surface / weather presentation (ramps after the kits and HUD took their colours)
   const wv = createWeatherView({ T, palette: renderer.palette });
   wv.update(view, state);
@@ -150,7 +150,7 @@ export async function createPlay({ T, teams, renderer, input = null, lib = null,
     }
     return hit;
   }
-  const hudReplay = { state: null, prev: null, alpha: 1, camPx: null, replay: true, paused: false, radar: false, quickRestarts: true, net: null, roots: null };
+  const hudReplay = { offside: null, state: null, prev: null, alpha: 1, camPx: null, replay: true, paused: false, radar: false, quickRestarts: true, net: null, roots: null };
 
   const pr = {
     online, setup, state, prev, cam, view, hud, mv, session, director, replay, sim, drill,   // sim: local sim context (debug retune); drill: U56 DRIBBLE PRACTICE
@@ -201,8 +201,10 @@ export async function createPlay({ T, teams, renderer, input = null, lib = null,
       }
       if (director.showReplay && replay && replay.viewAt(director.vTick, view, director.vFrac)) {
         // replay: the recorded frame (figures, ball, camera) + REPLAY tag, tape noise
+        const rs = replay.stateAt(director.vTick) || state;
+        director.frameOffside(rs, view, cam.lim);      // U57: an offside replay frames the passer and the offside player
         if (layer && hudOpts) {
-          const rs = replay.stateAt(director.vTick) || state;
+          hudReplay.offside = director.offView;
           hudReplay.state = rs; hudReplay.prev = rs; hudReplay.camPx = view.camPx; hudReplay.radar = hudOpts.radar;
           hudReplay.quickRestarts = hudOpts.quickRestarts; hudReplay.net = hudOpts.net;
           hud.draw(layer, hudReplay);

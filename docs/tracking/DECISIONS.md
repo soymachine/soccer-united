@@ -2428,3 +2428,46 @@ browser tests.
 - A rep ends when he beats the defender, loses the ball, or after 9 s.
 - Dead balls restart play at once.
 - It reuses the normal match scene, so it needs no new sim state: the hook only edits the state between steps, and it is offline only.
+
+### D-U57-1: ball out = a 3 s run-on phase 'out', then the restart (2026-12-21)
+- Owner: "let the ball roll and the players move for 3 s; more realistic".
+- **Phase:** a new phase `'out'` is appended to PHASES (index 14) rather than reusing `'reset'`, because `'reset'` belongs to the staged foul sequence.
+  - The restart is recorded at the whistle with no taker and awarded after `match.outRun_s`.
+  - The clock runs; the AI jogs toward the coming restart.
+- **Boards** at `outBoard_m` [2.5, 3.5] keep the ball near the line and on screen.
+- **Netcode:** the kind rides in spare snapshot bits. PROTO goes to 12 because older peers have no such phase.
+- **SIMULATION** keeps 0: its `restartExtra_s` already model the real dead time.
+
+### D-U57-2: B = slide tackle, X = header / volley only, FIRE switches on the press (2026-12-21)
+- Owner: "tackle on B, shot or header on X"; "the switch should be instant".
+- With B tackling, FIRE no longer needs the U4 tap / hold split, so it switches on the press, using the same scored picker as B / LB / RB.
+- `controls.tackleOnB` / `instantSwitch` flags keep the U4 scheme reachable.
+- Single-player mode keeps its own map (B = PIDE).
+
+### D-U57-3: +35 % power, but not penalties (2026-12-21)
+- Owner asked for +35 % base power on shots, headers, through balls and lofted free kicks.
+- Penalties are excluded: a human corner penalty scored 20/20 with the multiplier (the fun-critic cap is 17/20).
+- **AI-vs-AI result:** goals 0.75 → 1.12 and saves 0.80 → 0.74, inside the fun bands.
+- **Accepted cost:** close near-post shots go in 9 of 10.
+
+### D-U57-4: free kicks near the box — box runners, marking, zones, a CPU set-up wait (2026-12-21)
+- Arcade now uses the U45 marking (`fkMark`) and two new tables:
+  - `fkBox`: the first 4 non-defenders go to box spots;
+  - `fkZone`: free defenders take zonal spots.
+- The CPU waits an extra `fkSetupWait_s` 4 within 35 m, because without it the players were still running when the kick was taken. Measured: attackers in the box 2.4 → 5.0, marked 7 → 82 %.
+- SIMULATION is unchanged (U45 only).
+
+### D-U57-5: ground-pass cushion `trapGround_mps` 9 (2026-12-21)
+- Measured: CPU ground passes arrived at about 17.6 m/s against a 15 m/s control threshold, and 69 % bounced off at the first reach.
+- **Rule:** +9 m/s for a team-mate's ground pass, for the named receiver or a human-controlled mate.
+- **Result:** taken at the first reach 31 % → 85 %. A value of 6 gave 71 %.
+
+### D-U57-6: offside replay held on the pass, zoom out when needed (2026-12-21)
+- **Timing:** the replay waits 1.2 s after the call, so the referee's point is seen live. It then shows pass − 1.2 s … call + 0.5 s.
+- **Pass tick:** the first tick of the `aux.offMask` run. No new sim state is needed: the director reads the replay buffer.
+- **Frame:** the camera centres between the passer and the offside player. game.js zooms out the smallest number of levels that fits both (+40 px margin) and restores the zoom after; options are untouched.
+- Local play only.
+
+### D-U57-7: fixed radar colours (2026-12-21)
+- Grass (32, 96, 32), own team white (240, 240, 240), rivals orange (240, 112, 16), whatever the kits.
+- Own = human slot 0's team. The colours sit on the palette's 16-step grid (palette `add` refuses other values).

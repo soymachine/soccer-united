@@ -271,6 +271,23 @@ export async function create(ctx) {
     }
     if (show) zoomShowT = tickN;
   }
+  // U57: an offside replay zooms out (fill mode) to the nearest level whose frame holds the passer and the
+  // offside player (director.zoomNeed), and back to the player's level when it ends. Not saved in the options.
+  let rzSaved = null;
+  function replayZoom(dir) {
+    if (!ctx.setZoom || !ctx.zoomInfo || !dir) return;
+    const need = dir.zoomNeed;
+    if (need && rzSaved === null) {
+      const zi = ctx.zoomInfo();
+      if (zi.n <= 1) return;
+      let pick = 0;                                     // the farthest level if none holds them
+      for (let i = zi.index; i >= 0; i--) {
+        const k = zi.scale / zi.scales[i];
+        if (zi.fw * k >= need.w && zi.fh * k >= need.h) { pick = i; break; }
+      }
+      if (pick !== zi.index) { rzSaved = zi.offset; ctx.setZoom(pick - zi.def); }
+    } else if (!need && rzSaved !== null) { ctx.setZoom(rzSaved); rzSaved = null; }
+  }
   function drawZoom(L) {
     const t = tickN - zoomShowT;
     if (t < 0 || t >= ZOOM_SHOW || !ctx.zoomInfo) return;
@@ -907,6 +924,7 @@ export async function create(ctx) {
         netInfo.rtt = room?.rtt || 0; netInfo.stalledMs = match.session.link === 'ok' ? 0 : 1000;
         hudOpts.net = netInfo;
       } else hudOpts.net = null;
+      replayZoom(match.director);
       match.render(frozen ? 1 : alpha, layer, overlay === 'half' || overlay === 'full' || overlay === 'left' ? null : hudOpts, matchExtra);
       return;
     }

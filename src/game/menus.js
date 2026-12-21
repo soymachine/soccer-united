@@ -165,7 +165,7 @@ const ITEM_HIT = { x0: 40, x1: 279 };
 const VIEW_Y = 178, BOARD_EXIT = new Set(['fire', 'back', 'pause', 'tap', 'tabPrev', 'tabNext']);
 const KEY_WORDS = ['ENTER', 'ESC'], PAD_WORDS = ['FIRE', 'B'], TOUCH_WORDS = ['TAP', 'BACK'];
 /** U8 CONTROLS table: [action, label] rows and the layout (columns x, first row y, row step, menu items y). */
-const KEY_ROWS = [['up', 'UP'], ['down', 'DOWN'], ['left', 'LEFT'], ['right', 'RIGHT'], ['fire', 'FIRE / PASS'], ['shoot', 'SHOOT'], ['fire2', 'B / LOFT / SWITCH'], ['thru', 'Y / THROUGH'], ['sprint', 'SPRINT'], ['keeper', 'KEEPER'], ['look', 'LOOK AT BALL']];   // U17 J2: + LOOK (held, single-player camera)
+const KEY_ROWS = [['up', 'UP'], ['down', 'DOWN'], ['left', 'LEFT'], ['right', 'RIGHT'], ['fire', 'FIRE / PASS'], ['shoot', 'SHOOT / HEADER'], ['fire2', 'B / LOFT / TACKLE'], ['thru', 'Y / THROUGH'], ['sprint', 'SPRINT'], ['keeper', 'KEEPER'], ['look', 'LOOK AT BALL']];   // U17 J2: + LOOK (held, single-player camera)
 const CT = { x: [36, 140, 222], y0: 55, dy: 9, items: 172 };   // U9: 8 rows (THROUGH added); U10: 9 rows (SPRINT), 10 px apart; U11: 10 rows (KEEPER); U17 J2: 11 rows (LOOK), 9 px apart
 
 export function createMenus({ teams, options, env }) {
@@ -522,7 +522,7 @@ export function createMenus({ teams, options, env }) {
   function startCapture() { ctl.wait = true; env.captureKey?.(true); }
   function stopCapture() { ctl.wait = false; env.captureKey?.(false); }
   // U24 (D-U24-6): the pad's in-match buttons (input/gamepad.js PAD_ACTIONS): the next button pressed
-  const PAD_LABEL = { fire: 'PASS / SWITCH', fire2: 'LOFT / CALL', shoot: 'SHOOT', thru: 'THROUGH', sw: 'SWITCH PLAYER', sprint: 'SPRINT', look: 'LOOK AT BALL', keeper: 'TAKE THE KEEPER' };
+  const PAD_LABEL = { fire: 'PASS / SWITCH', fire2: 'LOFT / TACKLE', shoot: 'SHOOT / HEADER', thru: 'THROUGH', sw: 'SWITCH PLAYER', sprint: 'SPRINT', look: 'LOOK AT BALL', keeper: 'TAKE THE KEEPER' };
   const padMap = () => env.padMap?.() || DEFAULT_PAD_MAP;
   const defaultPad = () => PAD_ACTIONS.every((a) => padMap()[a].join() === DEFAULT_PAD_MAP[a].join());
   function setPadMap(mp) { env.setPadMap?.(mp); }
@@ -1206,9 +1206,9 @@ export function createMenus({ teams, options, env }) {
     // stepover, back diagonal = roulette (spin), touch D button = the double tap
     ['', 'SPRINT X2 (TOUCH D): SIDE CUT FWD PUSH'],
     ['', 'BACK DRAG BACK-DIAG SPIN NONE STEPOVER'],
-    ['WITHOUT THE BALL', 'TAP FIRE: SWITCH, THE STICK PICKS WHO'],
-    ['', 'HOLD FIRE OR SHOOT: SLIDE TACKLE'],
-    ['', 'B Y LB RB: SWITCH  AIR BALL: FIRE=HEAD'],
+    ['WITHOUT THE BALL', 'FIRE: SWITCH, THE STICK PICKS WHO'],
+    ['', 'B: SLIDE TACKLE  X: HEADER / VOLLEY'],   // U57 (controls.tackleOnB): B tackles, X heads, FIRE switches on the press
+    ['', 'Y LB RB: SWITCH  AIR BALL: X/FIRE=HEAD'],
     ['', 'HIGH BALL: CHEST/THIGH, SKILL = TOUCH'],   // U22 (D-U22-B1): graded first touch by skill
     ['KEEPER', 'KEEPER KEY OR PAD LT+RT: TAKE/LEAVE HIM'],
     ['', 'A: LOW DIVE  B: MID DIVE  X: RUSH OUT'],
@@ -1219,7 +1219,7 @@ export function createMenus({ teams, options, env }) {
   // U18 J3: page 2 (◀▶) — PLAYER MODE, offline and online
   const HOW2 = [
     ['PLAYER MODE', 'YOU ARE ONE FOOTBALLER ALL MATCH'],
-    ['', 'B LB RB OR TAP FIRE: CALL FOR THE BALL'],
+    ['', 'LB RB OR TAP FIRE: CALL FOR THE BALL'],
     ['', 'Y: CALL INTO SPACE (A THROUGH BALL)'],
     ['', 'HOLD LOOK (KEY B, PAD L3): SEE THE PLAY'],
     ['', 'DOTTED RING: YOUR SPOT IN THE SHAPE'],

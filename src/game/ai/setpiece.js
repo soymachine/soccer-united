@@ -39,7 +39,8 @@ const _mk = new Int16Array(22);          // U45 (D-U45-1, SIM): free-kick marker
 export function deadPhase(ctx, state) {
   const r = state.restart, b = state.ball, M = ctx.T.gameplay.match, S = ctx.AI.setPieces;
   // U4: during the walk back after a foul ('reset') everyone positions for the kind being awarded
-  const ph = state.phase === 'reset' && r ? r.kind : state.phase;
+  // U57: while the ball rolls out ('out') they jog toward the positions for the kind about to be awarded
+  const ph = (state.phase === 'reset' || state.phase === 'out') && r ? r.kind : state.phase;
   let off1 = -1, off2 = -1;                   // throw-in: the two nearest mates offer
   if (r && ph === 'throw') {
     let d1 = 1e9, d2 = 1e9;
@@ -86,16 +87,26 @@ export function deadPhase(ctx, state) {
       moveToT(ctx, state, i, _t, false, 6);
       continue;
     }
+    const zk = marking && !mine && _mk[i] < 0 && S.fkZone ? zoneRank(state, r, i, S.wallHold_m) : -1;
     if (marking && !mine && _mk[i] >= 0) {
       // goal-side of the runner, gap_m toward the middle of the goal (U45, D-U45-1)
       const q = state.players[_mk[i]], gy = attackGoalY(r.team, state.half);
       const gx = CX - q.x, gyy = gy - q.y, gd = sqrt(gx * gx + gyy * gyy);
       const k = gd > 1e-6 ? FM.gap_m / gd : 0;
       _t[0] = q.x + gx * k; _t[1] = q.y + gyy * k;
+    } else if (zk >= 0 && zk < S.fkZone.spots.length) {
+      // U57: a defender neither in the wall nor marking takes a zonal spot in front of his goal
+      const gy = attackGoalY(r.team, state.half), sg = attackSign(r.team, state.half), z = S.fkZone.spots[zk];
+      _t[0] = CX + z[0]; _t[1] = gy - sg * z[1];
     } else formationTarget(ctx, state, i, r.team, _t);
     if (mine && ph === 'freekick' && p.role !== 'DF') {
       const gy = attackGoalY(p.team, state.half);
-      if (abs(gy - b.y) < S.freeKickBox_m) { _t[1] = gy - attackSign(p.team, state.half) * (8 + (i % 3) * 3); _t[0] = CX + ((i % 4) - 1.5) * 5; }
+      if (abs(gy - b.y) < S.freeKickBox_m) {
+        // U57 (ai.setPieces.fkBox): the first n non-defenders (index order) take the box spots; the rest the U45 band
+        const bk = S.fkBox && marking ? boxRank(state, r, i) : -1;
+        if (bk >= 0 && bk < S.fkBox.n && bk < S.fkBox.spots.length) { const z = S.fkBox.spots[bk]; _t[0] = CX + z[0]; _t[1] = gy - attackSign(p.team, state.half) * z[1]; }
+        else { _t[1] = gy - attackSign(p.team, state.half) * (8 + (i % 3) * 3); _t[0] = CX + ((i % 4) - 1.5) * 5; }
+      }
     }
     if (!mine) {             // keep the distance from the ball
       const dx = _t[0] - b.x, dy = _t[1] - b.y, d = sqrt(dx * dx + dy * dy), R = M.wallDistance_m + 0.5;
@@ -137,6 +148,24 @@ function fkMarkers(state, r, wallHold, zone) {
   }
 }
 function isMarked(j) { for (let k = 0; k < 22; k++) if (_mk[k] === j) return true; return false; }
+
+/** U57: rank of the taking team's player i among its box runners (not the taker / keeper / a DF), index order. */
+function boxRank(state, r, i) {
+  let k = 0;
+  for (let j = r.team * 11 + 1; j < i; j++) { const q = state.players[j]; if (j !== r.takerId && !q.sentOff && q.role !== 'DF') k++; }
+  return k;
+}
+/** U57: rank of defender i among his team's free defenders (not in the wall: ≥ wallHold from the ball; not marking). */
+function zoneRank(state, r, i, wallHold) {
+  const b = state.ball, o = (1 - r.team) * 11;
+  let k = 0;
+  for (let j = o + 1; j < i; j++) {
+    const q = state.players[j];
+    if (q.sentOff || _mk[j] >= 0 || dist(b.x, b.y, q.x, q.y) < wallHold) continue;
+    k++;
+  }
+  return k;
+}
 
 /**
  * Best lane-safe pass target for the taker (ground pass speeds); returns
@@ -204,7 +233,7 @@ function takeRestart(ctx, state, i) {
         // scored 0 direct free kicks): aim outside it, spin it back (ai/util.js curlAimR)
         const Sh = ctx.T.gameplay.kicks.shot, Cr = ctx.AI.carrier;
         _c[0] = b.x; _c[1] = b.y; _c[2] = gy; _c[3] = _t[0];
-        _c[4] = (Sh.vxy_mps[0] + (Sh.vxy_mps[1] - Sh.vxy_mps[0]) * S.freeKickPower) * (Sh.attrBase + Sh.attrPerPoint * p.attr.shooting);
+        _c[4] = (Sh.vxy_mps[0] + (Sh.vxy_mps[1] - Sh.vxy_mps[0]) * S.freeKickPower) * (Sh.attrBase + Sh.attrPerPoint * p.attr.shooting) * (Sh.powerMul ?? 1);
         curlAimR(ctx, Cr.curlSpin, _c, 0);
         request(ctx, i, REQ.RESTART, _c[0] + aimNoise(ctx, state, 1, team), S.freeKickPower, -1);
         ctx.reqErr[i] = _c[1];

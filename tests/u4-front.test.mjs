@@ -161,11 +161,12 @@ test('HUD: the card banner starts on the referee raise, also when the card event
   assert.ok(ink() > 200, `banner on 8 ticks after the raise (ink ${ink()})`);
 });
 
-test('controls help text: tap = switch, hold = slide (owner item 3)', () => {
+test('controls help text: FIRE = switch, B = slide (U57; was tap = switch, hold = slide, owner item 3)', () => {
   const src = fs.readFileSync(`${ROOT}/src/game/menus.js`, 'utf8');
-  // U8 (D-U8-1): the help moved to HOW TO PLAY; the tap switch now follows the stick / time to the ball
-  assert.ok(src.includes("'TAP FIRE: SWITCH, THE STICK PICKS WHO'"));
-  assert.ok(src.includes("'HOLD FIRE OR SHOOT: SLIDE TACKLE'"));
+  // U8 (D-U8-1): the help moved to HOW TO PLAY; the switch follows the stick / time to the ball
+  // U57 (controls.tackleOnB, owner): B tackles, X heads, FIRE switches on the press
+  assert.ok(src.includes("'FIRE: SWITCH, THE STICK PICKS WHO'"));
+  assert.ok(src.includes("'B: SLIDE TACKLE  X: HEADER / VOLLEY'"));
   const lines = [...src.matchAll(/\['(?:[A-Z ]*)', '([^']+)'\]/g)].map((m) => m[1]);
   for (const l of lines) assert.ok(l.length <= 39, `help line fits 320 px: ${l}`);
 });

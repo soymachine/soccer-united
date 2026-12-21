@@ -331,7 +331,11 @@
     "freeKickShoot_m": 28,
     "freeKickPower": 0.85,
     "freeKickBox_m": 40,
-    "wallHold_m": 10.5
+    "wallHold_m": 10.5,
+    "_U57_fk_doc": "U57 (owner: improve the line-up at a free kick near the box: walls, the rest marking). Measured before (tools/qa/u57-fk-setup.mjs --staged, 72 kicks at 18 / 23 / 28 m): wall 2.6, attackers in the box 0.26 (marked 11 %), defenders in the box 0.33, idle defenders 5.9 (the CPU kicked before anyone moved up). fkMark (the SIMULATION U45 marking, now in arcade too): every taking-team runner within zone_m of the goal line gets the nearest free defender (not in the wall), goal-side gap_m; fkBox: within fkMark.box_m of the goal line the taking team's first n non-defenders (not the taker) take spots [x from the goal centre, depth from the goal line] m; fkZone: the defenders neither in the wall nor marking take zonal spots in front of goal (same form). gameplay.match.fkSetupWait_s: the CPU taker waits for them.",
+    "fkMark": { "box_m": 40, "zone_m": 20, "gap_m": 1.6 },
+    "fkBox": { "n": 4, "spots": [[-6, 7], [6, 8], [0, 11], [-11, 12], [11, 12]] },
+    "fkZone": { "spots": [[0, 5], [-7, 9], [7, 9], [0, 15], [-14, 14], [14, 14]] }
   },
   "offside": {
     "_doc": "U5 offside-aware AI (§3.4.4, §3.4.5): forwards and the runner hold d ≤ offLine − holdMargin, holdMargin = holdMargin_m + duty holdMargin − (5 − positioning)·posErr_m; the carrier skips receivers deeper than offLine + (10 − vision)·visionTol_m; long switches need vision ≥ switchVision. Timing wobble (D-U5-game-7): − wobble_m·(1.2 − 0.08·positioning) · triangle(tick + 53·i, period wobblePeriod_ticks). A support run window is mistimed with probability earlyRun_pm/1000·(1.2 − 0.08·positioning): the runner goes to offLine + earlyDepth_m.",
@@ -350,7 +354,7 @@
     "_doc": "U3 (D-U3-game-1): auto false = control moves automatically only to a team-mate who gains the ball (and off the keeper after his release); FIRE without the ball out of slide reach switches to the team-mate nearest the ball if he is nearer by > fireMargin_m (not within cooldown_s of the last switch), else slides at the ball within lungeMax_m; FIRE2 switches to the nearest. auto true = the U1 follow (min time-to-ball with hysteresis_s, pass receiver after the gesture window).",
     "auto": false,
     "fireMargin_m": 1.5,
-    "cooldown_s": 0.3,
+    "cooldown_s": 0.1,
     "_tapAlways_doc": "U4-fix-game (D-U4-fix-game-1): true = a tap of FIRE without the ball always switches to the team-mate nearest the ball other than the controlled one (the next-nearest when he is nearest), cooldown_s still applies; false = U4 (only to a mate nearer by fireMargin_m).",
     "tapAlways": true,
     "_U8_doc": "U8 (D-U8-3, owner: switch by stick direction / who reaches a loose ball first): a tap (and B) switches to the team-mate with the lowest time to the ball (intercept solver ttb) minus stickBonus_s x cos(stick, direction from the controlled player to him); mates with cos < stickMinCos are skipped unless none is left. Stick neutral = quickest to the ball. Never the other co-op slot's player.",

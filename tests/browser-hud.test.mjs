@@ -105,6 +105,8 @@ test('default page boots to the title; a full friendly match is playable by keyb
     assert.equal(await page.evaluate(() => __SU.game.match().state.tick), tickPaused, 'paused match is frozen');
     assert.equal(await key('Enter'), 'match:play');
     let flow = await step(600);
+    // U57: the run-on after the ball goes out and the free-kick set-up wait (clock stopped) can push half time past 600 ticks
+    for (let i = 0; i < 10 && flow !== 'match:half'; i++) flow = await step(120);
     assert.equal(flow, 'match:half');
     flow = await key('Enter');
     assert.equal(flow, 'match:play');

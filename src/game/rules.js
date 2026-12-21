@@ -198,6 +198,11 @@ export function award(ctx, state, kind, team, x, y, walked = false) {
   // a real restart's time, × 0.75..1.25 (no draw when the kind has none: arcade unchanged)
   const RX = M.restartExtra_s;
   if (RX && RX[kind] > 0) aux.takeT += RX[kind] * (0.75 + 0.5 * rand(state));
+  // U57: a free kick near the attacked goal — the CPU taker waits for the box runners and their markers
+  if (kind === 'freekick' && M.fkSetupWait_s > 0) {
+    const gyA = goalLineY(defendedEnd(1 - team, state.half));
+    if (dist(x, y, CX, gyA) < (M.fkSetupNear_m ?? 35)) aux.takeT += M.fkSetupWait_s;
+  }
   // U4 (D-U4-game-1): after a staged foul ('reset' walk-in) the taker and every position are already set
   const taker = walked && state.restart && state.restart.takerId >= 0 ? state.restart.takerId : chooseTaker(state, kind, team, x, y);
   if (state.restart) { const r = state.restart; r.kind = kind; r.team = team; r.x = x; r.y = y; r.takerId = taker; }
@@ -414,6 +419,23 @@ export function rules(ctx, state) {
     }
     // dead ball stays on its spot (a thrown-in ball is HELD by the taker)
     if (!(b.flags & BALL_FLAGS.HELD) && state.restart) { b.x = state.restart.x; b.y = state.restart.y; b.vx = 0; b.vy = 0; b.vz = 0; b.z = 0; }
+    return;
+  }
+  // U57 (owner: "when the ball goes out let it roll and the players move for 3 s"): 'out' = the whistle has gone,
+  // the ball rolls on outside, everybody jogs toward the restart (ai/setpiece.js deadPhase by restart.kind, no
+  // taker yet); after match.outRun_s the restart is awarded as before (state.restart holds kind / team / spot)
+  if (ph === 'out') {
+    state.clock += dt;
+    // the advertising boards (match.outBoard_m [beyond the touchline, beyond the goal line]): the ball
+    // bounces back off them losing most of its speed, so it stays near the line and on screen
+    const BD = M.outBoard_m;
+    if (BD) {
+      const bs = BD[0], be = BD[1], k = M.outBoardBounce ?? 0.3;
+      if (b.x < -bs || b.x > WIDTH + bs) { b.x = b.x < 0 ? -bs : WIDTH + bs; b.vx *= -k; b.vy *= k; b.spin = 0; }
+      if (b.y < -be || b.y > LENGTH + be) { b.y = b.y < 0 ? -be : LENGTH + be; b.vy *= -k; b.vx *= k; b.spin = 0; }
+    }
+    const r = state.restart;
+    if (state.phaseT >= (M.outRun_s ?? 0) && r) award(ctx, state, r.kind, r.team, r.x, r.y);
     return;
   }
   if (ph === 'goal') {
@@ -727,7 +749,7 @@ function ballOutOfPlay(ctx, state, out) {
   if (out === 'side') {
     const x = b.x < CX ? 0 : WIDTH, y = clamp(b.y, 1, LENGTH - 1);
     emit(ctx.events, state.tick, 'out', 'type', 'throw', 'team', 1 - last);
-    award(ctx, state, 'throw', 1 - last, x, y);
+    awardOut(ctx, state, 'throw', 1 - last, x, y);
     return;
   }
   const end = out === 'end0' ? 0 : 1;
@@ -738,12 +760,25 @@ function ballOutOfPlay(ctx, state, out) {
     corner(end, side, _p);
     const into = intoPitch(end);
     emit(ctx.events, state.tick, 'out', 'type', 'corner', 'team', 1 - def);
-    award(ctx, state, 'corner', 1 - def, _p[0] + (side === 0 ? 0.5 : -0.5), _p[1] + into * 0.5);
+    awardOut(ctx, state, 'corner', 1 - def, _p[0] + (side === 0 ? 0.5 : -0.5), _p[1] + into * 0.5);
   } else {
     goalKickSpot(end, side, _p);
     emit(ctx.events, state.tick, 'out', 'type', 'goalkick', 'team', def);
-    award(ctx, state, 'goalkick', def, _p[0], _p[1]);
+    awardOut(ctx, state, 'goalkick', def, _p[0], _p[1]);
   }
+}
+
+/**
+ * U57: a ball-out restart. With match.outRun_s > 0 (not in a shootout) the 'out' phase runs first: the restart
+ * is recorded (no taker yet, takerId −1) and awarded when it ends (rules step); else awarded at once (U56 and before).
+ */
+function awardOut(ctx, state, kind, team, x, y) {
+  if (!((ctx.T.gameplay.match.outRun_s ?? 0) > 0) || state.half >= 5) { award(ctx, state, kind, team, x, y); return; }
+  const aux = state.aux;
+  aux.kickId = -1; aux.passTo = -1; aux.noDirect = 0; aux.offMask = 0; aux.spWait = 0; aux.fsMask = 0;
+  if (state.restart) { const r = state.restart; r.kind = kind; r.team = team; r.x = x; r.y = y; r.takerId = -1; }
+  else state.restart = makeRestartRec(kind, team, x, y, -1);
+  setPhase(ctx, state, 'out');
 }
 
 /**

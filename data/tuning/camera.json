@@ -58,6 +58,6 @@
     "afterGoal_s": 1.0,
     "slow_s": 1.5,
     "slowRate": 0.5,
-    "bufferExtra_s": 2.5
+    "bufferExtra_s": 2.5, "offside": { "_doc": "U57 (owner): offside replay (game/director.js): wait_s after the call (whistle + the referee's point live), then from pre_s before the pass to after_s after the call; frozen hold_s on the pass with the offside line and PASS / OFFSIDE marks (hud.js), then slowRate. The camera frames the passer and the offside player (+ margin_px); game.js zooms out a level if they do not fit.", "enabled": true, "wait_s": 1.2, "pre_s": 1.2, "hold_s": 1.8, "after_s": 0.5, "margin_px": 40 }
   }
 }

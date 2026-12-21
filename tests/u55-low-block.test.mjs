@@ -13,8 +13,9 @@ import { ROLE } from '../src/game/ai/roles.js';
 
 const D = loadData();
 
-function play(T, ticks = 60 * 120) {
-  const st = createMatch(matchSetup(D.teams, { seed: 7, home: 'BRA', away: 'ITA', halfLength_s: 60, humans: [null, null], T }));
+// U57: 2 x 120 s (was 2 x 60 s): after the U57 sim changes the first 120 s of seed 7 has no amago (0 / 0), 240 s 45 / 123
+function play(T, ticks = 60 * 240) {
+  const st = createMatch(matchSetup(D.teams, { seed: 7, home: 'BRA', away: 'ITA', halfLength_s: 120, humans: [null, null], T }));
   const sim = createSim(T);
   const c = { dfMarksFw: 0, check: 0, go: 0, third: 0, gap: 0 };
   for (let k = 0; k < ticks && st.phase !== 'end'; k++) {

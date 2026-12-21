@@ -68,7 +68,7 @@ test('free through pass: the receiver is the mate who reaches the spot first; gr
 test('Y weighted (kicks.thruPass.weighted, off: measured 0-6 % received): it stops at the end spot; SPRINT does not loft Y', () => {
   const T0 = T.gameplay.kicks.thruPass.weighted; T.gameplay.kicks.thruPass.weighted = true;
   try { for (const hold of [12, 24]) {
-    const k = play(hold, 0, -1), D = R.dist_m[0] + (R.dist_m[1] - R.dist_m[0]) * barFrac(C, hold / 60);
+    const k = play(hold, 0, -1), D = (R.dist_m[0] + (R.dist_m[1] - R.dist_m[0]) * barFrac(C, hold / 60)) * (R.powerMul ?? 1);   // U57: × powerMul
     assert.ok(Math.abs(k.dist - D) < 2, `stopped after ${k.dist.toFixed(1)} m, spot ${D.toFixed(1)} m`);
   } } finally { T.gameplay.kicks.thruPass.weighted = T0; }
   assert.equal(play(24, 0, -1, true).vz, 0, 'Y + SPRINT stays on the ground');
@@ -145,7 +145,7 @@ test('U24 1b: with nobody to meet it the line runs on past the bar spot (the rea
   };
   const free = top(null);
   assert.ok(free.y0 < free.spotY - 10, `no receiver: the dots reach y ${free.y0}, past the spot at y ${free.spotY}`);
-  const fd = R.dist_m[0] + (R.dist_m[1] - R.dist_m[0]) * barFrac(C, 0.25 * (C.barTime_s ?? 0.55));
+  const fd = (R.dist_m[0] + (R.dist_m[1] - R.dist_m[0]) * barFrac(C, 0.25 * (C.barTime_s ?? 0.55))) * (R.powerMul ?? 1);   // U57: × powerMul
   const met = top([CX, LENGTH / 2 + 10 - 0.4 - fd]);
   const reachPx = Math.ceil(SY * (T.gameplay.dribble.trapRcvDist_m + 0.5));   // he takes it within his trap reach, before the spot
   assert.ok(met.y0 >= met.spotY - 2 && met.y0 <= met.spotY + reachPx, `mate on the spot: the line ends at y ${met.y0} (spot ${met.spotY})`);

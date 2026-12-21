@@ -19,6 +19,9 @@ const { T, teams } = loadAll();
 // U54 (D-U54-2): the staged keeper scenes keep the pre-U54 CPU pace: a sprinting chaser / runner reaches the
 // loose / through ball first (no keeper claim, a touch on the bouncing shot) and changes the scene under test
 T.ai.roles.turbo = { chase_m: 0, run_m: 0, carryFree_m: 0 };
+// U57: likewise the pre-U57 shot power (kicks.shot.powerMul): the probe kicks at fixed speeds, but the shooter's
+// follow-up on a rebound was 35 % faster and changed three probe scenes (24 → 23 dives)
+T.gameplay.kicks.shot.powerMul = 1; T.gameplay.kicks.header.powerMul = 1;
 const BP = createSim(T).BP;
 const GK = 11;
 

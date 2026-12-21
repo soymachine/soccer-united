@@ -33,7 +33,8 @@ test('U5c: a curled CPU shot bending back into the mouth counts as a shot (D-U5c
   let curled = 0, counted = 0;
   // U6: + 3 matches (the U6 ball gave 2 qualifying shots in the first 5)
   for (const [seed, h, a] of [[1, 'BRA', 'GER'], [2, 'ENG', 'FRA'], [3, 'ITA', 'ESP'], [4, 'NED', 'ARG'], [5, 'POR', 'BEL'], [6, 'GER', 'ENG'], [7, 'ARG', 'ITA'], [8, 'ESP', 'BRA'],
-    [9, 'FRA', 'NED'], [10, 'BEL', 'POR'], [11, 'ITA', 'GER'], [12, 'BRA', 'ARG']]) {   // U17/R2: + 4 (CPU dribbling moves changed the matches: 2 in the first 8)
+    [9, 'FRA', 'NED'], [10, 'BEL', 'POR'], [11, 'ITA', 'GER'], [12, 'BRA', 'ARG'],   // U17/R2: + 4 (CPU dribbling moves changed the matches: 2 in the first 8)
+    [13, 'GER', 'FRA'], [14, 'ENG', 'ITA'], [15, 'ARG', 'ESP'], [16, 'NED', 'BRA'], [17, 'POR', 'GER'], [18, 'BEL', 'ENG']]) {   // U57: + 6 (35 % faster shots bend less in flight: 1 in the first 12)
     let pend = null;
     cpuMatch(seed, h, a, 9000, (st, evs) => {
       if (pend) {

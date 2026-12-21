@@ -172,8 +172,11 @@ test('staged foul is deterministic and survives clone / FULL keyframe / snapshot
 // ---------------------------------------------------------------------------
 // Item 3: tap = switch, hold = slide tackle (no ball)
 // ---------------------------------------------------------------------------
+// U57: these pin the U4 tap / hold scheme, kept with controls.tackleOnB false (the default is now
+// B = slide, FIRE = switch on the press; tests/u57-game.test.mjs)
+const TLEG = loadData().T; TLEG.gameplay.controls.tackleOnB = false;
 function switchScene() {
-  const { st, sim } = openPlay(D.T, { humans: [{ team: 0 }, null] });
+  const { st, sim } = openPlay(TLEG, { humans: [{ team: 0 }, null] });
   control(st, 0, 5);
   put(st.players[5], CX - 6, CY + 4);                           // ≈ 7.6 m from the ball
   put(st.players[7], CX + 7, CY - 2);                           // nearest team-mate (≈ 3.2 m)

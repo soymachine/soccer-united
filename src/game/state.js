@@ -26,7 +26,8 @@ import { condAux } from './conditions.js';
 // ---------------------------------------------------------------------------
 export const PHASES = Object.freeze(['kickoff', 'play', 'goal', 'throw', 'corner', 'goalkick', 'freekick', 'penalty', 'halftime', 'end',
   'foul', 'sendoff', 'reset',      // U4 (D-U4-game-0): staged foul stoppage, send-off run, walk back to the restart spots
-  'shootout']);                    // knockout: penalty shootout pause (before / between kicks; rules.js)
+  'shootout',                      // knockout: penalty shootout pause (before / between kicks; rules.js)
+  'out']);                         // U57 (owner): the ball went out — it rolls on and play runs on for match.outRun_s, then the restart
 export const ACTS = Object.freeze(['idle', 'run', 'dribble', 'windup', 'kick', 'slide', 'down', 'header', 'dive', 'catch', 'hold', 'throwin', 'celebrate',
   'getup',     // U4 (D-U4-game-0): every 'down' ends with 'getup' (foulSeq.getup_s) before 'idle'
   'divehead', 'roll',     // U13 (D-U13-2/3): diving header (then 'down'), tumble after a hard foul (then 'down')

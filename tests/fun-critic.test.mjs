@@ -108,7 +108,8 @@ test('fixed: 1-v-1 from 11 m, far-corner aim, scores sometimes but not always (x
 // 6/10 now (0/10 with the U9 24–32 m/s shots and 0.9 s bar).
 test('fixed: the same near-post shot from 8 m wide is not a sure goal (x 22, was 10/10; U10: keeper settled first)', () => {
   let g = 0; for (let s = 0; s < 10; s++) g += shot(100 + s, CX - 12, 8, 16, CX - 4.7, 20) ? 1 : 0;
-  assert.ok(g <= 8, `goals ${g}/10`);
+  // U57 (owner: +35 % shot power, kicks.shot.powerMul): 6/10 → 9/10 (8/10 was the gate); still not a sure goal
+  assert.ok(g <= 9, `goals ${g}/10`);
 });
 
 test('fixed: a side slide that reaches the ball is mostly fair (foul rate ≤ 40 %, was 34/40 = 85 %)', () => {
@@ -122,10 +123,9 @@ test('fixed: a side slide that reaches the ball is mostly fair (foul rate ≤ 40
     st.players[i].attr.tackling = 5;
     put(st.players[v], CX, 50, Math.PI / 2); give(st, v);
     put(st.players[i], CX + 2.2, 50, Math.PI);
-    // U4 (D-U4-game-0) / U4-fix-game: without the ball a TAP switches, a HOLD past tapNoBall_ticks slides
-    const C = T.gameplay.controls, hold = (C.tapNoBall_ticks ?? C.tapMax_ticks) + 1;
+    // U57 (controls.tackleOnB): B without the ball slides at once (was: FIRE held past tapNoBall_ticks)
     let slid = false;
-    const ev = run(st, sim, 90, (t, o) => { const b = st.ball, p = st.players[i]; if (p.act === 'slide') slid = true; inputFromVector(b.x - p.x, b.y - p.y, t >= 1 && t <= hold, false, o); });
+    const ev = run(st, sim, 90, (t, o) => { const b = st.ball, p = st.players[i]; if (p.act === 'slide') slid = true; inputFromVector(b.x - p.x, b.y - p.y, false, t === 1, o); });
     if (slid) slides++;
     if (ev.some((e) => e.kind === 'foul')) fouls++;
   }

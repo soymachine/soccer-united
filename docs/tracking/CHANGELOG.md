@@ -5978,3 +5978,83 @@ Stream G2 (UI-U21 §6.1 row G2): every INTERNATIONAL CUP screen and the TEAM EDI
   - `/.env` returns 404;
   - headless Chromium on the title and on `?go=drill`: no console or page errors, and the drill starts.
 - Online play needs both players on 0.12.0 (PROTO 11).
+
+## U57/game — owner's nine game changes (2026-12-21)
+- **Owner request:** "Merge a main y estos otros cambios". main was fast-forwarded to 4ea35ab (0.12.0); the nine changes below are on the branch only. Not deployed.
+- **1. Ball out → 3 s run-on.**
+  - New phase `'out'`, appended as PHASES[14] (`src/game/state.js`).
+  - `rules.js` `awardOut`: records the restart (`takerId` −1), then awards it after `match.outRun_s` 3.
+  - The clock runs, the ball is live (`sim.js`), and players jog to the coming restart (`ai/setpiece.js` `deadPhase` maps `'out'` to the kind; `ai/team.js` skips the approach).
+  - Advertising boards `match.outBoard_m` [2.5, 3.5] with `outBoardBounce` 0.3.
+  - Drill: `'out'` counts as dead.
+  - Net: `codec.js` sends the pending kind in snapshot player 21's flag bits 6–7 (the referee stream ends at player 12). PROTO 11 → 12 (`room.js`).
+- **2. Ground-pass cushion.** `actions.js possession`: `dribble.trapGround_mps` 9 for a team-mate's ground pass, given to the named receiver or to a human-controlled mate. CPU ground passes taken at the first reach: 31 % → 85 %.
+- **3. Offside replay.**
+  - `director.js` (`camera.replay.offside`): `wait_s` 1.2 → pass − `pre_s` 1.2 … call + `after_s` 0.5. The pass tick is the first tick of the `aux.offMask` run; it holds on the pass for `hold_s` 1.8, then slow motion.
+  - `frameOffside` centres the camera between the passer and the offside player; `zoomNeed` asks for a zoom-out.
+  - `scenes/game.js replayZoom` picks a zoom level and restores it afterwards; `scenes/play.js` wires it up.
+  - `hud.js drawOffside`: the dashed line, PASS / OFFSIDE marks and the caption.
+  - Local play only.
+- **4. Free kick-off.** `control.js` / `actions.restartKick`: at a kick-off the human taker gets Y (through ball), B (lofted ball) and SHOOT (shot) — `controls.freeKickoff`.
+- **5 / 7. Pad remap and instant switch.**
+  - `controls.tackleOnB`: B without the ball slides on the press; X only heads / volleys; LB / RB / Y still switch.
+  - `controls.instantSwitch`: FIRE without the ball switches on the press, using the scored picker.
+  - Single-player mode is unchanged (B = PIDE, hold FIRE / X slides).
+  - `switching.cooldown_s` 0.3 → 0.1.
+  - `menus.js` labels and HOW TO PLAY text updated.
+  - The U4 tap / hold scheme stays available with `tackleOnB: false`.
+- **6. Free-kick set-up near the box.**
+  - `ai/setpiece.js`: `fkBox` (4 box spots for the attackers) and `fkZone` (zonal spots for free defenders); `fkMark` (U45) is now on in arcade.
+  - `rules.award`: `match.fkSetupWait_s` 4 is added to the CPU's take wait within `fkSetupNear_m` 35.
+- **8. Radar colours.** `hud.js RADAR_RGB`: grass (32, 96, 32), own (240, 240, 240), rival (240, 112, 16), on the 16-step palette grid. Own = human slot 0's team.
+- **9. Power.**
+  - `kicks.shot` / `header` / `thruPass` `powerMul` 1.35, and `loftPass.freeKickMul` 1.35 (`actions.js`; CPU estimates in `ai/carrier.js` and `ai/setpiece.js`).
+  - Not penalties: a corner penalty scored 20/20 with it.
+- **SIMULATION** keeps its calibration through `simulation.overlay`: multipliers 1, `outRun_s` 0, `fkSetupWait_s` 0, `fkBox` / `fkZone` null.
+- **Also fixed:** `ai/team.js` calls `offSpot` before `deadPhase`. A guest that saw the award only in a snapshot turned the running taker to his aim, which broke its prediction hash (u10 online-guest test).
+- **New tools:**
+  - `tools/qa/u57-fk-setup.mjs` (free-kick set-up probe);
+  - `tools/qa/u57-offside-replay.mjs` (browser hold-mode check; screenshots in `docs/tracking/rounds/U57/offside/`);
+  - `tools/qa/u22-feel.mjs`: the bot's bar distance now includes `powerMul`.
+- **Tests:**
+  - New `tests/u57-game.test.mjs` (11 tests), listed in `nb.txt`.
+  - Updated for the new behaviour:
+    - sim / u10 restarts step through `'out'`;
+    - slide tests press B;
+    - u3 / u4-game tap–hold tests pin `tackleOnB` false;
+    - u9 switch tests press FIRE;
+    - u4-front help text;
+    - u45 (arcade now marks);
+    - u23 / u9 through-ball distance × `powerMul`;
+    - keeper probes pin `powerMul` 1 (the faster rebound shot);
+    - fun-critic near-post gate 8 → 9 of 10;
+    - u5c + 6 seeds;
+    - u55 runs 2 × 120 s;
+    - browser-hud waits for half time;
+    - the codec fuzz uses real `'out'` kinds;
+    - u3 red-card loopback uses seed 5;
+    - the ai difficulty test allows 3 % on shots;
+    - `sim-harness makeBot` tackles with B;
+    - the sim-cold-alloc gate is 38 → 48 MB (seeds 5–8: U56 37 / 40.6 / 40.4 / 25.7 MB vs U57 41.2 / 31.8 / 31.7 / 47.3 MB);
+    - critic-b3-net checks PROTO 12.
+  - Goldens re-recorded: sim 2387865329, ai 2150884824, u21 shipped pin 3856102076. The pre-U21 pin is unchanged with the U57 knobs off.
+- **Verified:**
+  - fun AI-vs-AI (60 × EQUILIBRADO): goals 0.75 → 1.12, 25.4 → 20.8 s per shot, saves 0.80 → 0.74, gate passes;
+  - free kicks within 35 m in 60 real matches:
+
+    | Metric | Before | After |
+    |---|---|---|
+    | Attackers in box | 2.4 | 5.0 |
+    | Marked | 7 % | 82 % |
+    | Defenders in box | 1.1 | 5.2 |
+    | Idle defenders | 6.6 | 3.0 |
+
+  - offside replay browser QA (seed 5): live → rewind → replay → hold 104 ticks → slow → return, no console errors;
+  - radar crop screenshot;
+  - full suite: 1043 of 1048 pass, 3 todo. Failing: the known match-view failure, and the room browser test (`u6-fix-game` "sub lands at a dead ball"). That test passes alone but times out with 4 browser test files at once: the wall-clock online session can play 60 s without a dead ball. With two idle humans the U56 code and this code give identical offline play stretches (222–296 s), so it is load-dependent, not U57.
+- **Open:**
+  - test on a real pad (B tackle, FIRE switch on the press, free kick-off);
+  - the replay zoom-out path is untested in the browser (the seed-5 offside fitted without it);
+  - near-post shots go in 9 of 10 with +35 %: keeper speed or a lower multiplier if the owner finds it too easy;
+  - deferred U55 items are kept.
+- **Report:** `docs/research/U57-CAMBIOS-JUEGO.md`.

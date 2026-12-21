@@ -371,7 +371,7 @@ export function assistedAim(ctx, state, i, ang) {
 /** Shot with power p ∈ [0,1] (§3.2): vxy 18→32 × (0.8 + 0.04·shooting), vz 1.5→4. */
 export function shoot(ctx, state, i, ang, pw, type = 'shot', atMult = 1, vxyO = -1, vzO = -1) {
   const S = ctx.T.gameplay.kicks.shot, p = state.players[i];
-  const v = (vxyO >= 0 ? vxyO : lerp2(S.vxy_mps, pw)) * (S.attrBase + S.attrPerPoint * p.attr.shooting);
+  const v = (vxyO >= 0 ? vxyO : lerp2(S.vxy_mps, pw)) * (S.attrBase + S.attrPerPoint * p.attr.shooting) * (type === 'penalty' ? 1 : S.powerMul ?? 1);   // U57: powerMul (not penalties: 20/20 corner penalties scored with it)
   let a = assistedAim(ctx, state, i, ang);
   // human shot spread (B3-fix-game): σ = lerp(humanSpread_deg, power) × (spreadAttrBase −
   // spreadAttrPerPoint·shooting), one draw, after the goal assist. A hard shot inside the post
@@ -518,7 +518,11 @@ const _tp = new Float64Array(5), _tl = new Float64Array(2);
  * clamped to loft.vz_mps; nobody: vz over f), and rolls on (out[2] = the solved horizontal speed, out[3] = vz). Shared by the kick and the HUD aim line.
  */
 export function thruPlan(T, BP, state, i, ang, f, hi, out = _tp, R = T.gameplay.kicks.thruPass) {
-  const b = state.ball, p = state.players[i], D = lerp2(R.dist_m, f);
+  // U57 (owner: "35 % more base power"): R.powerMul scales the bar's distance and the speed clamp (the timed
+  // speed follows the longer distance); R.freeKickMul does it for a free kick's lofted ball only
+  let mul = R.powerMul ?? 1;
+  if (R.freeKickMul && state.phase !== 'play' && state.restart?.kind === 'freekick') mul *= R.freeKickMul;
+  const b = state.ball, p = state.players[i], D = lerp2(R.dist_m, f) * mul;
   const tx = clamp(b.x + cos(ang) * D, 1, WIDTH - 1), ty = clamp(b.y + sin(ang) * D, 1, LENGTH - 1);
   const d = dist(b.x, b.y, tx, ty);
   let best = -1, bt = R.rcvMax_s ?? 3;
@@ -542,7 +546,7 @@ export function thruPlan(T, BP, state, i, ang, f, hi, out = _tp, R = T.gameplay.
   } else {
     const va = rollV0ForArrival(BP, d, lerp2(R.arrive_mps, f));
     const vt = best >= 0 ? rollV0ForTime(BP, d, (R.react_s ?? 0.2) + bt) * (R.vMul ?? 1) : 0;
-    out[2] = clamp(vt > va ? vt : va, R.v_mps[0], R.v_mps[1]); out[3] = 0;
+    out[2] = clamp(vt > va ? vt : va, R.v_mps[0] * mul, R.v_mps[1] * mul); out[3] = 0;
   }
   return out;
 }
@@ -759,7 +763,7 @@ export function restartKick(ctx, state, i, ang, pw) {
   const tap = pw < 0, pp = tap ? 0 : pw, ai = p.ctrl < 0;
   // U39-fix (owner): a human corner / free kick takes the open-play B lofted pass, Y through pass and SHOOT shot
   const mode = ctx.reqTo[i], rk = state.restart.kind;
-  if (!ai && (rk === 'corner' || rk === 'freekick') && mode <= RESTART_LOFT) {
+  if (!ai && (rk === 'corner' || rk === 'freekick' || rk === 'kickoff') && mode <= RESTART_LOFT) {   // U57: + kick-off
     if (mode === RESTART_LOFT) loftPass(ctx, state, i, ang, pp);
     else if (mode === RESTART_THRU) thruPass(ctx, state, i, ang, pp);
     else { shoot(ctx, state, i, ang, pp); lobOk(state); }
@@ -1145,7 +1149,7 @@ function headerContact(ctx, state, i, diving) {
   if (b.z < G.controls.volleyMaxZ_m - ctx.BP.r && !diving) {
     const S = G.kicks.shot, V = G.kicks.volley;
     const sp = (rand(state) - 0.5) * 2 * V.spread_deg * DEG;
-    const v = lerp2(S.vxy_mps, 0.7) * V.shotMul * (S.attrBase + S.attrPerPoint * p.attr.shooting);
+    const v = lerp2(S.vxy_mps, 0.7) * V.shotMul * (S.attrBase + S.attrPerPoint * p.attr.shooting) * (S.powerMul ?? 1);
     kickAlong(ctx, state, i, aim + sp, v, 1 + rand(state), 'volley', 0.7);
   } else {
     const Hk = G.kicks.header;
@@ -1153,7 +1157,7 @@ function headerContact(ctx, state, i, diving) {
     const herr = H.headErr_deg > 0 ? (rand(state) - 0.5) * 2 * H.headErr_deg * DEG * (10 - hd) / 5 : 0;
     const toGoal = dist(b.x, b.y, CX, attackGoalY(p.team, state.half));
     const vz = toGoal < 22 ? lerp(Hk.vz_mps[0], 1, rand(state)) : lerp(1, Hk.vz_mps[1], rand(state));
-    kickAlong(ctx, state, i, aim + herr, lerp2(Hk.v_mps, rand(state)) * (1 + (H.powerPerPoint ?? 0) * (hd - 5)), vz, 'header', 0.6);
+    kickAlong(ctx, state, i, aim + herr, lerp2(Hk.v_mps, rand(state)) * (1 + (H.powerPerPoint ?? 0) * (hd - 5)) * (toGoal < 22 ? Hk.powerMul ?? 1 : 1), vz, 'header', 0.6);   // U57: a header at goal × powerMul
   }
   if (diving) { p.act = 'divehead'; p.actT = t0; }  // U13: the flight goes on (kick() set 'kick', actT 0)
   else p.act = 'header';                           // keep the header act running (kick() set 'kick')
@@ -1488,6 +1492,12 @@ export function possession(ctx, state) {
         let thr = lerp2(D.trapRelSpeedByAttr_mps, clamp((touchSkill(D, q, ft) - 1) / 9, 0, 1));
         // (human-controlled receivers only: the CPU's slower pass table is tuned without it, fun gate)
         if (best === aux.passTo && b.lastTeam === q.team && q.ctrl >= 0) thr += D.trapRcvBonus_mps ?? 0;
+        // U57 (owner: "sometimes he does not control a ground pass"): a team-mate's ground pass (at foot height,
+        // not his own touch) is cushioned by the intended receiver whoever controls him, and by a human-controlled
+        // mate who is not the named receiver (a switch during the pass): +trapGround_mps. Measured before
+        // (u22-feel --recv): CPU ground passes reached the receiver at 17.6 m/s vs a 15 m/s threshold, 69 %
+        // bounced off at the first reach.
+        else if (D.trapGround_mps > 0 && b.lastTeam === q.team && b.lastTouch !== best && b.z <= (FT ? FT.footZ_m : D.ownMaxZ_m) && (best === aux.passTo || q.ctrl >= 0)) thr += D.trapGround_mps;
         if (aux.bpRule && isGK(best) && bpBanned(state, q.team)) thr += G.keeper.bpTrapBonus_mps ?? 0;   // U21: a keeper set for a back pass
         if (ft) {
           if (firstTouch(ctx, state, best, thr, rvx * rvx + rvy * rvy)) return;

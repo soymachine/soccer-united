@@ -34,7 +34,8 @@
 //                   HOLD (still held on tick tapNoBall_ticks + 1) → slide tackle along the stick
 //                   (a press during his own 'kick' counts from the end of the kick)
 //                   (neutral stick: at the ball within lungeMax_m if not ours, else facing);
-//                   fire2 (B) always switches
+//                   fire2 (B) always switches — U57 (controls.tackleOnB, owner): B = slide tackle, X = header /
+//                   volley only; LB / RB (B + Y) and Y switch
 //   set piece taker the stick aims (throw-ins ±80° of square), tap / hold as above;
 //                   auto-take after controls.autoTakeAfter_s
 //   after any kick  the stick bends the ball for aftertouch.window_s (0.30 s); and
@@ -281,7 +282,7 @@ export function controlHumans(ctx, state, inputs) {
       p.face = c.aim;
       // U39-fix (owner): a corner / free kick also takes the open-play B lofted pass and Y through pass (their
       // bars), and SHOOT = a shot (a corner's SHOOT was a power cross; the cross stays on a held A)
-      const rk = state.restart.kind, open = rk === 'corner' || rk === 'freekick';
+      const rk = state.restart.kind, open = rk === 'corner' || rk === 'freekick' || (rk === 'kickoff' && C.freeKickoff !== false);   // U57: + kick-off (owner)
       if (!open) { c.loftT = -1; c.thruT = -1; }
       else if (c.shootT < 0 && c.loftT < 0 && c.thruT < 0 && c.fireT < 0) { if (pressLoft) c.loftT = 0; else if (pressThru) c.thruT = 0; }
       else { if (c.loftT >= 0 && fire2 && !thru) c.loftT += dt; if (c.thruT >= 0 && thru && !fire2) c.thruT += dt; }
@@ -296,7 +297,7 @@ export function controlHumans(ctx, state, inputs) {
       // U7: SHOOT on a set piece = a driven kick with the power of the SHOOT hold
       if (pressS) c.shootT = 0; else if (shoot && c.shootT >= 0) c.shootT += dt;
       if (c.shootT >= 0 && (releaseS || c.shootT >= barMax(C, true))) {
-        requestTo(ctx, i, REQ.RESTART, c.aim, shootPower(C, c.shootT), rk === 'corner' ? RESTART_SHOT : -1); c.shootT = -1; c.fireT = -1; continue;
+        requestTo(ctx, i, REQ.RESTART, c.aim, shootPower(C, c.shootT), rk === 'corner' || (rk === 'kickoff' && open) ? RESTART_SHOT : -1); c.shootT = -1; c.fireT = -1; continue;
       }
       if (press) c.fireT = 0;
       else if (fire && c.fireT >= 0) c.fireT += dt;
@@ -445,7 +446,14 @@ export function controlHumans(ctx, state, inputs) {
       if (b.owner < 0 && ((zc >= C.airBallZ_m[0] && zc <= C.airBallZ_m[1] && d <= C.airBallDist_m) || diveHeadTarget(ctx, state, i) >= 0)) {   // U13: or a diving header
         const aim = mag > 0 ? ctx.stickAng[s] : atan2(attackGoalY(p.team, state.half) - p.y, CX - p.x);
         request(ctx, i, REQ.HEADER, aim, 1);
-      } else if (!rcv) holdTackle(ctx, state, s, i, d, mag);
+      } else if (!rcv && (!C.tackleOnB || c.solo)) holdTackle(ctx, state, s, i, d, mag);   // U57: X no longer slides (B does; single-player keeps it)
+      c.nbT = fire ? -2 : -1;
+      continue;
+    }
+    // U57 (owner): B without the ball = slide tackle (LB / RB = B + Y still switch, below). Single-player
+    // mode keeps B = PIDE (its own help screen; hold FIRE / X slide there)
+    if (C.tackleOnB && pressLoft && !c.solo) {
+      if (!rcv) holdTackle(ctx, state, s, i, d, mag);
       c.nbT = fire ? -2 : -1;
       continue;
     }
@@ -455,6 +463,11 @@ export function controlHumans(ctx, state, inputs) {
         const aim = mag > 0 ? ctx.stickAng[s] : atan2(attackGoalY(p.team, state.half) - p.y, CX - p.x);
         request(ctx, i, REQ.HEADER, aim, 1);
         c.nbT = -2;
+      } else if (C.tackleOnB && C.instantSwitch !== false && !c.solo) {
+        // U57 (owner: "the switch should be instant when we press"): B tackles now, so FIRE without the ball
+        // no longer waits for the release (the tap / hold split) — it switches on the press
+        c.nbT = -2;
+        if (!rcv) { if (ctx.AI.switching.auto) manualSwitch(ctx, state, s); else tapSwitch(ctx, state, s, i, d); }
       } else c.nbT = 0;
     } else if (fire && c.nbT >= 0) {
       c.nbT += dt;

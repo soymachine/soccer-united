@@ -82,6 +82,11 @@ test('U21 rules absent / empty: the pre-U21 engine, hash for hash (pinned from t
   // U25 (throwIn.toMate, the R0 academy throw fix), U26 (ai.roles.receive.brake, P3) and U27 (ai.carrier.shotErr, P6) U54 (ai.roles.turbo, D-U54-2) and U55 (box-edge line, pin / follow / gapRun / dummy, throughShort; D-U55-*) are such knobs too: off in the pre-U22 pin
   const G = T.gameplay, ft0 = G.dribble.firstTouch.enabled, ah0 = G.kicks.thruPass.ahead_m, tm0 = G.kicks.throwIn.toMate, rb0 = T.ai.roles.receive.brake, se0 = T.ai.carrier.shotErr, tb0 = T.ai.roles.turbo, R = T.ai.roles;
   const u55 = JSON.stringify([T.ai.formations.boxFloor_m, R.pin, R.follow, R.gapRun, R.dummy, T.ai.utility.throughShort]);
+  // U57 (ball-out run-on, +35 % power, ground-pass cushion, free-kick set-up) are such knobs too: off in the pin
+  const K = G.kicks, SPc = T.ai.setPieces;
+  const u57 = JSON.stringify([G.match.outRun_s, G.match.fkSetupWait_s, K.shot.powerMul, K.header.powerMul, K.thruPass.powerMul, K.loftPass.freeKickMul, G.dribble.trapGround_mps, SPc.fkMark ?? null, SPc.fkBox ?? null, SPc.fkZone ?? null]);
+  const u57off = () => { G.match.outRun_s = 0; G.match.fkSetupWait_s = 0; K.shot.powerMul = 1; K.header.powerMul = 1; K.thruPass.powerMul = 1; K.loftPass.freeKickMul = 1; G.dribble.trapGround_mps = 0; SPc.fkMark = undefined; SPc.fkBox = null; SPc.fkZone = null; };
+  const u57back = () => { [G.match.outRun_s, G.match.fkSetupWait_s, K.shot.powerMul, K.header.powerMul, K.thruPass.powerMul, K.loftPass.freeKickMul, G.dribble.trapGround_mps, SPc.fkMark, SPc.fkBox, SPc.fkZone] = JSON.parse(u57); if (SPc.fkMark === null) SPc.fkMark = undefined; };
   const play = (extra) => {
     const st = createMatch(matchSetup(teams, { seed: 100, home: 'BRA', away: 'ENG', halfLength_s: 90, humans: [null, null], T, auto: [true, true], ...extra }));
     const sim = createSim(T);
@@ -93,14 +98,15 @@ test('U21 rules absent / empty: the pre-U21 engine, hash for hash (pinned from t
     try {
       G.dribble.firstTouch.enabled = false; G.kicks.thruPass.ahead_m = [3, 22]; G.kicks.throwIn.toMate = null; T.ai.roles.receive.brake = false; T.ai.carrier.shotErr = null; T.ai.roles.turbo = null;
       T.ai.formations.boxFloor_m = 0; R.pin = undefined; R.follow = undefined; R.gapRun = undefined; R.dummy = undefined; T.ai.utility.throughShort = undefined;
+      u57off();
       const st = play(extra);
       assert.deepEqual(st.score, [0, 1]);
       assert.equal(hashState(st), 2622139361, JSON.stringify(extra));
     } finally { G.dribble.firstTouch.enabled = ft0; G.kicks.thruPass.ahead_m = ah0; G.kicks.throwIn.toMate = tm0; T.ai.roles.receive.brake = rb0; T.ai.carrier.shotErr = se0; T.ai.roles.turbo = tb0;
-      [T.ai.formations.boxFloor_m, R.pin, R.follow, R.gapRun, R.dummy, T.ai.utility.throughShort] = JSON.parse(u55); }
+      [T.ai.formations.boxFloor_m, R.pin, R.follow, R.gapRun, R.dummy, T.ai.utility.throughShort] = JSON.parse(u55); u57back(); }
     const st = play(extra);
-    assert.deepEqual(st.score, [0, 1]);   // U55 low block + its attack: was 0-0; U54 CPU turbo: was 0-1; U27 CPU strike error (ai.carrier.shotErr): was 0-0
-    assert.equal(hashState(st), 2528535627, `U22 + U25 + U26 + U27 + U54 + U55 ${JSON.stringify(extra)}`);   // U55 low block + its attack (D-U55-*), was 3955155204; U54 CPU turbo (D-U54-2), was 4180694251; U27 CPU strike error, was 2237975688; U26 braking receiver, was 2565690641; U25 throwIn.toMate (R0 throw fix), was 1428595346
+    assert.deepEqual(st.score, [1, 0]);   // U57 run-on / power / cushion / free-kick set-up: was 0-1; U55 low block + its attack: was 0-0; U54 CPU turbo: was 0-1; U27 CPU strike error (ai.carrier.shotErr): was 0-0
+    assert.equal(hashState(st), 3856102076, `U22 + U25 + U26 + U27 + U54 + U55 + U57 ${JSON.stringify(extra)}`);   // U57 (D-U57-*), was 2528535627; U55 low block + its attack (D-U55-*), was 3955155204; U54 CPU turbo (D-U54-2), was 4180694251; U27 CPU strike error, was 2237975688; U26 braking receiver, was 2565690641; U25 throwIn.toMate (R0 throw fix), was 1428595346
   }
 });
 

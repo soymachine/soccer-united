@@ -88,6 +88,8 @@ export const CAPTION_ROWS = [112, 135];
 // Boxes below are for the 320×256 frame; in a U2 variable frame (layer L.w × L.h)
 // they keep their distance to the right / bottom edges (radarBox, arrowClamp).
 export const RADAR = Object.freeze({ x0: 276, y0: 200, x1: 315, y1: 251 });
+/** U57 (owner): fixed radar colours — grass, own team (white), rivals (orange): high contrast with each other and the grass. */
+export const RADAR_RGB = Object.freeze({ grass: Object.freeze([32, 96, 32]), own: Object.freeze([240, 240, 240]), rival: Object.freeze([240, 112, 16]) });   // on the palette's 16-step grid
 export const ARROW_CLAMP = Object.freeze({ x0: 2, x1: 317, y0: 18, y1: 253 });
 /**
  * Radar box anchored bottom-right of a W×H frame (= RADAR at 320×256). U2-fix: k = 2 (an
@@ -160,6 +162,14 @@ export function createHud({ T, setup, palette = null }) {
   // per-player names / height classes and per-team shirt colours
   const names = new Array(22).fill(''), heights = new Array(22).fill(1);
   const shirt = [IDX.WHITE, IDX.WHITE], holderInk = [IDX.WHITE, IDX.WHITE], gkShirt = [IDX.GREY, IDX.GREY];
+  // U57 (owner): the radar uses fixed colours — grass, the human's team (P1's, else home) and the rivals — never
+  // the kits, so two similar kits or a kit close to the grass cannot hide anyone.
+  const ownTeam = setup?.humans?.[0]?.team ?? setup?.humans?.[1]?.team ?? 0;
+  const RCOL = (() => {
+    const g = add('radar:grass', RADAR_RGB.grass), o = add('radar:own', RADAR_RGB.own), r = add('radar:rival', RADAR_RGB.rival);
+    return { grass: g >= 0 ? g : IDX.PANEL, own: o >= 0 ? o : IDX.WHITE, rival: r >= 0 ? r : 5 };
+  })();
+  const radarInk = (t) => (t === ownTeam ? RCOL.own : RCOL.rival);
   for (let t = 0; t < 2; t++) {
     const xi = startersOf(teams[t]);
     if (xi) xi.forEach((p, k) => { names[t * 11 + k] = hudName(p); heights[t * 11 + k] = p.look?.height ?? 1; });
@@ -862,6 +872,28 @@ export function createHud({ T, setup, palette = null }) {
     return e === 1 ? LENGTH - d : d;
   }
 
+  /**
+   * U57 (owner): the offside replay overlay. The offside line of the attacking team (dashed, across the frame, at
+   * this replayed frame's second-last defender), a mark and label over the passer (PASS) and over the offside
+   * player (OFFSIDE, red), and while frozen on the pass a centred OFFSIDE caption. Presentation only.
+   */
+  function drawOffside(L, state, cam, ov) {
+    const ly = Math.round(SY * offsideLineY(state, ov.team)) - cam[1], ink = U[0] >= 0 ? U[0] : IDX.WHITE;
+    if (ly >= 0 && ly < FH) for (let x = 0; x < FW; x += 6) fillRect(L, x, ly, Math.min(FW - 1, x + 3), ly, ink);
+    const lab = (id, text, col) => {
+      if (id < 0) return;
+      const sp = screenOf(state, null, 1, id, cam), x = sp[0], y = sp[1] - markerUp;
+      if (x < -20 || x > FW + 20 || y < -10 || y > FH + 10) return;
+      drawShape(L, MARK_SOLID, x - 3, y, col);
+      const w = textWidth(text), tx = Math.max(1, Math.min(FW - w - 1, x - (w >> 1))), ty = Math.max(1, y - 9);
+      fillRect(L, tx - 1, ty - 1, tx + w, ty + 7, IDX.BLACK);
+      drawText(L, text, tx, ty, col);
+    };
+    lab(ov.passer, 'PASS', IDX.WHITE);
+    lab(ov.by, 'OFFSIDE', IDX.RED);
+    if (ov.hold) drawTextC(L, 'OFFSIDE', 22, IDX.RED, { scale: 2 }, FW >> 1);   // (the replayed tick is frozen: no blink)
+  }
+
   /** Fill the inclusive rect with a 50 % checkerboard of idx (the other half stays as it is). */
   function ditherRect(L, x0, y0, x1, y1, idx, ph = 0) {
     for (let y = y0; y <= y1; y++) for (let x = x0 + ((x0 + y + ph) & 1); x <= x1; x += 2) plot(L, x, y, idx);
@@ -913,6 +945,7 @@ export function createHud({ T, setup, palette = null }) {
     const px0 = R.x0 + RADAR_PITCH.padX * k, px1 = px0 + RADAR_PITCH.w * k - 1;
     const py0 = R.y0 + RADAR_PITCH.padY * k, py1 = py0 + RADAR_PITCH.h * k - 1, hy = py0 + (RADAR_PITCH.h >> 1) * k;
     const line = full ? strokeRect : ditherStroke;
+    if (full) fillRect(L, px0, py0, px1, py1, RCOL.grass); else if (!gone) ditherRect(L, px0, py0, px1, py1, RCOL.grass);
     line(L, px0, py0, px1, py1, IDX.GREY);
     if (full) fillRect(L, px0, hy, px1, hy, IDX.GREY); else ditherRect(L, px0, hy, px1, hy, IDX.GREY);   // halfway line
     const rx = radarX, ry = radarY;
@@ -924,13 +957,13 @@ export function createHud({ T, setup, palette = null }) {
     if (state.aux?.offRule && state.phase === 'play') {
       for (let t = 0; t < 2; t++) {
         const y = clampRY(ry(offsideLineY(state, t) * SY));
-        if (gone) ditherRect(L, px0, y, px1, y + k - 1, shirt[t]); else fillRect(L, px0, y, px1, y + k - 1, shirt[t]);
+        if (gone) ditherRect(L, px0, y, px1, y + k - 1, radarInk(t)); else fillRect(L, px0, y, px1, y + k - 1, radarInk(t));
       }
     }
     for (let i = 0; i < state.players.length; i++) {
       const p = state.players[i];
       if (p.sentOff || i === state.ctrlOf[0] || i === state.ctrlOf[1]) continue;
-      const col = i % 11 === 0 ? gkShirt[p.team] : shirt[p.team];
+      const col = radarInk(p.team);
       const x = clampRX(rx(p.x * SX)), y = clampRY(ry(p.y * SY));
       fillRect(L, x, y, x + k - 1, y + k - 1, col);
     }
@@ -1041,6 +1074,7 @@ export function createHud({ T, setup, palette = null }) {
     callArr = o.calls !== false ? o.call || null : null;
     quickRestarts = o.quickRestarts !== false;
     if (o.replay) {
+      if (o.offside) drawOffside(L, state, cam, o.offside);   // U57: offside replay overlay
       if ((tick % 60) < 30) drawText(L, 'REPLAY', 6, 6, IDX.WHITE);
       drawTextR(L, 'FIRE:SKIP', FW - 6, 6, IDX.GREY);      // the clock's place (no clock in a replay; B3-fix-ui)
     } else {

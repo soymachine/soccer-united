@@ -38,7 +38,7 @@
 //   35 22 × 8 B players      u16 x, u16 y, u8 face, u8 anim (bits 0-5 ACTS index, 6-7
 //                            variant, 0 in v1), u8 animPhase (actT in ticks, saturates
 //                            at 255), u8 flags (bits 0-1 card, bit 2 sentOff,
-//                            bits 3-4 ctrl+1, bit 5 has ball, bits 6-7: see below)
+//                            bits 3-4 ctrl+1, bit 5 has ball, bits 6-7: see below; U57: player 21 bits 6-7 = out kind)
 //                            Bits 6-7 of players 0..6 carry the HOST's InputFrame of the
 //                            tick just simulated (14 bits: ang 8, mag 4, fire, fire2), so
 //                            the guest's prediction can move the host's player too.
@@ -201,6 +201,11 @@ function dv(bytes) {
  *             atWindow = gameplay aftertouch window_s for the derived flag bit 3)
  * @param guestSlot human slot whose controlled player's velocity goes at offset 211
  */
+// U57: during phase 'out' (the ball rolling out before the restart) the pending kind rides in
+// bits 6-7 of player 21's flags byte (the referee stream ends at player 12).
+const OUT_P = 21, OUT_KINDS = ['throw', 'goalkick', 'corner'];
+function outBits(state) { const k = state.phase === 'out' ? OUT_KINDS.indexOf(state.restart?.kind) : -1; return k < 0 ? 0 : k; }
+
 export function encodeSnapshot(state, meta, guestSlot = 1, out = null) {
   const ko = !!state.aux?.ko;
   if (!out) out = new Uint8Array(ko ? SNAPSHOT_KO_BYTES : SNAPSHOT_BYTES);
@@ -237,7 +242,7 @@ export function encodeSnapshot(state, meta, guestSlot = 1, out = null) {
     v.setUint8(o + 5, p.act === 'skill' ? SKILL_CODE + ((p.skill ?? 0) & 15) : p.act === 'trap' ? TRAP_CODE + ((p.actDir | 0) & 7) : ACTS.indexOf(p.act) & 63);
     v.setUint8(o + 6, qTicks(p.actT, ACT_T_MAX));
     v.setUint8(o + 7, (p.card & 3) | (p.sentOff ? 4 : 0) | (((p.ctrl + 1) & 3) << 3) | (b.owner === i ? 32 : 0)
-      | (i < 7 ? ((hbits >> (2 * i)) & 3) << 6 : 0));
+      | (i < 7 ? ((hbits >> (2 * i)) & 3) << 6 : i === OUT_P ? outBits(state) << 6 : 0));
   }
   const g = state.ctrlOf[guestSlot];
   const gp = g >= 0 ? state.players[g] : null;
@@ -306,6 +311,7 @@ export function decodeSnapshot(bytes, state, guestSlot = 1, meta = createSnapMet
     // U4: during the staged foul the awarded kind rides in ball-flags bit 6 (penalty) — else free kick
     const kind = RESTART_KINDS.includes(phase) ? phase
       : phase === 'foul' || phase === 'sendoff' || phase === 'reset' ? (v.getUint8(34) & 64 ? 'penalty' : 'freekick')
+        : phase === 'out' ? OUT_KINDS[(v.getUint8(P_OFF + OUT_P * P_SIZE + 7) >> 6) & 3] ?? 'throw'   // U57: rides in player 21's spare bits
         : (state.restart?.kind ?? 'kickoff');
     if (!state.restart) state.restart = { kind, team, x: b.x, y: b.y, takerId: -1 };
     else { state.restart.kind = kind; state.restart.team = team; }

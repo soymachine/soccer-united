@@ -41,7 +41,8 @@ function makeRestart(sim, st, kind, team) {
     b.x = CX - 15; b.y = end === 0 ? -0.6 : LENGTH + 0.6;
     b.lastTeam = kind === 'corner' ? 1 - team : 1 - team; b.lastTouch = b.lastTeam * 11 + 5;
   }
-  sim.step(st, [null, null]);                        // rules: out of play → award
+  sim.step(st, [null, null]);                        // rules: out of play → phase 'out' (U57)
+  for (let k = 0; k < 60 * 5 && st.phase === 'out'; k++) sim.step(st, [null, null]);   // U57: the 3 s run-on, then the award
 }
 
 /**

@@ -65,11 +65,11 @@ test('SHOOT: power grows with the hold, with a floor at a tap', () => {
   assert.ok(full > tap + 3, `held SHOOT is stronger (${tap.toFixed(1)} → ${full.toFixed(1)} m/s)`);
 });
 
-test('SHOOT without the ball: slide tackle at once (no tap threshold)', () => {
+test('B without the ball: slide tackle at once (U57 controls.tackleOnB; was SHOOT, which now only heads / volleys)', () => {
   const { st, sim } = live(3);
   const i = st.ctrlOf[0], p = st.players[i];
   // ball with an opponent 5 m away
   const o = 20; put(st.players[o], p.x, p.y - 5, Math.PI / 2); st.ball.owner = o; st.ball.x = p.x; st.ball.y = p.y - 4.6;
-  run(st, sim, 2, shootFor(0, -1, 1));
+  run(st, sim, 2, (t, o) => inputFromVector(0, -1, false, t === 0, o));
   assert.equal(st.players[i].act, 'slide', `act ${st.players[i].act}`);
 });

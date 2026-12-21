@@ -486,7 +486,7 @@ function stepCtx(ctx, state, inputs) {
   keeperSaves(ctx, state);
   dribble(ctx, state);
   // 5. ball
-  const live = state.phase === 'play' || state.phase === 'goal' || state.phase === 'shootout';   // shootout pause: the last kick rolls on
+  const live = state.phase === 'play' || state.phase === 'goal' || state.phase === 'shootout' || state.phase === 'out';   // U57: the ball rolls on after going out   // shootout pause: the last kick rolls on
   if (live && !(b.flags & HELD)) {
     const ignoreB = state.aux.kickT < 0.2 ? state.aux.kickId : -1;
     stepBallTick(b, ctx.BP, ctx.goals, state.players, b.owner, ignoreB, state, ctx.contacts);

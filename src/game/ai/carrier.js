@@ -562,7 +562,7 @@ function dryR(state, team, Cr, R, o) {
 function curlShot(ctx, p, gy, shotX, pw) {
   const S = ctx.T.gameplay.kicks.shot;
   R[16] = p.x; R[17] = p.y; R[18] = gy; R[19] = shotX;
-  R[20] = (S.vxy_mps[0] + (S.vxy_mps[1] - S.vxy_mps[0]) * pw) * (S.attrBase + S.attrPerPoint * p.attr.shooting);
+  R[20] = (S.vxy_mps[0] + (S.vxy_mps[1] - S.vxy_mps[0]) * pw) * (S.attrBase + S.attrPerPoint * p.attr.shooting) * (S.powerMul ?? 1);
   curlAimR(ctx, ctx.AI.carrier.curlSpin, R, 16);
   R[14] = R[16]; R[15] = R[17];
 }

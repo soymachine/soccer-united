@@ -85,7 +85,7 @@ function randomState(r, base) {
   const s = clone(base);
   s.tick = I(2 ** 32); s.phase = PHASES[I(PHASES.length)]; s.half = 1 + I(2); s.clock = U(0, 6553.5);
   s.score = [I(256), I(256)];
-  s.restart = r.float() < 0.5 ? null : { kind: RESTART_KINDS.includes(s.phase) ? s.phase : FOUL_SEQ.includes(s.phase) ? (r.float() < 0.5 ? 'penalty' : 'freekick') : 'kickoff', team: I(2), x: U(0, 68), y: U(0, 110), takerId: I(22) };
+  s.restart = r.float() < 0.5 ? null : { kind: RESTART_KINDS.includes(s.phase) ? s.phase : FOUL_SEQ.includes(s.phase) ? (r.float() < 0.5 ? 'penalty' : 'freekick') : s.phase === 'out' ? ['throw', 'goalkick', 'corner'][I(3)] : 'kickoff', /* U57: the run-on before a ball-out restart */ team: I(2), x: U(0, 68), y: U(0, 110), takerId: I(22) };
   const b = s.ball;
   b.x = U(-32, 223.99); b.y = U(-32, 223.99); b.z = U(0, 255.9);
   b.vx = U(-511, 511); b.vy = U(-511, 511); b.vz = U(-511, 511); b.spin = U(-1, 1);

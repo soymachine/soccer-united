@@ -147,7 +147,7 @@ function runMatches() {
             // of the runner (+ his run × 0.6 s) and charges the bar for that distance (dist_m over f)
             let fx = f;
             if (freeK()) { const a = aimAt(state, p, tgt), R = kind === 'loft' ? T.gameplay.kicks.loftPass : T.gameplay.kicks.thruPass;
-              fx = Math.max(0, Math.min(1, (len(a[0], a[1]) - R.dist_m[0]) / (R.dist_m[1] - R.dist_m[0]))); f = Math.max(0.25, Math.round(fx * 4) / 4); }
+              const pm = R.powerMul ?? 1; fx = Math.max(0, Math.min(1, (len(a[0], a[1]) - R.dist_m[0] * pm) / ((R.dist_m[1] - R.dist_m[0]) * pm))); f = Math.max(0.25, Math.round(fx * 4) / 4); }   // U57: the bar distance × powerMul
             holdN = kind === 'tap' ? 1 : Math.round(fx * (C.barTime_s ?? 0.55) * 60); if (holdN < 1) holdN = 1;
             mode = 1; cool = 60;
             const a = aimAt(state, p, tgt);

@@ -51,8 +51,10 @@ test('switching: no automatic switch while defending (the opponents keep the bal
 });
 
 test('switching: FIRE out of tackle reach switches to the team-mate nearest the ball; FIRE again in reach slides', () => {
-  // U4 (D-U4-game-1): a TAP switches, a HOLD (past controls.tapMax_ticks) slides
-  const { st, sim } = openPlay();
+  // U4 (D-U4-game-1): a TAP switches, a HOLD (past controls.tapMax_ticks) slides — the pre-U57 scheme,
+  // kept with controls.tackleOnB false (tests/u57-game.test.mjs covers B = tackle, FIRE = instant switch)
+  const TL = loadData().T; TL.gameplay.controls.tackleOnB = false;
+  const { st, sim } = openPlay(TL);
   control(st, 0, 5);
   put(st.players[5], CX - 25, CY + 25);
   put(st.players[7], CX + 7, CY - 2);                          // nearest to the ball (≈ 3.5 m)
@@ -171,13 +173,16 @@ test('keeper holding the ball: every attacker is out of the box within 3 s and s
 // ---------------------------------------------------------------------------
 test('keeper probe: no weird dives (wide, slow, reachable, wrong way, passed, early, repeat, own)', async () => {
   const P = await import('../tools/qa/u3-keeper-probe.mjs');
+  // U57: the probe kicks at fixed speeds; the CPU follow-up shot after a rebound is 35 % faster with
+  // kicks.shot.powerMul (roller-183 / square-243 then conceded on the second shot), so pin 1 here
+  const PT = loadData(); PT.T.gameplay.kicks.shot.powerMul = 1; PT.T.gameplay.kicks.header.powerMul = 1;
   const cases = P.buildCases().filter((c, k) => k % 3 === 0);
   const weird = [];
   let dived = 0;
   for (const c of cases) {
-    const w = P.runCase(D.T, D.teams, c, true), n = P.runCase(D.T, D.teams, c, false);
+    const w = P.runCase(PT.T, D.teams, c, true), n = P.runCase(PT.T, D.teams, c, false);
     if (w.dives.length) dived++;
-    const f = Object.keys(P.classify(D.T, c, w, n));
+    const f = Object.keys(P.classify(PT.T, c, w, n));
     if (f.length) weird.push(`${c.id}: ${f.join(',')}`);
   }
   // U6 (D-U6-game-5): was 5; with the g 13 ball shot-18 (19 m/s, low) is reached without a dive.
@@ -318,7 +323,7 @@ test('codec: snapshot stays 215 B and carries the referee exactly; FULL v3 carri
 test('loopback host + guest with a red card: guest gets the card event, the sent-off flag and the referee; keyframes match', () => {
   const T = loadData().T;
   T.gameplay.tackle.chBase = 0.9; T.gameplay.tackle.yellowSeverity = 0.2; T.gameplay.tackle.redSeverity = 1.0;
-  const setup = matchSetup(D.teams, { seed: 11,   /* U55: seed 10 draws none after the low-block line and its attack (5, 6, 11, 13, 14 do); U54: seed 9 draws none after the CPU turbo / loose-ball hand-over (5, 6, 10-12 do); U24: seed 7 draws none after the human pass / throw-in changes (5, 6, 9-11 do); U15: seed 6 draws none after the U15 AI roles (5, 7–11 do); U9: seed 5 draws none with the SHOOT-bar test bot; U4-fix-game: seed 3 drew no red after the tap/hold and foul-sequence tuning; U5b-game: seed 4 draws none after the U5b AI tuning (seeds 5–8 do) */ home: 'BRA', away: 'SCO', humans: [{ team: 0 }, { team: 1 }], halfLength_s: 150 });
+  const setup = matchSetup(D.teams, { seed: 5,   /* U57: seed 11 draws none after the bot tackles with B (5, 7, 8, 10, 13 do); U55: seed 10 draws none after the low-block line and its attack (5, 6, 11, 13, 14 do); U54: seed 9 draws none after the CPU turbo / loose-ball hand-over (5, 6, 10-12 do); U24: seed 7 draws none after the human pass / throw-in changes (5, 6, 9-11 do); U15: seed 6 draws none after the U15 AI roles (5, 7–11 do); U9: seed 5 draws none with the SHOOT-bar test bot; U4-fix-game: seed 3 drew no red after the tap/hold and foul-sequence tuning; U5b-game: seed 4 draws none after the U5b AI tuning (seeds 5–8 do) */ home: 'BRA', away: 'SCO', humans: [{ team: 0 }, { team: 1 }], halfLength_s: 150 });
   const hostState = createMatch(setup);
   const link = createLoopback({ latencyMs: 60, jitterMs: 10, loss: 0.03, seed: 7 });
   const { host, guest } = wireLoopback(link, { T, state: hostState, sim: createSim(T) },

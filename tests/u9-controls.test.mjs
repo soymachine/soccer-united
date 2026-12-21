@@ -146,8 +146,9 @@ test('Y bar: the through ball is played ahead of the runner and he runs onto it'
   // U23 (D-U23-1): the through ball is free — the stick (up: the 16 stick directions) aims at the space in
   // front of the passer and the bar sets the distance (dist_m [8, 40]: 15 ticks = f 0.45 → ~24 m, the spot
   // 12 m ahead of the runner); the mate who gets there first (6) is named and runs onto it. Before (U9-U22)
-  // the ball snapped to the mate inside the stick's cone.
-  const ev = run(st, sim, 300, (t, o) => { inputFromVector(0, -1, false, false, o, false, t < 15); }, (t) => {
+  // the ball snapped to the mate inside the stick's cone. U57 (thruPass.powerMul 1.35): the same spot is now
+  // 9 ticks (f 0.27 → 16.7 m × 1.35 ≈ 22.5 m, as 15 ticks before)
+  const ev = run(st, sim, 300, (t, o) => { inputFromVector(0, -1, false, false, o, false, t < 9); }, (t) => {
     if (kt < 0 && st.ball.owner !== i && Math.hypot(st.ball.vx, st.ball.vy) > 3) { kt = t; ry = st.players[r].y; }
     return st.ball.owner >= 0 && st.ball.owner !== i;
   });
@@ -174,12 +175,12 @@ function defend(extra) {
   return { st, sim, sgn, by };
 }
 
-test('switch score: defending, B (no stick) takes the goal-side mate over a slightly quicker one behind the play; NEXT shows him first', () => {
+test('switch score: defending, FIRE (U57, was B; no stick) takes the goal-side mate over a slightly quicker one behind the play; NEXT shows him first', () => {
   const { st, sim } = defend();
   run(st, sim, 1);
   assert.ok(sim.ttb[8] < sim.ttb[7], `the mate behind is quicker to the ball (${sim.ttb[8].toFixed(2)} < ${sim.ttb[7].toFixed(2)})`);
   assert.equal(sim.swNext[0], 7, `NEXT marker on ${sim.swNext[0]}`);
-  run(st, sim, 1, (t, o) => { o.fire2 = true; });
+  run(st, sim, 1, (t, o) => { o.fire = true; });   // U57: FIRE switches on the press (B tackles)
   assert.equal(st.ctrlOf[0], 7, `switched to ${st.ctrlOf[0]}`);
 });
 
@@ -191,7 +192,7 @@ test('switch score: the stick picks the mate in its direction', () => {
     put(st.players[2], CX, by + sgn * 30);
     run(st, sim, 1, (t, o) => { inputFromVector(dx, 0, false, false, o); });
     assert.equal(sim.swNext[0], want, `NEXT follows the stick (${dx}) → ${sim.swNext[0]}`);
-    run(st, sim, 1, (t, o) => { inputFromVector(dx, 0, false, true, o); });
+    run(st, sim, 1, (t, o) => { inputFromVector(dx, 0, true, false, o); });   // U57: FIRE (B tackles)
     assert.equal(st.ctrlOf[0], want, `stick ${dx}: switched to ${st.ctrlOf[0]}`);
   }
 });
