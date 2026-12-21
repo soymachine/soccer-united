@@ -5,7 +5,7 @@ _U17/M1, 2026-12-17. Herramientas en `tools/data/manager/`; datos para el juego 
 ## 1. Resumen
 
 - **Las 5 primeras divisiones de 1990–91 ya tienen datos para el juego**: Inglaterra (20 clubes), España (20), Italia (18), Alemania Occidental (18) y Francia (20). 96 clubes, 2.458 jugadores reales con nombre alterado y 86 generados para cubrir huecos.
-- **Ningún club falla la validación** (18–35 jugadores, ≥ 2 porteros, líneas equilibradas) después del relleno.
+- **Ningún club falla la validación** (18–26 jugadores, ≥ 2 porteros, líneas equilibradas) después del relleno.
 - **Italia mejora mucho** gracias a las páginas de temporada de la Wikipedia italiana (18 de 18): 27 jugadores por club, 99 % reales, partidos de liga de la temporada para el 82 %.
 - **Francia** pasa de 17,6 jugadores por club en M0 a 22,6 reales seguros (+ borde y generados: 24,7 por club, 96 % reales).
 - **España es la liga con más huecos**: Wikidata casi no fecha las etapas de los jugadores españoles y solo 3 clubes tienen página de temporada en inglés. Con la Wikipedia española (tabla "Clubes" de cada artículo) quedan 20,4 seguros por club; 7 clubes tienen menos de 18 seguros y se completan con jugadores de borde y generados (90 % reales).
@@ -50,7 +50,9 @@ Reglas:
 - **De borde**: la etapa empieza en 1991 o acaba en 1990 (pudo fichar en enero o irse en verano). Solo se usan para llegar a 22 jugadores, y quedan marcados (`member: "...-edge"`).
 - **Equipos filiales** ("B", Castilla, Atlético de un filial, Amateure, Primavera…): nunca cuentan como primer equipo.
 - **Un jugador, un club**: si aparece en dos clubes, gana la página de temporada; después, la etapa segura (la cesión gana al club de origen); después, Wikidata.
-- **Relleno**: hasta 22 jugadores con al menos 2 porteros, 7 defensas, 7 centrocampistas y 4 delanteros (primero lo que falte en cada línea). Máximo 35.
+- **Primer equipo y filial** (U61, `select.mjs`): primero se unen los registros repetidos de una misma persona. Entra en el primer equipo quien jugó al menos 1 partido de liga (máximo 26; salen antes los de menos partidos). Las demás fuentes solo completan hasta 22. Los jóvenes sin partidos (≤ 22 años) pasan a la lista de reservas (`res: 1`, máximo 8).
+- **Fechas desconocidas** (U61): edad y día generados con semilla, nunca una fecha fija.
+- **Relleno**: hasta 22 jugadores con al menos 2 porteros, 7 defensas, 7 centrocampistas y 4 delanteros (primero lo que falte en cada línea). Máximo 26 (U61; antes 35).
 - **Validación** (se comprueba en cada club publicado): 18–35 jugadores, ≥ 2 porteros, ≥ 5 defensas, ≥ 5 centrocampistas, ≥ 3 delanteros, todos con posición.
 - **Peticiones**: las mismas reglas de M0. User-Agent genérico, una petición cada 1,1 s como mínimo (2,2 s cuando dos procesos iban a la vez), caché de todo. **Ningún 429.**
 
@@ -245,6 +247,5 @@ Como referencia, las selecciones del modo copa: nivel 1 = 6,5; nivel 2 = 5,9; ni
 - **Pie**: generado siempre.
 - **Equipaciones**: puestas a mano de memoria; conviene una revisión visual en el juego.
 - **Nombres de clubes**: en Barcelona, Madrid y Sevilla se aplica la regla del barrio a los dos clubes (Les Corts / Sarrià, Chamartín / Arganzuela, Nervión / Heliópolis). Si se prefiere que el club grande conserve el nombre de la ciudad, es un cambio de una línea en `club-names.json`.
-- **Plantillas grandes** recortadas a 35 (Les Corts y Gijón: las páginas de temporada inglesas incluyen jugadores del filial).
 - 23 jugadores reales tienen un apellido alterado que coincide con el apellido de otro jugador real (con otra inicial); la comprobación solo prohíbe la forma completa "inicial. apellido".
 - Las páginas italianas usan códigos de país propios (SUN, RFT, JUG…): los más comunes se traducen; un código desconocido se publica tal cual.

@@ -1,4 +1,4 @@
-// manager/reserves.js — U61: the reserve team of a club (docs/design/MANAGER-M4.md §9).
+// manager/reserves.js — U61: the reserve team of a club (docs/design/MANAGER-M4.md §7).
 //
 // A player with `res: 1` (data record, people.add record or overlay `res`) belongs to a club but not to its
 // first team: world.reservesOf(club), never world.squadOf(club). Reserves do not count for the 26-man cap,

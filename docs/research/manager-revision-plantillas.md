@@ -5,7 +5,7 @@ _2026-12-21. Petición del dueño: "hay muchos jugadores por plantilla (el Barce
 ## 1. Qué hay ahora en los datos (`data/manager/1990/`)
 
 - 96 clubes reales y 104 de segunda generados. Las plantillas de primera tienen entre 22 y 35 jugadores; la media es 25–30 según la liga (Inglaterra 30,1, Italia 27,1).
-- **19 clubes tienen 30 o más jugadores**, y 9 están en el máximo de 35. Entre ellos: Les Corts (Barcelona), Gijón, Manchester, Nottingham, Roma biancoceleste (Lazio) y París.
+- **19 clubes tienen 30 o más jugadores**, y 6 están en el máximo de 35. Entre ellos: Les Corts (Barcelona), Gijón, Manchester, Nottingham, Roma biancoceleste (Lazio) y París.
 - El constructor (`tools/data/manager/build.mjs`) mete en el primer equipo a todos los que lista la plantilla de la página de temporada, y recorta a 35 solo al final.
 
 ## 2. Comprobación con las fuentes (Wikipedia inglesa, 21-12-2026)
