@@ -15,7 +15,7 @@ import { createRig, createPose, rotFromFrame, fk } from '../../src/engine/anim/s
 import { compileBodyDef, createBodyBuilder, TARGET, PF } from '../../src/engine/model/body-v2.js';
 
 export const VARIANTS = {
-  base: { girth: null, stature: null },
+  base: { girth: { body: 1, limb: 1 }, stature: {} },   // the pre-U56 figure (body-v2.json ships C since D-U56-1)
   A: { girth: { body: 0.92, limb: 0.9 }, stature: { torso: 1.06, neck: 1.03, leg: 1.07, arm: 1.04, shoulderW: 0.95, hipW: 0.94 } },
   B: { girth: { body: 0.87, limb: 0.85 }, stature: { torso: 1.09, neck: 1.05, leg: 1.09, arm: 1.06, shoulderW: 0.92, hipW: 0.9 } },
   C: { girth: { body: 0.83, limb: 0.8 }, stature: { torso: 1.12, neck: 1.07, leg: 1.12, arm: 1.08, shoulderW: 0.9, hipW: 0.86 } },
@@ -24,7 +24,7 @@ const read = (f) => JSON.parse(fs.readFileSync(path.join(ROOT, f), 'utf8'));
 export function patched(v) {
   const j = read('data/model/body-v2.json');
   if (v.girth) j.girth = { ...v.girth };
-  if (v.stature) j.skeleton = { ...j.skeleton, stature: { ...v.stature } };
+  if (v.stature) j.skeleton = { ...j.skeleton, stature: { ...v.stature } };   // {} = all 1
   return j;
 }
 

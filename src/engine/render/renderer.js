@@ -128,7 +128,7 @@ export function createRenderer({ glc, T, layout, timing = false, props = true, c
     ...(uiPass ? [createUiPass(glc, { margin: M })] : []),   // P5 (U21): the UI layer on the canvas; no-op when unused
   ];
 
-  // character model (v1 default; v2 opt-in): the v2 pass + shadow caster are built on first use
+  // character model (v2 default since D-MV2-5, v1 via ?model=v1): the v2 pass + shadow caster are built on first use
   const charV = { v1: passes.find((p) => p.name === 'characters'), v2: null, v2Caster: null, model: 'v1' };
   function setCharModel(m) {
     const want = m === 'v2' ? 'v2' : 'v1';

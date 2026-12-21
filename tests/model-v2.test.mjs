@@ -94,13 +94,13 @@ test('v2 shoulders rise with arm elevation; spine split puts the waist between p
   assert.ok(z('pelvis') < z('waist') && z('waist') < z('chest') && z('chest') < z('chestTop'));
   assert.ok(z('neck') < z('neckTop') && z('neckTop') < z('head'));
   assert.ok(z('heelL') < z('anL') && Math.abs(z('heelL') - z('ballL')) < 0.2, 'flat foot at rest');
-  const restSh = z('shoulderL');
+  const restSh = z('shoulderL'), restShJ = out.P[V2.shL * 3 + 2];   // U56: the derived (stature-scaled) shoulder joint
   // raise the left arm overhead (shoulder rotation about the forward axis)
   const rot = new Float32Array(NJ * 3); rot[4 * 3 + 1] = 170;
   const up = charFrame(fk(rig, rot, null, createPose()));
   derive(up.J, up.A, 1, out);
   assert.ok(out.P[V2.elL * 3 + 2] > out.P[V2.shL * 3 + 2], 'elbow above the shoulder');
-  assert.ok(z('shoulderL') - out.P[V2.shL * 3 + 2] > restSh - rest.J[V2.shL * 3 + 2] + 0.2, 'raised arm shrugs the shoulder');
+  assert.ok(z('shoulderL') - out.P[V2.shL * 3 + 2] > restSh - restShJ + 0.2, 'raised arm shrugs the shoulder');
 });
 
 test('body-v2.json compiles; every hair style and kind builds a finite primitive list', () => {
