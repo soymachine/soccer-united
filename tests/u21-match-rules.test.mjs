@@ -92,7 +92,7 @@ test('U21 rules absent / empty: the pre-U21 engine, hash for hash (pinned from t
   const u57off = () => { G.match.outRun_s = 0; G.match.fkSetupWait_s = 0; K.shot.powerMul = 1; K.header.powerMul = 1; K.thruPass.powerMul = 1; K.loftPass.freeKickMul = 1; G.dribble.trapGround_mps = 0; SPc.fkMark = undefined; SPc.fkBox = null; SPc.fkZone = null; };
   const u57back = () => { [G.match.outRun_s, G.match.fkSetupWait_s, K.shot.powerMul, K.header.powerMul, K.thruPass.powerMul, K.loftPass.freeKickMul, G.dribble.trapGround_mps, SPc.fkMark, SPc.fkBox, SPc.fkZone] = JSON.parse(u57); if (SPc.fkMark === null) SPc.fkMark = undefined; };
   const play = (extra) => {
-    const st = createMatch(matchSetup(teams, { seed: 100, home: 'BRA', away: 'ENG', halfLength_s: 90, humans: [null, null], T, auto: [true, true], ...extra }));
+    const st = createMatch(matchSetup(teams, { seed: 100, home: 'BRA', away: 'ENG', halfLength_s: 90, humans: [null, null], T, auto: [true, true], cpuPlan: false, ...extra }));   // U67: no CPU drawings, the U66 hashes hold
     const sim = createSim(T);
     for (let n = 0; n < 60 * 400 && st.phase !== 'end'; n++) sim.step(st, [null, null]);
     assert.equal(st.phase, 'end');

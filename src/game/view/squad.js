@@ -28,7 +28,7 @@
 //
 // Presentation only (menus): allocations are fine here (never per sim tick).
 
-import { makeZones, emptyZones, hasZones, validateZones } from '../zones.js';   // U66
+import { makeZones, hasZones, hasSpots, ZP, validateZones, upgradeZones } from '../zones.js';   // U66
 import { r100 } from '../r100.js';   // U65: ratings shown 1-100
 import { drawText, drawTextC, drawTextR, fillRect, strokeRect, panel } from '../../engine/render/font.js';
 import { drawSmall, drawSmallC, foldAscii } from '../../engine/render/font3x5.js';
@@ -199,7 +199,7 @@ export function createSquad({ T, api, env = {} }) {
     const list = formations(), n = list.length;
     const i = (list.indexOf(o.form) + d + n) % n;
     o.form = list[i];
-    if (hasZones(o.zones)) { o.zones = emptyZones(); flash('NEW FORMATION: THE DRAWN POSITIONS ARE CLEARED'); }   // U66: they were the old slots'
+    if (hasSpots(o.zones)) { for (let k = 0; k < ZP; k++) o.zones[k] = 0; flash('NEW FORMATION: THE DRAWN POSITIONS ARE CLEARED'); }   // U66: they were the old slots'
     o.duty = api.dutiesFor(o.form, o.rec.preset !== PERSONAL ? o.rec.preset : null);
     dropBadInstr();
   }
@@ -880,7 +880,7 @@ export function loadSavedTactic(api, team, storage = globalThis.localStorage) {
     if (!Array.isArray(s.lineup) || s.lineup.length !== 11 || !s.lineup.every((n) => nums.has(n)) || new Set(s.lineup).size !== 11) return null;
     if (typeof s.form !== 'string') return null;
     const inst = Array.isArray(s.inst) && api.validateInst(s.form, s.inst) ? s.inst.slice() : null;
-    const zones = validateZones(s.zones) && hasZones(s.zones) ? s.zones.slice() : null;   // U66
+    const zs = upgradeZones(s.zones), zones = validateZones(zs) && hasZones(zs) ? zs.slice() : null;   // U66
     return { rec, duty: s.duty.slice(), lineup: s.lineup.slice(), form: s.form, ...(inst ? { inst } : {}), ...(zones ? { zones } : {}) };
   } catch { return null; }
 }

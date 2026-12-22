@@ -36,6 +36,7 @@ import { searchPlayers, talkState } from '../manager/market.js';
 import { MKT, MAX_SQUAD, windowAt, termsNeed, signOnAsk, sellerStance, preBosman, canRegister, foreignText } from '../manager/transfer.js';
 import { contractStatus, releaseCost, preferredYears, MAX_TALKS } from '../manager/contracts.js';
 import { boardAds } from '../manager/business.js';   // U65
+import { planOf } from '../manager/plan.js';   // U67
 import { fmtMoney, wageBill, stadium } from '../manager/finance.js';
 import { goalLine, VERDICT_TEXT } from '../manager/board.js';
 import { loadManagerData, createStore, exportName, pickFile } from '../manager/store.js';
@@ -258,17 +259,28 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
   function play() {
     const cr = c(), f = cr && nextUserFixture(cr);
     if (!f) return;
-    playMatch({ ...f, ads: boardAds(cr, f), teams: fixtureTeams(f), rules: matchRules(cr, world()) });   // U21: the season's match rules (subs, back pass)
+    playMatch({ ...f, ads: boardAds(cr, f, world()), teams: fixtureTeams(f), rules: matchRules(cr, world()) });   // U21: the season's match rules (subs, back pass)
   }
-  function savedLineup() {
+  function savedTactic() {
     const a = env.tactics?.(), cr = c();
     if (!a || !cr) return null;
-    try { return loadSavedTactic(a, clubTeam(cr, world(), cr.user.club))?.lineup || null; } catch { return null; }
+    try { return loadSavedTactic(a, clubTeam(cr, world(), cr.user.club)); } catch { return null; }
+  }
+  /** U67 (D-U67-3): what the saved tactic is worth in the next match when it is simulated (manager/plan.js), or null. */
+  let planKey = '', planNow = null;
+  function simPlan() {
+    const cr = c(), f = cr && !cr.finished && nextUserFixture(cr), s = f && savedTactic();
+    if (!s) return null;
+    const key = JSON.stringify([f.id, cr.year, s]);
+    if (key === planKey) return planNow;
+    planKey = key; planNow = null;
+    try { planNow = planOf(env.tactics().T, { ...s, team: clubTeam(cr, world(), cr.user.club), opp: clubTeam(cr, world(), f.userSide ? f.home : f.away) }); } catch (e) { console.warn('plan', e); }
+    return planNow;
   }
   function simulate() {
     const cr = c(), f = cr && nextUserFixture(cr);
     if (!f) return;
-    simulateUserMatch(cr, world(), { lineup: savedLineup() });
+    simulateUserMatch(cr, world(), { lineup: savedTactic()?.lineup || null, plan: simPlan() });   // U67: the tactic counts
     if (f.cup) { afterCupTie(f.cup); return; }   // U64
     afterMatchday(f.round);
   }
@@ -1719,7 +1731,7 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
   let v2ui = null;
   const v2api = {
     m, env, c, world, U, go, to, to0,
-    hub, play, simulate, tactics, hasTactics: () => !!editTactic, cycleTactic, nextSeason: (force) => goNextSeason(force), openTable,
+    hub, play, simulate, simPlan, tactics, hasTactics: () => !!editTactic, cycleTactic, nextSeason: (force) => goNextSeason(force), openTable,
     openContracts, expiryWarning, openMarket, openOffers, save, exportSave,
     saveAndQuit: () => { save(); env.actions('mainMenu'); },
     openTrf: () => { ms.tPageT = 0; to0('mgrtrf'); },

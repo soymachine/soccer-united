@@ -26,7 +26,7 @@ if (!T.tacRt) TM.attachTactics(T, JSON.parse(fs.readFileSync(`${ROOT}/data/tacti
 const api = wrapApi(T, TM), team = teams.teams.find((t) => t.code === 'BRA'), FORMS = Object.keys(T.formations).filter((k) => T.formations[k].slots);
 const slotsOf = (f) => T.formations[f].slots;
 const shapes = (form, a, d) => { const z = Z.emptyZones(); if (a >= 0) Z.applyShape(T, slotsOf(form), z, Z.ATT, a); if (d >= 0) Z.applyShape(T, slotsOf(form), z, Z.DEF, d); return z; };
-const start = (zones, o = {}) => createMatch(matchSetup(teams, { seed: 5, humans: [null, null], halfLength_s: 90, T, auto: [true, true], zones: [zones, null], ...o }));
+const start = (zones, o = {}) => createMatch(matchSetup(teams, { seed: 5, humans: [null, null], halfLength_s: 90, T, auto: [true, true], cpuPlan: false, zones: [zones, null], ...o }));
 
 test('zones: every shape on every formation is valid, uses each spot once, and is recognised', () => {
   for (const f of FORMS) for (const ph of [Z.ATT, Z.DEF]) Z.SHAPES[ph].forEach((s, i) => {

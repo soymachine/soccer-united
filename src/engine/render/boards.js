@@ -84,6 +84,7 @@ export function drawPanel(put, rows, x, name) {
     else if (st.pat === 'stripes' && (c < side || c >= w - side)) k = ((c + r) % 8) < 4 ? st.a : st.g;
     else if (st.pat === 'ends' && (c < side - 4 || c >= w - side + 4)) k = (c < 3 || c >= w - 3) ? st.a : (c < 6 || c >= w - 6) ? st.g : st.a;
     else if (st.pat === 'dots' && (r === top + 2 || r === foot - 3) && c % 6 === 3) k = st.a;
+    else if (st.pat === 'gold') { const e = Math.min(c - 2, w - 3 - c, r - top - 1, foot - 2 - r); if (e === 0) k = st.a === 'white' || st.a === 'sky' ? st.a : 'yellow'; }
     else if (st.pat === 'block' && c < GAP + lw + 4) k = st.t;
     put(x + c, r, k);
   }

@@ -11,7 +11,13 @@
 //
 // Pure except compileZones (writes the typed rows the AI reads; ai/shape.js, ai/roles.js, ai/team.js).
 
-export const PHASES = 2, SLOTS = 11, ZF = 8, ZN = SLOTS * PHASES * ZF;
+// U67 (D-U67-2): behind them the set plays: 4 kinds × 11 slots × SF fields [x, d, job] (all 0 = not drawn). Their frame is
+// the end where the ball is, in REAL metres (the boxes do not grow with the pitch): x − 1 = 0..102 across that team's
+// own frame (own right = 102, the middle 51), d − 1 = metres from the goal line. Drawn with the ball on the own
+// right; mirrored in the match when it is on the left. job 0 = goes to his spot, 1 = SK.for: takes it / SK.against:
+// marks a man, 2 = in the wall (free kick against).
+export const PHASES = 2, SLOTS = 11, ZF = 8, ZP = SLOTS * PHASES * ZF, SETS = 4, SF = 3, ZN = ZP + SETS * SLOTS * SF;
+export const CK_FOR = 0, CK_AGAINST = 1, FK_FOR = 2, FK_AGAINST = 3, SW = 102, SD = 110;
 export const ATT = 0, DEF = 1;
 export const FREEDOM = Object.freeze(['NORMAL', 'HOLD', 'ROAM']);
 export const EFFORT = Object.freeze(['NORMAL', 'HARD', 'EASY']);
@@ -22,9 +28,26 @@ const clampI = (v, a, b) => { v = Math.round(v); return v < a ? a : v > b ? b : 
 
 export const zoneAt = (k, ph) => (k * PHASES + ph) * ZF;
 export function emptyZones() { return new Array(ZN).fill(0); }
-export function hasZones(z) { if (z) for (let i = 0; i < ZN; i += ZF) if (z[i] > 0) return true; return false; }
+/** Is any spot or zone drawn? */
+export function hasSpots(z) { if (z) for (let i = 0; i < ZP; i += ZF) if (z[i] > 0) return true; return false; }
+export const setAt = (kind, k) => ZP + (kind * SLOTS + k) * SF;
+export function hasSet(z, kind) { if (z) for (let k = 1; k < SLOTS; k++) if (z[setAt(kind, k)] > 0) return true; return false; }
+/** Is anything drawn (spots, zones, set plays)? */
+export function hasZones(z) { return hasSpots(z) || hasSet(z, 0) || hasSet(z, 1) || hasSet(z, 2) || hasSet(z, 3); }
+/** A drawing of U66 (no set plays yet) gets empty ones; anything else comes back as it is. */
+export function upgradeZones(z) { return Array.isArray(z) && z.length === ZP ? z.concat(new Array(ZN - ZP).fill(0)) : z; }
+/** { x, d, job } of slot k in a set play, or null. */
+export function getSet(z, kind, k) { const o = setAt(kind, k); return z && z[o] > 0 ? { x: z[o] - 1, d: z[o + 1] - 1, job: z[o + 2] } : null; }
+/** Write it (inside the pitch); one taker at most; null clears it. */
+export function setSet(z, kind, k, v) {
+  const o = setAt(kind, k);
+  if (!v || k < 1 || k >= SLOTS) { z[o] = z[o + 1] = z[o + 2] = 0; return z; }
+  z[o] = clampI(v.x, 1, SW - 1) + 1; z[o + 1] = clampI(v.d, 1, SD) + 1; z[o + 2] = clampI(v.job ?? 0, 0, kind === FK_AGAINST ? 2 : 1);
+  if (z[o + 2] === 1 && !(kind & 1)) for (let j = 1; j < SLOTS; j++) { const q = setAt(kind, j); if (j !== k && z[q + 2] === 1) z[q + 2] = 0; }
+  return z;
+}
 /** Array for the state: a valid copy, or zeros. */
-export function makeZones(src) { const out = emptyZones(); if (validateZones(src)) for (let i = 0; i < ZN; i++) out[i] = src[i]; return out; }
+export function makeZones(src) { src = upgradeZones(src); const out = emptyZones(); if (validateZones(src)) for (let i = 0; i < ZN; i++) out[i] = src[i]; return out; }
 
 /** { x, d, x0, x1, d0, d1, freedom, effort } of a drawn slot-phase, or null. */
 export function getZone(z, k, ph) {
@@ -46,7 +69,17 @@ export function setZone(z, k, ph, v) {
 }
 export function validateZones(z) {
   if (!Array.isArray(z) || z.length !== ZN) return false;
-  for (let o = 0; o < ZN; o += ZF) {
+  for (let kind = 0; kind < SETS; kind++) {
+    let takers = 0;
+    for (let k = 0; k < SLOTS; k++) {
+      const o = setAt(kind, k), x = z[o], d = z[o + 1], j = z[o + 2];
+      if (!Number.isInteger(x) || !Number.isInteger(d) || !Number.isInteger(j) || x < 0 || d < 0 || j < 0) return false;
+      if (x === 0) { if (d || j) return false; continue; }
+      if (k === 0 || x > SW + 1 || d < 1 || d > SD + 1 || j > (kind === FK_AGAINST ? 2 : 1)) return false;
+      if (j === 1 && !(kind & 1) && ++takers > 1) return false;
+    }
+  }
+  for (let o = 0; o < ZP; o += ZF) {
     for (let i = 0; i < ZF; i++) if (!Number.isInteger(z[o + i]) || z[o + i] < 0) return false;
     if (z[o] === 0) { for (let i = 1; i < ZF; i++) if (z[o + i] !== 0) return false; continue; }
     if (o < PHASES * ZF) return false;                                // the keeper has none
@@ -193,9 +226,13 @@ export const Z = Object.freeze({ on: 0, x: 1, d: 2, x0: 3, x1: 4, d0: 5, d1: 6, 
  * defender is drawn). scale = PITCH_SCALE. Rare (kick-off, a tactic change).
  */
 export function compileZones(ctx, t, z, slots, scale) {
-  const o0 = t * SLOTS * PHASES * ZC, any = hasZones(z);
+  const o0 = t * SLOTS * PHASES * ZC, any = hasSpots(z);
   ctx.znOn[t] = any ? 1 : 0; ctx.znLine[t * 2] = -1; ctx.znLine[t * 2 + 1] = -1;
   for (let i = 0; i < SLOTS * PHASES * ZC; i++) ctx.zn[o0 + i] = 0;
+  for (let kind = 0; kind < SETS; kind++) {                          // U67: set plays, raw
+    ctx.spOn[t * SETS + kind] = hasSet(z, kind) ? 1 : 0;
+    for (let k = 0; k < SLOTS; k++) for (let f = 0; f < SF; f++) ctx.sp[((t * SETS + kind) * SLOTS + k) * SF + f] = z ? z[setAt(kind, k) + f] | 0 : 0;
+  }
   if (!any) return;
   for (let ph = 0; ph < PHASES; ph++) {
     let sum = 0, n = 0, drawn = 0;

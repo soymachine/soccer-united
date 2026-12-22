@@ -9,7 +9,7 @@
 //   userTeam(c, world) / clubTeam(c, world, clubId) → teams.json-shaped team (user's with its condition applied)
 //   recordUserResult(c, world, { score:[h,a], scorers:[{ team, num, minute, own? }], played? })
 //                                   → the user's fixture in; the rest of the week simulated; news; maybe season end
-//   simulateUserMatch(c, world, { lineup? })  → the quick engine plays the user's fixture too
+//   simulateUserMatch(c, world, { lineup?, plan? })  → the quick engine plays the user's fixture too
 //   leagueTable(c, world, leagueId) → rows sorted [{ club, code, name, p, w, d, l, gf, ga, gd, pts }]
 //   topScorers(c, world, leagueId, n) → [{ id, name, club, code, goals }]
 //   roundOf(c, leagueId, r)         → [{ home, away, res }]
@@ -63,7 +63,7 @@ import { pickConditions } from '../conditions.js';
 import { asciiName, applyCupCondition, ensureCond } from '../cup.js';
 import { buildTeam, clubCodes, bestXI, playerOvr } from './squad.js';
 import { doubleRoundRobin, calendarWeeks } from './fixtures.js';
-import { strengthOf, leagueNorm, tacticFor, simMatch, TACTICS } from './quicksim.js';
+import { strengthOf, leagueNorm, tacticFor, simMatch, withPlan, TACTICS } from './quicksim.js';
 import { emptyPeople, careerWorld, refreshWorld, seasonEndPeople, remapByNumber } from './people.js';
 import { releasePlayer, offerRenewal } from './contracts.js';
 import { initFinance, matchdayLedger, seasonIncome, seasonEndLedger, book, fmtMoney } from './finance.js';
@@ -73,7 +73,8 @@ import { bidFee, offerTerms, bidLoan, listPlayer, loanOut, marketHousekeeping } 
 import { cpuMarketWeek, cpuSummerOpening, cpuBidsForUser, answerBid, pruneInbox } from './cpu-market.js';
 import { packCareer, unpackCareer, isPacked } from './pack.js';
 import { rulesFor, eventsAt, newsFor } from './events.js';
-import { homeGate, ensureBiz, newSeasonBiz, bizLedger, bizAfterMatch, bizSeasonEnd, ownersShare, nextReputation } from './business.js';
+import { homeGate, ensureBiz, newSeasonBiz, bizLedger, bizAfterMatch, bizSeasonEnd, ownersShare, nextReputation, openEuro } from './business.js';
+import { nextRecord, euroRound } from './boards.js';   // U67
 import { newCups, dueTie, simTie, settle, advanceCups, cupWinner, roundName, cupRep, CUPS, stageOf, decides, aggOf, howOf, prizeOf, groupTable, groupOut } from './cups.js';   // U64, U65
 import { simRatings, manOf } from '../ratings.js';   // U65
 import { perfOf, writeLog } from './curve.js';
@@ -214,11 +215,12 @@ export function playedRounds(c, lid = c.user.league) {
   return n;
 }
 
-function simFixture(c, world, l, r, k, override = null) {
+function simFixture(c, world, l, r, k, override = null, plan = null) {
   const [x, y] = l.rounds[r][k], hid = l.clubs[x], aid = l.clubs[y];
   const sh = override?.[hid] || strength(c, world, hid), sa = override?.[aid] || strength(c, world, aid);
   const user = c.user.club;
-  const tH = hid === user ? c.user.tactic : tacticFor(sh, sa, true), tA = aid === user ? c.user.tactic : tacticFor(sa, sh, false);
+  const mine = withPlan(c.user.tactic, plan);   // U67
+  const tH = hid === user ? mine : tacticFor(sh, sa, true), tA = aid === user ? mine : tacticFor(sa, sh, false);
   return simMatch(`${c.seed}:${c.year}:${fixtureId(l.id, r, k)}`, sh, sa, norm(c, world, l), tH, tA);
 }
 
@@ -288,7 +290,7 @@ function finishCupTie(c, world, f, res, played) {
     const homes = leagueOf(c, c.user.league).rounds.length / 2, one = seasonIncome(c, world).gate / homes;
     const share = !stage || (final && !tie.f) ? CUPS.share * CUPS.gate[Math.min(CUPS.gate.length - 1, stage ? 4 : f.cr)] : f.userSide ? 0 : CUPS.legShare * (stage.md ? 1.1 : 1 + 0.1 * (f.cr >> 1));
     const prize = won ? prizeOf(cup, f.cr) : stage?.md && gf > ga ? CUPS.groupWin : 0;
-    book(c, [...(share ? [{ k: 'gate', amt: Math.round(share * one) }] : []), ...(prize ? [{ k: 'prize', amt: prize }] : [])]);
+    book(c, [...(share ? [{ k: 'gate', amt: Math.round(share * one) }] : []), ...(prize ? [{ k: 'prize', amt: prize }] : []), ...(won && f.cup !== 'nat' && euroRound(c) ? [{ k: 'sponsor', amt: euroRound(c) }] : [])]);   // U67: the European partner pays by rounds
   }
   const small = (world.leagueById.get(c.leagues.find((l) => l.clubs.includes(opp)).id)?.tier ?? 1) > (world.leagueById.get(c.user.league)?.tier ?? 1);
   if (c.board) c.board.conf = clamp(c.board.conf + (final ? (won ? K.conf : small ? CUPS.upsetConf : 0) : CUPS.drawConf * sign), 0, 100);
@@ -306,7 +308,7 @@ function runCups(c, world) {
     if (stageOf(cup, cup.rounds.length - 1).md) continue;
     const i = cup.groups.findIndex((g) => g.includes(U)), pos = groupTable(cup, i).findIndex((r) => r.id === U) + 1, on = pos <= groupOut(cup);
     pushNews(c, `${cup.name}: ${ordinal(pos)} IN GROUP ${'ABCD'[i]} - YOU ARE ${on ? 'THROUGH' : 'OUT'}`);
-    if (on && c.fin) book(c, [{ k: 'prize', amt: prizeOf(cup, cup.rounds.length - 2) }]);
+    if (on && c.fin) book(c, [{ k: 'prize', amt: prizeOf(cup, cup.rounds.length - 2) }, ...(euroRound(c) ? [{ k: 'sponsor', amt: euroRound(c) }] : [])]);
     if (on && c.board) c.board.conf = clamp(c.board.conf + CUPS[cup.k].conf, 0, 100);
   }
   for (const { cup, win } of decided) {
@@ -704,18 +706,19 @@ export function crowdLift(c, world, f) {
   const g = homeGate(c, world, f);
   return clamp(0.4 * (g.att / g.cap - 0.75), -0.1, 0.1);
 }
-export function simulateUserMatch(c, world, { lineup = null, market = true } = {}) {
+export function simulateUserMatch(c, world, { lineup = null, market = true, plan = null } = {}) {
   const f = nextUserFixture(c);
   if (!f || c.finished || isSacked(c)) return null;
   const l = leagueOf(c, f.league), us = userStrength(c, world, lineup);
+  const done = (res) => { if (plan && c.last?.id === f.id) c.last.plan = [plan.f, plan.a, ...plan.why.slice(0, 3).map((w) => [w.v, w.s])]; return res; };   // U67: the ratings screen says why
   if (f.cup) {   // U64
     const cup = c.cups.list.find((x) => x.k === f.cup), of = (id) => strength(c, world, id);
     const norm2 = leagueNorm(cup.rounds[f.cr].flatMap((t) => [of(t.h), of(t.a)]));
-    return finishUserFixture(c, world, f, simTie(c, cup, f.cr, f.k, of, norm2, { [c.user.club]: us.str }), defaultPlayed(c, world, us.xi), market);
+    return done(finishUserFixture(c, world, f, simTie(c, cup, f.cr, f.k, of, norm2, { [c.user.club]: us.str }, plan), defaultPlayed(c, world, us.xi), market));
   }
   const up = crowdLift(c, world, f), str = up ? { ...us.str, A: us.str.A + up, D: us.str.D + up } : us.str;
-  const res = simFixture(c, world, l, f.round, f.k, { [c.user.club]: str });
-  return finishUserFixture(c, world, f, res, defaultPlayed(c, world, us.xi), market);
+  const res = simFixture(c, world, l, f.round, f.k, { [c.user.club]: str }, plan);
+  return done(finishUserFixture(c, world, f, res, defaultPlayed(c, world, us.xi), market));
 }
 
 export function setTactic(c, t) { if (TACTICS.includes(t)) c.user.tactic = t; return c.user.tactic; }
@@ -889,6 +892,7 @@ export function advanceSeason(c, world, data = null, { market = true, job = null
     ensureStaff(n, w2);
     ensurePress(n);
     cupsNow();
+    if (n.biz) openEuro(n, w2);
     n.user.tactic = c.user.tactic;
     if (market && w2.data) {
       const o = cpuSummerOpening(n, w2);
@@ -904,6 +908,8 @@ export function advanceSeason(c, world, data = null, { market = true, job = null
   if (c.club) newSeasonStaff(n, w2, c.club);   // U63
   ensurePress(n);   // U64
   cupsNow();   // U64
+  if (c.cups) n.euroRec = nextRecord(c);   // U67: the club's record in Europe
+  if (n.biz && openEuro(n, w2)) pushNews(n, 'EUROPEAN SPONSORS WANT YOU - SEE BUSINESS');
   n.user.tactic = c.user.tactic;
   const pm = seasonMinutes(c);   // U61: last season's share of the games by player (reserves.js squadRoles)
   if (pm) n.prevMin = Object.fromEntries(Object.entries(pm).filter(([, v]) => v > 0));
@@ -956,6 +962,7 @@ export function prepareCareer(c, data) {
   ensureStaff(c, w);   // U63
   ensurePress(c);   // U64
   if (!c.cups && !c.md && !c.finished) newCups(c, w);   // U64: from the first match of a season
+  if (c.biz && openEuro(c, w)) pushNews(c, 'EUROPEAN SPONSORS WANT YOU - SEE BUSINESS');   // U67
   return w;
 }
 export function migrateCareer(c, world) {

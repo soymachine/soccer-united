@@ -15,7 +15,8 @@
 // match setup (autoTactic, defaultLineup). Only buildAiView / autoTactic /
 // the menu helpers allocate; tacSig and the band evaluation do not.
 
-import { ZN, validateZones } from './zones.js';   // U66
+import { ZN, validateZones, hasZones } from './zones.js';   // U66
+import { cpuPlan } from './cpu-plan.js';   // U67
 import { TAC_KEYS, TEAM_SIZE, DUTY_DEFAULT, DEFAULT_TAC, slotOf } from './state.js';
 import { formationOf } from './teams.js';
 import { scaledAi } from './ai/scale.js';
@@ -689,7 +690,10 @@ export function autoTactic(T, team, opp, o = {}) {
   const formation = P.formation && T.formations?.[P.formation] ? P.formation : (team.formation ?? '4-4-2');
   const lineup = defaultLineup(team, formation, T, { bySuitability: formation !== (team.formation ?? '4-4-2') });
   const duty = dutiesFor(T, formation, P.duties);
-  return { rec, duty, formation, lineup, preset: P.id, why: why.join('; '), scores, profile: prof };
+  // U67 (D-U67-1): the CPU draws its spots, zones and set plays too
+  const of = o.oppFormation ?? opp?.formation, plan = o.plan === false ? null : cpuPlan(T, { formation, xi: lineupPlayers(team, lineup), oppXi: opp ? lineupPlayers(opp, null) : null, oppSlots: opp ? formationOf(T, of).slots : null, preset: P.id, rec, difficulty: diff, seed: o.seed ?? 0 });
+  if (plan) why.push(...plan.why);
+  return { rec, duty, formation, lineup, zones: plan && hasZones(plan.zones) ? plan.zones : null, preset: P.id, why: why.join('; '), scores, profile: prof };
 }
 
 // ---------------------------------------------------------------------------

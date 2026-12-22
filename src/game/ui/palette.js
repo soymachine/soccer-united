@@ -17,6 +17,11 @@ export const UI_RGB = Object.freeze([
   Object.freeze(['ui:LO', Object.freeze([0, 32, 0])]),     // wells, top/bottom bars, zebra rows
 ]);
 
+/** U67: the four pitch-board colours the UI does not have (board-brands.js COLOURS); menu renderers only, after UI_RGB. */
+export const BOARD_RGB = Object.freeze([['ad:blue', [16, 64, 176]], ['ad:yellow', [240, 208, 0]], ['ad:teal', [0, 144, 128]], ['ad:sky', [112, 192, 240]]].map((c) => Object.freeze(c)));
+/** Board colour name → UI palette index (the board previews of the manager). */
+export const BOARD_INK = Object.freeze({ white: 4, black: 3, red: 9, green: 7, grey: 8, orange: 5, brown: 6, wine: 10, blue: 15, yellow: 16, teal: 17, sky: 18 });
+
 /**
  * Palette indices for drawing calls (font.js drawText / fillRect / plot take an index).
  * Short names follow the mockup kit (tools/ui-proposals/kit.js C table); long aliases too.

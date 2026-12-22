@@ -118,7 +118,7 @@ export async function create(ctx) {
   const timing = params.debug || params.bench;
   // ---- U21: the new UI layer, its layout and the B-KIT modules (optional until they exist) ----
   const uiKit = { UI_RGB: UI_RGB_FALLBACK, UI: null, createUI: null, CURSORS: null };
-  try { const m = await import('../game/ui/palette.js'); if (Array.isArray(m.UI_RGB)) uiKit.UI_RGB = m.UI_RGB; uiKit.UI = m.UI || null; } catch { /* B-KIT palette not there yet */ }
+  try { const m = await import('../game/ui/palette.js'); if (Array.isArray(m.UI_RGB)) uiKit.UI_RGB = m.UI_RGB; uiKit.UI = m.UI || null; uiKit.BOARD_RGB = m.BOARD_RGB || []; } catch { /* B-KIT palette not there yet */ }
   try { const m = await import('../game/ui/runtime.js'); uiKit.createUI = m.createUI || null; } catch { /* B-KIT runtime not there yet */ }
   try { const m = await import('../game/ui/icons.js'); uiKit.CURSORS = m.CURSORS || null; } catch { /* B-KIT icons not there yet */ }
   const uiModeOpt = { mode: q.ui === 'full' || q.ui === 'compact' ? q.ui : 'auto' };   // ?ui=full|compact forces the size
@@ -131,8 +131,10 @@ export async function create(ctx) {
   const uiColours = [['ui:U1', UI_COLOURS.U1], ['ui:U2', UI_COLOURS.U2], ...uiKit.UI_RGB];
   const uiPassOn = !(q.nouipass && q.nouipass !== '0');   // ?nouipass=1: perf A/B (UI-U21.md §7)
   const uiPal = { ok: true, checked: false };
-  const mkR = () => {
-    const r = createRenderer({ glc, T, layout, timing, uiPass: uiPassOn, uiColours });
+  // U67: the menu's renderers also hold the board colours at fixed slots (the manager's board previews); a match keeps its palette for the kits
+  const menuColours = [...uiColours, ...(uiKit.BOARD_RGB || [])];
+  const mkR = (menu = false) => {
+    const r = createRenderer({ glc, T, layout, timing, uiPass: uiPassOn, uiColours: menu ? menuColours : uiColours });
     r.setUiLayer(uiLayer, uiLay);
     if (!uiPal.checked && uiKit.UI) {
       // the kit's index table must match what the renderers registered (same order everywhere)
@@ -196,12 +198,10 @@ export async function create(ctx) {
       // drawing, then swap. Disposing the old renderer before the await left `demo` (still
       // rendered every frame) on dead targets: "Cannot read properties of null (reading
       // 'fbo')" ~2 min into the menus, when the attract match ended and restarted.
-      const r = mkR();
-      let d;
-      try {
-        d = await createPlay({ T, teams: shipped, renderer: r, lib, layout, cfg: { home: list[a].code, away: list[b].code, humans: [null, null], halfLength_s: 60, seed: nextSeed(), sfx: false, pitchScale: ps,
+      let r = mkR(true), d;
+      const make = () => createPlay({ T, teams: shipped, renderer: r, lib, layout, cfg: { home: list[a].code, away: list[b].code, humans: [null, null], halfLength_s: 60, seed: nextSeed(), sfx: false, pitchScale: ps,
           auto: [true, true], offside: !!options.offside, difficulty: options.difficulty }, audio });
-      } catch (e) { r.dispose(); throw e; }
+      try { d = await make().catch((e) => { if (!/palette full/.test(e?.message)) throw e; r.dispose(); r = mkR(); return make(); }); } catch (e) { r.dispose(); throw e; }
       // a match started (or the demo was stopped) while this one was being built: drop it
       if (flow === 'match' || demoStop !== stopN) { r.dispose(); return; }
       const oldR = demoR;
@@ -213,7 +213,7 @@ export async function create(ctx) {
 
   // ---- team-select kit figures (the real renderer; the hud pass zooms them ×3) ----
   function buildFigures(req) {
-    if (!teamR || teamR.palette.size > 40) { teamR?.dispose(); teamR = mkR(); teamCV = createCharacterView({ T, palette: teamR.palette }); ramps.clear(); figDraws = [null, null]; }
+    if (!teamR || teamR.palette.size > 40) { teamR?.dispose(); teamR = mkR(true); teamCV = createCharacterView({ T, palette: teamR.palette }); ramps.clear(); figDraws = [null, null]; }
     teamView.characters.length = 0;
     req.forEach((f) => {
       if (!f.team) return;

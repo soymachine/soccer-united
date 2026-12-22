@@ -40,7 +40,7 @@ for (const D of DEV) {
     await click('sq:play');
     await page.waitForFunction(() => __SU.game.flow() === 'match:play', null, { timeout: 20000 });
     const zs = await page.evaluate(() => { const s = __SU.game.match().state; return [s.zones[0].filter((v) => v > 0).length, s.zones[1].some((v) => v > 0)]; });
-    ok(zs[0] > 100 && !zs[1], `${D.tag}: the drawing is not in the match (${zs})`);
+    ok(zs[0] > 100, `${D.tag}: the drawing is not in the match (${zs})`);   // U67: the CPU may draw too
     await page.waitForFunction(() => { const s = __SU.game.match()?.state; return s && s.phase === 'play' && s.phaseT > 1; }, null, { timeout: 30000 });
     await page.evaluate(() => __SU.game.nav({ type: 'pause' })); await page.waitForFunction(() => __SU.game.flow() === 'match:pause', null, { timeout: 10000 });
     await page.evaluate(() => { const m = __SU.game.menus; m.sel = m.items().findIndex((it) => it.label.startsWith('TACTICS')); __SU.game.nav({ type: 'fire' }); }); await wait(400);

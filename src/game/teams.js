@@ -169,7 +169,7 @@ export function matchSetup(teamsJson, o = {}) {
   const tactics = [o.tactics?.[0] ?? null, o.tactics?.[1] ?? null];
   const duties = [o.duties?.[0] ?? null, o.duties?.[1] ?? null];
   const lineups = [o.lineups?.[0] ?? null, o.lineups?.[1] ?? null];
-  const autoWhy = [null, null];
+  const autoWhy = [null, null], zones = [o.zones?.[0] ?? null, o.zones?.[1] ?? null];   // U66 (D-U66-5): zones.js; U67: the CPU's own
   // U5 (docs/design/tactics.md §6.1): CPU sides get their automatic tactic (pure: both peers agree)
   if (o.auto && o.T?.tacRt) {
     const teams = [a, b];
@@ -177,7 +177,7 @@ export function matchSetup(teamsJson, o = {}) {
       if (!o.auto[t] || tactics[t]) continue;
       const r = autoTactic(o.T, teams[t], teams[1 - t], {
         difficulty: o.difficulty, seed: (o.seed ?? 1) + t, teamsJson, oppTac: tactics[1 - t], oppFormation: formations[1 - t] });
-      tactics[t] = r.rec; duties[t] = r.duty; formations[t] = r.formation; lineups[t] = r.lineup; autoWhy[t] = r.why;
+      tactics[t] = r.rec; duties[t] = r.duty; formations[t] = r.formation; lineups[t] = r.lineup; if (!zones[t] && o.cpuPlan !== false) zones[t] = r.zones; autoWhy[t] = r.why;
     }
   }
   return {
@@ -192,7 +192,7 @@ export function matchSetup(teamsJson, o = {}) {
     tactics, duties, lineups, autoWhy,
     offside: o.offside ?? true,
     insts: [o.insts?.[0] ?? null, o.insts?.[1] ?? null],     // U6 (D-U6-game-0): per-slot instruction bytes
-    zones: [o.zones?.[0] ?? null, o.zones?.[1] ?? null],     // U66 (D-U66-5): zones.js
+    zones,
     ball: o.ball ?? null,                                    // U6 (D-U6-game-5): ball physics multipliers
     ...(o.knockout ? { knockout: true } : {}),               // knockout: extra time + shootout when level (aux.ko)
     ...(o.knockout && Array.isArray(o.firstLeg) ? { firstLeg: o.firstLeg.map((x) => x | 0) } : {}),   // U65: the second leg of a tie

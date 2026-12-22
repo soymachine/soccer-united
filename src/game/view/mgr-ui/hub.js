@@ -24,6 +24,12 @@ import { kv } from './common.js';
 
 const C = UI;
 
+/** U67: the saved tactic in a simulated match, as tip lines: +8 % goals, −3 % conceded, and why. */
+export function planLines(p) {
+  if (!p) return [{ s: 'NO TACTIC SAVED: A NEUTRAL ONE COUNTS', ink: C.BR }];
+  const pc = (x) => { const v = Math.round(100 * (x - 1)); return `${v > 0 ? '+' : ''}${v}%`; };
+  return [{ s: `YOUR TACTIC: GOALS ${pc(p.f)}, CONCEDED ${pc(p.a)}`, ink: C.K }, ...p.why.slice(0, 3).map((w) => ({ s: w.s, ink: w.v > 0 ? C.P : w.v < 0 ? C.R : C.BR }))];
+}
 export function createHub(ms, api, shell) {
   const st = { lgFor: null };
 
@@ -67,7 +73,7 @@ export function createHub(ms, api, shell) {
     const by2 = y1 - (compact ? 17 : 34);
     let bx = x0 + 8;
     bx += button(ui, 'hub:play', bx, by2, 'PLAY MATCH', { kind: 'primary', group: 'match', fire: () => api.play(), tip: ['PLAY MATCH', { s: 'PLAY IT ON THE PITCH', ink: C.BR }], help: 'PLAY THE MATCH YOURSELF' }) + 6;
-    bx += button(ui, 'hub:sim', bx, by2, 'SIMULATE', { group: 'match', fire: () => api.simulate(), tip: ['SIMULATE (S)', { s: 'INSTANT RESULT, NO MATCH', ink: C.BR }], help: 'SIMULATE: PLAY THE MATCH INSTANTLY, SEE ONLY THE RESULT' }) + 6;
+    bx += button(ui, 'hub:sim', bx, by2, 'SIMULATE', { group: 'match', fire: () => api.simulate(), tip: () => ['SIMULATE (S)', { s: 'INSTANT RESULT, NO MATCH', ink: C.BR }, ...planLines(api.simPlan?.())], help: 'SIMULATE: PLAY THE MATCH INSTANTLY, SEE ONLY THE RESULT' }) + 6;
     if (api.hasTactics()) bx += button(ui, 'hub:tactic', bx, by2, 'TACTIC', { group: 'match', fire: () => api.tactics(), help: 'SQUAD + TACTIC: LINE-UP AND FORMATION' }) + 6;
     if (c.press?.q) {   // U64: the press waits (no answer = NO COMMENT)
       const t = TOPICS[c.press.q.t], say = (i) => () => { answerPress(c, w, i); api.save(); };
@@ -82,7 +88,7 @@ export function createHub(ms, api, shell) {
     if (!compact || sx + 130 < x1) {
       T(L, 'SIM STYLE', sx, sy + 3, C.GR);
       stepper(ui, 'hub:style', sx + 58, sy, tac, { w: 62, group: compact ? 'match' : 'style', onDec: () => { api.cycleTactic(-1); }, onInc: () => { api.cycleTactic(1); },
-        tip: ['SIM STYLE', { s: 'HOW YOUR TEAM PLAYS WHEN SIMULATED', ink: C.BR }, { s: TACTICS.map((x) => TACTIC_NAMES[x]).join(' / '), ink: C.BR }] });
+        tip: () => ['SIM STYLE', { s: 'ON TOP OF YOUR TACTIC, WHEN SIMULATED', ink: C.BR }, { s: TACTICS.map((x) => TACTIC_NAMES[x]).join(' / '), ink: C.BR }, ...planLines(api.simPlan?.())] });
     }
   }
 

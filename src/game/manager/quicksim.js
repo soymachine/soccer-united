@@ -14,6 +14,7 @@
 //   leagueNorm(strengths)                → { A, D, sA, sD } means and spreads
 //   tacticFor(own, opp, home)            → 'ATT' | 'BAL' | 'DEF' (CPU choice)
 //   expected(sh, sa, norm, tacH, tacA)   → [λhome, λaway]
+//   (tacH / tacA: a name, or [own goals, conceded] factors: U67, the user's own tactic, manager/plan.js)
 //   simMatch(seedKey, sh, sa, norm, tacH, tacA) → { s: [h, a], g: [[side, playerId, minute], ...] }
 
 import { rand, seedFrom } from '../../engine/math/prng.js';
@@ -54,12 +55,18 @@ export function tacticFor(own, opp, home) {
   return d > 0.55 ? 'ATT' : d < -0.55 ? 'DEF' : 'BAL';
 }
 export function expected(sh, sa, norm, tacH = 'BAL', tacA = 'BAL') {
-  const th = QS.tac[tacH] || QS.tac.BAL, ta = QS.tac[tacA] || QS.tac.BAL;
+  const th = Array.isArray(tacH) ? tacH : QS.tac[tacH] || QS.tac.BAL, ta = Array.isArray(tacA) ? tacA : QS.tac[tacA] || QS.tac.BAL;
   const sA = norm.sA || 1, sD = norm.sD || 1;
   const xh = (sh.A - norm.A) / sA - (sa.D - norm.D) / sD, xa = (sa.A - norm.A) / sA - (sh.D - norm.D) / sD;
   const lh = QS.base * exp(QS.k * xh) * QS.home * th[0] * ta[1];
   const la = QS.base * exp(QS.k * xa) * QS.away * ta[0] * th[1];
   return [clamp(lh, QS.min, QS.max), clamp(la, QS.min, QS.max)];
+}
+/** U67: the user's SIM STYLE with his saved tactic on top (plan = { f, a }, manager/plan.js); no plan = the name. */
+export function withPlan(name, plan) {
+  if (!plan || !(plan.f > 0) || !(plan.a > 0)) return name;
+  const t = QS.tac[name] || QS.tac.BAL;
+  return [t[0] * clamp(plan.f, 0.75, 1.3), t[1] * clamp(plan.a, 0.75, 1.3)];
 }
 function poisson(lambda, h) {
   const L = exp(-lambda);

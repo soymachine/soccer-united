@@ -2,8 +2,11 @@
 // another typeface"): the look of each invented brand on the pitch boards. Pure data, no real marks.
 //   BRANDS[name] = { g, t, a, c?, logo?, face?, pat? }
 //     g ground · t text · a accent · c third colour (names of COLOURS) · logo a key of LOGOS
+//     (U67: pat 'gold' = a thin double frame, the exclusive European boards)
 //     face 'plain' | 'bold' | 'tall' | 'slant' | 'big' | 'drop'  · pat 'bars' | 'stripes' | 'checks' | 'block' | 'ends' | 'dots'
 //   brandStyle(name) → the brand's look (an unknown text gets one of its own, always the same)
+
+import { WORLD_BRANDS } from './board-brands-world.js';   // U67: advertisers by country
 
 /** Board colours: base palette names, or [r, g, b] added to the match palette (12-bit grid). */
 export const COLOURS = Object.freeze({
@@ -37,6 +40,10 @@ export const LOGOS = Object.freeze({
   brush: ['ttttttttt..', 'ttttttttttt', 'ttttttttt.t', 'aaaaaaaaa.t', 'aa.aaa.aa.t', '.a..a...a.t', '....a.ttttt', '......t....', '......t....', '.....ttt...', '.....ttt...'],
   wheat: ['.....a.....', '....aaa....', '.a..aaa..a.', '.aa..a..aa.', '.aaa.a.aaa.', '...a.a.a...', '.a...a...a.', '.aa..a..aa.', '.aaa.a.aaa.', '...a.a.a...', '.....t.....', '.....t.....'],
   star: ['.....a.....', '.....a.....', '....aaa....', '....aaa....', 'aaaaaaaaaaa', '.aaaaaaaaa.', '..aaaaaaa..', '...aaaaa...', '..aaaaaaa..', '..aaa.aaa..', '.aa.....aa.'],
+  watch: ['....aaa....', '....aaa....', '...ttttt...', '..tgggggt..', '.tgggaggt..', '.tgggaggtt.', '.tgggaaat..', '.tggggggt..', '..tgggggt..', '...ttttt...', '....aaa....', '....aaa....'],
+  crown: ['a....a....a', 'a...aaa...a', 'aa..aaa..aa', 'aaaaaaaaaaa', 'aaaaaaaaaaa', '.aaaaaaaaa.', '.aaaaaaaaa.', '...........', '.ttttttttt.'],
+  gem: ['..aaaaaaa..', '.attattatta', 'aaaaaaaaaaa', 'atatttttata', '.atattttaa.', '..atattaa..', '...atata...', '....ata....', '.....a.....'],
+  key: ['...aaa.....', '..aa.aa....', '..aa.aa....', '...aaa.....', '....a......', '....a......', '....a......', '....aaa....', '....a......', '....aa.....', '....aaa....'],
   ring: ['...aaaaa...', '..aaaaaaa..', '.aaa...aaa.', 'aaa.....aaa', 'aa...tttttt', 'aa...tttttt', 'aaa.....aaa', '.aaa...aaa.', '..aaaaaaa..', '...aaaaa...'],
 });
 
@@ -83,7 +90,7 @@ export const BRANDS = Object.freeze({
 const POOL = Object.freeze([['white', 'red', 'blue'], ['blue', 'white', 'yellow'], ['black', 'white', 'red'], ['yellow', 'black', 'red'], ['green', 'white', 'orange'], ['red', 'white', 'yellow'], ['teal', 'white', 'yellow']]);
 export function brandStyle(name) {
   const k = String(name).toUpperCase();
-  if (BRANDS[k]) return BRANDS[k];
+  if (BRANDS[k] || WORLD_BRANDS[k]) return BRANDS[k] || WORLD_BRANDS[k];
   let h = 7; for (const ch of k) h = (Math.imul(h, 31) + ch.charCodeAt(0)) >>> 0;
   const [g, t, a] = POOL[h % POOL.length], L = ['diamond', 'hex', 'star', 'ring', 'chevrons', 'sun'];
   return { g, t, a, c: t, logo: L[(h >>> 4) % L.length], face: ['bold', 'tall', 'slant', 'drop'][(h >>> 8) % 4], pat: ['bars', 'stripes', 'ends', null][(h >>> 11) % 4] };

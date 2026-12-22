@@ -2609,3 +2609,15 @@ browser tests.
 
 ## D-U66-8 — The board uses the match's own code (2026-12-22)
 - The ball preview runs the AI's shape on a throwaway match, so it cannot drift from the game. A pressed region is looked up by id on every move (`ui/runtime.js`): records are pooled and another draw order moved the wrong one.
+
+## D-U67-1 — The CPU draws with the player's own tools (2026-12-22)
+- Same shapes, same set plays, nothing it alone may do; none on easy. CPU against CPU goals stay about equal, so goldens moved only because plays differ.
+
+## D-U67-2 — Set plays are a spot and a job, for four situations (2026-12-22)
+- Free scripts (runs, dummies) would need their own editor. A spot and a job cover near post, wall and marking, and the kick waits for the men (6 s at most).
+
+## D-U67-3 — A simulated match reads the tactic as two bounded factors (2026-12-22)
+- Running the engine for each simulated match is too slow; factors 0.8–1.25 tuned to the engine's tendencies, with the reasons on screen. A balanced tactic is exactly neutral, so no save changes by itself.
+
+## D-U67-4 — Boards: a visible standing for the country, a visible prestige for Europe (2026-12-22)
+- Two numbers with their parts on screen instead of hidden luck. The ladder is neutral in money; the European partner is the only new income and needs a record in Europe for its best brands. Luxury brands never appear in the league: that is what makes them exclusive.

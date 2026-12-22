@@ -54,7 +54,7 @@ test('U21 UI layer: idle pass, test screen over the demo, pointer mapping, match
     const info = await page.evaluate(() => ({ active: __SU.game.ui.active, used: __SU.game.ui.layer.used, dim: __SU.game.ui.layer.dim,
       palOk: __SU.game.ui.palOk, uiIdx: __SU.renderer.uiIdx, redraws: __SU.game.ui.stats.redraws }));
     assert.ok(info.active && info.used && info.dim && info.palOk);
-    assert.deepEqual(info.uiIdx, [11, 12, 13, 14], 'U1, U2, ui:HI, ui:LO after the base 11');
+    assert.deepEqual(info.uiIdx, [11, 12, 13, 14, 15, 16, 17, 18], 'U1, U2, ui:HI, ui:LO, then the four board colours (U67, menu renderers) after the base 11');
     assert.ok(info.redraws >= 1);
     const st2 = await uiPass(page);
     assert.ok(st2.draws > 0 && st2.uploads >= 1);

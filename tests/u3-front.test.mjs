@@ -133,7 +133,7 @@ test('audio: a card blows a second long whistle after the foul blast', () => {
 test("scenes/game.js: the attract demo swaps renderers only after the next demo exists ('fbo' crash)", () => {
   const src = fs.readFileSync(`${ROOT}/src/scenes/game.js`, 'utf8');
   const body = src.slice(src.indexOf('async function startDemo'), src.indexOf('function stopDemo'));
-  const iAwait = body.indexOf('await createPlay'), iDispose = body.indexOf('oldR.dispose()');
+  const iAwait = body.indexOf('await make()'), iDispose = body.indexOf('oldR.dispose()');
   assert.ok(iAwait > 0 && iDispose > iAwait, 'old demo renderer disposed after the await');
   assert.ok(!/demoR\?\.dispose\(\)/.test(body), 'no dispose of the live demo renderer before the await');
   const r = fs.readFileSync(`${ROOT}/src/engine/render/renderer.js`, 'utf8');

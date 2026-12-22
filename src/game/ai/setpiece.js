@@ -30,6 +30,7 @@ import { REQ, openGoal, atan2, sqrt, abs, dist, DEG, isScripted, isGK, attackAng
 import { request, moveToT, aimNoise, posValue, nearestOpp, curlAimR } from './util.js';
 import { laneMargin, leadTarget, marginToP } from './lanes.js';
 import { formationTarget } from './shape.js';
+import { drawnSet, manMarkers, setKind } from './setdraw.js';
 
 const _t = new Float64Array(4);
 const _c = new Float64Array(5);          // curlAimR register (direct free kick)
@@ -59,6 +60,8 @@ export function deadPhase(ctx, state) {
   const FM = S.fkMark;                       // U45 (SIM only): mark the box runners at a free kick near goal
   const marking = r && ph === 'freekick' && FM !== undefined && abs(attackGoalY(r.team, state.half) - r.y) < FM.box_m;
   if (marking) fkMarkers(state, r, S.wallHold_m, FM.zone_m);
+  const set = r && (ph === 'corner' || ph === 'freekick') && (setKind(ctx, state, 0) >= 0 || setKind(ctx, state, 1) >= 0);   // U67
+  if (set) manMarkers(ctx, state);
   for (let i = 0; i < state.players.length; i++) {
     const p = state.players[i];
     if ((p.ctrl >= 0 && !run) || p.sentOff) continue;
@@ -81,6 +84,23 @@ export function deadPhase(ctx, state) {
     if (ph === 'penalty' || ph === 'kickoff') continue;
     if (isGK(i)) { homeOf(ctx.T, state, i, _t, 0); moveToT(ctx, state, i, _t, false, 1e9); continue; }
     const mine = p.team === r.team;
+    if (set) {                                       // U67 (D-U67-2): the drawn set play
+      const j = drawnSet(ctx, state, i, _t);
+      if (j === 2) continue;                         // in the wall
+      if (j > 0) {
+        const m = j === 3 ? ctx.spMk[i] : -1;
+        if (m >= 0) {                                // goal-side of his man
+          const q = state.players[m], gy = attackGoalY(r.team, state.half), gx = CX - q.x, gyy = gy - q.y, gd = sqrt(gx * gx + gyy * gyy), k = gd > 1e-6 ? 1.2 / gd : 0;
+          _t[0] = q.x + gx * k; _t[1] = q.y + gyy * k;
+        }
+        if (!mine) {
+          const dx = _t[0] - bx, dy = _t[1] - by, d = sqrt(dx * dx + dy * dy), R = M.wallDistance_m + 0.5;
+          if (d < R) { const k = d > 1e-6 ? R / d : 0; _t[0] = bx + (d > 1e-6 ? dx * k : 0); _t[1] = by + (d > 1e-6 ? dy * k : R); }
+        }
+        moveToT(ctx, state, i, _t, false, 6);
+        continue;
+      }
+    }
     // hold set-up positions
     if (ph === 'corner' && objInPenaltyBox(p, attackedEnd(r.team, state.half))) continue;
     if (ph === 'freekick' && !mine) { const wx = bx - p.x, wy = by - p.y; if (sqrt(wx * wx + wy * wy) < S.wallHold_m) continue; }

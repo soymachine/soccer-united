@@ -17,6 +17,7 @@ import {
   book, fmtMoney, seasonIncome, stadium, attendance, ticketPrice, tableBefore, seasonBudget,
 } from './finance.js';
 import { tvFactor } from './events.js';
+import { boardBrand, boardAds as adsOf, euroOffers, standing, TIERS } from './boards.js';   // U67
 
 export const BIZ = Object.freeze({
   share: { shirt: 0.6, kit: 0.15, board: 0.25 / 3 },        // parts of the neutral commercial income
@@ -41,7 +42,7 @@ const SHIRT_BRANDS = ['VOLTARO', 'KOBALTIX', 'ORSINELLO PASTA', 'LUMENQUE', 'BRU
 const KIT_BRANDS = ['TRAXILO', 'VENTORRO SPORT', 'KELVARDO', 'STRYDELL', 'MARAZZIL', 'OLYMBRIO'];
 const BOARD_BRANDS = ['BIZZELO COLA', 'RADNOR TOOLS', 'TAXI PLINTO', 'MOLINERVA', 'GAZZORO', 'FENWICKLE', 'DUBROLUX', 'SARDINETTA', 'PICKLOW PIES', 'AUTO GRANZO', 'TELVEXA', 'CAFE TURMAL'];
 export const TICKET_TEXT = Object.freeze(['LOW', 'NORMAL', 'HIGH']);
-export const KIND_TEXT = Object.freeze({ safe: 'FIXED', goal: 'BY RESULTS', long: 'LONG DEAL', short: 'SHORT DEAL' });
+export const KIND_TEXT = Object.freeze({ safe: 'FIXED', goal: 'BY RESULTS', rounds: 'BY ROUNDS', long: 'LONG DEAL', short: 'SHORT DEAL' });
 
 const q = (x, k = 1000) => Math.round(x / k) * k;
 const rnd = (c, tag) => ({ rngState: seedFrom(`${c.seed}:${c.year}:biz:${tag}`) });
@@ -81,11 +82,12 @@ function kitOffers(c, world) {
   ];
 }
 /** This matchday's price of perimeter board `i` for a whole season (paid for the matchdays left). */
-export function boardOffer(c, world, i) {
+export function boardOffer(c, world, i) {   // U67: the brand and its tier by the club's standing (boards.js)
   const K = BIZ.boards, h = rnd(c, `board:${i}:${c.md | 0}`), l = leagueNow(c);
   const pos = (c.md | 0) >= 2 ? tableBefore(c, world, l.id).findIndex((r) => r.club === c.user.club) + 1 : sponsorGoal(c, world);
   const f = clamp(1 + K.posK * (sponsorGoal(c, world) - pos), K.lo, K.hi) * (1 + K.jit * (2 * rand(h) - 1));
-  return { b: pickBrands(BOARD_BRANDS, 12, rnd(c, 'boards'))[i * 4 + (c.md | 0) % 4], base: q(seasonIncome(c, world).comm * BIZ.share.board * f), until: c.year };
+  const B = boardBrand(c, world, i);
+  return { b: B?.b ?? pickBrands(BOARD_BRANDS, 12, rnd(c, 'boards'))[i * 4 + (c.md | 0) % 4], base: q(seasonIncome(c, world).comm * BIZ.share.board * f * (B?.k ?? 1)), until: c.year, ...(B ? { t: B.tier } : {}) };
 }
 function takeDeal(c, slot, o) {
   c.biz[slot] = { ...o };
@@ -109,11 +111,11 @@ export function sellBoard(c, world, i) {
 export function bizPending(c) {
   const b = c?.biz;
   if (!b || c.finished || b.auto) return [];
-  return [...(b.offers?.shirt ? ['shirt'] : []), ...(b.offers?.kit ? ['kit'] : []), ...(b.boards.some((x) => !x) ? ['boards'] : [])];
+  return [...(b.offers?.shirt ? ['shirt'] : []), ...(b.offers?.kit ? ['kit'] : []), ...(b.offers?.euro ? ['euro'] : []), ...(b.boards.some((x) => !x) ? ['boards'] : [])];
 }
 function boardDecides(c, world, news, all = false) {
   const b = c.biz, md = c.md | 0;
-  if (all || md >= BIZ.decideBy) for (const slot of ['shirt', 'kit']) {
+  if (all || md >= BIZ.decideBy) for (const slot of ['shirt', 'kit', 'euro']) {
     const o = b.offers?.[slot]?.[0];
     if (o) { takeDeal(c, slot, o); news.push(`THE BOARD SIGNS ${o.b}: ${fmtMoney(o.base)} A SEASON`); }
   }
@@ -220,7 +222,7 @@ export function bizLedger(c, world, f, base) {
   if (f.home === c.user.club) { const g = homeGate(c, world, f); out.unshift({ k: 'gate', amt: g.amt, att: g.att }); }
   const tv = b.tv === 'match' ? inc.tv * BIZ.tv.fixed / R + (onTv(c, world, f) ? tvFee(c, world) : 0) : inc.tv / R;
   out.push({ k: 'tv', amt: Math.round(tv) });
-  const comm = [b.shirt, b.kit, ...b.boards].reduce((s, d) => s + (d ? d.base : 0), 0);
+  const comm = [b.shirt, b.kit, b.euro, ...b.boards].reduce((s, d) => s + (d ? d.base : 0), 0);
   if (comm) out.push({ k: 'comm', amt: Math.round(comm / R) });
   const due = b.loans.reduce((s, l) => s + Math.min(l.pay, l.left + l.int), 0);
   if (due) out.push({ k: 'loanpay', amt: -due });
@@ -253,6 +255,11 @@ export function bizAfterMatch(c, world, { f, res }) {
     if (b.frozen) { c.fin.budget.transfer = Math.max(c.fin.budget.transfer, seasonBudget(c, world, c.fin.bal).transfer); news.push('OUT OF THE RED: TRANSFERS ALLOWED AGAIN'); }
     b.red = 0; b.frozen = 0;
   }
+  // U67: the advertisers' view of the ground
+  const t = standing(c, world).tier;
+  if (b.tier != null && t !== b.tier) news.push(t > b.tier ? `YOUR GROUND NOW DRAWS ${TIERS[t]} ADVERTISERS` : `ONLY ${TIERS[t]} ADVERTISERS ASK FOR YOUR BOARDS NOW`);
+  b.tier = t;
+  openEuro(c, world);
   boardDecides(c, world, news, !!b.auto);
   return out;
 }
@@ -267,6 +274,14 @@ export function ownersShare(c, world) {
   return over > 0 ? q(over * K.share, 10000) : 0;
 }
 
+/** U67: the European partner's offers, once a season when the club is in Europe and has the prestige. */
+export function openEuro(c, world) {
+  const b = c.biz; if (!b || b.euro || b.eu === c.year || c.finished || !c.cups) return false;
+  b.eu = c.year;
+  const o = euroOffers(c, world); if (!o) return false;
+  b.offers.euro = o;
+  return true;
+}
 function openOffers(c, world) {
   const b = c.biz;
   b.offers = {};
@@ -286,7 +301,7 @@ export function ensureBiz(c, world) {
 /** The business carried into season `c` (called with last season's c.biz). → news lines */
 export function newSeasonBiz(c, world, prev, { relegated = false } = {}) {
   const live = (d) => (d && d.until >= c.year ? { ...d, ...(relegated ? { base: q(d.base * BIZ.relegated) } : {}) } : null);
-  c.biz = { ...prev, y: c.year, shirt: live(prev.shirt), kit: live(prev.kit), boards: [null, null, null], loans: prev.loans.map((l) => ({ ...l })), work: prev.work ? { ...prev.work } : null, offers: {} };
+  c.biz = { ...prev, y: c.year, euro: null, tier: null, shirt: live(prev.shirt), kit: live(prev.kit), boards: [null, null, null], loans: prev.loans.map((l) => ({ ...l })), work: prev.work ? { ...prev.work } : null, offers: {} };
   if (c.biz.frozen) c.fin.budget.transfer = 0;
   const news = [], cc = ldOf(c, world)?.country, a = tvFactor(c.year - 1, cc), z = tvFactor(c.year, cc);
   if (z > a) news.push(`NEW TV DEAL: ${Math.round(100 * (z / a - 1))}% MORE TV MONEY FROM NOW ON`);
@@ -319,8 +334,10 @@ export function nextReputation(c, world, summary, tableOf) {
   return out;
 }
 
-/** U65: the texts of the pitch-side boards in a match: at home the user's own sponsors stand among the others → { top, bottom }. */
-export function boardAds(c, f) {
+/** U65/U67: the boards around the pitch of fixture f (boards.js; a country without its own advertisers: the international ones). */
+export function boardAds(c, f, world) {
+  const a = world && adsOf(c, world, f);
+  if (a) return a;
   const rest = pickBrands(BOARD_BRANDS, 12, rnd(c, `ads:${f.id}`)), b = c.biz;
   const own = b && f.home === c.user.club ? [b.shirt?.b, b.kit?.b, ...(b.boards || []).map((x) => x?.b)].filter(Boolean) : [];
   const mix = (o, r) => r.flatMap((x, i) => (o.length ? [o[i % o.length], x] : [x]));

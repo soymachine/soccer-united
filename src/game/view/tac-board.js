@@ -6,6 +6,7 @@
 //   - drag the BALL to see where all eleven would go, with the match's own code (shape-preview.js)
 //   - ROLE, ZONE size, FREEDOM (hold / normal / roam) and EFFORT of the chosen player; MIRROR to the other flank, COPY to the
 //     other phase, RESET; MY TACTICS keeps whole tactics on this device
+//   - SET PLAYS (U67, view/set-board.js): who goes where at corners and free kicks
 //   - WHAT IT MEANS says what the drawing costs (runs, gaps, who is left for a counter)
 //
 // A page of the v2 screen: it edits the squad screen's working copy (o.zones, sq.ops), so PLAY / APPLY / SAVE carry it.
@@ -16,14 +17,15 @@ import { button } from '../ui/widgets.js';
 import { drawSmall, drawSmallC } from '../../engine/render/font3x5.js';
 import { drawShirtK } from './board.js';
 import { attrOf } from './tactics-api.js';
+import { createSetBoard } from './set-board.js';   // U67
 import { createShapePreview } from '../shape-preview.js';
 import {
-  ATT, DEF, SHAPES, SIZES, FREEDOM, EFFORT, SLOTS, getZone, setZone, zoneOrAuto, hasZones, emptyZones, validateZones, sizeRect, sizeOf,
+  ATT, DEF, SHAPES, SIZES, FREEDOM, EFFORT, SLOTS, getZone, setZone, zoneOrAuto, hasSpots, upgradeZones, validateZones, sizeRect, sizeOf,
   applyShape, shapeOf, mirrorSlot, mirrorZone, zoneAdvice,
 } from '../zones.js';
 
 const C = UI, W = 68, D = 110, STORE = 'su.board', NSLOT = 4;
-const PH = ['IN ATTACK', 'IN DEFENCE'], CENTRE = [34, 55];
+const PH = ['IN ATTACK', 'IN DEFENCE'], SETP = 2, CENTRE = [34, 55];
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
 /** Page rects: board (portrait in full, landscape in compact), controls, advice, (full) my tactics under the advice. */
@@ -68,7 +70,7 @@ export function createTacBoard(h) {
     else applyShape(T0(), slots(), z(), b.ph, j);
     b.sure = -1;
   }
-  function clearAll() { if (b.sure !== 'all') { b.sure = 'all'; return; } o().zones = emptyZones(); b.sure = -1; }
+  function clearAll() { if (b.sure !== 'all') { b.sure = 'all'; return; } for (let k = 1; k < SLOTS; k++) for (const ph of [ATT, DEF]) setZone(z(), k, ph, null); b.sure = -1; }
   function mirror() {
     const m = mirrorSlot(slots(), b.k);
     if (m < 0) { h.ui().toast({ kind: 'bad', lines: ['NOBODY MIRRORS HIM ON THE OTHER SIDE'] }); return; }
@@ -90,7 +92,7 @@ export function createTacBoard(h) {
   }
   function load(i) {
     const t = mine()[i]; let ok = false;
-    try { ok = !!t && validateZones(t.zones) && sq.ops.loadTactic({ ...t, rec: api.decodeTac(t.rec) }); } catch { ok = false; }
+    try { const zones = upgradeZones(t?.zones); ok = !!t && validateZones(zones) && sq.ops.loadTactic({ ...t, zones, rec: api.decodeTac(t.rec) }); } catch { ok = false; }
     h.ui().toast(ok ? { kind: 'done', lines: [t.name] } : { kind: 'bad', lines: ['THIS TACTIC CANNOT BE USED HERE'] });
     b.sure = -1;
   }
@@ -191,16 +193,22 @@ export function createTacBoard(h) {
   }
 
   // ---------------------------------------------------------------- the controls
+  /** IN ATTACK / IN DEFENCE / SET PLAYS (U67) → the y below them. */
+  function tabs(R) {
+    const L = h.layer(), ui = h.ui(), x0 = R.x0 + 5, w = (R.x1 - 5 - x0 + 1) / 3, small = w < 64;
+    for (const ph of [ATT, DEF, SETP]) {
+      const x = Math.round(x0 + ph * w), x1 = Math.round(x0 + (ph + 1) * w) - 2, on = b.ph === ph;
+      const r = ui.region(`tb:ph:${ph}`, x, R.y0 + 4, x1, R.y0 + 17, { group: 'ctl', autofocus: ph === ATT, fire: () => { b.ph = ph; b.grab = null; b.sure = -1; }, help: ['WHERE THEY STAND WHEN YOU HAVE THE BALL', 'WHERE THEY STAND WHEN THE OTHER TEAM HAS THE BALL', 'CORNERS AND FREE KICKS, YOURS AND THEIRS'][ph], key: h.pageKeys });
+      fillRect(L, x, R.y0 + 4, x1, R.y0 + 17, on ? [C.R, C.CY, C.Y][ph] : r.hover ? C.HI : C.LO);
+      TC(L, (small ? ['ATTACK', 'DEFENCE', 'SET PLAYS'] : [...PH, 'SET PLAYS'])[ph], (x + x1) >> 1, R.y0 + 7, on ? (ph ? C.K : C.W) : C.GR, NS);
+    }
+    return R.y0 + (h.lay().mode === 'compact' ? 22 : 25);
+  }
   function controls(R) {
     const L = h.layer(), ui = h.ui(), c = o(), compact = !R || h.lay().mode === 'compact', S = slots(), k = b.k, p = sq.xi[k];
     pane(L, R.x0, R.y0, R.x1, R.y1, {});
-    const x0 = R.x0 + 5, xr = R.x1 - 5, half = (xr - x0 + 1) >> 1, rh = compact ? 16 : 19;
-    for (const ph of [ATT, DEF]) {
-      const x = x0 + ph * (half + 1), r = ui.region(`tb:ph:${ph}`, x, R.y0 + 4, x + half - 2, R.y0 + 17, { group: 'ctl', autofocus: ph === ATT, fire: () => { b.ph = ph; b.grab = null; }, help: ph ? 'WHERE THEY STAND WHEN THE OTHER TEAM HAS THE BALL' : 'WHERE THEY STAND WHEN YOU HAVE THE BALL', key: h.pageKeys });
-      fillRect(L, x, R.y0 + 4, x + half - 2, R.y0 + 17, b.ph === ph ? (ph ? C.CY : C.R) : r.hover ? C.HI : C.LO);
-      TC(L, PH[ph], x + (half >> 1), R.y0 + 7, b.ph === ph ? (ph ? C.K : C.W) : C.GR, NS);
-    }
-    let y = R.y0 + (compact ? 22 : 25);
+    const x0 = R.x0 + 5, xr = R.x1 - 5, rh = compact ? 16 : 19;
+    let y = tabs(R);
     const row = (id, lab, val, change, help, ink = C.Y) => {
       const w = 78, sx = xr - w - 32;
       T(L, lab, x0, y + 2, C.GR);
@@ -227,13 +235,13 @@ export function createTacBoard(h) {
       x += bt('mirror', 'MIRROR', x, mirror, 'THE MAN ON THE OTHER FLANK DOES THE SAME', !getZone(z(), k, 0) && !getZone(z(), k, 1));
       x += bt('copy', compact ? (b.ph ? 'TO ATT' : 'TO DEF') : b.ph ? 'TO ATTACK' : 'TO DEFENCE', x, copy, 'THE SAME SPOT AND ZONE IN THE OTHER PHASE', !v);
       x += bt('reset', 'RESET', x, () => put(k, b.ph, null), 'BACK TO WHERE THE FORMATION PUTS HIM', !v);
-      if (compact) bt('clear', b.sure === 'all' ? 'SURE?' : 'CLEAR', x, clearAll, 'EVERYBODY WHERE THE FORMATION PUTS HIM', !hasZones(z()));
+      if (compact) bt('clear', b.sure === 'all' ? 'SURE?' : 'CLEAR', x, clearAll, 'EVERYBODY WHERE THE FORMATION PUTS HIM', !hasSpots(z()));
       y += compact ? 16 : 18;
       if (!compact) { T(L, `SPOT: ${Math.round(a.d * 1.5)} M FROM YOUR GOAL`, x0, y, C.GR); y += 12; }
     } else for (const l of h.wrapText('THE KEEPER HAS NO ZONE: HIS ROLE SAYS HOW FAR HE COMES OUT', xr - x0, 3)) { T(L, l, x0, y, C.GR); y += 10; }
     if (compact) { myTactics(L, { x0: x0 - 3, x1: xr + 2, y0: R.y1 - 4 * 14 - 3, y1: R.y1 }, true); return; }
     if (!atCentre()) button(ui, 'tb:centre', x0, R.y1 - 34, 'BALL TO THE CENTRE', { group: 'ctl', fire: () => { b.ball = CENTRE.slice(); }, help: 'BACK TO DRAWING' });
-    button(ui, 'tb:clear', x0, R.y1 - 17, b.sure === 'all' ? 'SURE? CLEAR ALL' : 'CLEAR BOTH PHASES', { group: 'ctl', disabled: !hasZones(z()), fire: clearAll, help: 'EVERYBODY WHERE THE FORMATION PUTS HIM' });
+    button(ui, 'tb:clear', x0, R.y1 - 17, b.sure === 'all' ? 'SURE? CLEAR ALL' : 'CLEAR BOTH PHASES', { group: 'ctl', disabled: !hasSpots(z()), fire: clearAll, help: 'EVERYBODY WHERE THE FORMATION PUTS HIM' });
   }
   function myTactics(L, R, bare) {
     const ui = h.ui(), l = mine();
@@ -250,11 +258,16 @@ export function createTacBoard(h) {
   function advice(R) {
     const L = h.layer(), compact = h.lay().mode === 'compact';
     pane(L, R.x0, R.y0, R.x1, R.y1, compact ? {} : { title: 'WHAT IT MEANS' });
-    let y = R.y0 + (compact ? 4 : 16);
-    const w = R.x1 - R.x0 - 16, any = hasZones(z());
+    const any = hasSpots(z());
     const l = any ? zoneAdvice({ slots: slots(), get: (k, ph) => auto(k, ph), drawn: (k) => !!(getZone(z(), k, ATT) || getZone(z(), k, DEF)), endurance: (k) => (sq.xi[k] ? attrOf(sq.xi[k], 'endurance') : 6), speed: (k) => (sq.xi[k] ? attrOf(sq.xi[k], 'speed') : 6), name: (k) => h.name(sq.xi[k]) })
       : [{ lv: 1, s: 'DRAG A PLAYER TO THE SPOT YOU WANT, WITH THE BALL AND WITHOUT IT' }, { lv: 1, s: 'OR PICK A SHAPE FOR EACH PHASE' }, { lv: 1, s: 'THEN DRAG THE BALL TO SEE THE TEAM MOVE' }];
     if (any && !l.length) l.push({ lv: 0, s: 'A BALANCED PLAN: NOTHING LEFT OPEN' });
+    lines(R, l, true);
+  }
+  function lines(R, l, inside = false) {
+    const L = h.layer(), compact = h.lay().mode === 'compact', w = R.x1 - R.x0 - 16;
+    if (!inside) pane(L, R.x0, R.y0, R.x1, R.y1, compact ? {} : { title: 'WHAT IT MEANS' });
+    let y = R.y0 + (compact ? 4 : 16);
     for (const a of l) {
       const ls = h.wrapText(a.s, w, 3);
       if (y + ls.length * 9 > R.y1) break;
@@ -264,11 +277,14 @@ export function createTacBoard(h) {
     }
   }
 
+  const sets = createSetBoard({ ...h, b, tabs, lines });
+
   return {
     state: b,
     draw() {
-      const P = boardLayout(h.lay());
       if (b.cfg !== o()) { b.cfg = o(); b.ball = CENTRE.slice(); b.grab = null; b.sure = -1; b.k = clamp(st.slot || 9, 1, 10); }
+      if (b.ph === SETP) { sets.draw(); return; }
+      const P = boardLayout(h.lay());
       drawBoard(P.board); controls(P.ctl); advice(P.adv);
       if (P.mine) myTactics(h.layer(), P.mine, false);
     },

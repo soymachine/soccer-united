@@ -42,6 +42,7 @@ import {
 } from './pitch.js';
 import { kickoffLayouts, formationOf, applySendOffShape } from './teams.js';
 import { refereeFoul, refereeRaise, refereePoint } from './ai/referee.js';
+import { drawnTaker, drawnWall, setKind, WALL_M } from './ai/setdraw.js';
 import { resetTarget, foulSpotOf, CORNER_SPOTS } from './ai/foulseq.js';
 import { emit } from './events.js';
 import { defaultAim } from './control.js';
@@ -207,7 +208,7 @@ export function award(ctx, state, kind, team, x, y, walked = false) {
     if (dist(x, y, CX, gyA) < (M.fkSetupNear_m ?? 35)) aux.takeT += M.fkSetupWait_s;
   }
   // U4 (D-U4-game-1): after a staged foul ('reset' walk-in) the taker and every position are already set
-  const taker = walked && state.restart && state.restart.takerId >= 0 ? state.restart.takerId : chooseTaker(state, kind, team, x, y);
+  const taker = walked && state.restart && state.restart.takerId >= 0 ? state.restart.takerId : chooseTaker(ctx, state, kind, team, x, y);
   if (state.restart) { const r = state.restart; r.kind = kind; r.team = team; r.x = x; r.y = y; r.takerId = taker; }
   else state.restart = makeRestartRec(kind, team, x, y, taker);
   setPhase(ctx, state, kind);
@@ -221,7 +222,7 @@ export function award(ctx, state, kind, team, x, y, walked = false) {
   const SP = ctx.T.gameplay.setPiece;
   if (SP && SP.approach && state.half < 5 && SP.kinds.indexOf(kind) >= 0) {
     aux.spWait = 1;
-    aux.fsMask = kind === 'freekick' ? wallMask(ctx, state, team, x, y) : kind === 'corner' ? cornerMask(state, team, taker) : 0;
+    aux.fsMask = kind === 'freekick' ? wallMask(ctx, state, team, x, y) : kind === 'corner' ? cornerMask(ctx, state, team, taker) : 0;
     humanTaker(state, team);
     return;
   }
@@ -249,8 +250,10 @@ function onPitch(state, team) {
   return n;
 }
 
-function chooseTaker(state, kind, team, x, y, penNear = 1e9) {
+function chooseTaker(ctx, state, kind, team, x, y, penNear = 1e9) {
   if (kind === 'goalkick') return team * TEAM_SIZE;
+  const own = drawnTaker(ctx, state, kind, team, x, y);   // U67: the taker drawn on the board
+  if (own >= 0) return own;
   let best = -1, bs = 1e9;
   for (let j = team * TEAM_SIZE + 1; j < team * TEAM_SIZE + TEAM_SIZE; j++) {
     const q = state.players[j];
@@ -330,13 +333,14 @@ function setupPenalty(state, team, taker, defEnd) {
  * spot (CORNER_SPOTS) the nearest attacker (not the taker, not the keeper) and the nearest
  * defender (not the keeper). foulseq.resetTarget gives each his spot by his rank in the mask.
  */
-function cornerMask(state, team, taker) {
+function cornerMask(ctx, state, team, taker) {
   const defEnd = defendedEnd(1 - team, state.half), gy = goalLineY(defEnd), into = intoPitch(defEnd);
   let mask = 0;
   for (let k = 0; k < 4; k++) {
     const tx = CX + CORNER_SPOTS[k][0], ty = gy + into * CORNER_SPOTS[k][1];
     for (let side = 0; side < 2; side++) {
       const t = side === 0 ? team : 1 - team;
+      if (setKind(ctx, state, t) >= 0) continue;                 // U67: it has its own drawing
       let a = -1, ad = 1e9;
       for (let j = t * TEAM_SIZE + 1; j < t * TEAM_SIZE + TEAM_SIZE; j++) {
         const q = state.players[j];
@@ -352,6 +356,7 @@ function cornerMask(state, team, taker) {
 /** Free-kick wall (U4 walk-in, U10 approach): the 4/3/2 defenders nearest the ball for a kick < 20/25/30 m from goal, as a mask. */
 function wallMask(ctx, state, team, x, y) {
   const M = ctx.T.gameplay.match, defTeam = 1 - team, gy = goalLineY(defendedEnd(defTeam, state.half)), d = dist(x, y, CX, gy);
+  if (setKind(ctx, state, defTeam) >= 0) return d < WALL_M ? drawnWall(ctx, state, defTeam) : 0;   // U67
   let n = 0, mask = 0;
   for (const w of M.wallSizes) if (d < w.under_m) { n = w.players; break; }
   for (let k = 0; k < n; k++) {
@@ -944,7 +949,7 @@ function stepSendOff(ctx, state) {
 /** Start the walk back (U4): the taker, the walk-in set (wall / penalty box), phase 'reset'. */
 function beginReset(ctx, state) {
   const r = state.restart, aux = state.aux, M = ctx.T.gameplay.match;
-  r.takerId = chooseTaker(state, r.kind, r.team, r.x, r.y, PEN_TAKER_NEAR_M);
+  r.takerId = chooseTaker(ctx, state, r.kind, r.team, r.x, r.y, PEN_TAKER_NEAR_M);
   const defTeam = 1 - r.team, defEnd = defendedEnd(defTeam, state.half);
   let mask = 0;
   if (r.kind === 'penalty') {

@@ -6255,3 +6255,16 @@ Stream G2 (UI-U21 §6.1 row G2): every INTERNATIONAL CUP screen and the TEAM EDI
 - Docs: `docs/design/tactics-zones.md`, `docs/research/U66-TACTICAS-Y-AJUSTES.md`.
 - Known, from before: `match-view` test 2, the alloc TODO of `critic-b2-net`.
 - Open: CPU teams do not draw; simulated manager matches do not read the tactic; set pieces keep their places; not deployed.
+
+## U67/pizarra-cpu-vallas — 2026-12-22
+- 0.16.0 deployed (Hosting) and checked; main fast-forwarded to c89e0e1.
+- CPU teams draw: new `src/game/cpu-plan.js`, through `tactics.js autoTactic` / `teams.js matchSetup` (`cpuPlan: false` = off; none on easy).
+- Set plays: `zones.js` (ZN 308), new `ai/setdraw.js`, `setplays.js`, `view/set-board.js`; hooks in `ai/setpiece.js`, `ai/foulseq.js`, `ai/approach.js`, `rules.js`, `sim.js`. Online PROTO 15, FULL v14.
+- The tactic in simulated matches: new `manager/plan.js`; `quicksim.js withPlan`, `season.js`, `cups.js`; shown in the HUB and in the match report.
+- Boards by country: new `engine/render/board-brands-world.js` (130 brands with the shared ones), `game/ads.js`, `manager/boards.js`; offers and season flow in `business.js` and `season.js`; screens BOARDS and EUROPE in `mgr-ui/business.js`; national teams' matches in `scenes/play.js`. Menu renderers register four board colours (`ui/palette.js BOARD_RGB`, `scenes/game.js`).
+- Why: owner's request (the three open limits of U66; boards per country by economic weight; an exclusive English set for Europe).
+- Verified: with nothing drawn the engine gives U66's hashes (6 matches of 5000 ticks, and the pinned ones). CPU with drawings v without, about 270 matches: goals about equal. Eight clubs over four seasons: standing and prestige move as designed, the partner pays 9–12 % of commercial income (less with the by-rounds offer). Screens looked at in full and compact; boards looked at on the pitch.
+- Tests: new `u67-setplays` (6), `u67-plan` (5), `u67-boards` (6). Versions and palette indices updated; `u21-match-rules` runs with `cpuPlan: false` and keeps its hashes. `u15-ai` counts offers over two seeds: seed 3 alone gives 341 since U66, the same before this round.
+- Tools: `u67-setplays.mjs`, `u67-plan.mjs`, `u67-set-shots.mjs`, `u67-boards-shots.mjs`, `u67-plan-shots.mjs`; `u65-boards.mjs --ads ENG:0|EURO:95`.
+- Known: `match-view` test 2 (from before); `manager-m4-cpu` test 7 has a 150 ms limit that this machine passes only sometimes (market code not touched).
+- Open: not deployed. CPU against CPU simulated matches keep the plain model; throw-ins and goal kicks keep their places.

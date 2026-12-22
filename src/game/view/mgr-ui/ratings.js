@@ -6,6 +6,7 @@ import { rateClass } from '../../ratings.js';
 import { UI } from '../../ui/palette.js';
 import { T, TR, TC, tw, fit, pane, fillRect, POS_INK } from '../../ui/kit.js';
 import { button } from '../../ui/widgets.js';
+import { planLines } from './hub.js';   // U67
 import { clubName, seasonPerf } from '../../manager/season.js';
 import { seenCurve, TYPE_TEXT } from '../../manager/curve.js';
 import { knowOf, seenOf, watchPlayer, watched } from '../../manager/scouts.js';
@@ -49,7 +50,10 @@ export function createRatingsScreen(ms, api, shell) {
     });
     if (bp) TC(L, `MAN OF THE MATCH: ${api.pShort(bp)} (${clubName(w, best[0] ? M.a : M.h)}) ${(best[2] / 10).toFixed(1)}`, mid, Y1 - 27, C.Y);
     button(ui, 'rt:back', X1 - 80, Y1 - 15, 'CONTINUE', { w: 80, kind: 'primary', group: 'acts', fire: () => api.back(), help: 'BACK' });
-    T(L, fit('6 IS A NORMAL MATCH. YOUR PLAYERS: SEE THE AVERAGE IN SQUAD STATUS', X1 - X0 - 92), X0, Y1 - 11, C.GR);
+    if (M.plan) {   // U67: simulated with the saved tactic
+      const [pl, w1] = planLines({ f: M.plan[0], a: M.plan[1], why: M.plan.slice(2).map(([v, s]) => ({ v, s })) });
+      T(L, fit(w1 ? `${pl.s}. ${w1.s}` : pl.s, X1 - X0 - 92), X0, Y1 - 11, C.CY);
+    } else T(L, fit('6 IS A NORMAL MATCH. YOUR PLAYERS: SEE THE AVERAGE IN SQUAD STATUS', X1 - X0 - 92), X0, Y1 - 11, C.GR);
     if (!/^(rt|nav):/.test(ui.focusId || '')) ui.focus('rt:back');
   }
   return { id: 'ratings', draw, event: (ev) => { if (ev.type === 'back') { api.back(); return true; } return true; } };

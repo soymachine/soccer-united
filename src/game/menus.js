@@ -291,7 +291,7 @@ export function createMenus({ teams, options, env }) {
     if (!sel) return;
     if (ts.mode === 'cpu' && api()) {
       const hs = pre.human | 0, c = cpuTactic(picks[hs]);
-      if (c) picks[1 - hs] = { form: c.formation, rec: c.rec, duty: c.duty, lineup: c.lineup || null };
+      if (c) picks[1 - hs] = { form: c.formation, rec: c.rec, duty: c.duty, lineup: c.lineup || null, zones: c.zones || null };
     }
     // U15: the cup user's nation with its condition goes into the match (offline and to the co-op guest)
     const ov = pre.cup ? [0, 1].map((sd) => teamOf(sd)).find((t) => t && cup?.cup && t.code === cup.cup.user) : null;

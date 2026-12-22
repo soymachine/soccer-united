@@ -25,6 +25,7 @@
 // after the ball went out or an offside — the taker runs in, nobody is placed). Deterministic: dmath via common.js, no
 // PRNG, no allocation.
 
+import { drawnSet } from './setdraw.js';
 import { CX, WIDTH, LENGTH, GOAL, GOAL_AREA, PENALTY_BOX, defendedEnd, goalLineY, intoPitch, penaltySpot } from '../pitch.js';
 import { defaultAim } from '../control.js';
 import { atan2, cos, sin, sqrt, clamp, isScripted, isGK } from '../common.js';
@@ -63,6 +64,12 @@ export function resetTarget(ctx, state, i, out) {
     if (r.kind === 'throw') { out[0] = r.x; out[1] = r.y; out[2] = aim; return 1; }   // U10: on the line, at the ball
     out[0] = r.x - cos(aim) * 0.6; out[1] = r.y - sin(aim) * 0.6; out[2] = aim;
     return 1;
+  }
+  if (r.kind === 'corner' || r.kind === 'freekick') {             // U67: a drawn set play (its man markers move with their men: deadPhase)
+    const j = drawnSet(ctx, state, i, out);
+    // the kick waits for the men near that goal, not for those who stay back
+    if (j === 1 && Math.abs(out[1] - r.y) < 45) { out[2] = atan2(r.y - out[1], r.x - out[0]); return 1; }
+    if (j === 1 || j === 3) return 0;
   }
   const defTeam = 1 - r.team, defEnd = defendedEnd(defTeam, state.half), gy = goalLineY(defEnd), into = intoPitch(defEnd);
   if (r.kind === 'penalty') {

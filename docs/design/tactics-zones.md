@@ -38,5 +38,23 @@ SHAPE puts the ten on a ready-made shape per phase (cheapest assignment). MIRROR
 MY TACTICS: four whole tactics on the device (`localStorage su.board`). The team's own save (`su.tac.<CODE>`) keeps the
 drawing. A new formation clears it (the slots are others). Same page before a match, in the manager and in the pause.
 
-## 5. Limits
-CPU teams do not draw. Simulated manager matches (`quicksim`) do not read the tactic. Set pieces keep their own places.
+## 5. Set plays (U67; `setplays.js`, `ai/setdraw.js`, `view/set-board.js`)
+- Third tab of the board, SET PLAYS: our corner, their corner, our free kick (from 45 m to goal), their free kick (35 m: a wall).
+  Per man: a spot and a job (takes it / marks a man / stands in the wall). Data after the zones in the same array (`ZN` 308; older
+  arrays are padded by `upgradeZones`).
+- Four ready plans per kind; the men are chosen by attribute (best header at the near post, best passer takes it). One line of
+  advice says what a plan costs. Nothing drawn = the engine's own places.
+- The kick waits up to 6 s for the men to arrive. Only while the ball is dead: from the kick on the normal AI decides.
+
+## 6. CPU teams (U67; `cpu-plan.js`)
+- From normal difficulty on, a CPU side draws: shapes by its style and men, set plays by its headers and passers; on hard, the
+  full back stays home against a quick winger. Easy: nothing. Through `autoTactic` / `matchSetup` (`cpuPlan: false` = off).
+
+## 7. Simulated manager matches (U67; `manager/plan.js`, `quicksim.withPlan`)
+- `planOf` reads the saved tactic (formation, pressing, line, passing, risk, drawing, set plays), the eleven and the rival →
+  factors for our goals and theirs, inside 0.8–1.25, with the reasons. Checked against the real engine: the same tendencies, no
+  preset better at both ends, a balanced tactic exactly 1. Without a tactic the results are the old ones.
+- Seen in the HUB (SIMULATE tip) and in the match report. CPU against CPU keeps the plain model.
+
+## 8. Limits
+- Throw-ins and goal kicks keep their own places. Not drawn men of a set play keep the engine's.

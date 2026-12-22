@@ -11,7 +11,7 @@
 
 import { rand, seedFrom } from '../../engine/math/prng.js';
 import { clamp } from '../../engine/math/dmath.js';
-import { leagueNorm, simMatch, tacticFor } from './quicksim.js';
+import { leagueNorm, simMatch, withPlan, tacticFor } from './quicksim.js';
 import { rulesFor } from './events.js';
 import { aheadOf } from '../legs.js';
 
@@ -179,9 +179,9 @@ export function nextTie(c, cup) {
 }
 
 /** A tie by the quick engine: 90 minutes, then extra time (a third of the draws), then penalties. */
-export function simTie(c, cup, r, k, strOf, norm, override = null) {
+export function simTie(c, cup, r, k, strOf, norm, override = null, plan = null) {
   const t = cup.rounds[r][k], key = `${c.seed}:${c.year}:${cup.k}:${r}:${k}`, sh = override?.[t.h] || strOf(t.h), sa = override?.[t.a] || strOf(t.a), U = c.user.club;
-  const res = simMatch(key, sh, sa, norm, t.h === U ? c.user.tactic : tacticFor(sh, sa, true), t.a === U ? c.user.tactic : tacticFor(sa, sh, false));
+  const res = simMatch(key, sh, sa, norm, t.h === U ? withPlan(c.user.tactic, plan) : tacticFor(sh, sa, true), t.a === U ? withPlan(c.user.tactic, plan) : tacticFor(sa, sh, false));
   return decides(cup, r) ? settle(res, key, sh.ovr - sa.ovr, [sh, sa], t.f) : res;
 }
 /** Give a level result its winner. `d` = the home side's advantage in level, `f` = the first leg [h, a]. */

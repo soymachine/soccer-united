@@ -168,14 +168,14 @@ test('determinism: clone mid-move continues identically; skill / skCd / ctl tap 
   const c2 = scene(); const h1 = hashState(c2.st); c2.st.ctl[0].sprT = 0.1; assert.notEqual(hashState(c2.st), h1);
 });
 
-test('codec: FULL v13 round-trips a state mid-move exactly; SNAPSHOT carries act + subtype', () => {
+test('codec: FULL v14 round-trips a state mid-move exactly; SNAPSHOT carries act + subtype', () => {
   const c = scene();
   play(c, 52, -1, 0, { hold: 10 });
   assert.equal(c.p.act, 'skill');
   assert.equal(c.p.skill, SK.CUT | SK_MIRROR);
   assert.ok(c.st.ctl[0].prevSpr, 'SPRINT still held');
   const full = encodeFull(c.st);
-  assert.equal(full[1], 13);   // U66: zones; U65: attributes in tenths
+  assert.equal(full[1], 14);   // U67: set plays; U66: zones; U65: attributes in tenths
   const back = decodeFull(full, createMatch(matchSetup(teams, { seed: 3, home: 'ENG', away: 'FRA', humans: [{ team: 0 }, null] })));
   assert.equal(hashState(back), hashState(c.st));
   assert.equal(back.players[c.i].skill, c.p.skill); assert.equal(back.players[c.i].skCd, c.p.skCd);

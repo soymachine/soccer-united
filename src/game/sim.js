@@ -79,7 +79,7 @@ export function createSim(T) {
     // per-slot duty effects (tactics.js DUTY_FX rows, team·11 + slot); rebuilt by syncTactics
     // only when tacSig / the pitch / T.ai change
     AIt: [null, null],
-    zn: new Float64Array(2 * 11 * 2 * ZC), znOn: new Int8Array(2), znLine: new Float64Array([-1, -1, -1, -1]), znPh: new Int8Array(2),   // U66 (D-U66-5): zones.compileZones
+    zn: new Float64Array(2 * 11 * 2 * ZC), znOn: new Int8Array(2), znLine: new Float64Array([-1, -1, -1, -1]), znPh: new Int8Array(2), sp: new Int16Array(2 * 4 * 11 * 3), spOn: new Int8Array(8), spMk: new Int8Array(22),   // U66 (D-U66-5): zones.compileZones
     dutyFx: new Float64Array(NUM_PLAYERS * NF), tacSigs: [-1, -1], tacDirty: 1, tacSrc: null,
     offHit: -1,                                     // U5: a masked offside player kicked the ball this tick (actions.kick)
     kickBy: -1,                                     // U5: who kicked the ball this tick (actions.kick; slideWinBall)

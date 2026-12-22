@@ -36,6 +36,9 @@
 import { BALL_FLAGS } from '../state.js';
 import { REQ, sqrt, atan2, isScripted, isFloored } from '../common.js';
 import { resetTarget } from './foulseq.js';
+import { setKind } from './setdraw.js';
+
+const DRAWN_WAIT_S = 6;      // U67: a drawn set play is waited for a little longer (the match clock is stopped)
 
 const _w = new Float64Array(3);
 const DEF = Object.freeze({ takerTol_m: 0.15, settleTol_m: 1, waitMax_s: 3.5, takerMax_s: 7, queueDelay_s: 0.3, arriveGain: 5, cpuTakeMul: 0.5 });
@@ -84,7 +87,7 @@ export function approachStep(ctx, state) {
   const kt = resetTarget(ctx, state, ti, _w);
   let dx = _w[0] - tp.x, dy = _w[1] - tp.y;
   const arrived = kt === 1 && dx * dx + dy * dy <= S.takerTol_m * S.takerTol_m && !isScripted(tp.act);
-  let ready = arrived && (state.phaseT >= S.waitMax_s || settled(ctx, state, ti, S.settleTol_m));
+  let ready = arrived && (state.phaseT >= (setKind(ctx, state, 0) >= 0 || setKind(ctx, state, 1) >= 0 ? DRAWN_WAIT_S : S.waitMax_s) || settled(ctx, state, ti, S.settleTol_m));
   if (!ready && state.phaseT >= S.takerMax_s) ready = true;        // stuck guard
   if (ready) { finish(ctx, state, ti); return; }
   // ---- intents: the taker and the fixed set run to their spots ----
