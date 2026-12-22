@@ -174,7 +174,8 @@ function unpackRes(s, rounds, ids) {
 // ---------------------------------------------------------------------------
 // Overlay entries (people.p)
 // ---------------------------------------------------------------------------
-const E = { a: 1, pot: 2, k: 4, ret: 8, lc: 16, club: 32, fa: 64, cy: 128, rt: 256, res: 512 };   // U21: cy (spell start), rt (retention); U61: res (1 reserves, 0 first team)
+const E = { a: 1, pot: 2, k: 4, ret: 8, lc: 16, club: 32, fa: 64, cy: 128, rt: 256, res: 512, pot10: 1024 };   // U65: pot10 = the potential in tenths
+const isTenth = (v) => typeof v === 'number' && v >= 0 && v <= 10 && Math.round(v * 10) / 10 === v;   // U21: cy (spell start), rt (retention); U61: res (1 reserves, 0 first team)
 const okK = (k) => k && typeof k === 'object' && !Array.isArray(k) && Object.keys(k).length === 2 && isInt(k.until) && isUint(k.wage);
 const okA = (a) => Array.isArray(a) && a.length === 10 && a.every((v) => isInt(v) && v >= 10 && v <= 10 + NSYM - 1);
 
@@ -186,7 +187,7 @@ function packEntry(w, e, Y, clubs, extra) {
     let ok = false;
     switch (key) {
       case 'a': ok = okA(v); break;
-      case 'pot': ok = isUint(v); break;
+      case 'pot': if (!isUint(v) && isTenth(v)) { mask |= E.pot10; continue; } ok = isUint(v); break;
       case 'k': ok = okK(v); break;
       case 'ret': ok = v === 1; break;
       case 'lc': ok = typeof v === 'string'; break;
@@ -205,6 +206,7 @@ function packEntry(w, e, Y, clubs, extra) {
   if (mask & E.a) for (const v of e.a) w.f(v - 10);
   if (mask & E.k) { w.i(e.k.until - Y); w.u(e.k.wage); }
   if (mask & E.pot) w.u(e.pot);
+  if (mask & E.pot10) w.u(Math.round(e.pot * 10));
   if (mask & E.cy) w.i(e.cy - Y);
   if (mask & E.res) w.u(e.res);
   if (Object.keys(x).length) extra(x);
@@ -217,6 +219,7 @@ function unpackEntry(r, Y, clubs) {
   if (mask & E.a) { const a = new Array(10); for (let i = 0; i < 10; i++) a[i] = r.f() + 10; e.a = a; }
   if (mask & E.k) { const until = Y + r.i(); e.k = { until, wage: r.u() }; }
   if (mask & E.pot) e.pot = r.u();
+  if (mask & E.pot10) e.pot = r.u() / 10;
   if (mask & E.cy) e.cy = Y + r.i();
   if (mask & E.res) e.res = r.u();
   if (mask & E.ret) e.ret = 1;
@@ -232,6 +235,7 @@ const AF = ['club', 'name', 'short', 'nat', 'birth', 'pos', 'foot', 'heightCm', 
 const ABIT = Object.fromEntries(AF.map((k, i) => [k, 1 << i]));
 const SHORT_DERIVED = 1 << AF.length;           // short = the name's surname in capitals (genName)
 const FACIAL = 1 << (AF.length + 1);              // look.facialHair true
+const A10 = 1 << (AF.length + 2), POT10 = 1 << (AF.length + 3);   // U65: attrs / potential in tenths
 const LOOK_KEYS = ['skin', 'hairColor', 'hairStyle', 'height', 'facialHair'];
 const STR_FIELDS = new Set(['nat', 'pos', 'foot', 'src']);
 const BIRTH = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -254,8 +258,11 @@ function packAdd(w, rec, Y, ids, clubs, strs, extra) {
       case 'name': case 'short': case 'shortAscii': ok = typeof v === 'string'; break;
       case 'nat': case 'pos': case 'foot': case 'src': ok = typeof v === 'string'; break;
       case 'birth': ok = okBirth(v); break;
-      case 'heightCm': case 'potential': ok = isUint(v); break;
-      case 'attrs': ok = Array.isArray(v) && v.length === 10 && v.every((a) => isInt(a) && a >= 0 && a < NSYM); break;
+      case 'heightCm': ok = isUint(v); break;
+      case 'potential': ok = isUint(v) || isTenth(v); if (ok && !isUint(v)) mask += POT10; break;
+      case 'attrs': ok = Array.isArray(v) && v.length === 10 && v.every((a) => isInt(a) && a >= 0 && a < NSYM);
+        if (!ok && Array.isArray(v) && v.length === 10 && v.every((a) => isTenth(a) && a >= 1)) { ok = true; mask += A10; }
+        break;
       case 'look': ok = okLook(v); break;
       case 'youth': ok = v === 1; break;
       case 'contract': ok = okK(v); break;
@@ -276,7 +283,9 @@ function packAdd(w, rec, Y, ids, clubs, strs, extra) {
     else if (k === 'name' || k === 'shortAscii') w.str(v);
     else if (STR_FIELDS.has(k)) w.u(strs.add(v));
     else if (k === 'birth') { const m = BIRTH.exec(v); w.i(+m[1] - Y); w.u(+m[2] * 32 + +m[3]); }
+    else if (k === 'potential' && Math.floor(mask / POT10) % 2) w.u(Math.round(v * 10));
     else if (k === 'heightCm' || k === 'potential') w.u(v);
+    else if (k === 'attrs' && Math.floor(mask / A10) % 2) for (const a of v) w.f(Math.round(a * 10) - 10);
     else if (k === 'attrs') for (const a of v) w.f(a);
     else if (k === 'look') { w.u(v.skin); w.u(strs.add(v.hairColor)); w.u(strs.add(v.hairStyle)); w.u(v.height); }
     else if (k === 'contract') { w.i(v.until - Y); w.u(v.wage); }
@@ -296,8 +305,9 @@ function unpackAdd(r, Y, ids, clubs, strs) {
     else if (k === 'name' || k === 'shortAscii') rec[k] = r.str();
     else if (STR_FIELDS.has(k)) rec[k] = strs[r.u()];
     else if (k === 'birth') { const y = Y + r.i(), md = r.u(); rec.birth = `${y}-${pad2(Math.floor(md / 32))}-${pad2(md % 32)}`; }
+    else if (k === 'potential' && Math.floor(mask / POT10) % 2) rec.potential = r.u() / 10;
     else if (k === 'heightCm' || k === 'potential') rec[k] = r.u();
-    else if (k === 'attrs') { const a = new Array(10); for (let i = 0; i < 10; i++) a[i] = r.f(); rec.attrs = a; }
+    else if (k === 'attrs') { const a = new Array(10); const t = Math.floor(mask / A10) % 2; for (let i = 0; i < 10; i++) a[i] = t ? (r.f() + 10) / 10 : r.f(); rec.attrs = a; }
     else if (k === 'look') {
       const skin = r.u(), hairColor = strs[r.u()], hairStyle = strs[r.u()], height = r.u();
       rec.look = { skin, hairColor, hairStyle, height, facialHair: Math.floor(mask / FACIAL) % 2 === 1 };

@@ -131,7 +131,7 @@ const PROFILE = {
  */
 export const POS_OFFSET = Object.freeze({ GK: 0.85, DF: 1.05, MF: 0.87, FW: 1.05 });
 
-/** Ten attributes (ints 1..10) from overall O and position; ratings.mjs attrsFrom. */
+/** Ten attributes (1..10, one decimal since U65) from overall O and position; ratings.mjs attrsFrom. */
 export function attrsFrom(O, pos, seedKey, { goalsPerGame = null, heightCm = null, age = null } = {}) {
   const r = rng(`attrs:${seedKey}`);
   const prof = PROFILE[pos] ?? PROFILE.MF;
@@ -142,7 +142,7 @@ export function attrsFrom(O, pos, seedKey, { goalsPerGame = null, heightCm = nul
     if (k === 'heading' && heightCm) v += clamp((heightCm - 180) / 6, -1.5, 1.5);
     if (k === 'speed' && age != null) v += age > 28 ? -0.2 * (age - 28) : age < 23 ? 0.3 : 0;
     if (k === 'endurance' && age != null && age > 30) v -= 0.25 * (age - 30);
-    out[k] = Math.round(clamp(v, 1, 10));
+    out[k] = Math.round(10 * clamp(v, 1, 10)) / 10;   // U65: one decimal (shown x10: 1-100)
   }
   if (pos === 'GK') {
     out.shooting = Math.min(out.shooting, 4); out.tackling = Math.min(out.tackling, 5);
@@ -176,7 +176,7 @@ export function genPlayer({ seedKey, pos, nat, level, age = 18, year = 1990, pot
   const rec = {
     name: nm.name, short: nm.short, nat, birth: `${by}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`,
     pos, foot: genFoot(r), heightCm, attrs: ATTRS.map((k) => at[k]),
-    potential: potential ?? clamp(Math.round(level + 0.35 * Math.max(0, 24 - age)), 1, 10),
+    potential: potential ?? Math.round(10 * clamp(level + 0.35 * Math.max(0, 24 - age), 1, 10)) / 10,
     look: lookOf(nat, seedKey, heightCm), src: 'gen', youth: 1,
   };
   if (nm.shortAscii !== nm.short) rec.shortAscii = nm.shortAscii;

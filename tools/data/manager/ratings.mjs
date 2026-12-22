@@ -46,6 +46,9 @@ export function regularity({ seasonApps, leagueGames = 38, spellApps, spellFrom,
   return 0.4;
 }
 
+/** U65 (owner: "the best stand out more"): above 7 the levels spread out, so the good players leave the top to the very best (9 stays 9, 8 → 7.8). */
+export function spread(O) { const x = Math.max(0, (O - 7) / 2); return O <= 7 ? O : 7 + 2 * (0.55 * x + 0.45 * x * x); }
+
 /** Overall level 1..10 (float) for a real player. */
 export function overallReal({ age, caps, reg, clubLevel, lf = 0.95 }) {
   const c = capsScore(caps, age);
@@ -54,9 +57,9 @@ export function overallReal({ age, caps, reg, clubLevel, lf = 0.95 }) {
 }
 
 export function potentialOf(O, age, caps) {
-  if (age == null || age >= 27) return clamp(Math.round(O), 1, 10);
+  if (age == null || age >= 27) return Math.round(10 * clamp(O, 1, 10)) / 10;
   const c = capsScore(caps, age);
-  return clamp(Math.round(O + 0.35 * Math.max(0, 24 - age) + 3 * (c.total - c.now)), Math.round(O), 10);
+  return Math.round(10 * clamp(O + 0.35 * Math.max(0, 24 - age) + 3 * (c.total - c.now), O, 10)) / 10;
 }
 
 const PROFILE = {
@@ -72,6 +75,7 @@ const PROFILE = {
  */
 export function attrsFrom(O, pos, seedKey, { goalsPerGame = null, heightCm = null, age = null } = {}) {
   const r = rng32(fnv1a(`attrs:${seedKey}`));
+  O = spread(O);
   const prof = PROFILE[pos] ?? PROFILE.MF;
   const out = {};
   for (const k of ATTRS) {
@@ -80,7 +84,7 @@ export function attrsFrom(O, pos, seedKey, { goalsPerGame = null, heightCm = nul
     if (k === 'heading' && heightCm) v += clamp((heightCm - 180) / 6, -1.5, 1.5);
     if (k === 'speed' && age != null) v += age > 28 ? -0.2 * (age - 28) : age < 23 ? 0.3 : 0;
     if (k === 'endurance' && age != null && age > 30) v -= 0.25 * (age - 30);
-    out[k] = Math.round(clamp(v, 1, 10));
+    out[k] = Math.round(10 * clamp(v, 1, 10)) / 10;   // U65: one decimal (shown x10: 1-100)
   }
   if (pos === 'GK') {
     out.shooting = Math.min(out.shooting, 4); out.tackling = Math.min(out.tackling, 5);
@@ -88,6 +92,16 @@ export function attrsFrom(O, pos, seedKey, { goalsPerGame = null, heightCm = nul
   } else out.keeping = 1;
   return out;
 }
+
+/** Position-weighted overall of named attributes (src/game/manager/squad.js playerOvr). */
+export function ovrOfAttrs(a, pos) {
+  if (pos === 'GK') return 0.7 * a.keeping + 0.3 * a.positioning;
+  if (pos === 'DF') return 0.4 * a.tackling + 0.3 * a.positioning + 0.15 * a.heading + 0.15 * a.speed;
+  if (pos === 'FW') return 0.4 * a.shooting + 0.25 * a.dribbling + 0.2 * a.speed + 0.15 * a.heading;
+  return 0.35 * a.passing + 0.25 * a.vision + 0.15 * a.dribbling + 0.1 * a.tackling + 0.15 * a.endurance;
+}
+/** U65: the potential on the scale of the overall the game shows: his overall + the room the heuristic leaves above O. */
+export function potentialShown(a, pos, room) { const o = ovrOfAttrs(a, pos); return Math.round(10 * clamp(o + Math.max(0, room), o, 10)) / 10; }
 
 /** Mean of the attributes that matter for the position (for reports and tests). */
 export function attrMean(a, pos) {
@@ -98,7 +112,7 @@ export function attrMean(a, pos) {
 /** Apply a manual override record { overall?, potential?, attrs? } (attrs win last). */
 export function applyOverride(p, ov, seedKey, opts) {
   if (!ov) return p;
-  if (ov.overall != null) { p.attrs = attrsFrom(ov.overall, p.pos, seedKey, opts); p.potential = Math.max(p.potential, Math.round(ov.overall)); }
+  if (ov.overall != null) { p.attrs = attrsFrom(ov.overall, p.pos, seedKey, opts); p.potential = Math.max(p.potential, ov.overall); }
   if (ov.potential != null) p.potential = ov.potential;
   if (ov.attrs) Object.assign(p.attrs, ov.attrs);
   return p;

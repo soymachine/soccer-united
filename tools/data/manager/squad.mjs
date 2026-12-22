@@ -2,7 +2,7 @@
 // and the small deterministic helpers (foot, height, looks, nationality codes) the build shares.
 // Pure functions: every random choice comes from a mulberry32 stream seeded by fnv1a of a stable key.
 import { rng32, fnv1a, genName } from './names.mjs';
-import { attrsFrom, potentialOf } from './ratings.mjs';
+import { attrsFrom, potentialOf, potentialShown } from './ratings.mjs';
 import { fold } from './wikitext.mjs';
 
 export const RULES = { min: 18, max: 26, minGK: 2, minDF: 5, minMF: 5, minFW: 3 };
@@ -131,7 +131,7 @@ export function genPlayer({ seedKey, pos, nat, level, year = 1990, avoid = null,
   const m = 1 + Math.floor(r() * 12), d = 1 + Math.floor(r() * 28);
   return {
     name: nm.name, short: nm.short, shortAscii: nm.shortAscii, nat, birth: `${year - age}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`,
-    pos, foot: genFoot(r), heightCm, attrs, potential: potentialOf(O, age, 0),
+    pos, foot: genFoot(r), heightCm, attrs, potential: potentialShown(attrs, pos, potentialOf(O, age, 0) - O),   // U65: on the scale of the overall
     look: lookOf(nat, seedKey, heightCm),
     src: { member: 'gen', birth: 'gen', pos: 'gen', height: 'gen', apps: 'none', nat: 'gen', foot: 'gen' }, synthetic: true,
   };

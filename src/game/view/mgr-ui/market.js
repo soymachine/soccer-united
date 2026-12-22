@@ -7,6 +7,7 @@
 // the top bar is selected with the bid focused. Compact: the card is a sub-view (◀ LIST).
 // The legacy mgrcard screen maps here with its player selected (manager-screens.js v2Screen).
 
+import { r100 } from '../../r100.js';   // U65: ratings shown 1-100
 import { UI } from '../../ui/palette.js';
 import { T, TR, TC, tw, fit, fillRect, strokeRect, pane, figure, attrBar } from '../../ui/kit.js';
 import { button, chips, textBox, table, sortRows, slider, stepper, cardStrip, link } from '../../ui/widgets.js';
@@ -136,8 +137,8 @@ export function createMarket(ms, api, shell) {
     { key: 'name', label: 'NAME', w: 76, sort: 'asc', headTip: ['SORT BY NAME', { s: `WITHIN THE PAGE (${MK_PER} PLAYERS)`, ink: C.BR }], ink: (r) => (r.block && r.block !== 'budget' ? C.GR : C.W) },
     { key: 'pos', label: 'POS', w: 24, sort: 'asc', ink: C.GR, value: (r) => POS_OPTS.indexOf(r.pos) },
     { key: 'age', label: 'AGE', w: 24, align: 'r', sort: 'asc', ink: C.GR },
-    { key: 'ovr', label: 'OVR', w: 28, align: 'r', sort: 'desc', fmt: (r) => r.seen?.text ?? r.ovr.toFixed(1), ink: (r) => ((r.seen?.k ?? 3) < 2 ? C.GR : r.ovr >= 8 ? C.Y : C.W), tip: (r) => seenTip(r.seen) },
-    { key: 'pot', label: 'POT', w: 24, align: 'r', sort: 'desc', fmt: (r) => r.seen?.potText ?? String(r.pot), ink: (r) => (r.pot >= 8 ? C.Y : C.GR), tip: (r) => seenTip(r.seen) },
+    { key: 'ovr', label: 'OVR', w: 28, align: 'r', sort: 'desc', fmt: (r) => r.seen?.text ?? r100(r.ovr), ink: (r) => ((r.seen?.k ?? 3) < 2 ? C.GR : r.ovr >= 8 ? C.Y : C.W), tip: (r) => seenTip(r.seen) },
+    { key: 'pot', label: 'POT', w: 24, align: 'r', sort: 'desc', fmt: (r) => r.seen?.potText ?? r100(r.pot), ink: (r) => (r.pot >= 8 ? C.Y : C.GR), tip: (r) => seenTip(r.seen) },
     { key: 'club', label: 'CLUB', w: 30, sort: 'asc', headTip: ['SORT BY CLUB', { s: `WITHIN THE PAGE (${MK_PER} PLAYERS)`, ink: C.BR }], fmt: clubCode, value: clubCode, ink: (r) => (r.free && !r.retained ? C.CY : C.GR) },
     { key: 'price', label: 'PRICE', w: 48, align: 'r', sort: 'asc', fmt: (r) => (r.free && !r.retained ? '0' : fmtMoney(r.asking)), value: (r) => r.asking },
     { key: 'flag', label: '', w: 40, fmt: (r) => flagOf(r)?.code || '', ink: (r) => flagOf(r)?.ink ?? C.W, tip: (r) => flagOf(r)?.tip || null },
@@ -186,7 +187,7 @@ export function createMarket(ms, api, shell) {
     ui.popup([
       { label: 'POSITION...', run: sub(POS_OPTS.map((v) => ({ label: v, run: () => { st.pos = v; changed(); } }))) },
       { label: 'AGE...', run: sub(AGE_OPTS.map((a, i) => ({ label: a.label, run: () => { st.age = i; changed(); } }))) },
-      { label: 'OVERALL...', run: sub(OVR_OPTS.map((v) => ({ label: `${v}+`, run: () => { st.ovr = v; changed(); } }))) },
+      { label: 'OVERALL...', run: sub(OVR_OPTS.map((v) => ({ label: `${10 * v}+`, run: () => { st.ovr = v; changed(); } }))) },
       { label: 'PRICE...', run: sub(PRICE_OPTS.map((p, i) => ({ label: p.v < 0 ? `IN BUDGET (${fmtMoney(budget())})` : `UP TO ${p.label}`, run: () => { st.price = i; changed(); } }))) },
       { label: 'LEAGUE...', run: sub(leagueOpts(lg).slice(2).map((o) => ({ label: o.label, run: () => { st.league = o.v; changed(); } }))) },
       '-',
@@ -245,7 +246,7 @@ export function createMarket(ms, api, shell) {
     const facts = [
       ['POS', `${p.pos}${p.foot ? `  ${p.foot === 'L' ? 'LEFT' : p.foot === 'B' ? 'BOTH' : 'RIGHT'} FOOT` : ''}`, C.W],
       ['AGE', String(age), C.W],
-      ['OVR/POT', `${seen.k < 2 ? `${seen.lo}-${seen.hi}` : seen.text} / ${seen.potText}`, C.Y],
+      ['OVR/POT', `${seen.k < 2 ? `${r100(seen.lo)}-${r100(seen.hi)}` : seen.text} / ${seen.potText}`, C.Y],
       ['VALUE', fmtMoney(p.value || 0), C.W],
       ['CONTRACT', p.contract ? `${p.contract.until}  ${api.fmtWage(p.contract.wage)}/M` : 'NONE', C.W],
     ];
@@ -257,7 +258,7 @@ export function createMarket(ms, api, shell) {
       const cx = ax0 + (i >= 5 ? colW + 6 : 0), y = ay0 + (i % 5) * 9, { v, sure } = seenAttr(cr, wd, p, k);
       T(L, lab, cx, y, C.GR);
       attrBar(L, cx + 44, y + 1, v);
-      TR(L, sure ? String(v) : `${v}?`, cx + colW - 4, y, !sure ? C.GR : v >= 8 ? C.Y : C.W);
+      TR(L, sure ? r100(v) : `${r100(v)}?`, cx + colW - 4, y, !sure ? C.GR : v >= 8 ? C.Y : C.W);
     });
     let y = (wide ? fy + 48 : ay0 + 46) + 3;
     // ---- the talks
@@ -403,7 +404,7 @@ export function createMarket(ms, api, shell) {
       columns: curCols, rows: list, sort: st.sort, onSort: (k, d) => { st.sort = { key: k, dir: d }; changed(); },
       selected: sel, onSelect: (row) => select(row.id), onFire: (row) => { select(row.id, { view: 'card' }); ui.focus(actionId()); },
       rowKey: (row) => row.id, rowCtx: (row) => rowCtx(ui, row),
-      rowDrag: (row) => ({ id: row.id, name: row.name }), rowDragLabel: (row) => `${row.pos} ${row.seen?.text ?? row.ovr.toFixed(1)} ${row.name}`,
+      rowDrag: (row) => ({ id: row.id, name: row.name }), rowDragLabel: (row) => `${row.pos} ${row.seen?.text ?? r100(row.ovr)} ${row.name}`,
       rowHelp: (row) => `${row.name} - ${clubCode(row)} - ${row.free && !row.retained ? 'FREE AGENT' : `ASKING ${fmtMoney(row.asking)}`}${compact ? '' : ' - R-CLICK: MENU, DRAG: SHORTLIST'}`,
       empty: 'NO PLAYERS MATCH THESE FILTERS',
     });

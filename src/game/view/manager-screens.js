@@ -18,6 +18,7 @@
 //   ms.hub() / ms.continueAfterMatch()
 //   ms.career / ms.world           (QA, tests)
 
+import { r100, potOf } from '../r100.js';   // U65: ratings shown 1-100
 import { drawText, drawTextC, drawTextR, fillRect, strokeRect, panel } from '../../engine/render/font.js';
 import { condLabel } from '../conditions.js';
 import { IDX } from '../hud.js';
@@ -34,6 +35,7 @@ import {
 import { searchPlayers, talkState } from '../manager/market.js';
 import { MKT, MAX_SQUAD, windowAt, termsNeed, signOnAsk, sellerStance, preBosman, canRegister, foreignText } from '../manager/transfer.js';
 import { contractStatus, releaseCost, preferredYears, MAX_TALKS } from '../manager/contracts.js';
+import { boardAds } from '../manager/business.js';   // U65
 import { fmtMoney, wageBill, stadium } from '../manager/finance.js';
 import { goalLine, VERDICT_TEXT } from '../manager/board.js';
 import { loadManagerData, createStore, exportName, pickFile } from '../manager/store.js';
@@ -56,7 +58,7 @@ const KIND = { gate: 'GATE', tv: 'TV', comm: 'COMMERCIAL', wages: 'WAGES', costs
 // U20 M4: TRANSFER MARKET filters (label, values) and list size
 const MK_POS = ['ALL', 'GK', 'DF', 'MF', 'FW'];
 const MK_AGE = [['ANY'], ['21-', null, 21], ['23-', null, 23], ['24-29', 24, 29], ['30+', 30, null]];
-const MK_OVR = [['ANY'], ['5+', 5], ['6+', 6], ['7+', 7], ['8+', 8]];
+const MK_OVR = [['ANY'], ['50+', 5], ['60+', 6], ['70+', 7], ['80+', 8]];
 const MK_PRICE = [['ANY'], ['100K', 1e5], ['250K', 2.5e5], ['500K', 5e5], ['1M', 1e6], ['2M', 2e6], ['BUDGET', -1]];
 const MK_SORT = [['OVR', 'ovr'], ['POT', 'pot'], ['VALUE', 'value'], ['AGE', 'age'], ['PRICE', 'asking']];
 const MK_KEYS = ['pos', 'age', 'league', 'ovr', 'price', 'sort'];   // cell order: two rows of three
@@ -256,7 +258,7 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
   function play() {
     const cr = c(), f = cr && nextUserFixture(cr);
     if (!f) return;
-    playMatch({ ...f, teams: fixtureTeams(f), rules: matchRules(cr, world()) });   // U21: the season's match rules (subs, back pass)
+    playMatch({ ...f, ads: boardAds(cr, f), teams: fixtureTeams(f), rules: matchRules(cr, world()) });   // U21: the season's match rules (subs, back pass)
   }
   function savedLineup() {
     const a = env.tactics?.(), cr = c();
@@ -1026,7 +1028,7 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
       for (let k = 0; k < 5; k++) fillRect(L, 230 + 9 * k, 123, 235 + 9 * k, 127, k < Math.round((cl.reputation || 1) / 2) ? U()[0] : G);
       [['ATT', st.att], ['MID', st.mid], ['DEF', st.def], ['GK', st.gk]].forEach(([lab, v], i) => {
         const y = 132 + 9 * i;
-        drawText(L, lab, 168, y, G); bar(L, 194, y, v, 70); drawTextR(L, v.toFixed(1), 308, y, W);
+        drawText(L, lab, 168, y, G); bar(L, 194, y, v, 70); drawTextR(L, r100(v), 308, y, W);
       });
       const ages = t.players.map((p) => p.age).filter((x) => x != null);
       drawText(L, `SQUAD ${sq.length}`, 220, 174, G);
@@ -1263,7 +1265,7 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
       drawText(L, p.pos, 112, y, G);
       const age = ageOn(p.birth, cr.year);
       drawTextR(L, age != null ? String(age) : '-', 152, y, ink);
-      drawTextR(L, p.ovr.toFixed(1), 180, y, p.ovr >= 7 ? U()[0] : ink);
+      drawTextR(L, r100(p.ovr), 180, y, p.ovr >= 7 ? U()[0] : ink);
       drawTextR(L, fmtWage(st.wage), 222, y, ink);
       if (kind === 'in') drawTextR(L, 'LOAN', 258, y, G);
       else drawTextR(L, st.until != null ? String(st.until) : '-', 258, y, st.expiring ? R : ink);
@@ -1281,7 +1283,7 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
     if (!p) return;
     const st = contractStatus(cr, w, p.id), age = ageOn(p.birth, cr.year) ?? 25;
     drawTextC(L, pShort(p).slice(0, 24), 4, W, { scale: 2 });
-    drawTextC(L, `${p.pos}  AGE ${age}  OVR ${p.ovr.toFixed(1)}  POTENTIAL ${Math.max(p.potential ?? 0, Math.round(p.ovr))}  VALUE ${fmtMoney(st.value)}`.slice(0, 52), 22, U()[1]);
+    drawTextC(L, `${p.pos}  AGE ${age}  OVR ${r100(p.ovr)}  POTENTIAL ${r100(potOf(p))}  VALUE ${fmtMoney(st.value)}`.slice(0, 52), 22, U()[1]);
     const kind = playerKind(p), loanClub = kind === 'out' ? p.club : kind === 'in' ? p.loan.from : null;
     panel(L, 8, 32, 311, 100);
     drawText(L, 'CONTRACT', 16, 38, G, { shadow: -1 });
@@ -1440,7 +1442,7 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
       drawText(L, pShort(p).slice(0, 13), x, y, W);
       drawText(L, p?.pos || '', x + 84, y, G);
       drawTextR(L, String(ageOn(p?.birth, cr.year) ?? '-'), x + 114, y, G);
-      drawTextR(L, (p?.ovr ?? 0).toFixed(1), x + 142, y, U()[0]);
+      drawTextR(L, r100(p?.ovr ?? 0), x + 142, y, U()[0]);
     });
     panel(L, 2, 144, 158, 218);
     panel(L, 162, 144, 317, 218);
@@ -1451,7 +1453,7 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
       arr.slice(0, 5).forEach((e, i) => {
         const p = P(e.id), y = 160 + 9 * i;
         drawText(L, pShort(p).slice(0, 14), x, y, W);
-        drawTextR(L, `${e.d > 0 ? '+' : ''}${e.d.toFixed(1)}`, x + 144, y, ink);
+        drawTextR(L, `${e.d > 0 ? '+' : ''}${r100(e.d)}`, x + 144, y, ink);
       });
     };
     dl(r.risers, 8, U()[0]); dl(r.fallers, 168, R);
@@ -1519,7 +1521,7 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
       drawText(L, row.name.slice(0, 14), 8, y, ink);
       drawText(L, row.pos, 98, y, G);
       drawTextR(L, String(row.age), 140, y, ink);
-      drawTextR(L, row.ovr.toFixed(1), 166, y, row.ovr >= 7 ? U()[0] : ink);
+      drawTextR(L, r100(row.ovr), 166, y, row.ovr >= 7 ? U()[0] : ink);
       drawText(L, row.retained ? cr.codes[row.owner] || '?' : row.free ? '---' : cr.codes[row.club] || '?', 172, y, row.retained ? G : ink);
       drawTextR(L, row.free && !row.retained ? 'FREE' : fmtMoney(row.asking), 236, y, row.free && !row.retained ? U()[0] : ink);
       drawTextR(L, fmtMoney(row.value), 276, y, G);
@@ -1542,7 +1544,7 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
     if (!o || !p) return;
     const ts = talkState(cr, w, o.id), age = ageOn(p.birth, cr.year) ?? 25;
     drawTextC(L, pShort(p).slice(0, 24), 4, W, { scale: 2 });
-    drawTextC(L, `${p.pos}  AGE ${age}  OVR ${p.ovr.toFixed(1)}  POT ${Math.max(p.potential ?? 0, Math.round(p.ovr))}  ${p.nat || ''}  VALUE ${fmtMoney(p.value || 0)}`.slice(0, 52), 21, U()[1]);
+    drawTextC(L, `${p.pos}  AGE ${age}  OVR ${r100(p.ovr)}  POT ${r100(potOf(p))}  ${p.nat || ''}  VALUE ${fmtMoney(p.value || 0)}`.slice(0, 52), 21, U()[1]);
     // facts
     panel(L, 8, 30, 311, 92);
     const fact = (lab, txt, y, ink = W) => { drawText(L, lab, 16, y, G, { shadow: -1 }); drawText(L, String(txt).slice(0, 35), 82, y, ink); };
@@ -1664,7 +1666,7 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
       drawText(L, pShort(p).slice(0, 16), 12, y, W);
       drawText(L, p.pos, 112, y, G);
       drawTextR(L, String(ageOn(p.birth, cr.year) ?? '-'), 158, y, W);
-      drawTextR(L, p.ovr.toFixed(1), 190, y, p.ovr >= 7 ? U()[0] : W);
+      drawTextR(L, r100(p.ovr), 190, y, p.ovr >= 7 ? U()[0] : W);
       drawTextR(L, fmtWage(p.contract?.wage || 0), 236, y, W);
       drawTextR(L, fmtMoney(p.value || 0), 300, y, G);
     });

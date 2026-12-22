@@ -413,7 +413,7 @@ export function decodePingPong(bytes, out = { type: 0, t0: 0, tRemote: 0 }) {
 // FULL keyframe — every MatchState field, exact (f64 for continuous values).
 // Carries form/ctl/aux (D-S6-2). Sent on the reliable channel.
 // ---------------------------------------------------------------------------
-const FULL_VERSION = 11;   // 11 (U16/R1 + J1): + u8 skill, f64 skCd per player after spr; ctl flag byte bit 6 prevSpr, + f64 sprT, sprA after ty; U16 J1: + u8 flags2 after sprA (bit 0 solo, bit 1 call follows: u8 call, f64 callT); 10 (U11): ctl flag byte (after asOwn) + bit 2 gk (keeper selected), bit 3 prevGk, bits 4–5 gkH (dive height); 9 (U10): + f64 spr (sprint energy) per player after stamina; 8 (U9): + ctl.loftT f64, thruT f64, i16 asOwn, u8 (bit 0 prevThru, bit 1 assist), f64 tx, ty after lockK; knockout (no version bump): + u8 n, f64 × KO_AUX_KEYS appended after the insts (a decoder reads them if present); 7 (U7): + ctl.shootT f64, lockK i16 after nbT, ctl byte bit 1 = prevShoot; 6 (U6, D-U6-game-0): + inst u8 × 11 per team after the duties, U6 AUX_KEYS (bp*, subs*); 5 (U5, D-U5-game-contract): attrs u8 × ATTRS (10), U5 AUX_KEYS, then tac u8 × TAC_KEYS + duty u8 × 11 per team after the referee; 4 (U4): + ctl.nbT, AUX_KEYS + fs*; 2 (U2): + f64 aux.pitch after the AUX_KEYS block; 3 (U3): + the referee after it
+const FULL_VERSION = 12;   // 12 (U65): attrs u8 = tenths; 11 (U16/R1 + J1): + u8 skill, f64 skCd per player after spr; ctl flag byte bit 6 prevSpr, + f64 sprT, sprA after ty; U16 J1: + u8 flags2 after sprA (bit 0 solo, bit 1 call follows: u8 call, f64 callT); 10 (U11): ctl flag byte (after asOwn) + bit 2 gk (keeper selected), bit 3 prevGk, bits 4–5 gkH (dive height); 9 (U10): + f64 spr (sprint energy) per player after stamina; 8 (U9): + ctl.loftT f64, thruT f64, i16 asOwn, u8 (bit 0 prevThru, bit 1 assist), f64 tx, ty after lockK; knockout (no version bump): + u8 n, f64 × KO_AUX_KEYS appended after the insts (a decoder reads them if present); 7 (U7): + ctl.shootT f64, lockK i16 after nbT, ctl byte bit 1 = prevShoot; 6 (U6, D-U6-game-0): + inst u8 × 11 per team after the duties, U6 AUX_KEYS (bp*, subs*); 5 (U5, D-U5-game-contract): attrs u8 × ATTRS (10), U5 AUX_KEYS, then tac u8 × TAC_KEYS + duty u8 × 11 per team after the referee; 4 (U4): + ctl.nbT, AUX_KEYS + fs*; 2 (U2): + f64 aux.pitch after the AUX_KEYS block; 3 (U3): + the referee after it
 
 function writer(cap) {
   const w = { buf: new Uint8Array(cap), v: null, o: 0 };
@@ -470,7 +470,7 @@ function writeFull(w, s) {
     W.u8(w, enumW(ACTS, p.act)); W.f64(w, p.actT); W.f64(w, p.actDir); W.f64(w, p.stamina); W.f64(w, p.spr);
     W.u8(w, (p.skill ?? 0) & 255); W.f64(w, p.skCd ?? 0);   // U16/R1
     W.u8(w, p.card); W.u8(w, p.sentOff ? 1 : 0); W.i8(w, p.ctrl);
-    const a = p.attr; for (let k = 0; k < ATTRS.length; k++) W.u8(w, a[ATTRS[k]] | 0);   // integers 0..10 (createMatch)
+    const a = p.attr; for (let k = 0; k < ATTRS.length; k++) W.u8(w, Math.round(10 * a[ATTRS[k]]));   // U65: tenths 0..100 (createMatch)
   }
   W.i16(w, s.ctrlOf[0]); W.i16(w, s.ctrlOf[1]);
   const form = s.form ?? ['4-4-2', '4-4-2'];
@@ -559,7 +559,7 @@ export function decodeFull(bytes, state) {
     p.skill = R.u8(r); p.skCd = R.f64(r);   // U16/R1
     p.card = R.u8(r); p.sentOff = R.u8(r) === 1; p.ctrl = R.i8(r);
     if (!p.attr) p.attr = {};
-    const a = p.attr; for (let k = 0; k < ATTRS.length; k++) a[ATTRS[k]] = R.u8(r);
+    const a = p.attr; for (let k = 0; k < ATTRS.length; k++) a[ATTRS[k]] = R.u8(r) / 10;
   }
   state.players.length = n;
   if (!state.ctrlOf) state.ctrlOf = [-1, -1];

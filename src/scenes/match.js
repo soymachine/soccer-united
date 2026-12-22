@@ -28,6 +28,7 @@
 // controlled-player marker stays on the overlay until the S7 HUD draws it.
 // QA: __SU.match = { state, sim, T, events (counts by kind), stepN(n), setup, view (match view) }.
 
+import { DEFAULT_ADS } from '../engine/render/boards.js';   // U65
 import { createMatch, copyInto, inputFromVector, createInput, phaseIndex } from '../game/state.js';
 import { createSim } from '../game/sim.js';
 import { attachFormations, matchSetup } from '../game/teams.js';
@@ -117,7 +118,7 @@ export async function create(ctx) {
   const view = {
     camPx: [0, 0], sun: T.render.light.sunDir,
     pitch: { tileOffset: PX.grassTileOffset, markings: true, type: 'normal' },
-    goals: [{ end: 0 }, { end: 1 }], flags: true, characters: [], ball: null, hud: [], debugView: 'none',
+    goals: [{ end: 0 }, { end: 1 }], flags: true, ads: DEFAULT_ADS, characters: [], ball: null, hud: [], debugView: 'none',
   };
   let viewHook = null;
   const viewMs = new Float64Array(1);

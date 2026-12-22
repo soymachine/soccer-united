@@ -8,6 +8,7 @@
 //
 // Knowledge: 3 = exact; 2 = overall exact, potential about right; 1 = about right; 0 = a rough idea.
 
+import { r100, potOf, tenth } from '../r100.js';   // U65: ratings shown 1-100
 import { rand, seedFrom } from '../../engine/math/prng.js';
 import { clamp } from '../../engine/math/dmath.js';
 import { ageOn } from './squad.js';
@@ -48,19 +49,19 @@ function leagueIdx(c) {
 }
 /**
  * What the user sees of a player: { k, ovr (the figure shown), pot | null, lo, hi (the range of the overall),
- * text ('7.2' | '7?'), potText ('8' | '8?' | '?') }. The error is fixed per player and level of knowledge.
+ * text ('72' | '70?'), potText ('80' | '80?' | '?') }. The error is fixed per player and level of knowledge.
  */
 export function seenOf(c, world, p) {
-  const k = knowOf(c, world, p), pot = Math.max(p.potential ?? 0, Math.round(p.ovr));
-  if (k >= 3) return { k, ovr: Math.round(p.ovr * 10) / 10, pot, lo: p.ovr, hi: p.ovr, text: p.ovr.toFixed(1), potText: String(pot) };
+  const k = knowOf(c, world, p), pot = potOf(p);
+  if (k >= 3) return { k, ovr: Math.round(p.ovr * 10) / 10, pot, lo: p.ovr, hi: p.ovr, text: r100(p.ovr), potText: r100(pot) };
   const e = (w, t) => w * (r01(`${c.seed}:seen:${p.id}:${t}:${k}`) - 0.5);
   const x = p.ovr + e(SCT.err[k], 'o'), ovr = k >= 2 ? Math.round(p.ovr * 10) / 10 : clamp(Math.round(x), 1, 10);
-  const sp = k ? clamp(Math.round(pot + e(2 * SCT.perr[k], 'p')), Math.round(ovr), 10) : null;
-  return { k, ovr, pot: sp, lo: k >= 2 ? ovr : clamp(k ? Math.floor(x) : ovr - 1, 1, 10), hi: k >= 2 ? ovr : clamp(k ? Math.ceil(x) : ovr + 1, 1, 10), text: k >= 2 ? p.ovr.toFixed(1) : `${ovr}?`, potText: sp == null ? '?' : `${sp}?` };
+  const sp = k ? clamp(Math.round(2 * (pot + e(2 * SCT.perr[k], 'p'))) / 2, ovr, 10) : null;
+  return { k, ovr, pot: sp, lo: k >= 2 ? ovr : clamp(k ? Math.floor(x) : ovr - 1, 1, 10), hi: k >= 2 ? ovr : clamp(k ? Math.ceil(x) : ovr + 1, 1, 10), text: k >= 2 ? r100(p.ovr) : `${r100(ovr)}?`, potText: sp == null ? '?' : `${r100(sp)}?` };
 }
 /** An attribute as the user sees it → { v, sure }. */
 export function seenAttr(c, world, p, key) {
-  const k = knowOf(c, world, p), v = p[key] | 0;
+  const k = knowOf(c, world, p), v = p[key] ?? 5;
   if (k >= 2) return { v, sure: true };
   return { v: clamp(Math.round(v + (k ? 2 : 4) * (r01(`${c.seed}:attr:${p.id}:${key}:${k}`) - 0.5)), 1, 10), sure: false };
 }
@@ -136,7 +137,7 @@ function youthReport(c, world, s) {
   const top = sq.map((p) => p.ovr).sort((a, b) => b - a).slice(0, 11), level = top.reduce((t, v) => t + v, 0) / Math.max(1, top.length);
   const [rec] = reserveIntake({ clubId: c.user.club, club, year: c.year, seed: c.seed >>> 0, have, n: 1, level: level * (0.88 + 0.02 * s.q), tag: `g${S.seq++}x` });
   if (!rec) return null;
-  rec.potential = clamp(rec.potential + (s.q < 2 ? -1 : r01(`${h}:p`) < 0.15 * (s.q - 2) ? 1 : 0), 1, 10);
+  rec.potential = tenth(rec.potential + (s.q < 2 ? -1 : r01(`${h}:p`) < 0.15 * (s.q - 2) ? 1 : 0));
   rec.fee = SCT.boyFee[s.q];
   S.boys.push(rec);
   return { t: 'youth', ids: [rec.id], where: null };

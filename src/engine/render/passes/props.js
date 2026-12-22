@@ -14,6 +14,7 @@
 //
 // RenderView fields read:
 //   view.goals  [{ end: 0|1 }]            goals to draw (the ref scene: [{ end: 1 }])
+//   view.ads    { top: [text], bottom: [text] }   U65: advertising boards behind both goal lines (texts repeat)
 //   view.flags  true | [[fx, fy], ...]    corner flags (true = the 4 pitch corners)
 // Ramps (defined here): 'goal' [black, grey, white] (frame + net),
 //                       'flag' [pennant colour] (render.json props.flagPennantIndex, red 9).
@@ -23,12 +24,13 @@ import { createProgram } from '../../gl/program.js';
 import { createDataTexture, createEmptyVAO, bindTexture } from '../../gl/target.js';
 import { KEY_MIN, KEY_MAX } from '../projection.js';
 import { createSun } from '../../light/sun.js';
+import { boardGeometry, boardTexels, defineBoardRamps } from '../boards.js';
 import { goalGeometry, frameLevels, flagAnchors, FLAG, PROP_IDS } from '../goal.js';
 import '../gbuffer.js';
 import '../goal.js';
 
 const MAX_PROPS = 16;
-const KIND_GOAL = 0, KIND_FLAG = 1;
+const KIND_GOAL = 0, KIND_FLAG = 1, KIND_BOARD = 2;
 
 const VS = `
 uniform highp sampler2D uInst;
@@ -55,6 +57,8 @@ uniform ivec4 uLv;                      // frame levels (post −x, post +x, bar
 uniform ivec3 uFlagShape;
 uniform int uRampGoal, uRampFlag;
 uniform vec2 uKey;                      // KEY_MIN, KEY_MAX
+uniform highp usampler2D uAds;          // U65 boards: one row per pixel row (level), then the ramp id row; bottom end below the top one
+uniform ivec4 uBoard;                   // x0, rows, shadow rows, ramp 'shadow'
 flat in int vInst;
 out uvec4 o;
 
@@ -68,6 +72,16 @@ void main() {
     level = goalSurface(top ? uG0a : uG0b, top ? uG1a : uG1b, uLv, w, key);
     if (level < 0) discard;
     ramp = uint(uRampGoal);
+  } else if (kind == 2) {                             // U65: p.y = end, p.z = world row of the foot
+    int h = int(p.z) - w.y, x = w.x - uBoard.x, row = int(p.y) * (uBoard.y + 1);
+    if (h >= 0) {
+      level = int(texelFetch(uAds, ivec2(x, row + uBoard.y - 1 - h), 0).r);
+      ramp = texelFetch(uAds, ivec2(x, row + uBoard.y), 0).r;
+      key = goalKeyPx(p.z, float(h));
+    } else {                                          // its shadow on the grass
+      if (bayer2(w + ivec2(1 << 20)) > 0.6) discard;
+      level = 0; ramp = uint(uBoard.w); key = goalKeyPx(float(w.y), 0.0);
+    }
   } else {
     int lvl;
     int s = flagSurface(uLv, ivec2(int(p.y), int(p.z)), w, uFlagShape, lvl, key);
@@ -91,6 +105,16 @@ export function createPropsPass(glc, { T, margin = 1, palette = null } = {}) {
   const data = new Float32Array(8 * MAX_PROPS);
   const tex = createDataTexture(glc, { name: 'propsInst', w: 2, h: MAX_PROPS, format: 'rgba32f', data });
   let sun = createSun(LC);
+  // U65: the boards' texture (texts on coloured panels), rebuilt when the texts, the pitch or the palette change
+  let board = boardGeometry(), adsKey = null, adsRamps = null;
+  const adsTex = createDataTexture(glc, { name: 'ads', w: 1, h: 1, format: 'r8ui', data: new Uint8Array(1) });
+  function syncAds(ads, palette) {
+    if (ads === adsKey) return;
+    adsRamps = adsRamps || defineBoardRamps(palette);
+    const t = boardTexels(board, ads, adsRamps);
+    adsTex.update(t.data, t.w, t.h);
+    adsKey = ads;
+  }
   const lv = frameLevels(sun, LC.frameThreshold ?? 0.2);
   const geos = [goalGeometry(0), goalGeometry(1)];
   let flagList = flagAnchors();
@@ -123,7 +147,7 @@ export function createPropsPass(glc, { T, margin = 1, palette = null } = {}) {
     /** Re-read light / pitch geometry (after a tuning or pitch-size change). */
     reconfigure() {
       sun = createSun(LC); frameLevels(sun, LC.frameThreshold ?? 0.2, lv);
-      geos[0] = goalGeometry(0); geos[1] = goalGeometry(1); flagList = flagAnchors();
+      geos[0] = goalGeometry(0); geos[1] = goalGeometry(1); flagList = flagAnchors(); board = boardGeometry(); adsKey = null;
     },
     get count() { return n; },
     draw(fc) {
@@ -133,6 +157,11 @@ export function createPropsPass(glc, { T, margin = 1, palette = null } = {}) {
       if (gs) for (let i = 0; i < gs.length; i++) {
         const e = gs[i].end === 0 ? 0 : 1, bx = geos[e].box;
         put(bx[0], bx[1], bx[2] + 1, bx[3] + 1, KIND_GOAL, e, 0, PROP_IDS.GOAL0 + e);
+      }
+      const ads = view.ads;
+      if (ads) {
+        syncAds(ads, palette);
+        for (let e = 0; e < 2; e++) put(board.x0, board.foot[e] - board.rows + 1, board.x0 + board.w, board.foot[e] + 1 + board.shadow, KIND_BOARD, e, board.foot[e], 0);
       }
       const f = view.flags;
       if (f) {
@@ -158,14 +187,16 @@ export function createPropsPass(glc, { T, margin = 1, palette = null } = {}) {
       gl.uniform1i(u.uRampGoal, rampGoal);
       gl.uniform1i(u.uRampFlag, rampFlag);
       gl.uniform2f(u.uKey, KEY_MIN, KEY_MAX);
+      gl.uniform4i(u.uBoard, board.x0, board.rows, board.shadow, palette.ramp('shadow'));
       bindTexture(gl, 0, tex.tex, u.uInst);
+      bindTexture(gl, 1, adsTex.tex, u.uAds);
       gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LESS); gl.depthMask(true);
       gl.disable(gl.BLEND);
       gl.bindVertexArray(vao.value);
       fc.drawArraysInstanced(gl.TRIANGLES, 0, 6, n);
       gl.disable(gl.DEPTH_TEST);
     },
-    dispose() { prog.dispose(); tex.dispose(); vao.dispose(); },
+    dispose() { prog.dispose(); tex.dispose(); adsTex.dispose(); vao.dispose(); },
   };
   return pass;
 }

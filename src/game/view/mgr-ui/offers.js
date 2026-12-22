@@ -2,6 +2,7 @@
 // table, the selected bid's facts, ACCEPT (confirmed by a modal; danger border for a key player) /
 // REJECT / ASK FOR MORE (manager-screens.js doBid → season.js answerUserBid), answers as toasts.
 
+import { r100 } from '../../r100.js';   // U65: ratings shown 1-100
 import { UI } from '../../ui/palette.js';
 import { T, TR, TC, fit, pane } from '../../ui/kit.js';
 import { button, table } from '../../ui/widgets.js';
@@ -54,7 +55,7 @@ export function createOffers(ms, api, shell) {
         { key: 'name', label: 'PLAYER', w: nameW, fmt: (r) => api.pShort(r.p) },
         { key: 'pos', label: 'POS', w: 24, fmt: (r) => r.p?.pos || '', ink: C.GR },
         { key: 'age', label: 'AGE', w: 24, align: 'r', fmt: (r) => String(ageOn(r.p?.birth, cr.year) ?? '-'), ink: C.GR },
-        { key: 'ovr', label: 'OVR', w: 32, align: 'r', fmt: (r) => (r.p ? r.p.ovr.toFixed(1) : ''), ink: (r) => ((r.p?.ovr || 0) >= 8 ? C.Y : C.W) },
+        { key: 'ovr', label: 'OVR', w: 32, align: 'r', fmt: (r) => (r.p ? r100(r.p.ovr) : ''), ink: (r) => ((r.p?.ovr || 0) >= 8 ? C.Y : C.W) },
         { key: 'from', label: 'FROM', w: compact ? 96 : 130, fmt: (r) => clubName(wd, r.from) },
         { key: 'fee', label: 'BID', w: 50, align: 'r', fmt: (r) => (r.loan ? 'LOAN' : fmtMoney(r.fee)), ink: (r) => (r.loan ? C.CY : C.Y) },
         { key: 'value', label: 'VALUE', w: 50, align: 'r', fmt: (r) => fmtMoney(r.p?.value || 0), ink: C.GR },

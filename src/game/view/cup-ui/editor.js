@@ -12,6 +12,7 @@
 //            the same code ask with modals.
 // Messages (ed.msg) become toasts (+ an inline line on the import page).
 
+import { r100 } from '../../r100.js';   // U65: ratings shown 1-100
 import { pane, attrBar, figure, badge } from '../../ui/kit.js';
 import { button, stepper, table, textBox, sortRows, link } from '../../ui/widgets.js';
 import { hexToRgb } from '../../../engine/math/oklab.js';
@@ -312,10 +313,10 @@ export function createEditorUi(getEd) {
       const rowsN = 5, ah = compact ? 15 : Math.min(17, ((by - 8 - y - 18) / rowsN) | 0);
       v.ATTRS.forEach((a, i) => {
         const cx = px0 + 6 + (i >= rowsN ? colW : 0), yy = y + (i % rowsN) * ah;
-        const val = p[a] | 0;
+        const val = p[a] ?? 5;
         T(L, v.ATTR_SHORT[i], cx, yy + 3, C.GR);
-        stepper(ui, 'ed:a:' + a, cx + 24, yy, String(val), { w: 14, group: 'attrs', onDec: () => v.playerFieldChange(p, a, -1), onInc: () => v.playerFieldChange(p, a, 1), tip: [v.ATTR_SHORT[i], { s: `${a.toUpperCase()}: 1-10`, ink: C.BR }] });
-        if (cx + 24 + 63 + 44 < cx + colW) attrBar(L, cx + 24 + 63, yy + 4, val);
+        stepper(ui, 'ed:a:' + a, cx + 24, yy, r100(val), { w: 18, group: 'attrs', onDec: () => v.playerFieldChange(p, a, -1), onInc: () => v.playerFieldChange(p, a, 1), tip: [v.ATTR_SHORT[i], { s: `${a.toUpperCase()}: 1-100`, ink: C.BR }] });
+        if (cx + 24 + 67 + 44 < cx + colW) attrBar(L, cx + 24 + 67, yy + 4, val);
       });
       y += rowsN * ah + 2;
       const info = [`OVR ${v.ovr(p)}`, p.age ? `AGE ${p.age}` : '', p.caps != null ? `CAPS ${p.caps}` : '', p.goals != null ? `GOALS ${p.goals}` : ''].filter(Boolean).join('  ');

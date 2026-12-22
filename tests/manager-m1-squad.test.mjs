@@ -70,7 +70,7 @@ test('rating heuristic: monotone in caps, club level and regularity; peak age; p
   // a 19-year-old with a big later career: low now, high potential
   assert.ok(capsScore(80, 19).now < capsScore(80, 19).total);
   assert.ok(potentialOf(5, 19, 80) >= 8);
-  assert.equal(potentialOf(6.4, 30, 80), 6);
+  assert.equal(potentialOf(6.4, 30, 80), 6.4);
   assert.equal(regularity({ seasonApps: 19, leagueGames: 38 }), 0.5);
   assert.equal(regularity({ spellApps: 60, spellFrom: 1988, spellTo: 1990 }), 1);
   assert.equal(regularity({}), 0.4);
@@ -119,7 +119,7 @@ test('shipped data/manager/1990: schema, valid squads, no Wikidata ids or articl
   for (const p of P.players) {
     assert.ok(clubIds.has(p.club));
     assert.equal(p.attrs.length, 10);
-    for (const v of p.attrs) assert.ok(Number.isInteger(v) && v >= 1 && v <= 10);
+    for (const v of p.attrs) assert.ok(Math.round(v * 10) / 10 === v && v >= 1 && v <= 10);
     assert.ok(['GK', 'DF', 'MF', 'FW'].includes(p.pos));
     assert.ok(p.src === 'gen' || typeof p.src === 'object');
     assert.match(p.birth, /^\d{4}-\d\d-\d\d$/);

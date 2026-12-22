@@ -4,6 +4,7 @@
 // kit colours, home / away kit figures drawn by the UI, rating bars, PICK). The selection is the
 // legacy cs.pick (0 = RANDOM, k = list()[k - 1]); PICK = cs.newCup(code) as the legacy screen.
 
+import { r100 } from '../../r100.js';   // U65: ratings shown 1-100
 import { pane, badge, figure, meter } from '../../ui/kit.js';
 import { button, table, tabs, sortRows } from '../../ui/widgets.js';
 import { teamRating, asciiName } from '../../cup.js';
@@ -19,7 +20,7 @@ const OVR_KEYS = { GK: ['keeping', 'positioning', 'speed'], DF: ['tackling', 'po
 /** Player rating 10..100 from the position's stats (the team editor's OVR). */
 export function playerOvr(p) {
   const ks = OVR_KEYS[p.pos] || OVR_KEYS.MF;
-  return Math.round(10 * ks.reduce((a, k) => a + (p[k] | 0), 0) / ks.length);
+  return Math.round(10 * ks.reduce((a, k) => a + (p[k] ?? 5), 0) / ks.length);
 }
 /** The 5 best starters. */
 function keyPlayers(t) {
@@ -94,7 +95,7 @@ export function createCupPick(cs) {
         if (y + 8 > by - 4) break;
         T(L, lab, x0 + 6, y, C.GR);
         meter(L, x0 + 62, y + 1, bw, val / 10, val >= 7 ? C.Y : C.W, 5);
-        TR(L, val.toFixed(1), x1 - 5, y, C.W);
+        TR(L, r100(val), x1 - 5, y, C.W);
         y += compact ? 9 : 11;
       }
       // key players: the best starters by their position's stats
@@ -134,14 +135,14 @@ export function createCupPick(cs) {
       { key: 'name', label: 'NATION', w: Math.max(70, (TX1 - X0) - (wide ? 308 : 168)), sort: 'asc', ink: (x) => (x.random ? C.CY : C.W) },
       ...(wide ? [{ key: 'region', label: 'REG', w: 30, sort: 'asc', ink: C.GR }] : []),
       { key: 'stars', label: 'TIER', w: 34, sort: 'desc', fmt: () => '', headTip: ['TIER', { s: 'STARS: HOW STRONG THE NATION IS', ink: C.BR }] },
-      ...(wide ? ['att', 'mid', 'def', 'gk'].map((k) => ({ key: k, label: k.toUpperCase(), w: 32, align: 'r', sort: 'desc', fmt: (x) => (x.random ? '' : x[k].toFixed(1)), ink: (x) => (x[k] >= 7 ? C.Y : C.GR) })) : []),
-      { key: 'ovr', label: 'RATING', w: 56, align: 'r', sort: 'desc', fmt: (x) => (x.random ? '?' : x.ovr.toFixed(1)), ink: (x) => (x.random ? C.CY : x.ovr >= 7 ? C.Y : C.W),
+      ...(wide ? ['att', 'mid', 'def', 'gk'].map((k) => ({ key: k, label: k.toUpperCase(), w: 32, align: 'r', sort: 'desc', fmt: (x) => (x.random ? '' : r100(x[k])), ink: (x) => (x[k] >= 7 ? C.Y : C.GR) })) : []),
+      { key: 'ovr', label: 'RATING', w: 56, align: 'r', sort: 'desc', fmt: (x) => (x.random ? '?' : r100(x.ovr)), ink: (x) => (x.random ? C.CY : x.ovr >= 7 ? C.Y : C.W),
         headTip: ['RATING', { s: 'THE STARTING XI: ATTACK, MIDFIELD, DEFENCE, KEEPER', ink: C.BR }] },
     ];
     const res = table(ui, 'pick:list', [X0, Y0 + 15, TX1, Y1], {
       columns: cols, rows: rs, rowKey: (x) => x.code, sort: st.sort, onSort: (key, dir) => { st.sort = { key, dir }; },
       selected: sel, onSelect: (x) => pick(x.k), onFire: (x) => { pick(x.k); pickNow(); },
-      rowTip: (x) => (x.random ? ['RANDOM', { s: 'A NATION PICKED BY THE DRAW', ink: C.BR }] : [x.name, { s: `${v.REGION_NAMES[x.region] || ''} - RATING ${x.ovr.toFixed(1)}`, ink: C.BR }]),
+      rowTip: (x) => (x.random ? ['RANDOM', { s: 'A NATION PICKED BY THE DRAW', ink: C.BR }] : [x.name, { s: `${v.REGION_NAMES[x.region] || ''} - RATING ${r100(x.ovr)}`, ink: C.BR }]),
       rowHelp: () => 'CLICK: SELECT - AGAIN OR ENTER: PICK AND MAKE THE DRAW',
       rowCtx: (x) => [{ label: x.random ? 'PICK RANDOM' : `PICK ${x.code}`, run: () => { pick(x.k); pickNow(); } }, { label: 'SHOW DETAILS', run: () => pick(x.k) }],
     });

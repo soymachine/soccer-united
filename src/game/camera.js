@@ -202,6 +202,15 @@ export function createCamera(T, { w = 320, h = 256 } = {}) {
     return out;
   }
 
+  /** U65: near a goal line the view leans over it, so the goal and the boards behind it show (camera.json endPull). */
+  const EP = C.endPull || { max_px: 0, from_m: 1 };
+  function endPull(y) {
+    const d0 = y, d1 = PX.length / SY - y, d = d0 < d1 ? d0 : d1;
+    if (d >= EP.from_m) return 0;
+    const t = (EP.from_m - (d < 0 ? 0 : d)) / EP.from_m, v = easeInOut(t > EP.full ? 1 : t / EP.full) * EP.max_px * windK;
+    return d0 < d1 ? -v : v;
+  }
+
   /** Follow target (camPx of the top-left) for the current mode; writes out[0..1]. */
   function target(state, dt, out) {
     const b = state.ball;
@@ -244,6 +253,7 @@ export function createCamera(T, { w = 320, h = 256 } = {}) {
       if (dt > 0) cam.bias += (bias - cam.bias) * (1 - Math.exp(-leadHz * 0.5 * dt));   // lint-allow: presentation
       else cam.bias = bias;
       tx += cam.lx; ty += cam.ly + cam.bias;
+      ty += endPull(b.y);
     }
     out[0] = tx - w / 2; out[1] = ty - h / 2;
     return out;

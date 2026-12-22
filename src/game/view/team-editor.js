@@ -16,6 +16,7 @@
 //
 // Presentation only (menus).
 
+import { r100, tenth } from '../r100.js';   // U65: ratings shown 1-100
 import { drawText, drawTextC, drawTextR, fillRect, strokeRect, panel } from '../../engine/render/font.js';
 import { drawSmall, foldAscii } from '../../engine/render/font3x5.js';
 import { hexToRgb } from '../../engine/math/oklab.js';
@@ -170,7 +171,7 @@ export function createTeamEditor({ T, env = {} }) {
     else if (f === 'starter') {
       const n = players().filter((q) => q.starter).length;
       if (p.starter) p.starter = false; else if (n < 11) p.starter = true; else { msg('11 STARTERS ALREADY: TAKE ONE OUT FIRST', R); return; }
-    } else if (ATTRS.includes(f)) p[f] = clamp((p[f] | 0) + d, 1, 10);
+    } else if (ATTRS.includes(f)) p[f] = tenth((p[f] ?? 5) + d / 10);
     else return;
     ed.dirty = true;
   }
@@ -185,7 +186,7 @@ export function createTeamEditor({ T, env = {} }) {
     edit = null; ed.dirty = true;
     if (ed.mode !== 'import') text(false);
   }
-  function ovr(p) { const ks = p.pos === 'GK' ? ['keeping', 'positioning', 'speed'] : p.pos === 'DF' ? ['tackling', 'positioning', 'heading', 'speed'] : p.pos === 'MF' ? ['passing', 'vision', 'dribbling', 'endurance'] : ['shooting', 'speed', 'dribbling', 'heading']; return Math.round(10 * ks.reduce((a, k) => a + (p[k] | 0), 0) / ks.length); }
+  function ovr(p) { const ks = p.pos === 'GK' ? ['keeping', 'positioning', 'speed'] : p.pos === 'DF' ? ['tackling', 'positioning', 'heading', 'speed'] : p.pos === 'MF' ? ['passing', 'vision', 'dribbling', 'endurance'] : ['shooting', 'speed', 'dribbling', 'heading']; return Math.round(10 * ks.reduce((a, k) => a + (p[k] ?? 5), 0) / ks.length); }
   async function save() {
     try {
       const M = await mods();
@@ -479,10 +480,10 @@ export function createTeamEditor({ T, env = {} }) {
           if (sel) { drawText(L, '◀', 212, y, R); drawText(L, '▶', 250, y, R); }
           return;
         }
-        const ai = ATTRS.indexOf(f), v = p[f] | 0;
+        const ai = ATTRS.indexOf(f), v = p[f] ?? 5;
         drawText(L, ATTR_SHORT[ai], 158, y, sel ? W : G);
-        for (let k = 0; k < 10; k++) fillRect(L, 186 + 5 * k, y + 1, 189 + 5 * k, y + 5, k < v ? (v >= 8 ? u : v <= 4 ? G : W) : BLACK);
-        drawTextR(L, String(v), 250, y, W);
+        for (let k = 0; k < 10; k++) fillRect(L, 186 + 5 * k, y + 1, 189 + 5 * k, y + 5, k < Math.round(v) ? (v >= 8 ? u : v <= 4 ? G : W) : BLACK);
+        drawTextR(L, r100(v), 250, y, W);
         if (sel) { drawText(L, '◀', 176, y, R); drawText(L, '▶', 254, y, R); }
       });
       const info = [p.age ? `AGE ${p.age}` : '', p.caps != null ? `CAPS ${p.caps}` : '', p.goals != null ? `GOALS ${p.goals}` : ''].filter(Boolean).join('  ');

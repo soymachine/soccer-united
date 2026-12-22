@@ -19,6 +19,7 @@
 // Options persist in localStorage ('su.options'); loadOptions/saveOptions are
 // exported for the scene. Original layouts and logo treatment (hud.md §3).
 
+import { r100 } from './r100.js';   // U65: ratings shown 1-100
 import {
   drawText, drawTextC, drawTextR, textWidth, fillRect, strokeRect, panel, INK,
 } from '../engine/render/font.js';
@@ -415,7 +416,7 @@ export function createMenus({ teams, options, env }) {
     }
     const p = pick.xi[m.sel];
     if (p) {
-      const a = (k) => String(p[k] ?? 5);
+      const a = (k) => r100(p[k] ?? 5);
       const line = p.pos === 'GK' ? `KEEPING ${a('keeping')}  SPEED ${a('speed')}  PASSING ${a('passing')}`
         : `SPD ${a('speed')} SHO ${a('shooting')} PAS ${a('passing')} TAC ${a('tackling')} DRI ${a('dribbling')}`;
       drawTextC(L, line, 202, W);
@@ -450,7 +451,7 @@ export function createMenus({ teams, options, env }) {
     pre.human = mt.userSide | 0; pre.cup = null;
     pre.mgr = { teams: [th, ta], fixture: mt.id };
     pre.sel = { mode: 'cpu', home: th.code, away: ta.code, kits: ts.kit.slice(), online: null, humanSide: mt.userSide | 0, ...(mt.knockout ? { knockout: true } : {}),   // U64: a cup tie
-      mgr: { id: mt.id, userSide: mt.userSide | 0, ...(mt.cond ? { cond: mt.cond } : {}) }, ...(mt.rules ? { rules: mt.rules } : {}) };   // U21: season rules
+      mgr: { id: mt.id, userSide: mt.userSide | 0, ...(mt.cond ? { cond: mt.cond } : {}) }, ...(mt.ads ? { ads: mt.ads } : {}), ...(mt.rules ? { rules: mt.rules } : {}) };   // U21: season rules; U65: ads
     pre.picks = [null, null];
     pre.seed = (Math.imul(m.t + 29, 2654435761) >>> 0);
     pre.queue = [mt.userSide | 0];

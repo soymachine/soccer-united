@@ -21,6 +21,7 @@
 //   const v2 = createSquadUi({ sq, api, env });   // sq = squad.js createSquad(), opened
 //   v2.draw(ui, uctx);  v2.event(ev, res) → consumed   (scenes/game.js bridge, menus.registerV2)
 
+import { r100 } from '../r100.js';   // U65: ratings shown 1-100
 import { UI, nearestUI } from '../ui/palette.js';
 import {
   T, TR, TC, tw, fit, fillRect, strokeRect, plot, pane, figure, attrBar, meter, miniPitch, card as kCard, CARD_SIZE, th,
@@ -777,7 +778,7 @@ export function createSquadUi({ sq, api, env = {} }) {
       const v = attrOf(p, a), ai = AI_ONLY.has(a);
       T(L, (ATTR_WORD[a] || a).slice(0, 9), xx, yy, ai ? C.GR : C.W);
       attrBar(L, xx + 58, yy + 1, v);
-      TR(L, String(v), xx + 114, yy, v >= 8 ? C.Y : v <= 4 ? C.GR : C.W);
+      TR(L, r100(v), xx + 114, yy, v >= 8 ? C.Y : v <= 4 ? C.GR : C.W);
       if (colW >= 170) {
         let un = ai ? AI_ONLY_USE[a] || 'AI ONLY' : api.attrUnits(a, v) || '';
         if (un) drawSmall(L, un.slice(0, Math.max(0, ((colW - 122) / 4) | 0)), xx + 119, yy + 1, C.GR, { shadow: -1 });
@@ -906,7 +907,7 @@ export function createSquadUi({ sq, api, env = {} }) {
     meter(L, x0 + 24, y + 1, Math.min(120, w - 60), f / 100, f >= 60 ? C.Y : f < 40 ? C.R : C.W, 6);
     TR(L, `${f}%`, R.x1 - 6, y, C.W); y += 11;
     const lim = fit0?.limit;
-    if (lim) { const ai = ATTRS.indexOf(lim.attr); T(L, fit(`LIMIT #${lim.num} ${foldAscii(String(lim.short)).toUpperCase()} ${(ATTR_WORD[lim.attr] || ATTRS[ai] || lim.attr)} ${lim.v}`, w), x0, y, C.GR); y += 10; }
+    if (lim) { const ai = ATTRS.indexOf(lim.attr); T(L, fit(`LIMIT #${lim.num} ${foldAscii(String(lim.short)).toUpperCase()} ${(ATTR_WORD[lim.attr] || ATTRS[ai] || lim.attr)} ${r100(lim.v)}`, w), x0, y, C.GR); y += 10; }
     const h = st.tkey === 'preset' ? [ops().presetDesc(), ...ops().HELP.preset] : ops().HELP[st.tkey] || ['', ''];
     if (!compact) y += 3;
     T(L, ops().CTRL_LABEL[st.tkey] || '', x0, y, C.CY); y += 10;
@@ -921,7 +922,7 @@ export function createSquadUi({ sq, api, env = {} }) {
       keys.forEach((ix, i) => {
         const v = prof[ix], xx = x0 + (i % 2) * colW, yy = y + ((i / 2) | 0) * 9;
         T(L, lab[ix], xx, yy, C.GR);
-        TR(L, typeof v === 'number' ? v.toFixed(1) : '-', xx + colW - 8, yy, v >= 7 ? C.Y : v < 5 ? C.R : C.W);
+        TR(L, typeof v === 'number' ? r100(v) : '-', xx + colW - 8, yy, v >= 7 ? C.Y : v < 5 ? C.R : C.W);
       });
       y += Math.ceil(keys.length / 2) * 9 + 4;
       T(L, fit('CNT = COUNTER  AIR = AERIAL', w), x0, y, C.HI); y += 10;

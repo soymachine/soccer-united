@@ -668,7 +668,7 @@ function movePlayers(ctx, state) {
     const SB = ctx.stamBucket, bucket = SB > 0 ? Math.floor(p.stamina * SB) : SB;
     // U10: + SPRINT boosted this tick (control.js ctx.sprint 2): top speed × sprintMul (pace)
     const spr = ctx.sprint[i] === 2;
-    const key = (withBall ? 2 : 0) + (cpu ? 1 : 0) + bucket * 4 + (withBall ? (p.attr.dribbling | 0) * 256 : 0) + (spr ? 65536 : 0), spd = p.attr.speed;   // dribbling: a context stepping two matches must not reuse params
+    const key = (withBall ? 2 : 0) + (cpu ? 1 : 0) + bucket * 4 + (withBall ? Math.round(p.attr.dribbling * 10) * 256 : 0) + (spr ? 65536 : 0), spd = p.attr.speed;   // dribbling: a context stepping two matches must not reuse params
     if (ctx.mpKey[i] !== key || ctx.mpSpd[i] !== spd) { ctx.mpKey[i] = key; ctx.mpSpd[i] = spd; moverParams(ctx, p, withBall, (cpu ? lvl.cpuSpeedMul : 1) * (spr ? sprintMul(T.gameplay.player.sprint, spd) : 1), bucket, i); }
     if (p.act === 'kick' || p.act === 'catch' || p.act === 'throwin') { ctx.ivx[i] = 0; ctx.ivy[i] = 0; }
     if (withBall && state.phase === 'play') loseOnReverse(ctx, state, i);

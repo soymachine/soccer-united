@@ -466,8 +466,8 @@ export function createMatch(setup = {}) {
     for (let k = 0; k < TEAM_SIZE; k++) {
       const p = state.players[t * TEAM_SIZE + k], src = xi[k];
       p.num = src.num; p.role = ROLES.includes(src.pos) ? src.pos : p.role;
-      // U5: integers 0..10 (the FULL keyframe sends them as u8)
-      for (const a of ATTRS) if (typeof src[a] === 'number') { const v = Math.round(src[a]); p.attr[a] = v < 0 ? 0 : v > 10 ? 10 : v; }
+      // U5 / U65: 0..10 with one decimal (the FULL keyframe sends the tenths as u8)
+      for (const a of ATTRS) if (typeof src[a] === 'number') { const v = Math.round(10 * src[a]) / 10; p.attr[a] = v < 0 ? 0 : v > 10 ? 10 : v; }
     }
   }
 

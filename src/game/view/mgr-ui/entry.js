@@ -4,6 +4,7 @@
 // (kit.js figure ×3 in the club's home / away colours, nearestUI inks) and a two-colour badge
 // (D-U21-C-3), so nothing of the pitch scene is needed.
 
+import { r100 } from '../../r100.js';   // U65: ratings shown 1-100
 import { UI, nearestUI } from '../../ui/palette.js';
 import { T, TR, TC, tw, fit, fillRect, pane, badge, figure, meter, POS_INK } from '../../ui/kit.js';
 import { button, table } from '../../ui/widgets.js';
@@ -173,7 +174,7 @@ export function createClubPick(ms, api) {
     for (const [lab, v] of bars) {
       T(L, lab, x0 + 8, y, C.GR);
       meter(L, x0 + 62, y + 1, bw, v / 10, v >= 7 ? C.Y : C.W);
-      TR(L, v.toFixed(1), x1 - 6, y, C.W);
+      TR(L, r100(v), x1 - 6, y, C.W);
       y += 10;
     }
     y += 3;
@@ -194,7 +195,7 @@ export function createClubPick(ms, api) {
         const cw = half ? ((x1 - x0) / 2 | 0) - 12 : x1 - x0 - 16;
         T(L, p.pos, xx, yy, POS_INK[p.pos] ?? C.GR);
         T(L, fit(asciiName(p.shortAscii || p.short || p.name), cw - 50), xx + 18, yy, C.W);
-        TR(L, p.ovr.toFixed(1), xx + cw, yy, p.ovr >= 8 ? C.Y : C.W);
+        TR(L, r100(p.ovr), xx + cw, yy, p.ovr >= 8 ? C.Y : C.W);
       });
     }
     button(ui, 'cp:start', x0 + 8, y1 - 18, 'START CAREER', { kind: 'primary', group: 'acts', fire: () => api.startCareer(cl.id), help: `MANAGE ${asciiName(cl.name)}`,

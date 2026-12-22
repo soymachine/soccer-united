@@ -447,7 +447,7 @@
     "teleportIfWalkOver_s": 2,
     "goalFreeze_s": 2.5,
     "_outRun_doc": "U57 (owner: more realistic): when the ball goes out the whistle goes, then for outRun_s the ball rolls on and everybody keeps moving (jogging toward the restart), then the throw-in / corner / goal kick is set up (rules.js 'out' phase). 0 = the U56 immediate restart. SIMULATION keeps 0 (its restartExtra_s are the real dead-ball times).",
-    "outRun_s": 3, "_outBoard_doc": "U57: during the out phase the ball bounces off the advertising boards outBoard_m beyond the touchline / goal line (speed x outBoardBounce), so it stays near the line and on screen (it rolled 30-50 m off before).", "outBoard_m": [2.5, 3.5], "outBoardBounce": 0.3,
+    "outRun_s": 3, "_outBoard_doc": "U57: during the out phase the ball bounces off the advertising boards outBoard_m beyond the touchline / goal line (speed x outBoardBounce), so it stays near the line and on screen (it rolled 30-50 m off before).", "outBoard_m": [2.5, 4.8], "outBoardBounce": 0.3,
     "_fkSetup_doc": "U57: a free kick within fkSetupNear_m of the attacked goal gives the CPU taker fkSetupWait_s more (aux.takeT, before the approach's cpuTakeMul): the box runners and their markers get there first. SIMULATION keeps 0.",
     "fkSetupNear_m": 35,
     "fkSetupWait_s": 4,

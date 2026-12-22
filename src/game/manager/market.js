@@ -28,6 +28,7 @@
 // only in a window ('window'). Search rows / talkState expose `retained` and `owner` (the last club);
 // the row's `asking` / the stance is the fee.
 
+import { potOf } from '../r100.js';   // U65: ratings shown 1-100
 import { seenOf } from './scouts.js';   // U62
 import { asciiName } from '../cup.js';
 import { ageOn } from './squad.js';
@@ -147,7 +148,7 @@ export function searchPlayers(c, world, filters = {}) {
     const seen = c.scout ? seenOf(c, world, p) : null;   // U62: what the scouts know (filters and sorts use it, never the truth)
     const ovr = seen ? seen.ovr : Math.round(p.ovr * 10) / 10;
     if (ovr < ovrMin || ovr > ovrMax) continue;
-    const pot = seen ? seen.pot ?? 0 : p.potential ?? Math.round(p.ovr);
+    const pot = seen ? seen.pot ?? 0 : potOf(p);
     if (pot < potMin) continue;
     const age = ageOn(p.birth, year) ?? 25;
     if (age < ageMin || age > ageMax) continue;

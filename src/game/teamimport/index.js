@@ -283,7 +283,7 @@ export function validateTeam(team, o = {}) {
 }
 
 const str = (v, n, d = '') => (typeof v === 'string' ? v : d).replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, n);
-const int10 = (v, d) => { const x = Math.round(Number(v)); return Number.isFinite(x) ? (x < 0 ? 0 : x > 10 ? 10 : x) : d; };
+const int10 = (v, d) => { const x = Math.round(10 * Number(v)) / 10; return Number.isFinite(x) ? (x < 0 ? 0 : x > 10 ? 10 : x) : d; };
 
 function normKit(k, fb) {
   if (!k || typeof k !== 'object') return fb;

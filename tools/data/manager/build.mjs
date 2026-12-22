@@ -16,7 +16,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { alterName, alterIsDifferent, splitName, fnv1a, rng32 } from './names.mjs';
-import { ATTRS, LEAGUE_FACTOR, overallReal, regularity, potentialOf, attrsFrom, applyOverride, attrMean } from './ratings.mjs';
+import { ATTRS, LEAGUE_FACTOR, overallReal, regularity, potentialOf, attrsFrom, applyOverride, attrMean, ovrOfAttrs, potentialShown } from './ratings.mjs';
 import { validateSquad, fillPlan, genPlayer, genSecondDivision, lookOf, natCode, genFoot, genHeight, slug, TARGET, RULES } from './squad.mjs';
 import { mergeDuplicates, selectSquad, SELECT } from './select.mjs';
 import { fold } from './wikitext.mjs';
@@ -254,6 +254,7 @@ export function build({ year = 1990 } = {}) {
         };
         const ov = r.qid ? overrides[r.qid] : null;
         if (ov) { applyOverride(p, ov, seed, opts); audit.overrides.push({ qid: r.qid, shipped: p.name, note: ov.note ?? null, club: c.id }); }
+        p.potential = potentialShown(p.attrs, finalPos, Math.max(potentialOf(O, age, caps) - O, ov?.potential != null ? ov.potential + 0.8 - ovrOfAttrs(p.attrs, finalPos) : 0));   // U65
         usedNames.add(fold(nm.name));
         return p;
       };

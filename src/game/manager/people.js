@@ -25,6 +25,7 @@
 //
 // Pure and deterministic (prng.js rand / seedFrom on string keys); no DOM, no Math.random, no clock.
 
+import { tenth } from '../r100.js';   // U65: ratings shown 1-100
 import { rand, seedFrom } from '../../engine/math/prng.js';
 import { pow } from '../../engine/math/dmath.js';
 import { indexWorld, ageOn, bestXI, playerOvr } from './squad.js';
@@ -73,7 +74,8 @@ export function applyPeople(data, people, year = null) {
     if (!o && !later) { out.push(base); return; }
     const rec = { ...base };
     if (o) {
-      if (o.a) { rec.a10 = o.a.slice(); rec.attrs = o.a.map((t) => clamp(Math.round(t / 10), 1, 10)); }
+      if (o.a) { rec.a10 = o.a.slice(); rec.attrs = o.a.map((t) => clamp(t, 10, 100) / 10);   // U65: one decimal
+        }
       if (o.pot != null) rec.potential = o.pot;
       if (o.k) rec.contract = { until: o.k.until, wage: o.k.wage };
       if (o.ln && !o.ret && o.club) rec.loan = { from: o.ln.from, y: o.ln.y };   // U20 M4: on loan at rec.club
@@ -286,7 +288,7 @@ export function seasonEndPeople(c, world, { minutes = null, club: uc = null } = 
     const named = { pos: p.pos };
     ATTRS.forEach((kk, i) => { named[kk] = t[i] / 10; });
     const ovr1 = playerOvr(named);
-    const pot = Math.max(p.potential ?? 1, Math.round(ovr1));
+    const pot = Math.max(p.potential ?? 1, Math.round(10 * ovr1) / 10);
     if (ne.pot != null || pot !== p.potential) ne.pot = pot;
     if (Object.keys(ne).length) people.p[p.id] = ne;
     active.push({ p, club, res: !!p.res, ovr0: ovr0.get(p.id), ovr1 });
@@ -344,7 +346,7 @@ export function seasonEndPeople(c, world, { minutes = null, club: uc = null } = 
       const nat = xn < 0.92 ? club.country : F[Math.floor(((xn - 0.92) / 0.08) * F.length) % F.length];
       const g = genPlayer({ seedKey: sk, pos, nat, level, age, year: ny });
       const rec = { id: pid, club: id, ...g };
-      rec.potential = clamp(Math.round(potF), Math.max(1, Math.round(ovrOf(rec))), 10);
+      rec.potential = tenth(Math.max(potF, ovrOf(rec)));
       rec.contract = { until: ny + 2 + Math.floor(r01(`${sk}:k`) * 2), wage: wageDemand(rec, { age, year: ny, clubRep: rep }) };
       people.add.push(rec);
       youth.push({ id: pid, club: id });
@@ -431,7 +433,7 @@ export function reserveIntake({ clubId, club, year, seed, have = [], n, level, t
     names.add(g.short);
     const rec = { id, club: clubId, ...g };
     const potF = lvl + YOUTH.potAge * (24 - age) + YOUTH.potRep * (rep - 5) + (r01(`${sk}:pot`) - 0.5) * RESERVES.potSpread;
-    rec.potential = clamp(Math.round(potF), Math.max(1, Math.round(ovrOf(rec))), 10);
+    rec.potential = tenth(Math.max(potF, ovrOf(rec)));
     rec.contract = { until: year + 3, wage: wageDemand(rec, { age, year, clubRep: rep }) };
     rec.res = 1;
     out.push(rec);

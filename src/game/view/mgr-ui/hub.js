@@ -3,6 +3,7 @@
 // user's club, the inbox (news), the board and the money, and a bottom strip (contracts ending,
 // else the last results). The rail replaces the legacy 2×10 menu (model.js HUB_ROWS_MAP).
 
+import { r100 } from '../../r100.js';   // U65: ratings shown 1-100
 import { UI } from '../../ui/palette.js';
 import { T, TR, TC, tw, fit, fillRect, strokeRect, pane, badge, meter } from '../../ui/kit.js';
 import { button, stepper, table, link } from '../../ui/widgets.js';
@@ -172,7 +173,7 @@ export function createHub(ms, api, shell) {
       for (let i = 0; i < n; i++) {
         const p = list[i], x = x0 + 5 + i * cw;
         T(L, fit(api.pShort(p), cw - 60), x, y0 + 15, C.W);
-        T(L, `${p.pos} ${ageOn(p.birth, c.year) ?? '-'} ${p.ovr.toFixed(1)}`, x, y0 + 25, C.GR);
+        T(L, `${p.pos} ${ageOn(p.birth, c.year) ?? '-'} ${r100(p.ovr)}`, x, y0 + 25, C.GR);
         button(ui, 'hub:renew:' + p.id, x + cw - 56, y0 + 16, 'RENEW', { w: 48, group: 'strip', fire: () => api.openContracts(), help: `RENEW ${api.pShort(p)} IN CONTRACTS` });
       }
       return;

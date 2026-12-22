@@ -3,6 +3,7 @@
 // online co-op as option cards), the online guest's wait screen, THE DRAW (8 groups with kit chips)
 // and the CHAMPIONS screen (trophy, confetti, final). Actions are the legacy items' own fires.
 
+import { r100 } from '../../r100.js';   // U65: ratings shown 1-100
 import { pane, badge } from '../../ui/kit.js';
 import { button } from '../../ui/widgets.js';
 import { cupStage, topScorers, GROUP_LETTERS } from '../../cup.js';
@@ -120,7 +121,7 @@ export function createCupDraw(cs) {
         kitChip(L, gx + 6, y, a, b);
         T(L, code, gx + 17, y, v.isUser(code) ? C.Y : C.W);
         if (!compact || w > 100) T(L, fit(v.tname(code), w - 48), gx + 41, y, v.isUser(code) ? C.Y : C.GR);
-        ui.region(`draw:${code}`, gx + 2, y - 1, gx + w - 3, y + 8, { focus: false, tip: [v.tname(code), { s: `RATING ${(cup.teams[code]?.rating?.ovr ?? 0).toFixed(1)}`, ink: C.BR }] });
+        ui.region(`draw:${code}`, gx + 2, y - 1, gx + w - 3, y + 8, { focus: false, tip: [v.tname(code), { s: `RATING ${r100(cup.teams[code]?.rating?.ovr ?? 0)}`, ink: C.BR }] });
       });
     }
     const bw = 100;

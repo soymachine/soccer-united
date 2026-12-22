@@ -104,8 +104,8 @@ test('U21 rules absent / empty: the pre-U21 engine, hash for hash (pinned from t
       T.ai.formations.boxFloor_m = 0; R.pin = undefined; R.follow = undefined; R.gapRun = undefined; R.dummy = undefined; T.ai.utility.throughShort = undefined;
       u57off(); u58off();
       const st = play(extra);
-      assert.deepEqual(st.score, [0, 1]);
-      assert.equal(hashState(st), 2622139361, JSON.stringify(extra));
+      assert.deepEqual(st.score, [1, 0]);   // U65: goal ×1.2 and ratings with one decimal (was [0, 1], 2622139361)
+      assert.equal(hashState(st), 2750903212, JSON.stringify(extra));
     } finally { G.dribble.firstTouch.enabled = ft0; G.kicks.thruPass.ahead_m = ah0; G.kicks.throwIn.toMate = tm0; T.ai.roles.receive.brake = rb0; T.ai.carrier.shotErr = se0; T.ai.roles.turbo = tb0;
       [T.ai.formations.boxFloor_m, R.pin, R.follow, R.gapRun, R.dummy, T.ai.utility.throughShort] = JSON.parse(u55); u57back(); u58back(); }
     const st = play(extra);

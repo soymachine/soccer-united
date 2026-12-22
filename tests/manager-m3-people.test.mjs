@@ -80,8 +80,8 @@ test('overlay: attrs in tenths, potential, contract, club moves, free agents and
   const w = careerWorld(DATA, people);
   assert.equal(w.year, 1991);
   const pa = w.playerById.get(a.id);
-  assert.deepEqual(pa.attrs, [7, 4, 7, 6, 9, 9, 8, 5, 3, 4]);
-  assert.equal(pa.keeping, 9); assert.equal(pa.potential, 9); assert.deepEqual(pa.contract, { until: 1996, wage: 30000 });
+  assert.deepEqual(pa.attrs, [7.1, 4.4, 6.6, 5.5, 9.4, 8.5, 7.6, 5.4, 3.4, 3.5]);
+  assert.equal(pa.keeping, 9.4); assert.equal(pa.potential, 9); assert.deepEqual(pa.contract, { until: 1996, wage: 30000 });
   assert.equal(pa.value, valueOf(pa, 1991));
   const pb = w.playerById.get(b.id), pc = w.playerById.get(c2.id);
   assert.equal(pb.club, null); assert.ok(pb.free); assert.equal(pb.lc, 'eng-london'); assert.equal(pb.contract, undefined);
@@ -101,8 +101,8 @@ test('season end x5: every club valid, league XI mean drifts < 0.3 a season, 6â€
       assert.ok(n('GK') >= 2 && n('DF') >= 5 && n('MF') >= 5 && n('FW') >= 3, `${st.year} ${id} lines`);
       for (const p of sq) {
         assert.ok(!p.free && !p.retired && p.contract && p.contract.until > st.year, `${p.id} contract`);
-        assert.ok(p.attrs.every((v) => Number.isInteger(v) && v >= 1 && v <= 10));
-        assert.ok(p.potential >= Math.round(ovrOf(p)), `${p.id} potential below overall`);
+        assert.ok(p.attrs.every((v) => Math.round(v * 10) / 10 === v && v >= 1 && v <= 10));
+        assert.ok(p.potential >= ovrOf(p) - 0.051, `${p.id} potential below overall`);
       }
     }
     const m0 = xiMeans(st.before), m1 = xiMeans(w);

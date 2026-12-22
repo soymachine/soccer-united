@@ -37,8 +37,8 @@ const r01 = (key) => rand({ rngState: seedFrom(key) });
 /** Attributes in tenths (10..100) of a world / data player record. */
 export function tenthsOf(p) {
   if (Array.isArray(p.a10)) return p.a10;
-  if (Array.isArray(p.attrs)) return p.attrs.map((v) => v * 10);
-  return ATTRS.map((k) => (typeof p[k] === 'number' ? p[k] : 5) * 10);
+  if (Array.isArray(p.attrs)) return p.attrs.map((v) => Math.round(v * 10));
+  return ATTRS.map((k) => Math.round((typeof p[k] === 'number' ? p[k] : 5) * 10));
 }
 /** Named float attributes (tenths / 10). */
 export function namedOf(p) {

@@ -91,7 +91,7 @@ export const POS_OPTS = Object.freeze(['GK', 'DF', 'MF', 'FW']);
 export const AGE_OPTS = Object.freeze([
   { label: 'UNDER 21', min: null, max: 20 }, { label: 'UNDER 23', min: null, max: 22 }, { label: '24-29', min: 24, max: 29 }, { label: '30+', min: 30, max: null },
 ]);
-export const OVR_OPTS = Object.freeze([5, 6, 7, 8]);
+export const OVR_OPTS = Object.freeze([5, 6, 7, 7.5, 8, 8.5]);
 export const PRICE_OPTS = Object.freeze([
   { label: '100K', v: 1e5 }, { label: '250K', v: 2.5e5 }, { label: '500K', v: 5e5 }, { label: '1M', v: 1e6 }, { label: '2M', v: 2e6 }, { label: 'BUDGET', v: -1 },
 ]);
@@ -112,7 +112,7 @@ export function chipsOf(f, leagues = []) {
   const out = [];
   if (f.pos) out.push({ key: 'pos', label: `POS ${f.pos}` });
   if (f.age != null && AGE_OPTS[f.age]) out.push({ key: 'age', label: `AGE ${AGE_OPTS[f.age].label}` });
-  if (f.ovr != null) out.push({ key: 'ovr', label: `OVR ${f.ovr}+` });
+  if (f.ovr != null) out.push({ key: 'ovr', label: `OVR ${10 * f.ovr}+` });
   if (f.price != null && PRICE_OPTS[f.price]) out.push({ key: 'price', label: PRICE_OPTS[f.price].v < 0 ? 'IN BUDGET' : `UP TO ${PRICE_OPTS[f.price].label}` });
   if (f.league) { const o = leagueOpts(leagues).find((x) => x.v === f.league); out.push({ key: 'league', label: o ? o.label : String(f.league).toUpperCase() }); }
   for (const ch of out) ch.tip = [`REMOVE FILTER ${ch.label}`];

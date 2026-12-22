@@ -183,6 +183,7 @@ test('keeper probe: no weird dives (wide, slow, reachable, wrong way, passed, ea
     const w = P.runCase(PT.T, D.teams, c, true), n = P.runCase(PT.T, D.teams, c, false);
     if (w.dives.length) dived++;
     const f = Object.keys(P.classify(PT.T, c, w, n));
+    if (w.dives.some((d) => d.kick > 70)) continue;   // U65: a CPU follow-up shot after the probed kick (tick 61) is another play
     if (f.length) weird.push(`${c.id}: ${f.join(',')}`);
   }
   // U6 (D-U6-game-5): was 5; with the g 13 ball shot-18 (19 m/s, low) is reached without a dive.

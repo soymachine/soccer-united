@@ -20,7 +20,7 @@ const rich = (c) => { c.fin.budget.transfer = 20e6; c.fin.budget.wage = 2e6; };
 const ms = (f, n = 5) => { f(); const t = process.hrtime.bigint(); for (let i = 0; i < n; i++) f(); return Number(process.hrtime.bigint() - t) / 1e6 / n; };
 /** A CPU player made a free agent in the overlay (what contracts.js releasePlayer / expiry write). */
 const freeAgent = (c, w, id) => { const p = w.playerById.get(id); c.people.p[id] = { ...(c.people.p[id] || {}), club: null, fa: c.year, lc: p.club }; delete c.people.p[id].k; refreshWorld(w, c.people, c.year); };
-const native = (w, club, role, k = 'ENG') => w.squadOf(club).find((p) => T.roleOf(w, club, p.id) === role && !T.isForeign(p, k));
+const native = (w, club, role, k = 'ENG') => w.squadOf(club).find((p) => p.pos !== 'GK' && T.roleOf(w, club, p.id) === role && !T.isForeign(p, k));
 const ledgerOk = (f) => f.bal === f.season.start + f.season.in - f.season.out;
 
 test('search: filters, sort, paging, user club / retired out, free agents only with league "free"', () => {

@@ -3,6 +3,7 @@
 // the chosen footballer on a big card with what the buttons do for that role, PLAY (offline) or
 // READY / CHANGE (online: menus.js pickLock / pickUnlock; the co-op friend's pick is greyed).
 
+import { r100 } from '../../r100.js';   // U65: ratings shown 1-100
 import { C, chrome, menuHints, centreX, hexRGB, T, TR, TC, fit, fillRect, wrap } from './common.js';
 import { pane, card, attrBar } from '../../ui/kit.js';
 import { button, table } from '../../ui/widgets.js';
@@ -43,7 +44,7 @@ export function createPick(m, api, fm) {
     }
     T(L, fit(sub, tx1 - x0), x0 + 2, top, note ? C.R : online ? (api.U()[me] ?? C.Y) : C.GR);
     // ---- the XI
-    const skill = (p, k) => String(p[k] ?? 5);
+    const skill = (p, k) => r100(p[k] ?? 5);
     const cols = [
       { key: 'pos', label: 'POS', w: 26, fmt: (r) => r.p.pos, ink: C.GR },
       { key: 'num', label: 'NO', w: 20, align: 'r', fmt: (r) => String(r.p.num) },

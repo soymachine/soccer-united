@@ -28,6 +28,7 @@
 //
 // Presentation only (menus): allocations are fine here (never per sim tick).
 
+import { r100 } from '../r100.js';   // U65: ratings shown 1-100
 import { drawText, drawTextC, drawTextR, fillRect, strokeRect, panel } from '../../engine/render/font.js';
 import { drawSmall, drawSmallC, foldAscii } from '../../engine/render/font3x5.js';
 import { hexToRgb } from '../../engine/math/oklab.js';
@@ -622,7 +623,7 @@ export function createSquad({ T, api, env = {} }) {
       ATTRS.forEach((a, i) => {
         const col = i < 5 ? 0 : 1, rr = i % 5, x = 6 + col * 157, y = y0 + 10 + 8 * rr, v = attrOf(p, a), ai = AI_ONLY.has(a);
         drawText(L, ATTR_WORD[a] || ATTR_SHORT[i], x, y, ai ? G : W);
-        drawTextR(L, String(v), x + 71, y, inkOf(v, u));
+        drawTextR(L, r100(v), x + 71, y, inkOf(v, u));
         let un = ai ? AI_ONLY_USE[a] || 'AI ONLY' : api.attrUnits(a, v) || '';
         if (un.length > 12) un = un.replace(/ (DEG|M\/S|M)$/, '$1');
         if (un) drawText(L, un.slice(0, 12), x + 79, y, G);
@@ -771,14 +772,14 @@ export function createSquad({ T, api, env = {} }) {
     const lim = fit?.limit;
     if (lim) {
       const ai = ATTRS.indexOf(lim.attr);
-      drawText(L, `LIMIT #${lim.num} ${foldAscii(String(lim.short)).toUpperCase().slice(0, 9)} ${ATTR_SHORT[ai] ?? lim.attr} ${lim.v}`, 102, fy, G);
+      drawText(L, `LIMIT #${lim.num} ${foldAscii(String(lim.short)).toUpperCase().slice(0, 9)} ${ATTR_SHORT[ai] ?? lim.attr} ${r100(lim.v)}`, 102, fy, G);
     }
     if (prof) {
       let x = 6;
       for (const ix of Object.keys(IDX_LAB)) {
         const v = prof[ix];
         x += drawSmall(L, IDX_LAB[ix], x, fy + 11, G) + 3;
-        x += drawSmall(L, typeof v === 'number' ? v.toFixed(1) : '-', x, fy + 11, v >= 7 ? u : v < 5 ? R : W) + 9;
+        x += drawSmall(L, typeof v === 'number' ? r100(v) : '-', x, fy + 11, v >= 7 ? u : v < 5 ? R : W) + 9;
       }
       drawSmall(L, 'TEAM PROFILE  CNT=COUNTER AIR=AERIAL', x + 4, fy + 11, G);
     }
@@ -816,7 +817,7 @@ export function createSquad({ T, api, env = {} }) {
   /** What the current choice asks of the players (the index it leans on, §5.4). */
   function needLine(key = TROWS[sq.tsel]) {
     const r = o.rec;
-    const v = (ix) => (prof && typeof prof[ix] === 'number' ? prof[ix].toFixed(1) : '-');
+    const v = (ix) => (prof && typeof prof[ix] === 'number' ? r100(prof[ix]) : '-');
     if ((key === 'block' || key === 'lineMode') && (r.block >= 3 || r.lineMode === 2)) return `NEEDS FAST DEFENDERS: HIGH LINE ${v('line')}`;
     if ((key === 'press' || key === 'pressZone' || key === 'afterLoss') && (r.press >= 3 || r.afterLoss >= 1)) return `NEEDS STAMINA + TACKLES: PRESS ${v('press')}`;
     if (key === 'buildUp' && api.buildOf(r) === 0) return `NEEDS PASSERS: POSSESSION ${v('poss')}`;

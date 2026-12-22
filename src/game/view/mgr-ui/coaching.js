@@ -1,6 +1,7 @@
 // mgr-ui/coaching.js — U63: the STAFF screen: STAFF (four posts + the club's two facilities), TRAINING (how hard,
 // three individual plans) and MORALE (who is unhappy, who wants to talk). Everything runs by itself if left alone.
 
+import { r100 } from '../../r100.js';   // U65: ratings shown 1-100
 import { UI } from '../../ui/palette.js';
 import { T, TR, tw, fit, pane, fillRect, meter } from '../../ui/kit.js';
 import { button, tabs, stepper, table } from '../../ui/widgets.js';
@@ -73,7 +74,7 @@ export function createCoaching(ms, api, shell) {
       const p = api.world().playerById.get(f.id), step = (d) => () => { const fr = free(); if (!fr.length) return; const at = list.indexOf(p); let q = at; do q = (q + d + list.length) % list.length; while (K.focus.some((g) => g.id === list[q].id) && q !== at); f.id = list[q].id; api.save(); };
       const ki = FOCUS_KEYS.indexOf(f.k), nk = FOCUS_KEYS.length;
       stepper(ui, `st:who:${i}`, mid + 9, y - 1, fit(`${api.pShort(p)} ${ageOn(p.birth, c.year) ?? ''}`, w - 34), { w: w - 30, group: `f${i}`, onDec: step(-1), onInc: step(1) });
-      stepper(ui, `st:key:${i}`, mid + 9, y + 12, `${KEY_TEXT[f.k] || f.k.toUpperCase()} ${p[f.k] | 0}`, { w: w - 30, group: `f${i}`, onDec: () => { f.k = FOCUS_KEYS[(ki + nk - 1) % nk]; api.save(); }, onInc: () => { f.k = FOCUS_KEYS[(ki + 1) % nk]; api.save(); } });
+      stepper(ui, `st:key:${i}`, mid + 9, y + 12, `${KEY_TEXT[f.k] || f.k.toUpperCase()} ${r100(p[f.k])}`, { w: w - 30, group: `f${i}`, onDec: () => { f.k = FOCUS_KEYS[(ki + nk - 1) % nk]; api.save(); }, onInc: () => { f.k = FOCUS_KEYS[(ki + 1) % nk]; api.save(); } });
       button(ui, `st:del:${i}`, x1 - 42, y - 1, 'STOP', { w: 36, group: `f${i}`, fire: () => { setFocus(c, f.id, null); api.save(); } });
     }
   }
@@ -81,7 +82,7 @@ export function createCoaching(ms, api, shell) {
   function morale(ui, x0, y0, x1, y1) {
     const L = ui.layer, c = api.c(), w = api.world(), K = c.club, mid = x0 + Math.round((x1 - x0) * 0.56);
     const rows = squad().map((p) => ({ id: p.id, name: api.pShort(p), pos: p.pos, ovr: p.ovr, mor: moraleOf(c, p.id), role: roleOf(w, c.user.club, p.id), vow: K.vows[p.id] }));
-    const cols = [{ key: 'name', label: 'NAME', w: Math.max(60, mid - x0 - 20 - 24 - 28 - 52 - 60), sort: 'asc' }, { key: 'pos', label: 'POS', w: 24, ink: C.GR }, { key: 'ovr', label: 'OVR', w: 28, align: 'r', sort: 'desc', fmt: (r) => r.ovr.toFixed(1) },
+    const cols = [{ key: 'name', label: 'NAME', w: Math.max(60, mid - x0 - 20 - 24 - 28 - 52 - 60), sort: 'asc' }, { key: 'pos', label: 'POS', w: 24, ink: C.GR }, { key: 'ovr', label: 'OVR', w: 28, align: 'r', sort: 'desc', fmt: (r) => r100(r.ovr) },
       { key: 'role', label: ' ROLE', w: 52, fmt: (r) => ` ${ROLE_TEXT[r.role]}`, ink: C.GR }, { key: 'mor', label: ' MORALE', w: 60, sort: 'asc', fmt: (r) => ` ${r.vow ? `VOW ${r.vow.need}/${r.vow.left}` : moraleWord(r.mor)}`, ink: (r) => (r.vow ? C.CY : inkOf(r.mor)) }];
     const { key, dir } = st.sort;
     rows.sort((a, b) => ((a[key] < b[key] ? -1 : a[key] > b[key] ? 1 : 0) * dir) || (a.id < b.id ? -1 : 1));

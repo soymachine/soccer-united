@@ -129,8 +129,8 @@ function slotOrder(form, xi) {
 }
 
 // ---- stats ------------------------------------------------------------------------------------
-const s10 = (v) => Math.max(1, Math.min(10, Math.round(1 + 9 * Math.max(0, (v - 30) / 69) ** 1.2)));
-const c10 = (v) => Math.max(1, Math.min(10, Math.round(v)));
+const s10 = (v) => Math.max(1, Math.min(10, Math.round(10 * (1 + 9 * Math.max(0, (v - 30) / 69) ** 1.2)) / 10));
+const c10 = (v) => Math.max(1, Math.min(10, Math.round(10 * v) / 10));
 
 function playerOf(code, src, role, pos, starter, look) {
   const [name, , num, spd, sht, pas, dri, def, sta, gk] = src;

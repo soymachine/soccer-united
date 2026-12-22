@@ -1,6 +1,7 @@
 // mgr-ui/scouting.js — U62: the SCOUTS screen: three scout slots (hire, send, dismiss), the reports (click a
 // name = his card in the market), the boys they found, and what they say about the next rival.
 
+import { r100 } from '../../r100.js';   // U65: ratings shown 1-100
 import { UI } from '../../ui/palette.js';
 import { T, TR, tw, fit, pane, fillRect } from '../../ui/kit.js';
 import { button, stepper, table } from '../../ui/widgets.js';
@@ -82,7 +83,7 @@ export function createScouting(ms, api, shell) {
       const y = y0 + 15 + i * 16;
       if (y + 13 > y1) return;
       T(L, fit(`${b.pos} ${b.shortAscii || b.short}`, x1 - x0 - 152), x0 + 6, y + 3, C.W);
-      TR(L, `${ageOn(b.birth, c.year) ?? 17}  POT ${b.potential}?`, x1 - 82, y + 3, b.potential >= 8 ? C.Y : C.GR);
+      TR(L, `${ageOn(b.birth, c.year) ?? 17}  POT ${r100(b.potential)}?`, x1 - 82, y + 3, b.potential >= 8 ? C.Y : C.GR);
       button(ui, `sc:boy:${i}`, x1 - 76, y, fmtMoney(b.fee), { w: 44, kind: 'primary', group: 'boys', help: `SIGN ${b.short} FOR THE RESERVES`, fire: () => {
         const r = signUserBoy(c, api.world(), i);
         if (r.ok) { api.invalidate(); api.save(); toast(ui, 'done', `${r.name} JOINS THE RESERVES`); } else toast(ui, 'bad', r.reason === 'money' ? 'NOT ENOUGH MONEY' : reserveText(r));

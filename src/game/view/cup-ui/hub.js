@@ -4,6 +4,7 @@
 // top scorers and squad condition. Online guest: read-only (the host plays). Every action is the
 // legacy item's own fire (cs.v2.fire / item), so both UIs do the same thing.
 
+import { r100 } from '../../r100.js';   // U65: ratings shown 1-100
 import { badge, meter, pane } from '../../ui/kit.js';
 import { button, stepper, table, link } from '../../ui/widgets.js';
 import { condLabel } from '../../conditions.js';
@@ -108,7 +109,7 @@ export function createCupHub(cs, m) {
     const t = cs.cup?.teams?.[code];
     if (!t) return [code];
     const r = t.rating || {};
-    return [t.name, { s: `RATING ${(r.ovr ?? 0).toFixed(1)}  ATT ${(r.att ?? 0).toFixed(1)} DEF ${(r.def ?? 0).toFixed(1)}`, ink: C.BR }];
+    return [t.name, { s: `RATING ${r100(r.ovr ?? 0)}  ATT ${r100(r.att ?? 0)} DEF ${r100(r.def ?? 0)}`, ink: C.BR }];
   }
 
   function groupPane(ui, x0, y0, x1, y1) {

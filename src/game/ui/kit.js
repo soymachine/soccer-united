@@ -366,7 +366,7 @@ export function meter(L, x, y, w, frac, ink = C.Y, h = 5) {
 /** Attribute pips 1..10 as 3-px segments (yellow ≥ 8). w 42, h 5. */
 export function attrBar(L, x, y, v) {
   fillRect(L, x, y, x + 41, y + 4, C.K);
-  for (let i = 0; i < 10; i++) fillRect(L, x + 1 + i * 4, y + 1, x + 3 + i * 4, y + 3, i < v ? (v >= 8 ? C.Y : C.W) : C.LO);
+  for (let i = 0; i < 10; i++) fillRect(L, x + 1 + i * 4, y + 1, x + 3 + i * 4, y + 3, i < Math.round(v) ? (v >= 8 ? C.Y : C.W) : C.LO);
 }
 /**
  * Tricolour bid bar: track x0..x1 (h 7 at y), zones [{ to: px, ink }] left to right, knob (7×13)

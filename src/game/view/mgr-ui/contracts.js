@@ -7,6 +7,7 @@
 // Right click / pad X on a row: RENEW / RELEASE / LIST / LOAN LIST / VIEW IN MARKET.
 // The state and the rules stay in manager-screens.js (ms.offer, makeOffer, doRelease, toggleList).
 
+import { r100 } from '../../r100.js';   // U65: ratings shown 1-100
 import { UI } from '../../ui/palette.js';
 import { T, TR, TC, fit, pane, fillRect, POS_INK } from '../../ui/kit.js';
 import { button, table, stepper, sortRows } from '../../ui/widgets.js';
@@ -47,7 +48,7 @@ export function createContracts(ms, api, shell) {
     { key: 'name', label: 'NAME', w: 90, sort: 'asc', ink: (r) => (r.kind === 'in' ? C.GR : C.W) },
     { key: 'pos', label: 'POS', w: 26, sort: 'asc', value: (r) => r.line * 100 - r.ovr, ink: (r) => POS_INK[r.pos] ?? C.GR },
     { key: 'age', label: 'AGE', w: 26, align: 'r', sort: 'asc', ink: C.GR },
-    { key: 'ovr', label: 'OVR', w: 30, align: 'r', sort: 'desc', fmt: (r) => r.ovr.toFixed(1), ink: (r) => (r.ovr >= 8 ? C.Y : C.W) },
+    { key: 'ovr', label: 'OVR', w: 30, align: 'r', sort: 'desc', fmt: (r) => r100(r.ovr), ink: (r) => (r.ovr >= 8 ? C.Y : C.W) },
     { key: 'wage', label: 'WAGE', w: 40, align: 'r', sort: 'desc', fmt: (r) => api.fmtWage(r.wage) },
     { key: 'until', label: 'UNTIL', w: 38, align: 'r', sort: 'asc', fmt: (r) => (r.kind === 'in' ? 'LOAN' : r.until ? String(r.until) : '-'), ink: (r) => (r.expiring ? C.R : r.kind === 'in' ? C.GR : C.W),
       tip: (r) => (r.expiring ? ['CONTRACT ENDS THIS SUMMER', { s: preBosman(c().year + 1) ? 'RENEW HIM - OR A BUYER PAYS A TRIBUNAL FEE' : 'RENEW HIM OR HE LEAVES FOR FREE', ink: C.BR }] : null) },
@@ -114,7 +115,7 @@ export function createContracts(ms, api, shell) {
     if (!p) { pane(L, x0, y0, x1, y1, { title: 'PLAYER' }); TC(L, 'CHOOSE A PLAYER', (x0 + x1) >> 1, y0 + 30, C.GR); return; }
     const s = contractStatus(cr, wd, p.id), kind = api.playerKind(p), age = ageOn(p.birth, cr.year) ?? 25;
     const loanClub = kind === 'out' ? p.club : kind === 'in' ? p.loan?.from : null;
-    pane(L, x0, y0, x1, y1, { title: api.pShort(p), right: `${p.pos}  AGE ${age}  OVR ${p.ovr.toFixed(1)}`, rightInk: C.CY });
+    pane(L, x0, y0, x1, y1, { title: api.pShort(p), right: `${p.pos}  AGE ${age}  OVR ${r100(p.ovr)}`, rightInk: C.CY });
     const two = x1 - x0 >= 380;
     const cw = two ? ((x1 - x0) >> 1) - 4 : x1 - x0;
     const ax = x0 + 6, ax1 = (two ? x0 + cw : x1) - 6;
@@ -251,7 +252,7 @@ export function createLeave(ms, api, shell) {
         { key: 'name', label: 'PLAYER', w: compact ? 110 : 150 },
         { key: 'pos', label: 'POS', w: 30, ink: (r) => POS_INK[r.pos] ?? C.GR },
         { key: 'age', label: 'AGE', w: 30, align: 'r', ink: C.GR },
-        { key: 'ovr', label: 'OVR', w: 36, align: 'r', fmt: (r) => r.ovr.toFixed(1), ink: (r) => (r.ovr >= 7 ? C.Y : C.W) },
+        { key: 'ovr', label: 'OVR', w: 36, align: 'r', fmt: (r) => r100(r.ovr), ink: (r) => (r.ovr >= 7 ? C.Y : C.W) },
         { key: 'wage', label: 'WAGE/M', w: 56, align: 'r', fmt: (r) => api.fmtWage(r.wage) },
         { key: 'ask', label: 'HE ASKS', w: 60, align: 'r', fmt: (r) => api.fmtWage(r.ask), ink: C.Y },
         { key: 'value', label: 'VALUE', w: 56, align: 'r', fmt: (r) => fmtMoney(r.value), ink: C.GR },

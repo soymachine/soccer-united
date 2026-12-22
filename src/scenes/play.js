@@ -30,6 +30,7 @@
 // (the variable fill frame) at every render; without it the view is 320×256.
 // Inputs: human slot s reads input.player(s) (keyboard binding, pad s, touch for P1).
 
+import { DEFAULT_ADS } from '../engine/render/boards.js';   // U65
 import { createMatch, copyInto, inputFromVector, createInput } from '../game/state.js';
 import { createSim } from '../game/sim.js';
 import { matchSetup } from '../game/teams.js';
@@ -73,7 +74,8 @@ export async function createPlay({ T, teams, renderer, input = null, lib = null,
   const view = {
     camPx: [0, 0], sun: T.render.light.sunDir,
     pitch: { tileOffset: PX.grassTileOffset, markings: true, type: 'normal' },
-    goals: [{ end: 0 }, { end: 1 }], flags: true, characters: [], ball: null, hud: [], debugView: 'none',
+    goals: [{ end: 0 }, { end: 1 }], flags: true, ads: cfg.ads || DEFAULT_ADS,   // U65
+    characters: [], ball: null, hud: [], debugView: 'none',
     hudLayer: null,
     frameW: 320, frameH: 256,     // U2: the frame this view is drawn into (replay records the view centre)
   };

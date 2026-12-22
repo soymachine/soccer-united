@@ -318,3 +318,12 @@ export function nextReputation(c, world, summary, tableOf) {
   }
   return out;
 }
+
+/** U65: the texts of the pitch-side boards in a match: at home the user's own sponsors stand among the others → { top, bottom }. */
+export function boardAds(c, f) {
+  const rest = pickBrands(BOARD_BRANDS, 12, rnd(c, `ads:${f.id}`)), b = c.biz;
+  const own = b && f.home === c.user.club ? [b.shirt?.b, b.kit?.b, ...(b.boards || []).map((x) => x?.b)].filter(Boolean) : [];
+  const mix = (o, r) => r.flatMap((x, i) => (o.length ? [o[i % o.length], x] : [x]));
+  const free = rest.filter((x) => !own.includes(x));
+  return { top: mix(own, free.slice(0, 3)), bottom: mix(own.slice().reverse(), free.slice(3, 6)) };
+}

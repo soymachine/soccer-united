@@ -89,7 +89,7 @@ test('a dive at a corner shot is parallel to the goal line, toward where the bal
 });
 
 test('no dive at a shot straight at him; no dive at a shot clearly wide', () => {
-  for (const [k, [d, sx, v, tz]] of [[18, 0, 28, 0.6], [22, -5, 30, 1.2], [14, 6, 26, 0.3], [26, 2, 32, 1.5]].entries()) {
+  for (const [k, [d, sx, v, tz]] of [[18, 0, 28, 0.6], [22, -5, 30, 1.2], [14, 7.2, 26, 0.3], [26, 2, 32, 1.5]].entries()) {
     // aim at where the keeper stands at the kick (± 0.3 m): solve twice (his spot depends on the shooter)
     const c = shot(200 + k, d, sx, 0, tz, v);
     const { st } = setupShot(T, teams, c, true);

@@ -84,8 +84,13 @@ export const CORNER_ARC_R = 1;                             // m
  * Goal geometry (D5): exaggerated ×1.37 arcade goal, shared by physics and
  * rendering. halfWidth is from the centre to the INNER post face.
  */
+const LEGACY_GOAL = Object.freeze({ halfWidth: 5.0, crossbarZ: 2.5, depth: 1.7, backBarZ: 1.65 });
+/** U65 (owner: "the goal 20 % bigger"): size of the goal on top of the legacy one (width, height, depth) in every non-legacy profile. */
+export const GOAL_SCALE = 1.2;
+/** U65: the advertising boards behind each goal line (view/ads.js): metres from the line, height, thickness of the top edge (px). */
+export const BOARDS = Object.freeze({ dist_m: 5, height_m: 1, cap_px: 1 });
 export const GOAL = {
-  halfWidth: 5.0,        // m → mouth 10.0 m between inner post faces
+  halfWidth: 5.0,        // m → mouth 10.0 m between inner post faces (legacy; ×GOAL_SCALE in the game: 12 m × 3 m)
   postRadius: 0.06,      // m (posts and bar are capsules, §4.8)
   crossbarZ: 2.5,        // m, crossbar height (18 px)
   depth: 1.7,            // m behind the goal line to the back bar
@@ -171,6 +176,7 @@ export function setProfile(p = 'default') {
   WORLD_SCALE = ws; PITCH_SCALE = ps; PLAYER_SCALE = pl;
   SX = BASE_SX * ws; SY = BASE_SY * ws; SZ = BASE_SZ * ws;
   WIDTH = 68 * ps; LENGTH = 110 * ps;
+  for (const k of Object.keys(LEGACY_GOAL)) GOAL[k] = Math.round(LEGACY_GOAL[k] * (legacy ? 1 : GOAL_SCALE) * 1000) / 1000;   // U65
   CX = WIDTH / 2; CY = LENGTH / 2;
   if (legacy) PX = LEGACY_PX;
   else {

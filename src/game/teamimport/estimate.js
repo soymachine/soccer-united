@@ -60,7 +60,7 @@ const PROFILE = {
 };
 
 /**
- * Ten attributes 0..10 (integers; keeping 1 for outfield players) for one parsed player.
+ * Ten attributes 1..10 (one decimal since U65; keeping 1 for outfield players) for one parsed player.
  * ctx: { year, team (0..1 overall strength, default 0.6), maxCaps (squad max, for scaling) }.
  * Returns { attrs, q } with q the player's 0..1 quality estimate.
  */
@@ -83,7 +83,7 @@ export function estimateAttrs(p, ctx = {}) {
     if (k === 'endurance' && age !== null) v -= clamp(age - 31, 0, 8) * 0.3;
     if ((k === 'positioning' || k === 'vision') && age !== null) v += clamp(age - 26, -4, 6) * 0.12;
     if (k === 'shooting' && pos !== 'GK' && p.goals !== null && p.goals !== undefined) v += clamp(gpc / 0.45, 0, 1) * 2 - 0.4;
-    out[k] = k === 'keeping' && pos !== 'GK' ? 1 : clamp(Math.round(v), 1, 10);
+    out[k] = k === 'keeping' && pos !== 'GK' ? 1 : clamp(Math.round(10 * v) / 10, 1, 10);
   }
   return { attrs: out, q };
 }

@@ -3,6 +3,7 @@
 // (scrollable feed), PRE-SEASON REPORT (the season's new rules from c.report.rules, leavers, youth,
 // risers, fallers), SEASON SUMMARY (mgrend) and SACKED (bare frame: the career is over).
 
+import { r100, potOf } from '../../r100.js';   // U65: ratings shown 1-100
 import { jobOffers } from '../../manager/jobs.js';   // U64
 import { UI } from '../../ui/palette.js';
 import { T, TR, TC, fit, pane, fillRect, meter, POS_INK } from '../../ui/kit.js';
@@ -54,7 +55,7 @@ export function createSquadStatus(ms, api, shell) {
     const cr = api.c(), w = api.world(), list = w.reservesOf(cr.user.club);
     const key = `${cr.year}|${list.map((p) => p.id).join()}`;
     if (resMemo && resMemo.key === key && resMemo.w === w) return resMemo.rows;
-    const rows = list.map((p) => ({ id: p.id, name: api.pShort(p), pos: p.pos, age: ageOn(p.birth, cr.year) ?? 18, ovr: p.ovr, pot: Math.max(p.potential ?? 0, Math.round(p.ovr)), nat: p.nat || '', foot: p.foot })).sort(byLine);
+    const rows = list.map((p) => ({ id: p.id, name: api.pShort(p), pos: p.pos, age: ageOn(p.birth, cr.year) ?? 18, ovr: p.ovr, pot: potOf(p), nat: p.nat || '', foot: p.foot })).sort(byLine);
     resMemo = { key, w, rows };
     return rows;
   }
@@ -106,7 +107,7 @@ export function createSquadStatus(ms, api, shell) {
       { key: 'num', label: 'NO', w: 22, align: 'r', sort: 'asc', ink: C.GR },
       { key: 'pos', label: 'POS', w: 28, sort: 'asc', value: (r) => LINE[r.pos] * 100 - r.ovr, ink: (r) => POS_INK[r.pos] ?? C.GR },
       { key: 'age', label: 'AGE', w: 26, align: 'r', sort: 'asc', ink: C.GR, fmt: (r) => (r.age != null ? String(r.age) : '-') },
-      { key: 'ovr', label: 'OVR', w: 30, align: 'r', sort: 'desc', fmt: (r) => r.ovr.toFixed(1), ink: (r) => (r.ovr >= 8 ? C.Y : C.W) },
+      { key: 'ovr', label: 'OVR', w: 30, align: 'r', sort: 'desc', fmt: (r) => r100(r.ovr), ink: (r) => (r.ovr >= 8 ? C.Y : C.W) },
       { key: 'role', label: ' ROLE', w: 54, sort: 'asc', fmt: (r) => ` ${r.role}`, value: (r) => ROLE_ORDER.indexOf(r.role), ink: (r) => ROLE_INK[r.role],
         tip: (r) => (r.role === 'STARTER' ? ['REGULAR STARTER'] : r.role === 'YOUTH' ? ['YOUNG PLAYER', { s: r.age <= RESERVES.age ? 'HE CAN GO TO THE RESERVES' : '', ink: C.BR }] : ['SUBSTITUTE']) },
       { key: 'gp', label: 'GP', w: 24, align: 'r', sort: 'desc', ink: (r) => (r.gp ? C.W : C.HI), headTip: ['GAMES PLAYED THIS SEASON'] },
@@ -154,7 +155,7 @@ export function createSquadStatus(ms, api, shell) {
       { key: 'name', label: 'NAME', w: Math.max(100, Math.min(170, X1 - X0 - 16 - 196)), sort: 'asc' },
       { key: 'pos', label: 'POS', w: 30, sort: 'asc', value: (r) => LINE[r.pos] * 100 - r.ovr, ink: (r) => POS_INK[r.pos] ?? C.GR },
       { key: 'age', label: 'AGE', w: 32, align: 'r', sort: 'asc', ink: C.GR },
-      { key: 'ovr', label: 'OVR', w: 36, align: 'r', sort: 'desc', fmt: (r) => r.ovr.toFixed(1) },
+      { key: 'ovr', label: 'OVR', w: 36, align: 'r', sort: 'desc', fmt: (r) => r100(r.ovr) },
       { key: 'pot', label: 'POT', w: 32, align: 'r', sort: 'desc', ink: (r) => (r.pot >= 8 ? C.Y : C.W), headTip: ['HOW GOOD HE CAN BECOME'] },
       { key: 'nat', label: ' NAT', w: 36, fmt: (r) => ` ${r.nat}`, ink: C.GR },
     ];
@@ -239,8 +240,8 @@ export function createReport(ms, api, shell) {
       { key: 'name', label: 'PLAYER', w: nmW(X0, midX, 70) }, { key: 'how', label: '', w: 66, align: 'r', ink: (e) => (e.how === 'FREE' ? C.R : e.how === 'RETIRED' ? C.GR : C.Y) }], 'NOBODY');
     list(ui, 'rp:youth', midX + 3, y, X1, midY - 3, `YOUTH ARRIVALS (${youth.length})`, youth, [
       { key: 'name', label: 'PLAYER', w: nmW(midX, X1, 126) }, { key: 'pos', label: 'POS', w: 28, ink: (e) => POS_INK[e.pos] ?? C.GR }, { key: 'age', label: 'AGE', w: 30, align: 'r', ink: C.GR },
-      { key: 'ovr', label: 'OVR', w: 34, align: 'r', fmt: (e) => e.ovr.toFixed(1), ink: C.Y }, { key: 'to', label: ' TO', w: 32, fmt: (e) => ` ${e.to}`, ink: (e) => (e.to === 'RES' ? C.CY : C.W) }], 'NONE NEEDED');
-    const dcols = (x0, x1, ink) => [{ key: 'name', label: 'PLAYER', w: nmW(x0, x1, 46) }, { key: 'd', label: '', w: 44, align: 'r', fmt: (e) => `${e.d > 0 ? '+' : ''}${e.d.toFixed(1)}`, ink }];
+      { key: 'ovr', label: 'OVR', w: 34, align: 'r', fmt: (e) => r100(e.ovr), ink: C.Y }, { key: 'to', label: ' TO', w: 32, fmt: (e) => ` ${e.to}`, ink: (e) => (e.to === 'RES' ? C.CY : C.W) }], 'NONE NEEDED');
+    const dcols = (x0, x1, ink) => [{ key: 'name', label: 'PLAYER', w: nmW(x0, x1, 46) }, { key: 'd', label: '', w: 44, align: 'r', fmt: (e) => `${e.d > 0 ? '+' : ''}${r100(e.d)}`, ink }];
     list(ui, 'rp:up', X0, midY + 2, midX - 3, by1 - 3, 'BIGGEST RISERS', dl(r.risers), dcols(X0, midX, C.GA), 'NONE');
     list(ui, 'rp:down', midX + 3, midY + 2, X1, by1 - 3, 'BIGGEST FALLERS', dl(r.fallers), dcols(midX, X1, C.R), 'NONE');
     button(ui, 'rp:continue', X1 - 80, Y1 - 15, 'CONTINUE', { w: 80, kind: 'primary', group: 'acts', fire: () => api.hub(), help: 'TO THE HUB' });
