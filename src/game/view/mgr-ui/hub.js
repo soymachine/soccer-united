@@ -14,6 +14,8 @@ import { TACTICS, TACTIC_NAMES } from '../../manager/quicksim.js';
 import { VERDICT_TEXT } from '../../manager/board.js';
 import { fmtMoney, wageBill } from '../../manager/finance.js';
 import { onTv } from '../../manager/business.js';
+import { jobOffers } from '../../manager/jobs.js';
+import { TOPICS, answerPress } from '../../manager/press.js';
 import { MAX_SQUAD } from '../../manager/transfer.js';
 import { ageOn } from '../../manager/squad.js';
 import { clubInks, tableWindow, lastResults, newsRows, windowPill } from './model.js';
@@ -40,11 +42,13 @@ export function createHub(ms, api, shell) {
       const by = y1 - 19;
       let bx = x0 + 8;
       bx += button(ui, 'hub:next', bx, by, 'NEXT SEASON', { kind: 'primary', group: 'match', fire: () => api.nextSeason(), tip: ['NEXT SEASON', { s: 'PROMOTIONS, NEW CONTRACTS, A NEW BUDGET', ink: C.BR }], help: 'START THE NEXT SEASON' }) + 8;
-      button(ui, 'hub:summary', bx, by, 'SEASON SUMMARY', { group: 'match', fire: () => api.openSummary(), help: 'CHAMPIONS, PROMOTIONS, RELEGATIONS' });
+      bx += button(ui, 'hub:summary', bx, by, 'SEASON SUMMARY', { group: 'match', fire: () => api.openSummary(), help: 'CHAMPIONS, PROMOTIONS, RELEGATIONS' }) + 8;
+      const nj = c.mgr || c.cups ? jobOffers(c, w).length : 0;   // U64
+      if (nj) button(ui, 'hub:jobs', bx, by, `JOB OFFERS ${nj}`, { group: 'match', fire: () => api.openJobs(), help: 'OTHER CLUBS WANT YOU' });
       return;
     }
     const away = f.userSide === 1;
-    pane(L, x0, y0, x1, y1, { title: `NEXT MATCH - MATCHDAY ${f.round + 1}/${l.rounds.length}`, right: away ? 'AWAY' : 'HOME', rightInk: C.CY });
+    pane(L, x0, y0, x1, y1, { title: f.cup ? f.title : `NEXT MATCH - MATCHDAY ${f.round + 1}/${l.rounds.length}`, right: away ? 'AWAY' : 'HOME', rightInk: C.CY });
     const k = compact ? 1 : 2, bw = 21 * k;
     const ph = t.findIndex((r) => r.club === f.home) + 1, pa = t.findIndex((r) => r.club === f.away) + 1;
     const hx = x0 + ((x1 - x0) >> 2) - (bw >> 1), ax = x1 - ((x1 - x0) >> 2) - (bw >> 1), by = y0 + 15;
@@ -53,17 +57,23 @@ export function createHub(ms, api, shell) {
     badge(L, ax, by, c.codes[f.away], a0, a1, k);
     TC(L, 'VS', cx, by + (k === 2 ? 9 : 4), C.R, k === 2 ? { scale: 2 } : undefined);
     const ny = by + 16 * k + 4;
-    const nm = (id, p) => `${fit(clubName(w, id), compact ? 84 : 110)} (${ordinal(p)})`;
+    const nm = (id, p) => `${fit(clubName(w, id), compact ? 84 : 110)}${p ? ` (${ordinal(p)})` : ''}`;
     TC(L, nm(f.home, ph), hx + (bw >> 1), ny, f.home === c.user.club ? C.Y : C.W);
     TC(L, nm(f.away, pa), ax + (bw >> 1), ny, f.away === c.user.club ? C.Y : C.W);
     const cl = condLabel(f.cond);
-    TC(L, fit(`${away ? 'AWAY' : 'HOME'}${cl ? ` - ${cl}` : ''}${c.biz?.tv === 'match' && onTv(c, w, f) ? ' - ON TV' : ''}`, x1 - x0 - 10), cx, ny + 11, C.GR);
+    TC(L, fit(`${away ? 'AWAY' : 'HOME'}${cl ? ` - ${cl}` : ''}${!f.cup && c.biz?.tv === 'match' && onTv(c, w, f) ? ' - ON TV' : ''}`, x1 - x0 - 10), cx, ny + 11, C.GR);
     // buttons
     const by2 = y1 - (compact ? 17 : 34);
     let bx = x0 + 8;
     bx += button(ui, 'hub:play', bx, by2, 'PLAY MATCH', { kind: 'primary', group: 'match', fire: () => api.play(), tip: ['PLAY MATCH', { s: 'PLAY IT ON THE PITCH', ink: C.BR }], help: 'PLAY THE MATCH YOURSELF' }) + 6;
     bx += button(ui, 'hub:sim', bx, by2, 'SIMULATE', { group: 'match', fire: () => api.simulate(), tip: ['SIMULATE (S)', { s: 'INSTANT RESULT, NO MATCH', ink: C.BR }], help: 'SIMULATE: PLAY THE MATCH INSTANTLY, SEE ONLY THE RESULT' }) + 6;
     if (api.hasTactics()) bx += button(ui, 'hub:tactic', bx, by2, 'TACTIC', { group: 'match', fire: () => api.tactics(), help: 'SQUAD + TACTIC: LINE-UP AND FORMATION' }) + 6;
+    if (c.press?.q) {   // U64: the press waits (no answer = NO COMMENT)
+      const t = TOPICS[c.press.q.t], say = (i) => () => { answerPress(c, w, i); api.save(); };
+      bx += button(ui, 'hub:press', bx, by2, 'PRESS !', { group: 'match', help: 'THE PRESS HAS A QUESTION. NO ANSWER = NO COMMENT', fire: () => ui.modal({
+        title: 'THE PRESS', lines: [...t.ask, ...t.ans.map((a) => ({ s: `${a.label}: ${a.help}`, ink: C.GR }))], def: 0,
+        buttons: [...t.ans.map((a, i) => ({ label: a.label, run: say(i) })), { label: 'NO COMMENT', run: say(-1) }] }) }) + 6;
+    }
     // SIM STYLE: beside the buttons (compact) or on its own row
     const tac = TACTIC_NAMES[c.user.tactic] || c.user.tactic;
     const sy = compact ? by2 : by2 + 18;

@@ -2563,3 +2563,10 @@ browser tests.
 ## D-U63-1 — The club's own men are neutral (2026-12-22)
 - Quality 1 posts, normal training and level 1 change nothing, so older careers and the balance checks of M3 / M4 still hold. Good staff is worth about 3 points a season for a big club: useful, never decisive.
 - Not answering a player is an answer (NO after 4 matchdays): no pending matter ever blocks the user.
+
+## D-U64-1 — Cup ties are not matchdays (2026-12-22)
+- `c.md` counts league matches only, so the transfer windows, works, loans and every older save keep their meaning. Single matches in Europe too: at most 9 more matches a season.
+- Only the user's European cup is stored: the save stays small and the other one would never be looked at.
+
+## D-U64-2 — A sacking is not the end (2026-12-22)
+- Two or three smaller clubs always call. The new club starts from its own state; only the manager's name, honours and scouts travel.

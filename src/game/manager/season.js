@@ -66,7 +66,7 @@ import { doubleRoundRobin, calendarWeeks } from './fixtures.js';
 import { strengthOf, leagueNorm, tacticFor, simMatch, TACTICS } from './quicksim.js';
 import { emptyPeople, careerWorld, refreshWorld, seasonEndPeople, remapByNumber } from './people.js';
 import { releasePlayer, offerRenewal } from './contracts.js';
-import { initFinance, matchdayLedger, seasonEndLedger, book, fmtMoney } from './finance.js';
+import { initFinance, matchdayLedger, seasonIncome, seasonEndLedger, book, fmtMoney } from './finance.js';
 import { windowAt, marketState, MAX_SQUAD } from './transfer.js';
 import { ensureReserves, promotePlayer, sendDown, squadOver } from './reserves.js';
 import { bidFee, offerTerms, bidLoan, listPlayer, loanOut, marketHousekeeping } from './market.js';
@@ -74,6 +74,9 @@ import { cpuMarketWeek, cpuSummerOpening, cpuBidsForUser, answerBid, pruneInbox 
 import { packCareer, unpackCareer, isPacked } from './pack.js';
 import { rulesFor, eventsAt, newsFor } from './events.js';
 import { ensureBiz, newSeasonBiz, bizLedger, bizAfterMatch, bizSeasonEnd, ownersShare, nextReputation } from './business.js';
+import { newCups, dueTie, simTie, settle, advanceCups, cupWinner, roundName, cupRep, CUPS } from './cups.js';   // U64
+import { ensurePress, pressAfterMatch } from './press.js';
+import { jobOffers, repAfter } from './jobs.js';
 import { condFactors, moraleOf, moraleForm, growFactor, focusGain, youthLift, staffWages, staffAfterMatch, ensureStaff, newSeasonStaff, raiseLevel, answerTalk } from './staff.js';   // U63
 import { ensureScouts, newSeasonScouts, scoutsAfterMatch, scoutWages, signBoy } from './scouts.js';
 import { initBoard, boardAfterMatch, boardSeasonEnd, goalLine, goalTextFor, GOAL_TEXT, VERDICT_TEXT } from './board.js';
@@ -175,8 +178,18 @@ export function userTeam(c, world) {
 // ---------------------------------------------------------------------------
 // Calendar
 // ---------------------------------------------------------------------------
-/** The user's next fixture (null when the user's league is over). */
+/** The user's next fixture (null when the user's league is over): a cup tie that is due (U64: f.cup), else the league's. */
 export function nextUserFixture(c) {
+  const lf = nextLeagueFixture(c), d = lf && dueTie(c);
+  if (!d) return lf;
+  const { cup, r, k, tie } = d, id = `cup:${cup.k}:${r}:${k}`;
+  return {
+    id, cup: cup.k, title: `${cup.name} - ${roundName(cup, r)}`, league: c.user.league, round: lf.round, rounds: lf.rounds, k, cr: r, knockout: true,
+    home: tie.h, away: tie.a, homeCode: c.codes[tie.h], awayCode: c.codes[tie.a], userSide: tie.h === c.user.club ? 0 : 1, week: lf.week,
+    cond: pickConditions(`${c.seed}:${c.year}:${id}:cond`),
+  };
+}
+function nextLeagueFixture(c) {
   const l = leagueOf(c, c.user.league);
   for (let r = 0; r < l.rounds.length; r++) {
     const k = l.rounds[r].findIndex(([x, y]) => l.clubs[x] === c.user.club || l.clubs[y] === c.user.club);
@@ -252,7 +265,39 @@ function forcedSales(c, world) {
   const sq = world.squadOf(c.user.club).filter((p) => !p.loan).sort((a, b) => (b.value || 0) - (a.value || 0) || (a.id < b.id ? -1 : 1));
   for (const p of sq.slice(0, 2)) if (!(c.mkt?.listed?.[p.id])) listUserPlayer(c, world, p.id, 1);
 }
+/** U64: the user's cup tie: result, condition, money, the board, morale; then the rest of the round and the next draw. */
+function finishCupTie(c, world, f, res, played) {
+  const cup = c.cups.list.find((x) => x.k === f.cup), tie = cup.rounds[f.cr][f.k], U = c.user.club, K = CUPS[f.cup];
+  tie.r = res;
+  const { cup: rec, team } = condCup(c, world), byId = new Map(team.players.map((p) => [p.id, p.num])), idOf = new Map(team.players.map((p) => [p.num, p.id])), goals = new Map();
+  for (const g of res.g) if (g[0] === f.userSide && !g[3] && byId.has(g[1])) goals.set(byId.get(g[1]), (goals.get(byId.get(g[1])) || 0) + 1);
+  const outIds = new Set(team.players.filter((p) => c.cond[p.num]?.inj > 0).map((p) => p.id)), won = cupWinner(tie) === U;
+  const hurt = leagueCondition(c, team, rec.squadNames, `${c.year}:${f.id}`, played, goals, won ? 1 : -1);
+  const opp = f.userSide ? f.home : f.away, gf = res.s[f.userSide], ga = res.s[1 - f.userSide], pens = res.p ? ` (${res.p[f.userSide]}-${res.p[1 - f.userSide]} PENS)` : '';
+  pushNews(c, `${cup.name}: ${won ? 'THROUGH' : 'OUT'} ${gf}-${ga}${pens} ${f.userSide ? 'AT' : 'V'} ${clubName(world, opp)}`);
+  for (const n of hurt) pushNews(c, n);
+  if (c.fin) {
+    const homes = leagueOf(c, c.user.league).rounds.length / 2, gate = Math.round(CUPS.share * CUPS.gate[f.cr] * seasonIncome(c, world).gate / homes);
+    book(c, [{ k: 'gate', amt: gate }, ...(won ? [{ k: 'prize', amt: K.prize[f.cr] }] : [])]);
+  }
+  const small = (world.leagueById.get(c.leagues.find((l) => l.clubs.includes(opp)).id)?.tier ?? 1) > (world.leagueById.get(c.user.league)?.tier ?? 1);
+  if (c.board) c.board.conf = clamp(c.board.conf + (won ? K.conf : small ? CUPS.upsetConf : 0), 0, 100);
+  if (c.club) staffAfterMatch(c, world, { onIds: new Set((played || []).filter((q) => q.frac > 0).map((q) => idOf.get(q.num))), outIds, outcome: won ? 1 : -1, cup: true });
+  pressAfterMatch(c, { diff: gf - ga, cup: true, out: !won });
+  runCups(c, world);
+  return res;
+}
+/** U64: the cup rounds due now without the user, their news. */
+function runCups(c, world) {
+  if (!c.cups) return;
+  for (const { cup, win } of advanceCups(c, world, (id) => strength(c, world, id))) {
+    const mine = win === c.user.club;
+    pushNews(c, mine ? `YOU WIN THE ${cup.name}!` : `${clubName(world, win)} WIN THE ${cup.name}`);
+    if (mine && c.board) c.board.conf = clamp(c.board.conf + CUPS.winConf, 0, 100);
+  }
+}
 function finishUserFixture(c, world, f, res, played, market = true) {
+  if (f.cup) return finishCupTie(c, world, f, res, played);
   const l = leagueOf(c, f.league);
   l.res[f.round][f.k] = res;
   // condition (fatigue, injuries, form) on shirt numbers, the cup's record shape (applyCupCondition reads it)
@@ -267,6 +312,7 @@ function finishUserFixture(c, world, f, res, played, market = true) {
   playWeeksTo(c, world, f.week);
   c.week = f.week + 1;
   c.md = (c.md | 0) + 1;
+  runCups(c, world);   // U64
   addMinutes(c, team, played);
   // news: the result, the condition lines, the table position
   const opp = f.userSide ? f.home : f.away, gf = res.s[f.userSide], ga = res.s[1 - f.userSide];
@@ -300,9 +346,10 @@ function finishUserFixture(c, world, f, res, played, market = true) {
   const pos = leagueTable(c, world, f.league).findIndex((r) => r.club === c.user.club) + 1;
   c.lastPos = pos;
   if (sacked) { c.sackedAt = { pos, pts: leagueTable(c, world, f.league)[pos - 1].pts }; playOutSacked(c, world); }
-  else if (!nextUserFixture(c)) finishSeason(c, world);
+  else if (!nextLeagueFixture(c)) finishSeason(c, world);
   else {
     if (pos === 1) pushNews(c, `TOP OF THE TABLE AFTER ${f.round + 1} MATCHES`);
+    pressAfterMatch(c, { diff: gf - ga });   // U64
     expiryReminder(c, world, f);
     // U20 M4: the CPU market of the weeks passed, the window news
     if (market && hasMarket(c, world)) {
@@ -520,7 +567,7 @@ export function seasonMinutes(c) {
 /** Sacked mid-season: the quick engine plays the club's remaining matches; the season is finished, the career over. */
 function playOutSacked(c, world) {
   const l = leagueOf(c, c.user.league);
-  for (let f = nextUserFixture(c); f; f = nextUserFixture(c)) l.res[f.round][f.k] = simFixture(c, world, l, f.round, f.k);
+  for (let f = nextLeagueFixture(c); f; f = nextLeagueFixture(c)) l.res[f.round][f.k] = simFixture(c, world, l, f.round, f.k);
   playWeeksTo(c, world, c.G);
   c.week = c.G;
   c.finished = true;
@@ -588,6 +635,7 @@ export function recordUserResult(c, world, result, { market = true } = {}) {
   }
   g.sort((x, y) => x[2] - y[2] || x[0] - y[0]);
   const res = { s: [result.score[0] | 0, result.score[1] | 0], g, u: 1 };
+  if (f.cup) { if (Array.isArray(result.pens)) res.p = [result.pens[0] | 0, result.pens[1] | 0]; settle(res, `${c.seed}:${c.year}:${f.id}`, 0); }   // U64: a tie always has a winner
   const played = Array.isArray(result.played) && result.played.length ? result.played : null;
   return finishUserFixture(c, world, f, res, played || defaultPlayed(c, world), market);
 }
@@ -601,6 +649,11 @@ export function simulateUserMatch(c, world, { lineup = null, market = true } = {
   const f = nextUserFixture(c);
   if (!f || c.finished || isSacked(c)) return null;
   const l = leagueOf(c, f.league), us = userStrength(c, world, lineup);
+  if (f.cup) {   // U64
+    const cup = c.cups.list.find((x) => x.k === f.cup), of = (id) => strength(c, world, id);
+    const norm2 = leagueNorm(cup.rounds[f.cr].flatMap((t) => [of(t.h), of(t.a)]));
+    return finishUserFixture(c, world, f, simTie(c, cup, f.cr, f.k, of, norm2, { [c.user.club]: us.str }), defaultPlayed(c, world, us.xi), market);
+  }
   const res = simFixture(c, world, l, f.round, f.k, { [c.user.club]: us.str });
   return finishUserFixture(c, world, f, res, defaultPlayed(c, world, us.xi), market);
 }
@@ -680,6 +733,7 @@ function finishSeason(c, world) {
   const s = c.summary, me = s.user;
   pushNews(c, `SEASON OVER: ${clubName(world, c.user.club)} FINISH ${ordinal(me.pos)}`);
   if (me.champion) pushNews(c, 'CHAMPIONS! THE TITLE IS YOURS');
+  if (me.champion && c.cups) c.cups.honours.unshift({ y: c.year, t: 'LEAGUE TITLE' });   // U64
   if (me.promoted) pushNews(c, 'PROMOTED TO THE FIRST DIVISION!');
   if (me.relegated) pushNews(c, 'RELEGATED - A SAD DAY FOR THE CLUB');
   // U19 M3: prize money, then the board's verdict (its `met` is the goal rule; 'sacked' ends the career)
@@ -745,25 +799,50 @@ export function seasonSummary(c, world) {
  * seasonEndPeople on this season's world: contracts, retirements, ageing, youth) and the new
  * season is built on the new career world, returned too. null when the manager was sacked.
  */
-export function advanceSeason(c, world, data = null, { market = true } = {}) {
-  if (isSacked(c)) return null;
+export function advanceSeason(c, world, data = null, { market = true, job = null } = {}) {
+  if (isSacked(c) && !job) return null;   // U64: `job` = another club's offer (jobs.js jobOffers), also after a sacking
+  if (job && (!data || !jobOffers(c, world).some((o) => o.club === job))) return null;
   const s = c.summary || seasonSummary(c, world);
   const verdict = c.board?.last?.season === c.season ? c.board.last.verdict : null;
-  const history = [...(c.history || []), { season: c.season, league: c.user.league, pos: s.user.pos, pts: s.user.pts, ...(verdict ? { verdict } : {}) }];
+  const history = [...(c.history || []), { season: c.season, league: c.user.league, club: c.user.club, pos: s.user.pos, pts: s.user.pts, ...(verdict ? { verdict } : {}) }];
   let people = c.people || emptyPeople(), report = null, w2 = world;
   if (data) {
     ({ people, report } = seasonEndPeople(c, world, { minutes: seasonMinutes(c), club: c.club ? { grow: (p) => growFactor(c, p), focus: (p) => focusGain(c, p), lift: youthLift(c) } : null }));
     if (c.biz) people.rep = nextReputation(c, world, s, (lid) => leagueTable(c, world, lid));   // U62
+    const cr = cupRep(c), ru = world.clubById.get(c.user.club)?.reputation ?? 4;   // U64: cups won
+    if (cr && people.rep) people.rep[c.user.club] = clamp((people.rep[c.user.club] ?? Math.round(10 * ru)) + Math.round(10 * cr), 10, 100);
+    if (job) delete people.rsv;   // the new club's reserves are set up below
     w2 = careerWorld(data, people, c.year + 1);
   }
   const n = createCareer(w2, {
-    clubId: c.user.club, seed: (c.seed + 0x9e3779b9) >>> 0, comp: s.comp, year: c.year + 1, codes: c.codes, history,
-    people, finFrom: c.fin || null, boardFrom: c.board || null, biz: c.biz || null,
+    clubId: job || c.user.club, seed: (c.seed + 0x9e3779b9) >>> 0, comp: s.comp, year: c.year + 1, codes: c.codes, history,
+    people, finFrom: job ? null : c.fin || null, boardFrom: job ? null : c.board || null, biz: job ? null : c.biz || null,
   });
+  const order = Object.fromEntries(c.leagues.map((l) => [l.id, leagueTable(c, world, l.id).map((r) => r.club)]));   // U64
+  const cupsNow = () => { if (c.cups || c.biz) newCups(n, w2, { prev: order, cupWinner: c.cups?.list[0]?.win, honours: c.cups?.honours || [] }); };   // a save older than U64 gets its cups now
+  n.mgr = { rep: repAfter(c, world) };
+  if (job) {   // U64: another club: everything of its own; the scouts go with the manager
+    if (ensureReserves(n, w2)) refreshWorld(w2, n.people, n.year);
+    ensureBiz(n, w2);
+    if (c.scout) newSeasonScouts(n, w2, c.scout); else ensureScouts(n, w2);
+    ensureStaff(n, w2);
+    ensurePress(n);
+    cupsNow();
+    n.user.tactic = c.user.tactic;
+    if (market && w2.data) {
+      const o = cpuSummerOpening(n, w2);
+      if (o.moves.length || o.released.length) refreshWorld(w2, n.people, n.year);
+      for (const t of cpuBidsForUser(n, w2).news) pushNews(n, t);
+    }
+    pushNews(n, `A NEW JOB: YOU TAKE OVER AT ${clubName(w2, job)}`);
+    return { career: n, world: w2 };
+  }
   const bizNews = c.biz ? newSeasonBiz(n, w2, c.biz, { relegated: s.user.relegated }) : [];   // U62
   for (const t of bizNews) pushNews(n, t);
   if (c.scout) newSeasonScouts(n, w2, c.scout);
   if (c.club) newSeasonStaff(n, w2, c.club);   // U63
+  ensurePress(n);   // U64
+  cupsNow();   // U64
   n.user.tactic = c.user.tactic;
   const pm = seasonMinutes(c);   // U61: last season's share of the games by player (reserves.js squadRoles)
   if (pm) n.prevMin = Object.fromEntries(Object.entries(pm).filter(([, v]) => v > 0));
@@ -814,6 +893,8 @@ export function prepareCareer(c, data) {
   if (!c.biz && ensureBiz(c, w) && !c.md) pushNews(c, 'SPONSORS WAIT FOR YOUR ANSWER - SEE BUSINESS');   // U62
   ensureScouts(c, w);
   ensureStaff(c, w);   // U63
+  ensurePress(c);   // U64
+  if (!c.cups && !c.md && !c.finished) newCups(c, w);   // U64: from the first match of a season
   return w;
 }
 export function migrateCareer(c, world) {

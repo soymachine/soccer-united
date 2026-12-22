@@ -449,7 +449,7 @@ export function createMenus({ teams, options, env }) {
     ts.kit = resolveKits(th, ta, ['home', 'home']).kits.slice();
     pre.human = mt.userSide | 0; pre.cup = null;
     pre.mgr = { teams: [th, ta], fixture: mt.id };
-    pre.sel = { mode: 'cpu', home: th.code, away: ta.code, kits: ts.kit.slice(), online: null, humanSide: mt.userSide | 0,
+    pre.sel = { mode: 'cpu', home: th.code, away: ta.code, kits: ts.kit.slice(), online: null, humanSide: mt.userSide | 0, ...(mt.knockout ? { knockout: true } : {}),   // U64: a cup tie
       mgr: { id: mt.id, userSide: mt.userSide | 0, ...(mt.cond ? { cond: mt.cond } : {}) }, ...(mt.rules ? { rules: mt.rules } : {}) };   // U21: season rules
     pre.picks = [null, null];
     pre.seed = (Math.imul(m.t + 29, 2654435761) >>> 0);

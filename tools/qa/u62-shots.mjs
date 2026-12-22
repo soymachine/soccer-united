@@ -67,6 +67,15 @@ async function run(D) {
   await click('st:tab:2'); await snap('morale'); await click('st:promise:0');
   const sf = await page.evaluate(() => { const k = __SU.game.menus.mgr.career.club; return [!!k.men.coach, !!k.men.doctor, k.focus.length, Object.keys(k.vows).length]; });
   if (JSON.stringify(sf) !== '[true,true,2,1]') fail(`${D.tag}: staff ${JSON.stringify(sf)}`);
+  // U64: the cups, a cup tie in the hub, the job offers
+  await page.evaluate(() => { const mg = __SU.game.menus.mgr; let n = 0; while (!mg.career.cups.list.some((x) => !x.win && mg.career.md >= x.at[x.rounds.length - 1]) && n++ < 40) { mg.simulate(); mg.career.board.conf = 80; } });
+  await go('mgrhub'); await snap('cup_hub'); await click('hub:sim'); await snap('cups');
+  const scr = await page.evaluate(() => __SU.game.menus.m?.screen ?? __SU.game.menus.screen); void scr;
+  await page.evaluate(() => { const mg = __SU.game.menus.mgr; mg.career.press.q = { t: 'down', md: mg.career.md }; });
+  await go('mgrhub'); await click('hub:press'); await snap('press');
+  await page.evaluate(() => __SU.game.ui.runtime.closeModal?.());
+  await page.evaluate(() => { const mg = __SU.game.menus.mgr; let n = 0; while (!mg.career.finished && n++ < 60) { mg.simulate(); mg.career.board.conf = 80; } });
+  await go('mgrcups'); await snap('cups_end'); await go('mgrend'); await snap('end'); await go('mgrjobs'); await snap('jobs');
   if (errs.length) fail(`${D.tag}: ${errs.join(' | ')}`);
   await ctx.close();
 }

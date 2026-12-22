@@ -11,7 +11,8 @@ import { tvFactor } from '../src/game/manager/events.js';
 const rd = (f) => JSON.parse(fs.readFileSync(new URL(`../data/manager/1990/${f}`, import.meta.url)));
 const D = { leagues: rd('leagues.json'), clubs: rd('clubs.json'), players: rd('players.json') };
 const start = (clubId = 'eng-coventry', seed = 7) => { const c = S.createCareer(careerWorld(D, null), { clubId, seed }); return { c, w: S.prepareCareer(c, D) }; };
-const play = (c, w, n) => { for (let i = 0; i < n && !c.finished; i++) S.simulateUserMatch(c, w); };
+const step = (c, w) => { S.simulateUserMatch(c, w); while (S.nextUserFixture(c)?.cup) S.simulateUserMatch(c, w); };   // U64: a matchday, then the cup ties due
+const play = (c, w, n) => { for (let i = 0; i < n && !c.finished; i++) step(c, w); };
 const adds = (f) => assert.equal(f.bal, f.season.start + f.season.in - f.season.out);
 
 test('a new career has offers; the board signs by itself later; books add up', () => {
@@ -37,7 +38,7 @@ test('results deal: paid at the season end exactly when the place is reached', (
   for (const goal of [1, 24]) {
     const { c, w } = start(); B.signSponsor(c, 'shirt', 1); c.biz.shirt.goal = goal;
     const bonus = c.biz.shirt.bonus; let safe = 0;
-    while (!c.finished && safe++ < 60) { S.simulateUserMatch(c, w); c.board.conf = 60; }
+    while (!c.finished && safe++ < 60) { step(c, w); c.board.conf = 60; }
     const got = c.fin.log.filter((e) => e.k === 'sponsor' && e.amt === bonus).length;
     assert.equal(got, c.summary.user.pos <= goal ? 1 : 0); adds(c.fin);
   }
@@ -46,7 +47,7 @@ test('results deal: paid at the season end exactly when the place is reached', (
 test('TV: chosen before the first match only; per-match pays on TV days; it grows in the nineties', () => {
   const { c, w } = start('eng-liverpool'); assert.ok(B.setTv(c, 'match'));
   const tv = [], on = [];
-  for (let i = 0; i < 12; i++) { const f = S.nextUserFixture(c); on.push(B.onTv(c, w, f)); const t0 = c.fin.season.tv; S.simulateUserMatch(c, w); tv.push(c.fin.season.tv - t0); }
+  for (let i = 0; i < 12; i++) { const f = S.nextUserFixture(c); on.push(B.onTv(c, w, f)); const t0 = c.fin.season.tv; step(c, w); tv.push(c.fin.season.tv - t0); }
   assert.ok(on.includes(true) && on.includes(false));
   const lo = Math.max(...tv.filter((_, i) => !on[i])), hi = Math.min(...tv.filter((_, i) => on[i]));
   assert.ok(hi > lo); assert.equal(B.setTv(c, 'share'), false);
@@ -76,23 +77,23 @@ test('bank: instalments pay the loan off exactly; early payoff is cheaper; no lo
   assert.equal(B.loanQuote(c, w, 2, 0).ok, false);
   const c2 = JSON.parse(JSON.stringify(c)); assert.ok(B.payoffOf(c2.biz.loans[0]) < q.amt + q.int);
   let paid = 0; c.board.conf = 90;
-  while (!c.finished) { S.simulateUserMatch(c, w); c.board.conf = 90; for (const e of c.fin.log) { if (e.md !== c.md) break; if (e.k === 'loanpay') paid -= e.amt; } }
+  while (!c.finished) { step(c, w); c.board.conf = 90; for (const e of c.fin.log) { if (e.md !== c.md) break; if (e.k === 'loanpay') paid -= e.amt; } }
   assert.equal(c.biz.loans.length, 0); assert.ok(Math.abs(paid - (q.amt + q.int)) <= q.n, `${paid} ${q.amt + q.int}`); adds(c.fin);
 });
 
 test('debt crisis: interest, frozen transfers, players listed; it ends with the debt', () => {
   const { c, w } = start(); const cut = c.fin.bal + 3e6; c.fin.bal -= cut; c.fin.season.out += cut;
-  for (let i = 0; i < 10; i++) { c.board.conf = 90; S.simulateUserMatch(c, w); }
+  for (let i = 0; i < 10; i++) { c.board.conf = 90; step(c, w); }
   assert.ok(c.biz.frozen && c.fin.budget.transfer === 0); assert.ok(c.fin.log.some((e) => e.k === 'interest'));
   assert.ok(Object.keys(c.mkt.listed).length >= 2); assert.equal(B.loanQuote(c, w, 0, 0).ok, false);
-  c.fin.bal += 1e7; c.fin.season.in += 1e7; S.simulateUserMatch(c, w);
+  c.fin.bal += 1e7; c.fin.season.in += 1e7; step(c, w);
   assert.equal(c.biz.frozen, 0); assert.ok(c.fin.budget.transfer > 0); adds(c.fin);
 });
 
 test('seasons: contracts and works carry over, reputation moves for every club, the ground does not', () => {
   let { c, w } = start('eng-liverpool'); B.signSponsor(c, 'shirt', 2); B.signSponsor(c, 'kit', 0);
   const cap = stadium(w.clubById.get('eng-liverpool'), w).cap;
-  while (!c.finished) { S.simulateUserMatch(c, w); c.board.conf = 80; }
+  while (!c.finished) { step(c, w); c.board.conf = 80; }
   const r = S.advanceSeason(c, w, D); c = r.career; w = r.world;
   assert.equal(c.biz.shirt.kind, 'long'); assert.ok(c.biz.kit); assert.deepEqual(c.biz.boards, [null, null, null]); assert.ok(!c.biz.offers.shirt);
   const ch = Object.keys(c.people.rep); assert.ok(ch.length > 60);

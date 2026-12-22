@@ -6220,3 +6220,11 @@ Stream G2 (UI-U21 §6.1 row G2): every INTERNATIONAL CUP screen and the TEAM EDI
 - Tests: new `manager-u63-staff` (6); it caught the facilities being free (cost NaN), fixed. Tools: `tools/qa/u63-staff.mjs`; `u62-shots.mjs` also clicks through the staff screen.
 - Verified: manager tests pass except the time limit of `manager-m4-cpu` test 7 on a loaded machine. Design §3 in `docs/design/MANAGER-DEPTH.md`.
 - Open: contract demands do not react to morale yet; not deployed.
+
+## U64/copas-y-carrera — 2026-12-22
+- Round 4 of the manager depth plan: new `src/game/manager/cups.js`, `jobs.js`, `press.js`, `src/game/view/mgr-ui/cups.js` (screens CUPS and JOB OFFERS). Wired in `season.js` (cup ties as fixtures, `advanceSeason({ job })`, league titles in the honours), `staff.js` (mood in cup ties), hub, season summary, sacked screen, nav; `menus.js` passes `knockout` to a manager match.
+- History rows also keep the club.
+- Tests: new `manager-u64-cups` (6); the U62 / U63 tests step by matchday (cup ties in between). Tools: `u64-cups.mjs`, `u64-match.mjs` (a tie on the pitch to penalties, recorded), `u62-shots.mjs` extended.
+- Verified: manager tests pass (`manager-m4-cpu` runs apart, on an idle machine); screens checked in full and compact.
+- Docs: `docs/design/MANAGER-DEPTH.md` §4, report `docs/research/U63-U64-CLUB-Y-COPAS.md`.
+- Open: European ties are single matches; instalments, crowd advantage, brands in the match and morale in contracts not done; not deployed.

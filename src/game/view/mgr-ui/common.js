@@ -18,10 +18,10 @@ const C = UI;
 
 /** The rail: frame.js NAV_ITEMS + TRANSFERS after OFFERS + CONTROLS at the end (U24, D-U24-6). */
 export const MGR_NAV = Object.freeze([
-  ...NAV_ITEMS.slice(0, 5),
+  ...NAV_ITEMS.slice(0, 6),
   { id: 'scouts', icon: ICON.search, label: 'SCOUTS', help: 'YOUR SCOUTS, THEIR REPORTS AND THE NEXT RIVAL' },   // U62
   { id: 'transfers', icon: ICON.chart, label: 'TRANSFERS', help: "THIS SEASON'S MOVES" },
-  ...NAV_ITEMS.slice(5),
+  ...NAV_ITEMS.slice(6),
   { id: 'controls', icon: ICON.pad, label: 'CONTROLS', help: 'KEYS AND PAD BUTTONS FOR THE MATCHES' },
 ]);
 
@@ -68,6 +68,7 @@ export function createShell(ms, api) {
     league: (ui) => [
       { label: 'LEAGUE TABLE', run: () => api.openTable() },
       { label: 'RESULTS', run: () => { if (!api.openResults()) ui.toast({ kind: 'info', lines: ['NO RESULTS YET'] }); } },
+      { label: 'CUPS', disabled: !api.c().cups, run: () => api.openCups() },   // U64
       { label: 'TOP SCORERS', run: () => api.openScorers() },
       { label: 'NEWS', run: () => api.openNews() },
     ],
@@ -83,6 +84,7 @@ export function createShell(ms, api) {
       case 'tactics': if (api.hasTactics()) api.tactics(); return;
       case 'market': api.openMarket(); return;
       case 'offers': api.openOffers(); return;
+      case 'cups': api.openCups(); return;
       case 'staff': api.openStaff(); return;
       case 'scouts': api.openScouts(); return;
       case 'transfers': api.openTrf(); return;

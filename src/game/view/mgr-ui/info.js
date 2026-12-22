@@ -3,6 +3,7 @@
 // (scrollable feed), PRE-SEASON REPORT (the season's new rules from c.report.rules, leavers, youth,
 // risers, fallers), SEASON SUMMARY (mgrend) and SACKED (bare frame: the career is over).
 
+import { jobOffers } from '../../manager/jobs.js';   // U64
 import { UI } from '../../ui/palette.js';
 import { T, TR, TC, fit, pane, fillRect, meter, POS_INK } from '../../ui/kit.js';
 import { table, button, tabs } from '../../ui/widgets.js';
@@ -321,6 +322,8 @@ export function createEnd(ms, api, shell) {
     if (sacked) button(ui, 'en:continue', bx - 80, Y1 - 15, 'CONTINUE', { w: 80, kind: 'primary', group: 'acts', fire: () => api.hub() });
     else {
       bx -= 60; button(ui, 'en:hub', bx, Y1 - 15, 'HUB', { w: 60, group: 'acts', fire: () => api.hub(), help: 'BACK TO THE HUB' });
+      const nj = jobOffers(cr, w).length;
+      if (nj) { bx -= 96; button(ui, 'en:jobs', bx + 2, Y1 - 15, `JOB OFFERS ${nj}`, { w: 90, group: 'acts', fire: () => api.openJobs(), help: 'OTHER CLUBS WANT YOU' }); }   // U64
       bx -= 106; button(ui, 'en:next', bx, Y1 - 15, 'NEXT SEASON', { w: 100, kind: 'primary', group: 'acts', fire: () => api.nextSeason(), help: 'PROMOTIONS, NEW CONTRACTS, A NEW BUDGET' });
     }
     if (!/^(en|nav):/.test(ui.focusId || '')) ui.focus(sacked ? 'en:continue' : 'en:next');
@@ -333,7 +336,7 @@ export function createSacked(ms, api) {
   function draw(ui, uctx) {
     ms.v2rt = ui;
     const cr = api.c(), w = api.world(), b = cr.board, sk = b?.sacked;
-    const rect = bareFrame(ui, uctx, 'MANAGER', { right: 'THE CAREER IS OVER', rightInk: C.R, ic: ICON.warn });
+    const rect = bareFrame(ui, uctx, 'MANAGER', { right: 'YOU LOST YOUR JOB', rightInk: C.R, ic: ICON.warn });
     const L = ui.layer, compact = uctx.mode === 'compact';
     const X0 = rect.x0 + 6, X1 = rect.x1 - 6, Y0 = rect.y0 + 4, Y1 = rect.y1 - 4;
     const cx = (X0 + X1) >> 1;
@@ -343,7 +346,7 @@ export function createSacked(ms, api) {
     let y = Y0 + 2;
     TC(L, 'SACKED', cx, y, C.R, { scale: compact ? 2 : 3 }); y += compact ? 18 : 26;
     TC(L, fit(`${clubName(w, cr.user.club)} - ${sk.season}`, X1 - X0), cx, y, C.Y); y += 11;
-    TC(L, fit(sk.reason === 'results' ? `AFTER MATCHDAY ${sk.md} THE BOARD HAS LOST PATIENCE` : 'THE SEASON FELL FAR SHORT OF THE TARGET', X1 - X0), cx, y, C.W); y += 10;
+    TC(L, fit(sk.reason === 'money' ? 'THE CLUB IS BANKRUPT' : sk.reason === 'results' ? `AFTER MATCHDAY ${sk.md} THE BOARD HAS LOST PATIENCE` : 'THE SEASON FELL FAR SHORT OF THE TARGET', X1 - X0), cx, y, C.W); y += 10;
     TC(L, fit(`TARGET: ${goalText(b.goal, w.leagueById.get(cr.user.league))} - CONFIDENCE ${Math.round(b.conf)}%`, X1 - X0), cx, y, C.GR); y += 13;
     const rows = careerRows(cr).map((h, i) => ({ i, ...h, lg: asciiName(w.leagueById.get(h.league)?.name || h.league) }));
     table(ui, 'sk:list', [px0, y, px0 + pw, Y1 - 32], {
@@ -357,10 +360,11 @@ export function createSacked(ms, api) {
       rows, rowKey: (r) => r.i, selectOnFocus: false, empty: 'NO SEASONS',
     });
     TC(L, fit(`MATCHES IN CHARGE ${b.games | 0} - BALANCE LEFT ${fmtMoney(cr.fin?.bal ?? 0)}`, X1 - X0), cx, Y1 - 29, C.W);
-    const bw = 104;
-    button(ui, 'sk:new', cx - bw - 4, Y1 - 15, 'NEW CAREER', { w: bw, kind: 'primary', group: 'acts', fire: () => api.newCareer(), help: 'START AGAIN AT ANOTHER CLUB' });
+    const bw = 104, nj = jobOffers(cr, w).length;
+    if (nj) button(ui, 'sk:jobs', cx - bw - 4 - bw - 8, Y1 - 15, `JOB OFFERS ${nj}`, { w: bw, kind: 'primary', group: 'acts', fire: () => api.openJobs(), help: 'OTHER CLUBS GIVE YOU A CHANCE' });   // U64
+    button(ui, 'sk:new', cx - bw - 4, Y1 - 15, 'NEW CAREER', { w: bw, kind: nj ? 'normal' : 'primary', group: 'acts', fire: () => api.newCareer(), help: 'START AGAIN AT ANOTHER CLUB' });
     button(ui, 'sk:menu', cx + 4, Y1 - 15, 'MAIN MENU', { w: bw, group: 'acts', fire: () => api.mainMenu(), help: 'BACK TO THE TITLE SCREEN' });
-    if (!/^sk:/.test(ui.focusId || '')) ui.focus('sk:new');
+    if (!/^sk:/.test(ui.focusId || '')) ui.focus(nj ? 'sk:jobs' : 'sk:new');
     void section; void fillRect;
   }
   return { id: 'sacked', draw, event: (ev) => ev.type !== 'back' };

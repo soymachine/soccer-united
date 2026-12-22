@@ -63,3 +63,29 @@ State `c.club`. An empty post, normal training and level 1 facilities are exactl
 
 Check: `node tools/qa/u63-staff.mjs` (3 seasons, 2 seeds, Barcelona): normal 55.5 points a season, everything at
 the best 58.3; injured per match 0.43 normal, 0.25 light, 0.64 hard.
+
+## 4. Cups, jobs, press (`cups.js`, `jobs.js`, `press.js`; screens CUPS, JOB OFFERS)
+
+**Cups** (`c.cups`, made before the first match of a season; a career saved in mid-season gets them the next one).
+
+| Cup | Clubs | Rounds due after (share of the league) | Who |
+|---|---|---|---|
+| National (SPANISH CUP...) | 32 | .12 .3 .5 .7 .9 | first division + best of the second; the user's club always |
+| CONTINENTAL CUP | 16 | .2 .4 .6 .8 | places 1–3 of the five first divisions + 1 |
+| MERIDIAN CUP | 16 | .2 .4 .6 .8 | places 4–6 + the national cup winner |
+
+- First season: by reputation. Only one European cup is kept: the user's, else the Continental to follow.
+- One match per tie; a lower division plays at home. Level: extra time and penalties, on the pitch the match rules of WORLD FINALS (`knockout`).
+- A tie is the user's next fixture when it is due (`nextUserFixture`, field `cup`) and is not a matchday: `c.md`, the market and the works stand still. Fatigue, injuries and form do count.
+- Money: half the gate (more in later rounds) and a prize per round won. Board: +1.5 / +2 a round, +8 the cup, −4 out against a lower division. Reputation: +0.1 / +0.2 / +0.4.
+- Honours (`c.cups.honours`): cups and league titles, kept for the whole career.
+
+**Jobs** (`c.mgr.rep`, 1–10): starts at the club's reputation; goal met +0.4, missed −0.5, title or promotion +0.8, cup +0.4,
+relegation −0.8, sacked −1. At the season end up to three clubs up to 0.8 above his name may call; sacked, two or three up to
+0.5 below it, so the career goes on. `advanceSeason(c, w, data, { job })` opens the new club with its own money, board, contracts, staff and
+cups; the scouts and the honours go with the manager.
+
+**Press** (`c.press`): one question after three wins or defeats in a row, a heavy defeat or going out of a cup, at most one
+every five matchdays. Two answers trade the squad's mood against the board's confidence; no answer = NO COMMENT.
+
+Checks: `tools/qa/u64-cups.mjs` (seasons), `tools/qa/u64-match.mjs` (a tie played on the pitch to penalties), `tools/qa/u62-shots.mjs`.

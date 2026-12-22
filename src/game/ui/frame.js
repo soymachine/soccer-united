@@ -40,6 +40,7 @@ export const NAV_ITEMS = Object.freeze([
   { id: 'board', icon: ICON.star, label: 'BOARD', help: 'WHAT THE BOARD EXPECTS' },
   { id: 'league', icon: ICON.list, label: 'LEAGUE', help: 'TABLE AND FIXTURES' },
   { id: 'results', icon: ICON.ball, label: 'RESULTS', help: 'RESULTS AND SCORERS' },
+  { id: 'cups', icon: ICON.cup, label: 'CUPS', help: 'THE NATIONAL CUP, EUROPE AND YOUR TROPHIES' },   // U64
   { id: 'news', icon: ICON.news, label: 'NEWS', help: 'THE INBOX' },
   { id: 'save', icon: ICON.disk, label: 'SAVE', help: 'SAVE THE CAREER' },
 ]);
@@ -50,7 +51,7 @@ export const COMPACT_TABS = Object.freeze([
   { id: 'squad', icon: ICON.shirt, label: 'SQUAD', ids: ['squad', 'tactics', 'staff'], help: 'PLAYERS, LINE-UP AND TACTICS' },
   { id: 'market', icon: ICON.swap, label: 'MARKET', ids: ['market', 'offers', 'transfers', 'scouts'], help: 'MARKET, OFFERS AND TRANSFERS' },
   { id: 'club', icon: ICON.money, label: 'CLUB', ids: ['club', 'contracts', 'finances', 'business', 'board', 'save'], help: 'CONTRACTS, FINANCES, BOARD, SAVE' },
-  { id: 'league', icon: ICON.list, label: 'LEAGUE', ids: ['league', 'results', 'news'], help: 'TABLE, RESULTS AND NEWS' },
+  { id: 'league', icon: ICON.list, label: 'LEAGUE', ids: ['league', 'results', 'cups', 'news'], help: 'TABLE, RESULTS AND NEWS' },
 ]);
 
 /** Bottom-bar hints per device: [cap, text, kind]. */

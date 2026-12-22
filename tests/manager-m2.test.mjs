@@ -217,7 +217,7 @@ test('season end: champions, promotion / relegation by the data counts, next sea
   for (const id of up) assert.ok(eng1.includes(id), `promoted ${id} in eng1`);
   assert.equal(n.user.league, up.includes('eng-oldham') ? 'eng1' : 'eng2');
   // U19 M3: the history row also keeps the board's verdict (board.js boardSeasonEnd)
-  assert.deepEqual(n.history, [{ season: '1990-91', league: 'eng2', pos: s.user.pos, pts: s.user.pts, verdict: s.user.verdict }]);
+  assert.deepEqual(n.history, [{ season: '1990-91', league: 'eng2', club: n.user.club, pos: s.user.pos, pts: s.user.pts, verdict: s.user.verdict }]);
   assert.equal(n.codes['eng-oldham'], c.codes['eng-oldham']);
 });
 

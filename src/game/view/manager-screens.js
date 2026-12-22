@@ -42,7 +42,7 @@ import { createMgrUi } from './mgr-ui/index.js';   // U21 B-MKT: the v2 screens 
 
 const SCREENS = new Set(['mgr', 'mgrleague', 'mgrclub', 'mgrhub', 'mgrtable', 'mgrresults', 'mgrscorers', 'mgrsquad', 'mgrnews', 'mgrend',
   'mgrcontracts', 'mgrplayer', 'mgrfin', 'mgrboard', 'mgrreport', 'mgrsacked',   // U19 M3
-  'mgrbiz', 'mgrscouts', 'mgrstaff',   // U62, U63 (v2 UI only)
+  'mgrbiz', 'mgrscouts', 'mgrstaff', 'mgrcups', 'mgrjobs',   // U62, U63, U64 (v2 UI only)
   'mgrmarket', 'mgrcard', 'mgroffers', 'mgrtrf', 'mgrleave']);   // U20 M4
 const W = IDX.WHITE, G = IDX.GREY, R = IDX.RED;
 const COUNTRY = { ENG: 'ENGLAND', ESP: 'SPAIN', ITA: 'ITALY', GER: 'WEST GERMANY', FRA: 'FRANCE' };
@@ -186,6 +186,16 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
     env.actions('figures', []);
     to0(r.career.report ? 'mgrreport' : 'mgrhub');
   }
+  /** U64: another club for next season (jobs.js jobOffers), also after a sacking. */
+  function takeJob(clubId) {
+    const cr = c(), r = cr && advanceSeason(cr, world(), ms.data, { job: clubId });
+    if (!r) return false;
+    ms.career = r.career; ms.world = r.world; ms.endShown = false; ms.cSel = 0; ms.note = null; ms.card = null; ms.mkMemo = null; ms.oSel = 0; ms.offer = null;
+    save();
+    env.actions('figures', []);
+    to0('mgrhub');
+    return true;
+  }
   /** U19 M3: the saved tactic (localStorage su.tac.<code>, shirt numbers) follows the players by id after a squad change. */
   function remapSavedTactic(oldTeam, newTeam) {
     const st = env.tacticStorage?.() ?? globalThis.localStorage;
@@ -257,8 +267,11 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
     const cr = c(), f = cr && nextUserFixture(cr);
     if (!f) return;
     simulateUserMatch(cr, world(), { lineup: savedLineup() });
+    if (f.cup) { afterCupTie(f.cup); return; }   // U64
     afterMatchday(f.round);
   }
+  /** U64: after a cup tie the CUPS screen shows the round. */
+  function afterCupTie(k) { save(); ms.cupTab = k; ms.cupFocus = true; env.actions('figures', []); to0('mgrcups'); }
   function afterMatchday(round) {
     save();
     ms.rRound = round; ms.rNext = 'mgrhub';
@@ -268,12 +281,13 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
     const cr = c(), f = cr && nextUserFixture(cr);
     if (!f || (id && f.id !== id)) return false;
     recordUserResult(cr, world(), result);
-    ms.lastRound = f.round;
+    ms.lastRound = f.round; ms.lastCup = f.cup || null;
     save();
     return true;
   }
   function continueAfterMatch() {
     if (!c()) { to('play'); return; }
+    if (ms.lastCup) { afterCupTie(ms.lastCup); return; }   // U64
     ms.rRound = ms.lastRound ?? Math.max(0, playedRounds(c()) - 1); ms.rNext = 'mgrhub';
     env.actions('figures', []);
     to('mgrresults');
@@ -777,7 +791,7 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
         out.forEach((it, i) => { it.x = i < HUB_ROWS ? 24 : 172; it.y = 121 + 9 * (i % HUB_ROWS); });
         return out;
       }
-      case 'mgrtable': case 'mgrscorers': case 'mgrsquad': case 'mgrnews': case 'mgrfin': case 'mgrboard': case 'mgrbiz': case 'mgrscouts': case 'mgrstaff':
+      case 'mgrtable': case 'mgrscorers': case 'mgrsquad': case 'mgrnews': case 'mgrfin': case 'mgrboard': case 'mgrbiz': case 'mgrscouts': case 'mgrstaff': case 'mgrcups': case 'mgrjobs':
         return [{ label: 'BACK', x: 140, y: 228, fire: () => hub() }];
       case 'mgrcontracts':
         return [{ label: 'BACK', x: 140, y: 228, fire: () => hub() }];
@@ -1694,11 +1708,11 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
   const V2_OF = { mgrhub: 'hub', mgrmarket: 'market', mgrcard: 'market', mgroffers: 'offers', mgrtrf: 'trf',
     // U21 C: the rest of the manager (blocks 2-4)
     mgr: 'entry', mgrleague: 'leaguePick', mgrclub: 'clubPick',
-    mgrcontracts: 'contracts', mgrplayer: 'contracts', mgrleave: 'leave', mgrfin: 'fin', mgrboard: 'board', mgrbiz: 'biz', mgrscouts: 'scouts', mgrstaff: 'staff',
+    mgrcontracts: 'contracts', mgrplayer: 'contracts', mgrleave: 'leave', mgrfin: 'fin', mgrboard: 'board', mgrbiz: 'biz', mgrscouts: 'scouts', mgrstaff: 'staff', mgrcups: 'cups', mgrjobs: 'jobs',
     mgrtable: 'table', mgrresults: 'results', mgrscorers: 'scorers', mgrsquad: 'squad', mgrnews: 'news',
     mgrreport: 'report', mgrend: 'end', mgrsacked: 'sacked' };
   const V2_PRE = new Set(['entry', 'leaguePick', 'clubPick']);              // no career needed
-  const V2_SACKED = new Set(['sacked', 'end', 'results', 'table', 'scorers', 'news']);   // a sacked career's screens
+  const V2_SACKED = new Set(['sacked', 'end', 'results', 'table', 'scorers', 'news', 'jobs']);   // a sacked career's screens
   ms.uiLegacy = /[?&]ui=legacy\b/.test(globalThis.location?.search || '');
   let v2ui = null;
   const v2api = {
@@ -1708,7 +1722,7 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
     saveAndQuit: () => { save(); env.actions('mainMenu'); },
     openTrf: () => { ms.tPageT = 0; to0('mgrtrf'); },
     openSquadStatus: () => { ms.sqPage = 0; to('mgrsquad'); },
-    openFinances: () => to0('mgrfin'), openBoard: () => to0('mgrboard'), openBusiness: () => to0('mgrbiz'), openScouts: () => to0('mgrscouts'), openStaff: () => to0('mgrstaff'), openReport: () => to0('mgrreport'),
+    openFinances: () => to0('mgrfin'), openBoard: () => to0('mgrboard'), openBusiness: () => to0('mgrbiz'), openScouts: () => to0('mgrscouts'), openStaff: () => to0('mgrstaff'), openCups: () => to0('mgrcups'), openJobs: () => to0('mgrjobs'), takeJob, openReport: () => to0('mgrreport'),
     openSummary: () => to('mgrend'),
     openResults: () => { const cr = c(); if (!cr || playedRounds(cr) === 0) return false; ms.rRound = Math.max(0, playedRounds(cr) - 1); ms.rNext = 'mgrhub'; to('mgrresults'); return true; },
     openScorers: () => { const cr = c(); ms.sLeague = Math.max(0, cr.leagues.findIndex((l) => l.id === cr.user.league)); to('mgrscorers'); },

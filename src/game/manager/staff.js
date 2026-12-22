@@ -129,22 +129,24 @@ export function answerTalk(c, id, how) {
  * After a user matchday. `onIds` = the set of player ids who played, `outIds` = the injured (they do not
  * complain), `outcome` 1 / 0 / -1. → { news, leave: ids who ask to be sold }
  */
-export function staffAfterMatch(c, world, { onIds, outIds, outcome }) {
+export function staffAfterMatch(c, world, { onIds, outIds, outcome, cup = false }) {
   const K = c.club, M = STF.mor, T = STF.talk, news = [], leave = [], md = c.md | 0, sq = world.squadOf(c.user.club);
   const here = new Set(sq.map((p) => p.id)), rows = [];
   for (const o of [K.mor, K.vows, K.cool]) for (const id of Object.keys(o)) if (!here.has(id)) delete o[id];
   K.talks = K.talks.filter((t) => here.has(t.id)); K.focus = K.focus.filter((f) => world.playerById.get(f.id)?.club === c.user.club);
   for (const p of sq) {
     const role = roleOf(world, c.user.club, p.id), on = onIds.has(p.id), out = outIds.has(p.id);
-    const d = (outcome > 0 ? M.win : outcome < 0 ? M.loss : 0) + (on ? M.play : out ? 0 : M.miss[role]);
+    const d = (outcome > 0 ? M.win : outcome < 0 ? M.loss : 0) + (on ? M.play : out || cup ? 0 : M.miss[role]);
     bump(c, p.id, d + M.drift * (M.start - moraleOf(c, p.id)));
     const v = K.vows[p.id];
     if (v) {
-      if (!out) { v.left--; if (on) v.need--; }
+      if (on) v.need--;
+      if (!out && (!cup || on)) v.left--;
       if (v.need <= 0) { delete K.vows[p.id]; bump(c, p.id, T.kept); news.push(`${p.short} THANKS YOU FOR KEEPING YOUR WORD`); }
       else if (v.left < v.need) { delete K.vows[p.id]; bump(c, p.id, T.broken); leave.push(p.id); news.push(`BROKEN PROMISE: ${p.short} WANTS TO LEAVE`); }
     } else if (moraleOf(c, p.id) < M.angry && (role === 'key' || role === 'xi') && !p.loan && !out && (K.cool[p.id] || 0) <= md && !K.talks.some((t) => t.id === p.id)) rows.push(p);
   }
+  if (cup) return { news, leave };   // U64: a cup tie counts for the mood and the promises only
   // nobody answered: he takes it as a no
   for (const t of K.talks.filter((x) => md - x.md >= T.wait)) answerTalk(c, t.id, 'no');
   // at most one new talk a matchday, the best player first

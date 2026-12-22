@@ -10,7 +10,8 @@ import { careerWorld } from '../src/game/manager/people.js';
 const rd = (f) => JSON.parse(fs.readFileSync(new URL(`../data/manager/1990/${f}`, import.meta.url)));
 const D = { leagues: rd('leagues.json'), clubs: rd('clubs.json'), players: rd('players.json') };
 const start = (clubId = 'eng-liverpool', seed = 7) => { const c = S.createCareer(careerWorld(D, null), { clubId, seed }); return { c, w: S.prepareCareer(c, D) }; };
-const play = (c, w, n) => { for (let i = 0; i < n && !c.finished; i++) { S.simulateUserMatch(c, w); c.board.conf = 80; } };
+const step = (c, w) => { S.simulateUserMatch(c, w); while (S.nextUserFixture(c)?.cup) S.simulateUserMatch(c, w); };   // U64: a matchday, then the cup ties due
+const play = (c, w, n) => { for (let i = 0; i < n && !c.finished; i++) { step(c, w); c.board.conf = 80; } };
 
 test('the club\'s own men and normal training are neutral; a career without c.club has no factors', () => {
   const { c } = start(); c.club.level.train = 1;
