@@ -6305,3 +6305,12 @@ Stream G2 (UI-U21 §6.1 row G2): every INTERNATIONAL CUP screen and the TEAM EDI
 - Presentation only: sim, hashes and protocol unchanged.
 - Verified: pose sheets and match frames before / after (`docs/tracking/rounds/U70/`), node and browser suites. Tests: `anim` (one arm length in every key of every clip, ball over the head, elbows bent), `motion-critic` 7 rewritten (it asked for the stretched hands above the head).
 - Open: known `match-view` test 2; timing-limit tests under load.
+
+## U71/roulette-from-video — 2026-12-22
+- `skill_roulette` re-keyed from the owner's video of four real roulettes (`tools/anim/specs/gen/u71_roulette.mjs`, 9 keys): right sole on the ball with a long leg, drag back and turn, trunk folded over the ball with his back to the man, left sole takes it out pivoting on the right foot, exit with the right leg long behind. Planted feet are given on the pitch and brought to his turning frame, so the pivot foot does not slide. The video is third-party footage: neither it nor its frames are in the repo.
+- Drawn ball: `src/game/view/skill-ball.js` (match view and editor motion): it goes out under the sole, comes back under him while he turns and goes out again. It joins the sim's ball at both ends (at most about 0.55 m from it in between).
+- Presentation only: the sim (0.6 s, 360 deg, 1.8 m, ball ahead), hashes and protocol are unchanged.
+- The clip has no `contact` event any more (it pulled the foot to the side of the ball).
+- `u16_skills.mjs` / `u58_clips.py` no longer write the roulette. `u69-match.mjs --find skill5` lists the roulettes of a CPU match.
+- Verified: phases in the editor, three roulettes of CPU matches in three directions before / after (`docs/tracking/rounds/U71/`). Test `u71-roulette` (which sole is on the ball, pivot foot still, ball path without jumps).
+- Suites: browser 28 files pass. Node: `match-view` test 2 fails the same without U71; the timing tests of `critic-b2-net`, `manager-m4-cpu` and `u6-fix-game` failed under load and pass alone.

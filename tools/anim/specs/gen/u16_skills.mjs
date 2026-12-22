@@ -63,6 +63,4 @@ write('skill_dragback', [key('run', 4), key('shot', 5), key('pass', 0), key('idl
 write('skill_stepover', [key('idle', 0), key('pass', 1), key('shot', 1), key('run', 6), mkey('pass', 0), key('idle', 0)],
   { footDownL: [[0, 2]], footDownR: [[3, 5]], contact: { frame: 2, foot: 'R' } },
   'U17 stepover (feint to his left; skill_stepover_R = mirror): the right leg circles over the ball, the body dips, back over it. The ball does not move.');
-write('skill_roulette', [key('run', 4), key('shot', 5), key('pass', 0), key('idle', 0), mkey('shot', 5), mkey('pass', 0), key('run', 0)],
-  { footDownL: [[1, 2]], footDownR: [[4, 5]], contact: { frame: 1, foot: 'R' } },
-  'U17 roulette (spin to his left; skill_roulette_R = mirror): right sole drags it back as he turns, back to the defender, left sole takes it on; the sim spins his facing 360 deg.');
+// skill_roulette: written by u71_roulette.mjs since U71

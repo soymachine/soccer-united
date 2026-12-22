@@ -70,6 +70,7 @@ import { createRefereeView } from './referee.js';
 import { createAnimator, pickCelebration } from '../../engine/anim/animator.js';
 import { hexToRgb, deltaE } from '../../engine/math/oklab.js';
 import { SX, SY, WIDTH, LENGTH, PLAYER_SCALE } from '../pitch.js';
+import { rouletteLead, rouletteWeight } from './skill-ball.js';
 import { animFigure } from '../../engine/model/body-v2.js';
 
 /**
@@ -131,6 +132,7 @@ export function createMatchView({ T, palette, lib, setup, cv = null }) {
   cv = cv || createCharacterView({ T, palette });
   const MV = (T.anim && T.anim.matchView) || {};
   const G = T.gameplay || {};
+  const depthScale = T.anim?.rig?.figureDepthScale ?? 1;
   const simDt = 1 / ((G.sim && G.sim.hz) || 60);
   const shotSpeed = MV.shotSpeed_mps ?? 17, shotVz = MV.shotVz_mps ?? 4;
   const releaseIn = MV.releaseIn_s ?? 0.034, headerRate = MV.headerRate ?? 1.6;
@@ -508,6 +510,16 @@ export function createMatchView({ T, palette, lib, setup, cv = null }) {
     } else if (now >= THROW[0] && now < THROW[0] + THROW_S) {   // U70: a throw leaves from the drawn hands and joins the sim's path
       const k = 1 - (now - THROW[0]) / THROW_S;
       vb.x += THROW[1] * k; vb.y += THROW[2] * k; vb.z += THROW[3] * k + 1.8 * k * (1 - k);   // (an arc: over the head, not through it)
+    }
+    // U71: a roulette's ball under his soles (skill-ball.js), depth-squashed like the feet it is drawn with
+    const w = b.owner, sk = w >= 0 ? state.players[w] : null;
+    if (sk && sk.act === 'skill' && (sk.skill & 7) === 5) {
+      const K = G.skill.roulette, x = (sk.actT - (1 - a) * simDt) / K.dur_s, k = rouletteWeight(x);
+      if (k > 0) {
+        const u = sk.actDir + (sk.skill & 8 ? -1 : 1) * K.drift_deg * Math.PI / 180, L = rouletteLead(x), d = draws[w];
+        vb.x += (d.rootPx[0] / SX + Math.cos(u) * L - vb.x) * k;   // lint-allow: presentation only
+        vb.y += (d.rootPx[1] / SY + Math.sin(u) * L * depthScale - vb.y) * k;   // lint-allow: presentation only
+      }
     }
     view.ball = vb;
     return view;

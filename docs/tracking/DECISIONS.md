@@ -2637,3 +2637,6 @@ browser tests.
 
 ## D-U70-1 — Arms keep one length; the ball goes in the drawn hands (2026-12-22)
 - Replaces D-DF4 / D-FA1 (stretching raised forearms so short arms clear the big head). Longer constant arms, a real shoulder shrug and the ball itself over the head read better. With this head size the hands end beside the top of the head, not above it.
+
+## D-U71-1 — The roulette's ball path is drawn, not simulated (2026-12-22)
+- A real drag-back needs the ball to stop and come back. Changing the sim's ball would change balance, hashes and the network protocol for a look; the move is protected from tackles anyway. So the view draws the path and joins the sim's ball at both ends.

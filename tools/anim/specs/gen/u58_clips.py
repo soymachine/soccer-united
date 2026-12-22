@@ -85,7 +85,7 @@ def skills():
     def arms(f, a):          # a deg: both arms abducted (out to the sides)
         return add(f, shL=[0, a, 0], shR=[0, -a, 0], elL=[20, 0, 0], elR=[20, 0, 0])
     plan = {
-        'skill_roulette': [(0.3, 15), (1, 50), (1, 60), (1, 55), (1, 60), (1, 50), (0.4, 20)],
+        # skill_roulette: written by u71_roulette.mjs since U71
         'skill_stepover': [(0.4, 20), (1, 45), (1, 55), (0.6, 45), (0.8, 35), (0.3, 15)],
         'skill_dragback': [(0.3, 10), (0.9, 40), (1, 45), (0.8, 35), (0.4, 20), (0.2, 10)],
         'skill_cut': [(0.4, 15), (0.8, 35), (1, 40), (0.6, 25), (0.2, 10)],

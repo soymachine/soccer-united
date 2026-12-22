@@ -381,7 +381,7 @@ export async function create(ctx) {
       const base = { ...st.spec, t: s.clipT, ball: st.spec.ball && !!ballAt };
       const p3 = M.poseSpec({ ...base, quantize: 'raw', angle_deg: M.wrapDeg(s.face * R2D), ballAt }, env);
       const step = mc.steps[Math.min(mc.steps.length - 1, s.i)];
-      posed = M.poseSpec({ ...base, quantize: 'game', yawStep: step, ballAt }, env);
+      posed = M.poseSpec({ ...base, quantize: 'game', yawStep: step, ballAt: ballAt && /roulette/.test(m.name) ? { ...ballAt, y: ballAt.y * depthScale } : ballAt }, env);   // U71: as match.js draws it
       item = specItem(st.spec, posed, base.ball);
       at = [Math.round(DET.gx + SX * (s.x - mc.mid[0])), Math.round(DET.gy + SY * (s.y - mc.mid[1]))];
       const item3 = specItem(st.spec, p3, base.ball);

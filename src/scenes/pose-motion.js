@@ -19,6 +19,7 @@
 //   pixelSteps(m, hyst_deg) → yaw steps the pixel figure is drawn at (match facing hysteresis)
 
 import { SK, SK_MIRROR, skillTicks, skillMove, skillDribble } from '../game/skills.js';
+import { rouletteLead, rouletteWeight } from '../game/view/skill-ball.js';
 import { planSpeed } from '../game/common.js';
 import { resolveStep, stepOfAngle } from './pose-inspector.js';
 
@@ -104,6 +105,10 @@ export function motionOf(name, { T, lib, speed = 5, face = 0 } = {}) {
         skillDribble(ctx, state, 0);
         b.x += b.vx * dt; b.y += b.vy * dt;
         push();
+      }
+      if (k === SK.ROULETTE) {   // U71: the ball as the match draws it
+        const u = face + (spec.mirror ? -1 : 1) * G.skill.roulette.drift_deg / R2D;
+        for (let t = 0; t <= n; t++) { const w = rouletteWeight(t / n), L = rouletteLead(t / n); BX[t] += (X[t] + Math.cos(u) * L - BX[t]) * w; BY[t] += (Y[t] + Math.sin(u) * L - BY[t]) * w; }
       }
       const turn = (F[F.length - 1] - F[0]) * R2D;
       note = `${name}: ${(n * dt).toFixed(2)} s, se desplaza ${Math.hypot(p.x, p.y).toFixed(2)} m, gira ${turn.toFixed(0)}° (game/skills.js)`;

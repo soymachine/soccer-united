@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // u69-match.mjs — U69: the same CPU match drawn with a character model: raw low-res frames (RGBA) of tick windows + the cost
 // of a frame (median ms of render + a GPU sync) and a hash of every 60th frame.
-//   node tools/qa/u69-match.mjs --model v3 --out dir [--seed 5] [--win "600:120,1500:120"] [--who 7,…] | --find slide,down,dive
+//   node tools/qa/u69-match.mjs --model v3 --out dir [--seed 5] [--win "600:120,1500:120"] [--who 7,…] | --find slide,down,dive,skill5 (kind 5 = roulette)
 import fs from 'node:fs';
 import path from 'node:path';
 import { ROOT, parseArgs, ensureDir, startServer, launchBrowser, openScene, readLowRes } from './lib/harness.mjs';
@@ -13,7 +13,7 @@ async function run() {
   if (a.find) {   // list the ticks where a player starts an act (--find slide,down,dive)
     console.log(JSON.stringify(await page.evaluate(([acts, N]) => {
       const S = window.__SU, st = () => S.match.state, last = [], o = [];
-      for (let t = 0; t < N; t++) { S.loop.stepN(1); st().players.forEach((p, i) => { if (p.act !== last[i] && acts.includes(p.act)) o.push([st().tick, i, p.act, S.loop.tick]); last[i] = p.act; }); }
+      for (let t = 0; t < N; t++) { S.loop.stepN(1); st().players.forEach((p, i) => { const c = p.act === 'skill' ? 'skill' + (p.skill & 7) : p.act; if (c !== last[i] && acts.includes(c)) o.push([st().tick, i, c, st().players[i].actDir.toFixed(2)]); last[i] = c; }); }
       return o;
     }, [String(a.find).split(','), +(a.ticks || 9000)])));
     return;
