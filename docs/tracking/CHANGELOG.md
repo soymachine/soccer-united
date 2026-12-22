@@ -6336,3 +6336,9 @@ Stream G2 (UI-U21 §6.1 row G2): every INTERNATIONAL CUP screen and the TEAM EDI
 ## Release 0.19.0 — 2026-12-22
 - U72 (headers, ground pass, slide, bars, standing steal) deployed to hosting (version 040a808209bb6349) with the owner's approval; main fast-forwarded. PROTO 17: both players online need this version.
 - Verified live: version, the 16 changed files identical, `/.env` 404, title and a match without console errors.
+
+## U73/shape-probe — 2026-12-22
+- Owner: the forwards and the defence are very far apart. Measurement only, no game change: `tools/qa/shape-metrics.mjs` (12 teams, 2 x 120 s halves).
+- HUGE (default, 215 m): DF-FW 69 m with the ball, 64 m without (24 matches); DF-MF 45 / 40 m; outfield block 80 / 74 m, over 60 m 89 % of the time. LARGE 50 / 45 m, MEDIUM 45 / 40 m, CLASSIC 37 / 33 m (12 matches each). A scripted human's team on HUGE: 68 / 58 m.
+- Cause: `ai/scale.js` stretches the formation with the pitch; players and the view (about 32 m high) stay the same size. With the ball the MF / FW go up 30 m (`attackShift_m`) and the line only 60 % of that.
+- Trials with SU_TUNE_PATCH (span 36, forwards off the last line, shift 22): 54-56 m, but shots per match 7.8 -> about 4. Open: owner's decision on the target.
