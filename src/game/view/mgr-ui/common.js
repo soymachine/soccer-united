@@ -53,6 +53,7 @@ export function createShell(ms, api) {
   const TAB_MENUS = {
     squad: () => [
       { label: 'SQUAD STATUS', run: () => api.openSquadStatus() },
+      { label: api.c().club?.talks.length ? 'STAFF + MORALE !' : 'STAFF + MORALE', disabled: !api.c().club, run: () => api.openStaff() },   // U63
       { label: 'SQUAD + TACTIC', disabled: !api.hasTactics(), run: () => api.tactics() },
     ],
     club: (ui) => [
@@ -82,6 +83,7 @@ export function createShell(ms, api) {
       case 'tactics': if (api.hasTactics()) api.tactics(); return;
       case 'market': api.openMarket(); return;
       case 'offers': api.openOffers(); return;
+      case 'staff': api.openStaff(); return;
       case 'scouts': api.openScouts(); return;
       case 'transfers': api.openTrf(); return;
       case 'contracts': api.openContracts(); return;
@@ -113,7 +115,7 @@ export function createShell(ms, api) {
 
   function frame(ui, uctx, active, opts = {}) {
     const c = api.c(), w = api.world();
-    const model = frameModel(c, w, { offers: c?.mkt?.inbox?.length || 0, expiring: api.expiryWarning(), business: bizPending(c).length, boys: c?.scout?.boys.length || 0 });
+    const model = frameModel(c, w, { offers: c?.mkt?.inbox?.length || 0, expiring: api.expiryWarning(), business: bizPending(c).length, boys: c?.scout?.boys.length || 0, talks: c?.club?.talks.length || 0 });
     if (opts.badgeDrop) model.badgeDrop = opts.badgeDrop;
     bidToasts(ui);
     return drawFrame(ui, model, {

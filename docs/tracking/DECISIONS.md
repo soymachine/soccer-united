@@ -2559,3 +2559,7 @@ browser tests.
 ## D-U62-3 — The market never leaks the truth (2026-12-22)
 - Filters and sorts use what the user has seen (`scouts.js seenOf`), with a fixed seeded error whose card range always contains the true value. Price and value stay real: a dear unknown player is a hint, as in life.
 - CPU clubs know everything.
+
+## D-U63-1 — The club's own men are neutral (2026-12-22)
+- Quality 1 posts, normal training and level 1 change nothing, so older careers and the balance checks of M3 / M4 still hold. Good staff is worth about 3 points a season for a big club: useful, never decisive.
+- Not answering a player is an answer (NO after 4 matchdays): no pending matter ever blocks the user.

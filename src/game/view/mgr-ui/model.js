@@ -65,6 +65,7 @@ export function frameModel(c, world, opts = {}) {
   const md = c.finished ? 'SEASON OVER' : f ? `MD ${f.round + 1}/${l.rounds.length}` : '';
   const badges = {};
   if (opts.offers) badges.offers = opts.offers;
+  if (opts.talks) badges.staff = opts.talks;
   if (opts.boys) badges.scouts = opts.boys;
   if (opts.business) badges.business = '!';   // U62
   if (opts.expiring) badges.contracts = '!';

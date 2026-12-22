@@ -30,6 +30,7 @@ const C = UI;
 export const NAV_ITEMS = Object.freeze([
   { id: 'hub', icon: ICON.home, label: 'HUB', help: 'NEXT MATCH, TABLE, INBOX AND THE BOARD' },
   { id: 'squad', icon: ICON.shirt, label: 'SQUAD', help: 'YOUR PLAYERS AND THE LINE-UP' },
+  { id: 'staff', icon: ICON.whistle, label: 'STAFF', help: 'COACHES, TRAINING AND THE MORALE' },   // U63
   { id: 'tactics', icon: ICON.tactic, label: 'TACTICS', help: 'FORMATION, ROLES AND SET PIECES' },
   { id: 'market', icon: ICON.swap, label: 'MARKET', help: 'SEARCH PLAYERS, BID, LOAN, SHORTLIST' },
   { id: 'offers', icon: ICON.mail, label: 'OFFERS', help: 'BIDS FOR YOUR PLAYERS' },
@@ -46,7 +47,7 @@ export const NAV_ITEMS = Object.freeze([
 /** Compact bottom tabs; `ids` = the nav ids each tab stands for (active + badge sum). */
 export const COMPACT_TABS = Object.freeze([
   { id: 'hub', icon: ICON.home, label: 'HUB', ids: ['hub'], help: 'NEXT MATCH, TABLE AND INBOX' },
-  { id: 'squad', icon: ICON.shirt, label: 'SQUAD', ids: ['squad', 'tactics'], help: 'PLAYERS, LINE-UP AND TACTICS' },
+  { id: 'squad', icon: ICON.shirt, label: 'SQUAD', ids: ['squad', 'tactics', 'staff'], help: 'PLAYERS, LINE-UP AND TACTICS' },
   { id: 'market', icon: ICON.swap, label: 'MARKET', ids: ['market', 'offers', 'transfers', 'scouts'], help: 'MARKET, OFFERS AND TRANSFERS' },
   { id: 'club', icon: ICON.money, label: 'CLUB', ids: ['club', 'contracts', 'finances', 'business', 'board', 'save'], help: 'CONTRACTS, FINANCES, BOARD, SAVE' },
   { id: 'league', icon: ICON.list, label: 'LEAGUE', ids: ['league', 'results', 'news'], help: 'TABLE, RESULTS AND NEWS' },

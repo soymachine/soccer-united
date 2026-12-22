@@ -60,6 +60,13 @@ async function run(D) {
   await click('card:scout');
   await page.evaluate(() => { const mg = __SU.game.menus.mgr; for (let i = 0; i < 12; i++) mg.simulate(); });
   await go('mgrscouts'); await snap('scouts_md18');
+  await go('mgrstaff'); await snap('staff');   // U63
+  await click('st:hire:coach:1'); await click('st:hire:doctor:0'); await snap('staff_hired');
+  await page.evaluate(() => { const c = __SU.game.menus.mgr.career; const ids = Object.keys(c.club.mor); c.club.talks = ids.slice(0, 2).map((id) => ({ id, md: c.md })); c.club.mor[ids[0]] = 12; c.club.mor[ids[1]] = 18; });
+  await click('st:tab:1'); await click('st:add'); await click('st:add'); await click('st:key:0:inc'); await snap('training');
+  await click('st:tab:2'); await snap('morale'); await click('st:promise:0');
+  const sf = await page.evaluate(() => { const k = __SU.game.menus.mgr.career.club; return [!!k.men.coach, !!k.men.doctor, k.focus.length, Object.keys(k.vows).length]; });
+  if (JSON.stringify(sf) !== '[true,true,2,1]') fail(`${D.tag}: staff ${JSON.stringify(sf)}`);
   if (errs.length) fail(`${D.tag}: ${errs.join(' | ')}`);
   await ctx.close();
 }

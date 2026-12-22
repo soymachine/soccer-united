@@ -176,14 +176,14 @@ const sround = (x, u) => { const f = Math.floor(x); return f + (u < x - f ? 1 : 
  * One player's attributes after a season: growth toward potential (scaled by minutes `m` 0..1),
  * decline from ~31 (keepers 2 years later). Returns new tenths.
  */
-export function developPlayer(p, age, m, key) {
+export function developPlayer(p, age, m, key, k = 1) {
   const t = tenthsOf(p).slice();
   const named = {};
   ATTRS.forEach((k, i) => { named[k] = t[i] / 10; });
   named.pos = p.pos;
   const ovr = playerOvr(named);
   const luck = 0.7 + 0.6 * r01(`${key}:luck`);
-  const g = Math.max(0, (p.potential ?? 0) - ovr) * growthRate(age) * (0.4 + 0.6 * clamp(m, 0, 1)) * luck;   // overall units
+  const g = Math.max(0, (p.potential ?? 0) - ovr) * growthRate(age) * (0.4 + 0.6 * clamp(m, 0, 1)) * luck * k;   // overall units
   const dAge = p.pos === 'GK' ? age - 2 : age;
   const db = declineBase(dAge);
   const grow = p.pos === 'GK' ? GROW_KEYS.GK : GROW_KEYS.OUT;
@@ -213,7 +213,7 @@ const FOREIGN = { ENG: ['SCO', 'IRL', 'WAL'], FRA: ['CMR', 'SEN', 'ALG'], ESP: [
  * (careerWorld(data, c.people)); `minutes` = { playerId: fraction of the user's league minutes 0..1 }
  * for the user's club (absent → the CPU rule). Returns the new overlay (c is not mutated) and a report.
  */
-export function seasonEndPeople(c, world, { minutes = null } = {}) {
+export function seasonEndPeople(c, world, { minutes = null, club: uc = null } = {}) {
   const y = c.year ?? world.year, ny = y + 1, seed = c.seed >>> 0, user = c.user?.club;
   const old = c.people || emptyPeople();
   const people = { y: ny, p: {}, add: old.add.slice() };
@@ -277,7 +277,9 @@ export function seasonEndPeople(c, world, { minutes = null } = {}) {
     const mc = borrower.get(p.id) ?? club;
     const m = club === null ? 0 : mc === user && minutes ? +minutes[p.id] || 0 : cpuMin.get(p.id) ?? (p.res ? CPU_MINUTES.res : CPU_MINUTES.rest);
     const ageNow = ageOn(p.birth, y) ?? 25;
-    const t = developPlayer(p, clamp(ageNow, 16, 45), m, key(`dev:${p.id}`));
+    const t = developPlayer(p, clamp(ageNow, 16, 45), m, key(`dev:${p.id}`), uc && mc === user ? uc.grow(p) : 1);
+    const fg = uc && mc === user ? uc.focus(p) : null;   // U63: the individual plan
+    if (fg) { const i = ATTRS.indexOf(fg.k); t[i] = clamp(t[i] + fg.up, 10, 100); }
     const cur = tenthsOf(p);
     const ne = people.p[p.id] || {};
     if (ne.a || t.some((v, i) => v !== cur[i])) ne.a = t;
@@ -325,7 +327,7 @@ export function seasonEndPeople(c, world, { minutes = null } = {}) {
     // the user's reserves get up to RESERVES.intake new boys a season
     if (id === user && people.rsv) {
       const have = res.map((a) => ({ pos: a.p.pos })), n0 = Math.max(0, Math.min(RESERVES.intake, RESERVES.size - have.length));
-      for (const rec of reserveIntake({ clubId: id, club, year: ny, seed, have, n: n0, level: xiMean[id] ?? 4 })) { people.add.push(rec); intake.push({ id: rec.id, club: id }); }
+      for (const rec of reserveIntake({ clubId: id, club, year: ny, seed, have, n: n0, level: (xiMean[id] ?? 4) + (uc?.lift || 0) / RESERVES.level })) { people.add.push(rec); intake.push({ id: rec.id, club: id }); }
     }
     if (!plan.length) continue;
     const top = sq.map((q) => q.ovr).sort((a, b) => b - a).slice(0, 11);

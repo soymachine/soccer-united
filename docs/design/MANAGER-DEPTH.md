@@ -45,3 +45,21 @@ State `c.scout`. What the user sees of a player depends on how well he is known 
 - Boys: at most 3 waiting; signing one costs a fee and needs a place in the reserves.
 - Next rival: danger man, strongest and weakest line, expected tactic. Needs at least one scout.
 - A new season lowers every knowledge level by one. New careers start with one scout of quality 2.
+
+## 3. Staff, training, morale (`src/game/manager/staff.js`, screen STAFF)
+
+State `c.club`. An empty post, normal training and level 1 facilities are exactly the rules of before.
+
+| Part | Rule |
+|---|---|
+| Assistant | +12 % chance of better form and +3 % progress per quality point over 1 |
+| Fitness coach / doctor | −5 % fatigue / −8 % injuries per point; the doctor may cut a long injury by a match |
+| Keeper coach | +12 % progress of the keepers per point |
+| Training ground / academy | levels 1–5, 7 % × level of a season's income, 12 matchdays; +5 % progress a level / better boys in the summer intake |
+| Training | LIGHT / NORMAL / HARD: fatigue ×0.8 / 1 / 1.2, injuries ×0.8 / 1 / 1.3, form ×0.8 / 1 / 1.3, progress ×0.92 / 1 / 1.1 |
+| Individual plans | up to 3 players, one attribute each, +0.3 at the season end up to 23 years, half up to 29 |
+| Morale | 0–100, starts at 60: results, games played against the role (`roleOf`), slow return to 60. It moves the chance of good or bad form |
+| Talks | a starter under 20 asks to play (one new a matchday, three at most). PROMISE: 4 of the next 6 games, broken = he is listed. SELL: listed. NO, or no answer in 4 matchdays: he stays unhappy |
+
+Check: `node tools/qa/u63-staff.mjs` (3 seasons, 2 seeds, Barcelona): normal 55.5 points a season, everything at
+the best 58.3; injured per match 0.43 normal, 0.25 light, 0.64 hard.

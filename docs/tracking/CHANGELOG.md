@@ -6214,3 +6214,9 @@ Stream G2 (UI-U21 §6.1 row G2): every INTERNATIONAL CUP screen and the TEAM EDI
 - Tools: `tools/qa/u62-economy.mjs`, `tools/qa/u62-shots.mjs` (real clicks, full and compact).
 - Design `docs/design/MANAGER-DEPTH.md` §1–2; report `docs/research/U62-DINERO-Y-OJEADORES.md`.
 - Open: instalments, home advantage from the crowd and brands inside the match are not done; not deployed.
+
+## U63/cuerpo-tecnico — 2026-12-22
+- Round 3 of the manager depth plan: new `src/game/manager/staff.js`, `src/game/view/mgr-ui/coaching.js` (tabs STAFF, TRAINING, MORALE); wired in `season.js` (condition, wages, morale, works), `people.js` (progress factor, individual plans, academy), nav, badges and icons.
+- Tests: new `manager-u63-staff` (6); it caught the facilities being free (cost NaN), fixed. Tools: `tools/qa/u63-staff.mjs`; `u62-shots.mjs` also clicks through the staff screen.
+- Verified: manager tests pass except the time limit of `manager-m4-cpu` test 7 on a loaded machine. Design §3 in `docs/design/MANAGER-DEPTH.md`.
+- Open: contract demands do not react to morale yet; not deployed.

@@ -42,7 +42,7 @@ import { createMgrUi } from './mgr-ui/index.js';   // U21 B-MKT: the v2 screens 
 
 const SCREENS = new Set(['mgr', 'mgrleague', 'mgrclub', 'mgrhub', 'mgrtable', 'mgrresults', 'mgrscorers', 'mgrsquad', 'mgrnews', 'mgrend',
   'mgrcontracts', 'mgrplayer', 'mgrfin', 'mgrboard', 'mgrreport', 'mgrsacked',   // U19 M3
-  'mgrbiz', 'mgrscouts',   // U62 (v2 UI only)
+  'mgrbiz', 'mgrscouts', 'mgrstaff',   // U62, U63 (v2 UI only)
   'mgrmarket', 'mgrcard', 'mgroffers', 'mgrtrf', 'mgrleave']);   // U20 M4
 const W = IDX.WHITE, G = IDX.GREY, R = IDX.RED;
 const COUNTRY = { ENG: 'ENGLAND', ESP: 'SPAIN', ITA: 'ITALY', GER: 'WEST GERMANY', FRA: 'FRANCE' };
@@ -777,7 +777,7 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
         out.forEach((it, i) => { it.x = i < HUB_ROWS ? 24 : 172; it.y = 121 + 9 * (i % HUB_ROWS); });
         return out;
       }
-      case 'mgrtable': case 'mgrscorers': case 'mgrsquad': case 'mgrnews': case 'mgrfin': case 'mgrboard': case 'mgrbiz': case 'mgrscouts':
+      case 'mgrtable': case 'mgrscorers': case 'mgrsquad': case 'mgrnews': case 'mgrfin': case 'mgrboard': case 'mgrbiz': case 'mgrscouts': case 'mgrstaff':
         return [{ label: 'BACK', x: 140, y: 228, fire: () => hub() }];
       case 'mgrcontracts':
         return [{ label: 'BACK', x: 140, y: 228, fire: () => hub() }];
@@ -1694,7 +1694,7 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
   const V2_OF = { mgrhub: 'hub', mgrmarket: 'market', mgrcard: 'market', mgroffers: 'offers', mgrtrf: 'trf',
     // U21 C: the rest of the manager (blocks 2-4)
     mgr: 'entry', mgrleague: 'leaguePick', mgrclub: 'clubPick',
-    mgrcontracts: 'contracts', mgrplayer: 'contracts', mgrleave: 'leave', mgrfin: 'fin', mgrboard: 'board', mgrbiz: 'biz', mgrscouts: 'scouts',
+    mgrcontracts: 'contracts', mgrplayer: 'contracts', mgrleave: 'leave', mgrfin: 'fin', mgrboard: 'board', mgrbiz: 'biz', mgrscouts: 'scouts', mgrstaff: 'staff',
     mgrtable: 'table', mgrresults: 'results', mgrscorers: 'scorers', mgrsquad: 'squad', mgrnews: 'news',
     mgrreport: 'report', mgrend: 'end', mgrsacked: 'sacked' };
   const V2_PRE = new Set(['entry', 'leaguePick', 'clubPick']);              // no career needed
@@ -1708,7 +1708,7 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
     saveAndQuit: () => { save(); env.actions('mainMenu'); },
     openTrf: () => { ms.tPageT = 0; to0('mgrtrf'); },
     openSquadStatus: () => { ms.sqPage = 0; to('mgrsquad'); },
-    openFinances: () => to0('mgrfin'), openBoard: () => to0('mgrboard'), openBusiness: () => to0('mgrbiz'), openScouts: () => to0('mgrscouts'), openReport: () => to0('mgrreport'),
+    openFinances: () => to0('mgrfin'), openBoard: () => to0('mgrboard'), openBusiness: () => to0('mgrbiz'), openScouts: () => to0('mgrscouts'), openStaff: () => to0('mgrstaff'), openReport: () => to0('mgrreport'),
     openSummary: () => to('mgrend'),
     openResults: () => { const cr = c(); if (!cr || playedRounds(cr) === 0) return false; ms.rRound = Math.max(0, playedRounds(cr) - 1); ms.rNext = 'mgrhub'; to('mgrresults'); return true; },
     openScorers: () => { const cr = c(); ms.sLeague = Math.max(0, cr.leagues.findIndex((l) => l.id === cr.user.league)); to('mgrscorers'); },

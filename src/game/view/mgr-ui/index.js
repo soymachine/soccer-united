@@ -11,6 +11,7 @@ import { createTransfers } from './transfers.js';
 import { createEntry, createLeaguePick, createClubPick } from './entry.js';   // U21 C
 import { createContracts, createLeave } from './contracts.js';
 import { createFinances, createBoard } from './club.js';
+import { createCoaching } from './coaching.js';   // U63
 import { createScouting } from './scouting.js';   // U62
 import { createBusiness } from './business.js';   // U62
 import { createTable, createResults, createScorers } from './league.js';
@@ -26,7 +27,7 @@ export function createMgrUi(ms, api) {
     // U21 C: the rest of the manager
     entry: createEntry(ms, api, shell), leaguePick: createLeaguePick(ms, api, shell), clubPick: createClubPick(ms, api, shell),
     contracts: createContracts(ms, api, shell), leave: createLeave(ms, api, shell),
-    fin: createFinances(ms, api, shell), board: createBoard(ms, api, shell), biz: createBusiness(ms, api, shell), scouts: createScouting(ms, api, shell),
+    fin: createFinances(ms, api, shell), board: createBoard(ms, api, shell), biz: createBusiness(ms, api, shell), scouts: createScouting(ms, api, shell), staff: createCoaching(ms, api, shell),
     table: createTable(ms, api, shell), results: createResults(ms, api, shell), scorers: createScorers(ms, api, shell),
     squad: createSquadStatus(ms, api, shell), news: createNews(ms, api, shell), report: createReport(ms, api, shell),
     end: createEnd(ms, api, shell), sacked: createSacked(ms, api, shell),
