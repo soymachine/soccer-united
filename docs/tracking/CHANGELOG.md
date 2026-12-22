@@ -6281,3 +6281,6 @@ Stream G2 (UI-U21 §6.1 row G2): every INTERNATIONAL CUP screen and the TEAM EDI
 - The video is third-party footage: neither it nor its frames are in the repo.
 - Known (from before): `match-view` test 2; time-limit tests (`critic-b2-net`, `manager-m4-*`) pass only sometimes on this machine under load.
 - Open: not deployed.
+
+## U68/release-0.17.1 — 2026-12-22
+- `src/version.js` 0.17.1; Hosting version ad9014a26fb19be2. Checked live: version, the changed files identical to the repo, `/.env` 404, title page without console errors. main fast-forwarded to the branch.
