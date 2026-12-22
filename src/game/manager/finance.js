@@ -51,7 +51,7 @@ export const FIN = Object.freeze({
   tv: { t1: 1700000, t1r: 40000, t2: 1200000, t2r: 20000 },
   comm: { t1: 300000, t1r: 120000, t1q: 12000, t2: 300000, t2r: 80000, t2q: 0 },
   // running costs (staff, travel, ground upkeep): fixed + share of the expected income
-  costs: { t1: 600000, t2: 100000, share: 0.31 },
+  costs: { t1: 600000, t2: 100000, share: 0.31, resShare: 0.06 },   // U61 resShare: a tier-1 club's reserve team (careers on data revision ≥ 2, whose first teams are smaller)
   // prize money by final position: floor + top·((n − pos)/(n − 1))^exp; promotion bonus, relegation parachute
   prize: { t1Top: 1200000, t1Floor: 100000, t2Top: 350000, t2Floor: 30000, exp: 1.5, promo: 500000, parachute: 800000 },
   // starting balance: base + sq·r² (tier 1: rep 10 ≈ 3.7M, rep 5 ≈ 1.1M, rep 1 ≈ 0.24M; tier 2 rep 3 ≈ 0.46M)
@@ -187,7 +187,7 @@ export function seasonIncome(c, world, clubId = c.user.club) {
   const fill = clamp(t > 1 ? K.t2 + K.t2r * r : K.t1 + K.t1r * r, K.min, K.max);
   const gate = Math.round(homes * stadium(club, world).cap * fill * ticketPrice(ld, club));
   const tv = tvOf(t, r), comm = commOf(t, r), prize = prizeFor(Math.ceil(n / 2), n, t);
-  const costs = Math.round((t > 1 ? FIN.costs.t2 : FIN.costs.t1) + FIN.costs.share * (gate + tv + comm + prize));
+  const costs = Math.round((t > 1 ? FIN.costs.t2 : FIN.costs.t1) + (FIN.costs.share + (t === 1 && (c.dv ?? 1) >= 2 ? FIN.costs.resShare : 0)) * (gate + tv + comm + prize));
   return { tv, comm, gate, prize, costs, total: tv + comm + gate + prize };
 }
 
