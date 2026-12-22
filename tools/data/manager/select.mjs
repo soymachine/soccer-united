@@ -130,12 +130,12 @@ export function selectSquad(records, { year = 1990 } = {}) {
   for (const pos of ['GK', 'DF', 'MF', 'FW']) {
     while (n(pos) < S.min[pos] && (first.length < S.max) && take((r) => r.pos === pos)) { /* one more */ }
     // a full squad short in a line: the least used man of a line with players to spare makes room
-    while (n(pos) < S.min[pos] && first.length >= S.max && pool.some((r) => r.pos === pos)) {
+    while (n(pos) < S.min[pos] && first.length >= S.max) {
       let k = first.length - 1;
       while (k >= 0 && first[k].pos && n(first[k].pos) <= S.min[first[k].pos] + 1) k--;
       if (k < 0) break;
       cut.push(first.splice(k, 1)[0]);
-      take((r) => r.pos === pos);
+      if (!take((r) => r.pos === pos)) break;   // nobody known: the build fills the line
     }
   }
   while (first.length < S.fill && take((r) => !(counted && r.member === 'season' && r.apps == null && !r.birthDate && !r.qid))) { /* one more */ }

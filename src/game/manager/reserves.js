@@ -30,11 +30,13 @@ export const ROLE_ORDER = Object.freeze(['STARTER', 'SUB', 'YOUTH']);
 export function squadRoles(c, world) {
   const sq = world.squadOf(c.user.club), xi = new Set(bestXI(sq).map((p) => p.id)), out = new Map();
   const real = c.year === (world.data?.leagues?.year ?? world.year ?? 1990);
+  // a man whose games the source does not give, in a club where it does: one of the 11 best is a starter
+  const top = real && sq.some((p) => p.apps > 0) ? new Set(sq.slice().sort((a, b) => b.ovr - a.ovr || (a.id < b.id ? -1 : 1)).slice(0, 11).map((p) => p.id)) : xi;
   for (const p of sq) {
     const home = world.data?.leagues?.leagues?.find((l) => l.clubs.includes(p.loan?.from ?? p.club));
     const games = home ? 2 * (home.clubs.length - 1) : 38;
     const share = real ? (p.apps != null ? p.apps / games : null) : c.prevMin?.[p.id] ?? null;
-    const start = share != null ? share >= 0.5 : xi.has(p.id);
+    const start = share != null ? share >= 0.5 : top.has(p.id);
     out.set(p.id, start ? 'STARTER' : (ageOn(p.birth, c.year) ?? 25) <= 20 ? 'YOUTH' : 'SUB');
   }
   return out;

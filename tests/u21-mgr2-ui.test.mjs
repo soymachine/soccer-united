@@ -163,7 +163,7 @@ test('CONTRACTS by keyboard: row → offer → MAKE OFFER (renewed); menu → RE
   // a player whose contract ends this season
   const cr = ms.career, uc = cr.user.club;
   const squad = [...ms.world.playerById.values()].filter((p) => p.club === uc);
-  const exp = squad.find((p) => (p.contract?.until ?? p.until) === cr.year + 1) || squad[3];
+  const exp = squad.find((p) => !p.res && (p.contract?.until ?? p.until) === cr.year + 1) || squad[3];
   const untilOf = (id) => { const p = ms.world.playerById.get(id); return p.contract?.until ?? p.until; };
   const before = untilOf(exp.id);
   H.ui.focus(`ct:list:r:${exp.id}`); H.draw('key');
@@ -179,7 +179,7 @@ test('CONTRACTS by keyboard: row → offer → MAKE OFFER (renewed); menu → RE
   assert.ok(untilOf(exp.id) > before, 'the contract is longer');
 
   // release by the context menu: last item = RELEASE…
-  const victim = squad.filter((p) => p.pos === 'MF' && p.id !== exp.id).pop();
+  const victim = squad.filter((p) => !p.res && p.pos === 'MF' && p.id !== exp.id).pop();
   const n0 = [...ms.world.playerById.values()].filter((p) => p.club === uc).length;
   H.ui.focus(`ct:list:r:${victim.id}`); H.draw('key');
   H.ev({ type: 'ctx' }); H.draw('key');
