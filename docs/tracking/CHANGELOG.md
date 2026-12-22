@@ -6225,7 +6225,8 @@ Stream G2 (UI-U21 §6.1 row G2): every INTERNATIONAL CUP screen and the TEAM EDI
 - Round 4 of the manager depth plan: new `src/game/manager/cups.js`, `jobs.js`, `press.js`, `src/game/view/mgr-ui/cups.js` (screens CUPS and JOB OFFERS). Wired in `season.js` (cup ties as fixtures, `advanceSeason({ job })`, league titles in the honours), `staff.js` (mood in cup ties), hub, season summary, sacked screen, nav; `menus.js` passes `knockout` to a manager match.
 - History rows also keep the club.
 - Tests: new `manager-u64-cups` (6); the U62 / U63 tests step by matchday (cup ties in between). Tools: `u64-cups.mjs`, `u64-match.mjs` (a tie on the pitch to penalties, recorded), `u62-shots.mjs` extended.
-- Verified: manager tests pass (`manager-m4-cpu` runs apart, on an idle machine); screens checked in full and compact.
+- Full suite (179 files): passes, `ai.test` and `manager-m4-cpu` on an idle machine; `u6-fix-game` timed out under load and passes alone. Known failures as before: `match-view` test 2, `sim-cold-alloc`, the alloc TODO.
+- Verified: manager tests pass; screens checked in full and compact.
 - Docs: `docs/design/MANAGER-DEPTH.md` §4, report `docs/research/U63-U64-CLUB-Y-COPAS.md`.
 - Leftovers of rounds 1 and 3: `contracts.js moodFactor` (unhappy men ask up to 15 % more, happy ones 6 % less), `season.js crowdLift` (a full ground helps at home, simulated league matches only).
 - `u21-ui-runtime` looked for a rail button at a fixed height; broken since U63 added STAFF, now it reads the button's place.
