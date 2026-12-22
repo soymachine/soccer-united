@@ -6268,3 +6268,6 @@ Stream G2 (UI-U21 §6.1 row G2): every INTERNATIONAL CUP screen and the TEAM EDI
 - Tools: `u67-setplays.mjs`, `u67-plan.mjs`, `u67-set-shots.mjs`, `u67-boards-shots.mjs`, `u67-plan-shots.mjs`; `u65-boards.mjs --ads ENG:0|EURO:95`.
 - Known: `match-view` test 2 (from before); `manager-m4-cpu` test 7 has a 150 ms limit that this machine passes only sometimes (market code not touched).
 - Open: not deployed. CPU against CPU simulated matches keep the plain model; throw-ins and goal kicks keep their places.
+
+## U67/release-0.17.0 — 2026-12-22
+- `src/version.js` 0.17.0; Hosting version 70545a3010133ad9. Checked live: version, new modules served, `/.env` 404, page loads. main fast-forwarded to the branch.
