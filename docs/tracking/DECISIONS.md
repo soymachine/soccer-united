@@ -2692,3 +2692,12 @@ browser tests.
 
 ## D-U75-5 — Own tune and own chants (2026-12-22)
 - Everything is synthesised from scratch; no melody of an existing song. The music plays only in menus.
+
+## D-U76-1 — the bench uses the quick engine's expectation, spread over 90 minutes (2026-12-22)
+- Expected goals from `quicksim.expected` at each minute's strengths, orders and legs; a chance goes in 18 % of the time, so a match shows 6-15 chances. Chosen over running the real match hidden: instant, deterministic and in line with the season's results.
+
+## D-U76-2 — a talk moves form and morale, never ratings (2026-12-22)
+- Before the match up to four men gain or lose one step of form for that match; at half-time +7 % goals, -5 % conceded at best. The safe line helps less and hurts less.
+
+## D-U76-3 — the pitch can be joined from 75' (2026-12-22)
+- Earlier would make the bench a way to skip the dull part of every match; later leaves no time to change anything.

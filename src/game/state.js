@@ -448,6 +448,7 @@ export function matchXI(team, lineup = null) { return lineupOf(team, lineup) ?? 
  * @param {object} [setup.conditions]     U11: { surface, weather, windDir, windStr } (game/conditions.js; aux.surf/wthr/windX/windY)
  * @param {object} [setup.rules]          U21: per-match rules { maxSubs?: 1..11, backPass?: bool } (aux.rSubs / bpRule;
  *                                          absent = gameplay.match.maxSubs and no back-pass rule)
+ * @param {object} [setup.start]          U76: begin at minute 45..89 with a score (startAt below)
  * @param {boolean} [setup.switchAssist=false] U9: assisted auto-switch for the human slots (ctl.assist)
  * @param {number} [setup.pitchScale]       U2: pitch size (pitch.PITCH_PRESETS; clamped). Applied
  *                                          with pitch.setPitchScale first; omitted → the active one.
@@ -490,6 +491,7 @@ export function createMatch(setup = {}) {
     }
   }
 
+  if (setup.start) startAt(state, setup);   // U76
   placeForKickoff(state, kickoffTeam);
 
   // Human control: slot s controls a team; start on that team's first forward.
@@ -510,6 +512,21 @@ export function createMatch(setup = {}) {
     state.ctl[s].assist = as === true || as === 1 || as === 'assisted' ? 1 : 0;
   }
   return state;
+}
+
+/**
+ * U76 (manager/dugout.js joinStart): the match begins in the second half with what already happened: setup.start =
+ * { minute 45..89, score, subs: [n, n], off: [[shirt numbers], …], sta: [{ num: 0..1 }, …] }. Offline only.
+ */
+function startAt(state, setup) {
+  const S = setup.start, a = state.aux;
+  state.half = 2;
+  state.clock = (setup.halfLength_s ?? 0) * Math.max(0, Math.min(44, S.minute - 45)) / 45;
+  state.score[0] = S.score[0] | 0; state.score[1] = S.score[1] | 0;
+  a.subs0 = S.subs[0] | 0; a.subs1 = S.subs[1] | 0;
+  const pack = (l) => l.reduce((v, n) => v * 100 + n, 0);
+  a.subOff0 = pack(S.off[0]); a.subOff1 = pack(S.off[1]);
+  for (const p of state.players) { const v = S.sta?.[p.team]?.[p.num]; if (typeof v === 'number') p.stamina = v; }
 }
 
 /**

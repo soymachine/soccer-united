@@ -116,6 +116,8 @@ const bump = (c, id, d) => { c.club.mor[id] = Math.round(10 * clamp(moraleOf(c, 
  * Answer a player who wants to talk: 'promise' (he plays `vowNeed` of the next `vowLen` games), 'list' (he may
  * leave; the caller lists him) or 'no'.
  */
+/** U76: a word from the bench (dugout.js). */
+export function moraleBump(c, id, d) { if (c.club) bump(c, id, d); }
 export function answerTalk(c, id, how) {
   const K = c.club, T = STF.talk, i = K?.talks.findIndex((t) => t.id === id) ?? -1;
   if (i < 0) return { ok: false };

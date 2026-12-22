@@ -6394,3 +6394,10 @@ Stream G2 (UI-U21 §6.1 row G2): every INTERNATIONAL CUP screen and the TEAM EDI
 - Data: `gameplay.json` section `live`; null = the engine as before, hash-identical. PROTO 20 (six rule fields more in hash and snapshot when they are set).
 - Measured (`tools/qa/u75-live.mjs`, 60 matches on HUGE): about 8 fouls, 2.7 advantages (1.5 recalled), 2 minutes added per half, 0.3 injuries.
 - Tests: new `tests/u75.test.mjs`; pins of `u21-match-rules`, `state`, `knockout`, `critic-b3-net`, `u5-offside` (seeds) and `sim-cold-alloc` (longer matches) follow the change. Video `rounds/U75/partido-vivo.mp4`.
+- Found by `critic-b2-net` before release: after a recalled advantage three fields stayed set, so a full keyframe could differ between the two players; `clearAdvantage` clears them. Verified: 163 node files and the 28 browser files.
+
+## U76/bench — 2026-12-22
+- The user's match can be directed from the bench (`manager/dugout.js`, screen `mgr-ui/dugout.js`, hub button BENCH): minute by minute with the chances on a small pitch, commentary, substitutions, style, pressing, and from 75' PLAY IT YOURSELF: the same men, score, substitutions and legs go to the pitch (`setup.start` in `state.js`), and both parts make one result and one table of ratings.
+- Team talk before the match (form of up to four men, this match only) and at half-time (goals and morale); it can go wrong.
+- With no orders the goals follow the law of the quick simulation, so the season stays balanced.
+- Tests: new `tests/u76.test.mjs` (6). Verified: all node files (`u6-fix-game` timed out once under load, passes alone) and the 28 browser files; full flow in the browser at 960x768 and 800x360, no console errors. Video `rounds/U76/banquillo.mp4`.

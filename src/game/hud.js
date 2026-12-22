@@ -199,6 +199,8 @@ export function createHud({ T, setup, palette = null }) {
     poss() { const a = stats.possTicks[0], b = stats.possTicks[1], n = a + b; return n ? [Math.round(100 * a / n), 100 - Math.round(100 * a / n)] : [50, 50]; },
   };
 
+  for (const g of setup?.start?.scorers || []) stats.scorers.push({ team: g.team, id: -1, name: g.name, min: g.min, own: false });   // U76: scored before the user took over
+
   // ---- tick-clock state ----
   const s = {
     tick: 0,

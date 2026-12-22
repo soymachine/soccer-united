@@ -27,6 +27,7 @@ import { IDX, BAND_NAMES, hudName } from './hud.js';
 import { matchXI } from './state.js';
 import { resolveKits } from './view/match.js';
 import { PITCH_PRESETS, DEFAULT_PITCH_PRESET, pitchPreset } from './pitch.js';
+import { startingLineup } from './teams.js';   // U76
 import { createSquad, loadSavedTactic, saveTactic } from './view/squad.js';
 import { createSquadUi } from './view/squad-ui.js';   // U21 S: the v2 SQUAD / TACTIC screen
 import { createBallScreen, loadBallOpts, saveBallOpts } from './view/ball-physics.js';
@@ -292,7 +293,7 @@ export function createMenus({ teams, options, env }) {
     if (!sel) return;
     if (ts.mode === 'cpu' && api()) {
       const hs = pre.human | 0, c = cpuTactic(picks[hs]);
-      if (c) picks[1 - hs] = { form: c.formation, rec: c.rec, duty: c.duty, lineup: c.lineup || null, zones: c.zones || null };
+      if (c) picks[1 - hs] = { form: c.formation, rec: c.rec, duty: c.duty, lineup: pre.mgr?.start ? startingLineup(teamOf(1 - hs), c.formation, env.T()) : c.lineup || null, zones: c.zones || null };   // U76: the men who are on
     }
     // U15: the cup user's nation with its condition goes into the match (offline and to the co-op guest)
     const ov = pre.cup ? [0, 1].map((sd) => teamOf(sd)).find((t) => t && cup?.cup && t.code === cup.cup.user) : null;
@@ -453,8 +454,9 @@ export function createMenus({ teams, options, env }) {
     pre.human = mt.userSide | 0; pre.cup = null;
     pre.mgr = { teams: [th, ta], fixture: mt.id };
     pre.sel = { mode: 'cpu', home: th.code, away: ta.code, kits: ts.kit.slice(), online: null, humanSide: mt.userSide | 0, ...(mt.knockout ? { knockout: true, ...(mt.firstLeg ? { firstLeg: mt.firstLeg } : {}) } : {}),   // U64: a cup tie; U65: its first leg
-      mgr: { id: mt.id, userSide: mt.userSide | 0, ...(mt.cond ? { cond: mt.cond } : {}) }, ...(mt.ads ? { ads: mt.ads } : {}), ...(mt.rules ? { rules: mt.rules } : {}) };   // U21: season rules; U65: ads
+      mgr: { id: mt.id, userSide: mt.userSide | 0, ...(mt.cond ? { cond: mt.cond } : {}) }, ...(mt.ads ? { ads: mt.ads } : {}), ...(mt.rules ? { rules: mt.rules } : {}), ...(mt.start ? { start: mt.start } : {}) };   // U21: season rules; U65: ads; U76: start
     pre.picks = [null, null];
+    if (mt.start) { pre.picks[mt.userSide | 0] = mt.pick || null; pre.mgr.start = true; launch(); return; }   // U76: the men and the orders come from the bench
     pre.seed = (Math.imul(m.t + 29, 2654435761) >>> 0);
     pre.queue = [mt.userSide | 0];
     if (!api()) { launch(); return; }

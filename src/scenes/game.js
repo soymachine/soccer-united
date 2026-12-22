@@ -336,6 +336,7 @@ export async function create(ctx) {
       ...(sel.teamOverride ? { teamOverride: sel.teamOverride } : {}),   // U15: cup condition of the user's nation
       ...(sel.mgr ? { mgr: { ...sel.mgr } } : {}),                       // U18 M2: MANAGER fixture (full time → season)
       ...(sel.ads ? { ads: sel.ads } : {}),                               // U65: the boards' texts
+      ...(sel.start ? { start: sel.start } : {}),                         // U76
       ...(sel.rules ? { rules: { ...sel.rules } } : {}),                 // U21: manager season rules { maxSubs, backPass } (play.js → setup.rules)
       ...(sel.extraTeams ? { extraTeams: sel.extraTeams } : {}),         // U18 M2: club teams (not in teams.json)
       halfLength_s: sel.drill ? 1800 : matchHalf(), seed: nextSeed(), cond,   // U56: a practice runs 30 min a half; U11: pitch + weather; U26: SIMULATION half

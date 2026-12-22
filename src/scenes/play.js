@@ -55,6 +55,7 @@ export async function createPlay({ T, teams, renderer, input = null, lib = null,
     firstLeg: cfg.knockout && cfg.firstLeg ? cfg.firstLeg : undefined,   // U65
     switchAssist: cfg.switchAssist ? true : undefined,     // U9 (D-U9-3): assisted auto-switch (OPTIONS → SWITCH)
     conditions: cfg.cond || undefined,                       // U11: pitch + weather (game/conditions.js → aux.surf/wthr/wind)
+    start: cfg.start || undefined,                           // U76: from the bench to the pitch (state.startAt)
     rules: cfg.rules || undefined,                           // U21 (E-ENG): per-match rules { maxSubs?, backPass? } → setup.rules
     sim: cfg.sim ? true : undefined };                       // U26 (D-U26-2): SIMULATION match (aux.sim)
   const setup = online ? session.setup : matchSetup(teams, {

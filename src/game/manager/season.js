@@ -175,6 +175,8 @@ function condCup(c, world) {
  */
 export function userTeam(c, world) {
   const { cup, team } = condCup(c, world);
+  const tt = c.tt?.men?.length && c.tt.id === nextUserFixture(c)?.id ? new Set(c.tt.men) : null;   // U76: the talk before the match moves the form of a few men
+  if (tt) { cup.cond = { ...cup.cond }; for (const p of team.players) if (tt.has(p.id) && cup.cond[p.num]) cup.cond[p.num] = { ...cup.cond[p.num], form: clamp((cup.cond[p.num].form | 0) + c.tt.e, -2, 2) }; }
   return applyCupCondition(cup, team);
 }
 
@@ -720,6 +722,18 @@ export function simulateUserMatch(c, world, { lineup = null, market = true, plan
   const up = crowdLift(c, world, f), str = up ? { ...us.str, A: us.str.A + up, D: us.str.D + up } : us.str;
   const res = simFixture(c, world, l, f.round, f.k, { [c.user.club]: str }, plan);
   return done(finishUserFixture(c, world, f, res, defaultPlayed(c, world, us.xi), market));
+}
+
+/** U76: both teams of the user's fixture for manager/dugout.js: { sides: [{ team, xi: [nums], str } ×2], norm, up, maxSubs } | null. */
+export function dugoutSides(c, world, f, lineup = null) {
+  if (!f || c.finished || isSacked(c)) return null;
+  const us = userStrength(c, world, lineup), opp = f.userSide ? f.home : f.away, it = clubTeam(c, world, opp), str = strength(c, world, opp);
+  const mine = { team: userTeam(c, world), xi: us.xi, str: us.str }, his = { team: it, xi: str.xi.map((x) => x.num), str };
+  const cup = f.cup && c.cups.list.find((x) => x.k === f.cup), of = (id) => strength(c, world, id);
+  return {
+    sides: f.userSide ? [his, mine] : [mine, his], up: crowdLift(c, world, f), maxSubs: matchRules(c, world).maxSubs ?? 3,
+    norm: cup ? leagueNorm(cup.rounds[f.cr].flatMap((q) => [of(q.h), of(q.a)])) : norm(c, world, leagueOf(c, f.league)),
+  };
 }
 
 export function setTactic(c, t) { if (TACTICS.includes(t)) c.user.tactic = t; return c.user.tactic; }
