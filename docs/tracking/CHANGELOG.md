@@ -6284,3 +6284,11 @@ Stream G2 (UI-U21 §6.1 row G2): every INTERNATIONAL CUP screen and the TEAM EDI
 
 ## U68/release-0.17.1 — 2026-12-22
 - `src/version.js` 0.17.1; Hosting version ad9014a26fb19be2. Checked live: version, the changed files identical to the repo, `/.env` 404, title page without console errors. main fast-forwarded to the branch.
+
+## U69/pixel-from-anatomical-body — 2026-12-22
+- New character model v3 (opt-in, `?model=v3`; the default stays v2): the pixel figure rasterised from the anatomical body (`data/model/body-anat.json`, up to 64 parts). `passes/characters-v2.js` takes `exact: true`: per pixel, the exact nearest hit of the view ray with every part, no class priorities, no lifted legs on a lying figure, no forced toe pixels.
+- Causes in v2 (owner's report): overlap by class priority (head > hand > arm > torso > shorts > leg), +16 steps to the legs of a lying figure (legs over shorts and over the head), and the face shaded with the upright view angle while the lying body is projected with another one (the forehead of the roll).
+- The head keeps its upright size and round shape when he goes down (in v2 it grew about 25 %).
+- Editor: MODELO v3 (ANATOMICO) and v2 | v3 side by side (`?scene=poses&model=compare3`); `modelShot` for QA. `compileAnatDef` / `loadAnatDef` in `engine/model/body-v2.js`.
+- Verified: v2 match frames byte-identical to 0.17.1 (180 frames); 36 poses v2 | v3 | 3D from the game camera, with kits, hair styles and keepers; frame cost +0.3 to +1 ms of about 10 on the software renderer (not measured on a real GPU). Test `browser-u69-model-v3`. Tools `u69-models.mjs`, `u69-match.mjs`, `u69-video.py`; results in `docs/tracking/rounds/U69/`.
+- Open: v3 as the default waits for the owner; the ground shadow is still v2's.

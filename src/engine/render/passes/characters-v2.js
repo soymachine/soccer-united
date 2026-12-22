@@ -39,7 +39,7 @@ import { createDataTexture, createEmptyVAO, bindTexture } from '../../gl/target.
 import { SX, SY, SZ, KEY_MIN, KEY_MAX } from '../projection.js';
 import { WORLD_SCALE, PLAYER_SCALE } from '../../../game/pitch.js';
 import { DEFAULT_SHAPE, PATTERNS, HAIR_STYLES, scaleShape, lightInView, viewFrame } from './characters.js';
-import { createBodyBuilder, PF, MAXP, TARGET, PFLAG, MAT } from '../../model/body-v2.js';
+import { createBodyBuilder, PF, MAXP, MAXP_ANAT, TARGET, PFLAG, MAT } from '../../model/body-v2.js';
 import { V2 } from '../../anim/skeleton-v2.js';
 import '../gbuffer.js';
 
@@ -61,7 +61,7 @@ void main() {
   gl_Position = vec4(t.x / uTarget.x * 2.0 - 1.0, 1.0 - t.y / uTarget.y * 2.0, 0.0, 1.0);
 }`;
 
-const FS = `
+const FS_HEAD = `
 #include "gbuffer"
 uniform highp sampler2D uInst;
 uniform int uTargetH;
@@ -72,6 +72,7 @@ uniform vec4 uPrio;         // weight (key px per priority step), line half-widt
 uniform vec4 uRule;         // keepFeet, contour, checks cell, head snap mode
 uniform vec2 uHairL;
 uniform float uDebug;
+uniform vec2 uProj;         // SY, SZ (exact)
 uniform float uLegLie;     // priority steps added to legs / boots of a lying figure (× lying amount)
 flat in int vInst;
 out uvec4 o;
@@ -121,7 +122,9 @@ void main() {
   bestN = vec3(0.0, 0.0, 1.0); bestUV = vec2(0.0);
   float bias = uPrio.w;
   float legLie = T(${H_POSE}).x * uLegLie;
-  for (int i = 0; i < ${MAXP}; i++) {
+`;
+
+const FS_LOOP = `  for (int i = 0; i < ${MAXP}; i++) {
     if (i >= n) break;
     int b0 = ${H_N} + i * 3;
     vec4 A = T(b0), B = T(b0 + 1), C = T(b0 + 2);
@@ -154,7 +157,70 @@ void main() {
       if (mat == ${MAT.torso}) { vec2 m = L > 1e-3 ? ab / L : vec2(0.0, -1.0); vec2 pp = vec2(-m.y, m.x); bestUV = vec2(dot(d, pp), dot(d, m)); }
     } else if (s > secScore) { secScore = s; secMat = mat; }
   }
-  if (bestPrim < 0) discard;
+`;
+
+// U69: the EXACT body (model v3, the anatomical parts): per pixel, the nearest hit of the view ray with every
+// part (tapered elliptic cone + two half-ellipsoid caps, solved exactly in the part's own frame), so what is in
+// front is what is really in front. No class priorities; only `line` limbs keep their 1-px minimum width.
+// Record (6 texels): (a.sx, a.sy, a.key, L) (b.sx, b.sy, bound px, mat + 16·flags) then d(local)/d(sx, sy, key)
+// with r0, r1, dr/dl in w, then (eA, eB, prio, b.key). Local = (side / sx, front / sy, along).
+const FS_LOOP_EXACT = `
+  vec4 pose = T(${H_POSE});
+  float syk = pose.w;
+  // the head keeps its upright size and shape whatever the figure's squash (a lying one would stretch it to an egg)
+  vec2 qh = q0 - hSnap; qh.y = H.y + (qh.y - H.y) * pose.y;
+  for (int i = 0; i < NPRIM; i++) {
+    if (i >= n) break;
+    int b0 = ${H_N} + i * 6;
+    vec4 A = T(b0), B = T(b0 + 1);
+    int code = int(B.w), mat = code & 15, flags = code >> 4;
+    vec2 q = (flags & ${PFLAG.HEAD}) != 0 ? qh : q0;
+    vec2 d = q - A.xy, ab = B.xy - A.xy;
+    float l2 = dot(ab, ab), ts = l2 > 1e-6 ? clamp(dot(d, ab) / l2, 0.0, 1.0) : 0.0;
+    if (length(d - ab * ts) > B.z) continue;
+    vec4 M1 = T(b0 + 2), M2 = T(b0 + 3), M3 = T(b0 + 4), E = T(b0 + 5);
+    float L = A.w, r0 = M1.w, r1 = M2.w, k = M3.w;
+    vec3 o0 = d.x * M1.xyz + d.y * M2.xyz, v = M3.xyz, g = vec3(0.0);
+    float best = -1e9;
+    { // side
+      float a = dot(v.xy, v.xy) - k * k * v.z * v.z, R0 = r0 + k * o0.z;
+      float hb = dot(o0.xy, v.xy) - k * v.z * R0, c = dot(o0.xy, o0.xy) - R0 * R0, D = hb * hb - a * c;
+      if (L > 1e-6 && D >= 0.0 && abs(a) > 1e-9) {
+        float sq = sqrt(D);
+        for (int e = 0; e < 2; e++) {
+          float s = (-hb + (e == 0 ? sq : -sq)) / a; vec3 h = o0 + s * v; float R = r0 + k * h.z;
+          if (h.z >= 0.0 && h.z <= L && R > 0.0 && s > best) { best = s; g = vec3(h.xy, -R * k); }
+        }
+      }
+    }
+    for (int e = 0; e < 2; e++) { // end caps
+      float r = e == 0 ? r0 : r1, ra = max(r * (e == 0 ? E.x : E.y), 1e-5); vec3 iv = vec3(1.0 / r, 1.0 / r, 1.0 / ra);
+      vec3 oc = o0 - vec3(0.0, 0.0, e == 0 ? 0.0 : L), u = oc * iv, w = v * iv;
+      float a = dot(w, w), hb = dot(u, w), D = hb * hb - a * (dot(u, u) - 1.0);
+      if (D < 0.0) continue;
+      float s = (-hb + sqrt(D)) / a, z = oc.z + s * v.z;
+      if ((e == 0 ? z <= 1e-5 : z >= -1e-5) && s > best) { best = s; g = (u + s * w) * iv; }
+    }
+    float depth, s;
+    vec3 nn = vec3(0.0, 0.0, 1.0);
+    if (best > -1e8) {
+      depth = A.z + best;
+      // normal: gradient · d(world) → world y / z → this figure's view frame (right, up, toward)
+      float gx = dot(g, M1.xyz) * pose.z, g2 = dot(g, M2.xyz), g3 = dot(g, M3.xyz);
+      float gy = syk * g2 + uProj.y * g3, gz = uProj.x * g3 - uProj.y * g2, vn = length(vec2(syk, uProj.y));
+      nn = normalize(vec3(gx, (gz * uProj.y - gy * syk) / vn, (gy * uProj.y + gz * syk) / vn));
+    } else if ((flags & ${PFLAG.LINE}) != 0 && segL1(q, A.xy, B.xy) < uPrio.y) depth = mix(A.z, E.w, ts);
+    else continue;
+    if (depth > bestScore) { bestScore = depth; bestDepth = depth; bestPrim = i; bestMat = mat; bestFlags = flags; bestN = nn; }
+  }
+  if (bestMat == ${MAT.torso} && pose.x >= 0.0) {   // kit pattern space: the chest's screen axis, for every torso part
+    int b0 = ${H_N} + int(pose.x) * 6; vec4 A = T(b0), B = T(b0 + 1);
+    vec2 ab = B.xy - A.xy, d = q0 - A.xy; float L = length(ab);
+    vec2 m = L > 1e-3 ? ab / L : vec2(0.0, -1.0); bestUV = vec2(dot(d, vec2(-m.y, m.x)), dot(d, m));
+  }
+`;
+
+const FS_SHADE = `  if (bestPrim < 0) discard;
 
   // keepFeet: the toe-tip pixels stay boot unless a leg / boot already owns them
   vec4 toes = T(${H_TOES});
@@ -223,7 +289,8 @@ void main() {
  * @param o   { T, margin, maxCharacters, def (compiled body-v2 definition, engine/model/body-v2.js) }
  * Pass object: { name: 'characters', model: 'v2', draw(fc), shape, def, faceRamp(palette), count, data, caster }.
  */
-export function createCharactersV2Pass(glc, { T, margin = 1, maxCharacters, def } = {}) {
+export function createCharactersV2Pass(glc, { T, margin = 1, maxCharacters, def, exact = false } = {}) {
+  const NP = exact ? MAXP_ANAT : MAXP, PT = exact ? 6 : 3, INST_W = H_N + PT * NP;   // U69: exact = model v3
   if (!def) throw new Error('characters-v2: body definition not loaded (engine/model/body-v2.js loadBodyDef)');
   const gl = glc.gl;
   const RC = T.render.characters || {};
@@ -240,15 +307,15 @@ export function createCharactersV2Pass(glc, { T, margin = 1, maxCharacters, def 
   const pivotHeadZ = T.anim?.rig?.figureDepthPivotMinHeadZ_m ?? 0;
   const rpM = (T.anim?.rpMetres ?? 0.14) * PLAYER_SCALE;
 
-  const prog = createProgram(glc, { name: 'characters-v2', vs: VS, fs: FS, defines: { MARGIN: margin } });
+  const prog = createProgram(glc, { name: exact ? 'characters-v3' : 'characters-v2', vs: VS, fs: FS_HEAD + (exact ? FS_LOOP_EXACT : FS_LOOP) + FS_SHADE, defines: { MARGIN: margin, NPRIM: NP } });
   const vao = createEmptyVAO(glc);
-  const data = new Float32Array(INST_W_V2 * maxN * 4);
-  const tex = createDataTexture(glc, { name: 'charInstV2', w: INST_W_V2, h: maxN, format: 'rgba32f', data });
+  const data = new Float32Array(INST_W * maxN * 4);
+  const tex = createDataTexture(glc, { name: exact ? 'charInstV3' : 'charInstV2', w: INST_W, h: maxN, format: 'rgba32f', data });
   let light = lightInView(T.render.light.sunDir, depthScale, shape.frontFill);
   let lastSun = T.render.light.sunDir;
-  const vf = viewFrame(depthScale);
-  const builder = createBodyBuilder(def);
-  const prims = new Float32Array(MAXP * PF);
+  const vf = viewFrame(depthScale);   // exact: rebuilt per figure from its own squash
+  const builder = createBodyBuilder(def, { maxp: NP });
+  const prims = new Float32Array(NP * PF);
   const look = { keeper: false, sleeves: false, hair: 0 };
   const hairRules = HAIR_STYLES.map((s) => builder.hairOf(HAIR_STYLES.indexOf(s)));
   const feat = new Float32Array(12);
@@ -319,10 +386,35 @@ export function createCharactersV2Pass(glc, { T, margin = 1, maxCharacters, def 
     const x = ax[o + col], y = ax[o + 3 + col], z = ax[o + 6 + col];
     out[0] = x; out[1] = y * vf.U[1] + z * vf.U[2]; out[2] = y * vf.V[1] + z * vf.V[2];
   }
+  // U69 exact record of primitive po at data offset o (the v2 writes of a / b are already there)
+  function packExact(o, po, rA, rB, eA, eB, syk) {
+    const ex = prims[po + 3] - prims[po], ey = prims[po + 4] - prims[po + 1], ez = prims[po + 5] - prims[po + 2];
+    let wx = ex, wy = ey, wz = ez, L = Math.sqrt(ex * ex + ey * ey + ez * ez);
+    if (L < 1e-6) {   // a ball: the part's frame (along = its up)
+      L = 0; wx = prims[po + 13] * prims[po + 17] - prims[po + 14] * prims[po + 16]; wy = prims[po + 14] * prims[po + 15] - prims[po + 12] * prims[po + 17]; wz = prims[po + 12] * prims[po + 16] - prims[po + 13] * prims[po + 15];
+    } else { wx /= L; wy /= L; wz /= L; }
+    let ax = prims[po + 12], ay = prims[po + 13], az = prims[po + 14];
+    let d = ax * wx + ay * wy + az * wz; ax -= d * wx; ay -= d * wy; az -= d * wz;
+    let l = Math.sqrt(ax * ax + ay * ay + az * az);
+    if (l < 1e-4) { ax = prims[po + 15]; ay = prims[po + 16]; az = prims[po + 17]; d = ax * wx + ay * wy + az * wz; ax -= d * wx; ay -= d * wy; az -= d * wz; l = Math.sqrt(ax * ax + ay * ay + az * az) || 1; }
+    ax /= l; ay /= l; az /= l;
+    const bx = wy * az - wz * ay, by = wz * ax - wx * az, bz = wx * ay - wy * ax;
+    const isx = 1 / prims[po + 8], isy = 1 / prims[po + 9], r0 = prims[po + 6], r1 = prims[po + 7];
+    const bsx = data[o + 4], bsy = data[o + 5], bk = data[o + 6], det = syk * SY + SZ * SZ;
+    // world per px: d/dsx = (1/SX, 0, 0), d/dsy = (0, SY, −SZ)/det, d/dkey = (0, SZ, syk)/det
+    const m2y = SY / det, m2z = -SZ / det, m3y = SZ / det, m3z = syk / det;
+    const rm = Math.max(rA, rB, eA, eB) + 1;
+    data[o + 3] = L;
+    data[o + 4] = bsx; data[o + 5] = bsy; data[o + 6] = rm; data[o + 7] = prims[po + 18] + 16 * prims[po + 20];
+    data[o + 8] = ax / SXp * isx; data[o + 9] = bx / SXp * isy; data[o + 10] = wx / SXp; data[o + 11] = r0;
+    data[o + 12] = (ay * m2y + az * m2z) * isx; data[o + 13] = (by * m2y + bz * m2z) * isy; data[o + 14] = wy * m2y + wz * m2z; data[o + 15] = r1;
+    data[o + 16] = (ay * m3y + az * m3z) * isx; data[o + 17] = (by * m3y + bz * m3z) * isy; data[o + 18] = wy * m3y + wz * m3z; data[o + 19] = L > 0 ? (r1 - r0) / L : 0;
+    data[o + 20] = prims[po + 10]; data[o + 21] = prims[po + 11]; data[o + 22] = prims[po + 19]; data[o + 23] = bk;
+  }
   const PAD = Math.ceil(2 * pxS);
 
   function packOne(i, c, cam) {
-    const base = i * INST_W_V2 * 4, J = c.joints, A = c.axes;
+    const base = i * INST_W * 4, J = c.joints, A = c.axes;
     const headZ = J[11];
     // depth squash: the rig's figureDepthScale upright, lyingDepthScale lying (blend by head height)
     let up = (headZ - PXR.uprightLow_m) / (PXR.uprightHigh_m - PXR.uprightLow_m);
@@ -343,6 +435,8 @@ export function createCharactersV2Pass(glc, { T, margin = 1, maxCharacters, def 
       pivotPx = (SY - syk) * (wL * yL + wR * yR) / (wL + wR);
     }
     S[0] = syk; S[1] = pivotPx;
+    const headK = Math.sqrt((SZ * SZ + syk * syk) / (SZ * SZ + SY * SY * depthScale * depthScale));
+    if (exact) { const vn = Math.sqrt(SZ * SZ + syk * syk); vf.U[1] = -syk / vn; vf.U[2] = SZ / vn; vf.V[1] = SZ / vn; vf.V[2] = syk / vn; }
     look.keeper = c.kind === 'keeper';
     const pat = patternId(c);
     look.sleeves = pat === 4;
@@ -353,12 +447,12 @@ export function createCharactersV2Pass(glc, { T, margin = 1, maxCharacters, def 
     const upright = headZ >= shape.uprightMinZ_m;
     // arm width clamp (v1 armMaxX_px): arm parts at most am px from the spine column
     const am = shape.armMaxX_px;
-    const clampArms = am < 50 && !c.armFree && upright;
+    const clampArms = !exact && am < 50 && !c.armFree && upright;
     const cx = SXp * JD[3];
     let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
-    let tor = -1, toeN = 0;
+    let tor = -1, torR = 0, toeN = 0;
     for (let p = 0; p < n; p++) {
-      const po = p * PF, o = base + (H_N + p * 3) * 4;
+      const po = p * PF, o = base + (H_N + p * PT) * 4;
       put(o, prims[po], prims[po + 1], prims[po + 2]);
       put(o + 4, prims[po + 3], prims[po + 4], prims[po + 5]);
       const fl = prims[po + 20];
@@ -382,12 +476,13 @@ export function createCharactersV2Pass(glc, { T, margin = 1, maxCharacters, def 
       }
       data[o + 3] = rA; data[o + 7] = rB;
       data[o + 8] = eA; data[o + 9] = eB; data[o + 10] = prims[po + 18] + 16 * fl; data[o + 11] = prims[po + 19];
-      if (prims[po + 18] === MAT.torso && tor < 0) tor = p;
+      if (prims[po + 18] === MAT.torso && tor < 0) { tor = p; torR = rB; }
       if (fl & PFLAG.TOE) {   // toe tip = the toe cap's b end
         const t = base + H_TOES * 4 + toeN * 2;
         data[t] = data[o + 4]; data[t + 1] = data[o + 5];
         toeN = 1;
       }
+      if (exact) packExact(o, po, rA, rB, eA, eB, syk);
       const R = (rA > eA ? rA : eA) > (rB > eB ? rB : eB) ? (rA > eA ? rA : eA) : (rB > eB ? rB : eB);
       for (let e = 0; e < 2; e++) {
         const px = data[o + e * 4], py = data[o + e * 4 + 1];
@@ -410,6 +505,7 @@ export function createCharactersV2Pass(glc, { T, margin = 1, maxCharacters, def 
       const wx = A[18] * lx + A[19] * ly + A[20] * lz, wy = A[21] * lx + A[22] * ly + A[23] * lz, wz = A[24] * lx + A[25] * ly + A[26] * lz;
       o = base + (H_FEAT + f) * 4;
       put(o, hx + wx * rpM, hy + wy * rpM, hz + wz * rpM);
+      if (exact) { const cy = data[base + H_HEAD * 4 + 1]; data[o + 1] = cy + (data[o + 1] - cy) / headK; }
       const nl = Math.sqrt(wx * wx + wy * wy + wz * wz) || 1;
       const nz = (wy * vf.V[1] + wz * vf.V[2]) / nl, ny = (wy * vf.U[1] + wz * vf.U[2]) / nl, nx = wx / nl;
       data[o + 2] = (f === 3 ? vF[2] > shape.chinVis : nz > shape.featureVis) ? 1 : 0;
@@ -418,16 +514,17 @@ export function createCharactersV2Pass(glc, { T, margin = 1, maxCharacters, def 
     // torso pattern origin: midpoint of the chest axis, half-width = its top across radius
     o = base + H_TORSO * 4;
     if (tor >= 0) {
-      const to = base + (H_N + tor * 3) * 4;
+      const to = base + (H_N + tor * PT) * 4;
       data[o] = 0.5 * (data[to] + data[to + 4]); data[o + 1] = 0.5 * (data[to + 1] + data[to + 5]);
-      data[o + 2] = data[to + 7]; data[o + 3] = vR[0] >= 0 ? 1 : -1;
+      data[o + 2] = exact ? torR : data[to + 7]; data[o + 3] = vR[0] >= 0 ? 1 : -1;
     }
     // hair rule of this style + kind
     const hr = hairRules[hid];
     o = base + H_HAIR * 4;
     data[o] = hr.up; data[o + 1] = hr.back; data[o + 2] = hr.dither ? 1 : 0; data[o + 3] = look.keeper ? 1 : 0;
     o = base + H_POSE * 4;
-    data[o] = 1 - up; data[o + 1] = kY; data[o + 2] = 0; data[o + 3] = 0;
+    if (exact) { data[o] = tor; data[o + 1] = headK; data[o + 2] = SXp; data[o + 3] = syk; }
+    else { data[o] = 1 - up; data[o + 1] = kY; data[o + 2] = 0; data[o + 3] = 0; }
     // anchor, ramps, misc, rect
     const ax0 = c.rootPx[0] - cam[0] + shape.rootAnchor_px[0], ay0 = c.rootPx[1] - cam[1] + shape.rootAnchor_px[1];
     o = base + H_ANC * 4;
@@ -446,9 +543,9 @@ export function createCharactersV2Pass(glc, { T, margin = 1, maxCharacters, def 
   }
 
   const pass = {
-    name: 'characters', model: 'v2', shape, def,
+    name: 'characters', model: exact ? 'v3' : 'v2', shape, def,
     get light() { return light; },
-    count: 0, data, instW: INST_W_V2,
+    count: 0, data, instW: INST_W,
     faceRamp,
     setShape(partial) { Object.assign(shape, scaleShape(JSON.parse(JSON.stringify(partial)), pxS)); uniDirty = true; },
     setDepthPivot() {},
@@ -476,7 +573,7 @@ export function createCharactersV2Pass(glc, { T, margin = 1, maxCharacters, def 
         gl.uniform4f(u.uRule, PXR.keepFeet ? 1 : 0, PXR.contour ? 1 : 0, s.checkSize === 2 ? 2 : 1, s.headSnap || 0);
         gl.uniform2f(u.uHairL, s.hairLit ? s.hairLit.t0 : s.skin.t0, s.hairLit ? s.hairLit.t1 : s.skin.t1);
         gl.uniform1f(u.uDebug, s.debugPrim ? 1 : 0);
-        gl.uniform1f(u.uLegLie, PXR.lyingLegPrio ?? 0);
+        if (exact) gl.uniform2f(u.uProj, SY, SZ); else gl.uniform1f(u.uLegLie, PXR.lyingLegPrio ?? 0);
       }
       bindTexture(gl, 0, tex.tex, u.uInst);
       gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LESS); gl.depthMask(true);

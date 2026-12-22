@@ -26,6 +26,7 @@ import { createDeriver, createV2Pose, V2 } from '../anim/skeleton-v2.js';
 
 export const PF = 24;
 export const MAXP = 40;
+export const MAXP_ANAT = 64;   // U69: the anatomical body in the pixel pass (model v3)
 /** Resolved materials (the pixel pass maps them to the figure's ramps). */
 export const MAT = Object.freeze({ torso: 0, shirt: 1, shirt2: 2, shorts: 3, socks: 4, skin: 5, boots: 6, glove: 7, hair: 8, head: 9, sole: 10 });
 /** Primitive flags. */
@@ -59,6 +60,26 @@ export function loadBodyDef({ url = 'data/model/body-v2.json', getJson = null } 
 let current = null;
 /** The compiled definition once loadBodyDef() resolved (null before). */
 export function bodyDef() { return current; }
+/**
+ * U69: the anatomical definition (data/model/body-anat.json over body-v2.json: skeleton, stature, hair and face are
+ * body-v2's). shape = a function applied to both JSONs first (the editor's FORMAS).
+ */
+export function compileAnatDef(bodyJson, anatJson, shape = (j) => j) {
+  const b = shape(bodyJson), a = shape(anatJson);
+  return compileBodyDef({ ...b, parts: a.parts, girth: a.girth, d3: { ...(b.d3 || {}), ...(anatJson.d3 || {}) }, pixel: { ...(b.pixel || {}), ...(anatJson.pixel || {}) } });
+}
+let anat = null, anatP = null;
+/** Fetch and compile the anatomical body once (after loadBodyDef). */
+export function loadAnatDef({ url = 'data/model/body-anat.json', getJson = null } = {}) {
+  if (anatP) return anatP;
+  const get = getJson || (async (u) => { const r = await fetch(u, { cache: 'no-store' }); if (!r.ok) throw new Error(`${u}: HTTP ${r.status}`); return r.json(); });
+  anatP = Promise.all([loadBodyDef({ getJson }), get(url)]).then(([d, j]) => { anat = compileAnatDef(d.json, j); return anat; });
+  anatP.catch(() => { anatP = null; });
+  return anatP;
+}
+/** The compiled anatomical definition (null before loadAnatDef resolved). */
+export function anatDef() { return anat; }
+export function setAnatDef(d) { anat = d; return anat; }
 /** Install a compiled (or raw JSON) definition directly (tests / tools). */
 export function setBodyDef(d) { current = d && d.compiled ? d : compileBodyDef(d); return current; }
 

@@ -1,5 +1,11 @@
 {
- "_doc": "U60 anatomical 3D body for the animation editor (?scene=poses, 3D stage only; the pixel figure and the match keep data/model/body-v2.json). Same skeleton, stature, hair and face as body-v2.json (merged at load); its own parts: a tapered ribcage with lats, trapezius, deltoids, biceps / triceps, a forearm that is thick at the elbow and thin at the wrist, glutes, quadriceps / hamstrings / adductors, kneecaps, calves, slim ankles. Endpoints may be 'bone' points ({ bone: [a, b], t, off: [side, front, along], ref }, engine/model/body-v2.js). edge = outline strength of a detail part (muscle lines). girth 1: radii are final. shape = the FORMAS group a part follows (scenes/pose-notes.js).",
+ "_doc": "U60 anatomical 3D body: the animation editor stage (?scene=poses) and, since U69, the pixel figure of model v3 (?model=v3); the default pixel figure keeps data/model/body-v2.json. Same skeleton, stature, hair and face as body-v2.json (merged at load); its own parts: a tapered ribcage with lats, trapezius, deltoids, biceps / triceps, a forearm that is thick at the elbow and thin at the wrist, glutes, quadriceps / hamstrings / adductors, kneecaps, calves, slim ankles. Endpoints may be 'bone' points ({ bone: [a, b], t, off: [side, front, along], ref }, engine/model/body-v2.js). edge = outline strength of a detail part (muscle lines). girth 1: radii are final. shape = the FORMAS group a part follows (scenes/pose-notes.js).",
+ "pixel": {
+  "_doc": "U69, model v3 (the pixel figure rasterised from this body with exact occlusion): a lying figure uses the true projection (1), no leg priority and no forced toe pixels.",
+  "lyingDepthScale": 1.0,
+  "lyingLegPrio": 0,
+  "keepFeet": false
+ },
  "girth": {
   "body": 1,
   "limb": 1

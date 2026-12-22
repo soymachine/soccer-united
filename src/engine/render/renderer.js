@@ -58,7 +58,7 @@ import { createPropsPass } from './passes/props.js';
 import { createBallPass } from './passes/ball.js';
 import { createCharactersPass } from './passes/characters.js';
 import { createCharactersV2Pass, characterCasterV2 } from './passes/characters-v2.js';
-import { bodyDef } from '../model/body-v2.js';
+import { bodyDef, anatDef } from '../model/body-v2.js';
 import { defaultCharModel } from './char-model.js';
 import { createResolvePass } from './passes/resolve.js';
 import { createPresentPass } from './passes/present.js';
@@ -129,27 +129,28 @@ export function createRenderer({ glc, T, layout, timing = false, props = true, c
   ];
 
   // character model (v2 default since D-MV2-5, v1 via ?model=v1): the v2 pass + shadow caster are built on first use
-  const charV = { v1: passes.find((p) => p.name === 'characters'), v2: null, v2Caster: null, model: 'v1' };
+  const charV = { v1: passes.find((p) => p.name === 'characters'), v2: null, v2Caster: null, v3: null, model: 'v1' };
   function setCharModel(m) {
-    const want = m === 'v2' ? 'v2' : 'v1';
+    const want = m === 'v3' && anatDef() ? 'v3' : m === 'v2' || m === 'v3' ? 'v2' : 'v1';   // U69: v3 = the anatomical body (needs loadAnatDef)
     if (want === charV.model) return charV.model;
-    if (want === 'v2' && !charV.v2) {
+    if (want !== 'v1' && !charV.v2) {
       const def = bodyDef();
       if (!def) { console.warn('model v2: body definition not loaded; keeping v1'); return charV.model; }
       charV.v2 = createCharactersV2Pass(glc, { T, margin: M, def });
       charV.v2Caster = characterCasterV2(T, def);
     }
+    if (want === 'v3' && !charV.v3) charV.v3 = createCharactersV2Pass(glc, { T, margin: M, def: anatDef(), exact: true });
     const i = passes.indexOf(charV[charV.model]);
     passes[i] = charV[want];
     const sh = passes.find((p) => p.name === 'shadow');
-    if (sh) {
-      if (want === 'v2') { sh.removeCaster(sh.builtin.characters); sh.addCaster(charV.v2Caster); }
+    if (sh && (want === 'v1') !== (charV.model === 'v1')) {   // v2 and v3 share the shadow
+      if (want !== 'v1') { sh.removeCaster(sh.builtin.characters); sh.addCaster(charV.v2Caster); }
       else { sh.removeCaster(charV.v2Caster); sh.addCaster(sh.builtin.characters); }
     }
     charV.model = want;
     return want;
   }
-  if (charModel === 'v2') setCharModel('v2');
+  if (charModel === 'v2' || charModel === 'v3') setCharModel(charModel);
 
   const stats = {
     frames: 0, drawCalls: 0, cpuMs: 0, gpuMs: timer.ms,
@@ -322,7 +323,7 @@ export function createRenderer({ glc, T, layout, timing = false, props = true, c
       if (disposed) return;
       disposed = true;
       for (const p of passes) p.dispose?.();
-      for (const m of ['v1', 'v2']) if (charV[m] && !passes.includes(charV[m])) charV[m].dispose?.();
+      for (const m of ['v1', 'v2', 'v3']) if (charV[m] && !passes.includes(charV[m])) charV[m].dispose?.();
       for (const t of Object.values(targets)) t.dispose();
       rampTex.dispose(); vao.dispose(); timer.dispose();
     },

@@ -2627,3 +2627,7 @@ browser tests.
 
 ## D-U68-2 — 0.6 s, as in the video (2026-12-22)
 - The real move takes 0.55–0.6 s; at 0.5 s the stretch did not read in pixels. The success rate stays within noise, so the bite numbers are unchanged.
+
+## D-U69-1 — Real occlusion instead of class priorities (2026-12-22)
+- v2 bent the depth order to keep legs and head readable; in rolls, slides and falls it drew things that are not there. v3 shows only what the camera sees. Cost: a foot or hand behind the body disappears.
+- Kept from v2: head size, 1-px minimum limbs, face points, kit patterns, toon levels, shadow.

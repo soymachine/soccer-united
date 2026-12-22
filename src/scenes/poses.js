@@ -34,7 +34,7 @@ import { createBallView } from '../game/view/ball.js';
 import { SX, SY, SZ, PLAYER_SCALE, WORLD_SCALE } from '../game/pitch.js';
 import * as M from './pose-inspector.js';
 import { drawPoseRef } from './poses-ref3d.js';
-import { loadBodyDef, setBodyDef, bodyDef, compileBodyDef } from '../engine/model/body-v2.js';
+import { loadBodyDef, setBodyDef, bodyDef, compileAnatDef, setAnatDef } from '../engine/model/body-v2.js';
 import { defaultCharModel } from '../engine/render/char-model.js';
 import { motionOf, sampleMotion, pixelSteps, hasMotion } from './pose-motion.js';
 import * as N from './pose-notes.js';
@@ -71,8 +71,7 @@ export async function create(ctx) {
   function compileAnat(mods) {
     if (!bodyJson || !anatJson) return null;
     try {
-      const b = N.applyShape(bodyJson, mods), a = N.applyShape(anatJson, mods);
-      return compileBodyDef({ ...b, parts: a.parts, girth: a.girth, d3: { ...(b.d3 || {}), ...(anatJson.d3 || {}) } });
+      return setAnatDef(compileAnatDef(bodyJson, anatJson, (j) => N.applyShape(j, mods)));
     } catch (e) { console.warn('pose editor: anatomical body', e); return null; }
   }
   defAnat = compileAnat({});
@@ -187,7 +186,7 @@ export async function create(ctx) {
     }, lib),
     cols: 'keys', evenN: 8, page: 0,
     body3d: Q.body3d === 'game' ? 'game' : 'anat',
-    model: def && ['v1', 'v2', 'compare'].includes(Q.model) ? Q.model : (def ? defaultCharModel() : 'v1'),
+    model: def && ['v1', 'v2', 'v3', 'compare', 'compare3'].includes(Q.model) ? Q.model : (def ? defaultCharModel() : 'v1'),
     zoom: 0, sheetScale: 0, refView: 'orbit', yaw: 0, elev: 32, zoom3d: 1, grid: false, labels: false,
     prevStep: 2,
     capture: null, capSel: 0, capAngle: null,      // capture source: selected figure, facing override (deg)
@@ -206,7 +205,9 @@ export async function create(ctx) {
   const tlNow = () => M.clipTimeline(lib, st.spec.clip, st.spec.speed);
 
   /** Model of the sheet / main detail figure ('compare' shows v2 there and v1 beside it). */
-  function sheetModel() { return st.model === 'v1' ? 'v1' : 'v2'; }
+  function sheetModel() { return st.model === 'v1' ? 'v1' : st.model === 'v3' || st.model === 'compare3' ? 'v3' : 'v2'; }
+  /** The left pane's model in a comparison (null = one pane). */
+  function refModel() { return st.model === 'compare' ? 'v1' : st.model === 'compare3' ? 'v2' : null; }
 
   // ------------------------------------------------------------------ match motion (U59)
   let mCache = null;
@@ -417,9 +418,9 @@ export async function create(ctx) {
     cr.x = Math.max(0, Math.min(DET.w - cr.w, cr.x)); cr.y = Math.max(0, Math.min(DET.h - cr.h, cr.y));
     const { px, g } = renderItems([item], { gbuffer: true });
     const img = cropAt(px, 0, 0, DET.w, DET.h);
-    const imgV1 = st.model === 'compare' ? cropAt(renderItems([item], { model: 'v1' }).px, 0, 0, DET.w, DET.h) : null;
+    const imgV1 = refModel() ? cropAt(renderItems([item], { model: refModel() }).px, 0, 0, DET.w, DET.h) : null;
     const pixImg = cropAt(px, cr.x, cr.y, cr.w, cr.h);
-    const pixV1 = imgV1 ? cropAt(renderItems([item], { model: 'v1' }).px, cr.x, cr.y, cr.w, cr.h) : null;
+    const pixV1 = imgV1 ? cropAt(renderItems([item], { model: refModel() }).px, cr.x, cr.y, cr.w, cr.h) : null;
     // bbox of the figure (G-buffer objId; shadows excluded)
     let x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1;
     for (let y = 0; y < DET.h; y++) for (let x = 0; x < DET.w; x++) if (g.id[y * lay.fw + x] === OBJ0) {
@@ -447,7 +448,7 @@ export async function create(ctx) {
     const tmp = document.createElement('canvas'); tmp.width = W; tmp.height = H;
     pg.imageSmoothingEnabled = false;
     panes.forEach((im, k) => { tmp.getContext('2d').putImageData(im, 0, 0); pg.drawImage(tmp, 0, 0, W, H, k * (W * z + gap), 0, W * z, H * z); });
-    if (imgV1) { pg.font = 'bold 12px monospace'; pg.fillStyle = '#ffe040'; pg.fillText('v1', 4, 14); pg.fillText('v2', W * z + gap + 4, 14); }
+    if (imgV1) { pg.font = 'bold 12px monospace'; pg.fillStyle = '#ffe040'; pg.fillText(refModel(), 4, 14); pg.fillText(sheetModel(), W * z + gap + 4, 14); }
     ui.pixCap.textContent = `PIXEL ×${z}${detail.motion ? ' · recorrido' : ''}`;
     ui.pixCap.title = `pixel art real del juego, ${W}×${H} px${detail.motion ? ', encuadre fijo de todo el recorrido' : ''}`;
     if (st.grid) {
@@ -574,7 +575,7 @@ export async function create(ctx) {
     return true;
   }
   function setModel(m) {
-    if (!def || !['v1', 'v2', 'compare'].includes(m)) return;
+    if (!def || !['v1', 'v2', 'v3', 'compare', 'compare3'].includes(m)) return;
     st.model = m; dirty.sheet = dirty.detail = true;
   }
   function setSource(s) {
@@ -923,7 +924,7 @@ export async function create(ctx) {
     for (const n of names) clipSel.append(el('option', { value: n, text: n === 'loco' ? 'loco (mezcla por velocidad)' : `${n}${hasMotion(n) ? '  ⟳' : ''}` }));
     clipSel.onchange = () => setSpec({ clip: clipSel.value });
     const modelSel = el('select', { title: 'character model', id: 'poses-model' });
-    modelSel.append(el('option', { value: 'v1', text: 'MODELO v1' }), el('option', { value: 'v2', text: 'MODELO v2' }), el('option', { value: 'compare', text: 'MODELO v1 | v2' }));
+    modelSel.append(el('option', { value: 'v1', text: 'MODELO v1' }), el('option', { value: 'v2', text: 'MODELO v2' }), el('option', { value: 'v3', text: 'MODELO v3 (ANATÓMICO)' }), el('option', { value: 'compare', text: 'MODELO v1 | v2' }), el('option', { value: 'compare3', text: 'MODELO v2 | v3' }));
     modelSel.disabled = !def;
     modelSel.onchange = () => setModel(modelSel.value);
     const bodySel = el('select', { title: 'cuerpo del 3D', id: 'poses-body3d' });
@@ -1349,6 +1350,19 @@ export async function create(ctx) {
     clearSelection() { clearSel(); renderNow(); },
     annotate(text, parts) { return annotate(text, parts); },
     notes: () => st.notes, exportNotes, importNotes, openNote, deleteNote,
+    /** U69 QA: one pose as model v2, model v3 (pixel, PNG data URLs) and the anatomical 3D from the game's camera. */
+    modelShot({ c, t = 0, f = 2, ...o }) {
+      const tl = M.clipTimeline(lib, c, o.speed ?? st.spec.speed);
+      setMotion(false); setSpec({ clip: c, quantize: 'game', yawStep: f, ...(tl.mode === 'phase' ? { phase: t } : { t: t * (tl.duration_s ?? 0) }), ...o });
+      renderNow();
+      const url = (im) => { const cv = document.createElement('canvas'); cv.width = im.width; cv.height = im.height; cv.getContext('2d').putImageData(im, 0, 0); return cv.toDataURL(); };
+      const it = { ...detail.item, at: undefined }, cv = document.createElement('canvas');
+      room(14);
+      const one = (m) => url(crop(renderItems([it], { model: m }).px, 0));
+      const v2 = one('v2'), v3 = one('v3');
+      const keep = st.model; st.model = 'v2'; draw3d(cv, CW * 6, CH * 6, detail.stage, { view: 'pixel', scale: SX * 6, ground: [(GX + 0.5) * 6, (GY + 0.5) * 6], grid: false, face: undefined }); st.model = keep;
+      return { v2, v3, d3: cv.toDataURL() };
+    },
     setBody3d(b) { const ok = setBody3d(b); renderNow(); return ok; },
     setShape(mods) { const ok = setShape(mods, { now: true }); renderNow(); return ok; }, resetShape() { resetShape(); renderNow(); },
     /**
