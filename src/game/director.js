@@ -61,7 +61,7 @@ import { attackSign } from './common.js';
 
 const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 
-export function createDirector({ T, cam, replay = null, audio = null, online = false, sfx = true }) {
+export function createDirector({ T, cam, replay = null, audio = null, online = false, derby = false, sfx = true }) {
   const D = (T.camera && T.camera.director) || {};
   const R = (T.camera && T.camera.replay) || {};
   const I = (T.camera && T.camera.intro) || {};
@@ -99,7 +99,7 @@ export function createDirector({ T, cam, replay = null, audio = null, online = f
   // crowd (team 0) sings when its side leads or is on top, whistles at cards and at a visitor who takes his time with
   // a lead, claps before a free kick near goal and for the last minutes of a close match.
   const chant = (name, a) => (audio && audio.chant ? audio.chant(name, a) : 0);
-  const stands = { next: 900, tune: 0, phase: '', edge: 0,
+  const stands = { next: derby ? 200 : 900, tune: 0, phase: '', edge: 0,
     goal(team, state) { stands.next = state.tick + (team === 0 ? 240 : 1500); },
     live(state) {
       const t = state.tick, ph = state.phase, late = state.half === 2 && state.aux && state.clock > 0.72 * (state.aux.halfLen || 150), d = state.score[0] - state.score[1];
@@ -117,7 +117,7 @@ export function createDirector({ T, cam, replay = null, audio = null, online = f
       }
       if (t < stands.next || ph !== 'play') return;
       const s = d < -1 ? 0 : chant('sing', stands.tune++);
-      stands.next = t + Math.round(s * hz) + (d > 0 ? 1100 : late ? 1300 : 2000);
+      stands.next = t + Math.round(s * hz) + (d > 0 ? 1100 : late || derby ? 1300 : 2000);
     } };
 
   let lastTouch = -1e9;   // tick of the last body contact (deflect debounce)
@@ -187,7 +187,7 @@ export function createDirector({ T, cam, replay = null, audio = null, online = f
     if (ph === 'goal') { setCrowd(0.9); return; }
     const b = state.ball;
     const team = b.owner >= 0 ? state.players[b.owner].team : b.lastTeam;
-    let lvl = 0.18 + stands.edge;
+    let lvl = 0.18 + stands.edge + (derby ? 0.12 : 0);   // U77: a derby is loud from the first minute
     if (team === 0 || team === 1) {
       const gy = attackedEnd(team, state.half) === 1 ? LENGTH : 0;   // the goal line this team attacks
       const d = Math.abs(gy - b.y);                             // m to the attacked goal line

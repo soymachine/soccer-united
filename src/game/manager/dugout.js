@@ -19,7 +19,8 @@ import { asciiName } from '../cup.js';
 import { rate, newTally } from '../ratings.js';
 import { expected, QS, strengthOf, tacticFor, withPlan } from './quicksim.js';
 import { playerOvr } from './squad.js';
-import { dugoutSides, nextUserFixture } from './season.js';
+import { dugoutSides, nextUserFixture as clubFixture } from './season.js';
+import { natFixture, natSides } from './nations.js';   // U77
 import { moraleOf, moraleBump } from './staff.js';
 
 export const DUG = Object.freeze({
@@ -34,10 +35,13 @@ export const DUG = Object.freeze({
 });
 export const JOIN = Object.freeze({ at: 75 });
 export const PRESS_NAMES = Object.freeze(['LOW', 'NORMAL', 'HIGH']);
+/** U77: the national team's match goes first in the summer (there is no club match then). */
+const nextUserFixture = (c) => clubFixture(c) || natFixture(c);
+const sidesOf = (c, world, f, lu) => (f.nat ? natSides : dugoutSides)(c, world, f, lu);
 const nameOf = (p) => asciiName(p.shortAscii || p.short || p.name);
 
 export function startDugout(c, world, { lineup = null, plan = null } = {}) {
-  const f = nextUserFixture(c), S = f && dugoutSides(c, world, f, lineup);
+  const f = nextUserFixture(c), S = f && sidesOf(c, world, f, lineup);
   if (!S) return null;
   const U = f.userSide, seed = `${c.seed}:${c.year}:${f.id}:dug`;
   const side = (o, t) => {
@@ -193,7 +197,7 @@ const REACT = Object.freeze({ 1: 'THEY GO OUT WITH FIRE IN THEIR EYES', 0: 'THEY
 export const canTalk = (c, L = null) => (L ? L.min === 45 && L.half === 1 && !L.said && !L.done : c.tt?.id !== nextUserFixture(c)?.id);
 export function sayTalk(c, world, k, L = null) {
   if (!canTalk(c, L)) return null;
-  const f = L ? L.f : nextUserFixture(c), S = L ? null : dugoutSides(c, world, f, null);
+  const f = L ? L.f : nextUserFixture(c), S = L ? null : sidesOf(c, world, f, null);
   if (!f || (!L && !S)) return null;
   const U = f.userSide, me = L ? L.sides[U].str : S.sides[U].str, it = L ? L.sides[1 - U].str : S.sides[1 - U].str;
   const ids = L ? L.sides[U].xi.map((n) => L.sides[U].by.get(n).id) : S.sides[U].xi.map((n) => S.sides[U].team.players.find((p) => p.num === n).id);
@@ -202,7 +206,7 @@ export function sayTalk(c, world, k, L = null) {
   const h = { rngState: seedFrom(`${c.seed}:${c.year}:${f.id}:talk:${L ? 2 : 1}:${k}`) }, safe = k === 'calm' || k === 'focus' ? 0.5 : 1;
   const up = clamp(0.35 + 0.6 * fit, 0.08, 0.75), dn = safe * clamp(0.22 - 0.5 * fit, 0.05, 0.6), v = rand(h), e = v < up ? 1 : v > 1 - dn ? -1 : 0;
   const T = DUG.talk;
-  if (e) for (const id of ids) moraleBump(c, id, e * (L ? T.mor : T.pre));
+  if (e && !f.nat) for (const id of ids) moraleBump(c, id, e * (L ? T.mor : T.pre));
   if (L) { L.talk = e; L.said = true; push(L, { min: 45, side: U, k: 'talk', s: REACT[e] }); } else {
     // before the match a few men feel it: form up or down for this match only (season.userTeam)
     const men = []; for (const pool = ids.slice(); e && men.length < T.men && pool.length;) men.push(pool.splice(Math.floor(rand(h) * pool.length), 1)[0]);

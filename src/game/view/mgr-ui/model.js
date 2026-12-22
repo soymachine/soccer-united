@@ -15,6 +15,7 @@ import { fmtMoney, wageBill } from '../../manager/finance.js';
 import { windowAt, foreignText, MKT, MAX_SQUAD } from '../../manager/transfer.js';
 import { leagueOf, leagueTable, nextUserFixture, playedRounds, ordinal, isSacked } from '../../manager/season.js';
 import { asciiName } from '../../cup.js';
+import { nationClub } from '../../manager/nations.js';
 
 const C = UI;
 
@@ -27,7 +28,7 @@ export function hexRGB(h) {
 }
 /** Two UI inks of a club's home kit (shirt, then shorts or the second shirt colour when equal). */
 export function clubInks(world, clubId) {
-  const k = world?.clubById?.get(clubId)?.kits?.home;
+  const k = (world?.clubById?.get(clubId) || nationClub(clubId))?.kits?.home;   // U77
   if (!k) return [C.W, C.W];
   const a = nearestUI(hexRGB(k.shirt));
   let b = nearestUI(hexRGB(k.shorts));

@@ -872,7 +872,7 @@ export function createSquad({ T, api, env = {} }) {
 /** localStorage persistence (§7.1): su.tac.<CODE> = { v: 1, preset, rec, duty, lineup, form, inst? (U6) }. */
 export function loadSavedTactic(api, team, storage = globalThis.localStorage) {
   try {
-    const s = JSON.parse(storage?.getItem(`su.tac.${team.code}`) || 'null');
+    const s = JSON.parse(storage?.getItem(`su.tac.${team.tacKey || team.code}`) || 'null');
     if (!s || s.v !== 1) return null;
     const rec = api.decodeTac(s.rec);
     if (!api.validateTac(rec, s.duty)) return null;
@@ -885,5 +885,5 @@ export function loadSavedTactic(api, team, storage = globalThis.localStorage) {
   } catch { return null; }
 }
 export function saveTactic(api, team, res, storage = globalThis.localStorage) {
-  try { storage?.setItem(`su.tac.${team.code}`, JSON.stringify({ v: 1, preset: res.rec.preset, rec: api.encodeTac(res.rec), duty: res.duty, lineup: res.lineup, form: res.form, ...(res.inst ? { inst: res.inst } : {}), ...(hasZones(res.zones) ? { zones: res.zones } : {}) })); } catch { /* private mode */ }
+  try { storage?.setItem(`su.tac.${team.tacKey || team.code}`, JSON.stringify({ v: 1, preset: res.rec.preset, rec: api.encodeTac(res.rec), duty: res.duty, lineup: res.lineup, form: res.form, ...(res.inst ? { inst: res.inst } : {}), ...(hasZones(res.zones) ? { zones: res.zones } : {}) })); } catch { /* private mode */ }
 }

@@ -454,7 +454,7 @@ export function createMenus({ teams, options, env }) {
     pre.human = mt.userSide | 0; pre.cup = null;
     pre.mgr = { teams: [th, ta], fixture: mt.id };
     pre.sel = { mode: 'cpu', home: th.code, away: ta.code, kits: ts.kit.slice(), online: null, humanSide: mt.userSide | 0, ...(mt.knockout ? { knockout: true, ...(mt.firstLeg ? { firstLeg: mt.firstLeg } : {}) } : {}),   // U64: a cup tie; U65: its first leg
-      mgr: { id: mt.id, userSide: mt.userSide | 0, ...(mt.cond ? { cond: mt.cond } : {}) }, ...(mt.ads ? { ads: mt.ads } : {}), ...(mt.rules ? { rules: mt.rules } : {}), ...(mt.start ? { start: mt.start } : {}) };   // U21: season rules; U65: ads; U76: start
+      mgr: { id: mt.id, userSide: mt.userSide | 0, ...(mt.cond ? { cond: mt.cond } : {}), ...(mt.derby ? { derby: true } : {}) }, ...(mt.ads ? { ads: mt.ads } : {}), ...(mt.rules ? { rules: mt.rules } : {}), ...(mt.start ? { start: mt.start } : {}) };   // U21: season rules; U65: ads; U76: start
     pre.picks = [null, null];
     if (mt.start) { pre.picks[mt.userSide | 0] = mt.pick || null; pre.mgr.start = true; launch(); return; }   // U76: the men and the orders come from the bench
     pre.seed = (Math.imul(m.t + 29, 2654435761) >>> 0);

@@ -122,7 +122,7 @@ export async function createPlay({ T, teams, renderer, input = null, lib = null,
   // U56: DRIBBLE PRACTICE re-arranges the state after each step (offline only; no replay of it)
   const drill = cfg.drill === 'dribble' && !online ? createDribbleDrill(T) : null;
   const replay = online || drill ? null : createReplay({ T, setup });
-  const director = createDirector({ T, cam, replay, audio, online, sfx: cfg.sfx !== false });
+  const director = createDirector({ T, cam, replay, audio, online, derby: !!cfg.mgr?.derby, sfx: cfg.sfx !== false });
   director.start(state);
 
   const frames = [createInput(), createInput()];

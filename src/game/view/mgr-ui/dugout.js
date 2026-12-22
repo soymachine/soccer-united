@@ -159,7 +159,7 @@ export function createDugout(ms, api) {
     if (!M) { const r = bareFrame(ui, uctx, 'NO MATCH'); button(ui, 'dg:back', r.x0 + 10, r.y0 + 10, 'BACK', { fire: () => api.hub() }); return; }
     if (st.L !== M) { const keep = st.pre && st.L && st.L.id === M.id && M.min === 0, msg = st.msg; open(M); st.last = uctx.tick; if (keep) { st.panel = 'text'; st.msg = msg; } }
     advance(uctx.tick);
-    const rect = bareFrame(ui, uctx, M.f.cup ? M.f.title : `MATCHDAY ${M.f.round + 1}`, { right: 'FROM THE BENCH', colours: clubInks(w, c.user.club) }), L = ui.layer;
+    const rect = bareFrame(ui, uctx, M.f.title ? M.f.title : `MATCHDAY ${M.f.round + 1}`, { right: 'FROM THE BENCH', colours: clubInks(w, c.user.club) }), L = ui.layer;
     const wide = Math.min(rect.x1 - rect.x0 - 8, 760), X0 = ((rect.x0 + rect.x1 - wide) >> 1), X1 = X0 + wide, Y0 = rect.y0 + 4, Y1 = Math.min(rect.y1 - 4, Y0 + 430);
     fillRect(L, X0 - 6, Y0 - 3, X1 + 6, Y1, C.P);
     scoreStrip(L, w, M, X0, Y0, X1);

@@ -11,6 +11,7 @@
 // so the choices here change the real cash, never the rules. Reputation lives in c.people.rep (tenths by
 // club id; people.js applyPeople writes it into the career world's clubs).
 
+import { derbyOf } from './rivals.js';   // U77
 import { rand, seedFrom } from '../../engine/math/prng.js';
 import { clamp } from '../../engine/math/dmath.js';
 import {
@@ -177,6 +178,7 @@ export function homeGate(c, world, f) {
   const a = attendance(c, world, f), tv = b.tv === 'match' && onTv(c, world, f);
   let dem = a.att * K.crowd[b.ticket] * (F.lo + (F.hi - F.lo) * b.fans / 100) * (1 + BIZ.build.demand * g.extra / g.base);
   if (tv) dem *= BIZ.tv.gate;
+  if (derbyOf(f.home, f.away)) dem *= 1.12;   // U77: everybody wants to see a derby
   const att = Math.round(Math.min(g.cap, dem) / 10) * 10;
   return { att, amt: Math.round(att * ticketPrice(ldOf(c, world), clubOf(c, world)) * K.price[b.ticket]), cap: g.cap };
 }

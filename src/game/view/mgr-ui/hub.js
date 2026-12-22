@@ -21,6 +21,8 @@ import { MAX_SQUAD } from '../../manager/transfer.js';
 import { ageOn } from '../../manager/squad.js';
 import { clubInks, tableWindow, lastResults, newsRows, windowPill } from './model.js';
 import { kv } from './common.js';
+import { offerModal } from './history.js';   // U77
+import { derbyOf } from '../../manager/rivals.js';
 
 const C = UI;
 
@@ -45,10 +47,11 @@ export function createHub(ms, api, shell) {
       TC(L, s ? `FINAL POSITION ${ordinal(s.pos)} - ${s.pts} PTS` : 'THE SEASON IS OVER', cx, y, C.W); y += 12;
       if (s) { TC(L, fit(`TARGET ${s.goalMet ? 'MET' : 'MISSED'}${s.verdict ? ` - ${VERDICT_TEXT[s.verdict]}` : ''}`, x1 - x0 - 10), cx, y, s.goalMet ? C.Y : C.R); y += 12; }
       const nExp = expiringPlayers(c, w).length;
-      if (nExp) TC(L, `${nExp} CONTRACT${nExp > 1 ? 'S END' : ' ENDS'} - RENEW BEFORE NEXT SEASON`, cx, y, C.OR);
+      if (nExp && !api.natFixture()) TC(L, `${nExp} CONTRACT${nExp > 1 ? 'S END' : ' ENDS'} - RENEW BEFORE NEXT SEASON`, cx, y, C.OR);
       const by = y1 - 19;
       let bx = x0 + 8;
       bx += button(ui, 'hub:next', bx, by, 'NEXT SEASON', { kind: 'primary', group: 'match', fire: () => api.nextSeason(), tip: ['NEXT SEASON', { s: 'PROMOTIONS, NEW CONTRACTS, A NEW BUDGET', ink: C.BR }], help: 'START THE NEXT SEASON' }) + 8;
+      if (api.natFixture()) bx += button(ui, 'hub:nat', bx, by - 16, `${c.nat.cup.name}: YOUR COUNTRY WAITS`, { kind: 'primary', group: 'match', fire: () => api.openHistory(3), help: 'YOUR NATIONAL TEAM PLAYS. NEXT SEASON SIMULATES WHAT IS LEFT' }) * 0;   // U77
       bx += button(ui, 'hub:summary', bx, by, 'SEASON SUMMARY', { group: 'match', fire: () => api.openSummary(), help: 'CHAMPIONS, PROMOTIONS, RELEGATIONS' }) + 8;
       const nj = c.mgr || c.cups ? jobOffers(c, w).length : 0;   // U64
       if (nj) button(ui, 'hub:jobs', bx, by, `JOB OFFERS ${nj}`, { group: 'match', fire: () => api.openJobs(), help: 'OTHER CLUBS WANT YOU' });
@@ -68,7 +71,7 @@ export function createHub(ms, api, shell) {
     TC(L, nm(f.home, ph), hx + (bw >> 1), ny, f.home === c.user.club ? C.Y : C.W);
     TC(L, nm(f.away, pa), ax + (bw >> 1), ny, f.away === c.user.club ? C.Y : C.W);
     const cl = condLabel(f.cond);
-    TC(L, fit(`${away ? 'AWAY' : 'HOME'}${cl ? ` - ${cl}` : ''}${!f.cup && c.biz?.tv === 'match' && onTv(c, w, f) ? ' - ON TV' : ''}`, x1 - x0 - 10), cx, ny + 11, C.GR);
+    TC(L, fit(`${away ? 'AWAY' : 'HOME'}${cl ? ` - ${cl}` : ''}${derbyOf(f.home, f.away) ? ` - ${derbyOf(f.home, f.away)}` : ''}${!f.cup && c.biz?.tv === 'match' && onTv(c, w, f) ? ' - ON TV' : ''}`, x1 - x0 - 10), cx, ny + 11, C.GR);
     // buttons
     const by2 = y1 - (compact ? 17 : 34);
     let bx = x0 + 8;
@@ -82,6 +85,7 @@ export function createHub(ms, api, shell) {
         title: 'THE PRESS', lines: [...t.ask, ...t.ans.map((a) => ({ s: `${a.label}: ${a.help}`, ink: C.GR }))], def: 0,
         buttons: [...t.ans.map((a, i) => ({ label: a.label, run: say(i) })), { label: 'NO COMMENT', run: say(-1) }] }) }) + 6;
     }
+    if (c.nat?.offer) bx += button(ui, 'hub:nato', bx, by2, 'NATION !', { group: 'match', help: 'A NATIONAL TEAM WANTS YOU. NO ANSWER = NO', fire: () => offerModal(ui, api) }) + 6;   // U77
     // SIM STYLE: beside the buttons (compact) or on its own row
     const tac = TACTIC_NAMES[c.user.tactic] || c.user.tactic;
     const sy = compact ? by2 : by2 + 18;

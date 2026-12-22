@@ -2701,3 +2701,12 @@ browser tests.
 
 ## D-U76-3 — the pitch can be joined from 75' (2026-12-22)
 - Earlier would make the bench a way to skip the dull part of every match; later leaves no time to change anything.
+
+## D-U77-1 — History starts with invented legends (2026-12-22)
+- An all-time table empty for ten seasons says nothing. Each club gets the same few invented names (seeded by its id) with believable totals, to be overtaken.
+
+## D-U77-2 — The national job is a summer extra, not a second career (2026-12-22)
+- One yes / no in the season, matches only once the league is over, and NEXT SEASON simulates what is left. The club never loses a match day to it.
+
+## D-U77-3 — Derbies move moods, not results (2026-12-22)
+- Confidence, morale, gate and noise. No hidden change to the strength of either side.

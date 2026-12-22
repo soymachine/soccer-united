@@ -38,7 +38,9 @@ import { searchPlayers, talkState } from '../manager/market.js';
 import { MKT, MAX_SQUAD, windowAt, termsNeed, signOnAsk, sellerStance, preBosman, canRegister, foreignText } from '../manager/transfer.js';
 import { contractStatus, releaseCost, preferredYears, MAX_TALKS } from '../manager/contracts.js';
 import { boardAds } from '../manager/business.js';   // U65
+import { derbyOf } from '../manager/rivals.js';   // U77
 import { planOf } from '../manager/plan.js';   // U67
+import { natFixture, natTeam, natUserTeam, recordNat, simulateNat } from '../manager/nations.js';   // U77
 import { fmtMoney, wageBill, stadium } from '../manager/finance.js';
 import { goalLine, VERDICT_TEXT } from '../manager/board.js';
 import { loadManagerData, createStore, exportName, pickFile } from '../manager/store.js';
@@ -47,7 +49,7 @@ import { createMgrUi } from './mgr-ui/index.js';   // U21 B-MKT: the v2 screens 
 
 const SCREENS = new Set(['mgr', 'mgrleague', 'mgrclub', 'mgrhub', 'mgrtable', 'mgrresults', 'mgrscorers', 'mgrsquad', 'mgrnews', 'mgrend',
   'mgrcontracts', 'mgrplayer', 'mgrfin', 'mgrboard', 'mgrreport', 'mgrsacked',   // U19 M3
-  'mgrbiz', 'mgrscouts', 'mgrstaff', 'mgrcups', 'mgrjobs', 'mgrratings', 'mgrcareer', 'mgrdug',   // U62, U63, U64, U65, U76 (v2 UI only)
+  'mgrbiz', 'mgrscouts', 'mgrstaff', 'mgrcups', 'mgrjobs', 'mgrratings', 'mgrcareer', 'mgrdug', 'mgrhist',   // U62, U63, U64, U65, U76 (v2 UI only)
   'mgrmarket', 'mgrcard', 'mgroffers', 'mgrtrf', 'mgrleave']);   // U20 M4
 const W = IDX.WHITE, G = IDX.GREY, R = IDX.RED;
 const COUNTRY = { ENG: 'ENGLAND', ESP: 'SPAIN', ITA: 'ITALY', GER: 'WEST GERMANY', FRA: 'FRANCE' };
@@ -205,7 +207,7 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
   function remapSavedTactic(oldTeam, newTeam) {
     const st = env.tacticStorage?.() ?? globalThis.localStorage;
     try {
-      const key = `su.tac.${newTeam.code}`, s = JSON.parse(st?.getItem(key) || 'null');
+      const key = `su.tac.${newTeam.tacKey || newTeam.code}`, s = JSON.parse(st?.getItem(key) || 'null');
       if (!s || !Array.isArray(s.lineup)) return;
       const lu = remapLineup(s.lineup, oldTeam, newTeam);
       if (lu) st.setItem(key, JSON.stringify({ ...s, lineup: lu }));
@@ -255,18 +257,21 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
   // ---- hub actions ----
   function fixtureTeams(f) {
     const cr = c(), w = world();
-    const ut = userTeam(cr, w), ot = clubTeam(cr, w, f.userSide ? f.home : f.away);
+    const ut = f.nat ? natUserTeam(cr, w) : userTeam(cr, w), ot = f.nat ? natTeam(cr, w, f.userSide ? f.homeCode : f.awayCode) : clubTeam(cr, w, f.userSide ? f.home : f.away);   // U77
     return f.userSide ? [ot, ut] : [ut, ot];
   }
+  /** U77: the match to play now: the club's, or in the summer the national team's. */
+  const nx = (cr) => nextUserFixture(cr) || natFixture(cr);
+  const adsOf = (cr, f) => (f.nat ? {} : { ads: boardAds(cr, f, world()), derby: !!derbyOf(f.home, f.away) });
   function play() {
-    const cr = c(), f = cr && nextUserFixture(cr);
+    const cr = c(), f = cr && nx(cr);
     if (!f) return;
-    playMatch({ ...f, ads: boardAds(cr, f, world()), teams: fixtureTeams(f), rules: matchRules(cr, world()) });   // U21: the season's match rules (subs, back pass)
+    playMatch({ ...f, ...adsOf(cr, f), teams: fixtureTeams(f), rules: matchRules(cr, world()) });   // U21: the season's match rules (subs, back pass)
   }
   // ---- U76: the match from the bench (manager/dugout.js) ----
   function newDug() { ms.dug = startDugout(c(), world(), { lineup: savedTactic()?.lineup || null, plan: simPlan() }); return ms.dug; }
   function openDug() {
-    const cr = c(), f = cr && nextUserFixture(cr);
+    const cr = c(), f = cr && nx(cr);
     if (!f) return;
     if (ms.dug?.id !== f.id || ms.dug.done || ms.dugYear !== cr.year) { newDug(); ms.dugYear = cr.year; }
     ms.dug.joined = false;
@@ -275,14 +280,21 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
   /** Full time from the bench: the season takes the result. */
   function endDug() {
     const L = ms.dug, cr = c();
-    if (!L?.done || nextUserFixture(cr)?.id !== L.id) { ms.dug = null; hub(); return; }
+    if (!L?.done || nx(cr)?.id !== L.id) { ms.dug = null; hub(); return; }
+    if (L.f.nat) { ms.dug = null; natDone(recordNat(cr, world(), dugResult(L))); return; }   // U77
     recordUserResult(cr, world(), dugResult(L));
     ms.dug = null;
     if (L.f.cup) afterCupTie(L.f.cup); else afterMatchday(L.f.round);
   }
   /** From the bench to the pitch: the same men, score, legs and orders. */
+  /** U77: after a match of the national team. */
+  function natDone(r) {
+    for (const t of r?.news || []) c().news.unshift({ md: c().md | 0, t: t.slice(0, 52) });
+    save(); env.actions('figures', []); openHistory(3);
+  }
+  function openHistory(tab) { ms.histTab = tab; ms.histFocus = true; if (ms.v2rt) ms.v2rt.dirty = true; to0('mgrhist'); }
   function joinDug() {
-    const L = ms.dug, cr = c(), f = L && nextUserFixture(cr), a = env.tactics?.();
+    const L = ms.dug, cr = c(), f = L && nx(cr), a = env.tactics?.();
     if (!f || f.id !== L.id || L.min < JOIN.at || L.done) return;
     L.joined = true;
     const flag = (t, s) => ({ ...t, players: [...s.xi.map((n) => ({ ...t.players.find((p) => p.num === n), starter: true })), ...t.players.filter((p) => !s.xi.includes(p.num)).map((p) => ({ ...p, starter: false }))] });
@@ -294,27 +306,28 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
       if (L.press === 2) rec.press = Math.max(rec.press, 3); else if (L.press === 0) rec.press = Math.min(rec.press, 1);
       pick = { rec, duty: sv?.duty || null, form, lineup: sv ? L.sides[U].xi.slice() : startingLineup(teams[U], form, env.T()), ...(sv?.inst ? { inst: sv.inst } : {}), ...(sv?.zones ? { zones: sv.zones } : {}) };
     }
-    playMatch({ ...f, ads: boardAds(cr, f, world()), teams, rules: matchRules(cr, world()), start: joinStart(L), pick });
+    playMatch({ ...f, ...adsOf(cr, f), teams, rules: matchRules(cr, world()), start: joinStart(L), pick });
   }
   function savedTactic() {
     const a = env.tactics?.(), cr = c();
     if (!a || !cr) return null;
-    try { return loadSavedTactic(a, clubTeam(cr, world(), cr.user.club)); } catch { return null; }
+    try { return loadSavedTactic(a, natFixture(cr) ? natTeam(cr, world(), cr.nat.team) : clubTeam(cr, world(), cr.user.club)); } catch { return null; }
   }
   /** U67 (D-U67-3): what the saved tactic is worth in the next match when it is simulated (manager/plan.js), or null. */
   let planKey = '', planNow = null;
   function simPlan() {
-    const cr = c(), f = cr && !cr.finished && nextUserFixture(cr), s = f && savedTactic();
+    const cr = c(), f = cr && nx(cr), s = f && savedTactic();
     if (!s) return null;
     const key = JSON.stringify([f.id, cr.year, s]);
     if (key === planKey) return planNow;
     planKey = key; planNow = null;
-    try { planNow = planOf(env.tactics().T, { ...s, team: clubTeam(cr, world(), cr.user.club), opp: clubTeam(cr, world(), f.userSide ? f.home : f.away) }); } catch (e) { console.warn('plan', e); }
+    try { planNow = planOf(env.tactics().T, { ...s, team: f.nat ? natTeam(cr, world(), cr.nat.team) : clubTeam(cr, world(), cr.user.club), opp: f.nat ? natTeam(cr, world(), f.userSide ? f.homeCode : f.awayCode) : clubTeam(cr, world(), f.userSide ? f.home : f.away) }); } catch (e) { console.warn('plan', e); }
     return planNow;
   }
   function simulate() {
-    const cr = c(), f = cr && nextUserFixture(cr);
+    const cr = c(), f = cr && nx(cr);
     if (!f) return;
+    if (f.nat) { natDone(simulateNat(cr, world(), { lineup: savedTactic()?.lineup || null, plan: simPlan() })); return; }   // U77
     simulateUserMatch(cr, world(), { lineup: savedTactic()?.lineup || null, plan: simPlan() });   // U67: the tactic counts
     if (f.cup) { afterCupTie(f.cup); return; }   // U64
     afterMatchday(f.round);
@@ -327,8 +340,16 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
     to('mgrresults');
   }
   function record(result, id) {
-    const cr = c(), f = cr && nextUserFixture(cr);
+    const cr = c(), f = cr && nx(cr);
     if (!f || (id && f.id !== id)) return false;
+    ms.lastNat = !!f.nat;
+    if (f.nat) {   // U77
+      const r = recordNat(cr, world(), ms.dug?.joined && ms.dug.id === f.id ? joinResult(ms.dug, result) : result);
+      ms.dug = null;
+      for (const t of r.news) cr.news.unshift({ md: cr.md | 0, t: t.slice(0, 52) });
+      save();
+      return true;
+    }
     recordUserResult(cr, world(), ms.dug?.joined && ms.dug.id === f.id ? joinResult(ms.dug, result) : result);   // U76
     ms.dug = null;
     ms.lastRound = f.round; ms.lastCup = f.cup || null;
@@ -337,14 +358,16 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
   }
   function continueAfterMatch() {
     if (!c()) { to('play'); return; }
+    if (ms.lastNat) { env.actions('figures', []); openHistory(3); return; }   // U77
     if (ms.lastCup) { afterCupTie(ms.lastCup); return; }   // U64
     ms.rRound = ms.lastRound ?? Math.max(0, playedRounds(c()) - 1); ms.rNext = 'mgrhub';
     env.actions('figures', []);
     to('mgrresults');
   }
   function tactics() {
-    const cr = c(), f = cr && nextUserFixture(cr);
+    const cr = c(), f = cr && nx(cr);
     if (!cr || !editTactic) return;
+    if (f?.nat) { const [h, a] = fixtureTeams(f); editTactic({ team: f.userSide ? a : h, opp: f.userSide ? h : a, userSide: f.userSide, onExit: () => openHistory(3) }); return; }   // U77
     const ut = userTeam(cr, world()), ot = f ? clubTeam(cr, world(), f.userSide ? f.home : f.away) : ut;
     editTactic({ team: ut, opp: ot, userSide: f?.userSide | 0, onExit: () => hub() });
   }
@@ -1758,7 +1781,7 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
   const V2_OF = { mgrhub: 'hub', mgrmarket: 'market', mgrcard: 'market', mgroffers: 'offers', mgrtrf: 'trf',
     // U21 C: the rest of the manager (blocks 2-4)
     mgr: 'entry', mgrleague: 'leaguePick', mgrclub: 'clubPick',
-    mgrcontracts: 'contracts', mgrplayer: 'contracts', mgrleave: 'leave', mgrfin: 'fin', mgrboard: 'board', mgrbiz: 'biz', mgrscouts: 'scouts', mgrstaff: 'staff', mgrcups: 'cups', mgrjobs: 'jobs', mgrratings: 'ratings', mgrcareer: 'career', mgrdug: 'dugout',
+    mgrcontracts: 'contracts', mgrplayer: 'contracts', mgrleave: 'leave', mgrfin: 'fin', mgrboard: 'board', mgrbiz: 'biz', mgrscouts: 'scouts', mgrstaff: 'staff', mgrcups: 'cups', mgrjobs: 'jobs', mgrratings: 'ratings', mgrcareer: 'career', mgrdug: 'dugout', mgrhist: 'history',
     mgrtable: 'table', mgrresults: 'results', mgrscorers: 'scorers', mgrsquad: 'squad', mgrnews: 'news',
     mgrreport: 'report', mgrend: 'end', mgrsacked: 'sacked' };
   const V2_PRE = new Set(['entry', 'leaguePick', 'clubPick']);              // no career needed
@@ -1767,7 +1790,8 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
   let v2ui = null;
   const v2api = {
     m, env, c, world, U, go, to, to0,
-    hub, play, simulate, openDug, endDug, joinDug, reDug: newDug, dugOpen: () => { const f = nextUserFixture(c()); return !!ms.dug && ms.dug.id === f?.id && ms.dugYear === c().year && ms.dug.min > 0; }, simPlan, tactics, hasTactics: () => !!editTactic, cycleTactic, nextSeason: (force) => goNextSeason(force), openTable,
+    hub, play, simulate, openDug, endDug, joinDug, reDug: newDug, openHistory, natFixture: () => natFixture(c()), natUser: () => natTeam(c(), world(), c().nat.team), natChanged: (t0) => { remapSavedTactic(t0, natTeam(c(), world(), c().nat.team)); save(); },   // U77
+    dugOpen: () => { const f = nx(c()); return !!ms.dug && ms.dug.id === f?.id && ms.dugYear === c().year && ms.dug.min > 0; }, simPlan, tactics, hasTactics: () => !!editTactic, cycleTactic, nextSeason: (force) => goNextSeason(force), openTable,
     openContracts, expiryWarning, openMarket, openOffers, save, exportSave,
     saveAndQuit: () => { save(); env.actions('mainMenu'); },
     openTrf: () => { ms.tPageT = 0; to0('mgrtrf'); },
@@ -1821,7 +1845,7 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
   }
 
   return Object.assign(ms, {
-    has, items, handle, draw, open, hub, record, continueAfterMatch, ensureData, startCareer, simulate, openTable, openDug,
+    has, items, handle, draw, open, hub, record, continueAfterMatch, ensureData, startCareer, simulate, openTable, openDug, openHistory, openCups: () => to0('mgrcups'),
     v2Screen, v2ui: () => v2ui, cardInit, offerInit,   // U21 B-MKT, C
     nextSeason: goNextSeason, openPlayer, makeOffer, doRelease,   // U19 M3 (QA)
     openMarket, openCard, openOffers, openContracts, cardBid, cardTerms, cardLoan, doBid, mkSearch, expiryWarning,   // U20 M4 (QA)

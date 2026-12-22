@@ -69,6 +69,7 @@ export function createShell(ms, api) {
       { label: 'LEAGUE TABLE', run: () => api.openTable() },
       { label: 'RESULTS', run: () => { if (!api.openResults()) ui.toast({ kind: 'info', lines: ['NO RESULTS YET'] }); } },
       { label: 'CUPS', disabled: !api.c().cups, run: () => api.openCups() },   // U64
+      { label: 'HISTORY', run: () => api.openHistory(0) }, { label: 'NATIONAL TEAMS', run: () => api.openHistory(3) },   // U77
       { label: 'TOP SCORERS', run: () => api.openScorers() },
       { label: 'NEWS', run: () => api.openNews() },
     ],

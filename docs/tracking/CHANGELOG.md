@@ -6401,3 +6401,9 @@ Stream G2 (UI-U21 §6.1 row G2): every INTERNATIONAL CUP screen and the TEAM EDI
 - Team talk before the match (form of up to four men, this match only) and at half-time (goals and morale); it can go wrong.
 - With no orders the goals follow the law of the quick simulation, so the season stays balanced.
 - Tests: new `tests/u76.test.mjs` (6). Verified: all node files (`u6-fix-game` timed out once under load, passes alone) and the 28 browser files; full flow in the browser at 960x768 and 800x360, no console errors. Video `rounds/U76/banquillo.mp4`.
+
+## U77/history — 2026-12-22
+- Rivalries (`manager/rivals.js`, 124 pairs with generic derby names): fuller ground, louder stands from the first minute (`director.js` derby), board confidence ±1.5 and dressing room ±2 after the match.
+- The club's memory (`manager/history.js`, `c.hist`, about 2 KB of the save): records, all-time scorers and matches (invented legends as a start), balance with rivals, matches to remember, your balance as a manager. Screen HISTORY (`mgr-ui/history.js`) from CUPS and LEAGUE.
+- National teams (`manager/nations.js`): 26 countries; international weeks with call-ups (and the odd injury); an offer to coach a country half-way through a season before a tournament; you pick 20 men and play, direct from the bench or simulate the cup in the summer (World 16 teams, Europe 8). Left alone, it is simulated.
+- Tests: new `tests/u77.test.mjs` (8); all 165 node files pass; browser flow at 960x768 and 800x360 without console errors. Video `rounds/U77/historia.mp4`.

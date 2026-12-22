@@ -75,6 +75,7 @@ export function createCups(ms, api, shell) {
     if (!H.length) T(L, 'NO TROPHIES YET', mid + 9, hy + 16, C.GR);
     H.forEach((h, i) => { const q = hy + 16 + i * 10; if (q + 9 < Y1 - 19) { T(L, fit(h.t, X1 - mid - 60), mid + 9, q, C.W); TR(L, `${h.y + 1}`, X1 - 6, q, C.GR); } });
     ratingsButton(ui, api, X1 - 130, Y1 - 15, { group: 'acts' });   // U65
+    button(ui, 'cu:hist', X1 - 200, Y1 - 15, 'HISTORY', { w: 62, group: 'acts', fire: () => api.openHistory(0), help: 'RECORDS, LEGENDS, RIVALS AND NATIONAL TEAMS' });   // U77
     button(ui, 'cu:hub', X1 - 60, Y1 - 15, 'HUB', { w: 60, kind: 'primary', group: 'acts', fire: () => api.hub(), help: 'BACK TO THE HUB' });
     if (ms.cupFocus) { ms.cupFocus = false; ui.focus('cu:hub'); }
     void tw; void fillRect;
