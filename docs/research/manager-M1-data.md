@@ -12,13 +12,19 @@ _U17/M1, 2026-12-17. Herramientas en `tools/data/manager/`; datos para el juego 
 - **Segundas divisiones generadas** para los 5 países (20 clubes; Inglaterra 24), con nombres de otras ciudades del país y plantillas inventadas de nivel más bajo.
 - **Peticiones**: ~3.400 nuevas (probes de España, Italia y Alemania en inglés + paso por las Wikipedias de cada país), **0 respuestas 429**.
 
+**Actualizado en U61** (primer equipo de 22–26, filial aparte, segundas reales salvo la francesa). Los puntos de arriba y la tabla de calidad de abajo son de la versión M1 original.
+
 | Liga | Clubes | Jugadores/club | Reales (seguros + borde) | % reales | Generados | Clubes que fallaban la validación solo con seguros | Clubes con < 18 seguros | Fallan después |
 |---|---|---|---|---|---|---|---|---|
-| Inglaterra | 20 | 30.1 | 599 (599 + 0) | 100 % | 3 | 4 | 0 | 0 |
-| España | 20 | 25.1 | 451 (408 + 43) | 90 % | 50 | 13 | 7 | 0 |
-| Italia | 18 | 27.1 | 483 (481 + 2) | 99 % | 4 | 6 | 0 | 0 |
-| Alemania (RFA) | 18 | 25.6 | 451 (444 + 7) | 98 % | 9 | 5 | 0 | 0 |
-| Francia | 20 | 24.7 | 474 (453 + 21) | 96 % | 20 | 7 | 1 | 0 |
+| Inglaterra | 20 | 23.4 | 466 (466 + 0) | 100 % | 1 | 1 | 0 | 0 |
+| España | 20 | 22.4 | 407 (370 + 37) | 91 % | 41 | 9 | 5 | 0 |
+| Italia | 18 | 22.2 | 398 (394 + 4) | 100 % | 1 | 0 | 0 | 0 |
+| Alemania (RFA) | 18 | 22.3 | 400 (391 + 9) | 100 % | 2 | 3 | 0 | 0 |
+| Francia | 20 | 22.2 | 440 (419 + 21) | 99 % | 4 | 5 | 0 | 0 |
+| Inglaterra, segunda | 24 | 22.5 | 540 (517 + 23) | 100 % | 1 | 1 | 0 | 0 |
+| España, segunda | 20 | 22.4 | 257 (185 + 72) | 57 % | 190 | 18 | 15 | 0 |
+| Italia, segunda | 20 | 22.6 | 448 (421 + 27) | 99 % | 4 | 7 | 0 | 0 |
+| Alemania (RFA), segunda | 20 | 22.3 | 360 (285 + 75) | 81 % | 85 | 12 | 8 | 0 |
 
 Calidad de los datos de los jugadores reales (los que se publican):
 
@@ -53,7 +59,7 @@ Reglas:
 - **Primer equipo y filial** (U61, `select.mjs`): primero se unen los registros repetidos de una misma persona. Entra en el primer equipo quien jugó al menos 1 partido de liga (máximo 26; salen antes los de menos partidos). Las demás fuentes solo completan hasta 22. Los jóvenes sin partidos (≤ 22 años) pasan a la lista de reservas (`res: 1`, máximo 8).
 - **Fechas desconocidas** (U61): edad y día generados con semilla, nunca una fecha fija.
 - **Relleno**: hasta 22 jugadores con al menos 2 porteros, 7 defensas, 7 centrocampistas y 4 delanteros (primero lo que falte en cada línea). Máximo 26 (U61; antes 35).
-- **Validación** (se comprueba en cada club publicado): 18–35 jugadores, ≥ 2 porteros, ≥ 5 defensas, ≥ 5 centrocampistas, ≥ 3 delanteros, todos con posición.
+- **Validación** (se comprueba en cada club publicado): 18–26 jugadores, ≥ 2 porteros, ≥ 5 defensas, ≥ 5 centrocampistas, ≥ 3 delanteros, todos con posición.
 - **Peticiones**: las mismas reglas de M0. User-Agent genérico, una petición cada 1,1 s como mínimo (2,2 s cuando dos procesos iban a la vez), caché de todo. **Ningún 429.**
 
 ## 3. Cobertura por liga
@@ -64,95 +70,95 @@ Columnas: _Reales seguros_ = jugadores reales que cumplen la regla de temporada 
 
 | Pos. | Club (nombre en el juego) | Reales seguros | Reales de borde | Generados | Total | Porteros | Origen (temp./art. inglés/art. nativo/wikidata) | Fallos antes de rellenar |
 |---|---|---|---|---|---|---|---|---|
-| 1 | Highbury | 32 | 0 | 0 | 32 | 2 | 19/13/0/0 | — |
-| 2 | Anfield | 34 | 0 | 0 | 34 | 3 | 28/6/0/0 | — |
-| 3 | Croydon | 34 | 0 | 0 | 34 | 4 | 31/2/0/1 | player without position |
-| 4 | Leeds | 27 | 0 | 0 | 27 | 4 | 24/3/0/0 | — |
-| 5 | Moss Side | 27 | 0 | 0 | 27 | 3 | 24/3/0/0 | — |
-| 6 | Trafford | 35 | 0 | 0 | 35 | 5 | 26/9/0/0 | players 38 > 35 |
-| 7 | Wimbledon | 29 | 0 | 0 | 29 | 2 | 28/1/0/0 | — |
-| 8 | Nottingham | 35 | 0 | 0 | 35 | 3 | 33/2/0/0 | — |
-| 9 | Everton | 30 | 0 | 0 | 30 | 3 | 24/5/0/1 | player without position |
-| 10 | Tottenham | 30 | 0 | 0 | 30 | 3 | 29/1/0/0 | — |
-| 11 | Chelsea | 29 | 0 | 0 | 29 | 3 | 29/0/0/0 | — |
-| 12 | White City | 29 | 0 | 3 | 32 | 2 | 25/4/0/0 | MF 4 < 5 |
-| 13 | Sheffield | 29 | 0 | 0 | 29 | 3 | 28/1/0/0 | — |
-| 14 | Southampton | 30 | 0 | 0 | 30 | 2 | 29/1/0/0 | — |
-| 15 | Norwich | 28 | 0 | 0 | 28 | 3 | 27/1/0/0 | — |
-| 16 | Coventry | 31 | 0 | 0 | 31 | 3 | 30/1/0/0 | — |
-| 17 | Birmingham | 27 | 0 | 0 | 27 | 2 | 22/5/0/0 | — |
-| 18 | Luton | 30 | 0 | 0 | 30 | 2 | 28/2/0/0 | — |
-| 19 | Sunderland | 26 | 0 | 0 | 26 | 2 | 25/1/0/0 | — |
-| 20 | Derby | 27 | 0 | 0 | 27 | 3 | 26/1/0/0 | — |
+| 1 | London | 22 | 0 | 0 | 22 | 2 | 17/5/0/0 | — |
+| 2 | Liverpool | 22 | 0 | 0 | 22 | 2 | 21/1/0/0 | — |
+| 3 | Croydon | 26 | 0 | 0 | 26 | 2 | 26/0/0/0 | — |
+| 4 | Leeds | 22 | 0 | 0 | 22 | 2 | 22/0/0/0 | — |
+| 5 | Moss Side | 22 | 0 | 0 | 22 | 2 | 21/1/0/0 | — |
+| 6 | Manchester | 24 | 0 | 0 | 24 | 3 | 24/0/0/0 | — |
+| 7 | Wimbledon | 25 | 0 | 0 | 25 | 2 | 25/0/0/0 | — |
+| 8 | Nottingham | 23 | 0 | 0 | 23 | 2 | 23/0/0/0 | — |
+| 9 | Everton | 22 | 0 | 0 | 22 | 2 | 22/0/0/0 | — |
+| 10 | Tottenham | 22 | 0 | 0 | 22 | 2 | 21/1/0/0 | — |
+| 11 | Chelsea | 26 | 0 | 0 | 26 | 3 | 26/0/0/0 | — |
+| 12 | White City | 25 | 0 | 1 | 26 | 2 | 23/2/0/0 | MF 4 < 5 |
+| 13 | Sheffield | 25 | 0 | 0 | 25 | 2 | 25/0/0/0 | — |
+| 14 | Southampton | 25 | 0 | 0 | 25 | 2 | 25/0/0/0 | — |
+| 15 | Norwich | 22 | 0 | 0 | 22 | 2 | 21/1/0/0 | — |
+| 16 | Coventry | 23 | 0 | 0 | 23 | 2 | 23/0/0/0 | — |
+| 17 | Birmingham | 22 | 0 | 0 | 22 | 2 | 21/1/0/0 | — |
+| 18 | Luton | 22 | 0 | 0 | 22 | 2 | 22/0/0/0 | — |
+| 19 | Sunderland | 24 | 0 | 0 | 24 | 2 | 24/0/0/0 | — |
+| 20 | Derby | 22 | 0 | 0 | 22 | 2 | 22/0/0/0 | — |
 
 ### España (esp1)
 
 | Pos. | Club (nombre en el juego) | Reales seguros | Reales de borde | Generados | Total | Porteros | Origen (temp./art. inglés/art. nativo/wikidata) | Fallos antes de rellenar |
 |---|---|---|---|---|---|---|---|---|
-| 1 | Les Corts | 35 | 0 | 0 | 35 | 3 | 30/1/4/0 | players 38 > 35; player without position |
-| 2 | Arganzuela | 25 | 0 | 1 | 26 | 3 | 25/0/0/0 | — |
-| 3 | Chamartín | 29 | 0 | 0 | 29 | 4 | 27/2/0/0 | — |
-| 4 | Pamplona | 15 | 4 | 3 | 22 | 3 | 0/16/3/0 | players 15 < 18; MF 4 < 5; FW 2 < 3 |
-| 5 | Gijón | 35 | 0 | 0 | 35 | 3 | 27/2/6/0 | — |
+| 1 | Barcelona | 22 | 0 | 0 | 22 | 2 | 22/0/0/0 | — |
+| 2 | Arganzuela | 24 | 0 | 0 | 24 | 2 | 24/0/0/0 | — |
+| 3 | Madrid | 24 | 0 | 0 | 24 | 2 | 24/0/0/0 | — |
+| 4 | Pamplona | 15 | 4 | 3 | 22 | 3 | 0/16/3/0 | FW 2 < 3 |
+| 5 | Gijón | 24 | 0 | 0 | 24 | 3 | 24/0/0/0 | — |
 | 6 | Oviedo | 17 | 0 | 5 | 22 | 2 | 0/12/2/3 | players 17 < 18 |
-| 7 | Valencia | 14 | 4 | 4 | 22 | 2 | 0/17/1/0 | players 14 < 18; MF 3 < 5 |
-| 8 | Nervión | 19 | 3 | 1 | 23 | 3 | 0/17/5/0 | — |
-| 9 | Valladolid | 23 | 0 | 1 | 24 | 2 | 0/15/6/2 | — |
-| 10 | Logroño | 9 | 8 | 5 | 22 | 2 | 0/15/2/0 | players 9 < 18; GK 1 < 2; DF 3 < 5; MF 3 < 5; FW 1 < 3; player without position |
-| 11 | Burgos | 10 | 4 | 8 | 22 | 2 | 0/10/4/0 | players 10 < 18; DF 2 < 5; MF 3 < 5 |
-| 12 | Bilbao | 25 | 0 | 0 | 25 | 2 | 0/19/4/2 | — |
-| 13 | San Sebastián | 24 | 0 | 4 | 28 | 3 | 0/15/6/3 | MF 3 < 5 |
-| 14 | Tenerife | 16 | 6 | 3 | 25 | 4 | 0/17/5/0 | players 16 < 18; MF 3 < 5 |
-| 15 | Palma | 20 | 2 | 2 | 24 | 3 | 0/18/2/2 | MF 4 < 5; player without position |
-| 16 | Sarrià | 21 | 1 | 2 | 24 | 4 | 0/16/5/1 | — |
-| 17 | Zaragoza | 20 | 2 | 1 | 23 | 3 | 0/16/3/3 | MF 4 < 5 |
-| 18 | Cádiz | 11 | 5 | 6 | 22 | 2 | 0/14/2/0 | players 11 < 18; GK 0 < 2; DF 3 < 5 |
-| 19 | Castellón | 19 | 3 | 1 | 23 | 2 | 0/8/14/0 | GK 1 < 2 |
-| 20 | Heliópolis | 21 | 1 | 3 | 25 | 2 | 0/15/5/2 | GK 0 < 2; player without position |
+| 7 | Valencia | 14 | 1 | 7 | 22 | 2 | 0/14/1/0 | players 15 < 18; MF 3 < 5 |
+| 8 | Sevilla | 19 | 3 | 0 | 22 | 3 | 0/17/5/0 | — |
+| 9 | Valladolid | 22 | 0 | 0 | 22 | 2 | 0/15/6/1 | — |
+| 10 | Logroño | 9 | 6 | 7 | 22 | 2 | 0/13/2/0 | players 15 < 18; GK 1 < 2; DF 4 < 5; player without position |
+| 11 | Burgos | 10 | 1 | 11 | 22 | 2 | 0/8/3/0 | players 11 < 18; DF 2 < 5; MF 4 < 5 |
+| 12 | Bilbao | 22 | 0 | 0 | 22 | 2 | 0/19/2/1 | — |
+| 13 | San Sebastián | 20 | 2 | 0 | 22 | 2 | 0/17/5/0 | — |
+| 14 | Tenerife | 16 | 6 | 0 | 22 | 3 | 0/17/5/0 | — |
+| 15 | Palma | 20 | 2 | 0 | 22 | 2 | 0/18/2/2 | player without position |
+| 16 | Sarrià | 21 | 1 | 0 | 22 | 5 | 0/16/5/1 | — |
+| 17 | Zaragoza | 20 | 2 | 0 | 22 | 3 | 0/16/3/3 | — |
+| 18 | Cádiz | 11 | 5 | 6 | 22 | 2 | 0/14/2/0 | players 16 < 18; GK 0 < 2; DF 4 < 5 |
+| 19 | Castellón | 19 | 3 | 1 | 23 | 2 | 0/9/13/0 | GK 1 < 2 |
+| 20 | Heliópolis | 21 | 1 | 1 | 23 | 2 | 0/15/5/2 | GK 1 < 2; player without position |
 
 ### Italia (ita1)
 
 | Pos. | Club (nombre en el juego) | Reales seguros | Reales de borde | Generados | Total | Porteros | Origen (temp./art. inglés/art. nativo/wikidata) | Fallos antes de rellenar |
 |---|---|---|---|---|---|---|---|---|
-| 1 | Genova Blucerchiata | 20 | 2 | 0 | 22 | 2 | 20/2/0/0 | — |
-| 2 | Milano Rossonera | 34 | 0 | 0 | 34 | 3 | 34/0/0/0 | — |
-| 3 | Milano Nerazzurra | 27 | 0 | 0 | 27 | 4 | 25/1/1/0 | — |
-| 4 | Genova Rossoblù | 22 | 0 | 1 | 23 | 3 | 2/14/6/0 | — |
-| 5 | Torino Granata | 29 | 0 | 0 | 29 | 4 | 6/20/3/0 | — |
-| 6 | Parma | 29 | 0 | 0 | 29 | 2 | 24/0/5/0 | — |
-| 7 | Torino Bianconera | 23 | 0 | 0 | 23 | 3 | 23/0/0/0 | — |
-| 8 | Napoli | 26 | 0 | 0 | 26 | 4 | 24/0/2/0 | player without position |
-| 9 | Roma Giallorossa | 29 | 0 | 0 | 29 | 5 | 29/0/0/0 | — |
-| 10 | Bergamo | 28 | 0 | 1 | 29 | 4 | 7/15/6/0 | player without position |
-| 11 | Roma Biancoceleste | 35 | 0 | 0 | 35 | 2 | 30/0/5/0 | players 36 > 35 |
-| 12 | Firenze | 23 | 0 | 1 | 24 | 2 | 3/17/3/0 | — |
-| 13 | Bari | 25 | 0 | 0 | 25 | 2 | 3/16/6/0 | — |
-| 14 | Cagliari | 24 | 0 | 1 | 25 | 2 | 6/12/6/0 | player without position |
-| 15 | Lecce | 28 | 0 | 0 | 28 | 2 | 7/11/10/0 | player without position |
-| 16 | Pisa | 26 | 0 | 0 | 26 | 3 | 6/8/12/0 | — |
-| 17 | Cesena | 27 | 0 | 0 | 27 | 4 | 7/10/9/1 | — |
-| 18 | Bologna | 26 | 0 | 0 | 26 | 3 | 3/15/8/0 | player without position |
+| 1 | Genova | 20 | 1 | 1 | 22 | 2 | 20/1/0/0 | — |
+| 2 | Milano | 22 | 0 | 0 | 22 | 2 | 22/0/0/0 | — |
+| 3 | Milano Nerazzurra | 22 | 0 | 0 | 22 | 2 | 22/0/0/0 | — |
+| 4 | Genova Rossoblù | 21 | 1 | 0 | 22 | 3 | 3/13/6/0 | — |
+| 5 | Torino Granata | 22 | 0 | 0 | 22 | 2 | 2/18/2/0 | — |
+| 6 | Parma | 21 | 1 | 0 | 22 | 2 | 21/0/1/0 | — |
+| 7 | Torino | 22 | 0 | 0 | 22 | 3 | 22/0/0/0 | — |
+| 8 | Napoli | 22 | 0 | 0 | 22 | 3 | 22/0/0/0 | — |
+| 9 | Roma | 22 | 0 | 0 | 22 | 3 | 22/0/0/0 | — |
+| 10 | Bergamo | 22 | 0 | 0 | 22 | 2 | 2/14/6/0 | — |
+| 11 | Roma Biancoceleste | 22 | 0 | 0 | 22 | 2 | 22/0/0/0 | — |
+| 12 | Firenze | 22 | 0 | 0 | 22 | 2 | 3/16/3/0 | — |
+| 13 | Bari | 21 | 1 | 0 | 22 | 2 | 2/13/7/0 | — |
+| 14 | Cagliari | 22 | 0 | 0 | 22 | 2 | 4/12/6/0 | — |
+| 15 | Lecce | 22 | 0 | 0 | 22 | 2 | 3/9/10/0 | — |
+| 16 | Pisa | 22 | 0 | 0 | 22 | 2 | 2/8/12/0 | — |
+| 17 | Cesena | 22 | 0 | 0 | 22 | 2 | 3/10/8/1 | — |
+| 18 | Bologna | 25 | 0 | 0 | 25 | 3 | 2/15/8/0 | — |
 
 ### Alemania (RFA) (ger1)
 
 | Pos. | Club (nombre en el juego) | Reales seguros | Reales de borde | Generados | Total | Porteros | Origen (temp./art. inglés/art. nativo/wikidata) | Fallos antes de rellenar |
 |---|---|---|---|---|---|---|---|---|
-| 1 | Kaiserslautern | 31 | 0 | 0 | 31 | 2 | 27/1/3/0 | player without position |
-| 2 | München | 31 | 0 | 0 | 31 | 4 | 26/2/3/0 | — |
-| 3 | Bremen | 24 | 0 | 2 | 26 | 2 | 0/22/2/0 | — |
-| 4 | Frankfurt | 27 | 0 | 0 | 27 | 2 | 23/0/2/2 | player without position |
-| 5 | Hamburg Rothosen | 23 | 0 | 1 | 24 | 2 | 0/19/4/0 | — |
-| 6 | Stuttgart | 28 | 0 | 0 | 28 | 3 | 0/24/4/0 | — |
-| 7 | Köln | 22 | 0 | 1 | 23 | 2 | 0/20/1/1 | player without position |
-| 8 | Leverkusen | 26 | 0 | 0 | 26 | 2 | 0/22/4/0 | — |
-| 9 | Mönchengladbach | 22 | 0 | 0 | 22 | 2 | 0/20/1/1 | — |
-| 10 | Dortmund | 28 | 0 | 0 | 28 | 3 | 26/0/2/0 | — |
+| 1 | Kaiserslautern | 22 | 0 | 0 | 22 | 2 | 22/0/0/0 | — |
+| 2 | München | 22 | 0 | 0 | 22 | 2 | 22/0/0/0 | — |
+| 3 | Bremen | 22 | 0 | 0 | 22 | 2 | 0/20/2/0 | — |
+| 4 | Frankfurt | 22 | 0 | 0 | 22 | 2 | 22/0/0/0 | — |
+| 5 | Hamburg | 22 | 0 | 0 | 22 | 2 | 0/18/4/0 | — |
+| 6 | Stuttgart | 22 | 0 | 0 | 22 | 2 | 0/20/2/0 | — |
+| 7 | Köln | 22 | 0 | 0 | 22 | 2 | 0/20/1/1 | player without position |
+| 8 | Leverkusen | 22 | 0 | 0 | 22 | 2 | 0/21/1/0 | — |
+| 9 | Mönchengladbach | 21 | 1 | 0 | 22 | 2 | 0/20/1/1 | — |
+| 10 | Dortmund | 24 | 0 | 0 | 24 | 2 | 24/0/0/0 | — |
 | 11 | Wattenscheid | 20 | 2 | 0 | 22 | 2 | 0/12/10/0 | — |
-| 12 | Düsseldorf | 24 | 0 | 0 | 24 | 2 | 0/19/5/0 | — |
-| 13 | Karlsruhe | 24 | 0 | 0 | 24 | 2 | 0/21/3/0 | — |
-| 14 | Bochum Blau | 31 | 0 | 0 | 31 | 3 | 29/1/1/0 | — |
-| 15 | Nürnberg | 22 | 0 | 3 | 25 | 2 | 0/18/4/0 | GK 1 < 2; FW 2 < 3 |
-| 16 | St. Pauli | 19 | 3 | 1 | 23 | 2 | 0/16/6/0 | — |
+| 12 | Düsseldorf | 22 | 0 | 0 | 22 | 2 | 0/18/4/0 | — |
+| 13 | Karlsruhe | 22 | 0 | 0 | 22 | 2 | 0/20/2/0 | — |
+| 14 | Bochum | 24 | 0 | 0 | 24 | 2 | 24/0/0/0 | — |
+| 15 | Nürnberg | 21 | 1 | 1 | 23 | 2 | 0/18/4/0 | GK 1 < 2 |
+| 16 | St. Pauli | 19 | 3 | 0 | 22 | 2 | 0/15/7/0 | — |
 | 17 | Krefeld | 21 | 1 | 1 | 23 | 2 | 0/17/5/0 | GK 1 < 2 |
 | 18 | Berlin | 21 | 1 | 0 | 22 | 2 | 0/20/2/0 | — |
 
@@ -160,26 +166,130 @@ Columnas: _Reales seguros_ = jugadores reales que cumplen la regla de temporada 
 
 | Pos. | Club (nombre en el juego) | Reales seguros | Reales de borde | Generados | Total | Porteros | Origen (temp./art. inglés/art. nativo/wikidata) | Fallos antes de rellenar |
 |---|---|---|---|---|---|---|---|---|
-| 1 | Marseille | 25 | 0 | 0 | 25 | 3 | 0/22/3/0 | — |
-| 2 | Monaco | 29 | 0 | 0 | 29 | 4 | 0/27/2/0 | — |
+| 1 | Marseille | 22 | 0 | 0 | 22 | 3 | 0/20/2/0 | — |
+| 2 | Monaco | 22 | 0 | 0 | 22 | 2 | 0/22/0/0 | — |
 | 3 | Auxerre | 22 | 0 | 0 | 22 | 2 | 0/19/1/2 | — |
 | 4 | Cannes | 22 | 0 | 0 | 22 | 2 | 0/16/4/2 | — |
 | 5 | Lyon | 20 | 2 | 0 | 22 | 2 | 0/15/7/0 | — |
-| 6 | Lille | 20 | 2 | 3 | 25 | 2 | 0/15/5/2 | GK 1 < 2 |
-| 7 | Montpellier | 26 | 0 | 1 | 27 | 2 | 0/18/4/4 | — |
-| 8 | Caen | 19 | 3 | 0 | 22 | 2 | 0/19/2/1 | — |
-| 9 | Paris | 35 | 0 | 0 | 35 | 5 | 31/3/1/0 | players 37 > 35 |
+| 6 | Lille | 20 | 2 | 1 | 23 | 2 | 0/16/4/2 | GK 1 < 2 |
+| 7 | Montpellier | 22 | 0 | 0 | 22 | 2 | 0/17/4/1 | — |
+| 8 | Caen | 19 | 3 | 0 | 22 | 2 | 0/18/3/1 | — |
+| 9 | Paris | 22 | 0 | 0 | 22 | 2 | 22/0/0/0 | — |
 | 10 | Bordeaux | 20 | 2 | 0 | 22 | 3 | 0/19/3/0 | — |
-| 11 | Brest | 20 | 2 | 2 | 24 | 4 | 0/17/5/0 | player without position |
-| 12 | Metz | 25 | 0 | 1 | 26 | 2 | 0/20/5/0 | GK 1 < 2 |
-| 13 | Saint-Étienne | 20 | 2 | 5 | 27 | 2 | 0/15/4/3 | GK 1 < 2; MF 3 < 5 |
-| 14 | Nice | 24 | 0 | 0 | 24 | 2 | 0/18/4/2 | — |
-| 15 | Nantes | 24 | 0 | 0 | 24 | 2 | 0/22/1/1 | — |
-| 16 | Toulon | 17 | 5 | 3 | 25 | 3 | 0/18/4/0 | players 17 < 18; DF 4 < 5 |
-| 17 | Nancy | 21 | 1 | 1 | 23 | 2 | 0/15/7/0 | — |
-| 18 | Sochaux | 21 | 1 | 0 | 22 | 2 | 0/14/6/2 | — |
-| 19 | Toulouse | 21 | 1 | 3 | 25 | 3 | 0/13/5/4 | FW 2 < 3 |
-| 20 | Rennes | 22 | 0 | 1 | 23 | 2 | 0/14/8/0 | — |
+| 11 | Brest | 20 | 2 | 0 | 22 | 4 | 0/17/5/0 | player without position |
+| 12 | Metz | 22 | 0 | 1 | 23 | 2 | 0/17/5/0 | GK 1 < 2 |
+| 13 | Saint-Étienne | 20 | 2 | 1 | 23 | 2 | 0/14/5/3 | GK 1 < 2 |
+| 14 | Nice | 22 | 0 | 0 | 22 | 2 | 0/18/4/0 | — |
+| 15 | Nantes | 22 | 0 | 0 | 22 | 2 | 0/21/1/0 | — |
+| 16 | Toulon | 17 | 5 | 1 | 23 | 2 | 0/17/5/0 | DF 4 < 5 |
+| 17 | Nancy | 21 | 1 | 0 | 22 | 2 | 0/15/7/0 | — |
+| 18 | Sochaux | 21 | 1 | 0 | 22 | 2 | 0/13/7/2 | — |
+| 19 | Toulouse | 21 | 1 | 0 | 22 | 3 | 0/13/5/4 | — |
+| 20 | Rennes | 22 | 0 | 0 | 22 | 2 | 0/14/8/0 | — |
+
+### Inglaterra, segunda (eng2)
+
+| Pos. | Club (nombre en el juego) | Reales seguros | Reales de borde | Generados | Total | Porteros | Origen (temp./art. inglés/art. nativo/wikidata) | Fallos antes de rellenar |
+|---|---|---|---|---|---|---|---|---|
+| 1 | Oldham | 22 | 0 | 0 | 22 | 2 | 22/0/0/0 | — |
+| 2 | Upton Park | 23 | 0 | 0 | 23 | 2 | 22/1/0/0 | — |
+| 3 | Owlerton | 22 | 0 | 0 | 22 | 2 | 21/1/0/0 | — |
+| 4 | Trentside | 20 | 2 | 0 | 22 | 2 | 0/22/0/0 | — |
+| 5 | Bermondsey | 22 | 0 | 0 | 22 | 2 | 0/22/0/0 | — |
+| 6 | Brighton | 20 | 2 | 0 | 22 | 2 | 0/22/0/0 | — |
+| 7 | Middlesbrough | 22 | 0 | 0 | 22 | 2 | 22/0/0/0 | — |
+| 8 | Barnsley | 18 | 4 | 0 | 22 | 2 | 0/22/0/0 | — |
+| 9 | Bristol | 22 | 0 | 0 | 22 | 2 | 21/1/0/0 | — |
+| 10 | Oxford | 19 | 3 | 0 | 22 | 2 | 0/22/0/0 | — |
+| 11 | Newcastle | 26 | 0 | 0 | 26 | 2 | 26/0/0/0 | — |
+| 12 | Wolverhampton | 22 | 0 | 0 | 22 | 2 | 0/22/0/0 | — |
+| 13 | Eastville | 18 | 4 | 0 | 22 | 2 | 0/22/0/0 | — |
+| 14 | Ipswich | 18 | 4 | 0 | 22 | 2 | 0/22/0/0 | — |
+| 15 | Burslem | 23 | 0 | 0 | 23 | 2 | 23/0/0/0 | — |
+| 16 | Greenwich | 21 | 1 | 0 | 22 | 3 | 0/22/0/0 | — |
+| 17 | Portsmouth | 22 | 0 | 0 | 22 | 2 | 0/22/0/0 | — |
+| 18 | Plymouth | 21 | 1 | 1 | 23 | 2 | 0/22/0/0 | GK 1 < 2 |
+| 19 | Blackburn | 22 | 0 | 0 | 22 | 2 | 0/22/0/0 | — |
+| 20 | Watford | 22 | 0 | 0 | 22 | 2 | 0/22/0/0 | — |
+| 21 | Swindon | 20 | 2 | 0 | 22 | 2 | 0/22/0/0 | — |
+| 22 | Leicester | 24 | 0 | 0 | 24 | 2 | 24/0/0/0 | — |
+| 23 | West Bromwich | 22 | 0 | 0 | 22 | 2 | 0/22/0/0 | — |
+| 24 | Hull | 26 | 0 | 0 | 26 | 3 | 26/0/0/0 | — |
+
+### España, segunda (esp2)
+
+| Pos. | Club (nombre en el juego) | Reales seguros | Reales de borde | Generados | Total | Porteros | Origen (temp./art. inglés/art. nativo/wikidata) | Fallos antes de rellenar |
+|---|---|---|---|---|---|---|---|---|
+| 1 | Albacete | 8 | 0 | 14 | 22 | 2 | 0/8/0/0 | players 8 < 18; DF 2 < 5; MF 3 < 5; FW 1 < 3 |
+| 2 | A Coruña | 20 | 2 | 0 | 22 | 3 | 0/14/7/1 | — |
+| 3 | Murcia | 12 | 10 | 1 | 23 | 4 | 0/10/12/0 | MF 4 < 5 |
+| 4 | Málaga | 12 | 7 | 3 | 22 | 2 | 0/16/3/0 | — |
+| 5 | Orihuela | 5 | 2 | 15 | 22 | 2 | 0/6/0/1 | players 7 < 18; GK 0 < 2; DF 1 < 5; MF 4 < 5; FW 2 < 3 |
+| 6 | Lleida | 6 | 2 | 14 | 22 | 2 | 0/6/2/0 | players 8 < 18; GK 1 < 2; DF 3 < 5; MF 3 < 5; FW 1 < 3 |
+| 7 | Figueres | 11 | 4 | 7 | 22 | 2 | 0/9/5/1 | players 15 < 18; GK 1 < 2; MF 4 < 5; player without position |
+| 8 | Sestao | 12 | 1 | 9 | 22 | 2 | 0/6/1/6 | players 13 < 18; GK 1 < 2; MF 4 < 5; FW 2 < 3 |
+| 9 | Avilés | 4 | 2 | 16 | 22 | 2 | 0/3/1/2 | players 6 < 18; DF 0 < 5; MF 1 < 5; FW 2 < 3; player without position |
+| 10 | Eibar | 10 | 2 | 10 | 22 | 2 | 0/4/4/4 | players 12 < 18; GK 1 < 2; DF 4 < 5; FW 2 < 3 |
+| 11 | Vallecas | 16 | 6 | 2 | 24 | 2 | 0/15/7/0 | FW 1 < 3; player without position |
+| 12 | Sabadell | 5 | 2 | 15 | 22 | 2 | 0/7/0/0 | players 7 < 18; GK 0 < 2; DF 2 < 5; MF 4 < 5; FW 1 < 3 |
+| 13 | Lezama | 11 | 6 | 6 | 23 | 4 | 0/8/8/1 | players 17 < 18; MF 4 < 5; FW 1 < 3 |
+| 14 | Vigo | 14 | 7 | 4 | 25 | 3 | 0/15/6/0 | MF 3 < 5 |
+| 15 | Las Palmas | 4 | 7 | 11 | 22 | 2 | 0/10/1/0 | players 11 < 18; GK 1 < 2; DF 2 < 5; FW 1 < 3 |
+| 16 | Palamós | 5 | 3 | 14 | 22 | 2 | 0/5/3/0 | players 8 < 18; GK 0 < 2; DF 2 < 5; MF 1 < 5 |
+| 17 | Elche | 8 | 2 | 12 | 22 | 2 | 0/7/2/1 | players 10 < 18; DF 3 < 5; MF 2 < 5 |
+| 18 | Salamanca | 9 | 4 | 9 | 22 | 2 | 0/8/4/1 | players 13 < 18; GK 1 < 2; DF 4 < 5; FW 2 < 3; player without position |
+| 19 | Orriols | 3 | 2 | 17 | 22 | 2 | 0/4/1/0 | players 5 < 18; GK 1 < 2; DF 2 < 5; MF 1 < 5; FW 1 < 3 |
+| 20 | Jerez | 10 | 1 | 11 | 22 | 2 | 0/11/0/0 | players 11 < 18; GK 0 < 2; DF 2 < 5; FW 2 < 3 |
+
+### Italia, segunda (ita2)
+
+| Pos. | Club (nombre en el juego) | Reales seguros | Reales de borde | Generados | Total | Porteros | Origen (temp./art. inglés/art. nativo/wikidata) | Fallos antes de rellenar |
+|---|---|---|---|---|---|---|---|---|
+| 1 | Foggia | 20 | 2 | 0 | 22 | 3 | 4/10/7/1 | — |
+| 2 | Verona | 18 | 4 | 0 | 22 | 2 | 0/12/10/0 | — |
+| 3 | Cremona | 20 | 2 | 1 | 23 | 4 | 2/10/9/1 | FW 2 < 3 |
+| 4 | Ascoli | 22 | 0 | 0 | 22 | 2 | 1/10/11/0 | — |
+| 5 | Padova | 18 | 4 | 0 | 22 | 2 | 1/13/8/0 | — |
+| 6 | Lucca | 19 | 3 | 0 | 22 | 2 | 2/6/14/0 | — |
+| 7 | Reggio Emilia | 19 | 3 | 0 | 22 | 2 | 2/9/11/0 | — |
+| 8 | Udine | 22 | 0 | 0 | 22 | 2 | 3/14/5/0 | — |
+| 9 | Brescia | 24 | 0 | 0 | 24 | 2 | 7/5/12/0 | player without position |
+| 10 | Ancona | 19 | 0 | 3 | 22 | 2 | 19/0/0/0 | GK 1 < 2 |
+| 11 | Taranto | 19 | 3 | 0 | 22 | 2 | 5/5/12/0 | — |
+| 12 | Messina | 25 | 0 | 0 | 25 | 2 | 18/4/3/0 | — |
+| 13 | Modena | 22 | 0 | 0 | 22 | 2 | 8/2/12/0 | — |
+| 14 | Pescara | 21 | 1 | 0 | 22 | 2 | 3/9/10/0 | — |
+| 15 | Avellino | 24 | 0 | 0 | 24 | 2 | 8/6/9/1 | player without position |
+| 16 | Cosenza | 22 | 0 | 0 | 22 | 2 | 18/4/0/0 | — |
+| 17 | Salerno | 22 | 0 | 0 | 22 | 2 | 6/5/11/0 | player without position |
+| 18 | Reggio Calabria | 23 | 2 | 0 | 25 | 2 | 6/7/12/0 | player without position |
+| 19 | Trieste | 22 | 0 | 0 | 22 | 2 | 11/1/10/0 | — |
+| 20 | Barletta | 20 | 3 | 0 | 23 | 2 | 7/3/13/0 | player without position |
+
+### Alemania (RFA), segunda (ger2)
+
+| Pos. | Club (nombre en el juego) | Reales seguros | Reales de borde | Generados | Total | Porteros | Origen (temp./art. inglés/art. nativo/wikidata) | Fallos antes de rellenar |
+|---|---|---|---|---|---|---|---|---|
+| 1 | Gelsenkirchen | 19 | 3 | 0 | 22 | 2 | 0/17/5/0 | — |
+| 2 | Duisburg | 20 | 2 | 0 | 22 | 2 | 0/14/8/0 | — |
+| 3 | Degerloch | 19 | 3 | 0 | 22 | 2 | 0/13/8/1 | — |
+| 4 | Homburg | 17 | 3 | 2 | 22 | 2 | 0/12/8/0 | — |
+| 5 | Saarbrücken | 15 | 3 | 4 | 22 | 2 | 0/14/4/0 | GK 1 < 2; player without position |
+| 6 | Mariendorf | 8 | 4 | 10 | 22 | 2 | 0/7/4/1 | players 12 < 18; GK 0 < 2; MF 0 < 5; player without position |
+| 7 | Mannheim | 21 | 1 | 0 | 22 | 3 | 0/12/9/1 | — |
+| 8 | Mainz | 13 | 4 | 5 | 22 | 2 | 0/7/10/0 | players 17 < 18; MF 4 < 5; FW 2 < 3 |
+| 9 | Freiburg | 10 | 7 | 6 | 23 | 2 | 0/11/5/1 | players 17 < 18; GK 1 < 2; DF 3 < 5 |
+| 10 | Hannover | 13 | 9 | 1 | 23 | 2 | 0/14/8/0 | GK 1 < 2 |
+| 11 | Köln Südstadt | 15 | 7 | 1 | 23 | 2 | 0/15/7/0 | GK 1 < 2 |
+| 12 | Oldenburg | 9 | 3 | 10 | 22 | 2 | 0/12/0/0 | players 12 < 18; GK 0 < 2; DF 3 < 5 |
+| 13 | Braunschweig | 19 | 3 | 0 | 22 | 2 | 0/17/4/1 | — |
+| 14 | Osnabrück | 16 | 6 | 0 | 22 | 2 | 0/8/14/0 | — |
+| 15 | Essen | 14 | 7 | 2 | 23 | 2 | 0/10/11/0 | — |
+| 16 | Meppen | 12 | 0 | 10 | 22 | 2 | 0/0/12/0 | players 12 < 18; GK 1 < 2; MF 4 < 5; FW 2 < 3 |
+| 17 | Darmstadt | 12 | 2 | 8 | 22 | 2 | 0/5/9/0 | players 14 < 18; GK 1 < 2; MF 3 < 5 |
+| 18 | Münster | 14 | 5 | 4 | 23 | 2 | 0/6/11/2 | DF 3 < 5; player without position |
+| 19 | Garbsen | 13 | 0 | 9 | 22 | 2 | 0/4/9/0 | players 13 < 18; GK 1 < 2; MF 4 < 5; FW 2 < 3; player without position |
+| 20 | Schweinfurt | 6 | 3 | 13 | 22 | 2 | 0/6/3/0 | players 9 < 18; GK 0 < 2; DF 0 < 5; MF 4 < 5 |
 
 ## 4. Valoraciones
 

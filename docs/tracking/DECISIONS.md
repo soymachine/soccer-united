@@ -2531,3 +2531,20 @@ browser tests.
 - The pixel pass and the shader are capped at MAXP 40 primitives, and the game 3D view is tuned around them. The anatomical body needs about 55 parts, and its muscles need true occlusion: the painter's sort by part centre made the muscles overlap wrongly.
 - So the anatomical body lives in its own file, data/model/body-anat.json, and is drawn only on the editor's stage, with a per-pixel z-buffer ray-cast.
 - The skeleton is shared, so the animation shown is exactly the game's.
+
+## D-U60-2 — The skill in the stepover slot is the elastica (2026-12-21)
+- Owner order: replace the stepover by the elastica. The code is in place (WIP); the clip keys wait for a real reference from the owner, because no generated video showed the move.
+
+## D-U61-1 — First team of 22–26, reserves apart (2026-12-22)
+- Owner order: max 26. Who played a league game is in the first team; other sources only fill up to 22.
+- Reserves are players with `res: 1`: `world.reservesOf`, never `squadOf`. No wage, no cap, no foreign slot, not on the market; up to 21 years old, at most 12.
+- The cap is hard for signings and promotions and soft when loaned players come back.
+
+## D-U61-2 — Data revisions (2026-12-22)
+- A rebuild renumbers the player ids, so a career stores `dv` and loads the files it started with (`1990-r1` for older saves). Raise `REV` and archive the old files whenever ids change.
+
+## D-U61-3 — Real second divisions where the sources allow it (2026-12-22)
+- eng2, esp2, ita2 and ger2 are real clubs, with generated players only for the gaps; level factor 0.70 of the first division. fra2 (two groups) stays generated.
+
+## D-U61-4 — Reserve-team cost (2026-12-22)
+- Smaller squads cut the wage bill, and mid-table clubs kept 15 % of their income. Tier-1 clubs pay 6 % of income for the reserve team, only on data revision ≥ 2, so running careers do not change.

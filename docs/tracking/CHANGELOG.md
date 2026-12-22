@@ -6190,3 +6190,17 @@ Stream G2 (UI-U21 §6.1 row G2): every INTERNATIONAL CUP screen and the TEAM EDI
   `assets/gen/anim/V19_elastico_t2v/` Veo 3 fast ×2 + Kling 2.5 text-to-video). Owner review: NONE shows a real
   elastica (first takes even drew an American/rugby ball). The clip is keyed from the technique description only.
 - Open issues: needs a real reference of the move (owner) before the clip keys can be trusted; goldens not re-pinned.
+
+## U61/plantillas — 2026-12-22
+- Owner order: rebuild the manager squads with at most 26 and implement the whole improvement list.
+- Data (`tools/data/manager/`):
+  - `select.mjs`: one record per person, wrong-person articles dropped by impossible age, first team = who played (22–26), reserves apart (season list or own article only).
+  - `build.mjs`: REV 2, real second divisions, seeded births, unique names per club, altered names never equal to a real one, `validatePeople`.
+  - `native.mjs`: works for esp2 / ita2 / ger2 (it.wikipedia "Serie B" season pages). `club-names.json`: eng2, esp2, ita2, ger2.
+  - `data/manager/1990/` rebuilt; the old files are `data/manager/1990-r1/` for careers started before.
+- Game: `src/game/manager/reserves.js` (new); 26 cap, CPU sales and youth loans; squad screen with FIRST TEAM / RESERVES, roles, GP and REAL; `finance.js` reserve-team cost for tier-1 clubs on data revision ≥ 2.
+- Tests: new `u61-select`, `u61-reserves`; manager tests follow the new data and open careers through `prepareCareer` as the game does.
+- Tools: `tools/qa/u61-squad-shots.mjs`, `tools/qa/u61-kit-sheet.py`.
+- Verified: all manager and browser tests pass; market 5 seasons × 2 clubs and foreign rules 0 violations; save / load every matchday identical. Failing, not from this round: `match-view` (known), `sim-cold-alloc` (same failure on 2bfb815 on this machine), alloc TODO.
+- Open: fra2 still generated; esp2 57 % real; few unretained free agents outside the windows; not deployed.
+- Report: `docs/research/U61-PLANTILLAS-FILIAL.md`.

@@ -50,3 +50,9 @@ Hay que volver a descargar las fuentes, porque la caché no está en esta máqui
 - **Cesiones**: los jóvenes sin minutos salen cedidos, también en los equipos de la CPU, para que las plantillas no crezcan temporada a temporada.
 - **Segundas divisiones**: ahora son 100 % generadas (22 por club). Se podrían importar las reales al menos de Inglaterra, que tiene datos.
 - **Revisión visual de equipaciones y nombres de club** (pendiente desde M1).
+
+## 5. Hecho en U61 (2026-12-22)
+
+Detalles en `docs/research/U61-PLANTILLAS-FILIAL.md`. Se han hecho todos los puntos de las secciones 3 y 4, con dos matices:
+- la segunda división francesa sigue generada;
+- los clubes tienen 2 porteros como mínimo, no 3.
