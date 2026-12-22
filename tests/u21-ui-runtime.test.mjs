@@ -376,10 +376,11 @@ test('frame: rail is the nav group, badge is a drop target, help line from the h
   });
   assert.deepEqual(rect, { x0: 89, y0: 17, x1: 639, y1: 345 });
   const { ui } = env;
-  env.ev({ type: 'hover', x: 40, y: 98, kind: M });
+  const o = ui.rect('nav:offers'), oy = (o.y0 + o.y1) >> 1;   // U64: the place depends on the number of rail items
+  env.ev({ type: 'hover', x: 40, y: oy, kind: M });
   assert.equal(ui.hoverId, 'nav:offers');
   assert.equal(ui.help, 'BIDS FOR YOUR PLAYERS');
-  assert.equal(env.ev({ type: 'tap', x: 40, y: 98, kind: M }).action, 'nav:offers');
+  assert.equal(env.ev({ type: 'tap', x: 40, y: oy, kind: M }).action, 'nav:offers');
   assert.equal(navHit, 'offers');
   env.ev({ type: 'pdown', x: 250, y: 105, button: 0, kind: M });
   env.ev({ type: 'pmove', x: 8, y: 8, kind: M });

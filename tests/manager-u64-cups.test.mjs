@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import * as S from '../src/game/manager/season.js';
 import * as K from '../src/game/manager/cups.js';
 import * as J from '../src/game/manager/jobs.js';
+import { contractStatus } from '../src/game/manager/contracts.js';
 import * as P from '../src/game/manager/press.js';
 import { careerWorld } from '../src/game/manager/people.js';
 
@@ -80,4 +81,12 @@ test('press: asks now and then, never two questions within five matchdays; an an
     }
   }
   assert.ok(asked.length >= 2 && asked.length <= 7, String(asked)); asked.forEach((x, i) => { if (i) assert.ok(x - asked[i - 1] >= P.PRESS.every); });
+});
+
+test('mood in the contract talks and the crowd at home: neutral without them, both small and in the right direction', () => {
+  const { c, w } = start('esp-barcelona'), p = w.squadOf('esp-barcelona')[0], ask = (m) => { c.club.mor[p.id] = m; return contractStatus(c, w, p.id).demand; };
+  const n = ask(60); assert.ok(ask(0) > n && ask(0) <= 1.16 * n); assert.ok(ask(100) < n && ask(100) >= 0.93 * n);
+  const f = S.nextUserFixture(c), home = { ...f, home: 'esp-barcelona', away: f.home === 'esp-barcelona' ? f.away : f.home };
+  c.biz.ticket = 0; const lo = S.crowdLift(c, w, home); c.biz.ticket = 2; const hi = S.crowdLift(c, w, home);
+  assert.ok(lo >= hi && Math.abs(lo) <= 0.1 && Math.abs(hi) <= 0.1); assert.equal(S.crowdLift(c, w, { ...home, home: 'x' }), 0);
 });

@@ -73,7 +73,7 @@ import { bidFee, offerTerms, bidLoan, listPlayer, loanOut, marketHousekeeping } 
 import { cpuMarketWeek, cpuSummerOpening, cpuBidsForUser, answerBid, pruneInbox } from './cpu-market.js';
 import { packCareer, unpackCareer, isPacked } from './pack.js';
 import { rulesFor, eventsAt, newsFor } from './events.js';
-import { ensureBiz, newSeasonBiz, bizLedger, bizAfterMatch, bizSeasonEnd, ownersShare, nextReputation } from './business.js';
+import { homeGate, ensureBiz, newSeasonBiz, bizLedger, bizAfterMatch, bizSeasonEnd, ownersShare, nextReputation } from './business.js';
 import { newCups, dueTie, simTie, settle, advanceCups, cupWinner, roundName, cupRep, CUPS } from './cups.js';   // U64
 import { ensurePress, pressAfterMatch } from './press.js';
 import { jobOffers, repAfter } from './jobs.js';
@@ -645,6 +645,12 @@ function defaultPlayed(c, world, xi = null) {
 }
 
 /** SIMULATE: the quick engine plays the user's fixture (with the user's XI and condition). */
+/** U64: a full ground lifts the user's team at home in a simulated match, an empty one weighs on it (at most 0.1 of level). */
+export function crowdLift(c, world, f) {
+  if (!c.biz || f.cup || f.home !== c.user.club) return 0;
+  const g = homeGate(c, world, f);
+  return clamp(0.4 * (g.att / g.cap - 0.75), -0.1, 0.1);
+}
 export function simulateUserMatch(c, world, { lineup = null, market = true } = {}) {
   const f = nextUserFixture(c);
   if (!f || c.finished || isSacked(c)) return null;
@@ -654,7 +660,8 @@ export function simulateUserMatch(c, world, { lineup = null, market = true } = {
     const norm2 = leagueNorm(cup.rounds[f.cr].flatMap((t) => [of(t.h), of(t.a)]));
     return finishUserFixture(c, world, f, simTie(c, cup, f.cr, f.k, of, norm2, { [c.user.club]: us.str }), defaultPlayed(c, world, us.xi), market);
   }
-  const res = simFixture(c, world, l, f.round, f.k, { [c.user.club]: us.str });
+  const up = crowdLift(c, world, f), str = up ? { ...us.str, A: us.str.A + up, D: us.str.D + up } : us.str;
+  const res = simFixture(c, world, l, f.round, f.k, { [c.user.club]: str });
   return finishUserFixture(c, world, f, res, defaultPlayed(c, world, us.xi), market);
 }
 

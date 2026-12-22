@@ -6227,4 +6227,6 @@ Stream G2 (UI-U21 §6.1 row G2): every INTERNATIONAL CUP screen and the TEAM EDI
 - Tests: new `manager-u64-cups` (6); the U62 / U63 tests step by matchday (cup ties in between). Tools: `u64-cups.mjs`, `u64-match.mjs` (a tie on the pitch to penalties, recorded), `u62-shots.mjs` extended.
 - Verified: manager tests pass (`manager-m4-cpu` runs apart, on an idle machine); screens checked in full and compact.
 - Docs: `docs/design/MANAGER-DEPTH.md` §4, report `docs/research/U63-U64-CLUB-Y-COPAS.md`.
-- Open: European ties are single matches; instalments, crowd advantage, brands in the match and morale in contracts not done; not deployed.
+- Leftovers of rounds 1 and 3: `contracts.js moodFactor` (unhappy men ask up to 15 % more, happy ones 6 % less), `season.js crowdLift` (a full ground helps at home, simulated league matches only).
+- `u21-ui-runtime` looked for a rail button at a fixed height; broken since U63 added STAFF, now it reads the button's place.
+- Open: European ties are single matches; instalments and brands in the match not done; not deployed.

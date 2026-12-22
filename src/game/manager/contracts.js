@@ -77,6 +77,11 @@ export function yearsFactor(p, age, years) { return 1 + 0.06 * Math.abs(years - 
 
 function clubRepOf(world, id) { return world.clubById.get(id)?.reputation ?? 5; }
 
+/** U64: an unhappy player of the user's asks for more (up to +15 %), a happy one for a little less (−6 %). 1 = no morale. */
+export function moodFactor(c, p) {
+  const m = p.club === c.user?.club ? c.club?.mor?.[p.id] : null;
+  return m == null ? 1 : m < 60 ? 1 + 0.15 * (60 - m) / 60 : 1 - 0.06 * (m - 60) / 40;
+}
 export function contractStatus(c, world, id) {
   const p = world.playerById.get(id);
   if (!p) return null;
@@ -86,7 +91,7 @@ export function contractStatus(c, world, id) {
   const until = p.contract?.until ?? null, wage = p.contract?.wage ?? 0;
   return {
     club, until, wage,
-    demand: wageDemand(p, { year, clubRep: clubRepOf(world, p.loan?.from ?? club ?? p.lc) }),   // U20 M4: on loan → the parent club
+    demand: Math.round(wageDemand(p, { year, clubRep: clubRepOf(world, p.loan?.from ?? club ?? p.lc) }) * moodFactor(c, p)),   // U20 M4: on loan → the parent club
     expiring: until != null && until <= year + 1,
     value: p.value ?? 0, talks, talksLeft: Math.max(0, MAX_TALKS - talks),
     free: !!p.free, retired: !!p.retired,
@@ -118,7 +123,7 @@ export function offerRenewal(c, world, id, { wage, years } = {}) {
   c.people.talks[id] = talks + 1;
   const talksLeft = MAX_TALKS - talks - 1;
   const age = ageOn(p.birth, c.year) ?? 25;
-  const need = wageDemand(p, { age, year: c.year, clubRep: clubRepOf(world, c.user.club) }) * yearsFactor(p, age, years);
+  const need = wageDemand(p, { age, year: c.year, clubRep: clubRepOf(world, c.user.club) }) * moodFactor(c, p) * yearsFactor(p, age, years);
   const w = Math.round(+wage || 0);
   if (w >= need) {
     entry(c.people, id).k = { until, wage: w };

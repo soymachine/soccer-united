@@ -89,3 +89,5 @@ cups; the scouts and the honours go with the manager.
 every five matchdays. Two answers trade the squad's mood against the board's confidence; no answer = NO COMMENT.
 
 Checks: `tools/qa/u64-cups.mjs` (seasons), `tools/qa/u64-match.mjs` (a tie played on the pitch to penalties), `tools/qa/u62-shots.mjs`.
+
+**Leftovers**: contract demand × (1 + 0.15 at mood 0 … 0.94 at mood 100), neutral at 60; crowd: ±0.1 of level at most for the user's simulated home league matches, by how full the ground is.

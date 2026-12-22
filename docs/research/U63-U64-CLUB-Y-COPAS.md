@@ -6,7 +6,7 @@ Rondas 3 y 4 del plan `manager-ideas-profundidad.md`. En la rama, sin desplegar.
 - **Cuerpo técnico**: segundo entrenador, preparador físico, médico y entrenador de porteros.
 - **Instalaciones**: campo de entrenamiento y cantera, cinco niveles.
 - **Entrenamiento**: suave, normal o duro, y planes individuales para tres jugadores.
-- **Moral**: depende de resultados y minutos. Un titular descontento pide jugar: prometes, lo vendes o te niegas.
+- **Moral**: depende de resultados y minutos. Un titular descontento pide jugar: prometes, lo vendes o te niegas. Los descontentos piden hasta un 15 % más al renovar.
 - Medido con el Barcelona: el mejor cuerpo técnico vale unos 3 puntos por temporada.
 
 ## Copas (pantalla CUPS)
@@ -29,5 +29,6 @@ Rondas 3 y 4 del plan `manager-ideas-profundidad.md`. En la rama, sin desplegar.
 - Siguen funcionando. Las que están a mitad de temporada tendrán copas a partir de la siguiente.
 
 ## No está hecho
-- Fichajes a plazos, ventaja por campo lleno, marcas visibles en el partido, y que la moral influya en los contratos.
+- Fichajes a plazos y marcas visibles en el partido.
+- El campo lleno ayuda en casa solo en los partidos de liga simulados, no en los que juegas tú.
 - Eliminatorias europeas a ida y vuelta: son a partido único para no alargar la temporada.
