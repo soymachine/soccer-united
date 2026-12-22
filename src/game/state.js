@@ -40,7 +40,8 @@ export const EVENT_KINDS = Object.freeze(['kick', 'bounce', 'post', 'goal', 'out
   'net', 'deflect',      // B2/S6a: + net (ball hits a net panel), deflect (ball off a player body)
   'offside', 'tactic',   // U5 (D-U5-design-4/9): offside {by, team, x, y}; tactic {team, band, why}
   'sub',                 // U6 (D-U6-game-0): sub {team, type: 'sub'|'swap', out, in} (shirt numbers)
-  'shootout']);          // knockout: shootout {team, taker, result: 'goal'|'saved'|'missed', g0, g1}
+  'shootout',
+  'advantage', 'added', 'injury']);          // knockout: shootout {team, taker, result: 'goal'|'saved'|'missed', g0, g1}
 /** Restart kinds (MatchState.restart.kind) — the set-piece phases. */
 export const RESTART_KINDS = Object.freeze(['kickoff', 'throw', 'corner', 'goalkick', 'freekick', 'penalty']);
 /** ball.flags bits. DIP (U73): a free kick struck with top spin, falls faster (ball.dip_mps2) until it touches anything; bit 2 was the unused OUT. */
@@ -245,13 +246,24 @@ export const hasConditions = (a) => !!(a && (a.surf || a.wthr || a.windX || a.wi
  *  bpT      s the keeper has had a banned ball at his feet (ai/keeper.js feet play)
  *  sim      U26 (D-U26-2): 1 = SIMULATION match (setup.sim): the sim runs on the tuning with
  *           gameplay.simulation.overlay merged in (sim.js retune); hashed only when 1
+ * U75 (D-U75-1..3), hashed in a block of their own only when one is set:
+ *  advBy/advOn  advantage rule: offender / victim index + 1 (0 none); advX/advY the foul spot; advT s the
+ *           advantage has run (−1 = it is over, only the booking is pending); advCard/advWhy the card decided
+ *           for it (1 = yellow at the next dead ball)
+ *  lostM    game minutes lost in this half (goals, cards, substitutions, injuries, fouls)
+ *  addM     added time of this half, game minutes (0 until the regular time is up)
+ *  injMask  injured players on the pitch (bit = player index): they limp until they are replaced
  * Append only.
  */
-export const RULE_AUX_KEYS = Object.freeze(['rSubs', 'bpRule', 'bpBan', 'bpBy', 'bpT', 'sim']);
+export const RULE_AUX_KEYS = Object.freeze(['rSubs', 'bpRule', 'bpBan', 'bpBy', 'bpT', 'sim',
+  'advBy', 'advOn', 'advX', 'advY', 'advT', 'advCard', 'advWhy', 'lostM', 'addM', 'injMask']);
 /** U21 rule keys hashed in the rules block (U26 `sim` is hashed on its own, so rule matches hash as before). */
 const RULE_HASH_N = 5;
 /** True when the aux holds a per-match rule (hash). */
 export const hasRules = (a) => !!(a && (a.rSubs || a.bpRule));
+/** U75: true when an advantage, lost / added time or an injury is on (hash, FULL tail). */
+export const hasLive = (a) => !!(a && (a.advBy || a.lostM || a.addM || a.injMask));
+const LIVE_N0 = 6;   // RULE_AUX_KEYS from here on are the U75 block
 /** setup.rules.maxSubs → aux.rSubs (integer 1..11; anything else 0 = the tuning value). */
 function rulesSubs(setup) {
   const v = setup.rules?.maxSubs;
@@ -285,6 +297,7 @@ export function makeAux(setup = {}, rngState = 0) {
     surf: cd.surf, wthr: cd.wthr, windX: cd.windX, windY: cd.windY,
     rSubs: rulesSubs(setup), bpRule: setup.rules?.backPass ? 1 : 0, bpBan: 0, bpBy: -1, bpT: 0,   // U21
     sim: setup.sim ? 1 : 0,   // U26
+    advBy: 0, advOn: 0, advX: 0, advY: 0, advT: 0, advCard: 0, advWhy: 0, lostM: 0, addM: 0, injMask: 0,   // U75
     ...(setup.knockout && setup.firstLeg ? { leg: 1, leg0: setup.firstLeg[0] | 0, leg1: setup.firstLeg[1] | 0 } : {}),   // U65: the second leg of a tie
   });
 }
@@ -645,6 +658,8 @@ function copyMatch(d, s) {
   y.surf = x.surf ?? 0; y.wthr = x.wthr ?? 0; y.windX = x.windX ?? 0; y.windY = x.windY ?? 0;   // U11
   y.rSubs = x.rSubs ?? 0; y.bpRule = x.bpRule ?? 0; y.bpBan = x.bpBan ?? 0; y.bpBy = x.bpBy ?? -1; y.bpT = x.bpT ?? 0;   // U21
   y.sim = x.sim ?? 0;   // U26
+  y.advBy = x.advBy ?? 0; y.advOn = x.advOn ?? 0; y.advX = x.advX ?? 0; y.advY = x.advY ?? 0; y.advT = x.advT ?? 0;   // U75
+  y.advCard = x.advCard ?? 0; y.advWhy = x.advWhy ?? 0; y.lostM = x.lostM ?? 0; y.addM = x.addM ?? 0; y.injMask = x.injMask ?? 0;
   if (x.leg || y.leg) { y.leg = x.leg ?? 0; y.leg0 = x.leg0 ?? 0; y.leg1 = x.leg1 ?? 0; }   // U65
   for (let t = 0; t < 2; t++) {
     const st = s.tac[t], dt = d.tac[t];
@@ -783,6 +798,7 @@ export function hashState(state) {
   // U21 per-match rules: hashed only when a rule is set (matches without setup.rules unchanged)
   if (hasRules(state.aux)) { const a = state.aux; h.u32(21); for (let i = 0; i < RULE_HASH_N; i++) h.q(a[RULE_AUX_KEYS[i]] ?? 0, Q.TIME); }
   if (state.aux && state.aux.sim) { h.u32(26); h.q(state.aux.sim, Q.TIME); }   // U26 SIMULATION match
+  if (hasLive(state.aux)) { const a = state.aux; h.u32(75); for (let i = LIVE_N0; i < RULE_AUX_KEYS.length; i++) h.q(a[RULE_AUX_KEYS[i]] ?? 0, Q.TIME); }   // U75
   const rf = state.referee;   // U3: the referee is sim state (absent in pre-U3 states: 0 marker)
   if (rf) h.u32(1).q(rf.x, Q.POS).q(rf.y, Q.POS).q(rf.vx, Q.VEL).q(rf.vy, Q.VEL).q(rf.face, Q.TIME).u32(indexOf(REF_ACTS, rf.act)).q(rf.actT, Q.TIME).i32(rf.target).u32(rf.next | 0);
   else h.u32(0);

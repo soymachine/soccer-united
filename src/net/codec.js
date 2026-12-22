@@ -70,7 +70,7 @@
 
 import { ZN, hasZones, emptyZones } from '../game/zones.js';   // U66
 import {
-  PHASES, ACTS, ROLES, RESTART_KINDS, AT_NEVER, NUM_PLAYERS, AUX_KEYS, KO_AUX_KEYS, COND_AUX_KEYS, hasConditions, RULE_AUX_KEYS, BALL_FLAGS, REF_ACTS, ATTRS, TAC_KEYS, DEFAULT_TAC,
+  PHASES, ACTS, ROLES, RESTART_KINDS, AT_NEVER, NUM_PLAYERS, AUX_KEYS, KO_AUX_KEYS, COND_AUX_KEYS, hasConditions, hasLive, RULE_AUX_KEYS, BALL_FLAGS, REF_ACTS, ATTRS, TAC_KEYS, DEFAULT_TAC,
   quantize, quantizeAngle, makeCtl, makeAux, makeReferee, INPUT_FRAME,
 } from '../game/state.js';
 import { TAU } from '../engine/math/dmath.js';
@@ -524,7 +524,7 @@ function writeFull(w, s) {
   }
 }
 /** U21: any per-match rule aux key off its default (rules tail of the FULL keyframe). */
-function anyRuleAux(a) { return !!(a.rSubs || a.bpRule || a.bpBan || (a.bpBy ?? -1) !== -1 || a.bpT || a.sim); }   // U26: + sim
+function anyRuleAux(a) { return !!(a.rSubs || a.bpRule || a.bpBan || (a.bpBy ?? -1) !== -1 || a.bpT || a.sim || hasLive(a)); }   // U26: + sim
 
 /**
  * Decode a FULL keyframe into `state` (a MatchState with 22 players, reused in

@@ -19,6 +19,8 @@
 // touchend / mousedown handler, which browsers accept as user activation, and
 // suspended while the page is hidden.
 
+import { CHANTS } from './chant.js';   // U75
+import { createMusic } from './music.js';   // U75
 import { VOICES, makeNoise, makePinkNoise } from './synth.js';
 import { createCrowd } from './crowd.js';
 
@@ -26,8 +28,8 @@ const GESTURES = ['pointerdown', 'keydown', 'touchend', 'mousedown'];
 
 export function createAudio({ target = typeof window !== 'undefined' ? window : null, volume = 7, Ctx = null } = {}) {
   const AC = Ctx || (typeof window !== 'undefined' ? (window.AudioContext || window.webkitAudioContext) : null);
-  let ac = null, master = null, sfx = null, crowdBus = null, comp = null, noise = null, crowd = null;
-  let vol = volume, crowdLevel = 0.15;
+  let ac = null, master = null, sfx = null, crowdBus = null, comp = null, noise = null, crowd = null, musicBus = null, music = null;
+  let musicVol = 3, wantMusic = false, vol = volume, crowdLevel = 0.15;
   const stats = { played: {}, dropped: 0, unlocks: 0, gestures: 0 };
 
   const audio = {
@@ -48,6 +50,8 @@ export function createAudio({ target = typeof window !== 'undefined' ? window : 
     crowdBus = ac.createGain(); crowdBus.gain.value = 0.8;
     sfx.connect(master); crowdBus.connect(master); master.connect(comp); comp.connect(ac.destination);
     noise = makeNoise(ac, 2);
+    musicBus = ac.createGain(); musicBus.gain.value = gain(musicVol) * 1.6; musicBus.connect(master);
+    music = createMusic(ac, musicBus, noise);
     crowd = createCrowd(ac, crowdBus, makePinkNoise(ac, 4));
     crowd.setLevel(crowdLevel);
     ac.onstatechange = () => { if (audio.state !== 'locked') audio.state = ac.state === 'running' ? 'running' : 'suspended'; };
@@ -96,6 +100,17 @@ export function createAudio({ target = typeof window !== 'undefined' ? window : 
   audio.crowd = (level) => { crowdLevel = level; if (crowd) crowd.setLevel(level); };
   audio.roar = () => { if (ready()) { crowd.roar(); stats.played.roar = (stats.played.roar || 0) + 1; } else stats.dropped++; };
   audio.ooh = () => { if (ready()) { crowd.ooh(); stats.played.ooh = (stats.played.ooh || 0) + 1; } else stats.dropped++; };
+
+  /** U75: a voice of the stands (chant.js: 'sing' | 'clap' | 'jeer' | 'gasp') → its length in s, 0 when silent. */
+  audio.chant = (name, a) => {
+    if (!CHANTS[name] || !ready()) return 0;
+    stats.played[name] = (stats.played[name] || 0) + 1;
+    return CHANTS[name](ac, crowdBus, ac.currentTime + 0.02, a, noise);
+  };
+  /** U75: the menu tune: on = wanted now (menus), called every frame. */
+  audio.music = (on) => { wantMusic = on; if (music) { music.play(on && musicVol > 0 && ready()); music.tick(); } };
+  audio.setMusic = (v) => { musicVol = Number.isFinite(Number(v)) ? Number(v) : musicVol; if (musicBus) musicBus.gain.setTargetAtTime(gain(musicVol) * 1.6, ac.currentTime, 0.05); };
+  audio.musicOn = () => !!(wantMusic && music?.on);
 
   audio.setVolume = (v) => {
     vol = Number.isFinite(Number(v)) ? Number(v) : vol;

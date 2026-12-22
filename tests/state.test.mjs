@@ -107,7 +107,7 @@ test('InputFrame codec: 3 bytes (U10, was 2), round-trip, vector helpers', () =>
 test('makeEvent shape', () => {
   const e = S.makeEvent(120, 'kick', { player: 9, power: 0.5 });
   assert.deepEqual(e, { t: 120, kind: 'kick', player: 9, power: 0.5 });
-  assert.ok(S.EVENT_KINDS.includes('goal') && S.EVENT_KINDS.length === 17);   // + shootout (knockout)   // + net, deflect (B2/S6a), offside, tactic (U5), sub (U6)
+  assert.ok(S.EVENT_KINDS.includes('goal') && S.EVENT_KINDS.length === 20);   // U75: + advantage, added, injury   // + shootout (knockout)   // + net, deflect (B2/S6a), offside, tactic (U5), sub (U6)
 });
 
 test('copyInto (B2-fix-game): a played match copies exactly, restart null ↔ object reuses one object', async () => {

@@ -2674,3 +2674,21 @@ browser tests.
 
 ## D-U74-2 — The keeper improves most at free kicks (2026-12-22)
 - The general gains (speed, reflexes, high reach) are kept moderate because goals in open play were already few; the strong ones (reading, firm hands) apply only to the free kick shot. A free kick in the corner with the right bar still scores about one time in four at best.
+
+## D-U75-0 — Six rounds without asking (2026-12-22)
+- The owner approved all the proposed ideas, asked for three more rounds and for the recommended option in every doubt. Plan in `docs/design/PLAN-U75-U80.md`. Nothing is published until the owner says so.
+
+## D-U75-1 — Advantage only while it is one (2026-12-22)
+- The whistle comes back if the fouled side loses the ball soon, never after a shot. A foul in the box is always a penalty unless the ball goes in.
+
+## D-U75-2 — Added time comes from time lost (2026-12-22)
+- No random minutes: goals, cards, injuries and changes each add a share. In both ARCADE and SIMULATION.
+
+## D-U75-3 — Few injuries, and the real ones (2026-12-22)
+- About one every three matches. In a played manager match the injured are those hurt on the pitch, not a draw afterwards.
+
+## D-U75-4 — Notices, not captions (2026-12-22)
+- Advantage, added time and injuries use the small top notice: the big centre caption covered live play.
+
+## D-U75-5 — Own tune and own chants (2026-12-22)
+- Everything is synthesised from scratch; no melody of an existing song. The music plays only in menus.

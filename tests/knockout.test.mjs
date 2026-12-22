@@ -231,7 +231,7 @@ test('determinism: same seed → same knockout match; clone and FULL keyframe mi
 function lateExtraTime(o = {}) {
   const st = newMatch({ knockout: true, ...o }), sim = createSim(T), inp = [createInput(), createInput()];
   while (!(st.phase === 'play' && st.phaseT > 0.5)) sim.step(st, inp);
-  st.half = 4; st.score[0] = 1; st.score[1] = 1; st.clock = halfLength(st, T) - 0.01;
+  st.half = 4; st.score[0] = 1; st.score[1] = 1; st.clock = halfLength(st, T) + 20; st.aux.addM = 1;   // U75: the added time is over too
   return { st, sim };
 }
 

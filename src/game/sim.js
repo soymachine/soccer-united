@@ -71,7 +71,7 @@ export function createSim(T) {
     reqPow: new Float64Array(NUM_PLAYERS), reqTo: new Int16Array(NUM_PLAYERS),
     reqErr: new Float64Array(NUM_PLAYERS),          // CPU pass aim error (rad), ai/carrier.js
     // per-tick flags written by actions, read by rules
-    taken: 0, foulBy: -1, foulOn: -1, foulX: 0, foulY: 0, foulSev: 0,
+    taken: 0, advLost: 0, foulBy: -1, foulOn: -1, foulX: 0, foulY: 0, foulSev: 0,
     foulKind: 0, foulPoss: 0, foulSub: 0,   // U35: foulSub (diagnostic only) 1 charge front, 2 side, 3 behind, 4 tug, 5 contest
                           // U3: 0 slide, 1 standing challenge, 2 aerial, 3 box steal; victim had / was getting the ball
     actBall: -1,                                    // player whose act (slide/header) played the ball this tick
@@ -470,7 +470,7 @@ function stepCtx(ctx, state, inputs) {
   syncPitch(ctx, state);
   if (!state.aux.started) initMatch(ctx, state);
   if (state.phase === 'end') { state.tick++; state.phaseT += dt; return ev; }
-  ctx.taken = 0; ctx.foulBy = -1; ctx.actBall = -1; ctx.offHit = -1; ctx.kickBy = -1;
+  ctx.taken = 0; ctx.advLost = 0; ctx.foulBy = -1; ctx.actBall = -1; ctx.offHit = -1; ctx.kickBy = -1;
   for (let i = 0; i < NUM_PLAYERS; i++) { ctx.req[i] = REQ.NONE; ctx.ivx[i] = 0; ctx.ivy[i] = 0; ctx.reqTo[i] = -1; ctx.reqErr[i] = 0; }
 
   // 0. prediction
@@ -678,8 +678,9 @@ function movePlayers(ctx, state) {
     const SB = ctx.stamBucket, bucket = SB > 0 ? Math.floor(p.stamina * SB) : SB;
     // U10: + SPRINT boosted this tick (control.js ctx.sprint 2): top speed × sprintMul (pace)
     const spr = ctx.sprint[i] === 2;
-    const key = (withBall ? 2 : 0) + (cpu ? 1 : 0) + bucket * 4 + (withBall ? Math.round(p.attr.dribbling * 10) * 256 : 0) + (spr ? 65536 : 0), spd = p.attr.speed;   // dribbling: a context stepping two matches must not reuse params
-    if (ctx.mpKey[i] !== key || ctx.mpSpd[i] !== spd) { ctx.mpKey[i] = key; ctx.mpSpd[i] = spd; moverParams(ctx, p, withBall, (cpu ? lvl.cpuSpeedMul : 1) * (spr ? sprintMul(T.gameplay.player.sprint, spd) : 1), bucket, i); }
+    const hurt = state.aux.injMask !== 0 && (state.aux.injMask >> i) & 1;   // U75: an injured player limps
+    const key = (hurt ? 131072 : 0) + (withBall ? 2 : 0) + (cpu ? 1 : 0) + bucket * 4 + (withBall ? Math.round(p.attr.dribbling * 10) * 256 : 0) + (spr ? 65536 : 0), spd = p.attr.speed;   // dribbling: a context stepping two matches must not reuse params
+    if (ctx.mpKey[i] !== key || ctx.mpSpd[i] !== spd) { ctx.mpKey[i] = key; ctx.mpSpd[i] = spd; moverParams(ctx, p, withBall, (cpu ? lvl.cpuSpeedMul : 1) * (hurt ? T.gameplay.live?.injury?.speedMul ?? 1 : spr ? sprintMul(T.gameplay.player.sprint, spd) : 1), bucket, i); }
     if (p.act === 'kick' || p.act === 'catch' || p.act === 'throwin') { ctx.ivx[i] = 0; ctx.ivy[i] = 0; }
     if (withBall && state.phase === 'play') loseOnReverse(ctx, state, i);
     // U16/R1 (D-U16-R1-1): a cut / drag-back moves him along its script instead of the mover

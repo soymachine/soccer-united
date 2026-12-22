@@ -13,7 +13,7 @@ export const OPT_GROUPS = Object.freeze([
   { title: 'MATCH', col: 0, keys: ['mode', 'simHalf', 'halfLength', 'difficulty', 'aftertouch', 'offside', 'quickRestarts', 'switchAssist'] },
   { title: 'PITCH AND WEATHER', col: 0, keys: ['pitchType', 'weather', 'pitchSize'] },
   { title: 'PLAYER MODE', col: 1, keys: ['keeperAssist', 'posAid'] },
-  { title: 'SCREEN AND SOUND', col: 1, keys: ['uiSize', 'zoom', 'radar', 'sound', 'touchLayout'] },
+  { title: 'SCREEN AND SOUND', col: 1, keys: ['uiSize', 'zoom', 'radar', 'sound', 'music', 'touchLayout'] },
   { title: 'MORE', col: 1, keys: ['controls', 'ballPhysics'] },
 ]);
 
@@ -34,6 +34,7 @@ export const OPT_TIPS = Object.freeze({
   keeperAssist: ['PLAYER MODE AS THE KEEPER: WITH THE STICK', 'FREE AND THE BALL FAR HE WALKS TO HIS SPOT'],
   posAid: ['PLAYER MODE: A RING AT YOUR SPOT IN THE', 'SHAPE, AN ARROW WHEN YOU ARE FAR FROM IT'],
   sound: ['MASTER VOLUME', '0 = SILENT'],
+  music: ['THE TUNE IN THE MENUS', '0 = OFF'],
   controls: ['CHANGE THE KEYS OF P1 AND P2,', 'PAD AND TOUCH BUTTONS, HOW TO PLAY'],
   ballPhysics: ['SPEED, GRAVITY, DRAG, BOUNCE AND CURL', 'OF THE BALL, WITH A FLIGHT PREVIEW'],
   touchLayout: ['WHERE THE TOUCH BUTTONS ARE', 'LEFT HANDED: STICK RIGHT, BUTTONS LEFT'],

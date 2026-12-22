@@ -95,6 +95,31 @@ export function createDirector({ T, cam, replay = null, audio = null, online = f
     if (audio && sfx) audio.play(name, a, b);
   }
 
+  // ---- U75 (D-U75-5): the stands. Presentation only: they follow the state and the tick, nothing random. The home
+  // crowd (team 0) sings when its side leads or is on top, whistles at cards and at a visitor who takes his time with
+  // a lead, claps before a free kick near goal and for the last minutes of a close match.
+  const chant = (name, a) => (audio && audio.chant ? audio.chant(name, a) : 0);
+  const stands = { next: 900, tune: 0, phase: '', edge: 0,
+    goal(team, state) { stands.next = state.tick + (team === 0 ? 240 : 1500); },
+    live(state) {
+      const t = state.tick, ph = state.phase, late = state.half === 2 && state.aux && state.clock > 0.72 * (state.aux.halfLen || 150), d = state.score[0] - state.score[1];
+      stands.edge = late && Math.abs(d) <= 1 ? 0.14 : 0;
+      if (ph !== stands.phase) {
+        stands.phase = ph;
+        if (ph === 'freekick' || ph === 'penalty') {
+          const r = state.restart, gy = r ? (attackedEnd(r.team, state.half) === 1 ? LENGTH : 0) : 0;
+          if (r && r.team === 0 && Math.abs(gy - r.y) < 36) { chant('clap', 9); stands.next = Math.max(stands.next, t + 600); }
+          else if (r && r.team === 1 && Math.abs(gy - r.y) < 30) chant('jeer', 0.5);
+        } else if ((ph === 'goalkick' || ph === 'throw') && late && d < 0 && state.restart?.team === 1) chant('jeer', 0.4);
+        else if (ph === 'halftime' && d <= -2) chant('jeer', 0.9);
+        else if (ph === 'end' && d < 0) chant('jeer', 0.7);
+        else if (ph === 'end' && d > 0) chant('sing', stands.tune++);
+      }
+      if (t < stands.next || ph !== 'play') return;
+      const s = d < -1 ? 0 : chant('sing', stands.tune++);
+      stands.next = t + Math.round(s * hz) + (d > 0 ? 1100 : late ? 1300 : 2000);
+    } };
+
   let lastTouch = -1e9;   // tick of the last body contact (deflect debounce)
 
   /**
@@ -137,8 +162,12 @@ export function createDirector({ T, cam, replay = null, audio = null, online = f
         case 'save': sound(e.catch ? 'catch' : 'kick', e.catch ? 0.8 : 0.7); if (!e.catch && audio) audio.ooh(); break;
         case 'whistle': if (!replaying) sound('whistle', 0, e.why); break;
         // U3: a card: a second, long blast as it is shown; the crowd reacts to a red
-        case 'card': if (!replaying) { sound('whistle', 0, 'card'); if (e.color === 'red' && audio) audio.ooh(); } break;
-        case 'goal': if (audio) audio.roar(); break;
+        case 'card': if (!replaying) { sound('whistle', 0, 'card'); if (e.color === 'red' && audio) audio.ooh(); if (e.team === 0) chant('jeer', e.color === 'red' ? 1 : 0.6); } break;
+        case 'goal': if (audio) audio.roar(); if (!replaying) stands.goal(e.team, state); break;
+        // U75: the stands (home side = team 0)
+        case 'injury': if (!replaying) chant('gasp', 0.8); break;
+        case 'advantage': break;
+        case 'added': if (!replaying) chant('clap', 12); break;
         // knockout shootout kick: the crowd roars a goal, groans a save / miss
         case 'shootout': if (audio) { if (e.result === 'goal') audio.roar(); else audio.ooh(); } break;
         // U5: an offside call blows the foul whistle (unless the sim sent its own whistle this tick)
@@ -158,7 +187,7 @@ export function createDirector({ T, cam, replay = null, audio = null, online = f
     if (ph === 'goal') { setCrowd(0.9); return; }
     const b = state.ball;
     const team = b.owner >= 0 ? state.players[b.owner].team : b.lastTeam;
-    let lvl = 0.18;
+    let lvl = 0.18 + stands.edge;
     if (team === 0 || team === 1) {
       const gy = attackedEnd(team, state.half) === 1 ? LENGTH : 0;   // the goal line this team attacks
       const d = Math.abs(gy - b.y);                             // m to the attacked goal line
@@ -230,6 +259,7 @@ export function createDirector({ T, cam, replay = null, audio = null, online = f
       }
     }
     crowdLevel(state);
+    if (audio) stands.live(state);
     if (off.pending && dir.phase === 'live' && state.tick - off.tick >= OWAIT) { off.pending = false; beginOffside(); }
     if (dir.phase === 'live') cardCam(state);
     if (dir.phase === 'banner') {

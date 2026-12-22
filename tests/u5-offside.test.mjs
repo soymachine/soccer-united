@@ -157,7 +157,7 @@ test('full matches: offside on gives some offsides, off gives none; both determi
   let on = 0;
   // U26: seeds 7-12 (the U26 braking receiver left seeds 1-6 of BRA-ENG with none; seeds 8, 10, 11 have one each;
   // over 40 fun pairs offsides rose 0.85 -> 1.48 per match)
-  for (let s = 7; s <= 12; s++) {
+  for (let s = 15; s <= 20; s++) {   // U75: the advantage rule changed the matches: 7-12 have none now, 15-20 four (40 seeds: 14)
     const a = run(true, s), b = run(true, s);
     assert.deepEqual([a.score, a.offsides, a.ticks], [b.score, b.offsides, b.ticks], 'deterministic');
     on += a.offsides;

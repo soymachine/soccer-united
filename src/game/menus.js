@@ -69,6 +69,7 @@ export const OPTION_DEFS = [
   { key: 'keeperAssist', label: '1P KEEPER ASSIST', values: [true, false], names: ['ON', 'OFF'] },
   { key: 'posAid', label: '1P POSITION AID', values: [true, false], names: ['ON', 'OFF'] },
   { key: 'sound', label: 'SOUND', values: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10], bar: true },
+  { key: 'music', label: 'MENU MUSIC', values: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10], v2: true },   // U75
   { key: 'controls', label: 'CONTROLS', sub: 'controls' },
   // U6 (D-U6-front-5): ball physics sliders (view/ball-physics.js); online the host's ball applies
   { key: 'ballPhysics', label: 'BALL PHYSICS', sub: 'ball' },
@@ -87,10 +88,10 @@ const OPT_Y0 = 44, OPT_DY = 10;
 /** Zoom names: 0 = NORMAL, −n = FAR n, +n = NEAR n. */
 export function zoomName(z) { return z === 0 ? 'NORMAL' : z < 0 ? `FAR ${-z}` : `NEAR ${z}`; }
 /** Options that can still change during an online match (hud.md §3.4). Zoom is local to each player. */
-export const ONLINE_OPTIONS = new Set(['sound', 'touchLayout', 'zoom']);
+export const ONLINE_OPTIONS = new Set(['sound', 'music', 'touchLayout', 'zoom']);
 export const DEFAULT_OPTIONS = Object.freeze({
   halfLength: 150, difficulty: 'normal', aftertouch: 'normal', pitchType: 'normal', weather: 'clear', offside: true, radar: true,
-  quickRestarts: true, sound: 7, touchLayout: 'right', zoom: 0, pitchSize: DEFAULT_PITCH_PRESET, switchAssist: 'off',
+  quickRestarts: true, sound: 7, music: 3, touchLayout: 'right', zoom: 0, pitchSize: DEFAULT_PITCH_PRESET, switchAssist: 'off',
   keeperAssist: true, posAid: true,   // U17 J2
   uiSize: 'auto',   // U21 G1
   mode: 'arcade', simHalf: 1200,   // U26

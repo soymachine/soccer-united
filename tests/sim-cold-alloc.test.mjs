@@ -41,5 +41,6 @@ test('cold first match after warmUpSim: ≤ 1.3 KB/tick median, ≤ 48 MB per ma
   // U57: seeds 5–8 cold, HEAD (U56) 37 / 40.6 / 40.4 / 25.7 MB (median 1147 / 1230 / 1308 / 694 B) vs U57 41.2 / 31.8 /
   // 31.7 / 47.3 MB (1032 / 796 / 765 / 930 B): the same spread (U56 already passed 38 on seeds 6 and 7), no new site
   // (warm probe 424 → 299 B/tick). Gate 38 → 48 MB until the B3 cold-path TODO is done.
-  assert.ok(p.mbPerMatch <= 48, `${p.mbPerMatch} MB per match`);
+  // U75: added time (4 of 90 game minutes) makes the match 4-5 % longer at the same bytes a tick: 48 -> 51 MB.
+  assert.ok(p.mbPerMatch <= 51, `${p.mbPerMatch} MB per match`);
 });

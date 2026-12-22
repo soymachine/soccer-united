@@ -316,6 +316,8 @@ function remapIndex(state, a, b) {
   A.kickId = m(A.kickId); A.noOwnId = m(A.noOwnId); A.passTo = m(A.passTo); A.offBy = m(A.offBy); A.fsBy = m(A.fsBy); A.fsOn = m(A.fsOn);
   if (A.noDirect > 0) A.noDirect = m(A.noDirect - 1) + 1;
   A.slideBall = bit(A.slideBall, a, b); A.slideBody = bit(A.slideBody, a, b); A.actHit = bit(A.actHit, a, b); A.fsMask = bit(A.fsMask, a, b);
+  A.injMask = bit(A.injMask | 0, a, b); if (A.advBy) A.advBy = m(A.advBy - 1) + 1; if (A.advOn) A.advOn = m(A.advOn - 1) + 1;   // U75
+ 
   const base = a < TEAM_SIZE ? 0 : TEAM_SIZE;
   if (A.offTeam === (base ? 1 : 0)) A.offMask = bit(A.offMask, a - base, b - base);
   if (state.restart) state.restart.takerId = m(state.restart.takerId);
@@ -349,6 +351,7 @@ export function applySquadChange(T, state, t, change, teamData) {
   for (const k in p.attr) { const v = src[k]; p.attr[k] = typeof v === 'number' ? (v < 0 ? 0 : v > 10 ? 10 : Math.round(10 * v) / 10) : 5; }
   const A = state.aux, n = t === 0 ? A.subs0 : A.subs1;
   let w = 1; for (let k = 0; k < n; k++) w *= 100;
+  A.injMask = (A.injMask | 0) & ~(1 << o); if (T.gameplay.live) A.lostM = (A.lostM || 0) + (T.gameplay.live.added.lost.sub ?? 0);   // U75
   const packed = (t === 0 ? A.subOff0 : A.subOff1) + change.out * w;
   if (t === 0) { A.subs0 = n + 1; A.subOff0 = packed; } else { A.subs1 = n + 1; A.subOff1 = packed; }
   return { t: state.tick, kind: 'sub', team: t, type: 'sub', out: change.out, in: change.in };

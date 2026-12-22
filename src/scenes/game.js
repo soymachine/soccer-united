@@ -56,6 +56,7 @@ import { loadTacticsApi } from '../game/view/tactics-api.js';
 import { uiLayout, uiPoint, sameUiLayout } from '../engine/ui/scale.js';
 // namespace import: matchResult (extra time / shoot-out engine) may not exist in older rules.js
 import * as RULES from '../game/rules.js';
+import { cpuSub } from '../game/cpu-subs.js';   // U75
 
 const FIG_SRC = [[20, 170], [180, 170]];   // screen px of the team-select figure source patches (under the panels)
 const HALF_AUTO = 8 * 60;                   // half-time card auto-continues after 8 s
@@ -164,7 +165,7 @@ export async function create(ctx) {
     ctx.setZoom?.(options.zoom | 0);
     // U21 G1: OPTIONS > UI SIZE (AUTO / FULL / COMPACT) applies live (syncUi re-lays the UI next render); ?ui= wins
     if (q.ui !== 'full' && q.ui !== 'compact') uiModeOpt.mode = options.uiSize === 'full' || options.uiSize === 'compact' ? options.uiSize : 'auto';
-    audio.setVolume(options.sound);
+    audio.setVolume(options.sound); audio.setMusic(options.music ?? 3);
     if (window.__SU) window.__SU.options = options;
     window.dispatchEvent?.(new CustomEvent('su-options', { detail: options }));
   }
@@ -375,7 +376,7 @@ export async function create(ctx) {
     const comp = cfg.cup || cfg.mgr;   // U18 M2: manager matches record like cup matches
     cupStartNums = match.state.players.filter((p) => comp && p.team === (comp.userSide | 0)).map((p) => p.num);
     flow = 'match'; overlay = null; halfShown = 0; overlayT = 0;
-    cupGoals.length = 0; cupDone = false;
+    cupGoals.length = 0; injuredNums.length = 0; cupDone = false;
     input.setMode('play');
     menus.prev.length = 0;
     if (window.__SU) window.__SU.match = { state: match.state, prev: match.prev, setup: match.setup, cam: match.cam, view: match.mv, hud: match.hud, T };
@@ -396,7 +397,7 @@ export async function create(ctx) {
   function closeRoom() { try { room?.close(); } catch { /* closed */ } room = null; }
 
   // ---- INTERNATIONAL CUP: goals of the cup match in play (scene side), result at full time ----
-  const cupGoals = [];
+  const cupGoals = [], injuredNums = [];
   let cupDone = false, cupStartNums = [];
   const isCupMatch = () => !!(lastCfg?.cup && match);
   const isMgrMatch = () => !!(lastCfg?.mgr && match && !match.online);   // U18 M2: offline only
@@ -405,6 +406,7 @@ export async function create(ctx) {
   function cupCollect(ev, st) {
     for (let i = 0; i < ev.length; i++) {
       const e = ev[i];
+      if (e.kind === 'injury' && e.team === ((lastCfg.cup || lastCfg.mgr).userSide | 0)) injuredNums.push(st.players[e.player].num);   // U75
       if (e.kind !== 'goal') continue;
       const p = st.players[e.scorer];
       const src = p ? (match.setup?.teams?.[p.team]?.players || []).find((q) => q.num === p.num) : null;
@@ -424,6 +426,7 @@ export async function create(ctx) {
       for (const p of st.players) if (p.team === us && !p.sentOff) played.push({ num: p.num, frac: cupStartNums.includes(p.num) ? 1 : 0.5, sta: p.stamina ?? 1 });
       for (const n of cupStartNums) if (!played.some((q) => q.num === n)) played.push({ num: n, frac: 0.6, sta: 0.6 });
       for (const p of st.players) if (p.team === us && p.sentOff) { const q = played.find((x) => x.num === p.num); if (q) q.red = true; else played.push({ num: p.num, frac: 0.5, sta: 0.6, red: true }); }   // U73: a red card = out of the next match
+      for (const q of played) { q.live = true; if (injuredNums.includes(q.num)) q.inj = true; }   // U75: the injuries seen on the pitch are the ones that count
       const res = { score: r.score.slice(), pens: r.pens ? r.pens.slice() : null, extraTime: !!r.extraTime, scorers: cupGoals.slice(), played, ratings: match.hud?.ratings?.() || null };
       if (lastCfg.mgr) menus.mgr.record(res, lastCfg.mgr.id);   // U18 M2: the season takes the result
       else menus.cup.record(res, lastCfg.cup.id);
@@ -657,6 +660,17 @@ export async function create(ctx) {
     const ev = TEAMS.applySquadChange(T, st, q.team, q.change, teamData);
     if (ev) { emit([ev], st, 'match'); match.hud?.update?.(st, [ev]); }
   }
+  /** U75: a CPU side's substitutions (an injured or tired player), at a dead ball, offline. */
+  function cpuSubs() {
+    const st = match.state;
+    if (st.phase === 'play' || st.phase === 'end' || lastCfg?.drill) return;
+    for (let t = 0; t < 2; t++) {
+      if ((match.setup?.humans || []).some((h) => h && h.team === t)) continue;
+      const team = match.setup?.teams?.[t], ch = cpuSub(T, st, t, team, RULES.gameMinute(st, T));
+      const ev = ch && TEAMS.applySquadChange(T, st, t, ch, team);
+      if (ev) { emit([ev], st, 'match'); match.hud?.update?.(st, [ev]); return; }
+    }
+  }
   // ?debug=true: DEBUG SETTINGS (view/debug-menu.js; live tuning overrides, export / import)
   if (params.debug) env.debugTune = (await import('../game/view/debug-menu.js')).createDebugMenu({ T, env });
   // ?debug=true: pause → CAPTURE POSES (every visible figure → the POSE INSPECTOR, scenes/pose-capture.js)
@@ -871,10 +885,11 @@ export async function create(ctx) {
     input.poll();
     input.drainNav(onNav);
     menus.tick();
+    audio.music(flow !== 'match');   // U75
     env.debugTune?.tick(match, demo, !!room || !!match?.online);   // ?debug: live retune; off online
     // portrait touch play: frame at the top, controls below (hud.md §4)
     ctx.setFrameTop?.(flow === 'match' && input.touch.active && window.innerHeight > window.innerWidth);
-    if (flow === 'match' && match && !overlay) pumpSquad();
+    if (flow === 'match' && match && !overlay) { pumpSquad(); if (!match.online && (match.state.tick & 63) === 0) cpuSubs(); }
     if (pauseArmed && (flow !== 'match' || !match?.online)) pauseArmed = false;
     if (pauseArmed && !overlay && match.state.phase !== 'play' && match.state.phase !== 'end') openPause();
     if (flow === 'match' && match) {

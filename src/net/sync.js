@@ -131,7 +131,7 @@ export function createHost(o) {
   let haveGuest = false, guestSince = 0, newestRecv = -1, echoMs = 0, ackInput = 0;
   // U5: pending late presses are counted (two quick taps can both arrive late)
   let lastFire = false, lastFire2 = false, pendFire = 0, pendFire2 = 0, lastRiseTick = -1, lastRise2Tick = -1;
-  let lastRecvMs = -1, now = 0, eventId = 0, lastPhase = state.phase, lastKeyTick = -1e9, leadUpAt = -1e9;
+  let lastRecvMs = -1, now = 0, eventId = 0, lastPhase = state.phase, lastLive = 0, lastKeyTick = -1e9, leadUpAt = -1e9;
   let snapEvery = 1;
   // outage handling: consecutive misses, synthetic fire release
   // (and its tick), lead level mirrored from the lead+/lead- sent, clean (miss-free) ticks, last tick the
@@ -289,8 +289,9 @@ export function createHost(o) {
     }
     wasPaused = paused;
     // keyframe on phase change and at keyframe_hz
-    if (state.phase !== lastPhase || state.tick - lastKeyTick >= 60 / cfg.keyframeHz) sendKeyframe();
-    lastPhase = state.phase;
+    const live = state.aux ? (state.aux.injMask || 0) + (state.aux.addM || 0) * 4194304 + (state.aux.advBy ? 67108864 : 0) : 0;   // U75: hidden from the snapshots
+    if (state.phase !== lastPhase || live !== lastLive || state.tick - lastKeyTick >= 60 / cfg.keyframeHz) sendKeyframe();
+    lastPhase = state.phase; lastLive = live;
     if (state.tick % snapEvery === 0) {
       meta.ackInput = ackInput; meta.echoMs = echoMs; meta.eventSeq = eventId & 255;
       encodeSnapshot(state, meta, guestSlot, snapAll);

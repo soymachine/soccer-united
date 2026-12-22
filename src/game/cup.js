@@ -604,7 +604,7 @@ export function updateCondition(cup, f, r, played, squadNums) {
     if (serveBan(c, p?.red)) news.push(redNews(nameOf(n)));   // U73
     if (p && p.frac > 0) {
       c.fat = clamp(c.fat * COND.restPlayed + p.frac * (COND.fatBase + COND.fatTired * (1 - clamp(p.sta ?? 0.75, 0, 1))), 0, 1);
-      if (was === 0 && condRand(cup, `inj:${k}`) < (COND.injBase + COND.injFat * c.fat) * p.frac) {
+      if (was === 0 && (p.live ? !!p.inj : condRand(cup, `inj:${k}`) < (COND.injBase + COND.injFat * c.fat) * p.frac)) {
         c.inj = 1 + Math.floor(condRand(cup, `injn:${k}`) * COND.injMax);
         news.push(`${nameOf(n)} INJURED - OUT ${c.inj} MATCH${c.inj > 1 ? 'ES' : ''}`);
       }

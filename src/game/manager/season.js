@@ -654,7 +654,7 @@ function leagueCondition(c, team, names, key, played, goals, outcome) {
     if (serveBan(cd, q?.red)) news.push(redNews(names[n] || `NO ${n}`));   // U73
     if (on) {
       const fat = clamp(cd.fat + F.fat * q.frac * (K.fatBase + K.fatTired * (1 - clamp(q.sta ?? 0.75, 0, 1))), 0, 1);
-      if (was === 0 && r(`inj:${n}`) < F.inj * (K.injBase + K.injFat * fat) * q.frac) {
+      if (was === 0 && (q.live ? !!q.inj : r(`inj:${n}`) < F.inj * (K.injBase + K.injFat * fat) * q.frac)) {
         const x = r(`injn:${n}`);
         cd.inj = x < 0.55 ? 1 : x < 0.85 ? 2 : x < 0.95 ? 3 : 4;
         if (cd.inj > 1 && F.cure > 0 && r(`cure:${n}`) < F.cure) cd.inj--;

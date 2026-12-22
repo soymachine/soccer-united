@@ -13,9 +13,9 @@
 // running in play and set pieces (not during kick-off waits, goal
 // celebrations or half-time). A half lasts aux.halfLen (or
 // gameplay.match.halfLength_s, 150 s = 2.5 min) and is shown as 45 game
-// minutes (gameMinute). No stoppage time (B2 scope). A half ends at the
-// first open-play tick after the time is up, so a pending set piece is
-// still taken.
+// minutes (gameMinute). U75 (live.js): added time (gameplay.live.added) follows
+// the regular time; the half ends at the first open-play tick after it that is
+// not an attack in the last metres, so a pending set piece is still taken.
 //
 // Phase changes emit 'phase' events; restarts 'whistle'/'out'/'foul'/'card'.
 //
@@ -48,6 +48,7 @@ import { emit } from './events.js';
 import { defaultAim } from './control.js';
 import { aheadOf } from './legs.js';   // U65
 import { REQ, clamp, dist, setControl, slotFor, isGK, isFloored, isScripted, atan2, cos, sin, sqrt } from './common.js';
+import { stepLive, startAdvantage, advantageOut, advantageGoal, bookPending, injureFouled, addLost, addedLeft, clearAdvantage } from './live.js';   // U75
 import { gameStateBand, adjBand, adjMods } from './tactics.js';
 
 export const RESTART_PHASES = Object.freeze(['kickoff', 'throw', 'corner', 'goalkick', 'freekick', 'penalty']);
@@ -405,6 +406,7 @@ function setupCorner(state, team, taker, defEnd) {
 export function rules(ctx, state) {
   const G = ctx.T.gameplay, M = G.match, b = state.ball, aux = state.aux, dt = ctx.dt;
   const ph = state.phase;
+  if (ctx.T.gameplay.live) stepLive(ctx, state);        // U75: added time announced, advantage, muscle injuries
   // U27 P5 (D-U27-2): SIMULATION runs the clock through every stoppage (real football: dead time is part of
   // the 45 minutes); arcade stops it in the staged foul, the kick-off, the taker's run-in and after a goal
   const run = M.clockAlwaysRuns === true;
@@ -457,7 +459,7 @@ export function rules(ctx, state) {
     if (state.phaseT >= HALFTIME_S) {
       // half 1 → 2; knockout: 2 → 3 (extra time), 3 → 4
       const h = state.half + 1;
-      state.half = h; state.clock = 0;
+      state.half = h; state.clock = 0; aux.lostM = 0; aux.addM = 0;
       // U5 fatigue: the break restores some stamina (less between the extra-time halves)
       const S = ctx.T.gameplay.player.stamina;
       if (S?.enabled) {
@@ -482,6 +484,7 @@ export function rules(ctx, state) {
   // foul from a slide (actions.slideContacts)
   if (ctx.foulBy >= 0) { aux.offMask = 0; applyFoul(ctx, state); return; }
 
+  if (ctx.advLost) { ctx.advLost = 0; recall(ctx, state); return; }   // U75: the advantage came to nothing
   // U5 offside (D-U5-design-4): the first touch by a team-mate frozen offside at the last kick,
   // checked before the goal test (a goal from it is not given)
   if ((aux.offMask !== 0 || ctx.offHit >= 0) && offsideCheck(ctx, state)) return;
@@ -507,12 +510,13 @@ export function rules(ctx, state) {
   if (out) { ballOutOfPlay(ctx, state, out); return; }
 
   // time up?
-  if (state.clock >= halfLength(state, ctx.T)) {
+  if (state.clock >= halfLength(state, ctx.T) && !(ctx.T.gameplay.live && addedLeft(ctx, state))) {   // U75
     // knockout: level after 90' → extra time (a break first); a break between the extra-time
     // halves; level after 120' → penalty shootout
     const h = state.half, level = aux.ko && legAhead(state) < 0;
     if (level && h >= 4) { beginShootout(ctx, state); return; }
     const brk = h === 1 || (aux.ko && h === 3) || (level && h === 2);
+    clearAdvantage(aux);                       // U75: a booking still pending is forgotten at the break
     emit(ctx.events, state.tick, 'whistle', 'why', brk ? 'half' : 'end');
     b.owner = -1; b.flags &= ~BALL_FLAGS.HELD; b.vx = 0; b.vy = 0; b.vz = 0;
     setPhase(ctx, state, brk ? 'halftime' : 'end');
@@ -657,6 +661,8 @@ function shootoutKick(ctx, state) {
 function goalScored(ctx, state, team) {
   const b = state.ball, aux = state.aux;
   aux.offMask = 0;
+  if (aux.advBy) { if (advantageGoal(state, team)) { recall(ctx, state); return; } bookPending(ctx, state); }   // U75
+  addLost(ctx, state, 'goal');
   state.score[team]++;
   const scorer = b.lastTouch, own = scorer >= 0 && state.players[scorer].team !== team ? 1 : 0;
   if (aux.shot === team + 1) { if (team === 0) aux.onTgt0++; else aux.onTgt1++; }
@@ -754,6 +760,7 @@ function bandHolds(T, state, t, b, minute) {
 function ballOutOfPlay(ctx, state, out) {
   const b = state.ball, aux = state.aux;
   const last = b.lastTeam >= 0 ? b.lastTeam : 0;
+  if (aux.advBy) { if (advantageOut(state, out)) { recall(ctx, state); return; } bookPending(ctx, state); }   // U75
   aux.shot = 0;
   emit(ctx.events, state.tick, 'whistle', 'why', 'out');
   if (out === 'side') {
@@ -807,7 +814,7 @@ function applyFoul(ctx, state) {
   const pen = inPenaltyBox(ctx.foulX, ctx.foulY, defEnd) ? 1 : 0;
   if (p.team === 0) aux.fouls0++; else aux.fouls1++;
   emit(ctx.events, state.tick, 'foul', 'by', by, 'victim', victim, 'penalty', pen, 'x', ctx.foulX, 'y', ctx.foulY);
-  emit(ctx.events, state.tick, 'whistle', 'why', 'foul');
+  if (aux.advBy) bookPending(ctx, state);                         // U75: a new foul: the booking of the earlier one first
   const why = cardFor(ctx, state, by, victim, pen, defEnd);       // 0 none, else CARD_WHY index + 1
   let card = 0, w = -1;                                          // aux.fsCard: 0 none, 1 yellow, 2 red, 3 second yellow
   if (why) {
@@ -822,11 +829,29 @@ function applyFoul(ctx, state) {
       w = second ? 4 : why - 1;
     }
   }
+  // U75 (D-U75-1): the advantage rule — the fouled side still has the ball in a good spot: play on
+  if (startAdvantage(ctx, state, by, victim, pen, card, w)) return;
+  stageFoul(ctx, state, by, victim, pen, card, w, why, true);
+}
+
+/** U75: the advantage came to nothing: back to the foul (its own spot, its own card). */
+function recall(ctx, state) {
+  const aux = state.aux, by = aux.advBy - 1, on = aux.advOn - 1, card = aux.advCard, w = aux.advWhy;
+  ctx.foulX = aux.advX; ctx.foulY = aux.advY; ctx.foulBy = -1; ctx.foulKind = 1; ctx.foulSev = 0;
+  clearAdvantage(aux); aux.offMask = 0;
+  stageFoul(ctx, state, by, on, 0, card, w, 0, false);
+}
+
+/** The staged foul of applyFoul (fresh) or of an advantage that came to nothing (recall: nobody falls again). */
+function stageFoul(ctx, state, by, victim, pen, card, w, why, fresh) {
+  const G = ctx.T.gameplay, p = state.players[by], aux = state.aux, b = state.ball, defEnd = defendedEnd(p.team, state.half);
+  emit(ctx.events, state.tick, 'whistle', 'why', 'foul');
+  if (G.live) addLost(ctx, state, card ? 'card' : 'foul');
   aux.fsBy = by; aux.fsOn = victim; aux.fsCard = card; aux.fsWhy = w; aux.fsShown = 0; aux.fsMask = 0;
   refereeFoul(state, by, card ? 'run' : 'point');
   // the victim goes down (fall + lying) for foulSeq.victimDown_s, then gets up (getup_s)
   const F = G.foulSeq;
-  if (victim >= 0 && F) {
+  if (victim >= 0 && F && fresh) {
     const v = state.players[victim];
     if (!v.sentOff && v.act !== 'slide') {
       const vs = sqrt(v.vx * v.vx + v.vy * v.vy), rp = rollChance(ctx, p, v, vs, why);   // U13: his running speed at the whistle
@@ -851,6 +876,7 @@ function applyFoul(ctx, state) {
       }
       // U13 (D-U13-3): a hard foul on a fast runner sometimes sends him rolling along his run
       if (rp > 0 && rand(state) < rp) startRoll(ctx, v, rux, ruy, vs);
+      if (G.live) injureFouled(ctx, state, victim);              // U75
     }
   }
   // the restart to come (kind, team, spot); the taker is chosen when the walk back starts

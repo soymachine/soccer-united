@@ -6385,3 +6385,12 @@ Stream G2 (UI-U21 §6.1 row G2): every INTERNATIONAL CUP screen and the TEAM EDI
 - Contents: U74 (keeper: ground dive, quicker, fewer free kick goals).
 - Deployed to Firebase hosting (version 170cce2020886445) and merged into main. PROTO 19: both players online need this version.
 - Verified live: version.js 0.21.0, the 8 changed files identical to the branch, /.env 404, no console errors on desktop and mobile.
+
+## U75/live-match — 2026-12-22
+- Owner approved every idea of the last proposal and asked for six rounds planned first: `docs/design/PLAN-U75-U80.md`. This is the first one, the match itself.
+- Advantage (`src/game/live.js`, `rules.js`): a foul lets the play go on while the fouled side keeps a useful ball; recalled within about 2 s if it is lost, the card is shown at the next stop. Added time from the time really lost (goals, cards, injuries, substitutions), announced and shown as 45+1'. Injuries from hard fouls and tired muscles: the man limps with a red cross over him until he is replaced; in the manager the injury seen on the pitch is the one that counts.
+- CPU substitutions (`cpu-subs.js`): injured men first, tired men after the hour, inside the match's limit; also for the CPU side in co-op.
+- Stands (`engine/audio/chant.js`): songs, clapping, whistles for long passing without going forward, gasps at near misses. Menu tune of our own (`engine/audio/music.js`), option MENU MUSIC.
+- Data: `gameplay.json` section `live`; null = the engine as before, hash-identical. PROTO 20 (six rule fields more in hash and snapshot when they are set).
+- Measured (`tools/qa/u75-live.mjs`, 60 matches on HUGE): about 8 fouls, 2.7 advantages (1.5 recalled), 2 minutes added per half, 0.3 injuries.
+- Tests: new `tests/u75.test.mjs`; pins of `u21-match-rules`, `state`, `knockout`, `critic-b3-net`, `u5-offside` (seeds) and `sim-cold-alloc` (longer matches) follow the change. Video `rounds/U75/partido-vivo.mp4`.

@@ -1,7 +1,7 @@
 // synth.js — procedural sound effects (SYNTHESIS §1.6 "crowd roar synthesised
 // with WebAudio", §4 `audio/synth.js`). Every sound is built from oscillators,
-// filters and one shared noise buffer at play time: no samples, no music, no
-// jingles. Each voice schedules its nodes at `t` (AudioContext time), routes
+// filters and one shared noise buffer at play time: no samples (the menu tune is
+// music.js, the voices of the stands chant.js). Each voice schedules its nodes at `t` (AudioContext time), routes
 // into `out` and lets them stop and be collected on their own.
 //
 //   VOICES[name](ac, out, t, a, b, noise)   a, b: per-voice parameters (0..1 strength etc.)
@@ -49,7 +49,7 @@ export function makePinkNoise(ac, seconds = 4, seed = 0x51f15e) {
 }
 
 // ---- small helpers ----
-function env(ac, out, t, peak, attack, decay) {
+export function env(ac, out, t, peak, attack, decay) {
   const g = ac.createGain();
   g.gain.setValueAtTime(0.0001, t);
   g.gain.linearRampToValueAtTime(peak, t + attack);
@@ -57,19 +57,19 @@ function env(ac, out, t, peak, attack, decay) {
   g.connect(out);
   return g;
 }
-function osc(ac, type, f0, t, dur, dest) {
+export function osc(ac, type, f0, t, dur, dest) {
   const o = ac.createOscillator();
   o.type = type; o.frequency.setValueAtTime(f0, t);
   o.connect(dest); o.start(t); o.stop(t + dur + 0.05);
   return o;
 }
-function noiseSrc(ac, noise, t, dur, dest, rate = 1, offset = 0) {
+export function noiseSrc(ac, noise, t, dur, dest, rate = 1, offset = 0) {
   const s = ac.createBufferSource();
   s.buffer = noise; s.playbackRate.value = rate;
   s.connect(dest); s.start(t, offset % Math.max(0.01, noise.duration - dur - 0.1)); s.stop(t + dur + 0.05);
   return s;
 }
-function filter(ac, type, f, q, dest) {
+export function filter(ac, type, f, q, dest) {
   const b = ac.createBiquadFilter();
   b.type = type; b.frequency.value = f; b.Q.value = q;
   b.connect(dest);

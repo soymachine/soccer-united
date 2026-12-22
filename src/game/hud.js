@@ -28,6 +28,7 @@ import { hexToRgb, deltaE } from '../engine/math/oklab.js';
 import { createRatings, manOf, rateClass } from './ratings.js';   // U65
 import { SX, SY, SZ, PX, WORLD_SCALE, PLAYER_SCALE, LENGTH, WIDTH, CX, GOAL, defendedEnd } from './pitch.js';
 import { gameMinute, matchResult } from './rules.js';
+import { addedMinute } from './live.js';   // U75
 import { tapTarget, thruPlan, thruMeet, fkNear, fkPlan } from './actions.js';
 import { fkFrac } from './control.js';   // U73
 import { simTuning } from './sim.js';   // U26: SIMULATION tuning for the aim line
@@ -291,14 +292,14 @@ export function createHud({ T, setup, palette = null }) {
           break;
         }
         case 'goal': {
-          const min = minuteOf(state);
+          const min = minuteOf(state), ad = addedMinute(state, T), mt = ad ? `${min}+${ad}` : `${min}`;   // U75
           const nm = names[e.scorer] || '';
-          stats.scorers.push({ team: e.team, id: e.scorer, name: nm, min, own: !!e.own });
+          stats.scorers.push({ team: e.team, id: e.scorer, name: nm, min, ...(ad ? { add: ad } : {}), own: !!e.own });
           if (!e.own) onTarget(e.team);
           s.banner = {
             t0: state.tick,
             line2: `${codes[0]} ${state.score[0]}-${state.score[1]} ${codes[1]}${state.aux?.leg ? ` (${state.score[0] + state.aux.leg0}-${state.score[1] + state.aux.leg1})` : ''}`,
-            line3: e.own ? `OWN GOAL ${nm}` : `${nm} ${min}'`,
+            line3: e.own ? `OWN GOAL ${nm}` : `${nm} ${mt}'`,
           };
           s.caption = null;
           break;
@@ -344,6 +345,10 @@ export function createHud({ T, setup, palette = null }) {
           notice(`${codes[t]}: ${what}`, state.tick);
           break;
         }
+        // U75: advantage, added time, injuries
+        case 'advantage': notice(`ADVANTAGE ${codes[e.team]}`, state.tick); break;   // (small: the ball is in play)
+        case 'added': notice(`ADDED TIME: ${e.min} MIN`, state.tick); break;
+        case 'injury': notice(`${codes[e.team]}: ${names[e.player] || state.players[e.player].num} INJURED`.slice(0, 26), state.tick); break;
         case 'sub': {
           // U6 (D-U6-game-0 'sub' event, shirt numbers): "BRA: 14 PIMENTEL ON" / "BRA: 2 <> 5 SWAP"
           const t = e.team === 1 ? 1 : 0;
@@ -563,6 +568,18 @@ export function createHud({ T, setup, palette = null }) {
   }
 
   /** U15: a raised hand over the CPU team-mates of a human who call for the ball (o.call = sim ctx.aiw.call). */
+  /** U75: a small red cross over every injured player still on the pitch (aux.injMask). */
+  function drawInjured(L, state, prev, alpha, cam, tick) {
+    const m = state.aux?.injMask | 0;
+    if (!m || state.phase === 'end') return;
+    for (let i = 0; i < state.players.length; i++) {
+      if (!((m >> i) & 1) || state.players[i].sentOff) continue;
+      const sp = screenOf(state, prev, alpha, i, cam), x = sp[0], y = sp[1] - markerUp - 9;
+      if (x < 5 || x > FW - 6 || y < 5 || y > FH - 6 || (tick & 31) >= 24) continue;
+      fillRect(L, x - 3, y - 3, x + 3, y + 3, IDX.WHITE);
+      fillRect(L, x - 2, y, x + 2, y, IDX.RED); fillRect(L, x, y - 2, x, y + 2, IDX.RED);
+    }
+  }
   function drawCalls(L, state, prev, alpha, cam, call, tick) {
     if (!call || state.phase !== 'play' || (tick % 20) >= 14) return;
     for (let j = 0; j < state.players.length; j++) {
@@ -774,7 +791,8 @@ export function createHud({ T, setup, palette = null }) {
     if (state.phase === 'end') return state.half >= 5 ? 'PENS' : state.half >= 3 ? 'AET' : 'FT';
     if (state.half >= 5) return 'PENS';
     const m = minuteOf(state);
-    if (m !== clockMin) { clockMin = m; clockStr = `${m}'`; }
+    const ad = addedMinute(state, T), key = m * 100 + ad;   // U75: 90+2'
+    if (key !== clockMin) { clockMin = key; clockStr = ad ? `${m}+${ad}'` : `${m}'`; }
     return clockStr;
   }
   let holderId = -1, holderStr = '';
@@ -1129,6 +1147,7 @@ export function createHud({ T, setup, palette = null }) {
       if (o.markers !== false) {
         if (pipOn && o.pips !== false) for (let k = 0; k < 2; k++) drawMates(L, state, o.prev, o.alpha ?? 1, cam, k, !!o.radar);
         if (o.posAid && o.posAid.on) drawPosAid(L, state, o.prev, o.alpha ?? 1, cam, o.posAid);   // U17 J2 (under the markers)
+        drawInjured(L, state, o.prev, o.alpha ?? 1, cam, tick);
         for (let k = 0; k < 2; k++) drawMarker(L, state, o.prev, o.alpha ?? 1, cam, k, tick);
         for (let k = 0; k < 2; k++) drawBallArrow(L, state, o.prev, o.alpha ?? 1, cam, k, !!o.radar);   // U16 J1
         // U9: NEXT-switch markers and the charge bars
@@ -1220,7 +1239,7 @@ export function createHud({ T, setup, palette = null }) {
       for (let t = 0; t < 2; t++) {
         const list = stats.scorers.filter((g) => g.team === t);
         list.slice(0, list.length > 4 ? 3 : 4).forEach((g, i) => {
-          const str = g.own ? `${g.name} OG ${g.min}'` : `${g.name} ${g.min}'`;
+          const str = g.own ? `${g.name} OG ${g.min}${g.add ? `+${g.add}` : ''}'` : `${g.name} ${g.min}${g.add ? `+${g.add}` : ''}'`;
           if (t === 0) drawText(L, str, 48, 112 + 9 * i, IDX.WHITE); else drawTextR(L, str, 271, 112 + 9 * i, IDX.WHITE);
         });
         if (list.length > 4) {
