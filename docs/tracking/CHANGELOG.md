@@ -6314,3 +6314,7 @@ Stream G2 (UI-U21 §6.1 row G2): every INTERNATIONAL CUP screen and the TEAM EDI
 - `u16_skills.mjs` / `u58_clips.py` no longer write the roulette. `u69-match.mjs --find skill5` lists the roulettes of a CPU match.
 - Verified: phases in the editor, three roulettes of CPU matches in three directions before / after (`docs/tracking/rounds/U71/`). Test `u71-roulette` (which sole is on the ball, pivot foot still, ball path without jumps).
 - Suites: browser 28 files pass. Node: `match-view` test 2 fails the same without U71; the timing tests of `critic-b2-net`, `manager-m4-cpu` and `u6-fix-game` failed under load and pass alone.
+
+## Release 0.18.1 — 2026-12-22
+- U70 (arms, throw-in, keeper dive) and U71 (roulette) deployed to hosting (version ac9e3315f5f79d7a) with the owner's approval; main fast-forwarded.
+- Verified live: version, the 28 changed files identical, `/.env` 404, title and a match without console errors.
