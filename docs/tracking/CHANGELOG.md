@@ -6244,3 +6244,14 @@ Stream G2 (UI-U21 §6.1 row G2): every INTERNATIONAL CUP screen and the TEAM EDI
 - Tools: `u65-shots.mjs`, `u65-boards.mjs`, `u64-match.mjs` (now a second leg, level on aggregate, to penalties).
 - Known, from before: `match-view` test 2. Time limit of `manager-m4-cpu` test 7 needs an idle machine.
 - Open: not deployed; ratings of simulated matches come from the score, not from plays.
+
+## U66/tablero-tactico — 2026-12-22
+- Goal ×1.32, keepers with a better base (`pitch.js`, `gameplay.json keeper`); stopped players go to idle (animator); boards 1.85 m high with a look per brand; lofted pass assist from passing 85 (`actions.js loftAssist`).
+- Spots and zones per slot and phase: new `src/game/zones.js`, `state.zones`, compiled in `sim.js`, used by `ai/shape.js`, `ai/roles.js`, `ai/team.js`. Online PROTO 14, FULL v13. Nothing drawn = same hashes as before (6 matches of 5000 ticks, arcade and SIMULATION).
+- Tactical board: new `src/game/view/tac-board.js`, page BOARD of the squad screen (pre-match, manager, pause), ball preview `src/game/shape-preview.js`, four own tactics in `su.board`; the team save keeps the drawing.
+- Fixed on the way: `ui/runtime.js` kept the pressed region's pooled record, so a drag could move another one when the draw order changed.
+- Tests: new `u66-game` (4) and `u66-tactics` (9); golden hashes re-recorded (`physics`, `sim`, `ai`, `u21-match-rules`); values pinned to the old goal, keepers, protocol and pages updated. The human / CPU keeper scene of `u11-keeper` aims at the new post. Two statistical tests take more matches (`ai` difficulty 24 → 48, `tactics` high recoveries 24 → 48): one block goes either way, before U66 too.
+- Tools: `u66-zones.mjs` (do they obey, what does it cost), `u66-board-shots.mjs` (draws on the real screen, checks the match state); `fun.mjs` takes `zones`.
+- Docs: `docs/design/tactics-zones.md`, `docs/research/U66-TACTICAS-Y-AJUSTES.md`.
+- Known, from before: `match-view` test 2, the alloc TODO of `critic-b2-net`.
+- Open: CPU teams do not draw; simulated manager matches do not read the tactic; set pieces keep their places; not deployed.

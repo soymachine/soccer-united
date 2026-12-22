@@ -49,7 +49,7 @@ export async function createPlay({ T, teams, renderer, input = null, lib = null,
   // U5 (tactics.md §9.4): tactics, duties, lineups and the offside option go into the setup
   // (teams.matchSetup takes them; copied on if an older matchSetup drops them)
   // U6 (D-U6-game-0): + per-player orders (insts) and the ball physics options (ball)
-  const u5 = { tactics: cfg.tactics, duties: cfg.duties, lineups: cfg.lineups, offside: cfg.offside, auto: cfg.auto, insts: cfg.insts, ball: cfg.ball,
+  const u5 = { tactics: cfg.tactics, duties: cfg.duties, lineups: cfg.lineups, offside: cfg.offside, auto: cfg.auto, insts: cfg.insts, zones: cfg.zones, ball: cfg.ball,
     knockout: cfg.knockout ? true : undefined,   // knockout (cup): extra time + penalty shootout when level
     firstLeg: cfg.knockout && cfg.firstLeg ? cfg.firstLeg : undefined,   // U65
     switchAssist: cfg.switchAssist ? true : undefined,     // U9 (D-U9-3): assisted auto-switch (OPTIONS → SWITCH)

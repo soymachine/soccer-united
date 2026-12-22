@@ -2585,3 +2585,27 @@ browser tests.
 
 ## D-U65-5 — Ratings only read the match (2026-12-22)
 - The tracker lives in the HUD and reads events; the simulation, its hashes and the online protocol know nothing about it.
+
+## D-U66-1 — A bigger goal goes with better keepers (2026-12-22)
+- Owner request. Goal 13.2 × 3.3 m (×1.32); keepers react earlier, accelerate and dive faster (`gameplay.keeper`). 72 CPU matches: goals 0.80 → 0.75, saves 0.69 → 0.67.
+
+## D-U66-2 — Stopped means idle, always (2026-12-22)
+- The animator leaves the run as soon as he stands; no frozen stride.
+
+## D-U66-3 — One look per invented brand (2026-12-22)
+- Typeface, stripes and a small mark per brand, drawn by code, on boards 1.85 m high.
+
+## D-U66-4 — Lofted free passes bend to a receiver from passing 85 (2026-12-22)
+- Correction grows from 85 to 100 and has a cap in degrees and metres. No candidate near the aimed line = the ball goes where it was aimed.
+
+## D-U66-5 — Spots and zones per slot and phase, not instructions (2026-12-22)
+- 176 small integers in the state, 0 = the formation decides. Nothing drawn = the same match and the same hash as before. A new formation clears the drawing, because the slots are others.
+
+## D-U66-6 — The spot is his place with the ball on the centre (2026-12-22)
+- He follows the ball from there inside his zone, so one drawing works for the whole pitch. The team settings (line, block, width) stay as offsets on top. Effort has a real cost, in stamina.
+
+## D-U66-7 — Zones bind the work, not the emergency (2026-12-22)
+- Chasing, pressing, marking and runs respect the zone. A carrier within 26 m of the goal, a pass on its way to him and blocks do not: a zone may not look like a bug.
+
+## D-U66-8 — The board uses the match's own code (2026-12-22)
+- The ball preview runs the AI's shape on a throwaway match, so it cannot drift from the game. A pressed region is looked up by id on every move (`ui/runtime.js`): records are pooled and another draw order moved the wrong one.

@@ -343,6 +343,7 @@ export async function create(ctx) {
       // U5: SQUAD / TACTIC picks (menus) and the offside option; CPU sides adjust by the score
       ...(sel.tactics ? { tactics: sel.tactics, duties: sel.duties, lineups: sel.lineups } : {}),
       ...(sel.insts ? { insts: sel.insts } : {}),   // U6: per-player orders (D-U6-game-0)
+      ...(sel.zones ? { zones: sel.zones } : {}),   // U66: drawn spots and zones
       ball: { ...menus.ballOpts },                  // U6: OPTIONS → BALL PHYSICS (D-U6-front-5)
       ...(sel.formations ? { formations: sel.formations } : {}),
       offside: sel.offside ?? !!options.offside,
@@ -450,6 +451,7 @@ export async function create(ctx) {
                 switchAssist: options.switchAssist === 'assisted',   // U9: the host's SWITCH option applies to both
                 ...(data.tactics ? { tactics: data.tactics, duties: data.duties, lineups: data.lineups, formations: data.formations } : {}),
                 ...(data.insts ? { insts: data.insts } : {}),
+                ...(data.zones ? { zones: data.zones } : {}),   // U66
                 ...(data.cup ? { cup: data.cup, knockout: !!data.knockout, coopTeam: data.humanSide | 0 } : {}),   // CUP co-op
                 ball: { ...menus.ballOpts } });   // U6: the host's ball physics apply to both
             }
@@ -614,7 +616,7 @@ export async function create(ctx) {
   function setTactic(ch) {
     if (!match || !ch) return;
     const code = match.setup?.teams?.[ch.team]?.code || '';
-    const tac = { team: ch.team, form: ch.form, rec: ch.rec, duty: ch.duty, ...(ch.inst ? { inst: ch.inst } : {}) };
+    const tac = { team: ch.team, form: ch.form, rec: ch.rec, duty: ch.duty, ...(ch.inst ? { inst: ch.inst } : {}), ...(ch.zones ? { zones: ch.zones } : {}) };
     // U6 (D-U6-game-0): substitutions / swaps go one by one at tick boundaries (squadQ, step())
     for (const c of ch.changes || []) squadQ.push({ team: ch.team, change: c, tries: 0 });
     if (match.online) {

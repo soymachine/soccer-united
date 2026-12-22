@@ -475,7 +475,7 @@ export function createUI({ pal = UI, mode = 'full' } = {}) {
         if (d) {
           if (d.mode === 'mouse') { const target = hitDrop(ev.x, ev.y); drag = d; action = doDrop(target); suppressTap = true; }
           else if (d.mode === 'pan' || d.mode === 'thumb') { drag = null; suppressTap = true; }
-          else if (d.mode === 'capture') { drag = null; if (d.reg.onRelease) action = d.reg.onRelease(ev.x, ev.y, d.reg); suppressTap = true; }
+          else if (d.mode === 'capture') { drag = null; const r = reg(d.srcId) || d.reg; if (r.onRelease) action = r.onRelease(ev.x, ev.y, r); suppressTap = true; }
           else drag = null;
         }
         pressId = null;
@@ -589,7 +589,8 @@ export function createUI({ pal = UI, mode = 'full' } = {}) {
       if (s) { const span = Math.max(1, s.track1 - s.track0 - s.thumbLen); s.top = dd.top0 + (s.horizontal ? dx : dy) * s.max / span; clampScroll(s); }
       return R(true);
     }
-    if (dd.mode === 'capture') return R(true, dd.reg.onMove ? dd.reg.onMove(ev.x, ev.y, dd.reg) : undefined);
+    // U66: the region as drawn last (records are pooled: a screen that draws in another order after the press moved the wrong one)
+    if (dd.mode === 'capture') { const r = reg(dd.srcId) || dd.reg; return R(true, r.onMove ? r.onMove(ev.x, ev.y, r) : undefined); }
     return R(true);
   }
 

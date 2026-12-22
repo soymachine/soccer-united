@@ -192,6 +192,7 @@ export function matchSetup(teamsJson, o = {}) {
     tactics, duties, lineups, autoWhy,
     offside: o.offside ?? true,
     insts: [o.insts?.[0] ?? null, o.insts?.[1] ?? null],     // U6 (D-U6-game-0): per-slot instruction bytes
+    zones: [o.zones?.[0] ?? null, o.zones?.[1] ?? null],     // U66 (D-U66-5): zones.js
     ball: o.ball ?? null,                                    // U6 (D-U6-game-5): ball physics multipliers
     ...(o.knockout ? { knockout: true } : {}),               // knockout: extra time + shootout when level (aux.ko)
     ...(o.knockout && Array.isArray(o.firstLeg) ? { firstLeg: o.firstLeg.map((x) => x | 0) } : {}),   // U65: the second leg of a tie

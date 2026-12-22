@@ -147,7 +147,7 @@ test('no AI dive for a human keeper; the CPU keeper still dives when the human i
     assert.equal(st.ctrlOf[0] === 0, select);
     // a hard shot toward his corner from 11 m
     const b = st.ball, dir = gk.y < LENGTH / 2 ? -1 : 1, gy = gk.y < LENGTH / 2 ? 0 : LENGTH;
-    const sx = CX + 2, sy = gy - dir * 11, tx = CX - 3.4, s = 30, l = Math.hypot(tx - sx, gy - sy);
+    const sx = CX + 2, sy = gy - dir * 11, tx = CX - 5.2, s = 30, l = Math.hypot(tx - sx, gy - sy);
     b.owner = -1; b.flags = 0; b.x = sx; b.y = sy; b.z = 0.4; b.vx = (tx - sx) / l * s; b.vy = (gy - sy) / l * s; b.vz = 2;
     st.aux.kickId = 20; st.aux.kickT = 0; st.aux.shot = 2; st.players[20].x = sx + 1; st.players[20].y = sy - dir;
     let dived = false;

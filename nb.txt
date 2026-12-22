@@ -10,3 +10,5 @@ tests/manager-u62-scouts.test.mjs
 tests/manager-u63-staff.test.mjs
 tests/manager-u64-cups.test.mjs
 tests/manager-u65-curves.test.mjs
+tests/u66-game.test.mjs
+tests/u66-tactics.test.mjs

@@ -92,6 +92,7 @@ export function wrapApi(T, mod = null) {
   const has = (name) => mod && typeof mod[name] === 'function';
   const api = {
     real: !!mod,
+    get T() { return T; },                                    // U66: the board's preview runs the real shape code
     get data() { return D(); },
     get keys() { return D().keys; },
     axis(k) { return D().axes[k] || { label: k.toUpperCase(), levels: ['-'], default: 0 }; },
@@ -351,6 +352,9 @@ export function wrapApi(T, mod = null) {
     },
     /** Orders of team t in a live state (pause screen). */
     instOf(state, t) { const a = state?.inst?.[t]; return a ? Array.from(a, (b) => b | 0) : api.instDefault(); },
+
+    /** U66: drawn spots and zones of team t in a live state (pause screen). */
+    zonesOf(state, t) { const a = state?.zones?.[t]; return a ? Array.from(a) : null; },
 
     /**
      * U6 (D-U6-front-1): substitution state of team t: { max, left, lock(num) → 'OFF' | 'RED' | null }.

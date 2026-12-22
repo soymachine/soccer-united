@@ -31,7 +31,8 @@ import { deadPhase } from './setpiece.js';
 import { foulSeqIntents } from './foulseq.js';
 import { approachStep, offSpot } from './approach.js';
 import { ROLE, assignRoles, initAI } from './roles.js';
-import { prepareShape, formationTarget, supportTarget } from './shape.js';
+import { prepareShape, formationTarget, supportTarget, zoneRow, clampZone } from './shape.js';
+import { Z } from '../zones.js';
 import { request, moveToT, levelOf, nearestOppR, sprintNow } from './util.js';
 import { receiveSpot } from './intercept.js';   // U26 (P3): the pass receiver waits for the ball
 import { laneMarginR } from './lanes.js';
@@ -234,6 +235,8 @@ function offBall(ctx, state, i, poss, sposs) {
           if ((p.y - og) * sg > (b.y - og) * sg + RB) full = true;
         }
       }
+      const zo = zoneRow(ctx, state, i);
+      if (zo >= 0) { drawnMove(ctx, state, i, zo, full); return; }   // U66: how hard he runs to be on his spot
       const rs = ctx.dutyFx[dutyRow(state, i) + FX.recSprint_m];
       moveToT(ctx, state, i, _t, full, rs > 0 ? rs : -1);
       if (full) turbo(ctx, state, i, 2);
@@ -294,6 +297,16 @@ function runSprint(ctx, state, i) {
   sprintNow(ctx, state, i);
 }
 
+
+/**
+ * U66 (D-U66-6): a player with a drawn spot goes to it (_t) at the pace of his EFFORT: HARD sprints from 6 m, with the
+ * SPRINT burst from turbo.run_m on; NORMAL from 14 m; EASY jogs until he is 34 m away.
+ */
+function drawnMove(ctx, state, i, zo, full) {
+  const ef = ctx.zn[zo + Z.effort];
+  moveToT(ctx, state, i, _t, full && ef !== 2, ef === 1 ? 6 : ef === 2 ? 34 : 14);
+  if (ef === 1 || (full && ef === 0)) turbo(ctx, state, i, 2);
+}
 
 /** U15 DOUBLE: close the carrier from the side away from the first defender (markOf), and challenge. */
 function doubleMove(ctx, state, i, poss) {
@@ -386,6 +399,8 @@ function runTarget(ctx, state, i, out) {
   if (d > LENGTH - 8) d = LENGTH - 8;
   if (w.markOf[i] === 0) tx = p.x + (tx - p.x) * 0.3;            // calling: a step toward the lane, arm up
   out[0] = tx < 2 ? 2 : tx > WIDTH - 2 ? WIDTH - 2 : tx; out[1] = og + sgn * d;
+  const zo = zoneRow(ctx, state, i);
+  if (zo >= 0) clampZone(ctx, state, i, zo, out, 8);          // U66: the run ends near his zone
 }
 
 /**

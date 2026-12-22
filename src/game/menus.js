@@ -260,7 +260,7 @@ export function createMenus({ teams, options, env }) {
     const rec = saved?.rec || a.makeTacRec(0);
     sq.open({
       team, side, mode: 'pre', label: ts.mode === 'local2' ? (side ? 'P2' : 'P1') : 'YOU',
-      form: saved?.form || team.formation, lineup: saved?.lineup, duty: saved?.duty, inst: saved?.inst, rec,
+      form: saved?.form || team.formation, lineup: saved?.lineup, duty: saved?.duty, inst: saved?.inst, zones: saved?.zones, rec,
       offside: !!options.offside, kit: team.kits?.[ts.kit[side]] || team.kits?.home,
       // U21 S: v2 screen labels (the legacy screen ignores them)
       doneLabel: pre.mgr?.edit ? 'SAVE' : 'PLAY', ctxLabel: pre.mgr?.edit ? 'TACTIC' : pre.mgr ? 'LEAGUE MATCH' : pre.cup ? 'CUP MATCH' : 'BEFORE THE MATCH',
@@ -300,7 +300,7 @@ export function createMenus({ teams, options, env }) {
       ...(ov ? { teamOverride: ov } : {}),
       ...(pre.mgr ? { extraTeams: pre.mgr.teams.slice() } : {}),   // U18 M2: both club teams join the match's team list
       tactics: picks.map((p) => p?.rec || null), duties: picks.map((p) => p?.duty || null),
-      insts: picks.map((p) => p?.inst || null),
+      insts: picks.map((p) => p?.inst || null), zones: picks.map((p) => p?.zones || null),   // U66
       lineups: picks.map((p) => p?.lineup || null), formations: picks.map((p, s) => p?.form || teamOf(s)?.formation || '4-4-2'),
       offside: !!options.offside,
     };
@@ -490,21 +490,21 @@ export function createMenus({ teams, options, env }) {
     sq.open({
       team: teamObj, side: h.side ?? 0, mode: 'pause', label: h.label, tab: 'tactic',
       form: st.form?.[h.team], lineup, duty: st.duty?.[h.team] ? a.resolveDuty(st, h.team) : null, rec,
-      inst: a.instOf(st, h.team),
+      inst: a.instOf(st, h.team), zones: a.zonesOf(st, h.team),
       offside: !!(st.aux?.offRule ?? options.offside), kit: teamObj?.kits?.[kitKey] || teamObj?.kits?.home,
       subs, lock: (num) => subs.lock(num),
       // U17 J2 (D-U17-J2-7): the single player of this team is never subbed off (teams.squadCheck 'solo' too)
       fixed: (num) => [0, 1].some((s) => st.ctl?.[s]?.solo && st.ctrlOf[s] >= 0 && st.players[st.ctrlOf[s]].team === h.team && st.players[st.ctrlOf[s]].num === num),
       energy: (k) => { const p = env.state?.()?.players[h.team * 11 + k]; return p ? p.stamina ?? 1 : 1; },
       onDone: (res) => {
-        env.actions('setTactic', { team: h.team, form: res.form, rec: res.rec, duty: res.duty, inst: res.inst,
+        env.actions('setTactic', { team: h.team, form: res.form, rec: res.rec, duty: res.duty, inst: res.inst, zones: res.zones,
           ...(res.changes.length ? { lineup: res.lineup, changes: res.changes } : {}) });
         env.actions('resume');
       },
       // U6-fix: BACK keeps (applies) pending changes instead of dropping them silently
       onBack: (res) => {
         if (res) {
-          env.actions('setTactic', { team: h.team, form: res.form, rec: res.rec, duty: res.duty, inst: res.inst,
+          env.actions('setTactic', { team: h.team, form: res.form, rec: res.rec, duty: res.duty, inst: res.inst, zones: res.zones,
             ...(res.changes.length ? { lineup: res.lineup, changes: res.changes } : {}) });
           m.pauseNote = res.changes.length ? `${res.changes.length} CHANGE${res.changes.length > 1 ? 'S' : ''} APPLIED` : 'TACTIC APPLIED';
           m.pauseNoteT = m.t;

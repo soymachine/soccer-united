@@ -25,8 +25,9 @@
 // (BWM / PF bonus, noPress, pressRangeMul) and the marking (noMark).
 
 import { dist, isGK, isScripted, humanSlotOf, attackSign, ownGoalY, sincosAt } from '../common.js';
-import { WIDTH, LENGTH, CX } from '../pitch.js';
-import { formationTarget } from './shape.js';
+import { WIDTH, LENGTH, CX, PITCH_SCALE } from '../pitch.js';
+import { formationTarget, zoneRow, outsideZone } from './shape.js';
+import { Z } from '../zones.js';
 import { FX, dutyRow } from '../tactics.js';
 import { slotOf } from '../state.js';
 import { formationOf } from '../teams.js';
@@ -73,6 +74,20 @@ function triggers(ctx, state, t, mask, poss) {
   return hit;
 }
 
+/**
+ * U66 (D-U66-7): may player j leave his drawn zone for something at (x, y)? No drawn spot = yes. slack m (HOLD 0, ROAM
+ * twice as much + 6). The emergencies do not ask: the pass receiver, BLOCK, COVER and a carrier within 26 m of our goal.
+ */
+function reach(ctx, state, j, x, y, slack) {
+  const o = zoneRow(ctx, state, j);
+  return o < 0 || !outsideZone(ctx, state, j, o, x, y, slack);
+}
+/** U66: 1 = he may mark: midfielders and defenders as always; with a drawn spot, whoever is drawn back. */
+function marks(ctx, state, j, q) {
+  const o = zoneRow(ctx, state, j);
+  return o < 0 ? q.role !== 'FW' : ctx.zn[o + Z.mark] > 0;
+}
+
 export function assignRoles(ctx, state, poss) {
   const b = state.ball, w = ctx.aiw, role = w.role, markOf = w.markOf, aux = state.aux, fx = ctx.dutyFx;
   role.fill(0); markOf.fill(-1); w.call.fill(0);
@@ -100,6 +115,7 @@ export function assignRoles(ctx, state, poss) {
     w.engage[t] = engage * LENGTH;
     // k quickest AI outfield players (ttb − duty press bonus + tired penalty)
     let nk = 0;
+    const near = o !== null && cd < 26;                     // U66: a carrier this close to our goal is everybody's
     for (let j = t * 11 + 1; j < t * 11 + 11; j++) {
       const q = state.players[j];
       if (q.ctrl >= 0 || q.sentOff || q.act === 'down' || q.act === 'getup' || q.act === 'roll') continue;
@@ -107,6 +123,7 @@ export function assignRoles(ctx, state, poss) {
       let tt = ctx.ttb[j] - fx[row + FX.pressBonus_s] + fx[row + FX.chaseDelay_s];   // U6-fix: NO PRESS waits
       if (o && cd > LENGTH / 2) tt -= fx[row + FX.pressFwd_s];
       if (q.stamina < A.tiredStamina) tt += A.tiredPress_s;
+      if (ctx.znOn[t] && !near && !reach(ctx, state, j, b.x, b.y, 6)) tt += b.owner < 0 ? 0.6 : 1.5;   // U66: the ball is another man's
       // insertion into the sorted top-KMAX (ties: lower index first, as before)
       let k = nk < KMAX ? nk : KMAX;
       if (k === KMAX && tt >= _kt[KMAX - 1]) continue;
@@ -123,7 +140,7 @@ export function assignRoles(ctx, state, poss) {
       // the next `extra` quickest (as U4 with extra = 1: the second quickest, if within range)
       for (let k = 1; k < nk && k <= extra; k++) {
         const j = _ki[k], q = state.players[j], row = dutyRow(state, j);
-        if (fx[row + FX.noPress] > 0) continue;
+        if (fx[row + FX.noPress] > 0 || (ctx.znOn[t] && !near && !reach(ctx, state, j, o.x, o.y, 6))) continue;
         if (dist(q.x, q.y, o.x, o.y) < A.pressRange_m * fx[row + FX.pressRangeMul]) role[j] = ROLE.PRESS;
       }
     }
@@ -164,7 +181,7 @@ export function assignRoles(ctx, state, poss) {
       if (A.follow !== undefined && A.follow.out_m > 0) used = followMen(ctx, state, t, role, markOf, A.follow);
       for (let j = t * 11 + 1; j < t * 11 + 11; j++) {
         const q = state.players[j];
-        if (role[j] !== 0 || q.ctrl >= 0 || q.sentOff || q.role === 'FW' || j === spare) continue;
+        if (role[j] !== 0 || q.ctrl >= 0 || q.sentOff || !marks(ctx, state, j, q) || j === spare) continue;
         if (fx[dutyRow(state, j) + FX.noMark] > 0) continue;
         formationTarget(ctx, state, j, poss, _t);
         const tight = fx[dutyRow(state, j) + FX.markTight];   // U6: TIGHT marks further from the ball
@@ -174,7 +191,7 @@ export function assignRoles(ctx, state, poss) {
           const o2 = state.players[k];
           if (o2.sentOff || k === b.owner || (used & (1 << (k - (1 - t) * 11)))) continue;
           const d = dist(o2.x, o2.y, _t[0], _t[1]);
-          if (d < bd) { bd = d; best = k; }
+          if (d < bd && (ctx.znOn[t] === 0 || reach(ctx, state, j, o2.x, o2.y, 5))) { bd = d; best = k; }
         }
         if (best >= 0) { role[j] = ROLE.MARK; markOf[j] = best; used |= 1 << (best - (1 - t) * 11); }
       }
@@ -277,6 +294,7 @@ function doubleTeam(ctx, state, t, o, hp, c1, role, markOf) {
     if (j === f || q.ctrl >= 0 || q.sentOff || isScripted(q.act)) continue;
     const r = role[j];
     if (r !== 0 && r !== ROLE.MARK && r !== ROLE.PRESS && r !== ROLE.COVER) continue;
+    if (ctx.znOn[t] && !reach(ctx, state, j, o.x, o.y, 6)) continue;   // U66
     const d2 = (q.x - o.x) * (q.x - o.x) + (q.y - o.y) * (q.y - o.y);
     if (d2 < bd) { bd = d2; best = j; }
   }
@@ -313,8 +331,10 @@ function attackRoles(ctx, state, t, role, markOf, w) {
     let n = 0;
     for (let j = t * 11 + 1; j < t * 11 + 11 && n < 2; j++) {
       const q = state.players[j];
-      if (j === b.owner || q.ctrl >= 0 || q.sentOff || role[j] !== 0 || q.role === 'DF' || isScripted(q.act)) continue;
-      const sx = slots[slotOf(state, j)].x - 34;
+      if (j === b.owner || q.ctrl >= 0 || q.sentOff || role[j] !== 0 || isScripted(q.act)) continue;
+      const zo = zoneRow(ctx, state, j);                            // U66: drawn high and wide = a winger, whatever his position
+      if (zo < 0 ? q.role === 'DF' : (ctx.zn[zo + Z.mark] === 0 || ctx.zn[zo + Z.free] === 1)) continue;
+      const sx = zo < 0 ? slots[slotOf(state, j)].x - 34 : ctx.zn[zo + Z.x] / PITCH_SCALE - 34;
       if (sx < A.wingSlotX && sx > -A.wingSlotX) continue;
       const ph = (state.tick + j * 131) % P;
       if (ph >= Lc + Rn) continue;
@@ -340,7 +360,9 @@ function attackRoles(ctx, state, t, role, markOf, w) {
       for (let j = t * 11 + 1; j < t * 11 + 11; j++) {
         const q = state.players[j];
         if (j === b.owner || q.ctrl >= 0 || q.sentOff || role[j] !== 0 || isScripted(q.act)) continue;
-        if ((restHome && fx[dutyRow(state, j) + FX.isRest] > 0) || (fwUp && q.role === 'FW')) continue;
+        const zo = zoneRow(ctx, state, j);                          // U66
+        if (zo >= 0 && (ctx.zn[zo + Z.free] === 1 || outsideZone(ctx, state, j, zo, o.x, o.y, 8))) continue;
+        if ((restHome && (zo < 0 ? fx[dutyRow(state, j) + FX.isRest] > 0 : ctx.zn[zo + Z.line] > 0)) || (fwUp && q.role === 'FW')) continue;
         const d2 = (q.x - o.x) * (q.x - o.x) + (q.y - o.y) * (q.y - o.y);
         if (d2 < bd) { bd = d2; best = j; }
       }
@@ -418,7 +440,7 @@ function followMen(ctx, state, t, role, markOf, FL) {
       if (role[j] !== 0 || q.ctrl >= 0 || q.sentOff || q.role !== 'DF') continue;
       if (((q.y - og) * sgn) > line + 4) continue;              // in (or near) the line: his zone is where he stands
       const dx = q.x > o.x ? q.x - o.x : o.x - q.x;
-      if (dx < bx) { bx = dx; bj = j; }
+      if (dx < bx && (ctx.znOn[t] === 0 || reach(ctx, state, j, o.x, o.y, 6))) { bx = dx; bj = j; }
     }
     tried |= 1 << (bk - (1 - t) * 11);                         // no DF in that zone: the usual markers may take him
     if (bj >= 0) { role[bj] = ROLE.MARK; markOf[bj] = bk; used |= 1 << (bk - (1 - t) * 11); }

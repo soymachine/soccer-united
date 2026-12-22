@@ -28,6 +28,7 @@
 //
 // Presentation only (menus): allocations are fine here (never per sim tick).
 
+import { makeZones, emptyZones, hasZones, validateZones } from '../zones.js';   // U66
 import { r100 } from '../r100.js';   // U65: ratings shown 1-100
 import { drawText, drawTextC, drawTextR, fillRect, strokeRect, panel } from '../../engine/render/font.js';
 import { drawSmall, drawSmallC, foldAscii } from '../../engine/render/font3x5.js';
@@ -140,6 +141,7 @@ export function createSquad({ T, api, env = {} }) {
     o.lineup0 = o.lineup.slice();
     o.duty = (cfg.duty || api.dutiesFor(o.form, o.rec.preset !== PERSONAL ? o.rec.preset : null)).slice();
     o.inst = Array.from(cfg.inst && cfg.inst.length === 11 ? cfg.inst : api.instDefault(), (b) => b | 0);
+    o.zones = makeZones(cfg.zones);        // U66: drawn spots and zones (game/zones.js; view/tac-board.js edits them)
     o.subsLeft = cfg.subs ? cfg.subs.left : Infinity;
     o.names = distinctNames(cfg.team?.players);
     o.offLocal = new Set();                // U6-fix: subbed off in THIS visit (the sim does not know yet: no re-entry)
@@ -150,7 +152,7 @@ export function createSquad({ T, api, env = {} }) {
     o.sig0 = sig();
   }
   /** Signature of everything the screen edits (dirty check for BACK in the pause). */
-  function sig() { return JSON.stringify([o.form, o.lineup, o.duty, o.rec, o.inst]); }
+  function sig() { return JSON.stringify([o.form, o.lineup, o.duty, o.rec, o.inst, o.zones]); }
   function dirty() { return o.changes.length > 0 || sig() !== o.sig0; }
   /** BACK: in the pause, pending changes are APPLIED (the screen already showed them), not dropped. */
   function leave() {
@@ -164,7 +166,7 @@ export function createSquad({ T, api, env = {} }) {
     return o.lock?.(p.num) || (o.offLocal?.has(p.num) ? 'OFF' : null);
   }
   function result() {
-    return { form: o.form, lineup: o.lineup.slice(), duty: o.duty.slice(), rec: { ...o.rec }, inst: o.inst.slice(), changes: o.changes.slice() };
+    return { form: o.form, lineup: o.lineup.slice(), duty: o.duty.slice(), rec: { ...o.rec }, inst: o.inst.slice(), zones: o.zones.slice(), changes: o.changes.slice() };
   }
 
   // derived (recomputed on change): players by slot, bench, profile, fit, suitabilities, CPU line
@@ -197,6 +199,7 @@ export function createSquad({ T, api, env = {} }) {
     const list = formations(), n = list.length;
     const i = (list.indexOf(o.form) + d + n) % n;
     o.form = list[i];
+    if (hasZones(o.zones)) { o.zones = emptyZones(); flash('NEW FORMATION: THE DRAWN POSITIONS ARE CLEARED'); }   // U66: they were the old slots'
     o.duty = api.dutiesFor(o.form, o.rec.preset !== PERSONAL ? o.rec.preset : null);
     dropBadInstr();
   }
@@ -209,6 +212,19 @@ export function createSquad({ T, api, env = {} }) {
         if (v && (!g || v >= g.opts.length)) o.inst[k] = api.instSet(o.inst[k], key, 0);
       }
     }
+  }
+  /** U66: put a whole tactic on (view/tac-board.js MY TACTICS): { form, rec, duty, inst, zones }; false = not valid here. */
+  function loadTactic(t) {
+    if (!t || !formations().includes(t.form) || !api.validateTac(t.rec, t.duty) || !validateZones(t.zones)) return false;
+    o.form = t.form;
+    o.rec = { ...t.rec };
+    if (!o.offside && o.rec.lineMode === 2) o.rec.lineMode = 1;
+    o.duty = t.duty.slice();
+    o.inst = api.validateInst(t.form, t.inst) ? t.inst.slice() : api.instDefault();
+    o.zones = t.zones.slice();
+    dropBadInstr();
+    refresh();
+    return true;
   }
   function stepAxis(k, d) {
     if (k === 'buildUp') {
@@ -841,7 +857,7 @@ export function createSquad({ T, api, env = {} }) {
    * the same result() / onDone / onBack for the same inputs.
    */
   sq.ops = {
-    setTab, stepDuty, setDuty, tacticChange, instrChange, autoLineup, done, leave, dirty: () => !!o && dirty(),
+    loadTactic, setTab, stepDuty, setDuty, tacticChange, instrChange, autoLineup, done, leave, dirty: () => !!o && dirty(),
     playerAtRow, squadRows, lockOf, ovrOf, pause: () => !!o && pause(), slots: () => slots(), groupsOf, valueText,
     presetDesc, needLine, formations, shirtInks, upName, fitWords,
     suit: () => suit, prof: () => prof, fit: () => fit, subsLeft: () => (o ? o.subsLeft : 0),
@@ -864,9 +880,10 @@ export function loadSavedTactic(api, team, storage = globalThis.localStorage) {
     if (!Array.isArray(s.lineup) || s.lineup.length !== 11 || !s.lineup.every((n) => nums.has(n)) || new Set(s.lineup).size !== 11) return null;
     if (typeof s.form !== 'string') return null;
     const inst = Array.isArray(s.inst) && api.validateInst(s.form, s.inst) ? s.inst.slice() : null;
-    return { rec, duty: s.duty.slice(), lineup: s.lineup.slice(), form: s.form, ...(inst ? { inst } : {}) };
+    const zones = validateZones(s.zones) && hasZones(s.zones) ? s.zones.slice() : null;   // U66
+    return { rec, duty: s.duty.slice(), lineup: s.lineup.slice(), form: s.form, ...(inst ? { inst } : {}), ...(zones ? { zones } : {}) };
   } catch { return null; }
 }
 export function saveTactic(api, team, res, storage = globalThis.localStorage) {
-  try { storage?.setItem(`su.tac.${team.code}`, JSON.stringify({ v: 1, preset: res.rec.preset, rec: api.encodeTac(res.rec), duty: res.duty, lineup: res.lineup, form: res.form, ...(res.inst ? { inst: res.inst } : {}) })); } catch { /* private mode */ }
+  try { storage?.setItem(`su.tac.${team.code}`, JSON.stringify({ v: 1, preset: res.rec.preset, rec: api.encodeTac(res.rec), duty: res.duty, lineup: res.lineup, form: res.form, ...(res.inst ? { inst: res.inst } : {}), ...(hasZones(res.zones) ? { zones: res.zones } : {}) })); } catch { /* private mode */ }
 }

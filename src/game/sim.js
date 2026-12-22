@@ -27,6 +27,8 @@
 // valid until the next step() on the same context. No allocation per tick
 // except event records.
 
+import { ZC, compileZones } from './zones.js';   // U66
+import { formationOf } from './teams.js';
 import { makeBallParams, createContacts } from '../engine/physics/ball.js';
 import { createGoals, stepBallTick } from '../engine/physics/collide.js';
 import { makeMoverParams, makeSeparationParams, stepMoverV, separateMovers } from '../engine/physics/kinematic.js';
@@ -76,7 +78,9 @@ export function createSim(T) {
     // U5 (D-U5-design-2): per-team AI views (tactic + band applied, pitch-scaled) and the
     // per-slot duty effects (tactics.js DUTY_FX rows, team·11 + slot); rebuilt by syncTactics
     // only when tacSig / the pitch / T.ai change
-    AIt: [null, null], dutyFx: new Float64Array(NUM_PLAYERS * NF), tacSigs: [-1, -1], tacDirty: 1, tacSrc: null,
+    AIt: [null, null],
+    zn: new Float64Array(2 * 11 * 2 * ZC), znOn: new Int8Array(2), znLine: new Float64Array([-1, -1, -1, -1]), znPh: new Int8Array(2),   // U66 (D-U66-5): zones.compileZones
+    dutyFx: new Float64Array(NUM_PLAYERS * NF), tacSigs: [-1, -1], tacDirty: 1, tacSrc: null,
     offHit: -1,                                     // U5: a masked offside player kicked the ball this tick (actions.kick)
     kickBy: -1,                                     // U5: who kicked the ball this tick (actions.kick; slideWinBall)
     kickEv: null,                                   // U6: the last 'kick' event record (actions.handOver sets its `to`)
@@ -452,6 +456,7 @@ function syncTactics(ctx, state) {
       ctx.AIt[t] = ctx.AI; fx = compileDuties(T, ctx.AI, duty, form, state.inst ? state.inst[t] : null);
     }
     ctx.dutyFx.set(fx, t * 11 * NF);
+    compileZones(ctx, t, state.zones ? state.zones[t] : null, formationOf(T, form).slots, PITCH_SCALE);   // U66
   }
   ctx.tacDirty = 0;
 }

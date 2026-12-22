@@ -15,6 +15,7 @@
 //  - Player index 0..10 = team 0 (0 = GK), 11..21 = team 1 (11 = GK).
 //  - Team 0 defends the bottom goal in half 1 (pitch.defendedEnd).
 
+import { makeZones, hasZones, ZN } from './zones.js';   // U66
 import { atan2, sin, cos, PI, TAU } from '../engine/math/dmath.js';
 import { createHasher } from '../engine/math/hash.js';
 import { seedFrom } from '../engine/math/prng.js';
@@ -425,6 +426,7 @@ export function matchXI(team, lineup = null) { return lineupOf(team, lineup) ?? 
  * @param {number[][]} [setup.duties]       U5: [number[11]|null ×2] duty indices by slot (null → 255 = slot default)
  * @param {number[][]} [setup.lineups]      U5: [number[11]|null ×2] shirt numbers by slot (null → starters)
  * @param {boolean} [setup.offside=true]    U5: offside law (aux.offRule)
+ * @param {number[][]} [setup.zones]       U66: [number[ZN]|null ×2] spots and action zones per slot and phase (zones.js)
  * @param {number[][]} [setup.insts]        U6: [number[11]|null ×2] per-slot instruction bytes (tactics.encodeInst)
  * @param {object} [setup.ball]             U6: ball physics multipliers { speed, gravity, drag, friction, bounce, curl }
  * @param {boolean} [setup.knockout=false] knockout match: extra time + penalty shootout when level (aux.ko)
@@ -456,6 +458,7 @@ export function createMatch(setup = {}) {
     tac: [makeTac(setup.tactics?.[0]), makeTac(setup.tactics?.[1])],      // U5 (D-U5-design-2)
     duty: [makeDuty(setup.duties?.[0]), makeDuty(setup.duties?.[1])],
     inst: [makeInst(setup.insts?.[0]), makeInst(setup.insts?.[1])],      // U6 (D-U6-game-0)
+    zones: [makeZones(setup.zones?.[0]), makeZones(setup.zones?.[1])],   // U66 (D-U66-5): spots and zones per phase (zones.js)
   };
   state.aux = makeAux(setup, state.rngState);
   stabilizeShape(state);
@@ -537,12 +540,12 @@ export function placeForKickoff(state, kickoffTeam, layouts = null) {
 // Adding a MatchState field: add it to makeX/copyMatch below (state.test
 // compares copyInto/clone against a JSON round trip of a played match).
 // ---------------------------------------------------------------------------
-const MATCH_KEYS = 18;            // tick phase phaseT clock half score rngState restart ball players ctrlOf form ctl aux referee tac duty inst
+const MATCH_KEYS = 19;            // tick phase phaseT clock half score rngState restart ball players ctrlOf form ctl aux referee tac duty inst zones
 const _spareRestart = new WeakMap();   // dst → restart object kept while dst.restart is null (no realloc)
 
 /** True if v has exactly the MatchState shape copyMatch knows. */
 function isMatchState(v) {
-  if (!v || typeof v !== 'object' || !Array.isArray(v.players) || !v.ball || !v.aux || !v.ctl || !v.form || !v.referee || !v.tac || !v.duty || !v.inst) return false;
+  if (!v || typeof v !== 'object' || !Array.isArray(v.players) || !v.ball || !v.aux || !v.ctl || !v.form || !v.referee || !v.tac || !v.duty || !v.inst || !v.zones) return false;
   let n = 0;
   for (const k in v) if (k) n++;   // fast-mode objects: enum cache, no allocation
   return n === MATCH_KEYS;
@@ -569,6 +572,7 @@ function emptyMatch(src) {
     restart: null, ball: makeBall(), players: [], ctrlOf: [-1, -1], form: ['', ''],
     ctl: [makeCtl(), makeCtl()], aux: makeAux({}, 0), referee: makeReferee(),
     tac: [makeTac(null), makeTac(null)], duty: [makeDuty(null), makeDuty(null)], inst: [makeInst(null), makeInst(null)],
+    zones: [makeZones(null), makeZones(null)],
   };
   stabilizeShape(st);
   for (let i = 0; i < src.players.length; i++) st.players.push(makePlayer(i));
@@ -648,6 +652,8 @@ function copyMatch(d, s) {
     for (let k = 0; k < TEAM_SIZE; k++) dd[k] = sd[k];
     const si = s.inst[t], di = d.inst[t];
     for (let k = 0; k < TEAM_SIZE; k++) di[k] = si[k];
+    const sz = s.zones[t], dz = d.zones[t];
+    for (let k = 0; k < ZN; k++) dz[k] = sz[k];
   }
   const sr2 = s.referee, dr = d.referee;
   dr.x = sr2.x; dr.y = sr2.y; dr.vx = sr2.vx; dr.vy = sr2.vy; dr.face = sr2.face; dr.act = sr2.act; dr.actT = sr2.actT; dr.target = sr2.target; dr.next = sr2.next;
@@ -750,6 +756,9 @@ export function hashState(state) {
     let any = 0;
     for (let t = 0; t < 2; t++) for (let k = 0; k < TEAM_SIZE; k++) any |= state.inst[t][k];
     if (any) { h.u32(2); for (let t = 0; t < 2; t++) for (let k = 0; k < TEAM_SIZE; k++) h.u32(state.inst[t][k] & 0xff); }
+  }
+  if (state.zones && (hasZones(state.zones[0]) || hasZones(state.zones[1]))) {   // U66: hashed only when something is drawn
+    h.u32(3); for (let t = 0; t < 2; t++) for (let k = 0; k < ZN; k++) h.u32(state.zones[t][k] & 0xff);
   }
   if (state.ctl) {
     for (let s = 0; s < 2; s++) {

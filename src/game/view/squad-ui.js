@@ -34,11 +34,13 @@ import { hexToRgb } from '../../engine/math/oklab.js';
 import { ATTRS, AI_ONLY, CONTROLS, PERSONAL, attrOf } from './tactics-api.js';
 import { slotPosIn, drawShirtK } from './board.js';
 import { ATTR_WORD, AI_ONLY_USE } from './squad.js';
+import { createTacBoard, boardLayout } from './tac-board.js';
 
 const C = UI;
 export const PAGES = Object.freeze([
   { id: 'squad', label: 'SQUAD', help: 'LINE-UP: DRAG PLAYERS TO SWAP OR SUBSTITUTE' },
   { id: 'tactic', label: 'TACTIC', help: 'PRESET, FORMATION AND THE TEAM SETTINGS' },
+  { id: 'board', label: 'BOARD', help: 'DRAW WHERE EACH PLAYER STANDS IN ATTACK AND IN DEFENCE' },   // U66: view/tac-board.js
   { id: 'roles', label: 'ROLES', help: 'THE ROLE OF EACH POSITION AND HOW WELL HE FITS IT' },
   { id: 'orders', label: 'ORDERS', help: 'PERSONAL ORDERS OF EACH PLAYER' },
 ]);
@@ -106,6 +108,7 @@ export function createSquadUi({ sq, api, env = {} }) {
   const pause = () => ops().pause();
   const name = (p) => ops().upName(p);
 
+  const board = createTacBoard({ sq, api, st, ui: () => ui, layer: () => L, lay: () => lay, kit, name, stepperBox, pageKeys, wrapText, storage: env.storage });
   // ---------------------------------------------------------------- state helpers
   function rowOf(num) {
     const c = o(); if (!c) return -1;
@@ -129,13 +132,14 @@ export function createSquadUi({ sq, api, env = {} }) {
   function defaultFocusId() {
     if (st.page === 'squad') return `sq:r:${sq.xi[0]?.num ?? -1}`;
     if (st.page === 'tactic') return 'sq:tc:preset';
+    if (st.page === 'board') return 'tb:ph:0';
     return `sq:sl:${st.slot}`;
   }
   function setPage(p) {
     if (!PAGE_IDS.includes(p) || p === st.page) return;
-    st.page = p; st.armed = -1;
+    st.page = p; st.armed = -1; board.leave();
     ops().setTab(p === 'squad' ? 'squad' : 'tactic');
-    if ((p === 'roles' || p === 'orders') && selRow() >= 0 && selRow() < 11) st.slot = selRow();
+    if ((p === 'roles' || p === 'orders' || p === 'board') && selRow() >= 0 && selRow() < 11) st.slot = selRow();
     st.focusWant = defaultFocusId();
     if (ui) ui.closeOverlays();
   }
@@ -321,6 +325,7 @@ export function createSquadUi({ sq, api, env = {} }) {
       if (carry) return [['A', 'DROP', 'pad'], ['B', 'CANCEL', 'pad']];
       return [['A', pg === 'squad' ? 'PICK' : 'OK', 'pad'], ['X', 'MENU', 'pad'], ['RB', 'PANEL', 'pad'], ['RT', 'PAGE', 'pad'], ['START', P ? 'APPLY' : 'PLAY', 'pad']];
     }
+    if (pg === 'board') return [['DRAG', 'PLAYER, ZONE, BALL', d]];
     if (d === 'touch') return [['DRAG', 'SWAP', 'touch'], ['HOLD', 'MENU', 'touch']];
     return pg === 'squad' ? [['DRAG', 'SWAP/SUB', 'mouse'], ['R-CLICK', 'MENU', 'mouse'], ['WHEEL', 'SCROLL', 'mouse']]
       : [['CLICK', 'SELECT', 'mouse'], ['R-CLICK', 'MENU', 'mouse']];
@@ -1091,6 +1096,7 @@ export function createSquadUi({ sq, api, env = {} }) {
    */
   function toastArea(W) {
     const y1 = lay.yb;
+    if (st.page === 'board') { const R = boardLayout(lay).ctl; return { x0: R.x0, y0: R.y1 - 60, x1: R.x1, y1 }; }   // U66
     if (lay.mode === 'compact') {
       if (st.page === 'squad') return { x0: lay.pane.x0, y0: lay.pane.y0 + 13, x1: lay.pane.x1 - 1, y1 };   // over the card, not the drop targets
       if (st.page === 'tactic') return { x0: lay.board.x0, y0: lay.board.y0 - 2, x1: lay.board.x1, y1 };
@@ -1112,6 +1118,7 @@ export function createSquadUi({ sq, api, env = {} }) {
     pageTabs(W);
     if (st.page === 'squad') pageSquad();
     else if (st.page === 'tactic') pageTactic();
+    else if (st.page === 'board') board.draw();
     else pageSlots(st.page);
     bottomBar(W, H);
     watchers();
@@ -1120,7 +1127,7 @@ export function createSquadUi({ sq, api, env = {} }) {
   function event(ev) {
     if (!o()) return false;
     const t = ev.type;
-    if (t === 'back') { if (st.armed >= 0) st.armed = -1; else ops().leave(); return true; }
+    if (t === 'back') { if (board.back()) return true; if (st.armed >= 0) st.armed = -1; else ops().leave(); return true; }
     if (t === 'pause') { ops().done(); return true; }
     if (t === 'auto') { if (st.page === 'squad') ops().autoLineup(); return true; }
     if (t === 'pageUp' || t === 'pageDown') { pageStep(t === 'pageDown' ? 1 : -1); return true; }
@@ -1129,7 +1136,7 @@ export function createSquadUi({ sq, api, env = {} }) {
   }
   return {
     draw, event,
-    get page() { return st.page; }, setPage, get selNum() { return st.selNum; }, select, get state() { return st; },
+    get page() { return st.page; }, setPage, get selNum() { return st.selNum; }, select, get state() { return st; }, board,
     rowOf, accept, doMove,
   };
 }

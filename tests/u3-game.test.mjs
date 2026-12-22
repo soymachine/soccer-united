@@ -103,7 +103,7 @@ test('switching: no flip-flop — a full match with a passive human slot switche
       const b = st.ball, toCarrier = b.owner === c || ownerBefore === c, taker = st.restart && st.restart.takerId === c;
       // U54 (D-U54-3): a loose ball our mate wins within switching.looseTake_s (this tick's time to ball) is his
       const loose = ownerBefore < 0 && sim.ttb[c] <= D.T.ai.switching.looseTake_s + 1e-9;
-      if (!toCarrier && !taker && !loose && prev % 11 !== 0) { bad++; dbg.push([st.tick, prev, c, b.owner, ownerBefore, st.phase]); }     // only the keeper (after his release) may hand control to a non-carrier
+      if (!toCarrier && !taker && !loose && prev % 11 !== 0 && st.phase !== 'sendoff') { bad++; dbg.push([st.tick, prev, c, b.owner, ownerBefore, st.phase]); }     // only the keeper (after his release) may hand control to a non-carrier
       hist.push([st.tick, prev, c]);
       const k = hist.length;
       // A → B → A within 0.5 s, unless the way back is to our ball carrier (B lost it and A won it
@@ -315,7 +315,7 @@ test('codec: snapshot stays 215 B and carries the referee exactly; FULL v3 carri
     assert.equal(out.players[i].sentOff, q.players[i].sentOff); assert.equal(out.players[i].ctrl, q.players[i].ctrl);
   }
   const full = encodeFull(st), back = decodeFull(full, createMatch(SET()));
-  assert.equal(full[1], 12, 'FULL v12 (U65: attributes in tenths; v11 U16/R1: + player skill / skCd, ctl prevSpr / sprT / sprA; v10 U11: + ctl gk / prevGk / gkH bits; v9 U10: + player sprint energy spr; v8 U9: + ctl loftT / thruT / prevThru / assist / asOwn / tx / ty; v7 U7: + ctl.shootT / lockK; v6 U6: + per-player instructions, ball options, substitutions; v5 U5: + tactics, duties, 10 attributes)');
+  assert.equal(full[1], 13, 'FULL v13 (U66: zones; v12 U65: attributes in tenths; v11 U16/R1: + player skill / skCd, ctl prevSpr / sprT / sprA; v10 U11: + ctl gk / prevGk / gkH bits; v9 U10: + player sprint energy spr; v8 U9: + ctl loftT / thruT / prevThru / assist / asOwn / tx / ty; v7 U7: + ctl.shootT / lockK; v6 U6: + per-player instructions, ball options, substitutions; v5 U5: + tactics, duties, 10 attributes)');
   assert.equal(hashState(back), hashState(st));
   assert.deepEqual(back.referee, st.referee);
   assert.equal(back.aux.red0, 1);

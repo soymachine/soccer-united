@@ -9,7 +9,7 @@ const { T } = loadData();
 
 test('SIMULATION: keeper set-up acceleration and faster dive only in the overlay', () => {
   const ctx = { Tsim: simTuning(T) };
-  assert.equal(T.gameplay.keeper.accelMul, undefined, 'arcade keeper has no accelMul');
+  assert.equal(T.gameplay.keeper.accelMul, 1.4, 'arcade keeper: a small one (U66 D-U66-1; none before)');
   const K = ctx.Tsim.gameplay.keeper;
   assert.ok(K.accelMul > 1, `sim accelMul ${K.accelMul}`);
   assert.ok(K.diveSpeed_mps > T.gameplay.keeper.diveSpeed_mps);

@@ -186,8 +186,9 @@ test('keys / pad: FIRE picks up (carry), arrows choose, FIRE drops; ◀▶ role;
   B.ev({ type: 'back' }); assert.equal(B.ui.dragMode, null); assert.equal(B.out.length, 0);
   // pages
   B.ev({ type: 'pageDown' }); assert.equal(B.v2.page, 'tactic');
+  B.ev({ type: 'pageDown' }); assert.equal(B.v2.page, 'board');   // U66
   B.ev({ type: 'pageDown' }); assert.equal(B.v2.page, 'roles');
-  B.ev({ type: 'pageUp' }); B.ev({ type: 'pageUp' }); assert.equal(B.v2.page, 'squad');
+  B.ev({ type: 'pageUp' }); B.ev({ type: 'pageUp' }); B.ev({ type: 'pageUp' }); assert.equal(B.v2.page, 'squad');
   // TACTIC with keys: ◀▶ on the focused row change it
   B.ev({ type: 'pageDown' });
   const pre0 = B.sq.cfg.rec.preset;

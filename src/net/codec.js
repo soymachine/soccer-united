@@ -68,6 +68,7 @@
 // "Exact round trip": snapshotQuantize(state) snaps every carried field to the
 // grid above; encode → decode then reproduces those fields exactly (tests).
 
+import { ZN, hasZones, emptyZones } from '../game/zones.js';   // U66
 import {
   PHASES, ACTS, ROLES, RESTART_KINDS, AT_NEVER, NUM_PLAYERS, AUX_KEYS, KO_AUX_KEYS, COND_AUX_KEYS, hasConditions, RULE_AUX_KEYS, BALL_FLAGS, REF_ACTS, ATTRS, TAC_KEYS, DEFAULT_TAC,
   quantize, quantizeAngle, makeCtl, makeAux, makeReferee, INPUT_FRAME,
@@ -413,7 +414,7 @@ export function decodePingPong(bytes, out = { type: 0, t0: 0, tRemote: 0 }) {
 // FULL keyframe — every MatchState field, exact (f64 for continuous values).
 // Carries form/ctl/aux (D-S6-2). Sent on the reliable channel.
 // ---------------------------------------------------------------------------
-const FULL_VERSION = 12;   // 12 (U65): attrs u8 = tenths; 11 (U16/R1 + J1): + u8 skill, f64 skCd per player after spr; ctl flag byte bit 6 prevSpr, + f64 sprT, sprA after ty; U16 J1: + u8 flags2 after sprA (bit 0 solo, bit 1 call follows: u8 call, f64 callT); 10 (U11): ctl flag byte (after asOwn) + bit 2 gk (keeper selected), bit 3 prevGk, bits 4–5 gkH (dive height); 9 (U10): + f64 spr (sprint energy) per player after stamina; 8 (U9): + ctl.loftT f64, thruT f64, i16 asOwn, u8 (bit 0 prevThru, bit 1 assist), f64 tx, ty after lockK; knockout (no version bump): + u8 n, f64 × KO_AUX_KEYS appended after the insts (a decoder reads them if present); 7 (U7): + ctl.shootT f64, lockK i16 after nbT, ctl byte bit 1 = prevShoot; 6 (U6, D-U6-game-0): + inst u8 × 11 per team after the duties, U6 AUX_KEYS (bp*, subs*); 5 (U5, D-U5-game-contract): attrs u8 × ATTRS (10), U5 AUX_KEYS, then tac u8 × TAC_KEYS + duty u8 × 11 per team after the referee; 4 (U4): + ctl.nbT, AUX_KEYS + fs*; 2 (U2): + f64 aux.pitch after the AUX_KEYS block; 3 (U3): + the referee after it
+const FULL_VERSION = 13;   // 13 (U66): + zones flag byte and the drawn spots / zones per team; 12 (U65): attrs u8 = tenths; 11 (U16/R1 + J1): + u8 skill, f64 skCd per player after spr; ctl flag byte bit 6 prevSpr, + f64 sprT, sprA after ty; U16 J1: + u8 flags2 after sprA (bit 0 solo, bit 1 call follows: u8 call, f64 callT); 10 (U11): ctl flag byte (after asOwn) + bit 2 gk (keeper selected), bit 3 prevGk, bits 4–5 gkH (dive height); 9 (U10): + f64 spr (sprint energy) per player after stamina; 8 (U9): + ctl.loftT f64, thruT f64, i16 asOwn, u8 (bit 0 prevThru, bit 1 assist), f64 tx, ty after lockK; knockout (no version bump): + u8 n, f64 × KO_AUX_KEYS appended after the insts (a decoder reads them if present); 7 (U7): + ctl.shootT f64, lockK i16 after nbT, ctl byte bit 1 = prevShoot; 6 (U6, D-U6-game-0): + inst u8 × 11 per team after the duties, U6 AUX_KEYS (bp*, subs*); 5 (U5, D-U5-game-contract): attrs u8 × ATTRS (10), U5 AUX_KEYS, then tac u8 × TAC_KEYS + duty u8 × 11 per team after the referee; 4 (U4): + ctl.nbT, AUX_KEYS + fs*; 2 (U2): + f64 aux.pitch after the AUX_KEYS block; 3 (U3): + the referee after it
 
 function writer(cap) {
   const w = { buf: new Uint8Array(cap), v: null, o: 0 };
@@ -503,6 +504,8 @@ function writeFull(w, s) {
   }
   // U6: per-slot instruction bytes
   for (let t = 0; t < 2; t++) { const ins = s.inst?.[t]; for (let k = 0; k < 11; k++) W.u8(w, ins ? ins[k] & 255 : 0); }
+  // U66: drawn spots and zones (a flag, then ZN bytes)
+  for (let t = 0; t < 2; t++) { const z = s.zones?.[t], on = hasZones(z); W.u8(w, on ? 1 : 0); if (on) for (let k = 0; k < ZN; k++) W.u8(w, z[k] & 255); }
   // knockout bookkeeping (extra time / shootout; fixed size, 0 in normal matches)
   W.u8(w, KO_AUX_KEYS.length);
   for (let k = 0; k < KO_AUX_KEYS.length; k++) W.f64(w, aux[KO_AUX_KEYS[k]] ?? 0);
@@ -592,6 +595,8 @@ export function decodeFull(bytes, state) {
   }
   if (!state.inst) state.inst = [new Array(11).fill(0), new Array(11).fill(0)];
   for (let t = 0; t < 2; t++) { const ins = state.inst[t] ?? (state.inst[t] = new Array(11).fill(0)); for (let k = 0; k < 11; k++) ins[k] = R.u8(r); }
+  if (!state.zones) state.zones = [emptyZones(), emptyZones()];
+  for (let t = 0; t < 2; t++) { const z = state.zones[t], on = R.u8(r); for (let k = 0; k < ZN; k++) z[k] = on ? R.u8(r) : 0; }   // U66
   const nk = r.o < bytes.byteLength ? R.u8(r) : 0;     // knockout block (absent in older keyframes)
   for (let k = 0; k < KO_AUX_KEYS.length; k++) state.aux[KO_AUX_KEYS[k]] = 0;
   for (let k = 0; k < nk; k++) { const x = R.f64(r); if (k < KO_AUX_KEYS.length) state.aux[KO_AUX_KEYS[k]] = x; }

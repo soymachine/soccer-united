@@ -42,6 +42,7 @@
 // seeds) — never Math.random; this layer is outside the deterministic sim.
 // Times come from opts.now (default platform.monoNow).
 
+import { validateZones } from '../game/zones.js';   // U66
 import { connectBroker, rand36, DEFAULT_BROKERS } from './broker.js';
 import { createPeer, DEFAULT_ICE } from './rtc.js';
 import { createHost, createGuest } from './sync.js';
@@ -57,7 +58,7 @@ import { normalizeBallOpts, isDefaultBall } from '../game/tuning.js';
 import { mergeTeams, packTeam, unpackTeam, makeCode } from '../game/teamimport/index.js';
 import { monoNow, epochNow, fillRandom } from './platform.js';
 
-export const PROTO = 13;   // 13 (U65): the goal is 20 % bigger and the balls-out boards stand farther (an older peer would simulate another match); 12 (U57): new phase 'out' (PHASES 14, the ball-out run-on; an older peer has no such phase) and its restart kind in snapshot player 21 flag bits 6-7; 11 (U56): InputFrame byte 2 bits 2..7 = skReq (right-stick dribble request; an older peer would ignore it); 10 (U26): config.sim (SIMULATION match: aux.sim, its tuning overlay; FULL rules tail + sim); 9 (U22): new player act 'trap' (ACTS 17; SNAPSHOT anim codes 40..47 = 'trap' + body part in actDir), first-touch rules in the sim; 8 (U18 J3): online PLAYER MODE — config.solo [{player, gkAssist}, …] → setup.humans[s].solo (the hash), welcome/'mode' solo flag, 'ppick' / 'ppickNo' player picks; 7 (U16/R1): new player act 'skill' (ACTS 16; SNAPSHOT anim codes 48..63 = 'skill' + subtype), FULL v11 (skill, skCd, ctl prevSpr/sprT); 6 (U13): new player acts 'divehead' and 'roll' (ACTS 14/15; an older client would decode them as undefined); 5 (U11): match conditions in the config (config.cond: surface, weather, wind; FULL conditions tail); KEEPER input bit (buttons2 bit 1: select / leave the keeper), FULL v10 (ctl keeper bits); 4 (U10): SPRINT input bit (3-byte input frames, 33 B INPUT packets), FULL v9 (+ player sprint energy); 3 (U9): THRU input bit (B = lofted pass, Y = through pass, LB/RB = FIRE2+THRU switch), FULL v8, switchAssist in the config; 2 (U7): SHOOT input bit, FULL v7, pause menus ('menu', hold.menu), team select ('tsel')
+export const PROTO = 14;   // 14 (U66): spots and action zones (state.zones, FULL v13, 'pick' / 'tac' zones), a bigger goal, quicker keepers, the lofted pass nudge; 13 (U65): the goal is 20 % bigger and the balls-out boards stand farther (an older peer would simulate another match); 12 (U57): new phase 'out' (PHASES 14, the ball-out run-on; an older peer has no such phase) and its restart kind in snapshot player 21 flag bits 6-7; 11 (U56): InputFrame byte 2 bits 2..7 = skReq (right-stick dribble request; an older peer would ignore it); 10 (U26): config.sim (SIMULATION match: aux.sim, its tuning overlay; FULL rules tail + sim); 9 (U22): new player act 'trap' (ACTS 17; SNAPSHOT anim codes 40..47 = 'trap' + body part in actDir), first-touch rules in the sim; 8 (U18 J3): online PLAYER MODE — config.solo [{player, gkAssist}, …] → setup.humans[s].solo (the hash), welcome/'mode' solo flag, 'ppick' / 'ppickNo' player picks; 7 (U16/R1): new player act 'skill' (ACTS 16; SNAPSHOT anim codes 48..63 = 'skill' + subtype), FULL v11 (skill, skCd, ctl prevSpr/sprT); 6 (U13): new player acts 'divehead' and 'roll' (ACTS 14/15; an older client would decode them as undefined); 5 (U11): match conditions in the config (config.cond: surface, weather, wind; FULL conditions tail); KEEPER input bit (buttons2 bit 1: select / leave the keeper), FULL v10 (ctl keeper bits); 4 (U10): SPRINT input bit (3-byte input frames, 33 B INPUT packets), FULL v9 (+ player sprint energy); 3 (U9): THRU input bit (B = lofted pass, Y = through pass, LB/RB = FIRE2+THRU switch), FULL v8, switchAssist in the config; 2 (U7): SHOOT input bit, FULL v7, pause menus ('menu', hold.menu), team select ('tsel')
 const MENU_GRACE_S = 0.75; // U7: a pause request this soon after a restart still holds the match
 export const BUILD = 'b3';
 export const ROOM_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -279,6 +280,7 @@ export function buildMatch(opts, config) {   // exported for tests (U6)
     // U5 (D-U5-game-contract): each human's tactic (number[24] TAC_KEYS), duties, lineup; offside on by default
     T, tactics: config.tactics ? config.tactics.map((a) => (a ? decodeTac(a) : null)) : null,
     duties: config.duties ?? null, lineups: config.lineups ?? null, offside: config.offside ?? true,
+    zones: config.zones ?? null,                                  // U66
     insts: config.insts ?? null, ball: config.ball ?? null,     // U6: per-player instructions, the host's ball physics
     switchAssist: !!config.switchAssist,                          // U9: the host's SWITCH option applies to both slots
     sim: !!config.sim,                                            // U26 (D-U26-2): SIMULATION match (aux.sim → hash)
@@ -301,6 +303,8 @@ export function checkPick(T, m, formFallback) {
   if (!validateTac(T, rec, duty, form)) return null;
   const inst = Array.isArray(m.inst) ? m.inst.map((v) => v | 0) : null;    // U6
   if (inst && !validateInst(T, form, inst)) return null;
+  const zones = Array.isArray(m.zones) ? m.zones.map((v) => v | 0) : null;   // U66
+  if (zones && !validateZones(zones)) return null;
   let lineup = null;
   if (Array.isArray(m.lineup)) {
     if (m.lineup.length !== 11) return null;
@@ -309,7 +313,7 @@ export function checkPick(T, m, formFallback) {
     lineup = m.lineup.slice();
   }
   const custom = m.custom ? unpackTeam(m.custom) : null;                   // U6: the guest's own imported team
-  return { rec, tac: encodeTac(rec), duty, form, lineup, inst, custom };
+  return { rec, tac: encodeTac(rec), duty, form, lineup, inst, zones, custom };
 }
 
 /** U6: validate a peer's squad change message { kind:'swap', a, b } | { kind:'sub', out, in } (shirt numbers 1..99). */
@@ -355,7 +359,7 @@ function makeHostSession(core, config, setup, state) {
     /** U5: apply a tactic change to team t now (host-authoritative) and send a FULL keyframe at once. */
     applyTactic(t, pick) {
       const T = core.opts.T;
-      const changed = applyTacticChange(T, state, t, { rec: pick.rec, duty: pick.duty ?? undefined, form: pick.form !== state.form[t] ? pick.form : undefined, inst: pick.inst ?? undefined });
+      const changed = applyTacticChange(T, state, t, { rec: pick.rec, duty: pick.duty ?? undefined, form: pick.form !== state.form[t] ? pick.form : undefined, inst: pick.inst ?? undefined, zones: pick.zones ?? undefined });
       if (!changed) return false;
       eventId++;
       events.push({ t: 'ev', kind: 'tactic', team: t, band: -1, why: 'change', id: eventId, tick: state.tick });
@@ -760,6 +764,8 @@ export async function createRoom(opts = {}) {
       // U6: per-player instructions (host's + guest's pick), the host's ball physics, custom teams (packed)
       const insts = [cfg.insts?.[0] ?? null, cfg.insts?.[1] ?? gp?.inst ?? null];
       if (insts[0] || insts[1]) config.insts = insts;
+      const zones = [cfg.zones?.[0] ?? null, cfg.zones?.[1] ?? gp?.zones ?? null];   // U66
+      if (zones[0] || zones[1]) config.zones = zones;
       if (cfg.ball && !isDefaultBall(normalizeBallOpts(cfg.ball))) config.ball = normalizeBallOpts(cfg.ball);
       const selCustom = guestSel?.team && guestSel.code === cfg.away ? guestSel.team : null;   // U7: the guest's own (custom) team
       const custom = [cfg.custom?.[0] ?? null, cfg.custom?.[1] ?? guestPick?.custom ?? selCustom];
@@ -1016,11 +1022,11 @@ export async function joinRoom(codeIn, opts = {}) {
   Object.assign(room, {
     start() { throw new RoomError('not-host', 'room: only the host starts the match'); },
     /** U5: send the guest's pre-match tactic { tac:number[24] | rec, duty?, form?, lineup? } (before the host starts). */
-    pick(p) { return core.sendJson({ t: 'pick', tac: Array.isArray(p.tac) ? p.tac : encodeTac(p.tac ?? p.rec), duty: p.duty ?? null, form: p.form ?? null, lineup: p.lineup ?? null, inst: p.inst ?? null, custom: p.custom ? packTeam(p.custom) : null }); },
+    pick(p) { return core.sendJson({ t: 'pick', tac: Array.isArray(p.tac) ? p.tac : encodeTac(p.tac ?? p.rec), duty: p.duty ?? null, form: p.form ?? null, lineup: p.lineup ?? null, inst: p.inst ?? null, zones: p.zones ?? null, custom: p.custom ? packTeam(p.custom) : null }); },
     /** U5: ask the host for a mid-match change (applied by the host, ≤ 1 per 2 s; arrives in the next FULL). */
     /** D-U5-game-contract name for pick(). */
     sendPick(p) { return room.pick(p); },
-    setTactic(c) { return core.sendJson({ t: 'tac', tac: Array.isArray(c.tac) ? c.tac : encodeTac(c.tac ?? c.rec), duty: c.duty ?? null, form: c.form ?? null, inst: c.inst ?? null }); },
+    setTactic(c) { return core.sendJson({ t: 'tac', tac: Array.isArray(c.tac) ? c.tac : encodeTac(c.tac ?? c.rec), duty: c.duty ?? null, form: c.form ?? null, inst: c.inst ?? null, zones: c.zones ?? null }); },
     /** U6: ask the host for a swap / substitution of the guest's team (applied by the host; arrives in the next FULL). */
     squad(c) { const m = checkSquadMsg(c); return m ? core.sendJson({ t: 'squad', ...m }) : false; },
     /** U7: our team-select cursor { code, kit, locked, team } (the host shows it on the right). */

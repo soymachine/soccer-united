@@ -25,7 +25,7 @@ test('default profile: ×1.5 render scale, ×3/2 pitch (U10) → ×2.25 pitch in
   // markings keep their real size (scale with the players, not with the pitch)
   assert.equal(P.PX.penaltyBox.x1 - P.PX.penaltyBox.x0, Math.round(P.SX * (P.CX + 20.15)) - Math.round(P.SX * (P.CX - 20.15)));
   assert.equal(P.PX.length - P.PX.penaltyBox.y0, Math.round(P.SY * 16.5));
-  assert.equal(P.PX.crossbarHeight, 32);
+  assert.equal(P.PX.crossbarHeight, 36);   // U66: the bar at 3.3 m (was 3.0)
   assert.deepEqual(P.PX.centreSpot, [541, 653]);
   assert.equal((P.PX.length + P.PX.grassTileOffset[1]) & 63, 47, 'mowing phase anchored to the bottom goal line as in the lock');
   // tuning files mirror PROFILES.default

@@ -15,6 +15,7 @@
 // match setup (autoTactic, defaultLineup). Only buildAiView / autoTactic /
 // the menu helpers allocate; tacSig and the band evaluation do not.
 
+import { ZN, validateZones } from './zones.js';   // U66
 import { TAC_KEYS, TEAM_SIZE, DUTY_DEFAULT, DEFAULT_TAC, slotOf } from './state.js';
 import { formationOf } from './teams.js';
 import { scaledAi } from './ai/scale.js';
@@ -369,6 +370,8 @@ export function tacSig(state, t) {
   for (let k = 0; k < TEAM_SIZE; k++) { h ^= d[k] & 0xff; h = Math.imul(h, 0x01000193); }
   const ins = state.inst?.[t];      // U6
   if (ins) for (let k = 0; k < TEAM_SIZE; k++) { h ^= ins[k] & 0xff; h = Math.imul(h, 0x01000193); }
+  const zs = state.zones?.[t];      // U66
+  if (zs) for (let k = 0; k < ZN; k++) { h ^= zs[k] & 0xff; h = Math.imul(h, 0x01000193); }
   h ^= (t === 0 ? state.aux.adj0 : state.aux.adj1) & 0xff; h = Math.imul(h, 0x01000193);
   h ^= state.form[t].length; h = Math.imul(h, 0x01000193);
   const f = state.form[t];
@@ -784,7 +787,7 @@ export function validateInst(T, formation, inst) {
 // ---------------------------------------------------------------------------
 
 /**
- * Apply { rec?, duty?, form?, inst? } to team t of a live state (U6: inst = 11 instruction bytes). A formation change also
+ * Apply { rec?, duty?, form?, inst?, zones? } to team t of a live state (U6: inst = 11 instruction bytes). A formation change also
  * re-assigns the slot roles (as rules.initMatch). Returns true when something changed.
  * Emits nothing (the scene / room emit the 'tactic' event through state events if needed).
  */
@@ -799,6 +802,7 @@ export function applyTacticChange(T, state, t, change) {
     }
     if (!change.duty) for (let k = 0; k < TEAM_SIZE; k++) state.duty[t][k] = 255;
     if (!change.inst && state.inst) for (let k = 0; k < TEAM_SIZE; k++) state.inst[t][k] = 0;   // U6: groups follow the slots
+    if (!change.zones && state.zones) for (let k = 0; k < ZN; k++) state.zones[t][k] = 0;   // U66: drawn for the old slots
     changed = true;
   }
   if (change.rec) {
@@ -815,6 +819,12 @@ export function applyTacticChange(T, state, t, change) {
     for (let k = 0; k < TEAM_SIZE; k++) {
       const v = change.inst[k] | 0;
       if (state.inst[t][k] !== v) { state.inst[t][k] = v; changed = true; }
+    }
+  }
+  if (change.zones && state.zones && validateZones(change.zones)) {     // U66 (D-U66-5)
+    for (let k = 0; k < ZN; k++) {
+      const v = change.zones[k] | 0;
+      if (state.zones[t][k] !== v) { state.zones[t][k] = v; changed = true; }
     }
   }
   return changed;

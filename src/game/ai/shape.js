@@ -31,6 +31,8 @@ import { homeOf, formationOf } from '../teams.js';
 import { clamp, attackSign, ownGoalY, attackGoalY, sincosAt } from '../common.js';
 import { laneMarginR } from './lanes.js';
 import { FX, dutyRow } from '../tactics.js';
+import { slotOf } from '../state.js';
+import { Z, ZC, ATT, DEF } from '../zones.js';
 
 const _h = new Float64Array(2);
 const _sc = new Float64Array(2);     // sincosAt register
@@ -49,6 +51,16 @@ export function prepareShape(ctx, state, poss) {
     const homeLine = (n ? sum / n : 18) * PITCH_SCALE;   // slot frame → world m (U1)
     const ballD = (b.y - og) * sgn;                       // ball depth from this team's goal line
     let line = homeLine + (ballD - CY) * F.follow[1] + F.lineOffset_m;
+    // U66 (D-U66-6): the phase the team's drawn positions follow (a loose ball: the side that had it last), and a
+    // back line at the depth drawn for it with the ball at the centre
+    const ph = poss === t || (poss < 0 && b.lastTeam === t) ? ATT : DEF;
+    ctx.znPh[t] = ph;
+    const zl = ctx.znOn[t] ? ctx.znLine[t * 2 + ph] : -1;
+    if (zl >= 0) {
+      const B = ctx.AI.formations;
+      line = zl + (ballD - CY) * F.follow[1] + F.lineOffset_m;
+      if (poss === t) line -= B.attackShift_m * B.lineAttackMul; else if (poss === 1 - t) line += B.defendShift_m;   // the team's shift below acts as an offset from the drawn line
+    }
     let ls = 0;
     if (poss === t) line += F.attackShift_m * F.lineAttackMul;
     else if (poss === 1 - t) {
@@ -91,7 +103,7 @@ export function prepareShape(ctx, state, poss) {
     if (line < F.minLineDepth_m) line = F.minLineDepth_m;
     w.line[t] = line;
     w.ballD[t] = ballD;
-    w.dfAvg[t] = homeLine;
+    w.dfAvg[t] = zl >= 0 ? zl : homeLine;
     // U5: the offside line team t attacks (depth from t's own goal): the opponents' second-last
     // player (keeper counts, sent-off players do not), at least halfway, at least the ball
     let d1 = -1e9, d2 = -1e9, j1 = -1, j2 = -1;
@@ -184,8 +196,66 @@ function earlyGate(ctx, t, useD) {
   } else _hm[3] = _hm[2];
 }
 
+/** U66: row of player i's drawn spot in this tick's phase (ctx.zn offset), or −1: the formation decides. */
+export function zoneRow(ctx, state, i) {
+  const t = i < 11 ? 0 : 1;
+  if (ctx.znOn[t] === 0) return -1;
+  const o = ((t * 11 + slotOf(state, i)) * 2 + ctx.znPh[t]) * ZC;
+  return ctx.zn[o] > 0 ? o : -1;
+}
+/** U66: is the point (x, y) more than slack m outside player i's drawn zone o? HOLD takes no slack, ROAM twice as much + 6 m. */
+export function outsideZone(ctx, state, i, o, x, y, slack) {
+  const r = ctx.zn, t = i < 11 ? 0 : 1, sgn = attackSign(t, state.half), fr = r[o + Z.free];
+  const s = fr === 1 ? 0 : fr === 2 ? slack * 2 + 6 : slack;
+  const d = (y - ownGoalY(t, state.half)) * sgn, ax = sgn < 0 ? x : WIDTH - x;   // zone frame: own right = +x
+  return ax < r[o + Z.x0] - s || ax > r[o + Z.x1] + s || d < r[o + Z.d0] - s || d > r[o + Z.d1] + s;
+}
+/** U66: hold the point out[0..1] inside player i's drawn zone o (+ slack m; ROAM + 10). */
+export function clampZone(ctx, state, i, o, out, slack) {
+  const r = ctx.zn, t = i < 11 ? 0 : 1, sgn = attackSign(t, state.half), og = ownGoalY(t, state.half);
+  const s = r[o + Z.free] === 2 ? slack + 10 : slack;
+  let ax = sgn < 0 ? out[0] : WIDTH - out[0], d = (out[1] - og) * sgn;
+  if (ax < r[o + Z.x0] - s) ax = r[o + Z.x0] - s; else if (ax > r[o + Z.x1] + s) ax = r[o + Z.x1] + s;
+  if (d < r[o + Z.d0] - s) d = r[o + Z.d0] - s; else if (d > r[o + Z.d1] + s) d = r[o + Z.d1] + s;
+  out[0] = clamp(sgn < 0 ? ax : WIDTH - ax, 2, WIDTH - 2);
+  out[1] = clamp(og + sgn * d, 2, LENGTH - 2);
+}
+/**
+ * U66 (D-U66-6): the target of a player with a drawn spot. With the ball on the centre spot it is the spot itself;
+ * it follows the ball as the formation does (formations.follow), the team's axes (block, line, width) move it by
+ * their difference from the balanced team, and it never leaves the zone. Without the ball the back line stays one
+ * line (w.line: goal side of the ball, box edge, trap); with it anybody ahead of the offside line comes back to it.
+ */
+function drawnTarget(ctx, state, i, o, out) {
+  const p = state.players[i], b = state.ball, t = p.team, w = ctx.aiw, r = ctx.zn, F = ctx.AIt[t].formations, B = ctx.AI.formations;
+  const sgn = attackSign(t, state.half), og = ownGoalY(t, state.half), att = ctx.znPh[t] === ATT, fr = r[o + Z.free], line = w.line[t];
+  let tx = (sgn < 0 ? r[o + Z.x] : WIDTH - r[o + Z.x]), d = r[o + Z.d];
+  tx = CX + (tx - CX) * (att ? F.attackWidthMul / B.attackWidthMul : F.defendWidthMul / B.defendWidthMul);
+  tx += (b.x - CX) * (F.follow[0] + (att ? 0 : F.bascula)) * (fr === 1 ? 0.5 : fr === 2 ? 1.3 : 1);
+  d += (w.ballD[t] - CY) * F.follow[1] * (att ? 1 : F.followMulOut);
+  if (att) d += F.attackShift_m - B.attackShift_m; else d -= F.defendShift_m - B.defendShift_m;
+  if (!att && r[o + Z.line] > 0) {
+    d = line + (r[o + Z.d] - w.dfAvg[t]);
+    if (w.lineState[t] > 0) d -= (1 - p.attr.positioning / 10) * F.trapLag_m;
+  } else if (!att) {
+    // never behind his own back line, and no farther from it than he was drawn: the block stays together
+    const gap = r[o + Z.d] - w.dfAvg[t];
+    if (d < line + gap * 0.6) d = line + gap * 0.6;
+  }
+  out[0] = tx; out[1] = og + sgn * d;
+  clampZone(ctx, state, i, o, out, 0);
+  if (att && state.aux.offRule && state.aux.passTo !== i) {
+    holdMargin(ctx, state, i, dutyRow(state, i));
+    const lim = w.offLine[t] - _hm[0];
+    if ((out[1] - og) * sgn > lim) out[1] = og + sgn * lim;
+  }
+  return out;
+}
+
 /** Formation target (world m) of player i into out[0..1]; poss = team in possession or −1. */
 export function formationTarget(ctx, state, i, poss, out) {
+  const zo = zoneRow(ctx, state, i);
+  if (zo >= 0) { ctx.aiw.early[i] = 0; return drawnTarget(ctx, state, i, zo, out); }   // U66
   const p = state.players[i], b = state.ball, t = p.team, w = ctx.aiw, F = ctx.AIt[t].formations, fx = ctx.dutyFx;
   const sgn = attackSign(t, state.half), og = ownGoalY(t, state.half), row = dutyRow(state, i);
   w.early[i] = 0;
@@ -284,6 +354,8 @@ export function formationTarget(ctx, state, i, poss, out) {
 export function supportTarget(ctx, state, i, out) {
   const p = state.players[i], b = state.ball, t = p.team, A = ctx.AIt[t].roles;
   formationTarget(ctx, state, i, t, out);
+  const zo = zoneRow(ctx, state, i);
+  if (zo >= 0 && ctx.zn[zo + Z.free] === 1) return out;   // U66 HOLD: he stays on his spot
   const sgn = attackSign(t, state.half), gy = attackGoalY(t, state.half), og = ownGoalY(t, state.half);
   // timed forward run: one FW/MF per window, rotating over the slots (U5: weighted by duty runW)
   const win = Math.max(1, Math.round(A.supportRunEvery_s / ctx.dt));
@@ -307,7 +379,8 @@ export function supportTarget(ctx, state, i, out) {
   // U55 (D-U55-5, owner: movement that beats a low block) — roles.pin, FIJAR LA LÍNEA: in possession with the ball
   // beyond from·L, a forward stands on the opponents' last line (fw_m short of it, onside) and a midfielder whose
   // spot is ahead of the ball takes the pocket between the lines (mf_m short of it); never pulled back
-  if (A.pin !== undefined && A.pin.from > 0 && p.role !== 'DF' && state.aux.passTo !== i) pinLine(ctx, state, i, out);
+  if (zo >= 0) clampZone(ctx, state, i, zo, out, 6);       // U66: a run may leave the zone by a few metres
+  else if (A.pin !== undefined && A.pin.from > 0 && p.role !== 'DF' && state.aux.passTo !== i) pinLine(ctx, state, i, out);
   if ((gy - out[1]) * sgn < 6) out[1] = gy - sgn * 6;
   // lateral options: keep the one with the best lane from the ball
   const L = ctx.AI.lanes;
@@ -319,6 +392,7 @@ export function supportTarget(ctx, state, i, out) {
     if (m > bm) { bm = m; bx = x; }
   }
   out[0] = bx;
+  if (zo >= 0) clampZone(ctx, state, i, zo, out, 3);       // U66
   return out;
 }
 
