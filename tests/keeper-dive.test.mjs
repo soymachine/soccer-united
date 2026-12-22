@@ -139,5 +139,5 @@ test('keeper probe: dives run parallel to the line, few reachable shots missed, 
   assert.ok(s.divesOver30deg <= Math.max(1, Math.round(0.03 * s.dives)), `${s.divesOver30deg} dives > 30° off the line`);
   assert.ok(s.missedReachable <= Math.round(0.05 * s.reachable), `${s.missedReachable} of ${s.reachable} reachable shots missed by position`);
   assert.ok(s.wideOverDived <= 2, `${s.wideOverDived} dives at wide / over shots`);
-  assert.ok(s.saveOnTarget > 0.5 && s.saveOnTarget < 0.8, `on-target save rate ${s.saveOnTarget}`);
+  assert.ok(s.saveOnTarget > 0.5 && s.saveOnTarget < 0.86,   /* U74: a better keeper (was 0.8) */ `on-target save rate ${s.saveOnTarget}`);
 });

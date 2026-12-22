@@ -3,7 +3,7 @@
 // arms shrink and his feet are wrong"). Arms are authored by where the HAND goes: two-bone solve in the trunk frame,
 // then the shoulder / elbow angles that give it (the elbow only flexes). Rewrites throwin, dive, gk_catch, gk_shuffle
 // (arms; dive: whole body) and bends the ruler-straight elbows of the other clips a little.
-//   node tools/anim/specs/gen/u70_arms.mjs   (then u15_dive_low.mjs, which copies the dive)
+//   node tools/anim/specs/gen/u70_arms.mjs   (dive_low is u74_dive_ground.mjs)
 // Trunk frame of a target, rp from the middle of the shoulders: x his right, y forward, z up. Head centre z 2.9, top 5.
 import fs from 'node:fs';
 import path from 'node:path';

@@ -1468,6 +1468,8 @@ export function keeperSaves(ctx, state) {
     if (diving && p.ctrl >= 0) { const h = state.ctl[p.ctrl].gkH; if (h === 1) zMax = K.lowDiveZ_m; else if (h === 2) { zMin = K.midDiveZ_m[0]; zMax = K.midDiveZ_m[1]; } }
     // U73: a leaping dive reaches balls up to leapZ_m, with less reach the higher they are (above diveCatchZ_m)
     if (diving && K.leapZ_m > zMax && b.z > zMax && (p.ctrl < 0 || state.ctl[p.ctrl].gkH === 0)) { R *= 1 - K.leapLoss * ((b.z - zMax) / (K.leapZ_m - zMax)); zMax = K.leapZ_m; }
+    // U74: a ball along the ground at a diving keeper: both arms are stretched on the grass (view: 'dive_low')
+    if (diving && K.lowReach_m > 0 && b.z < K.lowEdgeZ_m) R += K.lowReach_m;
     if (b.z > zMax || b.z < zMin) continue;
     // = distToSeg(p, ball → ball + v·dt), inline (per-tick path: no boxed double arguments)
     const ex = (b.x + b.vx * dt) - b.x, ey = (b.y + b.vy * dt) - b.y, l2 = ex * ex + ey * ey;   // (not v·dt: same bits as before)

@@ -2668,3 +2668,9 @@ browser tests.
 ## D-U73-5 — Free kicks hard by geometry and keeper, not by a dice roll (2026-12-22)
 - A faster ball with top spin leaves a narrow window between the wall and the bar, and the keeper really covers the middle. So the corner and the bar decide. The landing point is no longer drawn: with it the kick was only a matter of waiting for the cross.
 - The keeper's high reach applies to all shots: above 2.3 m nobody could save anything.
+
+## D-U74-1 — Low shots are dived at, not run down (2026-12-22)
+- Running across was as quick as diving, so the ground dive never showed. He now leaves the last 1.9 m for the dive. Ground dives with the old fingertip rule let in more than running did, so arms and body along the grass are a firmer barrier (`lowEdgeMul`).
+
+## D-U74-2 — The keeper improves most at free kicks (2026-12-22)
+- The general gains (speed, reflexes, high reach) are kept moderate because goals in open play were already few; the strong ones (reading, firm hands) apply only to the free kick shot. A free kick in the corner with the right bar still scores about one time in four at best.

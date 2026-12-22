@@ -249,10 +249,19 @@ function keeperThreat(ctx, state, i) {
   const px = (_pg[5] > 0 ? _pg[3] : _pg[0]) + _s[7];
   if (seen >= reaction && tryDive(ctx, state, i)) return true;
   // before the reaction time he only shuffles toward the ball's line
-  _s[4] = (b.flags & BALL_FLAGS.DIP) !== 0 ? p.x + (px - p.x) * 0.1 : seen >= reaction ? px : p.x + (px - p.x) * 0.3;   // U73: at a free kick he sets himself and dives
+  // U74 (owner: a dive along the ground): a hard low shot is not run down: he stops lowSet_m short of it and dives (one step away: he gets behind it)
+  const set = lowShot(ctx, state, i) ? KA.lowSet_m : 0, gap = px - p.x;
+  _s[4] = set > 0 && abs(gap) > K.bodyReach_m ? (gap > set ? px - set : gap < -set ? px + set : p.x) : set > 0 ? px : (b.flags & BALL_FLAGS.DIP) !== 0 ? p.x + (px - p.x) * 0.1 : seen >= reaction ? px : p.x + (px - p.x) * 0.3;   // U73: at a free kick he sets himself and dives
   _s[5] = gy + into * clamp(abs(p.y - gy), 0.5, K.posMax_m);
   _s[6] = K.moveSpeed_mps * 1.3;
   return false;
+}
+
+/** U74: the ball (predictPath) meets his depth line on the grass (below keeper.lowEdgeZ_m) at ai keeper.lowMinV_mps or more. */
+function lowShot(ctx, state, i) {
+  const KA = ctx.AIt[state.players[i].team].keeper, b = state.ball;
+  return KA.lowSet_m > 0 && _pg[5] > 0 && _pg[4] < ctx.T.gameplay.keeper.lowEdgeZ_m && (b.flags & BALL_FLAGS.DIP) === 0 &&
+    b.vx * b.vx + b.vy * b.vy >= KA.lowMinV_mps * KA.lowMinV_mps;
 }
 
 /**
@@ -286,7 +295,8 @@ function tryDive(ctx, state, i) {
   const Rd = (K.bodyReach_m + (K.diveBodyExtra_m ?? 0.2)) * attrR;
   const vD = K.diveSpeed_mps * attrD, dMax = (K.diveReach_m + 0.3) * attrD;
   const zStand = K.jumpCatchZ_m - 0.6, zDive = K.leapZ_m ?? K.diveCatchZ_m ?? 1.9, zToken = GOAL.crossbarZ + 0.3;
-  const walk = fk ? 0 : K.moveSpeed_mps * (KA.stepFrac ?? 0), pen = KA.diveDepthPen_s ?? 0, band = KA.diveDepthMax_m ?? 9;
+  const low = lowShot(ctx, state, i);               // U74: dived at along the ground, not walked to
+  const walk = fk || low ? 0 : K.moveSpeed_mps * (KA.stepFrac ?? 0), pen = KA.diveDepthPen_s ?? 0, band = KA.diveDepthMax_m ?? 9;
   const into = intoPitch(defendedEnd(team, state.half));
   // the ball already level with / past him (a deflection, a rebound): no dive
   if ((b.y - p.y) * into <= 0.3 || (p.x - b.x) * b.vx + (p.y - b.y) * b.vy <= 0) return false;
@@ -337,7 +347,7 @@ function tryDive(ctx, state, i) {
   // misjudged crossing (B3-fix-game, along the goal line since KEEPER-DIVE): one draw at the dive
   gaussR(state, _s, 3);
   // (a full-stretch dive is judged worse: × (1 + diveErrStretch·stretch m), and a better keeper reads it better)
-  const e = _s[3] * KA.diveErr_m * (fk ? KA.fkErr : 1) * K.diveErrMul * (1 - 0.5 * lv.keeperRead) * (1 + (K.predErrPerPoint ?? 0) * (5 - kp)) *
+  const e = _s[3] * KA.diveErr_m * (fk ? KA.fkErr : low ? KA.lowErr : 1) * K.diveErrMul * (1 - 0.5 * lv.keeperRead) * (1 + (K.predErrPerPoint ?? 0) * (5 - kp)) *
     (1 + (KA.diveErrStretch ?? 0) * bestR);
   // the misjudgement moves the point along his line but never to his other side (a wrong-way dive at a
   // ball he had read looked broken, U3 'wrongdir')
@@ -507,7 +517,7 @@ const _s = new Float64Array(12);
  */
 function readErr(ctx, state, i) {
   const KA = ctx.AIt[state.players[i].team].keeper, K = ctx.T.gameplay.keeper;
-  const amp = (KA.readErr_m ?? 0) * ((state.ball.flags & BALL_FLAGS.DIP) !== 0 ? KA.fkErr : 1);   // U73: set and waiting for a free kick, he reads it better
+  const amp = (KA.readErr_m ?? 0) * ((state.ball.flags & BALL_FLAGS.DIP) !== 0 ? KA.fkErr : lowShot(ctx, state, i) ? KA.lowRead : 1);   // U73: set and waiting for a free kick, he reads it better
   if (!(amp > 0)) { _s[7] = 0; return; }
   const kickTick = state.tick - Math.round(state.aux.kickT / ctx.dt);
   const a = (Math.imul(kickTick, 0x9E3779B1) + Math.imul(i + 1, 0x85EBCA77)) >>> 0;

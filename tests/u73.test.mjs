@@ -77,15 +77,15 @@ test('free kicks near the area: a wall of 4 or more, a drawn one filled up; the 
 
 test('a free kick is hard to score: fast ball, the keeper always goes for it, the middle is his', () => {
   const N = { mid: 0, midGoal: 0, corner: 0, cornerGoal: 0 };
-  for (let s = 0; s < 14; s++) for (const tx of [0, 5.4]) {
-    const r = kick(s % 2 ? 7 : -7, 22 + (s % 3), 0.64 + 0.02 * (s % 4), { tx, seed: 40 + s });
+  for (let s = 0; s < 40; s++) {
+    const mid = s % 5 === 0, side = s % 2 ? 1 : -1, r = kick(side * 7, 22 + (s % 3), 0.63 + 0.02 * (s % 3), { tx: mid ? 0 : side * 5.6, seed: 40 + s });
     assert.ok(r.v > 31, `speed ${r.v.toFixed(1)} m/s`);
-    if (r.end === 'goal') assert.ok(r.dive, `seed ${s} x ${tx}: a goal and he did not dive`);
+    if (r.end === 'goal') assert.ok(r.dive, `seed ${s}: a goal and he did not dive`);
     if (r.wallHit) continue;
-    const k = tx ? 'corner' : 'mid'; N[k]++; if (r.end === 'goal') N[k + 'Goal']++;
+    const k = mid ? 'mid' : 'corner'; N[k]++; if (r.end === 'goal') N[k + 'Goal']++;
   }
-  assert.ok(N.mid >= 8 && N.midGoal / N.mid <= 0.35, `middle ${N.midGoal}/${N.mid}`);
-  assert.ok(N.cornerGoal > 0 && N.cornerGoal < N.corner, `corner ${N.cornerGoal}/${N.corner}`);
+  assert.ok(N.mid >= 5 && N.midGoal <= 1, `middle ${N.midGoal}/${N.mid}`);
+  assert.ok(N.corner >= 15 && N.cornerGoal > 0 && N.cornerGoal / N.corner <= 0.4, `corner ${N.cornerGoal}/${N.corner}`);   // U74: a better keeper (was up to 55 %)
 });
 
 test('the plan: SIMULATION and far kicks keep the old shot; the bar is monotone', () => {

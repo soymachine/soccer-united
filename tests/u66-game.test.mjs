@@ -31,7 +31,7 @@ test('a player who stops stands in the idle pose: feet down and side by side', (
   const st = createMatch(setup), pr = createMatch(setup), sim = createSim(T), view = { characters: [], ball: null };
   const mv = createMatchView({ T, palette: createPalette(T.render.palette), lib, setup }), still = new Array(22).fill(0);
   let n = 0, bad = 0;
-  for (let t = 0; t < 4000; t++) {
+  for (let t = 0; t < 7000; t++) {
     copyInto(pr, st); sim.step(st, [null, null]); mv.update(view, st, pr, 1);
     for (let i = 0; i < 22; i++) {
       const p = st.players[i], o = pr.players[i], a = mv.animators[i];

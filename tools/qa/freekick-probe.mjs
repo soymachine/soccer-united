@@ -13,6 +13,8 @@ import { setProfile, pitchPreset, CX, GOAL } from '../../src/game/pitch.js';
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
 setProfile('default');
 const { T, teams } = loadData(), mode = arg('mode', 'cpu'), N = +arg('n', 8), [part, parts] = arg('part', '0/1').split('/').map(Number);
+const merge = (a, b) => { for (const k in b) if (b[k] && typeof b[k] === 'object' && !Array.isArray(b[k]) && a[k]) merge(a[k], b[k]); else a[k] = b[k]; };
+merge(T, JSON.parse(arg('set', '{}')));   // --set '{"gameplay":{"keeper":{...}}}': try other tuning
 const SPOTS = [[0, 18], [-8, 20], [10, 24], [-4, 28], [6, 33]], BARS = arg('bars', '0.1,0.2,0.3,0.4,0.5,0.6,0.7,0.8,0.9,1').split(',').map(Number), AIMS = arg('aims', '-2.8,0,2.8').split(',').map(Number);
 const out = {}; let id = 0;
 function run(seed, dx, dy, f, tx) {

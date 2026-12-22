@@ -218,8 +218,10 @@ test('preset metric directions (short probe, 24 matches each vs EQUILIBRADO)', {
   assert.ok(hi.line_m > base.line_m + 6, `high press line ${hi.line_m} vs ${base.line_m}`);
   // U66: a small effect: 72 matches (seeds 1-48, 101-124) gave 2.6 v 2.8 now and 2.5 v 2.8 in U65, while blocks of 24 go either
   // way in both (2.4 v 2.5, 2.8 v 2.4, 2.3 v 3.5) → two blocks
-  const more = { ...args, seed0: 101 }, base2 = runSet(L, more, null, 'equilibrado').test, hi2 = runSet(L, more, 'presion-alta', 'equilibrado').test;
-  assert.ok(hi.recHigh + hi2.recHigh > base.recHigh + base2.recHigh, `more high recoveries: ${hi.recHigh} + ${hi2.recHigh} v ${base.recHigh} + ${base2.recHigh}`);
+  // U74: four blocks (seeds 1, 101, 201, 301; six blocks gave 3.2 v 2.6, one of them 2.5 v 3.1)
+  let hiN = hi.recHigh, baseN = base.recHigh;
+  for (const seed0 of [101, 201, 301]) { hiN += runSet(L, { ...args, seed0 }, 'presion-alta', 'equilibrado').test.recHigh; baseN += runSet(L, { ...args, seed0 }, null, 'equilibrado').test.recHigh; }
+  assert.ok(hiN > baseN, `more high recoveries: ${hiN.toFixed(1)} v ${baseN.toFixed(1)} (four blocks)`);
   assert.ok(lo.line_m < base.line_m - 6, `low block line ${lo.line_m} vs ${base.line_m}`);
   assert.ok(po.possession > base.possession, `possession: more of the ball (${po.possession} vs ${base.possession} %)`);
   assert.ok(jd.longPct > base.longPct && jd.passLen_m > base.passLen_m, 'direct: longer passes');

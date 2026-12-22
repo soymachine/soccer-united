@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// SUPERSEDED by u74_dive_ground.mjs (U74): do not run, it overwrites data/anim/dive_low.json with the old clip.
 // u15_dive_low.mjs — U15 (owner: "low shots went under a keeper whose dive was a mid-height one"):
 // data/anim/dive_low.json, a LOW keeper dive derived from data/anim/dive.json (same 13 keys, same
 // length = keeper.diveTime_s + diveGround_s, dive to HIS LEFT; R = mirror at load).

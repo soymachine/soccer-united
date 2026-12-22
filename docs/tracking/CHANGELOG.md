@@ -6369,3 +6369,14 @@ Stream G2 (UI-U21 §6.1 row G2): every INTERNATIONAL CUP screen and the TEAM EDI
 - Contents: U73 (closer lines on HUGE, IQ and offside, 4+ men walls, free kick shot, one-match ban, snow) and U73/hard-freekicks-keeper.
 - Deployed to Firebase hosting (version 424ab865ec25ff4a) and merged into main. PROTO 18: both players online need this version.
 - Verified live: version.js 0.20.0, the 34 changed files identical to the branch, /.env 404, no console errors on desktop and mobile.
+
+## U74/keeper-ground-dive — 2026-12-22
+- Owner: a better keeper, fewer free kick goals, a dive along the ground if there is none.
+- There was one (`dive_low`, U15), but it was the high dive's poses a little lower, and it hardly ever showed: he ran across to low shots instead of diving. New keys (`tools/anim/specs/gen/u74_dive_ground.mjs`, solver shared in `arms_lib.mjs`): on the grass from the third key, arms long, legs together.
+- `ai/keeper.js` lowShot: at a shot of 16 m/s or more that reaches him on the grass he stops 1.9 m short of its line and dives (`lowSet_m`, `lowMinV_mps`, `lowErr`, `lowRead`); one step away he gets behind it. View: the height that picks the clip counts the top spin of a free kick.
+- Better keeper: `diveSpeed_mps` 8.8 -> 9.6, `leapLoss` 0.3 -> 0.12, `reflexSaveP` 0.4 -> 0.55, `lowReach_m` 0.2, `lowEdgeMul` 0.75 -> 0.3. Free kicks only: `fkErr` 0.25 -> 0.08, `fkEdge` 0.3 -> 0.05.
+- Measured: human free kicks (1600) 176 -> 47 goals; best cell (corner, right bar) 55 -> 27 %, middle 0-7 %; CPU 30 -> 12 of 320. Low shots to the corners (432, `tests/u74`): dives 120 -> 328, goals 86 -> 82 (what goes in is point-blank or deflected). Open play on HUGE (120 matches): goals 0.59 -> 0.46, save rate 0.69 -> about 0.72.
+- SIMULATION keeps its keeper (overlay); with the knobs off the match is hash-identical. PROTO 19.
+- Tests: new `tests/u74.test.mjs`; `keeper-dive` save band to 0.86, `tuning`, `u28`, `critic-b3-net` (version list) and the u73 free kick limits follow the change. `tactics` high recoveries now over four blocks of 24 matches (two blocks gave 5.3 v 5.5 by chance; six give 3.2 v 2.6) and `u66-game` watches 7000 ticks (too few stopped frames). Tool `tools/qa/u74-low-dive.mjs`; `freekick-probe --set`. Video `rounds/U74/portero.mp4`.
+- `ai.test` allocations: a seed over its bound is measured twice (the same seed gives 40 or 103 B from process to process, in the previous commit too).
+- Verified: 164 node files (the failures above fixed and run again) and the 28 browser files.

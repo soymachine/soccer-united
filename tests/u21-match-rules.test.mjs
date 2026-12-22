@@ -96,7 +96,10 @@ test('U21 rules absent / empty: the pre-U21 engine, hash for hash (pinned from t
   // U73 (IQ + offside, 4-man walls, free kick shot; the line distance only above pitchScale 1.5) too
   const M = G.match, OV = G.simulation.overlay, u73 = [T.ai.offside.iq, M.wallSizes, M.wallMin, K.fkShot, SPc.fkLoft, SPc.freeKickShoot_m];
   const u73set = (a) => { [T.ai.offside.iq, M.wallSizes, M.wallMin, K.fkShot, SPc.fkLoft, SPc.freeKickShoot_m] = a; };
-  const u73off = () => u73set([null, OV.gameplay.match.wallSizes, 0, null, null, 28]);
+  // U73 / U74 (the keeper: leaps, dives along the ground, quicker) too
+  const Kp = G.keeper, u74 = [Kp.reflexSaveP, Kp.leapZ_m, Kp.diveSpeed_mps, Kp.lowReach_m, Kp.lowEdgeMul, T.ai.keeper.lowSet_m];
+  const u74set = (a) => { [Kp.reflexSaveP, Kp.leapZ_m, Kp.diveSpeed_mps, Kp.lowReach_m, Kp.lowEdgeMul, T.ai.keeper.lowSet_m] = a; };
+  const u73off = () => { u73set([null, OV.gameplay.match.wallSizes, 0, null, null, 28]); u74set([0.4, null, 8.8, 0, 0.75, 0]); };
   const u57off = () => { G.match.outRun_s = 0; G.match.fkSetupWait_s = 0; K.shot.powerMul = 1; K.header.powerMul = 1; K.thruPass.powerMul = 1; K.loftPass.freeKickMul = 1; G.dribble.trapGround_mps = 0; SPc.fkMark = undefined; SPc.fkBox = null; SPc.fkZone = null; };
   const u57back = () => { [G.match.outRun_s, G.match.fkSetupWait_s, K.shot.powerMul, K.header.powerMul, K.thruPass.powerMul, K.loftPass.freeKickMul, G.dribble.trapGround_mps, SPc.fkMark, SPc.fkBox, SPc.fkZone] = JSON.parse(u57); if (SPc.fkMark === null) SPc.fkMark = undefined; };
   const play = (extra) => {
@@ -115,7 +118,7 @@ test('U21 rules absent / empty: the pre-U21 engine, hash for hash (pinned from t
       assert.deepEqual(st.score, [1, 0]);   // U66: goal, keepers (was 0-0, 723762398); U65: goal ×1.2 and ratings with one decimal (was [0, 1], 2622139361)
       assert.equal(hashState(st), 3042710440, JSON.stringify(extra));
     } finally { G.dribble.firstTouch.enabled = ft0; G.kicks.thruPass.ahead_m = ah0; G.kicks.throwIn.toMate = tm0; T.ai.roles.receive.brake = rb0; T.ai.carrier.shotErr = se0; T.ai.roles.turbo = tb0;
-      [T.ai.formations.boxFloor_m, R.pin, R.follow, R.gapRun, R.dummy, T.ai.utility.throughShort] = JSON.parse(u55); u57back(); u58back(); u72back(); u73set(u73); }
+      [T.ai.formations.boxFloor_m, R.pin, R.follow, R.gapRun, R.dummy, T.ai.utility.throughShort] = JSON.parse(u55); u57back(); u58back(); u72back(); u73set(u73); u74set(u74); }
     const st = play(extra);
     assert.deepEqual(st.score, [0, 0]);   // U73: IQ and offside, walls (was 0-2, 463737263); U66: goal, keepers, loft assist (was 1-2, 2581971658); U65 goal, tenths: was 0-0; U58 foul run-on / last-man red / kick-off to a mate: was 1-0; U57 run-on / power / cushion / free-kick set-up: was 0-1; U55 low block + its attack: was 0-0; U54 CPU turbo: was 0-1; U27 CPU strike error (ai.carrier.shotErr): was 0-0
     assert.equal(hashState(st), 3494455580, `U22 + U25 + U26 + U27 + U54 + U55 + U57 + U58 + U72 ${JSON.stringify(extra)}`);   // U72 (D-U72-2), was 451354811; U65 (D-U65-1, 2), was 141740712; U58 (D-U58-1..3), was 3856102076; U57 (D-U57-*), was 2528535627; U55 low block + its attack (D-U55-*), was 3955155204; U54 CPU turbo (D-U54-2), was 4180694251; U27 CPU strike error, was 2237975688; U26 braking receiver, was 2565690641; U25 throwIn.toMate (R0 throw fix), was 1428595346

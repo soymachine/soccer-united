@@ -70,6 +70,7 @@ import { createRefereeView } from './referee.js';
 import { createAnimator, pickCelebration } from '../../engine/anim/animator.js';
 import { hexToRgb, deltaE } from '../../engine/math/oklab.js';
 import { SX, SY, WIDTH, LENGTH, PLAYER_SCALE } from '../pitch.js';
+import { BALL_FLAGS } from '../state.js';
 import { rouletteLead, rouletteWeight } from './skill-ball.js';
 import { animFigure } from '../../engine/model/body-v2.js';
 
@@ -359,7 +360,7 @@ export function createMatchView({ T, palette, lib, setup, cv = null }) {
         else if (hk !== 2) {
           const dx = ball.x - p.x, dy = ball.y - p.y, v = Math.hypot(ball.vx, ball.vy);   // lint-allow: presentation (view only)
           const t = v > 1 ? Math.min(1.2, Math.hypot(dx, dy) / v) : 0;                   // lint-allow: presentation (view only)
-          const z = ball.z + ball.vz * t - 0.5 * (G.ball?.gravity_mps2 ?? 13) * t * t;
+          const z = ball.z + ball.vz * t - 0.5 * ((G.ball?.gravity_mps2 ?? 13) + (ball.flags & BALL_FLAGS.DIP ? G.ball?.dip_mps2 ?? 0 : 0)) * t * t;
           low = (z < 0 ? 0 : z) < LOW_DIVE_Z;
         }
         const nm = low && lib.get('dive_low') ? 'dive_low' : 'dive';
