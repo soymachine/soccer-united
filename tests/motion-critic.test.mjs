@@ -46,10 +46,9 @@ test('fixed (B2-fix-anim, D-FA2): run ≤ 2 px and sprint ≤ 2.5 px drawn skate
   }
 });
 
-test('fixed (B2-fix-anim, D-FA1): throw-in hands clear the head top by ≥ 1 rp (was −1.8 rp)', () => {
+test('U70 (D-U70-1): throw-in hands beside the top of the head without any arm stretch (the ball is what is above it: tests/anim.test.mjs)', () => {
   const t = M.overhead.find((o) => o.clip === 'throwin');
-  assert.ok(t.maxHandAboveHeadTop_rp >= 1, String(t.maxHandAboveHeadTop_rp));
-  for (const [f, r] of Object.entries(t.rowsAbove)) assert.ok(r >= 1, `${f} ${r}`);
+  assert.ok(t.maxHandAboveHeadTop_rp >= -2 && t.maxHandAboveHeadTop_rp <= 1, String(t.maxHandAboveHeadTop_rp));
 });
 
 test('fixed (B2-fix-anim): dive leaves the ground (pelvis ≥ 0.3 m above rest; was +0.08 m)', () => {

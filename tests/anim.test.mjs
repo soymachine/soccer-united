@@ -323,24 +323,22 @@ test('rotFromFrame-compatible: sampled Euler feeds skeleton.fk exactly like the 
 });
 
 // ---- B2-fix-anim (D-FA1/D-FA2): per-clip extensions, held ball, run plant
-test('clip extensions: throw-in armReach exception lifts the hands over the head; the ball sits between them', () => {
-  const an = createAnimator({ lib, T });
-  an.update(1 / 60, { face: Math.PI / 2, x: 10, y: 20 });
-  an.play('throwin', { fade: false });
-  const off = new Float64Array(3);
-  let held = 0, top = -99;
-  for (let i = 0; i < 20; i++) {
-    an.update(1 / 60, { face: Math.PI / 2, x: 10, y: 20 });
-    const P = an.pose.P;
-    top = Math.max(top, Math.max(P[J.haL * 3 + 2], P[J.haR * 3 + 2]) - (P[J.head * 3 + 2] + 2.4));
-    if (an.heldBall(off)) { held++; assert.ok(off[2] > 1.5, `held ball z ${off[2]}`); }
+test('U70 arms: one length in every key of every clip; the throw-in ball is over the head, in the drawn hands; a caught ball stays held', () => {
+  const rig = createRig(T.anim), p = createPose(), rot = new Float32Array(NJ * 3), d = (a, b) => Math.hypot(...[0, 1, 2].map((k) => p.P[a * 3 + k] - p.P[b * 3 + k]));
+  for (const n of lib.names()) for (const fr of lib.get(n).src?.frames || JSONS[n]?.frames || []) {
+    fk(rig, rotFromFrame(fr, rot), fr.root, p);
+    for (const s of ['L', 'R']) { const l = d(J['sh' + s], J['el' + s]) + d(J['el' + s], J['ha' + s]); assert.ok(Math.abs(l - 3.84) < 0.02, `${n} ${s} arm ${l}`); }
   }
-  assert.ok(top >= 1, `hands above the head top: ${top}`);
-  assert.ok(held > 10, 'ball held during k0-k3');
-  assert.ok(an.rig.armExtra > 3, 'clip reach active');
-  for (let i = 0; i < 120; i++) an.update(1 / 60, { face: Math.PI / 2, x: 10, y: 20 });
+  const sk = JSON.parse(fs.readFileSync(new URL('../data/model/body-v2.json', import.meta.url))).skeleton, scale = 1.35;
+  const an = createAnimator({ lib, T, figure: { scale, stature: sk.stature, shrug: sk.shrugUp_rp } }), off = new Float64Array(3), up = { face: Math.PI / 2, x: 10, y: 20 };
+  an.update(1 / 60, up); an.play('throwin', { fade: false, at: 2 / 12 }); an.update(0, up);
+  assert.ok(an.heldBall(off)); assert.ok(off[2] > 12 * 0.14 * scale, `held ball z ${off[2]}`); assert.ok(off[1] < 0, 'behind the head');
+  const P = an.pose.P, bend = (a, b, c) => { const u = [0, 1, 2].map((k) => P[b * 3 + k] - P[a * 3 + k]), v = [0, 1, 2].map((k) => P[c * 3 + k] - P[b * 3 + k]); return Math.acos(u.reduce((s, x, k) => s + x * v[k], 0) / Math.hypot(...u) / Math.hypot(...v)) * 57.3; };
+  assert.ok(bend(J.shL, J.elL, J.haL) > 30, 'bent elbows at the windup');
+  for (let i = 0; i < 180; i++) an.update(1 / 60, up);
   assert.equal(an.action, null); assert.equal(an.heldBall(off), false);
-  assert.ok(Math.abs(an.rig.armExtra - T.anim.rig.armReach.extra_rp) < 1e-9, 'reach back to the rig default after the fade');
+  an.play('gk_catch', { fade: false, holdAt_s: 5 / 12 }); for (let i = 0; i < 120; i++) an.update(1 / 60, up);
+  if (an.action) assert.ok(an.heldBall(off), 'the keeper keeps the ball in his hands');
 });
 
 test('run-speed plant: a world-locked ankle during the first stance keys at 4.5 m/s', () => {

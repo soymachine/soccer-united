@@ -98,6 +98,38 @@ export function createV2Pose() {
 }
 
 /**
+ * The stature layer alone: fn(J) → the 18 posed points with the drawn bone lengths (its own buffer, overwritten by
+ * the next call), or null when every factor is 1. Also used by the animator, so the ball sits in the hands that are DRAWN (U70).
+ */
+export function createStature(St) {
+  St = St || {};
+  // U56 stature: factor per child joint (index 1..15; 0 = the pelvis, the chain root)
+  const f = (k) => (Number.isFinite(+St[k]) && +St[k] > 0 ? +St[k] : 1);
+  const BF = new Float64Array([1, f('torso'), f('torso'), f('neck'), f('shoulderW'), f('arm'), f('arm'),
+    f('shoulderW'), f('arm'), f('arm'), f('hipW'), f('leg'), f('leg'), f('hipW'), f('leg'), f('leg')]);
+  let on = false;
+  for (let j = 1; j < 16; j++) if (BF[j] !== 1) on = true;
+  if (!on) return null;
+  const JS = new Float32Array(54);
+  // parents of the 18 posed points (skeleton.js PARENTS + the toes on their ankles)
+  const PAR = [-1, 0, 1, 2, 1, 4, 5, 1, 7, 8, 0, 10, 11, 0, 13, 14, 12, 15];
+  return function stature(J) {
+    JS[0] = J[0]; JS[1] = J[1]; JS[2] = J[2];
+    for (let j = 1; j < 18; j++) {          // parents come before children in this order
+      const q = PAR[j], k = j < 16 ? BF[j] : 1;
+      JS[j * 3] = JS[q * 3] + (J[j * 3] - J[q * 3]) * k;
+      JS[j * 3 + 1] = JS[q * 3 + 1] + (J[j * 3 + 1] - J[q * 3 + 1]) * k;
+      JS[j * 3 + 2] = JS[q * 3 + 2] + (J[j * 3 + 2] - J[q * 3 + 2]) * k;
+    }
+    // keep the lowest foot point (ankles, toes) at its clip height
+    const lo0 = Math.min(J[38], J[47], J[50], J[53]), lo1 = Math.min(JS[38], JS[47], JS[50], JS[53]);
+    const dz = lo0 - lo1;
+    for (let j = 0; j < 18; j++) JS[j * 3 + 2] += dz;
+    return JS;
+  };
+}
+
+/**
  * Build the deriver. `cfg` = body-v2.json `skeleton` (or null). Returns
  * derive(J, A, unit, out): J = 18×3 posed points, A = 27 (pelvis / spine / head
  * 3×3 row-major, columns = bone right / forward / up), unit = input length of 1 rp,
@@ -114,31 +146,7 @@ export function createDeriver(cfg = null) {
     C.jawFwd_rp, C.jawDown_rp, C.hairUp_rp, C.hairBack_rp, C.kneeFwd_rp,                          // 24-28
   ]);
   const T3 = new Float64Array(12);   // scratch vectors
-  // U56 stature: factor per child joint (index 1..15; 0 = the pelvis, the chain root)
-  const St = C.stature || {};
-  const f = (k) => (Number.isFinite(+St[k]) && +St[k] > 0 ? +St[k] : 1);
-  const BF = new Float64Array([1, f('torso'), f('torso'), f('neck'), f('shoulderW'), f('arm'), f('arm'),
-    f('shoulderW'), f('arm'), f('arm'), f('hipW'), f('leg'), f('leg'), f('hipW'), f('leg'), f('leg')]);
-  let statOn = false;
-  for (let j = 1; j < 16; j++) if (BF[j] !== 1) statOn = true;
-  const JS = new Float32Array(54);
-  // parents of the 18 posed points (skeleton.js PARENTS + the toes on their ankles)
-  const PAR = [-1, 0, 1, 2, 1, 4, 5, 1, 7, 8, 0, 10, 11, 0, 13, 14, 12, 15];
-  function stature(J) {
-    JS[0] = J[0]; JS[1] = J[1]; JS[2] = J[2];
-    for (let j = 1; j < 18; j++) {          // parents come before children in this order
-      const q = PAR[j], k = j < 16 ? BF[j] : 1;
-      JS[j * 3] = JS[q * 3] + (J[j * 3] - J[q * 3]) * k;
-      JS[j * 3 + 1] = JS[q * 3 + 1] + (J[j * 3 + 1] - J[q * 3 + 1]) * k;
-      JS[j * 3 + 2] = JS[q * 3 + 2] + (J[j * 3 + 2] - J[q * 3 + 2]) * k;
-    }
-    // keep the lowest foot point (ankles, toes) at its clip height
-    const lo0 = Math.min(J[38], J[47], J[50], J[53]), lo1 = Math.min(JS[38], JS[47], JS[50], JS[53]);
-    const dz = lo0 - lo1;
-    for (let j = 0; j < 18; j++) JS[j * 3 + 2] += dz;
-    return JS;
-  }
-
+  const stature = createStature(C.stature), statOn = !!stature;
   return function derive(J, A, unit, out) {
     if (statOn) J = stature(J);
     const P = out.P, V = out.V, u = unit;
@@ -188,12 +196,16 @@ export function createDeriver(cfg = null) {
       const pin = K[8], ox = (P[(22 + s) * 3] - sx) * pin, oy = (P[(22 + s) * 3 + 1] - sy) * pin, oz = (P[(22 + s) * 3 + 2] - sz) * pin;
       const qx = sx + ox + sUx * up + sFx * fw, qy = sy + oy + sUy * up + sFy * fw, qz = sz + oz + sUz * up + sFz * fw;
       setP(P, 24 + s, qx, qy, qz);
+      // U70: the whole arm goes with the shrug (it used to eat into the upper arm: a raised arm looked shorter)
+      const mx = qx - sx - ox, my = qy - sy - oy, mz = qz - sz - oz;
+      const ex = J[el * 3] + mx, ey = J[el * 3 + 1] + my, ez = J[el * 3 + 2] + mz, hx = J[ha * 3] + mx, hy = J[ha * 3 + 1] + my, hz = J[ha * 3 + 2] + mz;
+      setP(P, el, ex, ey, ez); setP(P, ha, hx, hy, hz);
       const t = K[23];
-      setP(P, 36 + s, qx + (J[el * 3] - qx) * t, qy + (J[el * 3 + 1] - qy) * t, qz + (J[el * 3 + 2] - qz) * t);
+      setP(P, 36 + s, qx + (ex - qx) * t, qy + (ey - qy) * t, qz + (ez - qz) * t);
       // forearm direction → mitt centre
       let bx = J[ha * 3] - J[el * 3], by = J[ha * 3 + 1] - J[el * 3 + 1], bz = J[ha * 3 + 2] - J[el * 3 + 2];
       l = Math.sqrt(bx * bx + by * by + bz * bz) || 1; bx /= l; by /= l; bz /= l;
-      setP(P, 26 + s, J[ha * 3] + bx * K[9] * u, J[ha * 3 + 1] + by * K[9] * u, J[ha * 3 + 2] + bz * K[9] * u);
+      setP(P, 26 + s, hx + bx * K[9] * u, hy + by * K[9] * u, hz + bz * K[9] * u);
       // palm normal: bend-plane normal (upper × fore); a straight arm → the body's forward
       let nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx;
       l = Math.sqrt(nx * nx + ny * ny + nz * nz);

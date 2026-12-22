@@ -6296,3 +6296,12 @@ Stream G2 (UI-U21 §6.1 row G2): every INTERNATIONAL CUP screen and the TEAM EDI
 ## U69/release-0.18.0 — 2026-12-22
 - Model v3 is the default (owner's decision; `?model=v2` keeps the previous figure). `src/version.js` 0.18.0; Hosting version dc8e160e7de92daf. Checked live: version, changed files identical to the repo, a match on v3 without console errors, `/.env` 404. main fast-forwarded to the branch.
 - `browser-model-v2` expects v3 by default. All browser tests pass; known: `match-view` test 2, `manager-m4-cpu` test 7 (time limit).
+
+## U70/arms-throwin-dive — 2026-12-22
+- Arms (D-U70-1): one length in every pose. The rig's arms are longer (upper 2.1, forearm 1.75 rp, hands at hip level at rest) and the stretch of raised forearms is gone (`armReach` 0; the throw-in's `armReach_rp` 3.8 removed): before, a throw-in arm went from 6.5 to 3.2 rp. A raised shoulder now lifts the whole arm (`skeleton-v2.js`, `shrugUp_rp` 1.1).
+- Clips by hand target, `tools/anim/specs/gen/u70_arms.mjs` (two-bone solve): `throwin` (chest, over the head, held behind it with bent elbows, straight-armed release, follow-through down), `dive` (whole body: feet were turned about 90 deg at the ankle) and `dive_low`, `gk_catch`, `gk_shuffle`; elbows never straighter than 20 deg in nine other clips.
+- Held ball: `animator` takes `figure` (scale, stature, shrug) and puts the ball in the DRAWN hands (it used the unscaled skeleton: at the face). The keeper's hands use the same frame. After a throw the drawn ball leaves from the hands and joins the sim's path in 0.3 s.
+- Fixed: the ball dropped to the keeper's knees when the catch clip ended; the editor shows the caught ball in his hands.
+- Presentation only: sim, hashes and protocol unchanged.
+- Verified: pose sheets and match frames before / after (`docs/tracking/rounds/U70/`), node and browser suites. Tests: `anim` (one arm length in every key of every clip, ball over the head, elbows bent), `motion-critic` 7 rewritten (it asked for the stretched hands above the head).
+- Open: known `match-view` test 2; timing-limit tests under load.

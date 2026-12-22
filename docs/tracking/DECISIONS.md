@@ -2634,3 +2634,6 @@ browser tests.
 
 ## D-U69-2 — Model v3 is the default pixel figure (2026-12-22)
 - Owner's decision after the side-by-side test. v2 stays behind `?model=v2` and as the fallback if the anatomical body does not load.
+
+## D-U70-1 — Arms keep one length; the ball goes in the drawn hands (2026-12-22)
+- Replaces D-DF4 / D-FA1 (stretching raised forearms so short arms clear the big head). Longer constant arms, a real shoulder shrug and the ball itself over the head read better. With this head size the hands end beside the top of the head, not above it.

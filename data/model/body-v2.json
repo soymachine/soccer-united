@@ -5,7 +5,7 @@
   "skeleton": {
     "_doc": "Derived-joint offsets (skeleton-v2.js DEFAULT_SKELETON documents each).",
     "waistUp_rp": 1.0, "chestUp_rp": 0.55, "chestTopUp_rp": 1.25, "neckTopDown_rp": 1.25,
-    "clavIn_rp": 0.7, "clavDown_rp": 0.35, "shrugUp_rp": 0.45, "shrugFwd_rp": 0.35, "shoulderIn": 0.08,
+    "clavIn_rp": 0.7, "clavDown_rp": 0.35, "shrugUp_rp": 1.1, "shrugFwd_rp": 0.35, "shoulderIn": 0.08,
     "handFwd_rp": 0.45, "heelBack_rp": 0.45, "heelDown_rp": 0.55, "ballFwd_rp": 1.05, "ballDown_rp": 0.6,
     "tipFwd_rp": 1.5, "tipDown_rp": 0.45, "soleR_rp": 0.38, "hipSide_rp": 1.55, "hipSideDown_rp": 0.35,
     "hemT": 0.42, "calfT": 0.36, "calfBack_rp": 0.22, "sockT": 0.2, "sleeveT": 0.5,

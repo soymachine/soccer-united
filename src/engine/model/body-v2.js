@@ -60,6 +60,8 @@ export function loadBodyDef({ url = 'data/model/body-v2.json', getJson = null } 
 let current = null;
 /** The compiled definition once loadBodyDef() resolved (null before). */
 export function bodyDef() { return current; }
+/** U70: how the figures are drawn, for createAnimator({ figure }): the ball goes in the drawn hands. */
+export function animFigure(scale) { const s = current?.skeleton; return { scale, stature: s?.stature, shrug: s?.shrugUp_rp }; }
 /**
  * U69: the anatomical definition (data/model/body-anat.json over body-v2.json: skeleton, stature, hair and face are
  * body-v2's). shape = a function applied to both JSONs first (the editor's FORMAS).

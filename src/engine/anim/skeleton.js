@@ -9,7 +9,7 @@
 //   - rot[j] = [rx, ry, rz] degrees, local XYZ: R = Rx·Ry·Rz on column vectors.
 //     G_j = G_parent·R_j and p_j = p_parent + G_parent·(rest_j − rest_parent).
 //   - root = [dx, dy, dz] rp added to the pelvis rest position.
-//   - armReach (D-DF4): after FK the forearm (elbow→hand) grows by
+//   - armReach (D-DF4; 0 since U70, D-U70-1): after FK the forearm (elbow→hand) grows by
 //     extra_rp·max(0, dir.z) — raised hands reach the top head row.
 //   - Toe = ankle + G_ankle·(0, toeForward, 0).
 //

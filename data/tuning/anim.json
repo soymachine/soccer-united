@@ -11,12 +11,12 @@
     "_doc": "Rest positions (x, z) rp and primitive sizes. Adopted from data/anim/_rig.json (D-CD3 rest: head top 12.8 rp = 13 rows, B3/sprite-refit head z 10.4 -> 10.675 and hip/knee/ankle x 1.3 -> 1.4 from the charfit rig fit with headSnap, D-B3S-1; armReach D-DF4; figureDepthScale D-DF3) by B2/S2-characters, so the engine and the clips use the same rig (DESIGN.md §7 item 1). Arms and legs are spread laterally vs _rig.json (shoulder x ±3.2, hip/knee/ankle x ±1.3; D-S2-2, the S2 fitter: 2-px legs with a 1-px gap, arms one column off the torso as in the ref). Render-side primitive sizes live in render.json characters.shape.",
     "rest_rp": {
       "pelvis": [0, 5.0], "spine": [0, 7.2], "neck": [0, 8.2], "head": [0, 10.675],
-      "shL": [-3.2, 7.9], "elL": [-3.5, 6.4], "haL": [-3.6, 5.2],
-      "shR": [3.2, 7.9], "elR": [3.5, 6.4], "haR": [3.6, 5.2],
+      "shL": [-3.2, 7.9], "elL": [-3.6, 5.85], "haL": [-3.7, 4.1],
+      "shR": [3.2, 7.9], "elR": [3.6, 5.85], "haR": [3.7, 4.1],
       "hipL": [-1.4, 4.4], "knL": [-1.4, 2.4], "anL": [-1.4, 0.9],
       "hipR": [1.4, 4.4], "knR": [1.4, 2.4], "anR": [1.4, 0.9]
     },
-    "armReach": { "_doc": "D-DF4: after FK the forearm grows by extra_rp * max(0, dir.z) (raised hands reach the top head row). clipAdd_rp is added to the per-clip armReach_rp exceptions (throw-in 3.8), which were solved for head z 10.4 (B3/sprite-refit: head 10.675, throw-in hands keep >= 1 row above the head top).", "extra_rp": 0.8, "clipAdd_rp": 0.3 },
+    "armReach": { "_doc": "U70 (D-U70-1): 0 = every arm keeps one length in every pose (upper arm 2.1, forearm 1.75 rp). Until 0.18 a raised forearm grew by extra_rp (D-DF4) and the throw-in by 3.8 more.", "extra_rp": 0, "clipAdd_rp": 0 },
     "figureDepthScale": 0.5,
     "_figureDepthScale_doc": "D-DF3: joint depth offsets from the snapped root are projected with SY*figureDepthScale (renderer only; contacts/shadows stay on the true ground).",
     "figureDepthPivot_m": 0.3,

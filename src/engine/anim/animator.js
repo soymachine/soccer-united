@@ -53,9 +53,11 @@ import { sampleClipK, SAMPLE_KEY, eulerDist, inRanges } from './clip.js';
 
 /** |(x, y, z)| without Math.hypot (which allocates its rest arguments in V8). */
 function len3(x, y, z) { return Math.sqrt(x * x + y * y + z * z); }
+import { createStature } from './skeleton-v2.js';
 import { solveLeg, solveArm, LEG, ARM, IK_MISS } from './ik.js';
 
 const D2R = Math.PI / 180;
+const PALM_RP = 1.3;   // U70: held ball centre past the wrists, along the forearms
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
 /** Default tuning (data/tuning/anim.json keys win). */
@@ -128,9 +130,12 @@ export function pickCelebration(seed) {
 /**
  * Create one character's animator.
  * opts: { lib (clip library), T (tuning: T.anim, T.gameplay), rig? (createRig), blend? (override the
- * locomotion set, e.g. a keeper), tuning? (partial overrides of animTuning) }
+ * locomotion set, e.g. a keeper), tuning? (partial overrides of animTuning),
+ * figure? { scale (PLAYER_SCALE), stature, shrug (body-v2.json skeleton.stature / shrugUp_rp) }: how the figure is DRAWN, so a held
+ * ball is put in the drawn hands and the keeper's hands go to the drawn ball (U70) }
  */
-export function createAnimator({ lib, T, rig = null, blend = null, tuning = null } = {}) {
+export function createAnimator({ lib, T, rig = null, blend = null, tuning = null, figure = null } = {}) {
+  const figScale = figure?.scale > 0 ? figure.scale : 1, statureOf = createStature(figure?.stature), armK = +figure?.stature?.arm || 1, shrug = +figure?.shrug || 0;
   const C = { ...animTuning(T), ...(tuning || {}) };
   if (blend) C.blend = blend;
   // Own copy of the rig: armExtra is switched per clip (armReach_rp exception).
@@ -487,7 +492,7 @@ export function createAnimator({ lib, T, rig = null, blend = null, tuning = null
       const hk = e.catch >= 0 ? e.catch : (c.source === 'dive' ? e.apex : -1);
       if (hk >= 0) {
         const kNow = S.action.t * c.fps;
-        const w = kNow >= hk ? (e.catch >= 0 ? 1 : clamp(1 - (kNow - hk) / (C.handsWindow_keys * 2), 0, 1))
+        const w = kNow >= hk ? clamp(1 - (kNow - hk) / (C.handsWindow_keys * (e.catch >= 0 ? 1 : 2)), 0, 1)   // U70: a caught ball is then carried by the clip (heldBall)
           : clamp(1 - (hk - kNow) / C.handsWindow_keys, 0, 1);
         if (w > 0) { ik.hands = w; FR[5] = w; handsIK(inp.ball); }
       }
@@ -520,10 +525,16 @@ export function createAnimator({ lib, T, rig = null, blend = null, tuning = null
     if (!a) return false;
     const h = a.clip.events.hold;
     if (!h) return false;
-    const k = Math.floor(Math.max(0, a.t) * a.clip.fps + 1e-6);
+    const k = Math.min(a.clip.nKeys - 1, Math.floor(Math.max(0, a.t) * a.clip.fps + 1e-6));   // U70: the last key stays held (the ball used to drop to the keeper's knees)
     if (k < h[0] || k > h[1] || (S.fading && S.fade < 0.5)) return false;
-    const P = pose.P, f = S.lastFace, c = Math.cos(f), s = Math.sin(f);
-    const x = (P[J.haL * 3] + P[J.haR * 3]) / 2, y = (P[J.haL * 3 + 1] + P[J.haR * 3 + 1]) / 2, z = (P[J.haL * 3 + 2] + P[J.haR * 3 + 2]) / 2;
+    const P = statureOf ? statureOf(pose.P) : pose.P, f = S.lastFace, c = Math.cos(f), s = Math.sin(f), RP = rig.rpMetres * figScale;
+    // U70: past the wrists along the forearms (the ball lies in the palms, not on the wrists)
+    const ux = P[J.haL * 3] + P[J.haR * 3] - P[J.elL * 3] - P[J.elR * 3], uy = P[J.haL * 3 + 1] + P[J.haR * 3 + 1] - P[J.elL * 3 + 1] - P[J.elR * 3 + 1], uz = P[J.haL * 3 + 2] + P[J.haR * 3 + 2] - P[J.elL * 3 + 2] - P[J.elR * 3 + 2];
+    // …and up with the shrug of raised arms (skeleton-v2.js lifts shoulder, elbow and hand together)
+    const lz = P[J.elL * 3 + 2] - P[J.shL * 3 + 2], lx = P[J.elL * 3] - P[J.shL * 3], ly = P[J.elL * 3 + 1] - P[J.shL * 3 + 1];
+    const lift = (lz / (Math.sqrt(lx * lx + ly * ly + lz * lz) || 1) + 1) * 0.5, up = shrug * lift * lift;
+    const un = PALM_RP / (Math.sqrt(ux * ux + uy * uy + uz * uz) || 1);
+    const x = (P[J.haL * 3] + P[J.haR * 3]) / 2 + ux * un, y = (P[J.haL * 3 + 1] + P[J.haR * 3 + 1]) / 2 + uy * un, z = (P[J.haL * 3 + 2] + P[J.haR * 3 + 2]) / 2 + uz * un + up;
     out[0] = (-s * x + c * y) * RP;
     out[1] = (c * x + s * y) * RP * rig.depthScale;
     if (rig.depthPivot > 0 && P[J.head * 3 + 2] * RP >= rig.depthPivotMinHeadZ) {   // figurePivotPx in metres: (1 − k)·pivotY (inlined, allocation-free)
@@ -563,6 +574,10 @@ export function createAnimator({ lib, T, rig = null, blend = null, tuning = null
   function handsIK(ball) {
     const P = pose.P;
     ballChar(ball);
+    if (figure) {   // U70: the drawn ball relative to the DRAWN shoulders → the same reach from the clip's shoulders
+      const Q = statureOf ? statureOf(P) : P;
+      for (let k = 0; k < 3; k++) W[2 + k] = (P[J.shL * 3 + k] + P[J.shR * 3 + k]) / 2 + (W[2 + k] / figScale - (Q[J.shL * 3 + k] + Q[J.shR * 3 + k]) / 2) / armK;
+    }
     const mx = (P[J.shL * 3] + P[J.shR * 3]) / 2, my = (P[J.shL * 3 + 1] + P[J.shR * 3 + 1]) / 2, mz = (P[J.shL * 3 + 2] + P[J.shR * 3 + 2]) / 2;
     let dx = W[2] - mx, dy = W[3] - my, dz = W[4] - mz;
     const n = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1; dx /= n; dy /= n; dz /= n;   // len3 inlined: a double returned from a non-inlined call is boxed

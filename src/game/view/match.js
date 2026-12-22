@@ -69,7 +69,8 @@ import { createBallView } from './ball.js';
 import { createRefereeView } from './referee.js';
 import { createAnimator, pickCelebration } from '../../engine/anim/animator.js';
 import { hexToRgb, deltaE } from '../../engine/math/oklab.js';
-import { SX, SY, WIDTH, LENGTH } from '../pitch.js';
+import { SX, SY, WIDTH, LENGTH, PLAYER_SCALE } from '../pitch.js';
+import { animFigure } from '../../engine/model/body-v2.js';
 
 /**
  * Kit clash threshold (OKLab shirt dE). B3-fix-render raised it from 0.12:
@@ -203,7 +204,7 @@ export function createMatchView({ T, palette, lib, setup, cv = null }) {
       pendStep: -1, pendTick: 0, mv0: -1, mv1: -1,      // drawn-facing filter: candidate yaw step and the tick it appeared
     });
     draws.push(d);
-    animators.push(createAnimator({ lib, T }));
+    animators.push(createAnimator({ lib, T, figure: animFigure(PLAYER_SCALE) }));
   }
   /** Apply look + ramps of the teams.json player with shirt number `num` (or the slot). */
   function applyLook(i, num) {
@@ -235,6 +236,7 @@ export function createMatchView({ T, palette, lib, setup, cv = null }) {
   // Allocation notes (D-ORC-5): dt travels in INP.dt (a Double field) instead of as an
   // argument; POSE.face / INP.face start as null (tagged fields) so the facing, a shared
   // heap number from resolveFaceOf's step table, is stored and re-read by reference.
+  const THROW_S = 0.3, THROW = new Float64Array([-99, 0, 0, 0]);   // time of the last held throw-in frame, hands − sim ball
   const INP = { dt: 0.5, speed: 0.5, face: null, x: 0.5, y: 0.5, ball: BALL, lookAt: null, hold: false, heightClass: 1 };
   const HELD = [0, 0, 0];
   const POSE = { x: 0.5, y: 0.5, face: null, faceResolved: true, pose: null };
@@ -500,14 +502,19 @@ export function createMatchView({ T, palette, lib, setup, cv = null }) {
     // held ball: between the drawn hands (throw-in, keeper catch/hold)
     if (heldBy >= 0 && animators[heldBy].heldBall(HELD)) {
       const d = draws[heldBy];
-      vb.x = d.rootPx[0] / SX + HELD[0]; vb.y = d.rootPx[1] / SY + HELD[1]; vb.z = HELD[2];
+      const hx = d.rootPx[0] / SX + HELD[0], hy = d.rootPx[1] / SY + HELD[1];
+      if (state.players[heldBy].act === 'throwin') { THROW[0] = now; THROW[1] = hx - vb.x; THROW[2] = hy - vb.y; THROW[3] = HELD[2] - vb.z; }
+      vb.x = hx; vb.y = hy; vb.z = HELD[2];
+    } else if (now >= THROW[0] && now < THROW[0] + THROW_S) {   // U70: a throw leaves from the drawn hands and joins the sim's path
+      const k = 1 - (now - THROW[0]) / THROW_S;
+      vb.x += THROW[1] * k; vb.y += THROW[2] * k; vb.z += THROW[3] * k + 1.8 * k * (1 - k);   // (an arc: over the head, not through it)
     }
     view.ball = vb;
     return view;
   }
 
   /** Drop all animation state (e.g. after a replay seek). */
-  function reset() { for (let i = 0; i < N; i++) { P[i].init = false; P[i].num = -1; P[i].downHold = false; } ballView.reset(); ref.reset(); }
+  function reset() { for (let i = 0; i < N; i++) { P[i].init = false; P[i].num = -1; P[i].downHold = false; } ballView.reset(); ref.reset(); THROW[0] = -99; }
   for (let i = 0; i < N; i++) P[i].num = -1;
 
   return { update, reset, draws, animators, kits, kitDeltaE: kr.deltaE, cv, ballView, stats, players: P, referee: ref };

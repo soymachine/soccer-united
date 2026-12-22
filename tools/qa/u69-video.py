@@ -10,7 +10,7 @@ p = subprocess.Popen(['ffmpeg', '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt
 def frame(n, label):
     o = Image.new('RGB', (cw*z*2+8, ch*z+36), (15, 15, 15)); d = ImageDraw.Draw(o)
     x = int(max(0, min(W-cw, round(xy[n][1] - cw/2)))); y = int(max(0, min(H-ch, round(xy[n][2] - ch*0.62))))
-    for k, (dd, t) in enumerate(((A, 'AHORA'), (B, 'NUEVO (anatomico)'))):
+    for k, (dd, t) in enumerate(((A, 'AHORA'), (B, 'NUEVO'))):
         im = Image.fromarray(np.frombuffer(open(f'{dd}/{n:04d}.rgba', 'rb').read(), np.uint8).reshape(H, W, 4)[:, :, :3])
         o.paste(im.crop((x, y, x+cw, y+ch)).resize((cw*z, ch*z), 0), (k*(cw*z+8), 36)); d.text((k*(cw*z+8)+8, 6), t + ' - ' + label, fill=(255, 224, 64), font=F)
     return np.asarray(o).tobytes()

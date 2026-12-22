@@ -27,6 +27,7 @@
 import { createAnimator, alignKeyOf } from '../engine/anim/animator.js';
 import { toWorld, NP } from '../engine/anim/skeleton.js';
 import { PLAYER_SCALE, WORLD_SCALE } from '../game/pitch.js';
+import { animFigure } from '../engine/model/body-v2.js';
 
 export const REPORT_FORMAT = 'soccer-united-pose-reports';
 export const CAPTURE_FORMAT = 'soccer-united-pose-capture';
@@ -160,10 +161,10 @@ export function faceOf(spec) {
  * Held-ball clips (throw-in, keeper throw) return { held: true }: the ball is in the hands.
  */
 // lint-allow note: Math.cos/sin below are presentation only (the inspector never feeds the sim).
-export function ballSpot(clip, face) {
+export function ballSpot(clip, face, t = 0) {
   if (!clip) return null;
   const e = clip.events;
-  if (e.hold && e.catch < 0) return { held: true, x: 0, y: 0, z: 0 };
+  if (e.hold && (!(e.catch >= 0) || t * clip.fps >= e.catch + 1 - 1e-6)) return { held: true, x: 0, y: 0, z: 0 };
   if (!(e.contact || e.catch >= 0 || clip.source === 'dive' || e.headContact >= 0)) return null;
   const cf = Math.cos(face), sf = Math.sin(face);   // lint-allow: presentation (inspector only)
   let fwd = 0.42, side = 0, z = 0;
@@ -185,7 +186,7 @@ export function poseSpec(specIn, { lib, T }) {
   const spec = normalizeSpec(specIn, lib);
   const name = spec.clip, loco = isLoco(name);
   const an = createAnimator({
-    lib, T,
+    lib, T, figure: animFigure(PLAYER_SCALE),
     blend: name === 'loco' ? null : loco ? [[name, 0]] : null,
     tuning: { stepped: spec.stepped, footPlant: false },
   });
@@ -205,7 +206,7 @@ export function poseSpec(specIn, { lib, T }) {
     if (clip.mode !== 'phase') speed = 0;
     an.state.blendSpeed = speed;
     // U59: the editor's match motion gives the real ball (relative m) instead of the contact spot
-    const b = spec.ball ? (specIn.ballAt ? { held: false, ...specIn.ballAt } : ballSpot(clip, face)) : null;
+    const b = spec.ball ? (specIn.ballAt ? { held: false, ...specIn.ballAt } : ballSpot(clip, face, spec.t)) : null;
     if (b && b.held) held = true;
     else if (b) ball = b;
   }
