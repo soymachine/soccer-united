@@ -129,9 +129,9 @@ export function atClubNative(career, year, aliases) {
  * Known players (matched by Wikidata id via the it sitelink, else by folded name) get their season apps; the others are
  * added as season members (facts from Wikidata).
  */
-async function itSeasonPages(F, probe, out, year) {
+async function itSeasonPages(F, probe, out, year, serie = "A") {
   const label = `${year}-${year + 1}`;
-  const lp = await F.wikitext(`Serie A ${label}`, 0, 'it');
+  const lp = await F.wikitext(`Serie ${serie} ${label}`, 0, 'it');
   if (!lp) return;
   const links = [...lp.text.matchAll(/\[\[([^\]|]+ \d{4}-\d{4})\|dettagli\]\]/g)].map((m) => m[1]).filter((t) => t.endsWith(label));
   for (const oc of out.clubs) {
@@ -253,7 +253,7 @@ async function main() {
     out.clubs.push({ title: c.title, name: c.name, aliases, add, stats: st });
     console.log(`  ${c.name}: P54 ${st.candidates}, known ${st.skippedKnown}, en-only ${st.enOnly}, native read ${st.nativeTried}, undated ${st.undated} (+${st.undatedKept}) → +${add.length} (${add.filter((x) => x.sure).length} sure)`);
   }
-  if (lang === 'it') await itSeasonPages(F, probe, out, year);
+  if (lang === 'it') await itSeasonPages(F, probe, out, year, league === 'ita2' ? 'B' : 'A');
   out.stats = { ...F.stats, ms: Date.now() - t0 };
   const dir = path.join(CACHE, 'native');
   fs.mkdirSync(dir, { recursive: true });

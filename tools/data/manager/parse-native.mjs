@@ -290,7 +290,7 @@ export function parseNativePlayer(lang, wikitext) {
   return r;
 }
 
-export const NATIVE_LANG = { fra1: 'fr', ger1: 'de', ita1: 'it', esp1: 'es', eng1: null };
+export const NATIVE_LANG = { fra1: 'fr', ger1: 'de', ita1: 'it', esp1: 'es', eng1: null, esp2: 'es', ita2: 'it', ger2: 'de' };
 
 const IT_ROLE = { P: 'GK', D: 'DF', C: 'MF', A: 'FW' };
 /**

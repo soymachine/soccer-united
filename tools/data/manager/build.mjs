@@ -213,7 +213,7 @@ export function build({ year = 1990 } = {}) {
         const nat = natCode(r.nat) ?? natCode(r.national?.team) ?? meta.country;
         let nm = alterName(real, seed, nat);
         const clash = (n) => usedNames.has(fold(n)) || realFull.has(fold(n)) || realInit.has(fold(n)) || !alterIsDifferent(real, n);
-        for (let k = 2; clash(nm.name) && k < 24; k++) nm = alterName(k < 9 ? real : nm.name, `${seed}:${k}`, nat);   // two men, one altered name; or it is another real player's (then altered again)
+        for (let k = 2; clash(nm.name) && k < 24; k++) nm = alterName(k < 9 ? real : `${real}${'eahoi'[k % 5]}`, `${seed}:${k}`, nat);   // two men, one altered name; or it is another real player's (then with one letter more)
         audit.checked++;
         if (!alterIsDifferent(real, nm.name) || realFull.has(fold(nm.name)) || realInit.has(fold(nm.name))) audit.failures.push({ club: c.id, real, shipped: nm.name });
         const bo = birthOverrideFor(births, r.qid, c.id, nm.name);

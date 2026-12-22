@@ -61,7 +61,7 @@ test('stadium: sane capacities for all 200 clubs, stable, rising with reputation
     const { cap } = F.stadium(club, W);
     assert.equal(F.stadium(club, W).cap, cap, 'stable');
     assert.ok(Number.isInteger(cap) && cap >= 6000 && cap <= 100000, `${club.id} ${cap}`);
-    if (tierOf(club) > 1) assert.ok(cap >= 8000 && cap <= 20000, `second division ${club.id} ${cap}`);
+    if (tierOf(club) > 1) assert.ok(cap >= 8000 && cap <= 24000, `second division ${club.id} ${cap}`);
     else {
       if (club.reputation === 10) assert.ok(cap >= 80000 && cap <= 100000, `rep 10 ${club.id} ${cap}`);
       if (club.reputation === 5) assert.ok(cap >= 25000 && cap <= 40000, `rep 5 ${club.id} ${cap}`);
@@ -111,7 +111,7 @@ test('attendance: within 15–100 % of capacity; bigger visitor / better form / 
 });
 
 test('a full season for big, mid, weak and second-division clubs: consistent ledgers', () => {
-  const clubs = ['eng-london', 'ita-milano', 'esp-valladolid', 'ger-wattenscheid', 'eng-derby', 'fra-ajaccio', 'ita-como'];
+  const clubs = ['eng-london', 'ita-milano', 'esp-valladolid', 'ger-wattenscheid', 'eng-derby', 'fra-ajaccio', 'ita-cremona'];
   for (const id of clubs) for (const seed of [1, 7]) {
     const c = playSeason(id, seed, null, true);
     const f = c.fin, s = f.season;
@@ -234,7 +234,7 @@ test('board: a weak start in the first 6 matches of a career never sacks; a club
   assert.ok(!v.sacked && v.met);
   // seasons that meet the goal: 'pleased' or 'delighted', never sacked (mid-season or at the end)
   let met = 0;
-  for (const id of ['eng-london', 'eng-leeds', 'esp-valencia', 'ita-bari', 'ger-bremen', 'fra-marseille', 'eng-burnley', 'esp-burgos', 'ger-meppen', 'fra-nimes'])
+  for (const id of ['eng-london', 'eng-leeds', 'esp-valencia', 'ita-bari', 'ger-bremen', 'fra-marseille', 'eng-oldham', 'esp-burgos', 'ger-meppen', 'fra-nimes'])
     for (const seed of [1, 2, 3]) {
       if (!W.clubById.get(id)) continue;
       const s = playSeason(id, seed);

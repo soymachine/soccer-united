@@ -192,7 +192,7 @@ test('injured players miss simulated matches; condition shows in the user team',
 
 test('season end: champions, promotion / relegation by the data counts, next season swaps clubs', () => {
   const w = fresh();
-  const c = play(S.createCareer(w, { clubId: 'eng-burnley', seed: 31 }), w);
+  const c = play(S.createCareer(w, { clubId: 'eng-oldham', seed: 31 }), w);
   const s = c.summary;
   assert.equal(s.leagues.length, 10);
   for (const L of s.leagues) {
@@ -215,10 +215,10 @@ test('season end: champions, promotion / relegation by the data counts, next sea
   }
   const eng1 = S.leagueOf(n, 'eng1').clubs, up = s.leagues.find((x) => x.id === 'eng2').up;
   for (const id of up) assert.ok(eng1.includes(id), `promoted ${id} in eng1`);
-  assert.equal(n.user.league, up.includes('eng-burnley') ? 'eng1' : 'eng2');
+  assert.equal(n.user.league, up.includes('eng-oldham') ? 'eng1' : 'eng2');
   // U19 M3: the history row also keeps the board's verdict (board.js boardSeasonEnd)
   assert.deepEqual(n.history, [{ season: '1990-91', league: 'eng2', pos: s.user.pos, pts: s.user.pts, verdict: s.user.verdict }]);
-  assert.equal(n.codes['eng-burnley'], c.codes['eng-burnley']);
+  assert.equal(n.codes['eng-oldham'], c.codes['eng-oldham']);
 });
 
 test('save: serialize / load round-trip mid-season and in a store; bad saves refused', async () => {

@@ -10,7 +10,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../.
 const i = process.argv.indexOf('--year');
 const year = i > 0 ? +process.argv[i + 1] : 1990;
 const rep = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/manager-cache/build', `${year}-report.json`), 'utf8'));
-const NAMES = { eng1: 'Inglaterra', esp1: 'España', ita1: 'Italia', ger1: 'Alemania (RFA)', fra1: 'Francia' };
+const NAMES = { eng1: 'Inglaterra', esp1: 'España', ita1: 'Italia', ger1: 'Alemania (RFA)', fra1: 'Francia', eng2: 'Inglaterra, segunda', esp2: 'España, segunda', ita2: 'Italia, segunda', ger2: 'Alemania (RFA), segunda' };
 const SRC = ['season', 'article', 'native', 'wikidata'];
 
 const summary = [];
