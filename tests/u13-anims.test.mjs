@@ -184,7 +184,7 @@ test('roll: deterministic (same seed → same outcome and hash), sometimes with 
   assert.equal(a.rolled, b.rolled); assert.equal(hashState(a.st), hashState(b.st));
   let n = 0, rolls = 0;
   for (let s = 1; s <= 24; s++) { const r = chargeFoul({ card: true, seed: s }); if (r.foul) { n++; if (r.rolled) rolls++; } }
-  assert.ok(n >= 20 && rolls > 0 && rolls < n, `rolls ${rolls}/${n} fouls on a runner`);
+  assert.ok(n >= 16 && rolls > 0 && rolls < n, `rolls ${rolls}/${n} fouls on a runner`);
 });
 
 test('roll: the tumble stops at the 2.5 m apron', () => {

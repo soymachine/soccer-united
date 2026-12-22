@@ -73,6 +73,7 @@
 // State lives in state.ctl[slot] (fire hold time, previous buttons, aftertouch
 // kicker, switch timer, set-piece aim). Allocation-free.
 
+import { STEP as PATH_STEP, SAMPLES as PATH_SAMPLES } from './ai/intercept.js';
 import { applyAftertouch } from '../engine/physics/ball.js';
 import { TAU, sincosAt } from '../engine/math/dmath.js';
 import { BALL_FLAGS, NUM_PLAYERS } from './state.js';
@@ -97,6 +98,8 @@ const SWITCH_KEEP_M = 4;        // never auto-switch away from a player this clo
 export const AT_G_LOBOK = 1, AT_G_LOBBED = 2, AT_G_CURLED = 4;
 /** U9: a charge-bar kick — the stick held at the kick (the aim) is neutral for the aftertouch until it changes. */
 export const AT_G_HOLD = 8;
+/** U72: a human A pass: the men at the passer's feet do not stop it (actions.ballSkip). */
+export const AT_G_CLEAR = 16;
 
 /** Allocate per-slot stick scratch on the sim context. */
 export function initControl(ctx) {
@@ -411,6 +414,7 @@ export function controlHumans(ctx, state, inputs) {
     if (c.gk && !(c.solo && !objInPenaltyBox(p, defendedEnd(p.team, state.half)))) { humanKeeper(ctx, state, s, i, press, pressLoft, pressSw && !pressLoft, shoot); continue; }
 
     // ---- no ball ----
+    const armed = c.shootT < -1 ? c.shootT : -1;   // U72: a header asked for before the ball arrives (-2 - s left)
     c.shootT = -1; c.loftT = -1; c.thruT = -1;
     // U7: the stick held for the pass that handed control here (lockK) is not obeyed by the
     // receiver until it changes; meanwhile he runs onto the ball as with the stick neutral
@@ -441,6 +445,8 @@ export function controlHumans(ctx, state, inputs) {
     if (rcv && press) c.fireT = 0; else if (rcv && fire && c.fireT >= 0) c.fireT += dt; else c.fireT = -1;
     // U7: SHOOT without the ball = header / volley when the ball is in the air within reach,
     // else a slide tackle at once (no tap threshold to wait for)
+    if (pressS && canSteal(ctx, state, i)) { request(ctx, i, REQ.STEAL, atan2(b.y - p.y, b.x - p.x), 1); c.nbT = fire ? -2 : -1; continue; }   // U72: X at a carrier = standing steal
+    if ((pressS || armed < -1) && !press && !pressLoft && !pressSw && headerWait(ctx, state, s, i, pressS ? -2 - (ctx.T.gameplay.header.human?.buffer_s ?? 0) : armed, top)) { c.nbT = fire ? -2 : -1; continue; }
     if (pressS) {
       const zc = b.z + ctx.BP.r;
       if (b.owner < 0 && ((zc >= C.airBallZ_m[0] && zc <= C.airBallZ_m[1] && d <= C.airBallDist_m) || diveHeadTarget(ctx, state, i) >= 0)) {   // U13: or a diving header
@@ -491,6 +497,44 @@ export function controlHumans(ctx, state, inputs) {
     const cur = state.ctrlOf[s];
     ctx.swNext[s] = cur >= 0 && state.phase === 'play' && state.ball.owner !== cur && !ctx.AI.switching.auto && !state.ctl[s].solo ? bestMate(ctx, state, s, cur, true) : -1;
   }
+}
+
+/** U72: player i may try a standing steal: an opponent carries the ball (not in his hands) within steal.range_m. */
+function canSteal(ctx, state, i) {
+  const S = ctx.T.gameplay.steal, b = state.ball, p = state.players[i];
+  return !!S && S.enabled && b.owner >= 0 && !(b.flags & BALL_FLAGS.HELD) && state.players[b.owner].team !== p.team
+    && dist(p.x, p.y, b.x, b.y) <= S.range_m;
+}
+
+/**
+ * U72 (D-U72-4, owner: "it is very hard to hit the ball with the head"): the header of slot s's player i asked for
+ * with `left` (-2 - s to go; kept in ctl.shootT). The first spot of the predicted ball (ctx.path) at heading height that he
+ * reaches in time: he runs there by himself, and jumps header.human.lead_s before the ball (or at once for a diving
+ * header he could not run to). False = nothing to wait for (somebody has the ball, or the time is up).
+ */
+function headerWait(ctx, state, s, i, left, top) {
+  const G = ctx.T.gameplay, H = G.header, U = H.human, b = state.ball, p = state.players[i], c = state.ctl[s];
+  if (!U || b.owner >= 0 || left >= -2) return false;
+  const path = ctx.path, r = ctx.BP.r, hd = p.attr.heading;
+  const zLo = G.controls.airBallZ_m[0], zHi = H.headZ_m[1] + H.jumpBoost_m * (0.7 + 0.06 * hd) - 0.1;
+  const reach = 0.9 + (H.reachPerPoint_m ?? 0) * (hd - 5) + U.reach_m;
+  let k = -1, kd = 0;
+  for (let n = 0; n < PATH_SAMPLES && n * PATH_STEP <= U.buffer_s + 0.4; n++) {
+    const z = path[n * 3 + 2], d = dist(p.x, p.y, path[n * 3], path[n * 3 + 1]);
+    if (z + r >= zLo && z <= zHi && d <= 0.7 * reach + top * 0.8 * n * PATH_STEP) { k = n; kd = d; break; }
+  }
+  if (k < 0 && !(b.z > 0.5 || b.vz > 2)) return false;   // a ball on the ground: nothing to head
+  const t = k * PATH_STEP;
+  if (k >= 0 ? t <= U.lead_s : diveHeadTarget(ctx, state, i) >= 0) {
+    request(ctx, i, REQ.HEADER, ctx.stickMag[s] > 0 ? ctx.stickAng[s] : atan2(attackGoalY(p.team, state.half) - p.y, CX - p.x), 1);
+    return true;
+  }
+  if (k >= 0) {
+    const v = kd > 0.25 ? (top < kd / t ? top : kd / t) / kd : 0;
+    ctx.ivx[i] = (path[k * 3] - p.x) * v; ctx.ivy[i] = (path[k * 3 + 1] - p.y) * v;
+  }
+  c.shootT = left + ctx.dt < -2 ? left + ctx.dt : -1;
+  return true;
 }
 
 /**

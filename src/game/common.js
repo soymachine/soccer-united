@@ -29,12 +29,13 @@ export const REQ = Object.freeze({
   NONE: 0, PASS: 1, SHOT: 2, CHIP: 3, LOB: 4, CROSS: 5, SLIDE: 6, HEADER: 7, GKTHROW: 8, PUNT: 9,
   CLEAR: 10, RESTART: 11, LONG: 12,   // LONG: lofted long ball to team-mate reqTo (B2-fix-game)
   LOFTPASS: 13, THRUPASS: 14,         // U9 (D-U9-1): human charge-bar lofted / through pass (reqPow = bar fraction)
+  STEAL: 15,                          // U72: standing steal (a foot at the carrier's ball)
 });
 /** U39-fix: a human corner / free-kick taker's REQ.RESTART kind, carried in ctx.reqTo (-2 = the CPU corner cross). */
 export const RESTART_LOFT = -3, RESTART_THRU = -4, RESTART_SHOT = -5;
 
 /** Acts during which the sim, not the mover, drives the player (scripted motion). */
-export function isScripted(act) { return act === 'slide' || act === 'down' || act === 'getup' || act === 'dive' || act === 'header' || act === 'divehead' || act === 'roll'; }
+export function isScripted(act) { return act === 'slide' || act === 'down' || act === 'getup' || act === 'dive' || act === 'header' || act === 'divehead' || act === 'roll' || act === 'steal'; }
 /** On the floor (knocked down or getting up; U4; U13: rolling after a hard foul). */
 export function isFloored(act) { return act === 'down' || act === 'getup' || act === 'roll'; }
 /**

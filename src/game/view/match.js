@@ -248,6 +248,20 @@ export function createMatchView({ T, palette, lib, setup, cv = null }) {
   /** Start a clip and count it (QA). */
   function play(an, name, opts) { if (an.play(name, opts)) count(name); }
 
+  /** U72: seconds until the ball comes within `reach` of the head of p, `fwd` m ahead of him (0..max; 0 = it is there). */
+  function headIn(p, ball, reach, fwd, max) {
+    const hx = ball.x - p.x - Math.cos(p.face) * fwd, hy = ball.y - p.y - Math.sin(p.face) * fwd, vx = ball.vx - p.vx, vy = ball.vy - p.vy;   // lint-allow: presentation (view only)
+    let bt = 0, bd = hx * hx + hy * hy;
+    for (let t = 0; t <= max && bd > reach * reach; t += simDt) { const x = hx + vx * t, y = hy + vy * t, d = x * x + y * y; if (d < bd) { bd = d; bt = t; } }
+    return bt;
+  }
+
+  /** U72: the standing steal, the leg on the ball's side ('steal' = right, 'steal_R' = its mirror). */
+  function playSteal(an, p, ball) {
+    const left = Math.sin(p.face) * (ball.x - p.x) - Math.cos(p.face) * (ball.y - p.y) > 0.1;   // lint-allow: presentation (view only)
+    play(an, left ? 'steal_R' : 'steal', { rate: clampRate(clipDur('steal') / (G.steal?.dur_s || clipDur('steal'))) });
+  }
+
   /**
    * An act edge for player i (act changed, or restarted): start / release / stop clips.
    * `from` is the previous act seen by the view (may skip short acts at low fps).
@@ -321,10 +335,11 @@ export function createMatchView({ T, palette, lib, setup, cv = null }) {
       case 'header':
         // the sim heads / volleys the ball on (or right after) the header start tick:
         // land the headContact key now, the descent plays over the rest of the jump
-        play(an, 'header', { contactIn_s: 0, rate: headerRate });
+        // U72: or when the ball gets to him (a human jumps a moment before it); alignNow at the contact itself
+        play(an, 'header', { contactIn_s: headIn(p, ball, 0.4, 0, G.header?.jumpTime_s ?? 0.35), rate: headerRate });
         break;
       case 'divehead':                                // U13: flight + chest landing, ground keys held on 'down'
-        play(an, 'divehead', { rate: clampRate(clipDur('divehead') / diveHeadTotal), holdAt_s: DIVEHK && DIVEHK.getup > 0 ? holdOf(DIVEHK) : -1 });
+        play(an, 'divehead', { contactIn_s: headIn(p, ball, Hd.reach_m ?? 0.7, Hd.headFwd_m ?? 0.8, Hd.flight_s ?? 0.35), rate: clampRate(clipDur('divehead') / diveHeadTotal), holdAt_s: DIVEHK && DIVEHK.getup > 0 ? holdOf(DIVEHK) : -1 });
         r.downHold = !!(DIVEHK && DIVEHK.getup > 0);
         break;
       case 'roll': {                                  // U13: tumble up to the ground keys in foulRoll.time_s, held on 'down'
@@ -374,6 +389,7 @@ export function createMatchView({ T, palette, lib, setup, cv = null }) {
         if (nm && lib.get(nm)) play(an, nm, { rate: clampRate(clipDur(nm) / (dur || clipDur(nm))) });
         break;
       }
+      case 'steal': playSteal(an, p, ball); break;    // U72: standing steal
       case 'trap': {                                  // U22 (D-U22-B1): thigh / chest first touch (p.actDir & 3: 1 thigh, 2 chest)
         const nm = ((p.actDir | 0) & 3) === 2 ? 'ctrl_chest' : 'ctrl_thigh';
         if (lib.get(nm)) play(an, nm, { rate: clampRate(clipDur(nm) / (G.dribble?.firstTouch?.act_s || clipDur(nm))) });
@@ -479,6 +495,9 @@ export function createMatchView({ T, palette, lib, setup, cv = null }) {
       // (the edge happened on this tick: a clip started now must not advance this frame,
       // so a contact key started with contactIn 0 is drawn exactly on the kick tick)
       if (p.act !== r.lastAct || p.actT + 1e-9 < r.lastActT) { onAct(i, p, r.lastAct, b, pb); dt = 0; }
+      // U72: the ball taken off an opponent's feet without a slide (the automatic steal, CPU or human): the same clip, view only
+      if (state.tick !== r.lastTick && b.owner === i && pb.owner >= 0 && pb.owner !== i && (pb.owner < 11) !== (i < 11) && LOCO_ACTS[p.act] === 1 && !an.action && !r.keeper) { playSteal(an, p, b); dt = 0; }
+      else if ((an.action === 'header' || an.action === 'divehead') && state.tick !== r.lastTick && b.lastTouch === i && state.aux.kickId === i && state.aux.kickT < 1.5 * simDt) { an.alignNow(); dt = 0; }   // U72: drawn on its key at the contact
       r.lastAct = p.act; r.lastActT = p.actT; r.lastTick = state.tick;
       // keeper walking with the ball in his hands: locomotion (the ball stays at the chest)
       const cur = an.action;

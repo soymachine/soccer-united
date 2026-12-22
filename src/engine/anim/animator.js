@@ -223,6 +223,9 @@ export function createAnimator({ lib, T, rig = null, blend = null, tuning = null
     if (ak >= 0 && contactIn_s !== undefined) alignTo(a, ak / a.clip.fps, contactIn_s);
   }
 
+  /** U72: the contact of the running action is now: jump to its align key (the clip was started for an estimated tick). */
+  function alignNow() { const a = S.action, k = a ? alignKeyOf(a.clip) : -1; if (k >= 0) { a.t = k / a.clip.fps; a.warp = 1; } }
+
   /** U4: make the running action wait at clip time t_s until release() (no-op without an action). */
   function holdAt(t_s) { const a = S.action; if (a) { a.holdAt = t_s; a.released = false; } }
 
@@ -609,7 +612,7 @@ export function createAnimator({ lib, T, rig = null, blend = null, tuning = null
 
   return {
     rig, pose, rot, root, base, state: S, tuning: C, loco,
-    play, release, holdAt, setRate, stop, update, reset, alignKeyOf, heldBall,
+    play, release, holdAt, setRate, alignNow, stop, update, reset, alignKeyOf, heldBall,
     /** Current action clip name or null. */
     get action() { return S.action ? S.action.clip.name : null; },
     /** Current action clip time (s) or −1. */

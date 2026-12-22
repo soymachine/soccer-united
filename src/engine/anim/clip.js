@@ -188,7 +188,7 @@ export function compileClip(json, opts = {}) {
  * validation are reported in `lib.errors` and left out (a bad file must not
  * take the whole game down).
  */
-export function createClipLibrary(jsons, { mirrors = { dive: 'dive_R', dive_low: 'dive_low_R', gk_shuffle: 'gk_shuffle_R', slide: 'slide_R', skill_cut: 'skill_cut_R', skill_elastico: 'skill_elastico_R', skill_roulette: 'skill_roulette_R' }, cycles = {} } = {}) {
+export function createClipLibrary(jsons, { mirrors = { dive: 'dive_R', dive_low: 'dive_low_R', gk_shuffle: 'gk_shuffle_R', slide: 'slide_R', skill_cut: 'skill_cut_R', skill_elastico: 'skill_elastico_R', skill_roulette: 'skill_roulette_R', steal: 'steal_R' }, cycles = {} } = {}) {
   const clips = {}, errors = {};
   for (const [name, json] of Object.entries(jsons)) {
     if (!json || name.startsWith('_')) continue;
@@ -206,6 +206,7 @@ export const CLIP_NAMES = Object.freeze(['idle', 'jog', 'run', 'sprint', 'shot',
   'divehead', 'roll', 'dive_low',   // U13: diving header, tumble after a hard foul; U15: low keeper dive
   'skill_cut', 'skill_knockon', 'skill_dragback',   // U16/R1: dribbling moves (skill_cut_R = mirror at load)
   'skill_elastico', 'skill_roulette',               // U17/R2 (+ _R mirrors at load); U60: the elastico replaces the stepover clip
+  'steal',                                          // U72: standing steal (steal_R = mirror)
   'ctrl_thigh', 'ctrl_chest']);                      // U22 (D-U22-B1): first touch with the thigh / chest
 
 /** Fetch + compile the clips (browser). `getJson(url)` defaults to fetch. */

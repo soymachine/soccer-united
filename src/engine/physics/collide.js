@@ -451,7 +451,7 @@ export function collidePlayers(b, P, bodies, ignoreA, ignoreB, rng, contacts) {
   const p0x = W[P0X], p0y = W[P0Y], p0z = W[P0Z];
   let first = -1;
   for (let i = 0; i < bodies.length; i++) {
-    if (i === ignoreA || i === ignoreB) continue;
+    if (i === ignoreA || i === ignoreB || (P.skip >> i) & 1) continue;
     const p = bodies[i];
     if (p.sentOff) continue;
     const x1 = b.x, y1 = b.y, z1 = b.z + r;

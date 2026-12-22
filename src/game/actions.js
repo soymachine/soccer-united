@@ -30,6 +30,7 @@ import { skillDribble, stepSkill, coolSkill, skillStealMul, skillDuel } from './
 const HELD = BALL_FLAGS.HELD;
 const TAN12 = 0.21255656167002213;          // tan(12°), shot goal-assist cone
 const KICK_ACT_S = 0.25;                     // 'kick' act duration (follow-through)
+const AT_G_CLEAR = 16;                         // U72: aux.atG flag of a human A pass (control.js AT_G_CLEAR)
 const KICKER_IGNORE_S = 0.25;                // the kicker cannot touch the ball again for this long
 const _ps = new Float64Array(4);             // scratch (penalty spot, open-goal target)
 const _sc = new Float64Array(2);             // sincosAt register (per-tick paths: no boxed doubles)
@@ -228,6 +229,7 @@ export function passToPlayer(ctx, state, i, j, type = 'pass', vMin = 0, vMax = 0
     const t = (d / (0.75 * v0)) * lead;
     tx = clamp(q.x + q.vx * t, 1, WIDTH - 1); ty = q.y + q.vy * t;   // U1: was clamp(…, 1, 67)
   }
+  if (arrive > 0 && K.shift_m > 0) { openLane(state, i, K, tx, ty, _ln); tx = _ln[0]; ty = _ln[1]; }   // U72
   // CPU pass error (ai level.passSigma_deg, drawn by the AI into ctx.reqErr)
   const err = p.ctrl < 0 && ctx.reqErr ? ctx.reqErr[i] : 0;
   kickAlong(ctx, state, i, atan2(ty - b.y, tx - b.x) + err, v0, vz, type, -1);
@@ -675,7 +677,7 @@ export function executeRequests(ctx, state) {
     const k = ctx.req[i];
     if (k === REQ.NONE) continue;
     ctx.req[i] = REQ.NONE;
-    const p = state.players[i], b = state.ball, ang = ctx.reqDir[i], pw = ctx.reqPow[i];
+    const p = state.players[i], b = state.ball, ang = ctx.reqDir[i], pw = ctx.reqPow[i], tap = k === REQ.PASS && p.ctrl >= 0 && pw < 0;
     if (p.sentOff) continue;
     const owns = b.owner === i;
     switch (k) {
@@ -722,7 +724,8 @@ export function executeRequests(ctx, state) {
         else kickAlong(ctx, state, i, ang, K.punt.v_mps * pm, K.punt.vz_mps * pm, 'punt', -1);
         break;
       }
-      case REQ.SLIDE: if (!isBusy(p) && !owns) startSlide(ctx, state, i, ang); break;
+      case REQ.SLIDE: if (!robbed(state, i) && !isBusy(p) && !owns) startSlide(ctx, state, i, ang); break;
+      case REQ.STEAL: if (!isBusy(p) && !owns) startSteal(ctx, state, i); break;   // U72
       case REQ.HEADER: if (!isBusy(p) && b.owner < 0) startHeader(ctx, state, i, ang); break;
       case REQ.RESTART:
         if (state.restart && state.restart.takerId === i && state.phase === state.restart.kind) restartKick(ctx, state, i, ang, pw);
@@ -732,6 +735,7 @@ export function executeRequests(ctx, state) {
     if (state.aux.kickId === i && state.aux.kickT === 0 && ctx.kickBy === i) {
       if (ctx.kickEv && ctx.kickEv.by === i) ctx.kickEv.to = state.aux.passTo;      // U6: every kick names its intended receiver (-1 none)
       if (p.ctrl >= 0) handOver(ctx, state, i);
+      if (tap) state.aux.atG |= AT_G_CLEAR;
     }
   }
 }
@@ -904,7 +908,7 @@ export function startHeader(ctx, state, i, ang) {
  */
 function headerStep(ctx, state, i) {
   const G = ctx.T.gameplay, H = G.header, p = state.players[i], path = ctx.path, r = ctx.BP.r;
-  const vmax = H.stepSpeed_mps ?? 0;
+  const vmax = (p.ctrl >= 0 && H.human ? H.human.step_mps : H.stepSpeed_mps) ?? 0;
   if (!(vmax > 0) || state.ball.owner >= 0) return;
   const sr = 0.9 + (H.reachPerPoint_m ?? 0) * (p.attr.heading - 5), zLo = G.controls.airBallZ_m[0];
   let n = ((H.jumpTime_s + 0.1) / PATH_STEP + 1e-9) | 0, bk = -1, bd = 1e9;
@@ -1033,6 +1037,14 @@ export function stepActs(ctx, state) {
         if (p.actT >= R.time_s) { const rest = p.actDir - p.actT; knockDown(p, rest > 0 ? rest : 0); }
         break;
       }
+      case 'steal':                                   // U72
+        p.x += p.vx * dt; p.y += p.vy * dt;
+        if (p.actT < G.steal.hit_s[1] && !(state.aux.actHit & (1 << i)) && state.ball.owner >= 0 && state.players[state.ball.owner].team !== p.team) lunge(ctx, state, p);
+        else { p.vx *= 0.88; p.vy *= 0.88; }
+        toApron(p);
+        if (p.actT >= G.steal.hit_s[0] && p.actT <= G.steal.hit_s[1]) stealContact(ctx, state, i);
+        if (p.act === 'steal' && p.actT >= G.steal.dur_s) { p.act = 'idle'; p.actT = 0; }
+        break;
       case 'dive':
         p.x += p.vx * dt; p.y += p.vy * dt;
         if (p.actT >= Kp.diveTime_s) knockDown(p, Kp.diveGround_s);
@@ -1060,6 +1072,144 @@ function apronStop(p) {
 }
 
 /**
+ * U72: bodies the ball passes this tick (bit mask, ctx.BP.skip): the man who has just been tackled or robbed (the ball
+ * comes off the tackle, not off his shins), and, for kicks.pass.human.clear_s after a human A pass, everybody but the
+ * receiver who stands within clear_m of where the ball was kicked (owner: "it does not even get half way").
+ */
+export function ballSkip(ctx, state) {
+  const aux = state.aux, b = state.ball, Tk = ctx.T.gameplay.tackle;
+  let m = 0;
+  if (aux.noOwnT > 0 && aux.noOwnId >= 0 && Tk.ballReach_m > 0 && b.lastTouch >= 0 && b.lastTeam !== state.players[aux.noOwnId].team) {
+    const act = state.players[b.lastTouch].act;    // (only off a slide / steal: noOwn also marks a keeper who got fingertips to a shot)
+    if (act === 'slide' || act === 'steal') m |= 1 << aux.noOwnId;
+  }
+  if (aux.noOwnT > 0 && aux.noOwnId >= 0 && b.owner >= 0 && state.players[b.owner].ctrl >= 0 && state.players[b.owner].team !== state.players[aux.noOwnId].team) {
+    m |= 1 << aux.noOwnId;                          // a human has just taken it off him: it does not bounce back off his legs
+  }
+  const K = ctx.T.gameplay.kicks.pass.human, i = aux.kickId;
+  if ((aux.atG & AT_G_CLEAR) && i >= 0 && b.owner < 0 && b.lastTouch === i && aux.kickT < K.clear_s) {
+    const p = state.players[i];
+    for (let j = 0; j < state.players.length; j++) {
+      const q = state.players[j], dx = q.x - p.x, dy = q.y - p.y;
+      if (j !== i && j !== aux.passTo && dx * dx + dy * dy < K.clear_m * K.clear_m) m |= 1 << j;
+    }
+  }
+  return m;
+}
+
+/**
+ * U72: the man who has just lost the ball to a slide or a steal (aux.noOwnId, while noOwnT) is off balance: he moves at
+ * tackle.victimMul of what he wants. He used to run off at top speed glued to the ball, as if he still had it.
+ */
+function wrongFooted(ctx, state) {
+  const aux = state.aux, b = state.ball, v = aux.noOwnId, k = ctx.T.gameplay.tackle.victimMul ?? 1, l = b.owner >= 0 ? b.owner : b.lastTouch;
+  if (!(k < 1) || !(aux.noOwnT > 0) || v < 0 || l < 0 || isGK(v) || state.phase !== 'play') return;
+  const q = state.players[l], act = q.act;
+  if (q.team === state.players[v].team || !(act === 'slide' || act === 'steal' || (b.owner === l && q.ctrl >= 0))) return;
+  ctx.ivx[v] *= k; ctx.ivy[v] *= k;
+}
+
+/**
+ * U72: a CPU opponent needs kicks.pass.human.read_s to read a human A pass; until then he goes on with the run he was in
+ * (he used to turn onto the ball's line on the very tick of the kick: 45 % of the passes were cut out). The nearest men still
+ * take a ball that comes within their reach.
+ */
+export function readPass(ctx, state) {
+  wrongFooted(ctx, state);
+  const aux = state.aux, b = state.ball, rd = ctx.T.gameplay.kicks.pass.human.read_s, i = aux.kickId;
+  if (!(rd > 0) || !(aux.atG & AT_G_CLEAR) || i < 0 || b.owner >= 0 || b.lastTouch !== i || aux.kickT >= rd || state.phase !== 'play') return;
+  const o0 = (1 - state.players[i].team) * 11;
+  for (let j = o0 + 1; j < o0 + 11; j++) {
+    const q = state.players[j];
+    if (q.ctrl < 0 && !isScripted(q.act)) { ctx.ivx[j] = q.vx; ctx.ivy[j] = q.vy; }
+  }
+}
+
+const _ln = new Float64Array(2);
+/**
+ * U72: the spot (out) a human A pass to (tx, ty) is played to: beside the receiver, up to K.shift_m, when an opponent
+ * stands within K.lane_m of the straight line; the smallest shift that leaves the line open. (tx, ty) when none is better.
+ */
+function openLane(state, i, K, tx, ty, out) {
+  const b = state.ball, p = state.players[i], dx = tx - b.x, dy = ty - b.y, d = sqrt(dx * dx + dy * dy) || 1;
+  let best = 1e9;
+  out[0] = tx; out[1] = ty;
+  for (let k = 0; k < 9; k++) {
+    const s = ((k & 1 ? 1 : -1) * ((k + 1) >> 1) * K.shift_m) / 4, x = tx - (dy / d) * s, y = ty + (dx / d) * s;
+    if (x < 1 || x > WIDTH - 1) continue;
+    let c = 0.25 * (s < 0 ? -s : s);
+    for (let j = (1 - p.team) * 11; j < (1 - p.team) * 11 + 11; j++) {
+      const o = state.players[j], ox = o.x - b.x, oy = o.y - b.y;
+      if (o.sentOff || ox * dx + oy * dy < 0 || ox * ox + oy * oy < K.clear_m * K.clear_m) continue;
+      const g = K.lane_m - distToSeg(o.x, o.y, b.x, b.y, x, y);
+      if (g > 0) c += 2 * g;
+    }
+    if (c < best - 1e-9) { best = c; out[0] = x; out[1] = y; }
+  }
+}
+
+/** U72: CPU player i has just lost the ball to a human (steal.noOwn_s / tackle.knockNoOwn_s): he does not slide at once to get it back. */
+function robbed(state, i) {
+  const aux = state.aux, l = state.ball.owner >= 0 ? state.ball.owner : state.ball.lastTouch;
+  return aux.noOwnT > 0 && aux.noOwnId === i && state.players[i].ctrl < 0 && l >= 0 && state.players[l].ctrl >= 0 && state.players[l].team !== state.players[i].team;
+}
+
+/** U72 (D-U72-3): a standing steal by player i: he lunges at the carrier's ball (see gameplay.steal). */
+function startSteal(ctx, state, i) {
+  const p = state.players[i];
+  p.act = 'steal'; p.actT = 0;
+  lunge(ctx, state, p);
+  state.aux.actHit &= ~(1 << i);
+}
+
+/** U72: his lunge follows the ball: velocity = the ball's + what closes the gap in 0.1 s, at most lungeMul x his top speed. */
+function lunge(ctx, state, p) {
+  const S = ctx.T.gameplay.steal, b = state.ball, dx = b.x - p.x, dy = b.y - p.y, d = sqrt(dx * dx + dy * dy) || 1, g = (d - 0.5) / (0.1 * d);
+  const vx = b.vx + dx * g, vy = b.vy + dy * g, v = sqrt(vx * vx + vy * vy), top = planSpeed(ctx.T, p) * S.lungeMul, k = v > top ? top / v : 1;
+  p.vx = vx * k; p.vy = vy * k;
+  p.actDir = atan2(dy, dx); p.face = p.actDir;
+}
+
+/** U72: chance of a standing steal by q on carrier o: where he stands to him, defender against attacker, the move he is in, legs. */
+export function stealChance(ctx, o, q) {
+  const S = ctx.T.gameplay.steal, ST = ctx.T.gameplay.player.stamina, SM = ST && ST.enabled ? ST.tackleTiredMul ?? 0 : 0;
+  const dx = q.x - o.x, dy = q.y - o.y, d = sqrt(dx * dx + dy * dy) || 1, c = (dx * cos(o.face) + dy * sin(o.face)) / d;   // 1 = in front of him
+  let pr = S.base + (c > 0 ? S.front * c : -S.behind * c) + S.perPoint * (q.attr.tackling - o.attr.dribbling);
+  if (o.skCd > 0) pr *= skillStealMul(ctx, o);
+  if (SM > 0) pr *= (1 - SM * (1 - q.stamina)) * (1 + SM * (1 - o.stamina));
+  return clamp(pr, S.clamp[0], S.clamp[1]);
+}
+
+/** U72: the foot of a standing steal meets the ball (one try per act). */
+function stealContact(ctx, state, i) {
+  const G = ctx.T.gameplay, S = G.steal, p = state.players[i], b = state.ball, aux = state.aux, bit = 1 << i, v = b.owner;
+  if (state.phase !== 'play' || ctx.foulBy >= 0 || (aux.actHit & bit) || v < 0 || (b.flags & HELD)) return;
+  const o = state.players[v];
+  if (o.team === p.team || (dist(p.x, p.y, b.x, b.y) > S.reach_m && dist(p.x, p.y, o.x, o.y) > S.bodyReach_m)) return;
+  aux.actHit |= bit;
+  if (rand(state) < stealChance(ctx, o, p)) {
+    if (rand(state) < S.pokeP) {
+      const a = p.actDir + (rand(state) - 0.5) * 1.6, s = lerp2(S.poke_mps, rand(state));
+      noteLoss(state, o.team);
+      b.owner = -1; kickBall(b, cos(a) * s, sin(a) * s, 0.5, 0, i); b.at.t = AT_NEVER;
+      b.lastTouch = i; b.lastTeam = p.team; aux.passTo = -1; aux.shot = 0; aux.noDirect = 0;
+    } else gain(state, i);   // (gain ends the act: he has it at his feet)
+    aux.noOwnId = v; aux.noOwnT = S.noOwn_s;
+    emit(ctx.events, state.tick, 'tackle', 'by', i, 'victim', v, 'won', 1, 'slide', 0);
+    return;
+  }
+  p.vx *= 0.2; p.vy *= 0.2;
+  const dx = p.x - o.x, dy = p.y - o.y, c = (dx * cos(o.face) + dy * sin(o.face)) / (sqrt(dx * dx + dy * dy) || 1);
+  const pf = ((c < -0.5 ? S.foulBehind : c < 0.5 ? S.foulSide : 0) - G.tackle.foulPerTackling * p.attr.tackling * 0.5) * (G.tackle.refereeMul[aux.ref] ?? 1);
+  if (!(pf > 0) || rand(state) >= pf) return;
+  ctx.foulBy = i; ctx.foulOn = v; ctx.foulX = o.x; ctx.foulY = o.y; ctx.foulKind = 1; ctx.foulPoss = 1; ctx.foulSub = c < -0.5 ? 3 : 2;
+  ctx.foulSev = G.tackle.sevBase * 0.5 + G.tackle.sevRand * rand(state);
+  knockDown(o, G.player.fallAfterFoul_s);
+  b.owner = -1;
+  emit(ctx.events, state.tick, 'tackle', 'by', i, 'victim', v, 'won', 0, 'slide', 0);
+}
+
+/**
  * Slide hitbox (capsule p → p + dir·hitboxLength, r hitboxRadius): ball first
  * or body (foul check). The body test reaches further (+0.36 m) than the ball
  * test (+ball radius), so a slide that meets the man and the ball on the same
@@ -1072,9 +1222,9 @@ function slideContacts(ctx, state, i) {
   const Tk = ctx.T.gameplay.tackle, p = state.players[i], b = state.ball, aux = state.aux, bit = 1 << i;
   const dx = cos(p.actDir), dy = sin(p.actDir);
   const ex = p.x + dx * Tk.hitboxLength_m, ey = p.y + dy * Tk.hitboxLength_m;
-  const ballOk = !(aux.slideBall & bit) && !(ctx.actBall >= 0) && !(b.flags & HELD) && b.z < 0.5;
+  const ballOk = !(aux.slideBall & bit) && !(ctx.actBall >= 0) && !(b.flags & HELD) && b.z < 0.5 && !((ballSkip(ctx, state) >> i) & 1);   // U72: (a clean A pass has already gone)
   const ballD = ballOk ? distToSeg(b.x, b.y, p.x, p.y, ex, ey) : 1e9;
-  if (ballD < Tk.hitboxRadius_m + ctx.BP.r) { if (slideWinBall(ctx, state, i)) return; }
+  if (ballD < Tk.hitboxRadius_m + ctx.BP.r + (Tk.ballReach_m ?? 0)) { if (slideWinBall(ctx, state, i)) return; }
   if (aux.slideBody & bit) return;
   for (let j = 0; j < state.players.length; j++) {
     const q = state.players[j];
@@ -1104,9 +1254,10 @@ function slideContacts(ctx, state, i) {
     } else if (b.owner === j) {
       // fair body challenge: the ball spills loose
       noteLoss(state, 1 - p.team);
-      b.owner = -1; b.vx = q.vx * 0.5 + cos(p.actDir) * 3; b.vy = q.vy * 0.5 + sin(p.actDir) * 3;
+      b.owner = -1; b.vx = q.vx * 0.5 + cos(p.actDir) * (Tk.spill_mps ?? 3); b.vy = q.vy * 0.5 + sin(p.actDir) * (Tk.spill_mps ?? 3);
+      if (Tk.spillVz_mps > 0) b.vz = Tk.spillVz_mps;   // U72: it jumps off the challenge
       b.lastTouch = i; b.lastTeam = p.team;
-      aux.noOwnId = j; aux.noOwnT = 0.3;
+      aux.noOwnId = j; aux.noOwnT = Tk.knockNoOwn_s ?? 0.3;
       emit(ctx.events, state.tick, 'tackle', 'by', i, 'victim', j, 'won', 1, 'slide', 1);
     }
     return;
@@ -1144,10 +1295,21 @@ function slideWinBall(ctx, state, i) {
   b.at.t = AT_NEVER;
   b.lastTouch = i; b.lastTeam = p.team;
   aux.kickId = i; aux.kickT = 0; aux.passTo = -1; aux.shot = 0; aux.noDirect = 0;
-  if (victim >= 0 && victim !== i) { aux.noOwnId = victim; aux.noOwnT = 0.3; }
+  if (victim >= 0 && victim !== i) { aux.noOwnId = victim; aux.noOwnT = ctx.T.gameplay.tackle.knockNoOwn_s ?? 0.3; }
   else if (justKicked >= 0) { aux.noOwnId = justKicked; aux.noOwnT = 0.3; }
   emit(ctx.events, state.tick, 'tackle', 'by', i, 'victim', victim, 'won', 1, 'slide', 1);
   return true;
+}
+
+/**
+ * U72: the ball is within a human's (longer) heading reach but still coming nearer: he waits for it, so that it meets his
+ * head and not the air beside him, unless it would drop under head height or the jump would end first.
+ */
+function meetsBetter(ctx, p, b, H) {
+  const dt = ctx.dt, dx = b.x - p.x, dy = b.y - p.y, d = dx * dx + dy * dy;
+  if (d < 0.35 * 0.35 || p.actT > H.jumpTime_s - 3 * dt) return false;
+  const nx = dx + (b.vx - p.vx) * dt, ny = dy + (b.vy - p.vy) * dt;
+  return nx * nx + ny * ny < d - 1e-4 && b.z + b.vz * dt > H.headZ_m[0];
 }
 
 /** Header / volley contact during a 'header' act (one contact per act). */
@@ -1162,7 +1324,8 @@ function headerContact(ctx, state, i, diving) {
     const D = H.dive, zc = b.z + ctx.BP.r;
     const hx = p.x + cos(p.face) * D.headFwd_m, hy = p.y + sin(p.face) * D.headFwd_m;
     if (distToSeg(b.x, b.y, p.x, p.y, hx, hy) > D.reach_m + (D.reachPerPoint_m ?? 0) * (hd - 5) || zc > D.z_m[1] + 0.25 || zc < D.z_m[0] - 0.2) return;
-  } else if (dist(p.x, p.y, b.x, b.y) > 0.9 + (H.reachPerPoint_m ?? 0) * (hd - 5) || b.z > H.headZ_m[1] + H.jumpBoost_m * (0.7 + 0.06 * hd) - ctx.BP.r) return;   // U5 heading reach
+  } else if (dist(p.x, p.y, b.x, b.y) > 0.9 + (H.reachPerPoint_m ?? 0) * (hd - 5) + (p.ctrl >= 0 ? H.human?.reach_m ?? 0 : 0) || b.z > H.headZ_m[1] + H.jumpBoost_m * (0.7 + 0.06 * hd) - ctx.BP.r) return;   // U5 heading reach
+  else if (p.ctrl >= 0 && H.human && meetsBetter(ctx, p, b, H)) return;   // U72
   // U5-fix-game (D-U5-fix-game-5): an aerial duel — an opponent in a header act within duel_m:
   // this contact happens with p = clamp(0.5 + duelPerPoint·(heading − his heading)); else the duel is lost
   if (H.duelPerPoint > 0 && !diving) {
@@ -1178,6 +1341,7 @@ function headerContact(ctx, state, i, diving) {
   }
   aux.actHit |= bit; ctx.actBall = i;
   const t0 = p.actT;
+  if (p.ctrl >= 0 && ctx.stickMag[p.ctrl] > 0) p.actDir = ctx.stickAng[p.ctrl];   // U72: the stick at the contact aims it
   const aim = assistedAim(ctx, state, i, p.actDir);
   if (b.z < G.controls.volleyMaxZ_m - ctx.BP.r && !diving) {
     const S = G.kicks.shot, V = G.kicks.volley;
@@ -1502,6 +1666,7 @@ export function possession(ctx, state) {
       if (q.sentOff || isScripted(q.act)) continue;
       if (aux.kickId === j && aux.kickT < KICKER_IGNORE_S) continue;
       if (aux.noOwnId === j && aux.noOwnT > 0) continue;
+      if (((ctx.BP.skip >> j) & 1) || (q.ctrl >= 0 && b.z > 0.4 && state.ctl[q.ctrl].shootT < -1)) continue;   // U72: a clean A pass; a header is on its way
       const qx = b.x - q.x, qy = b.y - q.y, d = sqrt(qx * qx + qy * qy);
       const gkBox = isGK(j) && objInPenaltyBox(q, defendedEnd(q.team, state.half)) && !(aux.bpRule && bpBanned(state, q.team));   // U21: back pass → trapped as a team-mate
       const mate = q.team === b.lastTeam;
@@ -1701,7 +1866,7 @@ function challengeFoul(ctx, state, o) {
   const fx = _sc[1], fy = _sc[0];
   for (let j = (1 - o.team) * 11; j < (1 - o.team) * 11 + 11; j++) {
     const q = state.players[j];
-    if (q.sentOff || isBusy(q) || isGK(j) || q.act === 'skill') continue;   // U17/R2: a bitten defender lunges away
+    if (q.sentOff || isBusy(q) || isGK(j) || q.act === 'skill' || robbed(state, j)) continue;   // U17/R2: a bitten defender lunges away
     const dx = q.x - o.x, dy = q.y - o.y, d2 = dx * dx + dy * dy;
     if (d2 > R2 || d2 < 1e-9) continue;
     const d = sqrt(d2), c = (dx * fx + dy * fy) / d;

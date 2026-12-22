@@ -39,7 +39,7 @@ test('every clip in data/anim loads, validates and compiles (+ mirrors)', () => 
     assert.ok(v.ok, `${n}: ${v.errors.join('; ')}`);
   }
   assert.deepEqual(lib.errors, {});
-  assert.equal(lib.names().length, Object.keys(JSONS).length + 7);     // + dive_R, gk_shuffle_R, slide_R (U13), dive_low_R (U15), skill_cut_R (U16/R1), skill_elastico_R (U60), skill_roulette_R (U17/R2)
+  assert.equal(lib.names().length, Object.keys(JSONS).length + 8);     // + dive_R, gk_shuffle_R, slide_R (U13), dive_low_R (U15), skill_cut_R (U16/R1), skill_elastico_R (U60), skill_roulette_R (U17/R2), steal_R (U72)
   for (const n of lib.names()) {
     const c = lib.get(n);
     assert.equal(c.rot.length, c.nKeys * NJ * 3);

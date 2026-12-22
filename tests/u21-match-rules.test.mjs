@@ -89,6 +89,10 @@ test('U21 rules absent / empty: the pre-U21 engine, hash for hash (pinned from t
   const u58 = JSON.stringify([G.foulSeq.runOn_s, G.cards.lastMan_m, SPc.kickoffToMate]);
   const u58off = () => { G.foulSeq.runOn_s = 0; G.cards.lastMan_m = 0; SPc.kickoffToMate = false; };
   const u58back = () => { [G.foulSeq.runOn_s, G.cards.lastMan_m, SPc.kickoffToMate] = JSON.parse(u58); };
+  // U72 (slides that knock the ball away) too
+  const Tk = G.tackle, KK = K.tackleKnock, u72 = JSON.stringify([KK.v_mps, KK.vz_mps, Tk.knockNoOwn_s, Tk.ballReach_m, Tk.spill_mps, Tk.spillVz_mps, Tk.victimMul]);
+  const u72off = () => { KK.v_mps = [8, 12]; KK.vz_mps = [0, 1]; Tk.knockNoOwn_s = 0.3; Tk.ballReach_m = 0; Tk.spill_mps = 3; Tk.spillVz_mps = 0; Tk.victimMul = 1; };
+  const u72back = () => { [KK.v_mps, KK.vz_mps, Tk.knockNoOwn_s, Tk.ballReach_m, Tk.spill_mps, Tk.spillVz_mps, Tk.victimMul] = JSON.parse(u72); };
   const u57off = () => { G.match.outRun_s = 0; G.match.fkSetupWait_s = 0; K.shot.powerMul = 1; K.header.powerMul = 1; K.thruPass.powerMul = 1; K.loftPass.freeKickMul = 1; G.dribble.trapGround_mps = 0; SPc.fkMark = undefined; SPc.fkBox = null; SPc.fkZone = null; };
   const u57back = () => { [G.match.outRun_s, G.match.fkSetupWait_s, K.shot.powerMul, K.header.powerMul, K.thruPass.powerMul, K.loftPass.freeKickMul, G.dribble.trapGround_mps, SPc.fkMark, SPc.fkBox, SPc.fkZone] = JSON.parse(u57); if (SPc.fkMark === null) SPc.fkMark = undefined; };
   const play = (extra) => {
@@ -102,15 +106,15 @@ test('U21 rules absent / empty: the pre-U21 engine, hash for hash (pinned from t
     try {
       G.dribble.firstTouch.enabled = false; G.kicks.thruPass.ahead_m = [3, 22]; G.kicks.throwIn.toMate = null; T.ai.roles.receive.brake = false; T.ai.carrier.shotErr = null; T.ai.roles.turbo = null;
       T.ai.formations.boxFloor_m = 0; R.pin = undefined; R.follow = undefined; R.gapRun = undefined; R.dummy = undefined; T.ai.utility.throughShort = undefined;
-      u57off(); u58off();
+      u57off(); u58off(); u72off();
       const st = play(extra);
       assert.deepEqual(st.score, [1, 0]);   // U66: goal, keepers (was 0-0, 723762398); U65: goal ×1.2 and ratings with one decimal (was [0, 1], 2622139361)
       assert.equal(hashState(st), 3042710440, JSON.stringify(extra));
     } finally { G.dribble.firstTouch.enabled = ft0; G.kicks.thruPass.ahead_m = ah0; G.kicks.throwIn.toMate = tm0; T.ai.roles.receive.brake = rb0; T.ai.carrier.shotErr = se0; T.ai.roles.turbo = tb0;
-      [T.ai.formations.boxFloor_m, R.pin, R.follow, R.gapRun, R.dummy, T.ai.utility.throughShort] = JSON.parse(u55); u57back(); u58back(); }
+      [T.ai.formations.boxFloor_m, R.pin, R.follow, R.gapRun, R.dummy, T.ai.utility.throughShort] = JSON.parse(u55); u57back(); u58back(); u72back(); }
     const st = play(extra);
     assert.deepEqual(st.score, [0, 2]);   // U66: goal, keepers, loft assist (was 1-2, 2581971658); U65 goal, tenths: was 0-0; U58 foul run-on / last-man red / kick-off to a mate: was 1-0; U57 run-on / power / cushion / free-kick set-up: was 0-1; U55 low block + its attack: was 0-0; U54 CPU turbo: was 0-1; U27 CPU strike error (ai.carrier.shotErr): was 0-0
-    assert.equal(hashState(st), 451354811, `U22 + U25 + U26 + U27 + U54 + U55 + U57 + U58 ${JSON.stringify(extra)}`);   // U65 (D-U65-1, 2), was 141740712; U58 (D-U58-1..3), was 3856102076; U57 (D-U57-*), was 2528535627; U55 low block + its attack (D-U55-*), was 3955155204; U54 CPU turbo (D-U54-2), was 4180694251; U27 CPU strike error, was 2237975688; U26 braking receiver, was 2565690641; U25 throwIn.toMate (R0 throw fix), was 1428595346
+    assert.equal(hashState(st), 463737263, `U22 + U25 + U26 + U27 + U54 + U55 + U57 + U58 + U72 ${JSON.stringify(extra)}`);   // U72 (D-U72-2), was 451354811; U65 (D-U65-1, 2), was 141740712; U58 (D-U58-1..3), was 3856102076; U57 (D-U57-*), was 2528535627; U55 low block + its attack (D-U55-*), was 3955155204; U54 CPU turbo (D-U54-2), was 4180694251; U27 CPU strike error, was 2237975688; U26 braking receiver, was 2565690641; U25 throwIn.toMate (R0 throw fix), was 1428595346
   }
 });
 

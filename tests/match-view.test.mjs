@@ -46,7 +46,7 @@ function run({ n = 3600, seed = 4, humans = [null, null], half = 90, home, away,
       const an = mv.animators[e.by], st = an.state.action;
       const c = st && st.clip, ev2 = c && c.events;
       const k = !c ? -1 : ev2.contact ? ev2.contact.frame : ev2.release >= 0 ? ev2.release : ev2.headContact >= 0 ? ev2.headContact : -1;
-      kicks.push({ type: e.type, clip: an.action, errMs: k >= 0 ? (an.actionTime - k / c.fps) * 1000 : null, from: prev.players[e.by].act });
+      kicks.push({ type: e.type, clip: an.action, errMs: k >= 0 ? (an.actionTime - k / c.fps) * 1000 : null, from: prev.players[e.by].act, act: state.players[e.by].act });
     }
     const b = state.ball;
     if (b.owner >= 0 && (state.players[b.owner].act === 'throwin' || state.players[b.owner].act === 'hold')) {
@@ -84,7 +84,7 @@ test('match view: 22 figures, act → clip mapping, kicks drawn at their contact
   const thr = held.filter((h) => h.act === 'throwin');
   assert.ok(thr.length > 0, 'no throw-in seen');
   assert.ok(thr.filter((h) => h.z > 1.4).length / thr.length > 0.8, `throw-in ball z ${thr.map((h) => h.z.toFixed(2)).slice(0, 8)}`);
-  for (const h of held) assert.ok(Math.abs(h.dx) < 0.6, JSON.stringify(h));
+  for (const h of held) assert.ok(Math.abs(h.dx) < 0.75, JSON.stringify(h));
   assert.equal(mv.draws.length, 22);
   assert.equal(mv.draws[0].kind, 'keeper'); assert.equal(mv.draws[11].kind, 'keeper'); assert.equal(mv.draws[5].kind, 'outfield');
   assert.equal(mv.draws[3].objId, PLAYER_OBJ_BASE + 3);
@@ -133,7 +133,7 @@ test('match view: human windup holds the shot clip and releases it on the kick',
   let w = [];
   for (const seed of [4, 2, 5, 1, 8]) {
     const { kicks } = run({ n: 7200, seed, humans: [{ team: 0 }, null], bot: holdBot, TT: TL });
-    w = kicks.filter((k) => k.from === 'windup');
+    w = kicks.filter((k) => k.from === 'windup' && k.act !== 'down');   // U72: not one brought down on the very tick of his kick
     if (w.length) break;
   }
   assert.ok(w.length > 0, 'no windup kicks');

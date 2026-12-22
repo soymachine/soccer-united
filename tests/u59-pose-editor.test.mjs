@@ -70,7 +70,7 @@ test('match motion: cut / drag-back / stepover / knock-on / slide follow their t
   // sampling: clip time at the match view's rate, clamped to the clip
   const s = sampleMotion(r0, r0.dur_s * 2);
   assert.equal(s.i, r0.n); assert.ok(s.clipT <= r0.clipDur_s + 1e-9);
-  assert.ok(hasMotion('slide_R') && !hasMotion('run') && Object.keys(MOTION_CLIPS).length === 10);
+  assert.ok(hasMotion('slide_R') && !hasMotion('run') && Object.keys(MOTION_CLIPS).length === 12);
   assert.equal(motionOf('run', { T }), null);
   // deterministic
   assert.deepEqual(motionOf('skill_cut', { T, speed: 4, face: 1 }), motionOf('skill_cut', { T, speed: 4, face: 1 }));

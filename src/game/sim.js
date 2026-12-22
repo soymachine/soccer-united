@@ -40,7 +40,7 @@ import { contactsToEvents } from './events.js';
 import { initIntercept, predictBall, timesToBall } from './ai/intercept.js';
 import { initControl, readSticks, controlAftertouch, controlHumans, sprintEnergy, sprintMul } from './control.js';
 import { aiThink, initAI } from './ai/team.js';
-import { executeRequests, stepActs, keeperSaves, dribble, possession, loseOnReverse, deflectBehind, startRoll } from './actions.js';
+import { executeRequests, stepActs, keeperSaves, ballSkip, readPass, dribble, possession, loseOnReverse, deflectBehind, startRoll } from './actions.js';
 import { rand } from '../engine/math/prng.js';
 import { rules, initMatch, halfLength } from './rules.js';
 import { buildAiView, compileDuties, tacSig, adjBand, adjMods, NF } from './tactics.js';
@@ -177,9 +177,11 @@ export function warmUpPhysics(T) {
 // ---------------------------------------------------------------------------
 
 const WARM_HALF_S = 100;          // s per half of each warm-up match
+// U72: seeds 101-106 -> 401-406: with the new pass / steal rules the old matches no longer met a rare branch of the AI's decide()
+// (deopts in the first real match: 859 -> 1440 B/tick on seed 5; now ~380).
 const WARM_PLAN = [               // [seed, formation0, formation1, slot0 team (-1 none), slot1 team]
-  [101, '4-4-2', '4-3-3', -1, -1], [102, '5-3-2', '4-4-2', 0, -1], [103, '3-5-2', '4-5-1', 1, -1],
-  [104, '4-3-3', '5-3-2', 0, 1], [105, '4-5-1', '3-5-2', -1, -1], [106, '4-4-2', '4-4-2', -1, 0],
+  [401, '4-4-2', '4-3-3', -1, -1], [402, '5-3-2', '4-4-2', 0, -1], [403, '3-5-2', '4-5-1', 1, -1],
+  [404, '4-3-3', '5-3-2', 0, 1], [405, '4-5-1', '3-5-2', -1, -1], [406, '4-4-2', '4-4-2', -1, 0],
 ];
 const WARM_REPLAY = 20;           // ticks replayed from each AI-only snapshot (one every 60 ticks)
 // U9-fix: shots are rare in the warm-up matches, so the keeper's shot path (ai/keeper.js keeperThreat,
@@ -483,6 +485,7 @@ function stepCtx(ctx, state, inputs) {
   if (state.half >= 5) shootoutHold(ctx, state);        // knockout shootout (rules.js): only taker / keeper act
   if (b.owner >= 0 && (b.flags & HELD) && isGK(b.owner) && state.phase === 'play') clearKeeperBox(ctx, state);
   // 3. kinematics
+  readPass(ctx, state);                                // U72: a human A pass is read a moment after the kick
   movePlayers(ctx, state);
   sprintEnergy(ctx, state);                            // U10: sprint energy drain / recharge (control.js)
   // 4. actions
@@ -493,6 +496,7 @@ function stepCtx(ctx, state, inputs) {
   // 5. ball
   const live = state.phase === 'play' || state.phase === 'goal' || state.phase === 'shootout' || state.phase === 'out';   // U57: the ball rolls on after going out   // shootout pause: the last kick rolls on
   if (live && !(b.flags & HELD)) {
+    ctx.BP.skip = ballSkip(ctx, state);                // U72
     const ignoreB = state.aux.kickT < 0.2 ? state.aux.kickId : -1;
     stepBallTick(b, ctx.BP, ctx.goals, state.players, b.owner, ignoreB, state, ctx.contacts);
     contactsToEvents(ctx.contacts, state.tick, ev);

@@ -33,7 +33,8 @@ export const ACTS = Object.freeze(['idle', 'run', 'dribble', 'windup', 'kick', '
   'getup',     // U4 (D-U4-game-0): every 'down' ends with 'getup' (foulSeq.getup_s) before 'idle'
   'divehead', 'roll',     // U13 (D-U13-2/3): diving header (then 'down'), tumble after a hard foul (then 'down')
   'skill',                // U16/R1 (D-U16-R1-1): a dribbling move (cut / knock-on / drag-back …; subtype p.skill, src/game/skills.js)
-  'trap']);               // U22 (D-U22-B1): a first touch with the thigh / chest (p.actDir = part 0 foot, 1 thigh, 2 chest; + 4 a heavy touch)
+  'trap',                 // U22 (D-U22-B1): a first touch with the thigh / chest (p.actDir = part 0 foot, 1 thigh, 2 chest; + 4 a heavy touch)
+  'steal']);              // U72 (D-U72-3): standing steal, a foot at the carrier's ball
 export const ROLES = Object.freeze(['GK', 'DF', 'MF', 'FW']);
 export const EVENT_KINDS = Object.freeze(['kick', 'bounce', 'post', 'goal', 'out', 'foul', 'card', 'whistle', 'save', 'tackle', 'phase',
   'net', 'deflect',      // B2/S6a: + net (ball hits a net panel), deflect (ball off a player body)
@@ -764,7 +765,7 @@ export function hashState(state) {
     for (let s = 0; s < 2; s++) {
       const c = state.ctl[s];
       h.q(c.fireT, Q.TIME).bool(c.prevFire).bool(c.prevFire2).i32(c.atKicker).q(c.switchT, Q.TIME).q(c.aim, Q.TIME).q(c.nbT ?? -1, Q.TIME);
-      if (c.prevShoot || (c.shootT ?? -1) >= 0 || (c.lockK ?? -2) !== -2) h.u32(3).q(c.shootT ?? -1, Q.TIME).bool(c.prevShoot).i32(c.lockK ?? -2);   // U7: only when used (older goldens unchanged)
+      if (c.prevShoot || (c.shootT ?? -1) !== -1 || (c.lockK ?? -2) !== -2) h.u32(3).q(c.shootT ?? -1, Q.TIME).bool(c.prevShoot).i32(c.lockK ?? -2);   // U7: only when used (older goldens unchanged)
       if (c.prevThru || (c.loftT ?? -1) >= 0 || (c.thruT ?? -1) >= 0 || c.assist || (c.asOwn ?? -2) !== -2 || (c.tx ?? -1) >= 0) {   // U9: only when used
         h.u32(4).q(c.loftT ?? -1, Q.TIME).q(c.thruT ?? -1, Q.TIME).bool(!!c.prevThru).i32(c.assist | 0).i32(c.asOwn ?? -2).q(c.tx ?? -1, Q.POS).q(c.ty ?? -1, Q.POS);
       }

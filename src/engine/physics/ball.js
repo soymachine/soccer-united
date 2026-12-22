@@ -111,6 +111,7 @@ export function makeBallParams(T, out = {}, opts = null) {
   // defaults chosen to match the rig (shoulder half-width ≈ 0.3 m, head top ≈ 1.85 m).
   out.bodyR = B.playerBodyRadius_m ?? 0.3;
   out.bodyH = B.playerBodyHeight_m ?? 1.85;
+  out.skip = 0;                                    // U72: bit mask of bodies the ball passes this tick (actions.ballSkip)
   // aftertouch (§3.3)
   out.atWindow = A.window_s;
   out.atCurlRate = A.curlRate_hz;

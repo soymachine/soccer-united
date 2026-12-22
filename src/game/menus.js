@@ -1211,8 +1211,8 @@ export function createMenus({ teams, options, env }) {
     ['', 'SPRINT X2 (TOUCH D): SIDE CUT FWD PUSH'],
     ['', 'BACK DRAG BACK-DIAG SPIN NONE ELASTICO'],   // U60: kind 4 = elastico
     ['WITHOUT THE BALL', 'FIRE: SWITCH, THE STICK PICKS WHO'],
-    ['', 'B: SLIDE TACKLE  X: HEADER / VOLLEY'],   // U57 (controls.tackleOnB): B tackles, X heads, FIRE switches on the press
-    ['', 'Y LB RB: SWITCH  AIR BALL: X/FIRE=HEAD'],
+    ['', 'B: SLIDE TACKLE  X NEAR THE BALL: STEAL'],   // U72: X at a carrier = standing steal   // U57 (controls.tackleOnB): B tackles, X heads, FIRE switches on the press
+    ['', 'Y LB RB: SWITCH  AIR BALL: X EARLY=HEAD'],
     ['', 'HIGH BALL: CHEST/THIGH, SKILL = TOUCH'],   // U22 (D-U22-B1): graded first touch by skill
     ['KEEPER', 'KEEPER KEY OR PAD LT+RT: TAKE/LEAVE HIM'],
     ['', 'A: LOW DIVE  B: MID DIVE  X: RUSH OUT'],

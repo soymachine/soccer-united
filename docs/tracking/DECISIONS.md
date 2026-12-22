@@ -2640,3 +2640,15 @@ browser tests.
 
 ## D-U71-1 — The roulette's ball path is drawn, not simulated (2026-12-22)
 - A real drag-back needs the ball to stop and come back. Changing the sim's ball would change balance, hashes and the network protocol for a look; the move is protected from tackles anyway. So the view draws the path and joins the sim's ball at both ends.
+
+## D-U72-1 — A human A pass is protected at the passer's feet and read late (2026-12-22)
+- Measured: short passes were cut or bounced off a body, not slowed by the grass. CPU opponents turned onto the line on the tick of the kick. A 0.3 s reading time and 0.16 s without contacts at the feet keep interceptions (about 1 in 4) but not at once. CPU passes are unchanged.
+
+## D-U72-2 — A slide that meets the ball knocks it away (2026-12-22)
+- Faster knock, and the tackled man leaves the ball for 0.9 s. The pass-through is limited to the victim of a slide or steal: the first version also let shots through a keeper who had just touched them (keeper probe 36 -> 55 goals of 244; back to 36).
+
+## D-U72-3 — Standing steal on SHOOT (2026-12-22)
+- SHOOT had no use next to a carrier; B stays the slide. Chance = where he stands to the carrier + 5 points per attribute point of tackling against dribbling. A miss leaves him off balance for the rest of the act. The CPU keeps its automatic steal (same balance) with the new animation.
+
+## D-U72-4 — Early header press (2026-12-22)
+- The press is remembered instead of asking for a 0.1 s window. The stick at the contact aims the header.

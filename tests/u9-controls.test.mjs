@@ -91,7 +91,7 @@ function shotPeak(ticks) {
 }
 
 test('SHOOT bar: a short tap is a ground shot, a full bar is a high one (real ball sim)', () => {
-  const low = shotPeak(2), mid = shotPeak(Math.round(C.barTime_s * 60 * 0.5)), high = shotPeak(Math.round(C.barTime_s * 60));
+  const B = C.shotBarTime_s || C.barTime_s, low = shotPeak(2), mid = shotPeak(Math.round(B * 60 * 0.5)), high = shotPeak(Math.round(B * 60));
   assert.ok(low.peak < 0.6, `tap: peak ${low.peak.toFixed(2)} m (ground)`);
   assert.ok(high.peak > 2.5, `full bar: peak ${high.peak.toFixed(2)} m (high)`);
   assert.ok(low.peak <= mid.peak && mid.peak <= high.peak, `monotonic ${low.peak.toFixed(2)} ${mid.peak.toFixed(2)} ${high.peak.toFixed(2)}`);
@@ -147,8 +147,9 @@ test('Y bar: the through ball is played ahead of the runner and he runs onto it'
   // front of the passer and the bar sets the distance (dist_m [8, 40]: 15 ticks = f 0.45 → ~24 m, the spot
   // 12 m ahead of the runner); the mate who gets there first (6) is named and runs onto it. Before (U9-U22)
   // the ball snapped to the mate inside the stick's cone. U57 (thruPass.powerMul 1.35): the same spot is now
+  // U72: f 0.27 of the bar whatever its time
   // 9 ticks (f 0.27 → 16.7 m × 1.35 ≈ 22.5 m, as 15 ticks before)
-  const ev = run(st, sim, 300, (t, o) => { inputFromVector(0, -1, false, false, o, false, t < 9); }, (t) => {
+  const ev = run(st, sim, 300, (t, o) => { inputFromVector(0, -1, false, false, o, false, t < Math.round(0.27 * C.barTime_s * 60)); }, (t) => {
     if (kt < 0 && st.ball.owner !== i && Math.hypot(st.ball.vx, st.ball.vy) > 3) { kt = t; ry = st.players[r].y; }
     return st.ball.owner >= 0 && st.ball.owner !== i;
   });

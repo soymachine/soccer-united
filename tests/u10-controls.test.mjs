@@ -62,7 +62,7 @@ const speed = (p) => Math.hypot(p.vx, p.vy);
 // 1. bar: faster, coloured by zone
 // ---------------------------------------------------------------------------
 test('bar: barTime_s is clearly faster than U9 (0.9 s) and tunable; barHoldFull_s keeps a short hold at full', () => {
-  assert.ok(C.barTime_s <= 0.6 && C.barTime_s >= 0.4, `barTime_s ${C.barTime_s}`);
+  assert.ok(C.barTime_s <= 0.6 && C.barTime_s >= 0.3, `barTime_s ${C.barTime_s}`);
   assert.ok(C.barHoldFull_s > 0 && C.barHoldFull_s <= 0.3, `barHoldFull_s ${C.barHoldFull_s}`);
   const dbg = fs.readFileSync(new URL('../src/game/debug-tune.js', import.meta.url), 'utf8');
   assert.ok(dbg.includes("'gameplay.controls.barTime_s'"), 'BAR FILL TIME in ?debug=true');

@@ -166,7 +166,7 @@ test('controls help text: FIRE = switch, B = slide (U57; was tap = switch, hold 
   // U8 (D-U8-1): the help moved to HOW TO PLAY; the switch follows the stick / time to the ball
   // U57 (controls.tackleOnB, owner): B tackles, X heads, FIRE switches on the press
   assert.ok(src.includes("'FIRE: SWITCH, THE STICK PICKS WHO'"));
-  assert.ok(src.includes("'B: SLIDE TACKLE  X: HEADER / VOLLEY'"));
+  assert.ok(src.includes("'B: SLIDE TACKLE  X NEAR THE BALL: STEAL'"));
   const lines = [...src.matchAll(/\['(?:[A-Z ]*)', '([^']+)'\]/g)].map((m) => m[1]);
   for (const l of lines) assert.ok(l.length <= 39, `help line fits 320 px: ${l}`);
 });

@@ -32,6 +32,7 @@ export const MOTION_CLIPS = Object.freeze({
   skill_cut: { kind: SK.CUT, mirror: true }, skill_cut_R: { kind: SK.CUT, mirror: false },
   skill_dragback: { kind: SK.DRAGBACK, mirror: false }, skill_knockon: { kind: SK.KNOCKON, mirror: false },
   slide: { kind: 'slide' }, slide_R: { kind: 'slide' },
+  steal: { kind: 'steal' }, steal_R: { kind: 'steal' },   // U72
 });
 
 export const hasMotion = (name) => Object.prototype.hasOwnProperty.call(MOTION_CLIPS, name);
@@ -59,7 +60,13 @@ export function motionOf(name, { T, lib, speed = 5, face = 0 } = {}) {
     X.push(p.x); Y.push(p.y); F.push(unwrapped); BX.push(b.x); BY.push(b.y);
   };
   const cosF = Math.cos(face), sinF = Math.sin(face);
-  if (spec.kind === 'slide') {
+  if (spec.kind === 'steal') {   // U72: actions.startSteal / stepActs 'steal'
+    const S = G.steal, v0 = speed;
+    p.vx = cosF * v0; p.vy = sinF * v0; n = Math.round(S.dur_s / dt); withBall = false;
+    push();
+    for (let t = 0; t < n; t++) { p.x += p.vx * dt; p.y += p.vy * dt; if ((t + 1) * dt > S.hit_s[1]) { p.vx *= 0.88; p.vy *= 0.88; } push(); }
+    note = `robo de pie: ${v0.toFixed(1)} m/s de zancada, ${S.dur_s} s`;
+  } else if (spec.kind === 'slide') {
     const Tk = G.tackle;
     const v0 = Math.max(speed, Tk.slideMinV_mps) + Tk.slideBoost_mps;
     p.vx = cosF * v0; p.vy = sinF * v0;

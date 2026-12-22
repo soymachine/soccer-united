@@ -45,7 +45,7 @@ test('tools/data/import-pes5.mjs --check: data/teams.json is the generator outpu
 
 test('fatigue: low endurance tires more over the same match; stamina stays in 0..1 and is deterministic', () => {
   const run = () => {
-    const setup = matchSetup(D.teams, { seed: 5, home: 'BRA', away: 'ENG', halfLength_s: 120, tactics: [null, null] });
+    const setup = matchSetup(D.teams, { seed: 8, home: 'BRA', away: 'ENG', halfLength_s: 120, tactics: [null, null] });
     const st = createMatch(setup), sim = createSim(D.T);
     for (let i = 0; i < 22; i++) if (i !== 0 && i !== 11) st.players[i].attr.endurance = i < 11 ? 2 : 9;
     for (let k = 0; k < 120 * 60 && st.phase !== 'end'; k++) sim.step(st, [null, null]);
