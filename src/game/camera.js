@@ -107,6 +107,7 @@ export function createCamera(T, { w = 320, h = 256 } = {}) {
   setLimits();
   const leadHz = C.leadSmooth_hz ?? 6;
   const windLead = C.windupLead_px ?? 0;
+  const FK_CAM = { near_m: 40, past_m: 9, ball: 0.41 };   // U73: ball = how far from the middle of the view it may be (of its height)
   const reverseHy = C.snapReverse_px ?? 1.6, snapHy = C.snapHysteresis_px ?? 0.5;
   // U16 J1: single-player framing (camera.json solo)
   const SO = C.solo || {};
@@ -118,7 +119,7 @@ export function createCamera(T, { w = 320, h = 256 } = {}) {
     get w() { return w; }, get h() { return h; },
     mode: 'follow', focusId: -1, focusAny: false, sx: 0, sy: 0,
     // smoothed lead / bias (world px)
-    lx: 0, ly: 0, bias: 0,
+    lx: 0, ly: 0, bias: 0, fkx: 0, fky: 0,
     // scripted pan
     pan: { sx: 0, sy: 0, tx: 0, ty: 0, t: 0, dur: 0, solo: false },
     // snap direction memory (ping-pong guard)
@@ -254,6 +255,22 @@ export function createCamera(T, { w = 320, h = 256 } = {}) {
       else cam.bias = bias;
       tx += cam.lx; ty += cam.ly + cam.bias;
       ty += endPull(b.y);
+      // U73: a human free kick near the goal — the view leans to the goal, as far as the ball stays in it: the line is
+      // drawn to the goal and past the bar (hud.drawFkAim)
+      const r = state.phase === 'freekick' ? state.restart : null;
+      let gx = 0, gy = 0;
+      if (r && r.takerId >= 0 && state.half < 5 && state.players[r.takerId].ctrl >= 0) {
+        const end = attackSign(r.team, state.half) > 0 ? PX.length : 0, d = Math.abs(end - b.y * SY) / SY;
+        if (d < FK_CAM.near_m && Math.abs(b.x * SX - PX.width / 2) / SX < FK_CAM.near_m) {
+          const s = end > 0 ? 1 : -1, room = h * FK_CAM.ball - Math.abs(ty - b.y * SY);
+          const want = Math.max(0, (d + FK_CAM.past_m) * SY - h / 2 - (ty - b.y * SY) * s);
+          gy = s * Math.max(0, Math.min(want, room));
+          gx = clamp((PX.width / 2 - b.x * SX) * 0.6, -w * 0.28, w * 0.28);
+        }
+      }
+      if (dt > 0) { const k = 1 - Math.exp(-leadHz * 0.6 * dt); cam.fkx += (gx - cam.fkx) * k; cam.fky += (gy - cam.fky) * k; }   // lint-allow: presentation
+      else { cam.fkx = gx; cam.fky = gy; }
+      tx += cam.fkx; ty += cam.fky;
     }
     out[0] = tx - w / 2; out[1] = ty - h / 2;
     return out;

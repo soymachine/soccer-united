@@ -47,6 +47,7 @@ export function initAI(ctx) {
     line: new Float64Array(2),      // defensive line depth per team (m from own goal), shape.prepareShape
     ballD: new Float64Array(2),     // ball depth per team (m from own goal)
     dfAvg: new Float64Array(2),     // mean home depth of the team's defenders (formation)
+    sq: new Float64Array(2).fill(1), sqAt: new Float64Array(2),   // U73: how much each block closes up on a big pitch, and around which depth (shape.squeezeOf)
     lineState: new Int8Array(2),    // U5: −1 drop, 0 hold, +1 step up (trap)
     offLine: new Float64Array(2),   // U5: offside line team t attacks (depth from t's own goal)
     offLineV: new Float64Array(2),  // U5b: speed at which that line steps toward team t (m/s, ≥ 0)

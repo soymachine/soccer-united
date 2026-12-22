@@ -78,7 +78,7 @@ import { applyAftertouch } from '../engine/physics/ball.js';
 import { TAU, sincosAt } from '../engine/math/dmath.js';
 import { BALL_FLAGS, NUM_PLAYERS } from './state.js';
 import { CX, CY, GOAL, LENGTH, PENALTY_BOX, defendedEnd, objInPenaltyBox } from './pitch.js';
-import { startDive, diveHeadTarget } from './actions.js';
+import { startDive, diveHeadTarget, fkNear } from './actions.js';
 import {
   REQ, cos, sin, atan2, wrapAngle, DEG, abs, clamp, dist, distToSeg, sqrt, isScripted, isGK, setControl,
   attackAngle, attackGoalY, planSpeed, otherSlot, RESTART_LOFT, RESTART_THRU, RESTART_SHOT
@@ -281,7 +281,10 @@ export function controlHumans(ctx, state, inputs) {
       c.nbT = -1;
       if (!state.restart || state.restart.takerId !== i) { c.fireT = -1; c.shootT = -1; c.loftT = -1; c.thruT = -1; continue; }
       ctx.ivx[i] = 0; ctx.ivy[i] = 0;
-      if (mag > 0) c.aim = clampAim(state, ctx.stickAng[s]);
+      // U73: a free kick near the goal is aimed finely: the stick turns the line (slowly around the goal, quickly
+      // away from it) instead of snapping to its 16 directions, and SHOOT waits until the taker is ready
+      const near = fkNear(ctx.T, state, p.team), FK = ctx.T.gameplay.kicks.fkShot;
+      if (mag > 0) c.aim = near ? turnAim(state, c.aim, ctx.stickAng[s], FK, dt) : clampAim(state, ctx.stickAng[s]);
       p.face = c.aim;
       // U39-fix (owner): a corner / free kick also takes the open-play B lofted pass and Y through pass (their
       // bars), and SHOOT = a shot (a corner's SHOOT was a power cross; the cross stays on a held A)
@@ -297,6 +300,14 @@ export function controlHumans(ctx, state, inputs) {
         if (!thru || fire2 || c.thruT >= barMax(C)) { requestTo(ctx, i, REQ.RESTART, c.aim, barFrac(C, c.thruT), RESTART_THRU); c.thruT = -1; c.fireT = -1; }
         continue;
       }
+      if (near && (pressS || c.shootT >= 0)) {     // U73: the lift by the bar (kicks.fkShot), its line on the pitch (hud.drawAim)
+        if (state.aux.spWait > 0) { c.shootT = -1; continue; }
+        if (pressS) c.shootT = 0; else if (shoot) c.shootT += dt;
+        if (c.shootT >= 0 && (releaseS || c.shootT >= FK.barTime_s + (C.barHoldFull_s ?? 0.25))) {
+          requestTo(ctx, i, REQ.RESTART, c.aim, fkFrac(FK, c.shootT), RESTART_SHOT); c.shootT = -1; c.fireT = -1;
+        }
+        continue;
+      }
       // U7: SHOOT on a set piece = a driven kick with the power of the SHOOT hold
       if (pressS) c.shootT = 0; else if (shoot && c.shootT >= 0) c.shootT += dt;
       if (c.shootT >= 0 && (releaseS || c.shootT >= barMax(C, true))) {
@@ -304,7 +315,7 @@ export function controlHumans(ctx, state, inputs) {
       }
       if (press) c.fireT = 0;
       else if (fire && c.fireT >= 0) c.fireT += dt;
-      const auto = state.phaseT >= C.autoTakeAfter_s;
+      const auto = state.phaseT >= (near ? FK.autoTake_s : C.autoTakeAfter_s);
       if ((release && c.fireT >= 0) || c.fireT >= C.holdMax_s || auto) {
         const held = !isTap(C, c.fireT, dt);
         request(ctx, i, REQ.RESTART, c.aim, held ? holdPower(C, c.fireT, dt) : -1);
@@ -795,6 +806,16 @@ function clampAim(state, a) {
   if (!r || r.kind !== 'throw') return a;
   const perp = r.x < CX ? 0 : Math.PI, lim = 80 * DEG, d = wrapAngle(a - perp);
   return perp + (d > lim ? lim : d < -lim ? -lim : d);
+}
+
+/** U73: bar fraction of the free kick shot after t s (kicks.fkShot.barTime_s: slower than the open-play bar, there is time to aim). */
+export function fkFrac(FK, t) { return clamp(t / FK.barTime_s, 0, 1); }
+
+/** U73: turn the free kick's aim `a` toward the stick's direction `to`: aimSlow_degps within aimSlow_deg of the goal's centre, else aimFast_degps. */
+function turnAim(state, a, to, FK, dt) {
+  const r = state.restart, off = abs(wrapAngle(a - atan2(attackGoalY(r.team, state.half) - r.y, CX - r.x)));
+  const step = (off < FK.aimSlow_deg * DEG ? FK.aimSlow_degps : FK.aimFast_degps) * DEG * dt, d = wrapAngle(to - a);
+  return wrapAngle(a + (d > step ? step : d < -step ? -step : d));
 }
 
 /** Default set-piece aim for a taker (rules.js sets ctl.aim with it). */

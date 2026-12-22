@@ -6,7 +6,7 @@
 import { pane, meter, badge } from '../../ui/kit.js';
 import { button, table, tabs, sortRows } from '../../ui/widgets.js';
 import {
-  groupTable, bracket, topScorers, groupOf, winnerOf, applyCupCondition, setCupSquad, asciiName,
+  groupTable, bracket, topScorers, groupOf, winnerOf, applyCupCondition, outText, setCupSquad, asciiName,
   GROUP_LETTERS, ROUND_TITLES, ROUND_SHORT,
 } from '../../cup.js';
 import { C, T, TR, TC, tw, fit, fillRect, strokeRect, cupFrame, nationInks, badgeInks, kitChip, scoreText, noteText, section } from './common.js';
@@ -321,7 +321,7 @@ export function createCupSquad(cs) {
     if (!team) { TC(L, 'NO SQUAD', (X0 + X1) >> 1, Y0 + 30, C.GR); return; }
     setCupSquad(cup, team);
     const ps = applyCupCondition(cup, team).players.map((p) => ({
-      ...p, nm: asciiName(p.shortAscii || p.short || p.name), fitp: Math.round(100 * (1 - (p.cupFat || 0))), form: p.cupForm | 0, inj: p.cupInj | 0, xi: p.starter ? 1 : 0,
+      ...p, nm: asciiName(p.shortAscii || p.short || p.name), fitp: Math.round(100 * (1 - (p.cupFat || 0))), form: p.cupForm | 0, inj: p.cupInj | 0, sus: !!p.cupSus, xi: p.starter ? 1 : 0,
     }));
     const lw = compact ? X1 - X0 : Math.round((X1 - X0) * 0.66);
     const cols = [
@@ -332,14 +332,14 @@ export function createCupSquad(cs) {
       { key: 'form', label: 'FORM', w: 36, sort: 'desc', fmt: (p) => ARW[p.form], ink: (p) => (p.form > 0 ? C.Y : p.form < 0 ? C.R : C.GR),
         tip: (p) => ['FORM', { s: p.form > 0 ? 'GOOD FORM: PLAYS A LITTLE BETTER' : p.form < 0 ? 'POOR FORM: PLAYS A LITTLE WORSE' : 'NORMAL FORM', ink: C.BR }] },
       { key: 'fitp', label: 'FIT', w: 68, sort: 'desc', fmt: () => '', tip: (p) => ['FITNESS', { s: `${p.fitp}% FRESH (TIRED PLAYERS RECOVER BETWEEN MATCHES)`, ink: C.BR }] },
-      { key: 'inj', label: 'STATUS', w: 56, sort: 'desc', fmt: (p) => (p.inj ? `INJ ${p.inj}` : 'OK'), ink: (p) => (p.inj ? C.R : C.GA),
-        tip: (p) => (p.inj ? ['INJURED', { s: `OUT FOR ${p.inj} MORE MATCH${p.inj > 1 ? 'ES' : ''}`, ink: C.BR }] : null) },
+      { key: 'inj', label: 'STATUS', w: 56, sort: 'desc', fmt: (p) => outText(p.inj, p.sus) || 'OK', ink: (p) => (p.inj ? C.R : C.GA),
+        tip: (p) => (p.inj ? [p.sus ? 'BANNED (RED CARD)' : 'INJURED', { s: `OUT FOR ${p.inj} MORE MATCH${p.inj > 1 ? 'ES' : ''}`, ink: C.BR }] : null) },
     ];
     const rows = sortRows(ps, cols, st.sort);
     const res = table(ui, 'sq:list', [X0, Y0, X0 + lw, Y1], {
       columns: cols, rows, rowKey: (p) => p.num, sort: st.sort, onSort: (k, d) => { st.sort = { key: k, dir: d }; },
       selected: st.sel, onSelect: (p, i) => { st.sel = i; }, onFire: (p, i) => { st.sel = i; },
-      rowHelp: () => 'FORM ▲ GOOD ▼ POOR - FIT = FRESHNESS - INJURED PLAYERS CANNOT PLAY',
+      rowHelp: () => 'FORM ▲ GOOD ▼ POOR - FIT = FRESHNESS - INJURED AND BANNED PLAYERS CANNOT PLAY',
     });
     // fitness meters in the FIT column
     let fx = X0 + 6; for (const c of cols) { if (c.key === 'fitp') break; fx += c.w; }
@@ -358,11 +358,11 @@ export function createCupSquad(cs) {
       kv('NUMBER', p.num); kv('POSITION', p.pos); kv('ROLE', p.xi ? 'STARTER' : 'SUBSTITUTE', p.xi ? C.Y : C.W);
       kv('FORM', p.form > 0 ? 'GOOD' : p.form < 0 ? 'POOR' : 'NORMAL', p.form > 0 ? C.Y : p.form < 0 ? C.R : C.W);
       kv('FITNESS', `${p.fitp}%`, p.fitp < 70 ? C.R : C.W);
-      kv('STATUS', p.inj ? `INJURED (${p.inj})` : 'FIT', p.inj ? C.R : C.GA);
+      kv('STATUS', p.inj ? `${p.sus ? 'BANNED' : 'INJURED'} (${p.inj})` : 'FIT', p.inj ? C.R : C.GA);
     }
     const ly = Y0 + 104;
     pane(L, px0, ly, X1, Y1, { title: 'BEFORE A MATCH' });
-    const lines = ['PICK THE LINE-UP ON THE', 'SQUAD + TACTIC SCREEN WHEN', 'YOU PRESS PLAY MATCH.', '', 'TIRED PLAYERS RECOVER', 'BETWEEN MATCHES; THE', 'INJURED MISS MATCHES.'];
+    const lines = ['PICK THE LINE-UP ON THE', 'SQUAD + TACTIC SCREEN WHEN', 'YOU PRESS PLAY MATCH.', '', 'TIRED PLAYERS RECOVER', 'BETWEEN MATCHES; THE', 'INJURED MISS MATCHES. A RED', 'CARD COSTS THE NEXT ONE.'];
     lines.forEach((s, i) => { if (ly + 15 + 9 * i < Y1 - 6) T(L, s, px0 + 5, ly + 15 + 9 * i, C.GR); });
   }
   return { id: 'cupsquad', draw, state: st };

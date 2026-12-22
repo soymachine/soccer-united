@@ -266,7 +266,7 @@ export function createMenus({ teams, options, env }) {
       doneLabel: pre.mgr?.edit ? 'SAVE' : 'PLAY', ctxLabel: pre.mgr?.edit ? 'TACTIC' : pre.mgr ? 'LEAGUE MATCH' : pre.cup ? 'CUP MATCH' : 'BEFORE THE MATCH',
       cpu: ts.mode === 'cpu' ? { refresh: (res) => cpuTactic(res) } : null,
       // U15: injured cup players cannot be picked (the screen locks them like a subbed-off player)
-      ...(pre.cup || pre.mgr ? { lock: (num) => (team.players.find((p) => p.num === num)?.cupInj > 0 ? 'INJ' : null), cupCond: true } : {}),
+      ...(pre.cup || pre.mgr ? { lock: (num) => { const p = team.players.find((q) => q.num === num); return p?.cupInj > 0 ? (p.cupSus ? 'BAN' : 'INJ') : null; }, cupCond: true } : {}),
       onDone: (res) => {
         saveTactic(a, team, res);
         if (pre.mgr?.edit) { const ex = pre.mgr.onExit; pre.mgr = null; pre.human = 0; ex?.(); return; }   // U18 M2: SQUAD + TACTIC from the hub

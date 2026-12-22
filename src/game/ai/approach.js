@@ -87,8 +87,9 @@ export function approachStep(ctx, state) {
   const kt = resetTarget(ctx, state, ti, _w);
   let dx = _w[0] - tp.x, dy = _w[1] - tp.y;
   const arrived = kt === 1 && dx * dx + dy * dy <= S.takerTol_m * S.takerTol_m && !isScripted(tp.act);
-  let ready = arrived && (state.phaseT >= (setKind(ctx, state, 0) >= 0 || setKind(ctx, state, 1) >= 0 ? DRAWN_WAIT_S : S.waitMax_s) || settled(ctx, state, ti, S.settleTol_m));
-  if (!ready && state.phaseT >= S.takerMax_s) ready = true;        // stuck guard
+  const keep = r.kind === 'freekick' && ctx.T.gameplay.match.wallMin > 0, wall = keep && aux.fsMask !== 0 ? S.wallWait_s ?? 0 : 0;   // U73: a kick near the area waits for its wall
+  let ready = arrived && (state.phaseT >= Math.max(wall, setKind(ctx, state, 0) >= 0 || setKind(ctx, state, 1) >= 0 ? DRAWN_WAIT_S : S.waitMax_s) || settled(ctx, state, ti, S.settleTol_m));
+  if (!ready && state.phaseT >= Math.max(S.takerMax_s, wall)) ready = true;        // stuck guard
   if (ready) { finish(ctx, state, ti); return; }
   // ---- intents: the taker and the fixed set run to their spots ----
   const n = state.players.length, gain = S.arriveGain;
@@ -138,7 +139,7 @@ function finish(ctx, state, ti) {
   }
   ctx.ivx[ti] = 0; ctx.ivy[ti] = 0; ctx.req[ti] = REQ.NONE;
   if (tp.ctrl >= 0) state.ctl[tp.ctrl].fireT = -1;                  // a half-made press does not carry over
-  aux.fsMask = 0;
+  if (r.kind !== 'freekick' || !(ctx.T.gameplay.match.wallMin > 0)) aux.fsMask = 0;                        // U73: the wall keeps its men until the kick (setpiece.deadPhase)
   aux.spWait = aux.spWait >= 2 && tp.ctrl >= 0 ? -aux.spWait : 0;
   aux.takeT *= params(ctx).cpuTakeMul ?? 1;                        // the CPU taker's beat after arriving
   state.phaseT = 0;

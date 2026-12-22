@@ -259,7 +259,7 @@ export function createSquad({ T, api, env = {} }) {
     const pa = playerAtRow(a), pb = playerAtRow(b);
     if (!pa || !pb) return 'NO PLAYER';
     // U15: an injured cup player cannot go into the XI
-    if ((a < 11 && lockOf(pb) === 'INJ') || (b < 11 && lockOf(pa) === 'INJ')) return `${upName(lockOf(pa) === 'INJ' ? pa : pb)} IS INJURED`;
+    for (const [row, p] of [[a, pb], [b, pa]]) { const l = row < 11 ? lockOf(p) : null; if (l === 'INJ' || l === 'BAN') return `${upName(p)} IS ${l === 'INJ' ? 'INJURED' : 'BANNED (RED CARD)'}`; }
     // U17 J2 (D-U17-J2-7): single-player mode — the human's footballer is never subbed off (o.fixed(num))
     if (pause() && (a >= 11 || b >= 11) && o.fixed) for (const p of [pa, pb]) if (o.fixed(p.num)) return 'YOU PLAY THE WHOLE MATCH';
     if (pause()) {

@@ -22,7 +22,7 @@ import { r100, potOf } from '../r100.js';   // U65: ratings shown 1-100
 import { drawText, drawTextC, drawTextR, fillRect, strokeRect, panel } from '../../engine/render/font.js';
 import { condLabel } from '../conditions.js';
 import { IDX } from '../hud.js';
-import { asciiName } from '../cup.js';
+import { asciiName, outText } from '../cup.js';
 import { indexWorld, buildTeam, clubCodes, teamOvr, ageOn } from '../manager/squad.js';
 import { strengthOf, TACTICS, TACTIC_NAMES } from '../manager/quicksim.js';
 import {
@@ -1202,7 +1202,7 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
       const f = p.cupForm | 0;
       drawText(L, FORM_ARW[f], 218, y, f > 0 ? U()[0] : f < 0 ? R : G);
       drawTextR(L, `${fit}%`, 270, y, fit < 70 ? R : fit < 85 ? U()[0] : W);
-      if (inj) drawText(L, `INJ ${p.cupInj}`, 276, y, R);
+      if (inj) drawText(L, outText(p.cupInj, p.cupSus), 276, y, R);
     });
     drawItems(L, items('mgrsquad'));
     hintLine(L, `◀▶ PAGE  ${keysOf()[1]}:BACK  WHITE = FIT XI`);

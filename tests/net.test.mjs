@@ -267,7 +267,7 @@ function report(t, r) {
 
 test('loopback 150 ms RTT ±15 ms, 5 % loss: p95 prediction error < 0.3 m, 0 lost presses, dribble ≤ 1.5 m', (t) => {
   // U4: 9000 ticks (was 7200): staged foul stoppages (D-U4-game-0) take ~25 % of the bots' match, keep ≥ 120 s of play
-  const r = runNet({ latencyMs: 75, jitterMs: 15, loss: 0.05, ticks: 9000, seed: 2, linkSeed: 2 });
+  const r = runNet({ latencyMs: 75, jitterMs: 15, loss: 0.05, ticks: 9600, seed: 2, linkSeed: 2 });   // U73: 9600 (1945 samples in 9000)
   report(t, r);
   assert.ok(r.n > 2000, `${r.n} measured snapshots`);
   assert.ok(r.p95 < 0.3, `p95 ${r.p95}`);

@@ -356,9 +356,11 @@ function cornerMask(ctx, state, team, taker) {
 /** Free-kick wall (U4 walk-in, U10 approach): the 4/3/2 defenders nearest the ball for a kick < 20/25/30 m from goal, as a mask. */
 function wallMask(ctx, state, team, x, y) {
   const M = ctx.T.gameplay.match, defTeam = 1 - team, gy = goalLineY(defendedEnd(defTeam, state.half)), d = dist(x, y, CX, gy);
-  if (setKind(ctx, state, defTeam) >= 0) return d < WALL_M ? drawnWall(ctx, state, defTeam) : 0;   // U67
+  const drawn = setKind(ctx, state, defTeam) >= 0;                    // U67
   let n = 0, mask = 0;
-  for (const w of M.wallSizes) if (d < w.under_m) { n = w.players; break; }
+  if (drawn && d < WALL_M) mask = drawnWall(ctx, state, defTeam);
+  for (const w of M.wallSizes) if (d < w.under_m) { n = drawn ? M.wallMin ?? 0 : w.players; break; }   // U73: a drawn wall is filled up to wallMin
+  for (let k = mask; k; k &= k - 1) n--;
   for (let k = 0; k < n; k++) {
     let best = -1, bd = 1e9;
     for (let j = defTeam * TEAM_SIZE + 1; j < defTeam * TEAM_SIZE + TEAM_SIZE; j++) {
@@ -994,7 +996,7 @@ function finishReset(ctx, state) {
   b.x = r.x; b.y = r.y; b.z = 0; b.vx = 0; b.vy = 0; b.vz = 0;
   award(ctx, state, r.kind, r.team, r.x, r.y, true);
   refereePoint(state);
-  state.aux.fsMask = 0;
+  if (r.kind !== 'freekick' || !(ctx.T.gameplay.match.wallMin > 0)) state.aux.fsMask = 0;                  // U73: the wall keeps its men until the kick
 }
 const WHY = ['reckless', 'tactical', 'dogso', 'serious', 'second'];
 

@@ -244,7 +244,7 @@ export function createCupHub(cs, m) {
     T(L, 'XI FITNESS', x0 + 5, y0 + 15, C.GR);
     meter(L, x0 + 70, y0 + 16, x1 - x0 - 108, fit0 / 100, fit0 < 70 ? C.R : fit0 < 85 ? C.Y : C.GA);
     TR(L, `${fit0}%`, x1 - 5, y0 + 15, C.W);
-    T(L, 'INJURED', x0 + 5, y0 + 26, C.GR);
+    T(L, 'OUT', x0 + 5, y0 + 26, C.GR);
     T(L, inj.length ? fit(inj.map((p) => p.short || p.name).join(', '), x1 - x0 - 75) : 'NONE', x0 + 70, y0 + 26, inj.length ? C.R : C.W);
     if (y1 - y0 > 44) { T(L, 'XI FORM', x0 + 5, y0 + 37, C.GR); T(L, form > 1 ? 'GOOD' : form < -1 ? 'POOR' : 'NORMAL', x0 + 70, y0 + 37, form > 1 ? C.Y : form < -1 ? C.R : C.W); }
   }

@@ -76,7 +76,7 @@ test('co-op: both slots on team 0 control two different players and never swap o
   assert.equal(st.players[st.ctrlOf[1]].team, 0);
   const inp = [createInput(), createInput()];
   let same = 0, ownerTaken = 0, seen = 0;
-  for (let t = 0; t < 60 * 60; t++) {
+  for (let t = 0; t < 60 * 180; t++) {   // U73: 180 s (in 60 s the team had it for one tick)
     // both press FIRE now and then (taps switch, holds tackle), the sticks wander
     const a = (t * 0.013) % (2 * Math.PI), b = (t * 0.021 + 2) % (2 * Math.PI);
     inputFromVector(Math.cos(a), Math.sin(a), (t % 47) < 2, false, inp[0], (t % 211) < 3);

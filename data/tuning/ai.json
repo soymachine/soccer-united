@@ -49,7 +49,7 @@
     "attackShift_m": 30,
     "defendShift_m": -12,
     "minLineDepth_m": 6, "boxFloor_m": 16.5, "floorGap_m": 12, "_boxFloor_doc": "U54 (D-U54-1, owner: the line should not drop deeper than the box edge): the defensive line (shape.prepareShape) stops at boxFloor_m from its goal while the ball is farther than boxFloor_m + lineBehindBall_m; a ball nearer takes it goal-side of the ball (down to minLineDepth_m). Not pitch-scaled (tied to the box). 0 = off (the pre-U54 line fell to 6 m with the ball 30-45 m out). U54 shipped it off (AI-vs-AI goals 1.5 -> 0.65); U55 (owner: 'Encender todo', D-U55-7) turns it on with the low-block attack behaviours (utility.throughShort, roles.pin / follow / gapRun / dummy).",
-    "lineAttackMul": 0.6,
+    "_squeeze_doc": "U73 (owner: the lines are very far apart): on pitches above pitchScale `from` (between LARGE and HUGE) the block closes up, down to `to` of its length at `full` (HUGE): around the ball with it; without it around its own line while the ball is within stay x L of its goal, around the ball (the line steps up) beyond go x L. Smaller pitches unchanged. toIn: the same with the ball; ahead_m: forwards go up to the opponents' last line only this far from the ball.", "squeeze": { "from": 1.5, "full": 1.95, "to": 0.65, "toIn": 0.5, "ahead_m": 55, "stay": 0.3, "go": 0.6 }, "lineAttackMul": 0.6,
     "lineBehindBall_m": 3,
     "lineMax_m": 77,
     "minGap_m": 10,
@@ -330,7 +330,9 @@
     "shortCorner": 0.2,
     "shortGoalKick": 0.5,
     "goalKickSpread_deg": 40,
-    "freeKickShoot_m": 28,
+    "freeKickShoot_m": 32,
+    "_fkLoft_doc": "U73: a direct free kick goes over the wall with chance p (kicks.fkShot; aimed z_m high at the goal line, err = bar error), else it is curled round it (aim error x curlErr in both: it went in 6 times out of 10).",
+    "fkLoft": { "p": 0.5, "z_m": 2.3, "err": 0.6, "curlErr": 3.5 },
     "freeKickPower": 0.85,
     "freeKickBox_m": 40,
     "wallHold_m": 10.5,
@@ -350,7 +352,9 @@
     "wobble_m": 2,
     "wobblePeriod_ticks": 300,
     "earlyRun_pm": 1000,
-    "earlyDepth_m": 7
+    "earlyDepth_m": 7,
+    "_iq_doc": "U73 (owner: 'que no tiendan a ponerse en fuera de juego ... podria ser una cualidad: IQ'): IQ = the mean of positioning and vision (common.js iqOf). Outside a timed run a team-mate waits behind the opponents' line by (safe_m + high_m * how high the line is, up to highTo of the pitch) * (0.4 + 0.06 IQ), minus a drift of drift_m and a late reading (lag_s) of a line stepping up, both gone at IQ 10. early_pm: mistimed run windows per 1000 (times 1.2 - 0.12 IQ; it was earlyRun_pm 1000). pin: the pinned forward (roles.pin) keeps the same margin. back_m: he runs back at full speed once (10 - IQ) * back_m - 1 beyond the line. null = the rules before U73.",
+    "iq": { "safe_m": 0.8, "high_m": 2, "highTo": 0.75, "drift_m": 1.5, "lag_s": 0.6, "early_pm": 260, "back_m": 0.2 }
   },
   "switching": {
     "_doc": "U3 (D-U3-game-1): auto false = control moves automatically only to a team-mate who gains the ball (and off the keeper after his release); FIRE without the ball out of slide reach switches to the team-mate nearest the ball if he is nearer by > fireMargin_m (not within cooldown_s of the last switch), else slides at the ball within lungeMax_m; FIRE2 switches to the nearest. auto true = the U1 follow (min time-to-ball with hysteresis_s, pass receiver after the gesture window).",

@@ -20,6 +20,8 @@ export { cos, sin, atan2, wrapAngle, DEG, sincosAt };
 export function atan2R(R, i) { atan2To(R[i], R[i + 1], R, i); }
 export const sqrt = Math.sqrt;
 export const abs = (v) => (v < 0 ? -v : v);
+/** U73: a player's IQ, 0..10: how well he reads the play (the mean of positioning and vision). */
+export const iqOf = (p) => (p.attr.positioning + p.attr.vision) * 0.5;
 export const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 export const lerp = (a, b, t) => a + (b - a) * t;
 export const lerp2 = (r, t) => r[0] + (r[1] - r[0]) * t;   // [min, max] range at t

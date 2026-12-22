@@ -26,7 +26,7 @@ import {
   createCup, cupPlayers, setCupPlayers, cupStage, nextUserMatch, recordUserResult, simulateUserMatch, simulateToEnd,
   groupTable, bracket, topScorers, cupStatus, serializeCup, loadCup, roundFixtures, winnerOf,
   groupOf, teamRating, asciiName, GROUP_LETTERS, ROUND_TITLES, ROUND_SHORT,
-  applyCupCondition, setCupSquad,
+  applyCupCondition, outText, setCupSquad,
 } from '../cup.js';
 
 export const CUP_KEY = 'su.cup.v1';
@@ -489,7 +489,7 @@ export function createCupScreens({ m, env, list, go, drawItems, hintLine, keysOf
       const f = p.cupForm | 0;
       drawText(L, ARW[f], 182, y, f > 0 ? U()[0] : f < 0 ? R : G);
       drawTextR(L, `${fit}%`, 248, y, fit < 70 ? R : fit < 85 ? U()[0] : W);
-      if (inj) drawText(L, `INJ ${p.cupInj}`, 258, y, R);
+      if (inj) drawText(L, outText(p.cupInj, p.cupSus), 258, y, R);
     });
     drawItems(L, items('cupsquad'));
     hintLine(L, `${keysOf()[1]}:BACK  FORM ▲ GOOD ▼ POOR  FIT = FRESHNESS`);

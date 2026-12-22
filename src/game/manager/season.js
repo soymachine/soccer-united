@@ -60,7 +60,7 @@
 import { rand, seedFrom } from '../../engine/math/prng.js';
 import { clamp } from '../../engine/math/dmath.js';
 import { pickConditions } from '../conditions.js';
-import { asciiName, applyCupCondition, ensureCond } from '../cup.js';
+import { asciiName, applyCupCondition, ensureCond, serveBan, redNews } from '../cup.js';
 import { buildTeam, clubCodes, bestXI, playerOvr } from './squad.js';
 import { doubleRoundRobin, calendarWeeks } from './fixtures.js';
 import { strengthOf, leagueNorm, tacticFor, simMatch, withPlan, TACTICS } from './quicksim.js';
@@ -651,6 +651,7 @@ function leagueCondition(c, team, names, key, played, goals, outcome) {
     const was = cd.inj;
     if (cd.inj > 0) cd.inj--;
     const q = pl.get(n), on = q && q.frac > 0;
+    if (serveBan(cd, q?.red)) news.push(redNews(names[n] || `NO ${n}`));   // U73
     if (on) {
       const fat = clamp(cd.fat + F.fat * q.frac * (K.fatBase + K.fatTired * (1 - clamp(q.sta ?? 0.75, 0, 1))), 0, 1);
       if (was === 0 && r(`inj:${n}`) < F.inj * (K.injBase + K.injFat * fat) * q.frac) {

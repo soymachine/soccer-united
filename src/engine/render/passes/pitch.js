@@ -202,8 +202,10 @@ bool ripple(ivec2 w) {
 // 0 = grass, else 1 + patch level (0..3) in ramp 'patch:<type>'; may also hide a line pixel (cover)
 int surfacePatch(ivec2 w, uint tile, out bool cover) {
   cover = false;
+  // U73: the slow noises are read through a small warp, or their square lattice shows as straight edges
+  ivec2 wv = w + ivec2((vec2(vnoise(w, 17, 21), vnoise(w, 17, 22)) - 0.5) * 26.0);
   if (uSurf == 1) {                                   // WET: puddles
-    float n = vnoise(w, 44, 1) * 0.62 + vnoise(w, 13, 2) * 0.38;
+    float n = vnoise(wv, 44, 1) * 0.62 + vnoise(w, 13, 2) * 0.38;
     if (n > 0.76) {                                  // U14: fewer, smaller puddles (was 0.72)
       if (n < 0.775) return 2;                       // shallow rim
       bool glint = ((w.y + (1 << 20)) % 4) == 0 && h01(ivec2((w.x + (1 << 20)) >> 2, w.y)) > 0.85;
@@ -214,9 +216,12 @@ int surfacePatch(ivec2 w, uint tile, out bool cover) {
   if (uSurf == 2) {                                   // SNOW: trodden tracks, grass showing through
     float cx = abs(float(w.x - uCentre.x)) / float(uPitch.x);
     int fy = w.y >= uHalfway ? w.y : uPitch.y - w.y;
-    float gy = float(uPitch.y - fy) / float(uPitch.y);           // 0 at the goal line
-    float bias = max(0.0, 0.22 - cx) * 1.1 + max(0.0, 0.12 - gy) * (cx < 0.16 ? 2.2 : 0.0);
-    float n = vnoise(w, 26, 3) * 0.7 + vnoise(w, 9, 4) * 0.3 + bias;
+    // U73 (owner: a straight vertical cut beside the goal): the worn goalmouth was a rectangle (cx < 0.16 of the
+    // pitch). Now a soft ellipse about the goal, sized by the box, its edge pushed in and out by a slow noise
+    vec2 gm = vec2(float(w.x - uCentre.x) / (float(uBox.y - uBox.x) * 0.62), float(uPitch.y - fy) / (float(uPitch.y - uBox.z) * 1.7));
+    float worn = 1.0 - smoothstep(0.15, 1.0, length(gm) + (vnoise(wv, 70, 11) - 0.5) * 0.7);
+    float bias = max(0.0, 0.22 - cx) * 1.1 + worn * 0.26;
+    float n = vnoise(wv, 26, 3) * 0.7 + vnoise(w, 9, 4) * 0.3 + bias;
     cover = vnoise(w, 6, 5) > 0.72;
     if (n > 0.95) return 1;                           // grass through
     if (n > 0.8) return 2;                            // trodden slush
@@ -224,7 +229,7 @@ int surfacePatch(ivec2 w, uint tile, out bool cover) {
     return 0;
   }
   if (uSurf == 3) {                                   // DRY: bare, sun-baked patches
-    float n = vnoise(w, 34, 6) * 0.65 + vnoise(w, 11, 7) * 0.35;
+    float n = vnoise(wv, 34, 6) * 0.65 + vnoise(w, 11, 7) * 0.35;
     if (n > 0.71) return n > 0.76 ? 1 : 2;
     return 0;
   }
@@ -235,7 +240,7 @@ int surfacePatch(ivec2 w, uint tile, out bool cover) {
     float d = min(dot(dc, dc), dot(dg, dg));
     float n = vnoise(w, 10, 8) - 0.5;
     d += n * 0.7;
-    float s = vnoise(w, 30, 9);
+    float s = vnoise(wv, 30, 9);
     if (d < 1.0 || s > 0.8) {
       cover = vnoise(w, 5, 10) > 0.6 && d < 0.8;
       if (h01(w) > 0.95) return 3;                    // wet shine

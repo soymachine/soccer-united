@@ -28,7 +28,7 @@
 
 import { CX, CY, WIDTH, LENGTH, PITCH_SCALE } from '../pitch.js';
 import { homeOf, formationOf } from '../teams.js';
-import { clamp, attackSign, ownGoalY, attackGoalY, sincosAt } from '../common.js';
+import { clamp, attackSign, ownGoalY, attackGoalY, sincosAt, iqOf } from '../common.js';
 import { laneMarginR } from './lanes.js';
 import { FX, dutyRow } from '../tactics.js';
 import { slotOf } from '../state.js';
@@ -38,6 +38,27 @@ const _h = new Float64Array(2);
 const _sc = new Float64Array(2);     // sincosAt register
 const _r = new Float64Array(5);      // laneMarginR argument register (no boxed doubles)
 const _hm = new Float64Array(4);     // holdMargin / holdLimit register ([1] run-window weight, −1 none; [2] scratch; [3] early-run gate in)
+
+/**
+ * U73 (owner: "the players are very far apart"): on a pitch above squeeze.from (between LARGE and HUGE) the block closes up; HUGE
+ * (squeeze.full) keeps `to` of its length (`toIn` with the ball). 1 = nothing. The formation is stretched with the pitch, the men are not.
+ */
+function squeezeOf(F, mine) {
+  const Q = F.squeeze;
+  if (!Q || !(PITCH_SCALE > Q.from + 1e-6)) return 1;
+  const k = (PITCH_SCALE - Q.from) / (Q.full - Q.from);
+  return 1 - (1 - (mine ? Q.toIn : Q.to)) * (k > 1 ? 1 : k);
+}
+/**
+ * U73: the depth team t closes up around: the ball when it has it; without it, its own line while the ball is near its
+ * goal (MF / FW come back to it), going over to the ball as it gets away (the line steps up).
+ */
+function squeezeAt(F, mine, line, ballD) {
+  if (ballD <= line || !F.squeeze) return line;
+  if (mine) return ballD;
+  const Q = F.squeeze, k = (ballD / LENGTH - Q.stay) / (Q.go - Q.stay);
+  return line + (ballD - line) * (k < 0 ? 0 : k > 1 ? 1 : k);
+}
 
 /** Shared defensive-line depth (m from own goal) for both teams this tick. */
 export function prepareShape(ctx, state, poss) {
@@ -91,6 +112,9 @@ export function prepareShape(ctx, state, poss) {
       line += F.stepUp_m; ls = 1;                          // the opponent passed back: step up
     }
     w.lineState[t] = ls;
+    const sq = zl >= 0 ? 1 : squeezeOf(F, poss === t);                 // U73 (a back line drawn by hand stays where it was drawn)
+    w.sqAt[t] = squeezeAt(F, poss === t, line, ballD); w.sq[t] = sq;
+    if (sq < 1) line = w.sqAt[t] + (line - w.sqAt[t]) * sq;
     if (poss !== t && line > ballD - F.lineBehindBall_m) line = ballD - F.lineBehindBall_m;   // goal-side of the ball
     if (line > F.lineMax_m) line = F.lineMax_m;
     // U54 (D-U54-1, owner: "even in a low block the defenders should not drop deeper than the edge of
@@ -132,7 +156,17 @@ export function prepareShape(ctx, state, poss) {
  * wobble_m·(1.2 − 0.08·positioning): forwards drift past the line now and then (mistimed runs; D-U5-game-7).
  */
 function holdMargin(ctx, state, i, row) {
-  const O = ctx.AIt[state.players[i].team].offside, pos = state.players[i].attr.positioning;
+  const O = ctx.AIt[state.players[i].team].offside, pos = state.players[i].attr.positioning, Q = O.iq;
+  if (Q) {   // U73 (owner: they must not stand offside outside a run): behind the line by safe_m, more against a high one
+    const t = state.players[i].team, w = ctx.aiw, iq = iqOf(state.players[i]);
+    _hm[0] = (Q.highTo * LENGTH - w.offLine[t]) / ((Q.highTo - 0.5) * LENGTH);        // 0 a deep line .. 1 a line on halfway
+    if (_hm[0] < 0) _hm[0] = 0;
+    // the wits (IQ) keep the distance: a sharp player holds all of it, a dull one forgets part and drifts (wobble)
+    const per = O.wobblePeriod_ticks, ph = ((state.tick + i * 53) % per) / per, tri = ph < 0.5 ? 2 * ph : 2 - 2 * ph;
+    _hm[0] = (Q.safe_m + Q.high_m * _hm[0]) * (0.4 + 0.06 * iq) + ctx.dutyFx[row + FX.holdMargin_m] - Q.drift_m * (1 - 0.1 * iq) * tri
+      - w.offLineV[t] * Q.lag_s * (1 - 0.1 * iq);
+    return;
+  }
   const per = O.wobblePeriod_ticks, ph = ((state.tick + i * 53) % per) / per, tri = ph < 0.5 ? 2 * ph : 2 - 2 * ph;
   _hm[0] = O.holdMargin_m + ctx.dutyFx[row + FX.holdMargin_m] - (5 - pos) * O.posErr_m - O.wobble_m * (1.2 - 0.08 * pos) * tri   // register: no boxed return
     - ctx.aiw.offLineV[state.players[i].team] * O.readLag_s * (1.3 - 0.1 * pos);   // U5b: a line stepping up is read late
@@ -140,7 +174,8 @@ function holdMargin(ctx, state, i, row) {
 
 /** U5: is player i's run in window `slot` mistimed (goes past the line)? Deterministic hash (D-U5-game-7). */
 function earlyRun(O, p, i, slot) {
-  return ((Math.imul(slot + 1, 0x9E3779B1) ^ Math.imul(i + 1, 0x85EBCA77)) >>> 0) % 1000 < O.earlyRun_pm * (1.2 - 0.08 * p.attr.positioning);
+  const h = ((Math.imul(slot + 1, 0x9E3779B1) ^ Math.imul(i + 1, 0x85EBCA77)) >>> 0) % 1000;
+  return h < (O.iq ? O.iq.early_pm * (1.2 - 0.12 * iqOf(p)) : O.earlyRun_pm * (1.2 - 0.08 * p.attr.positioning));   // U73: the wits decide, and far fewer
 }
 
 /**
@@ -271,7 +306,7 @@ export function formationTarget(ctx, state, i, poss, out) {
     const ox = (b.x - CX) * F.bascula, ax = CX + (b.x - CX) * (F.follow[0] + F.bascula);
     tx = ax + (tx + ox - ax) * F.basculaNarrow;
   }
-  const line = w.line[t];
+  const line = w.line[t], sq = w.sq[t];
   // U5 rest defence (§3.4.4): in possession a rest-defender holds back, the others push up
   const rest = fx[row + FX.isRest] > 0, mine = poss === t;
   let d;
@@ -282,7 +317,7 @@ export function formationTarget(ctx, state, i, poss, out) {
       if (w.lineState[t] > 0) d -= (1 - p.attr.positioning / 10) * F.trapLag_m;   // trap: a slow reader lags
     }
   } else if (mine && rest) {
-    d = line + F.minGap_m;                               // MF / FW kept back as rest defence
+    d = line + F.minGap_m * sq;                          // MF / FW kept back as rest defence
   } else {
     d = homeD + (w.ballD[t] - CY) * F.follow[1] * (mine ? 1 : F.followMulOut);   // U5: block depth only out of possession
     if (mine) {
@@ -296,8 +331,9 @@ export function formationTarget(ctx, state, i, poss, out) {
     }
     else if (poss === 1 - t) d -= F.defendShift_m;
     if (!mine) d += fx[row + FX.outD_m];
+    if (sq < 1) d = w.sqAt[t] + (d - w.sqAt[t]) * sq;    // U73
     // U5 compactness (axis compact) acts out of possession only (spanMulOut / gapMulOut; D-U5-game-9)
-    const gap = mine ? F.minGap_m : F.minGap_m * F.gapMulOut, span = mine ? F.maxSpan_m : F.maxSpan_m * F.spanMulOut;
+    const gap = (mine ? F.minGap_m : F.minGap_m * F.gapMulOut) * sq, span = (mine ? F.maxSpan_m : F.maxSpan_m * F.spanMulOut) * sq;
     if (d < line + gap) d = line + gap;
     if (d > line + span && !(F.fwHold > 0 && p.role === 'FW')) d = line + span;   // U5b: forwards who wait stay up (the outlet)
     // U5-fix-game (D-U5-fix-game-1): a compact block drops its midfield with the line (two banks)
@@ -318,7 +354,8 @@ export function formationTarget(ctx, state, i, poss, out) {
     // maxSpan clamp alone they stopped ~30 m from goal while the defending line sat at 6 m,
     // and the space in between (the box!) stayed empty.
     if (poss === t && p.role === 'FW' && F.fwOnLine_m != null) {
-      const oppLine = LENGTH - w.line[1 - t] - F.fwOnLine_m;
+      let oppLine = LENGTH - w.line[1 - t] - F.fwOnLine_m;
+      if (sq < 1 && oppLine > w.ballD[t] + F.squeeze.ahead_m) oppLine = w.ballD[t] + F.squeeze.ahead_m;   // U73: on a big pitch no farther than this from the ball
       if (d < oppLine) d = oppLine;
     }
   }
@@ -329,6 +366,11 @@ export function formationTarget(ctx, state, i, poss, out) {
     else if (fx[row + FX.inHalf] > 0) tx = tx < CX ? CX - 0.22 * WIDTH : CX + 0.22 * WIDTH;
     if (ix !== 0) tx += (CX - tx) * ix;
     d += fx[row + FX.inD_m];
+    // U73: midfielders and full-backs outside a run keep onside too
+    if (state.aux.offRule && p.role !== 'FW' && state.aux.passTo !== i && ctx.AIt[t].offside.iq) {
+      holdMargin(ctx, state, i, row);
+      if (d > w.offLine[t] - _hm[0]) d = w.offLine[t] - _hm[0];
+    }
     // offside (§3.4.4): forwards hold the line (the receiver of a pass in flight is free)
     if (state.aux.offRule && p.role === 'FW' && state.aux.passTo !== i) {
       // U5c (D-U5c-game-2): a mistimed run is a smooth drift past the line, not a jump + sprint
@@ -402,7 +444,11 @@ function pinLine(ctx, state, i, out) {
   const sgn = attackSign(t, state.half), og = ownGoalY(t, state.half), ballD = (state.ball.y - og) * sgn;
   if (ballD <= PN.from * LENGTH) return;
   const offL = ctx.aiw.offLine[t], d = (out[1] - og) * sgn;
-  if (p.role === 'FW') { if (offL - PN.fw_m > d) out[1] = og + sgn * (offL - PN.fw_m); }
+  if (p.role === 'FW') {
+    _hm[0] = PN.fw_m;
+    if (state.aux.offRule && ctx.AIt[t].offside.iq) { holdMargin(ctx, state, i, dutyRow(state, i)); if (_hm[0] < PN.fw_m) _hm[0] = PN.fw_m; }   // U73
+    if (offL - _hm[0] > d) out[1] = og + sgn * (offL - _hm[0]);
+  }
   else if (d > ballD && offL - PN.mf_m > d) out[1] = og + sgn * (offL - PN.mf_m);
 }
 

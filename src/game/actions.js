@@ -795,11 +795,57 @@ function pick(ctx, state, i, ang, cone, maxD) {
 }
 
 /** Set-piece kick by the taker (§3.5). pw < 0 = tap. */
+/**
+ * U73 (owner: free kicks near the box that can end in goal, over the wall and under the bar, or far over it):
+ * the free kick shot, kicks.fkShot. Within near_m of the goal the SHOOT bar f sets the lift: vz_mps over f^vzExp, from
+ * a low drive into the wall to a ball far over the bar; the speed grows with the distance (v_mps over dist_m), so the
+ * same middle of the bar clears the wall and drops under the bar from anywhere.
+ */
+export function fkNear(T, state, team) {
+  const F = T.gameplay.kicks.fkShot, r = state.restart;
+  if (!F || !r || r.kind !== 'freekick' || r.team !== team || state.half >= 5) return false;
+  const gy = attackGoalY(team, state.half);
+  return dist(r.x, r.y, CX, gy) < F.near_m && abs(gy - r.y) > F.minDepth_m;
+}
+/** The launch of that shot with the bar at f: out[0] = horizontal speed, out[1] = vz (real speeds, m/s). Shared by the kick and the HUD line. */
+export function fkPlan(T, state, team, f, out) {
+  const F = T.gameplay.kicks.fkShot, b = state.ball;
+  const k = clamp((dist(b.x, b.y, CX, attackGoalY(team, state.half)) - F.dist_m[0]) / (F.dist_m[1] - F.dist_m[0]), 0, 1);
+  out[0] = lerp2(F.v_mps, k); out[1] = lerp2(F.vz_mps, curve(f, F.vzExp));
+  return out;
+}
+const _fk = new Float64Array(2);
+/** CPU: the bar that brings the ball to the goal line z metres high (bisection on the drag-free arc, its time lengthened by the drag). */
+export function fkBar(ctx, state, team, z) {
+  const b = state.ball, d = dist(b.x, b.y, CX, attackGoalY(team, state.half));
+  let lo = 0, hi = 1;
+  for (let n = 0; n < 14; n++) {
+    const m = 0.5 * (lo + hi);
+    fkPlan(ctx.T, state, team, m, _fk);
+    const t = (d / _fk[0]) * (1 + 0.5 * ctx.BP.drag * d);
+    if (_fk[1] * t - 0.5 * ctx.BP.g * t * t < z) lo = m; else hi = m;
+  }
+  return 0.5 * (lo + hi);
+}
+function fkShot(ctx, state, i, ang, f) {
+  const F = ctx.T.gameplay.kicks.fkShot, p = state.players[i], b = state.ball;
+  fkPlan(ctx.T, state, p.team, f, _fk);
+  let a = ang, v = _fk[0], vz = _fk[1];
+  if (p.ctrl >= 0) {      // the foot decides how close to the line it goes (the CPU has its own noise, ai/setpiece.js)
+    const k = F.skill[0] - F.skill[1] * p.attr.shooting;
+    a += (rand(state) + rand(state) + rand(state) - 1.5) * 2 * lerp2(F.spread_deg, f) * k * DEG;
+    vz *= 1 + (rand(state) + rand(state) + rand(state) - 1.5) * 2 * F.spreadVz * k;
+  }
+  kickAlong(ctx, state, i, a, v, vz, 'shot', f);
+  b.vx = cos(a) * v; b.vy = sin(a) * v; b.vz = vz;      // as planned: kick() scales lofted balls (BP.loftK)
+}
+
 export function restartKick(ctx, state, i, ang, pw) {
   const K = ctx.T.gameplay.kicks, A = ctx.T.gameplay.aftertouch, b = state.ball, p = state.players[i];
   const tap = pw < 0, pp = tap ? 0 : pw, ai = p.ctrl < 0;
   // U39-fix (owner): a human corner / free kick takes the open-play B lofted pass, Y through pass and SHOOT shot
   const mode = ctx.reqTo[i], rk = state.restart.kind;
+  if (mode === RESTART_SHOT && fkNear(ctx.T, state, p.team)) { fkShot(ctx, state, i, ang, pp); return; }   // U73
   if (!ai && (rk === 'corner' || rk === 'freekick' || rk === 'kickoff') && mode <= RESTART_LOFT) {   // U57: + kick-off
     if (mode === RESTART_LOFT) loftPass(ctx, state, i, ang, pp);
     else if (mode === RESTART_THRU) thruPass(ctx, state, i, ang, pp);

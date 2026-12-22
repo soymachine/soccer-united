@@ -423,6 +423,7 @@ export async function create(ctx) {
       const us = comp.userSide | 0, played = [];
       for (const p of st.players) if (p.team === us && !p.sentOff) played.push({ num: p.num, frac: cupStartNums.includes(p.num) ? 1 : 0.5, sta: p.stamina ?? 1 });
       for (const n of cupStartNums) if (!played.some((q) => q.num === n)) played.push({ num: n, frac: 0.6, sta: 0.6 });
+      for (const p of st.players) if (p.team === us && p.sentOff) { const q = played.find((x) => x.num === p.num); if (q) q.red = true; else played.push({ num: p.num, frac: 0.5, sta: 0.6, red: true }); }   // U73: a red card = out of the next match
       const res = { score: r.score.slice(), pens: r.pens ? r.pens.slice() : null, extraTime: !!r.extraTime, scorers: cupGoals.slice(), played, ratings: match.hud?.ratings?.() || null };
       if (lastCfg.mgr) menus.mgr.record(res, lastCfg.mgr.id);   // U18 M2: the season takes the result
       else menus.cup.record(res, lastCfg.cup.id);

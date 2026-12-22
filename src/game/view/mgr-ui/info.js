@@ -15,7 +15,7 @@ import { RESERVES } from '../../manager/people.js';
 import { VERDICT_TEXT } from '../../manager/board.js';
 import { fmtMoney } from '../../manager/finance.js';
 import { ageOn } from '../../manager/squad.js';
-import { asciiName } from '../../cup.js';
+import { asciiName, outText } from '../../cup.js';
 import { ICON } from '../../ui/icons.js';
 import { avgText, rateInk } from './ratings.js';   // U65
 import { bareFrame, section, signedMoney } from './common.js';
@@ -46,7 +46,7 @@ export function createSquadStatus(ms, api, shell) {
       const fc = p ? foreignClass(p, country, cr.year, dy, w) : null;
       const fit = Math.round(100 * (1 - (tp.cupFat || 0)));
       return { id: tp.id, num: tp.num, name: asciiName(tp.shortAscii || tp.short || tp.name), pos: tp.pos, age: tp.age ?? (p ? ageOn(p.birth, cr.year) : null),
-        ovr: p ? p.ovr : 0, form: tp.cupForm | 0, fit, inj: tp.cupInj | 0, xi: !!tp.starter, fc, nat: p?.nat || tp.nat || '',
+        ovr: p ? p.ovr : 0, form: tp.cupForm | 0, fit, inj: tp.cupInj | 0, sus: !!tp.cupSus, xi: !!tp.starter, fc, nat: p?.nat || tp.nat || '',
         role: roles.get(tp.id) || 'SUB', gp: Math.ceil(cr.min?.[tp.id] || 0), rat: cr.rat?.[tp.id] || null, real: p?.apps ?? null, loan: !!p?.loan };
     }).sort(byLine);
     memo = { key, w, rows };
@@ -89,7 +89,7 @@ export function createSquadStatus(ms, api, shell) {
       tips: [['THE FIRST TEAM', { s: `AT MOST ${MAX_SQUAD} PLAYERS`, ink: C.BR }], ['THE RESERVES', { s: `YOUNG PLAYERS UP TO ${RESERVES.age}: PROMOTE THEM ANY TIME`, ink: C.BR }]] });
     let tx = X0 + tw1 + 8;
     if (over) { T(L, `${over} OVER THE LIMIT`, tx, Y0 + 2, C.R); tx += 6 * 17 + 8; }
-    else { T(L, `${inj} INJURED`, tx, Y0 + 2, inj ? C.R : C.GR); tx += 74; }
+    else { T(L, `${inj} OUT`, tx, Y0 + 2, inj ? C.R : C.GR); tx += 74; }
     if (!compact) {
       const fs = foreignState(w, cr.user.club, cr.year), fl = foreignLimits(cr, w, cr.user.club), fline = foreignLine(fs, fl);
       const room = X1 - 108 - tx;
@@ -118,8 +118,8 @@ export function createSquadStatus(ms, api, shell) {
       { key: 'form', label: 'FORM', w: 34, align: 'r', sort: 'desc', fmt: (r) => FORM_ARW[r.form] ?? '-', ink: (r) => (r.form > 0 ? C.GA : r.form < 0 ? C.R : C.GR),
         tip: () => ['FORM', { s: 'FROM HIS LAST MATCHES', ink: C.BR }] },
       { key: 'fit', label: 'FIT', w: compact ? 34 : 66, align: 'r', sort: 'desc', fmt: (r) => `${r.fit}%`, ink: (r) => (r.fit < 70 ? C.R : r.fit < 85 ? C.OR : C.W) },
-      { key: 'inj', label: ' STATUS', w: compact ? 42 : 52, sort: 'desc', fmt: (r) => (r.inj ? ` INJ ${r.inj}` : r.loan ? ' LOAN' : r.xi ? ' XI' : ''), ink: (r) => (r.inj ? C.R : r.loan ? C.CY : C.GA),
-        tip: (r) => (r.inj ? ['INJURED', { s: `OUT FOR ${r.inj} MATCH${r.inj > 1 ? 'ES' : ''}`, ink: C.BR }] : r.loan ? ['ON LOAN HERE'] : r.xi ? ['IN THE STARTING XI'] : null) },
+      { key: 'inj', label: ' STATUS', w: compact ? 42 : 52, sort: 'desc', fmt: (r) => (r.inj ? ` ${outText(r.inj, r.sus)}` : r.loan ? ' LOAN' : r.xi ? ' XI' : ''), ink: (r) => (r.inj ? C.R : r.loan ? C.CY : C.GA),
+        tip: (r) => (r.inj ? [r.sus ? 'BANNED (RED CARD)' : 'INJURED', { s: `OUT FOR ${r.inj} MATCH${r.inj > 1 ? 'ES' : ''}`, ink: C.BR }] : r.loan ? ['ON LOAN HERE'] : r.xi ? ['IN THE STARTING XI'] : null) },
       ...(compact ? [] : [{ key: 'fc', label: 'NAT', w: 44, sort: 'asc', fmt: (r) => (r.fc === 'assim' ? 'ASSIM' : r.fc ? (fl.rule === 'bosman' ? 'NON-EU' : 'FRGN') : r.nat), value: (r) => (r.fc ? (r.fc === 'assim' ? 1 : 0) : 2),
         ink: (r) => (r.fc && r.fc !== 'assim' ? C.OR : C.GR), tip: (r) => (r.fc ? [r.fc === 'assim' ? 'ASSIMILATED FOREIGNER' : 'FOREIGN PLAYER', { s: `${r.nat}${r.fc === 'assim' ? ' - 5+ SEASONS IN THE COUNTRY' : ''}`, ink: C.BR }] : null) }]),
     ];
@@ -134,7 +134,7 @@ export function createSquadStatus(ms, api, shell) {
       columns: COLS, rows: shown, rowH, sort: st.sort, onSort: (k, d) => { st.sort = { key: k, dir: d }; },
       rowKey: (r) => r.id, selected: sel, onSelect: (r) => { st.sel = r.id; }, onFire: (r) => api.openPlayerPanel(r.id),
       rowCtx: (r) => [{ label: 'CAREER CURVE...', run: () => api.openCareer(r.id) }, { label: 'CONTRACT...', run: () => api.openPlayerPanel(r.id) }, { label: 'SEND TO THE RESERVES...', disabled: !canSendDown(api.c(), api.world(), r.id).ok, run: () => down(ui, r.id) }],
-      rowHelp: (r) => `${r.num}. ${r.name} - ${r.pos} - ${r.role}${r.real != null && real ? ` - ${r.real} REAL GAMES` : ''}${r.inj ? ` - INJURED ${r.inj}` : ''}`,
+      rowHelp: (r) => `${r.num}. ${r.name} - ${r.pos} - ${r.role}${r.real != null && real ? ` - ${r.real} REAL GAMES` : ''}${r.inj ? ` - ${r.sus ? 'BANNED' : 'INJURED'} ${r.inj}` : ''}`,
     });
     // fitness bars beside the % (inside the FIT column; the full layout only)
     if (!compact) for (let k = 0; k < res.count; k++) {

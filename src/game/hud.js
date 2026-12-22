@@ -26,12 +26,14 @@ import {
 } from '../engine/render/font.js';
 import { hexToRgb, deltaE } from '../engine/math/oklab.js';
 import { createRatings, manOf, rateClass } from './ratings.js';   // U65
-import { SX, SY, SZ, PX, WORLD_SCALE, PLAYER_SCALE, LENGTH, WIDTH, defendedEnd } from './pitch.js';
+import { SX, SY, SZ, PX, WORLD_SCALE, PLAYER_SCALE, LENGTH, WIDTH, CX, GOAL, defendedEnd } from './pitch.js';
 import { gameMinute, matchResult } from './rules.js';
-import { tapTarget, thruPlan, thruMeet } from './actions.js';
+import { tapTarget, thruPlan, thruMeet, fkNear, fkPlan } from './actions.js';
+import { fkFrac } from './control.js';   // U73
 import { simTuning } from './sim.js';   // U26: SIMULATION tuning for the aim line
 import { barFrac } from './kickplan.js';
 import { makeBallParams, stepBallP, createContacts } from '../engine/physics/ball.js';
+import { sin as dsin, cos as dcos } from '../engine/math/dmath.js';
 import { humanSlotOf } from './common.js';
 
 /** UI palette slots (hud.md §0): P1 yellow, P2 cyan. */
@@ -420,7 +422,8 @@ export function createHud({ T, setup, palette = null }) {
     if (id < 0 || !c) return;
     const t = chargeT(c);
     if (t < 0) return;
-    const f = barFrac(BC, t, c.shootT >= 0);   // U22 (D-U22-C1): the SHOOT bar fills in controls.shotBarTime_s
+    const f = c.shootT >= 0 && state.phase === 'freekick' && !state.aux?.sim && fkNear(T0, state, state.players[id].team) ? fkFrac(T0.gameplay.kicks.fkShot, t)   // U73
+      : barFrac(BC, t, c.shootT >= 0);   // U22 (D-U22-C1): the SHOOT bar fills in controls.shotBarTime_s
     const sp = screenOf(state, prev, alpha, id, cam), x = sp[0], y = sp[1] + BAR.dy;
     if (x < 14 || x > FW - 15 || y < 8 || y > FH - 7) return;
     const x0 = x - (BAR.w >> 1) - 1, x1 = x0 + BAR.w + 1;
@@ -452,14 +455,17 @@ export function createHud({ T, setup, palette = null }) {
   }
   function drawAim(L, state, cam, k, BP) {
     const id = state.ctrlOf[k], c = state.ctl?.[k];
-    if (id < 0 || !c || state.phase !== 'play' || state.ball.owner !== id) return;
+    if (id < 0 || !c) return;
+    // U73 (owner): the line at free kicks (and corners) too, for the taker once he may kick
+    const setP = (state.phase === 'freekick' || state.phase === 'corner') && state.restart?.takerId === id && !(state.aux.spWait > 0);
+    if (!setP && (state.phase !== 'play' || state.ball.owner !== id)) return;
     // U26 (D-U26-2): a SIMULATION match plans with its own tuning (receiver speeds; sim.js simTuning)
     const T = state.aux?.sim ? (aimSimT && aimSimSrc === T0 ? aimSimT : (aimSimSrc = T0, aimSimT = simTuning(T0))) : T0;
     // U24 (D-U24-5): Y (ground, weighted) or B (free driven lob, kicks.loftPass.free)
     const K = T.gameplay?.kicks, thru = (c.thruT ?? -1) >= 0, loft = (c.loftT ?? -1) >= 0;
     const R = thru && K?.thruPass?.free ? K.thruPass : loft && K?.loftPass?.free ? K.loftPass : null;
-    if (!R) return;
     const P = BP || aimBP || (aimBP = makeBallParams(T));
+    if (!R) { if (setP && fkNear(T, state, state.players[id].team)) drawFkAim(L, state, cam, k, T, P, id, c); return; }
     const hi = !thru, f = barFrac(BC, thru ? c.thruT : c.loftT), b = state.ball;
     const pl = thruPlan(T, P, state, id, c.aim, f, hi, aimPlan, R), tx = pl[0], ty = pl[1];   // (tx, ty) = the bar spot: aims the kick
     const ex = tx - b.x, ey = ty - b.y, D = Math.sqrt(ex * ex + ey * ey) || 1;
@@ -487,6 +493,46 @@ export function createHud({ T, setup, palette = null }) {
     const cx = Math.round(SX * mx) - cam[0], cy = Math.round(SY * my) - cam[1];
     if (cx < 3 || cy < 3 || cx > FW - 4 || cy > FH - 4) return;
     for (let d = -2; d <= 2; d++) { fillRect(L, cx + d, cy + d, cx + d, cy + d, ink); fillRect(L, cx + d, cy - d, cx + d, cy - d, ink); }
+  }
+  /**
+   * U73 (owner: "point the direction with the dotted line ... free kicks that can end in goal"): the shot of a free kick
+   * near the goal. Before SHOOT: the direction on the grass to the goal line. While the bar fills: the ball's real arc
+   * (fkPlan, the kick's own) in the slot colour and its shadow on the grass; at the goal line a cross, red when it
+   * goes over the bar or wide.
+   */
+  const fkO = new Float64Array(2);
+  function drawFkAim(L, state, cam, k, T, P, id, c) {
+    const b = state.ball, F = T.gameplay.kicks.fkShot, ink = U[k] >= 0 ? U[k] : IDX.WHITE, team = state.players[id].team;
+    const gy = defendedEnd(1 - team, state.half) === 1 ? LENGTH : 0, sy = dsin(c.aim), sx = dcos(c.aim), on = c.shootT >= 0;
+    // 2 x 2 px in the slot colour with a black edge: readable on grass and on snow
+    const at = (x, y, z, i) => {
+      const px = Math.round(SX * x) - cam[0], py = Math.round(SY * y - SZ * z) - cam[1];
+      if (px < 2 || py < 2 || px > FW - 4 || py > FH - 4) return;
+      fillRect(L, px - 1, py, px + 2, py + 1, IDX.BLACK); fillRect(L, px, py - 1, px + 1, py + 2, IDX.BLACK); fillRect(L, px, py, px + 1, py + 1, i);
+    };
+    if (!on) {
+      const D = sy * (gy - b.y) > 1e-6 ? Math.min(60, (gy - b.y) / sy) : 25;
+      for (let d = 2; d < D; d += AIM.gap_m) at(b.x + sx * d, b.y + sy * d, 0, ink);
+      drawTextC(L, 'STICK: AIM - HOLD SHOOT: HEIGHT', FH - 14, IDX.WHITE);
+      return;
+    }
+    fkPlan(T, state, team, fkFrac(F, c.shootT), fkO);
+    const nb = aimBall; nb.x = b.x; nb.y = b.y; nb.z = 0; nb.spin = 0; nb.vx = sx * fkO[0]; nb.vy = sy * fkO[0]; nb.vz = fkO[1];
+    const side = Math.sign(gy - b.y); let lx = b.x, ly = b.y;
+    for (let n = 0; n < AIM.max; n++) {
+      aimContacts.n = 0; stepBallP(nb, P, aimContacts);
+      if ((gy - nb.y) * side <= 0) {
+        const ok = nb.z < GOAL.crossbarZ && Math.abs(nb.x - CX) < GOAL.halfWidth, q = ok ? ink : IDX.RED;
+        const px = Math.round(SX * nb.x) - cam[0], py = Math.round(SY * nb.y - SZ * nb.z) - cam[1];
+        if (px > 3 && py > 3 && px < FW - 4 && py < FH - 4) for (let d = -2; d <= 2; d++) { fillRect(L, px + d, py + d, px + d, py + d, q); fillRect(L, px + d, py - d, px + d, py - d, q); }
+        return;
+      }
+      if (nb.x < 0 || nb.x > WIDTH || nb.y < 0 || nb.y > LENGTH || nb.vx * nb.vx + nb.vy * nb.vy < 0.25) return;
+      if ((nb.x - lx) * (nb.x - lx) + (nb.y - ly) * (nb.y - ly) < 2.25) continue;
+      lx = nb.x; ly = nb.y;
+      if (nb.z > 0.4) { const gx = Math.round(SX * nb.x) - cam[0], g2 = Math.round(SY * nb.y) - cam[1]; if (gx > 0 && g2 > 0 && gx < FW - 2 && g2 < FH - 1) fillRect(L, gx, g2, gx + 1, g2, IDX.BLACK); }
+      at(nb.x, nb.y, nb.z, ink);
+    }
   }
   /**
    * U10 (D-U10-2): sprint-energy gauge of human slot k under his feet (below the charge bar while one

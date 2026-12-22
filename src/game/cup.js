@@ -520,6 +520,22 @@ export function ensureCond(cup, nums) {
   return cup.cond;
 }
 
+/**
+ * U73 (owner): a red card keeps the player out of the next match. `sus` = matches still to miss in his condition
+ * record (absent = none, so old saves read as before). Call once per match for every squad player: serves a ban, then
+ * notes a new one. Returns true when he was sent off now.
+ */
+export function serveBan(c, red) {
+  if (c.sus > 0) c.sus--;
+  if (red) c.sus = RED_BAN;
+  if (!c.sus) delete c.sus;
+  return !!red;
+}
+const RED_BAN = 1;
+export const redNews = (name) => `${name} SENT OFF - MISSES THE NEXT MATCH`;
+/** STATUS text of a squad player ('' = he can play): `n` matches out, `sus` = through a red card. */
+export const outText = (n, sus) => (n > 0 ? `${sus ? 'BAN' : 'INJ'} ${n}` : '');
+
 /** Condition of shirt number `num` of the user's nation ({ fat, inj, form }; fit and normal if unknown). */
 export function cupCondition(cup, num) { return cup?.cond?.[num] || { fat: 0, inj: 0, form: 0 }; }
 
@@ -527,13 +543,15 @@ export function cupCondition(cup, num) { return cup?.cond?.[num] || { fat: 0, in
  * A copy of teams.json team `team` with the cup condition applied (only the user's nation; other
  * teams are returned as they are): form ±1 on the stats (FORM_STATS: all at |form| 2, every other one
  * at |form| 1), fatigue −round(3·fat) endurance and −1 speed above 0.5, clamped 1..10. Every player
- * gets cupForm / cupFat / cupInj (injured players cannot be picked: the SQUAD screen locks them).
+ * gets cupForm / cupFat / cupInj (matches out: injured players cannot be picked: the SQUAD screen locks them).
+ * U73: a player banned after a red card counts as out too (cupInj, with cupSus: true).
  */
 export function applyCupCondition(cup, team) {
   if (!cup || !team || team.code !== cup.user) return team;
   ensureCond(cup, (team.players || []).map((p) => p.num));
   const players = team.players.map((p) => {
-    const c = cupCondition(cup, p.num), q = { ...p, cupForm: c.form, cupFat: r2(c.fat), cupInj: c.inj };
+    const c = cupCondition(cup, p.num), q = { ...p, cupForm: c.form, cupFat: r2(c.fat), cupInj: Math.max(c.inj, c.sus | 0) };
+    if ((c.sus | 0) > c.inj) q.cupSus = true;
     if (c.form !== 0) {
       const s = c.form > 0 ? 1 : -1, every = Math.abs(c.form) >= 2 ? 1 : 2;
       FORM_STATS.forEach((k, i) => { if (typeof q[k] === 'number' && i % every === 0) q[k] = clamp(q[k] + s, 1, 10); });
@@ -575,7 +593,7 @@ export function updateCondition(cup, f, r, played, squadNums) {
   const win = gf > ga || (gf === ga && r?.pens && r.pens[side] > r.pens[1 - side]), loss = !win && gf < ga;
   const pl = new Map();
   if (played) for (const p of played) pl.set(p.num, p);
-  else for (const p of cup.teams[cup.user]?.xi || []) if (!(cup.cond[p.num]?.inj > 0)) pl.set(p.num, { num: p.num, frac: 1, sta: 0.75 });
+  else for (const p of cup.teams[cup.user]?.xi || []) if (!(cup.cond[p.num]?.inj > 0) && !(cup.cond[p.num]?.sus > 0)) pl.set(p.num, { num: p.num, frac: 1, sta: 0.75 });
   const news = [];
   const nameOf = (n) => cup.squadNames?.[n] || `NO ${n}`;
   for (const n of nums) {
@@ -583,6 +601,7 @@ export function updateCondition(cup, f, r, played, squadNums) {
     const was = c.inj;
     if (c.inj > 0) c.inj--;
     const p = pl.get(n), k = `${f.id}:${n}`;
+    if (serveBan(c, p?.red)) news.push(redNews(nameOf(n)));   // U73
     if (p && p.frac > 0) {
       c.fat = clamp(c.fat * COND.restPlayed + p.frac * (COND.fatBase + COND.fatTired * (1 - clamp(p.sta ?? 0.75, 0, 1))), 0, 1);
       if (was === 0 && condRand(cup, `inj:${k}`) < (COND.injBase + COND.injFat * c.fat) * p.frac) {

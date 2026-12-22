@@ -23,7 +23,7 @@
 import { skillAdvantage, skillIntent, skillDuel, knockChase, SK } from '../skills.js';   // U16/R1: a dribbling move's advantage window; U17/R2: CPU moves
 import { rand } from '../../engine/math/prng.js';
 import { CX, LENGTH, WIDTH, GOAL, defendedEnd, attackedEnd, objInPenaltyBox } from '../pitch.js';
-import { REQ, openGoalR, atan2, atan2R, sincosAt, sqrt, abs, isScripted, isGK, isBusy, attackGoalY, attackAngle, ownGoalY, attackSign } from '../common.js';
+import { REQ, openGoalR, atan2, atan2R, sincosAt, sqrt, abs, isScripted, isGK, isBusy, attackGoalY, attackAngle, iqOf, ownGoalY, attackSign } from '../common.js';
 import { keeperThink } from './keeper.js';
 import { carrier } from './carrier.js';
 import { keeperCallPass } from './backpass.js';   // U17 J2: the single-player keeper's CALL (back pass)
@@ -223,6 +223,11 @@ function offBall(ctx, state, i, poss, sposs) {
         if (A.roles.counterSprint > 0 && ahead > 0) {
           const lt = p.team === 0 ? state.aux.lossT1 : state.aux.lossT0;
           if (state.tick - lt < A.carrier.counter_s / ctx.dt) full = true;
+        }
+        // U73: caught beyond the line that stepped up, he runs back onside (the sharper his IQ, the sooner)
+        if (ahead < 0 && A.offside.iq && state.aux.offRule && state.aux.passTo !== i) {
+          const sg = attackSign(p.team, state.half);
+          if ((p.y - ownGoalY(p.team, state.half)) * sg - w.offLine[p.team] > (10 - iqOf(p)) * A.offside.iq.back_m - 1) full = true;
         }
       } else {
         formationTarget(ctx, state, i, sposs, _t);

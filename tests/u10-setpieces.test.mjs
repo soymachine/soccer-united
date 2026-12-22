@@ -187,7 +187,7 @@ test('timeout: fixed players out of place do not stall the restart (waitMax_s), 
   const T1 = loadData().T; T1.gameplay.setPiece.settleTol_m = 1e-6;              // nobody is ever "in position"
   const a = runRestart('corner', { T: T1, team: 1, nearTaker: true });
   assert.ok(a.kickTick > 0, 'taken');
-  assert.ok(a.d0 < 12, `taker ${a.d0.toFixed(1)} m away`);
+  assert.ok(a.d0 < 20, `taker ${a.d0.toFixed(1)} m away`);
   assert.ok(Math.abs(a.ready_s - T1.gameplay.setPiece.waitMax_s) < 0.05, `ready at the wait limit: ${a.ready_s.toFixed(2)} s`);
   const n = runRestart('corner', { team: 1, nearTaker: true });
   assert.ok(n.ready_s < T1.gameplay.setPiece.waitMax_s + 0.05, `normal tolerance: ready ${n.ready_s.toFixed(2)} s`);

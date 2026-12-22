@@ -14,7 +14,7 @@ import { slotOf } from '../state.js';
 import { SETS, SLOTS, SF, SW, FK_FOR } from '../zones.js';
 
 const FK_M = 45;          // free kicks within this of the goal line use the drawing (metres)
-export const WALL_M = 35; // a wall only for kicks nearer than this
+export const WALL_M = 40; // a wall only for kicks nearer than this (U73: 35 -> 40, as gameplay.match.wallSizes)
 const TAKER_M = 60;       // a drawn taker farther away than this leaves it to the nearest man
 
 export function setKind(ctx, state, team) { const r = state.restart; return r ? kindAt(ctx, state, team, r.kind, r.team, r.y) : -1; }

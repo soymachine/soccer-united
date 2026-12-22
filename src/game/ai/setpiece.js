@@ -26,12 +26,15 @@ import { rand } from '../../engine/math/prng.js';
 import { CX, LENGTH, WIDTH, objInPenaltyBox, attackedEnd } from '../pitch.js';
 import { homeOf } from '../teams.js';
 import { defaultAim } from '../control.js';
-import { REQ, openGoal, atan2, sqrt, abs, dist, DEG, isScripted, isGK, attackAngle, attackGoalY, attackSign, clamp } from '../common.js';
+import { REQ, openGoal, atan2, sqrt, abs, dist, DEG, isScripted, isGK, attackAngle, attackGoalY, attackSign, clamp, RESTART_SHOT } from '../common.js';
+import { fkNear, fkBar } from '../actions.js';   // U73
 import { request, moveToT, aimNoise, posValue, nearestOpp, curlAimR } from './util.js';
 import { laneMargin, leadTarget, marginToP } from './lanes.js';
 import { formationTarget } from './shape.js';
+import { resetTarget } from './foulseq.js';
 import { drawnSet, manMarkers, setKind } from './setdraw.js';
 
+const _w = new Float64Array(3);   // U73: a wall spot
 const _t = new Float64Array(4);
 const _c = new Float64Array(5);          // curlAimR register (direct free kick)
 const _mk = new Int16Array(22);          // U45 (D-U45-1, SIM): free-kick marker → attacker it marks, −1 none
@@ -84,6 +87,11 @@ export function deadPhase(ctx, state) {
     if (ph === 'penalty' || ph === 'kickoff') continue;
     if (isGK(i)) { homeOf(ctx.T, state, i, _t, 0); moveToT(ctx, state, i, _t, false, 1e9); continue; }
     const mine = p.team === r.team;
+    // U73: once the kick is ready the wall stands, drawn or not
+    if (!mine && ((state.aux.fsMask >> i) & 1) && state.phase === 'freekick' && resetTarget(ctx, state, i, _w) === 1) {
+      _t[0] = _w[0]; _t[1] = _w[1]; moveToT(ctx, state, i, _t, false, 6);
+      continue;
+    }
     if (set) {                                       // U67 (D-U67-2): the drawn set play
       const j = drawnSet(ctx, state, i, _t);
       if (j === 2) continue;                         // in the wall
@@ -276,13 +284,19 @@ function takeRestart(ctx, state, i) {
     case 'freekick': {
       if (dist(b.x, b.y, CX, gy) < S.freeKickShoot_m) {
         openGoal(state, team, b.x, b.y, gy, 0.6, _t, 0);
+        // U73: over the wall and under the bar (kicks.fkShot), by its noise sometimes over it too
+        if (S.fkLoft && fkNear(ctx.T, state, team) && rand(state) < S.fkLoft.p) {
+          const L = S.fkLoft, f = fkBar(ctx, state, team, L.z_m) * (1 + (rand(state) + rand(state) - 1) * L.err * (1.5 - 0.1 * p.attr.shooting));
+          request(ctx, i, REQ.RESTART, atan2(gy - b.y, _t[0] - b.x) + aimNoise(ctx, state, L.curlErr, team), clamp(f, 0, 1), RESTART_SHOT);
+          break;
+        }
         // direct free kick: curled round the wall toward the open point (B3-fix-game; the CPU
         // scored 0 direct free kicks): aim outside it, spin it back (ai/util.js curlAimR)
         const Sh = ctx.T.gameplay.kicks.shot, Cr = ctx.AI.carrier;
         _c[0] = b.x; _c[1] = b.y; _c[2] = gy; _c[3] = _t[0];
         _c[4] = (Sh.vxy_mps[0] + (Sh.vxy_mps[1] - Sh.vxy_mps[0]) * S.freeKickPower) * (Sh.attrBase + Sh.attrPerPoint * p.attr.shooting) * (Sh.powerMul ?? 1);
         curlAimR(ctx, Cr.curlSpin, _c, 0);
-        request(ctx, i, REQ.RESTART, _c[0] + aimNoise(ctx, state, 1, team), S.freeKickPower, -1);
+        request(ctx, i, REQ.RESTART, _c[0] + aimNoise(ctx, state, S.fkLoft ? S.fkLoft.curlErr : 1, team), S.freeKickPower, -1);
         ctx.reqErr[i] = _c[1];
         break;
       }

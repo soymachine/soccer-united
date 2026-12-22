@@ -2652,3 +2652,15 @@ browser tests.
 
 ## D-U72-4 — Early header press (2026-12-22)
 - The press is remembered instead of asking for a 0.1 s window. The stick at the contact aims the header.
+
+## D-U73-1 — The block closes up on a big pitch, the pitch stays (2026-12-22)
+- The formation was stretched with the pitch while players and view kept their size. It closes around the ball (or around its own line near its goal), not by a fixed cut, so shots per match hold. Starts at scale 1.5: on smaller pitches the same cut cost about a fifth of the shots.
+
+## D-U73-2 — IQ is derived, not a new rating (2026-12-22)
+- IQ = mean of positioning and vision: no new data, saves and the protocol keep their player format. Runs behind the line stay possible; a clever man times them, a slow one is caught now and then.
+
+## D-U73-3 — Near free kicks: line for the direction, bar for the height (2026-12-22)
+- One bar decides wall / goal / over, so the risk is in one gesture; the drawn arc makes it readable. The speed follows the distance. Needs a real wall: 4 men or more, always in place before the kick.
+
+## D-U73-4 — One-match ban after a red card (2026-12-22)
+- The owner's sentence was read as this rule because no block was found. Only the user's team, one match, served by the next match; never leaves the team without 11 men.

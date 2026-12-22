@@ -65,7 +65,7 @@ export function resetTarget(ctx, state, i, out) {
     out[0] = r.x - cos(aim) * 0.6; out[1] = r.y - sin(aim) * 0.6; out[2] = aim;
     return 1;
   }
-  if (r.kind === 'corner' || r.kind === 'freekick') {             // U67: a drawn set play (its man markers move with their men: deadPhase)
+  if (r.kind === 'corner' || (r.kind === 'freekick' && !((aux.fsMask >> i) & 1))) {   // U73: a man called into the wall leaves his drawn spot. U67: a drawn set play (its man markers move with their men: deadPhase)
     const j = drawnSet(ctx, state, i, out);
     // the kick waits for the men near that goal, not for those who stay back
     if (j === 1 && Math.abs(out[1] - r.y) < 45) { out[2] = atan2(r.y - out[1], r.x - out[0]); return 1; }

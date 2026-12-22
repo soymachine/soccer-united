@@ -87,7 +87,9 @@ test('the drawn taker takes it, man markers stand by a man, the wall is the draw
   const w = plan([3, 1]), s2 = make([null, w]), sm = createSim(T); for (let i = 0; i < 300; i++) sm.step(s2, [null, null]); while (s2.phase !== 'play') sm.step(s2, [null, null]);
   award(sm, s2, 'freekick', 0, CX + 14, gy - sg * 24);
   let mask = 0; for (let k = 1; k < 11; k++) if (Z.getSet(w, 3, k).job === 2) mask |= 1 << (11 + k);
-  assert.equal(s2.aux.fsMask, mask);
+  assert.equal(s2.aux.fsMask & mask, mask, 'the drawn men are in it');
+  let n = 0; for (let m = s2.aux.fsMask; m; m &= m - 1) n++;
+  assert.ok(n >= T.gameplay.match.wallMin, `U73: filled up to ${T.gameplay.match.wallMin} (${n})`);
 });
 
 test('set plays travel: hash, codec; without a drawing nothing changes', () => {

@@ -21,6 +21,7 @@
 //   const v2 = createSquadUi({ sq, api, env });   // sq = squad.js createSquad(), opened
 //   v2.draw(ui, uctx);  v2.event(ev, res) → consumed   (scenes/game.js bridge, menus.registerV2)
 
+import { outText } from '../cup.js';   // U73
 import { r100 } from '../r100.js';   // U65: ratings shown 1-100
 import { UI, nearestUI } from '../ui/palette.js';
 import {
@@ -48,7 +49,7 @@ const PAGE_IDS = PAGES.map((p) => p.id);
 const BENCH_ORD = { GK: 0, DF: 1, MF: 2, FW: 3 };
 const FORM_TXT = { '-2': '--', '-1': '-', 0: '=', 1: '+', 2: '++' };
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
-const lockText = { OFF: 'SUBBED OFF', RED: 'SENT OFF', INJ: 'INJURED' };
+const lockText = { OFF: 'SUBBED OFF', RED: 'SENT OFF', INJ: 'INJURED', BAN: 'BANNED: RED CARD IN THE LAST MATCH' };
 /** Word-wrap s into lines of at most w px (max lines; the last one cut with …). */
 export function wrapText(s, w, max = 3) {
   const out = [];
@@ -631,7 +632,7 @@ export function createSquadUi({ sq, api, env = {} }) {
           case 'num': TR(L, String(p.num), xr, y, base); break;
           case 'name': T(L, fit(name(p), col.w - 4), x, y, base); break;
           case 'pos': T(L, p.pos || '', x, y, C.GR); break;
-          case 'role': if (starter) T(L, api.duty(c.duty[row])?.id || '', x, y, lk === 'RED' ? C.R : C.W); else T(L, lk || (p.cupInj > 0 ? 'INJ' : '-'), x, y, lk || p.cupInj > 0 ? C.R : C.HI); break;
+          case 'role': if (starter) T(L, api.duty(c.duty[row])?.id || '', x, y, lk === 'RED' ? C.R : C.W); else T(L, lk || (p.cupInj > 0 ? (p.cupSus ? 'BAN' : 'INJ') : '-'), x, y, lk || p.cupInj > 0 ? C.R : C.HI); break;
           case 'ovr': { const v = ops().ovrOf(p); TR(L, String(v), xr, y, v >= 75 ? C.Y : v < 55 ? C.GR : C.W); break; }
           case 'fit': {
             if (!starter) break;
@@ -713,7 +714,7 @@ export function createSquadUi({ sq, api, env = {} }) {
       const best = bestRole(p);
       const cd = {
         pos: p.pos, ovr: String(ops().ovrOf(p)), age: p.num, name: name(p),
-        price: lk ? lk : p.cupInj > 0 ? `INJ ${p.cupInj}` : typeof p.cupFat === 'number' ? `${Math.round(100 * (1 - p.cupFat))}%` : best ? `${best[0]} ${best[1]}` : '',
+        price: lk ? lk : p.cupInj > 0 ? outText(p.cupInj, p.cupSus) : typeof p.cupFat === 'number' ? `${Math.round(100 * (1 - p.cupFat))}%` : best ? `${best[0]} ${best[1]}` : '',
         priceInk: lk || p.cupInj > 0 ? C.R : C.W,
         shirt: p.pos === 'GK' ? ki.gk : ki.shirt, shorts: p.pos === 'GK' ? ki.gkShorts : ki.shorts, socks: ki.socks,
       };
@@ -747,7 +748,7 @@ export function createSquadUi({ sq, api, env = {} }) {
       const lk = ops().lockOf(p), b = bestRole(p);
       const out = [`${p.num} ${name(p)} (${p.pos})`, { s: `BEST ROLE ${b ? `${b[0]} ${b[1]}%` : '-'}`, ink: C.BR }];
       if (lk) out.push({ s: lockText[lk] || lk, ink: C.R });
-      else if (p.cupInj > 0) out.push({ s: `INJURED: OUT ${p.cupInj} MATCH${p.cupInj > 1 ? 'ES' : ''}`, ink: C.R });
+      else if (p.cupInj > 0) out.push({ s: `${p.cupSus ? 'BANNED' : 'INJURED'}: OUT ${p.cupInj} MATCH${p.cupInj > 1 ? 'ES' : ''}`, ink: C.R });
       return out;
     };
   }
@@ -772,8 +773,9 @@ export function createSquadUi({ sq, api, env = {} }) {
     const b = bestRole(p); if (b) kv('BEST', `${b[0]} ${b[1]}%`, C.CY);
     if (pause() && starter && c.energy) { const e = Math.round(100 * clamp(c.energy(row) ?? 1, 0, 1)); kv('ENERGY', `${e}%`, e < 40 ? C.R : e < 70 ? C.OR : C.W); }
     else if (typeof p.cupFat === 'number') kv('COND', `${Math.round(100 * (1 - p.cupFat))}% ${FORM_TXT[p.cupForm | 0] ?? ''}`, p.cupFat > 0.3 ? C.OR : C.W);
+    if (typeof p.positioning === 'number' && typeof p.vision === 'number') { const iq = (p.positioning + p.vision) / 2; kv('IQ', r100(iq), iq >= 8 ? C.Y : iq <= 4 ? C.GR : C.W); }   // U73 (common.js iqOf): he stays onside
     if (starter && lk) kv('', lockText[lk] || lk, C.R);
-    if (p.cupInj > 0) kv('INJURED', `${p.cupInj} MATCH${p.cupInj > 1 ? 'ES' : ''}`, C.R);
+    if (p.cupInj > 0) kv(p.cupSus ? 'BANNED' : 'INJURED', `${p.cupInj} MATCH${p.cupInj > 1 ? 'ES' : ''}`, C.R);
     y = Math.max(y, R.y0 + (title ? 15 : 4) + 42) + 2;
     // 10 attributes (one column; two when the pane is wide)
     const twoCol = w >= 300, colW = twoCol ? (w - 10) >> 1 : w - 10;
