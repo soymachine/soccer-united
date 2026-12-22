@@ -6271,3 +6271,13 @@ Stream G2 (UI-U21 §6.1 row G2): every INTERNATIONAL CUP screen and the TEAM EDI
 
 ## U67/release-0.17.0 — 2026-12-22
 - `src/version.js` 0.17.0; Hosting version 70545a3010133ad9. Checked live: version, new modules served, `/.env` 404, page loads. main fast-forwarded to the branch.
+
+## U68/elastico-from-video — 2026-12-22
+- `data/anim/skill_elastico.json` keyed again (8 keys) from the owner's video of a real elastico: outside push with the foot on the ball, long low stretch, ankle snap at the far point, right foot planted while the ball crosses, push-off to the other side. New `tools/anim/specs/gen/u68_elastico.mjs` takes foot targets and solves the legs with the game's `fk` (replaces `u60_elastico.py`).
+- `skill.stepover`: dur 0.5 → 0.6 s, feintTo 0.34, ballOut 0.45 → 1.0 m, swing 0.4, new `lead_m` 0.5 (ball nearer the foot during the move); the push out is slow, fast, slow (`src/game/skills.js`). PROTO 16: an older client would simulate another match.
+- Fixed: a comment in `src/game/view/match.js` had swallowed the roulette branch since U60, so the ROULETTE had no animation in matches in 0.16.0 and 0.17.0.
+- Verified: foot against ball per key (`tests/u68-elastico.test.mjs`, also every skill kind to its clip), pose by pose against the video, two CPU matches and the editor on video (`docs/tracking/rounds/U68/`). Strength about equal: ~230 forced elasticos each, the team keeps the ball 1.5 s later 76 % (before 79 %) — `tools/qa/u68-elastico-odds.mjs`.
+- Tests: `replay` picks a goal match with no offside before it (seed 7 now has one, with its own replay). PROTO list in `critic-b3-net`. `u6-fix-game` uses seed 10: with seed 9 both humans stand still and it depended on network timing whether the ball ever went dead (fails about 1 in 3, before this round too). Pinned hashes did not move.
+- The video is third-party footage: neither it nor its frames are in the repo.
+- Known (from before): `match-view` test 2; time-limit tests (`critic-b2-net`, `manager-m4-*`) pass only sometimes on this machine under load.
+- Open: not deployed.

@@ -53,9 +53,10 @@ test('room: PLAY twice, guest pick + mid-match orders + sub → no page error, m
       r.pick({ tac: encodeTac(makeTacRec(__R.T, 'equilibrado')), custom: { ...structuredClone(bra), name: 'Guest Club', custom: true, year: 1986 } });
     }, [roomOpts, code]);
     await H.waitForFunction(() => __R.picks >= 1, null, { timeout: 10000 });
+    // seed 10: both humans stand still here; with seed 9 nobody takes the ball off them and it may never go dead (U68)
     const starts = await H.evaluate(() => {
       const r = __R.r, out = [];
-      for (let k = 0; k < 3; k++) { try { const s = r.start({ home: 'BRA', halfLength_s: 300, seed: 9 }); out.push(!!s); } catch (e) { out.push('throw:' + e.message); } }
+      for (let k = 0; k < 3; k++) { try { const s = r.start({ home: 'BRA', halfLength_s: 300, seed: 10 }); out.push(!!s); } catch (e) { out.push('throw:' + e.message); } }
       return { out, away: r.config.away, home: r.config.home, same: r.session === r.start({}) };
     });
     t.diagnostic(`starts ${JSON.stringify(starts)}`);

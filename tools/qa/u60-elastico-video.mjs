@@ -60,7 +60,7 @@ try {
   await page.waitForFunction(() => window.__SU && (window.__SU.ready || window.__SU.error), null, { timeout: 30000 });
   const m = await page.evaluate(() => { const S = window.__SU.scene; S.setMotion(true); S.setBody3d('anat'); return S.motion(); });
   let k = 0;
-  for (const [yaw, elev] of [[200, 18], [290, 22]]) {
+  for (const [yaw, elev] of [[35, 16], [150, 18]]) {
     const N = Math.round(m.dur_s * 60) + 24;
     for (let n = 0; n < N; n++) {
       await page.evaluate(([t, yaw, elev]) => { const S = window.__SU.scene; S.seek(t); S.st.yaw = yaw; S.st.elev = elev; S.st.zoom3d = 1.15; S.setBody3d('anat'); }, [Math.min(m.dur_s, n / 60), yaw, elev]);

@@ -362,7 +362,8 @@ export function createMatchView({ T, palette, lib, setup, cv = null }) {
         // U17/R2: 4 stepover / 5 roulette (bit 3 = to his left = the unmirrored clip); 6 = a defender biting on a
         // stepover: the cut clip as a lunge (facing the carrier, the carrier's left is his right)
         const nm = k === 1 ? (L ? 'skill_cut' : 'skill_cut_R') : k === 2 ? 'skill_knockon' : k === 3 ? 'skill_dragback'
-          : k === 4 ? (L ? 'skill_elastico' : 'skill_elastico_R')   // U60: kind 4 = the elastico : k === 5 ? (L ? 'skill_roulette' : 'skill_roulette_R')
+          : k === 4 ? (L ? 'skill_elastico' : 'skill_elastico_R')   // U60: kind 4 = the elastico
+          : k === 5 ? (L ? 'skill_roulette' : 'skill_roulette_R')
           : k === 6 ? (L ? 'skill_cut_R' : 'skill_cut') : '';
         const dur = k === 1 ? Sk.cut?.dur_s : k === 2 ? Sk.knockon?.dur_s : k === 3 ? Sk.dragback?.dur_s
           : k === 4 ? Sk.stepover?.dur_s : k === 5 ? Sk.roulette?.dur_s : k === 6 ? Sk.stepover?.bite_s : 0;

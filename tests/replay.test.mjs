@@ -25,11 +25,16 @@ import { T_BANNER } from '../src/game/hud.js';
 
 const { T, teams } = loadData();
 
-/** The first seed (of a fixed list) whose bot-vs-CPU match has a goal within 4 min (the sim's balance changes between rounds). */
+/** The first seed (of a fixed list) whose bot-vs-CPU match has a goal within 4 min and no offside before it (U57: that has a
+ *  replay of its own). The sim's balance changes between rounds. */
 const GOAL_SEED = (() => {
   for (const seed of [7, 3, 11, 5, 1, 2, 4, 6, 8, 9, 10, 12, 13, 14, 15]) {
     const st = createMatch(matchSetup(teams, { seed, humans: [{ team: 0 }, null] })), sim = createSim(T), bot = makeBot(0);
-    for (let i = 0; i < 60 * 240; i++) if (sim.step(st, [bot(st), null]).some((e) => e.kind === 'goal')) return seed;
+    for (let i = 0; i < 60 * 240; i++) {
+      const ev = sim.step(st, [bot(st), null]);
+      if (ev.some((e) => e.kind === 'offside')) break;
+      if (ev.some((e) => e.kind === 'goal')) return seed;
+    }
   }
   return -1;
 })();

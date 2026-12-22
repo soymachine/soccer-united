@@ -361,14 +361,15 @@ export function skillDribble(ctx, state, i) {
     let lat = 0;
     if (K.ballOut_m) {
       const xa = K.feintTo;
-      if (x < xa) { const u = x / xa; lat = K.ballOut_m * u * (2 - u); }   // ease-out (no transcendental Math in the sim)
+      if (x < xa) { const u = x / xa; lat = K.ballOut_m * u * u * (3 - 2 * u); }   // U68: pushed, not hit (owner's video): slow, fast, slow
       else {
         let r = (x - xa) / K.swing; r = r > 1 ? 1 : r;
         lat = K.ballOut_m + (-K.ballIn_m - K.ballOut_m) * r * r * (3 - 2 * r);
       }
       lat *= sf;
     }
-    tx += _s[1] * D.leadStill_m - _s[0] * lat; ty += _s[0] * D.leadStill_m + _s[1] * lat;
+    const lead = K.lead_m ?? D.leadStill_m;   // U68: closer than in a run, where the foot of the clip is
+    tx += _s[1] * lead - _s[0] * lat; ty += _s[0] * lead + _s[1] * lat;
   } else if (k === SK.ROULETTE) {
     // U17/R2: the ball rolls on along the drift line under the sole while he spins round it
     const sg = p.skill & SK_MIRROR ? -1 : 1;

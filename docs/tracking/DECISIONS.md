@@ -2621,3 +2621,9 @@ browser tests.
 
 ## D-U67-4 — Boards: a visible standing for the country, a visible prestige for Europe (2026-12-22)
 - Two numbers with their parts on screen instead of hidden luck. The ladder is neutral in money; the European partner is the only new income and needs a record in Europe for its best brands. Luxury brands never appear in the league: that is what makes them exclusive.
+
+## D-U68-1 — The elastico's foot is solved from the ball, not posed by eye (2026-12-22)
+- The poses come from the video; the ankle targets from where `skills.js` puts the ball at each key. The figure's legs are short for its size, so the ball goes 1.0 m out (reach of the stretched leg) and not farther.
+
+## D-U68-2 — 0.6 s, as in the video (2026-12-22)
+- The real move takes 0.55–0.6 s; at 0.5 s the stretch did not read in pixels. The success rate stays within noise, so the bite numbers are unchanged.
