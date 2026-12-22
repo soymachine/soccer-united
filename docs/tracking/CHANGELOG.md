@@ -6364,3 +6364,8 @@ Stream G2 (UI-U21 §6.1 row G2): every INTERNATIONAL CUP screen and the TEAM EDI
 - SIMULATION: `leapZ_m` null, no DIP: hash-identical with the U73 knobs off.
 - `tools/qa/u3-keeper-probe.mjs`: a leap at a ball over his hands is no longer classed as a needless dive ("reachable").
 - Verified: all node files and the 28 browser files. `u3-game` failed on that probe rule and passes since; `ai.test` items 12 and 13 (CPU cost, allocations) failed under the load of the parallel run and pass alone (allocations per seed as in the previous commit). Video `rounds/U73/faltas-dificiles.mp4`.
+
+## Release 0.20.0 — 2026-12-22
+- Contents: U73 (closer lines on HUGE, IQ and offside, 4+ men walls, free kick shot, one-match ban, snow) and U73/hard-freekicks-keeper.
+- Deployed to Firebase hosting (version 424ab865ec25ff4a) and merged into main. PROTO 18: both players online need this version.
+- Verified live: version.js 0.20.0, the 34 changed files identical to the branch, /.env 404, no console errors on desktop and mobile.
