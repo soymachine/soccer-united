@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { careerWorld, emptyPeople } from '../src/game/manager/people.js';
+import { careerWorld, emptyPeople, refreshWorld } from '../src/game/manager/people.js';
 import * as S from '../src/game/manager/season.js';
 import * as T from '../src/game/manager/transfer.js';
 import * as M from '../src/game/manager/market.js';
@@ -17,7 +17,7 @@ import { isPacked } from '../src/game/manager/pack.js';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const rd = (f) => JSON.parse(fs.readFileSync(path.join(ROOT, 'data/manager/1990', f), 'utf8'));
 const DATA = { leagues: rd('leagues.json'), clubs: rd('clubs.json'), players: rd('players.json') };
-const fresh = (club = 'eng-luton', seed = 7) => { const w = careerWorld(DATA, emptyPeople()); return { w, c: S.createCareer(w, { clubId: club, seed }) }; };
+const fresh = (club = 'eng-luton', seed = 7) => { const c = S.createCareer(careerWorld(DATA, emptyPeople()), { clubId: club, seed }); return { w: S.prepareCareer(c, DATA), c }; };   // as the game does (U61: fills the reserves)
 /** Play on with the manager kept in the job (as the M4 measuring tools do). */
 const keep = (c, w, n = Infinity) => { for (let i = 0; i < n && !c.finished; i++) { S.simulateUserMatch(c, w); if (c.board.conf < 50) c.board.conf = 50; } return c; };
 const ledgerOk = (f) => f.bal === f.season.start + f.season.in - f.season.out;
@@ -144,6 +144,9 @@ test('the user\'s deals through season.js: purchase, free agent, loan in, accept
   rich(n);
   keep(n, w2, 6);   // past the summer window
   assert.equal(T.windowAt(n).open, false);
+  const own = M.searchPlayers(n, w2, { league: 'free', foreignOk: false, per: 50 }).rows[0];
+  assert.equal(own?.block, 'window', 'a retained free agent waits for the window');
+  delete n.people.p[own.id].rt; refreshWorld(w2, n.people, n.year);   // U61: 26-man squads release nobody: his club lets this one go
   const fa = M.searchPlayers(n, w2, { league: 'free', foreignOk: false, per: 50 }).rows.find((r) => r.block == null);
   assert.ok(fa, 'a free agent');
   const ft = M.talkState(n, w2, fa.id);

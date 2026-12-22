@@ -38,6 +38,7 @@ const records = (w) => new Map([...w.playerById].map(([id, p]) => [id, jclone(p)
 const LUTON = (() => {
   let w = careerWorld(DATA, emptyPeople());
   let c = S.createCareer(w, { clubId: 'eng-luton', seed: 7 });
+  w = S.prepareCareer(c, DATA);   // as the game does (U61: fills the reserves)
   const ends = [], starts = [];
   for (let s = 1; s <= 5; s++) {
     keep(c, w);
@@ -132,6 +133,7 @@ test('prune: retired youth go unless referenced; the rest of a long career still
   const play = (c, w) => { while (!c.finished) { S.simulateUserMatch(c, w); if (c.board && c.board.conf < 50) c.board.conf = 50; } return c; };
   let w = careerWorld(DATA, emptyPeople());
   let c = S.createCareer(w, { clubId: 'eng-liverpool', seed: 7 });
+  w = S.prepareCareer(c, DATA);   // as the game does (U61: fills the reserves)
   // (U20 M4-R: 6 seasons — with retention the 5-season career left a single prunable id, the test needs two)
   for (let s = 0; s < 6; s++) { play(c, w); ({ career: c, world: w } = S.advanceSeason(c, w, DATA)); }
   const ids = prunableIds(c);

@@ -60,12 +60,25 @@ function mergeTwo(a, b) {
   return out;
 }
 /**
+ * A birth date that no player of the season can have (older than 43 or younger than 15) = the source linked another
+ * person's article (a father, a namesake). A man of the season's list keeps his list facts and loses the article's;
+ * a man known only from that article never was in the squad.
+ */
+export function sanitize(records, year) {
+  return records.flatMap((r) => {
+    const y = yearOf(r.birthDate);
+    if (!y || (year - y >= 15 && year - y <= 43)) return [r];
+    if (r.member !== 'season') return [];
+    return [{ ...r, birthDate: null, qid: null, national: null, heightCm: null, spell: null, foot: null, title: null, name: r.name ?? r.title }];
+  });
+}
+/**
  * One record per person: a record without birth date and id is merged into the known one of the same name
  * (exactly one candidate; with several, the one with the same number of games, else it stays apart).
  */
-export function mergeDuplicates(records) {
+export function mergeDuplicates(records, year = null) {
   const out = [];
-  const sorted = records.map((r, i) => [r, i]).sort((A, B) => weight(B[0]) - weight(A[0]) || A[1] - B[1]);
+  const sorted = (year ? sanitize(records, year) : records).map((r, i) => [r, i]).sort((A, B) => weight(B[0]) - weight(A[0]) || A[1] - B[1]);
   for (const [r, i] of sorted) {
     const hits = out.filter((q) => samePerson(q.r, r));
     const h = hits.length > 1 ? hits.find((q) => q.r.apps != null && q.r.apps === r.apps) ?? null : hits[0] ?? null;
@@ -116,6 +129,14 @@ export function selectSquad(records, { year = 1990 } = {}) {
   // line minimums first (a second keeper seldom played), then up to 22
   for (const pos of ['GK', 'DF', 'MF', 'FW']) {
     while (n(pos) < S.min[pos] && (first.length < S.max) && take((r) => r.pos === pos)) { /* one more */ }
+    // a full squad short in a line: the least used man of a line with players to spare makes room
+    while (n(pos) < S.min[pos] && first.length >= S.max && pool.some((r) => r.pos === pos)) {
+      let k = first.length - 1;
+      while (k >= 0 && first[k].pos && n(first[k].pos) <= S.min[first[k].pos] + 1) k--;
+      if (k < 0) break;
+      cut.push(first.splice(k, 1)[0]);
+      take((r) => r.pos === pos);
+    }
   }
   while (first.length < S.fill && take((r) => !(counted && r.member === 'season' && r.apps == null && !r.birthDate && !r.qid))) { /* one more */ }
   // reserves: on the season page without a game, or cut, and young (an unknown age counts as young)
@@ -124,7 +145,8 @@ export function selectSquad(records, { year = 1990 } = {}) {
     if (reserves.length >= S.reserves) break;
     const age = ageOf(r);
     if (age != null ? age > S.reserveAge || age < 15 : !(r.member === 'season')) continue;
-    if (r.member !== 'season' && !(r.sure && r.member !== 'wikidata')) continue;
+    // off the season's list only his own football article counts (the other sources mixed in the club's handball section and namesake clubs)
+    if (r.member !== 'season' && !(r.sure && r.member === 'article')) continue;
     reserves.push(r);
   }
   const inR = new Set(reserves);

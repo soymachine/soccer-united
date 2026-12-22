@@ -132,12 +132,13 @@ test('UEFA 3+2: assimilation estimate (a plausible minority), class follows the 
 test('UEFA 3+2: canRegister caps 3 non-assimilated and 5 in all; reasons and texts; grandfathered clubs keep', () => {
   const { w, c } = at(1991, 'eng-luton');
   const me = 'ger-dortmund', k = countryOf(w, me);
-  const inCountry = [...w.playerById.values()].filter((p) => p.club && p.club !== me && countryOf(w, p.club) === k);
+  const inCountry = [...w.playerById.values()].filter((p) => p.club && !p.res && p.club !== me && countryOf(w, p.club) === k);
   const assim = inCountry.filter((p) => T.foreignClass(p, k, 1991, 1990, w) === 'assim');
   const fresh = inCountry.filter((p) => T.foreignClass(p, k, 1991, 1990, w) === 'foreign');
   assert.ok(assim.length >= 4 && fresh.length >= 4);
   // empty the club of foreigners, then move players in through the overlay
   const own = w.squadOf(me).filter((p) => T.foreignClass(p, k, 1991, 1990, w)).map((p) => p.id);
+  own.push(...w.squadOf(me).filter((p) => p.pos !== 'GK' && !own.includes(p.id)).slice(-6).map((p) => p.id));   // U61: room under the 26-man cap
   const set = (ids) => {
     c.people = emptyPeople();
     for (const id of own) c.people.p[id] = { club: null, fa: 1991, lc: me };
@@ -294,10 +295,10 @@ test('a save naming a removed data player loads and plays on (dropUnknownPlayers
   const root = pathm.resolve(pathm.dirname(f2p(import.meta.url)), '..');
   const r = (f) => JSON.parse(fsm.readFileSync(pathm.join(root, 'data/manager/1990', f), 'utf8'));
   const data = { leagues: r('leagues.json'), clubs: r('clubs.json'), players: r('players.json') };
-  assert.ok(!data.players.players.some((p) => p.id === 'p1990-1203'));
+  assert.ok(!data.players.players.some((p) => p.id === 'p1990-9999'));
   const w = cw(data, ep());
   const c = S2.createCareer(w, { clubId: 'eng-luton', seed: 7 });
-  const ghost = 'p1990-1203', real = w.squadOf('eng-luton')[0].id;
+  const ghost = 'p1990-9999'   /* U61: ids were renumbered; saves of the old data play on data/manager/1990-r1 */, real = w.squadOf('eng-luton')[0].id;
   c.people.p[ghost] = { club: 'eng-luton', k: { until: 1993, wage: 30000 } };
   c.people.talks = { [ghost]: 1, [real]: 1 };
   c.min[ghost] = 90;

@@ -262,6 +262,7 @@ test('renewal in the season: an accepted offer changes the world (wage bill), a 
 test('save size after two seasons; store round-trip of a v2 career', async () => {
   let w = fresh();
   let c = S.createCareer(w, { clubId: 'eng-derby', seed: 8 });
+  w = S.prepareCareer(c, DATA);   // as the game does (U61: fills the reserves)
   for (let k = 0; k < 2; k++) {
     play(c, w);
     if (S.isSacked(c)) break;

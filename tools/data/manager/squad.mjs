@@ -114,10 +114,16 @@ export function natCode(v) {
  * One generated player. `level` = target overall (float), `nat` code, `avoid` (Set of folded real surnames).
  * Returns the shipped record (without id/club, which the build assigns).
  */
-export function genPlayer({ seedKey, pos, nat, level, year = 1990, avoid = null }) {
+export function genPlayer({ seedKey, pos, nat, level, year = 1990, avoid = null, taken = null }) {
   const r = rng32(fnv1a(`gen:${seedKey}`));
   let nm = genName(nat, r);
   for (let k = 0; avoid && k < 20 && avoid.has(fold(nm.short)); k++) nm = genName(nat, r);
+  // U61: nobody twice in a club (a stream of its own: the other facts of the player do not move)
+  if (taken) {
+    const q = rng32(fnv1a(`name:${seedKey}`));
+    for (let k = 0; k < 60 && (taken.has(fold(nm.name)) || (k && avoid?.has(fold(nm.short)))); k++) nm = genName(nat, q);
+    taken.add(fold(nm.name));
+  }
   const age = 18 + Math.floor((r() + r()) * 8.5); // 18..34, peak ~26
   const heightCm = genHeight(pos, r);
   const O = Math.max(2, Math.min(9, level + (r() - 0.5) * 1.6));
@@ -171,8 +177,8 @@ export function genSecondDivision({ country, leagueId, cities, count, year = 199
     const level = 4.4 - (1.0 * i) / Math.max(1, count - 1);
     const id = `${country.toLowerCase()}-${slug(city)}`;
     const kr = rng32(fnv1a(`kit:${id}`));
-    const plan = fillPlan([], TARGET);
-    const players = plan.map((pos, k) => genPlayer({ seedKey: `${id}:${k}`, pos, nat: foreignPick(country, kr), level, year, avoid }));
+    const plan = fillPlan([], TARGET), taken = new Set();
+    const players = plan.map((pos, k) => genPlayer({ seedKey: `${id}:${k}`, pos, nat: foreignPick(country, kr), level, year, avoid, taken }));
     return { id, league: leagueId, name: city, short: shortOf(city), nameSource: 'synthetic', country, kits: synthKits(kr),
       reputation: Math.max(1, Math.round(level - 1.5)), synthetic: true, level, players };
   });

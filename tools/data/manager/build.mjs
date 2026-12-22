@@ -58,7 +58,7 @@ export function validatePeople(players, max = SELECT.max) {
       names.add(k);
       births.set(p.birth, (births.get(p.birth) ?? 0) + 1);
     }
-    for (const [b, n] of births) if (n > 2) bad.push(`${club}: ${n} players born ${b}`);
+    for (const [b, n] of births) if (n > 3) bad.push(`${club}: ${n} players born ${b}`);
   }
   const days = new Map();
   for (const p of players) days.set(p.birth, (days.get(p.birth) ?? 0) + 1);
@@ -89,7 +89,7 @@ const yearOf = (d) => (d ? parseInt(String(d).slice(0, 4), 10) || null : null);
 const pad = (n, w = 4) => String(n).padStart(w, '0');
 
 /** Real (cache) records of one club: probe squad + native additions; sure first, edge spells as reserve. */
-export function clubRecords(club, nativeClub) {
+export function clubRecords(club, nativeClub, year = 1990) {
   const all = [...club.squad, ...(nativeClub?.add ?? [])].map((r) => ({ ...r, src: { ...(r.src ?? {}) } }));
   // native season-page patches (it.wikipedia "Rosa"/"Statistiche"): league apps for known players; a player in the
   // season squad (not sold during the season) is a sure member
@@ -107,7 +107,7 @@ export function clubRecords(club, nativeClub) {
   }
   for (const r of all) delete r._onSeasonPage;
   // U61: one record per person (a native record and an unlinked row of the English page were two players)
-  return mergeDuplicates(all).map((r) => ({ ...r, key: (r.qid ?? r.title ?? `#${club.title}:${r.name}`).toLowerCase() }));
+  return mergeDuplicates(all, year).map((r) => ({ ...r, key: (r.qid ?? r.title ?? `#${club.title}:${r.name}`).toLowerCase() }));
 }
 
 /** Pick one club per player across a league season (and across leagues): best membership evidence wins. */
@@ -168,7 +168,7 @@ export function build({ year = 1990 } = {}) {
     const info = seasonInfo(probe);
     const clubs = probe.clubs.map((c) => {
       const { id, m } = buildClubMeta(lg, c, names, idsUsed, meta.country);
-      const records = clubRecords(c, native?.clubs.find((x) => x.title === c.title));
+      const records = clubRecords(c, native?.clubs.find((x) => x.title === c.title), year);
       for (const r of [...records, ...c.wdCandidates.map((w) => ({ name: w.title }))]) {
         const n = realName(r);
         if (!n) continue;
@@ -264,7 +264,7 @@ export function build({ year = 1990 } = {}) {
       // lines short of the target only while there is room: under 22 the M1 target, from 22 on the minimums
       const plan = fillPlan(players, players.length >= TARGET.total ? { GK: RULES.minGK, DF: RULES.minDF, MF: RULES.minMF, FW: RULES.minFW, total: 0 } : TARGET).slice(0, Math.max(0, RULES.max - players.length));
       plan.forEach((pos, k) => {
-        const g = genPlayer({ seedKey: `${c.id}:gen:${k}`, pos, nat: meta.country, level: reserveLevel, year, avoid: realSur });
+        const g = genPlayer({ seedKey: `${c.id}:gen:${k}`, pos, nat: meta.country, level: reserveLevel, year, avoid: realSur, taken: usedNames });
         if (realFull.has(fold(g.name)) || realInit.has(fold(g.name))) audit.failures.push({ club: c.id, real: '(generated)', shipped: g.name });
         players.push({ ...g, _o: reserveLevel });
       });

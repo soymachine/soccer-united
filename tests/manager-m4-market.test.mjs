@@ -27,7 +27,7 @@ test('search: filters, sort, paging, user club / retired out, free agents only w
   const { w, c } = fresh();
   const all = M.searchPlayers(c, w, { per: 10000 });
   const nUser = w.squadOf('eng-luton').length;
-  assert.equal(all.total, w.playerById.size - nUser);
+  assert.equal(all.total, [...w.playerById.values()].filter((p) => !p.res).length - nUser);   // U61: reserves are not on the market
   assert.ok(all.rows.every((r) => r.club !== 'eng-luton'));
   // sorted by ovr desc, ties by id
   for (let i = 1; i < all.rows.length; i++) assert.ok(all.rows[i - 1].ovr >= all.rows[i].ovr);
@@ -272,9 +272,9 @@ test('loans in: window, loanable, fee, wage within budget; the borrower pays the
   const club = 'eng-liverpool', me = 'eng-luton';
   const young = w.squadOf(club).find((p) => T.sellerStance(c, w, p.id).loanable && !T.isForeign(p, 'ENG'));
   assert.ok(young, 'a loanable player');
-  const key = w.squadOf(club).find((p) => T.roleOf(w, club, p.id) === 'key');
+  const key = w.squadOf(club).find((p) => p.pos !== 'GK' && T.roleOf(w, club, p.id) === 'key');   // (one of two keepers may not leave at all)
   assert.equal(M.bidLoan(c, w, key.id).reason, 'noloan');
-  const xi = w.squadOf(club).find((p) => T.roleOf(w, club, p.id) === 'xi');
+  const xi = w.squadOf(club).find((p) => p.pos !== 'GK' && T.roleOf(w, club, p.id) === 'xi');
   assert.equal(M.bidLoan(c, w, xi.id).reason, 'noloan');
   c.week = 10;
   assert.equal(M.bidLoan(c, w, young.id).reason, 'window');
@@ -389,6 +389,7 @@ test('end to end: free agents after a real season end can be found and signed; d
     n.fin.budget.transfer = 0;   // no transfer budget: no sign-on fee, the wage makes up for it
     n.week = 20;   // outside a window: free agents only
     const best = fr.rows.find((r) => !r.foreign && r.block == null);
+    delete n.people.p[best.id].rt; refreshWorld(w2, n.people, n.year);   // U61: 26-man squads release nobody: a retained one let go by his club
     const ts = M.talkState(n, w2, best.id);
     assert.equal(M.offerTerms(n, w2, best.id, ts.terms).reason, 'budget', 'the sign-on fee comes out of the transfer budget');
     const wage = Math.ceil(ts.terms.wage + (T.MKT.bonusK * ts.terms.bonus) / (12 * ts.terms.years));

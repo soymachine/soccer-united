@@ -58,7 +58,7 @@ test('seller stance: roles, asking price by role / contract, key players and squ
   assert.equal(st.forSale, false);
   assert.equal(st.reason, 'key');
   assert.equal(T.sellerStance(c, w, key.id, { bid: 2 * key.value }).forSale, true);
-  const bench = sq.find((p) => T.roleOf(w, club, p.id) === 'bench');
+  const bench = sq.find((p) => p.pos !== 'GK' && T.roleOf(w, club, p.id) === 'bench');   // (one of two keepers may not leave)
   const sb = T.sellerStance(c, w, bench.id);
   assert.ok(sb.forSale);
   assert.ok(sb.asking >= T.MKT.priceMin && sb.asking % T.MKT.priceRound === 0);
