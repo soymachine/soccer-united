@@ -14,8 +14,8 @@ import { ROLE } from '../src/game/ai/roles.js';
 const D = loadData();
 
 // U57: 2 x 120 s (was 2 x 60 s): after the U57 sim changes the first 120 s of seed 7 has no amago (0 / 0), 240 s 45 / 123
-function play(T, ticks = 60 * 240) {
-  const st = createMatch(matchSetup(D.teams, { seed: 7, home: 'BRA', away: 'ITA', halfLength_s: 120, humans: [null, null], T }));
+function play(T, seed = 7, ticks = 60 * 240) {
+  const st = createMatch(matchSetup(D.teams, { seed, home: 'BRA', away: 'ITA', halfLength_s: 120, humans: [null, null], T }));
   const sim = createSim(T);
   const c = { dfMarksFw: 0, check: 0, go: 0, third: 0, gap: 0 };
   for (let k = 0; k < ticks && st.phase !== 'end'; k++) {
@@ -49,7 +49,9 @@ test('U55 behaviours happen in a CPU match; without roles.follow far fewer defen
   assert.ok(on.gap + on.third > 0, `runs into a vacated lane: gap ${on.gap}, third man ${on.third}`);
   const T0 = structuredClone(D.T);
   T0.ai.roles.follow.out_m = 0;
-  const off = play(T0);
-  // the usual markers also pick up a forward near the ball (BRA–ITA seed 7: off 171 vs on 443 ticks)
-  assert.ok(off.dfMarksFw < on.dfMarksFw / 2, `follow off: ${off.dfMarksFw} vs on ${on.dfMarksFw}`);
+  // the usual markers also pick up a forward near the ball, so a single match can go either way: U72, 1 -> 7 matches
+  // (seeds 5-18: off / on 0.27, 0.18.1 0.40)
+  let a = 0, b = 0;
+  for (let q = 5; q < 12; q++) { a += play(D.T, q).dfMarksFw; b += play(T0, q).dfMarksFw; }
+  assert.ok(b < a / 2, `follow off: ${b} vs on ${a}`);
 });

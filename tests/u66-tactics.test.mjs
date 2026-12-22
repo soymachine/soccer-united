@@ -72,9 +72,11 @@ test('with the ball on the centre spot they stand on the drawn spots, and never 
 test('a winger told to come back in defence does it in a match, and pays for it in stamina', () => {
   const form = '4-3-3', S = slotsOf(form), k = S.findIndex((s) => s.tag === 'RW' || s.tag === 'RM'), z = Z.emptyZones();
   Z.setZone(z, k, Z.DEF, { x: 60, d: 30, ...Z.sizeRect(1, 60, 30), freedom: 0, effort: 1 });
+  // U72: 2 -> 24 matches: over 80 the cost is 0.080 +- 0.013 (0.18.1: 0.068 +- 0.012), but single matches go either way
+  const SEEDS = Array.from({ length: 24 }, (_, i) => i + 3);
   const run = (zones) => {
     let sum = 0, n = 0, st2 = 0;
-    for (const seed of [3, 4]) {
+    for (const seed of SEEDS) {
       const st = start(zones, { seed, formations: [form, '4-4-2'], auto: null }), sim = createSim(T); let since = 0;
       for (let t = 0; t < 5000; t++) {
         sim.step(st, [null, null]);
@@ -82,7 +84,7 @@ test('a winger told to come back in defence does it in a match, and pays for it 
         if (since < 180) continue;
         const sgn = attackSign(0, st.half); sum += ((st.players[k].y - ownGoalY(0, st.half)) * sgn - (st.ball.y - ownGoalY(0, st.half)) * sgn) / PITCH_SCALE; n++;
       }
-      st2 += st.players[k].stamina / 2;
+      st2 += st.players[k].stamina / SEEDS.length;
     }
     return { rel: sum / n, stamina: st2 };
   };
