@@ -12,12 +12,14 @@ import { tabs } from '../../ui/widgets.js';
 import { frameModel } from './model.js';
 import { clubName } from '../../manager/season.js';
 import { fmtMoney } from '../../manager/finance.js';
+import { bizPending } from '../../manager/business.js';
 
 const C = UI;
 
 /** The rail: frame.js NAV_ITEMS + TRANSFERS after OFFERS + CONTROLS at the end (U24, D-U24-6). */
 export const MGR_NAV = Object.freeze([
   ...NAV_ITEMS.slice(0, 5),
+  { id: 'scouts', icon: ICON.search, label: 'SCOUTS', help: 'YOUR SCOUTS, THEIR REPORTS AND THE NEXT RIVAL' },   // U62
   { id: 'transfers', icon: ICON.chart, label: 'TRANSFERS', help: "THIS SEASON'S MOVES" },
   ...NAV_ITEMS.slice(5),
   { id: 'controls', icon: ICON.pad, label: 'CONTROLS', help: 'KEYS AND PAD BUTTONS FOR THE MATCHES' },
@@ -56,6 +58,7 @@ export function createShell(ms, api) {
     club: (ui) => [
       { label: 'CONTRACTS', run: () => api.openContracts() },
       { label: 'FINANCES', run: () => api.openFinances() },
+      { label: api.c().biz && bizPending(api.c()).length ? 'BUSINESS !' : 'BUSINESS', disabled: !api.c().biz, run: () => api.openBusiness() },   // U62
       { label: 'THE BOARD', run: () => api.openBoard() },
       '-',
       { label: 'SAVE...', run: () => saveModal(ui) },
@@ -79,9 +82,11 @@ export function createShell(ms, api) {
       case 'tactics': if (api.hasTactics()) api.tactics(); return;
       case 'market': api.openMarket(); return;
       case 'offers': api.openOffers(); return;
+      case 'scouts': api.openScouts(); return;
       case 'transfers': api.openTrf(); return;
       case 'contracts': api.openContracts(); return;
       case 'finances': api.openFinances(); return;
+      case 'business': api.openBusiness(); return;
       case 'board': api.openBoard(); return;
       case 'league': api.openTable(); return;
       case 'results': if (!api.openResults()) ui.toast({ kind: 'info', lines: ['NO RESULTS YET', 'PLAY OR SIMULATE THE FIRST MATCHDAY'] }); return;
@@ -108,7 +113,7 @@ export function createShell(ms, api) {
 
   function frame(ui, uctx, active, opts = {}) {
     const c = api.c(), w = api.world();
-    const model = frameModel(c, w, { offers: c?.mkt?.inbox?.length || 0, expiring: api.expiryWarning() });
+    const model = frameModel(c, w, { offers: c?.mkt?.inbox?.length || 0, expiring: api.expiryWarning(), business: bizPending(c).length, boys: c?.scout?.boys.length || 0 });
     if (opts.badgeDrop) model.badgeDrop = opts.badgeDrop;
     bidToasts(ui);
     return drawFrame(ui, model, {
@@ -142,13 +147,13 @@ export function answerLine(L, x0, y, x1, s, ink) {
 /** The tab row of the compact market group (MARKET | OFFERS | TRANSFERS). */
 export function marketTabs(ui, api, x, y, active) {
   const c = api.c(), n = c?.mkt?.inbox?.length || 0;
-  const labels = ['MARKET', n ? `OFFERS ${n}` : 'OFFERS', 'TRANSFERS'];
-  const ids = ['market', 'offers', 'trf'];
+  const labels = ['MARKET', n ? `OFFERS ${n}` : 'OFFERS', 'TRANSFERS', ...(c?.scout ? ['SCOUTS'] : [])];   // U62: SCOUTS
+  const ids = ['market', 'offers', 'trf', 'scouts'];
   const L = ui.layer;
   let tx = x;
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < labels.length; i++) {
     const on = ids[i] === active, wdt = tw(labels[i]) + 12;
-    const r = ui.region('mtab:' + ids[i], tx, y, tx + wdt, y + 12, { group: 'mtabs', ring: 'box', fire: on ? null : () => (i === 0 ? api.openMarket() : i === 1 ? api.openOffers() : api.openTrf()) });
+    const r = ui.region('mtab:' + ids[i], tx, y, tx + wdt, y + 12, { group: 'mtabs', ring: 'box', fire: on ? null : () => (i === 0 ? api.openMarket() : i === 1 ? api.openOffers() : i === 2 ? api.openTrf() : api.openScouts()) });
     fillRect(L, tx, y, tx + wdt, y + 12, on ? C.P : r.hover ? C.HI : C.LO);
     strokeRect(L, tx, y, tx + wdt, y + 12, on ? C.W : C.HI);
     T(L, labels[i], tx + 6, y + 3, on ? C.Y : C.W);

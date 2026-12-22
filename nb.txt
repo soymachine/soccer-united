@@ -5,3 +5,5 @@ tests/u58-game.test.mjs
 tests/u59-pose-editor.test.mjs
 tests/u61-select.test.mjs
 tests/u61-reserves.test.mjs
+tests/manager-u62-business.test.mjs
+tests/manager-u62-scouts.test.mjs

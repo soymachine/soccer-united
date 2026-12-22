@@ -74,3 +74,15 @@ export function bosmanYear() {
   const e = EVENTS.find((x) => x.set.bosman);
   return e ? e.year : Infinity;
 }
+
+// ---------------------------------------------------------------- U62: TV money (careers with a business)
+/** TV money by season: [first year, factor], the last one reached counts. */
+export const TV_DEALS = Object.freeze({
+  ENG: [[1992, 1.4], [1997, 1.8]], ITA: [[1993, 1.25], [1997, 1.5]], ESP: [[1993, 1.2], [1997, 1.6]],
+  GER: [[1992, 1.2], [1997, 1.4]], FRA: [[1993, 1.15], [1997, 1.35]],
+});
+export function tvFactor(year, country) {
+  let f = 1;
+  for (const [y, k] of TV_DEALS[country] || []) if (year >= y) f = k;
+  return f;
+}

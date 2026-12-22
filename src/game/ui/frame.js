@@ -35,6 +35,7 @@ export const NAV_ITEMS = Object.freeze([
   { id: 'offers', icon: ICON.mail, label: 'OFFERS', help: 'BIDS FOR YOUR PLAYERS' },
   { id: 'contracts', icon: ICON.scroll, label: 'CONTRACTS', help: 'RENEW OR RELEASE YOUR PLAYERS' },
   { id: 'finances', icon: ICON.money, label: 'FINANCES', help: 'BALANCE, WAGES AND BUDGETS' },
+  { id: 'business', icon: ICON.deal, label: 'BUSINESS', help: 'SPONSORS, TV, TICKETS, STADIUM AND BANK' },
   { id: 'board', icon: ICON.star, label: 'BOARD', help: 'WHAT THE BOARD EXPECTS' },
   { id: 'league', icon: ICON.list, label: 'LEAGUE', help: 'TABLE AND FIXTURES' },
   { id: 'results', icon: ICON.ball, label: 'RESULTS', help: 'RESULTS AND SCORERS' },
@@ -46,8 +47,8 @@ export const NAV_ITEMS = Object.freeze([
 export const COMPACT_TABS = Object.freeze([
   { id: 'hub', icon: ICON.home, label: 'HUB', ids: ['hub'], help: 'NEXT MATCH, TABLE AND INBOX' },
   { id: 'squad', icon: ICON.shirt, label: 'SQUAD', ids: ['squad', 'tactics'], help: 'PLAYERS, LINE-UP AND TACTICS' },
-  { id: 'market', icon: ICON.swap, label: 'MARKET', ids: ['market', 'offers', 'transfers'], help: 'MARKET, OFFERS AND TRANSFERS' },
-  { id: 'club', icon: ICON.money, label: 'CLUB', ids: ['club', 'contracts', 'finances', 'board', 'save'], help: 'CONTRACTS, FINANCES, BOARD, SAVE' },
+  { id: 'market', icon: ICON.swap, label: 'MARKET', ids: ['market', 'offers', 'transfers', 'scouts'], help: 'MARKET, OFFERS AND TRANSFERS' },
+  { id: 'club', icon: ICON.money, label: 'CLUB', ids: ['club', 'contracts', 'finances', 'business', 'board', 'save'], help: 'CONTRACTS, FINANCES, BOARD, SAVE' },
   { id: 'league', icon: ICON.list, label: 'LEAGUE', ids: ['league', 'results', 'news'], help: 'TABLE, RESULTS AND NEWS' },
 ]);
 

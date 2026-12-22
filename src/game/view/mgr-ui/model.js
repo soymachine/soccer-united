@@ -65,6 +65,8 @@ export function frameModel(c, world, opts = {}) {
   const md = c.finished ? 'SEASON OVER' : f ? `MD ${f.round + 1}/${l.rounds.length}` : '';
   const badges = {};
   if (opts.offers) badges.offers = opts.offers;
+  if (opts.boys) badges.scouts = opts.boys;
+  if (opts.business) badges.business = '!';   // U62
   if (opts.expiring) badges.contracts = '!';
   if (world.squadOf(c.user.club).length > MAX_SQUAD) badges.squad = '!';   // U61: over the cap
   if (opts.news) badges.news = opts.news;
@@ -361,11 +363,13 @@ export const FIN_ROWS = Object.freeze([
 export function finRows(fin) {
   const S = fin?.season || {};
   const rows = FIN_ROWS.map(([k, label, tip]) => ({ k, label, tip, v: Math.round(S[k] || 0) }));
+  for (const [k, label, tip] of [['staff', 'STAFF', 'SCOUTS AND COACHES'], ['bank', 'BANK', 'LOANS IN, INSTALMENTS AND INTEREST OUT'], ['build', 'BUILDING', 'NEW STANDS']]) if (S[k]) rows.push({ k, label, tip, v: Math.round(S[k]) });   // U62
   return { rows, net: Math.round((S.in || 0) - (S.out || 0)), in: Math.round(S.in || 0), out: Math.round(S.out || 0) };
 }
 /** The finance ledger kinds in words. */
 export const LEDGER_KIND = Object.freeze({ gate: 'GATE', tv: 'TV', comm: 'COMMERCIAL', wages: 'WAGES', costs: 'RUNNING COSTS', release: 'RELEASE', prize: 'PRIZE MONEY', bonus: 'PROMO BONUS', parachute: 'PARACHUTE',
-  transfer: 'TRANSFER FEE', signon: 'SIGN-ON FEE', loanfee: 'LOAN FEE' });
+  transfer: 'TRANSFER FEE', signon: 'SIGN-ON FEE', loanfee: 'LOAN FEE',
+  sponsor: 'SPONSOR BONUS', loan: 'BANK LOAN', loanpay: 'LOAN PAYMENT', interest: 'INTEREST', build: 'BUILDING', owners: 'OWNERS SHARE', staff: 'STAFF' });
 
 /**
  * The foreign players line of a squad (transfer.js foreignState + foreignLimits):

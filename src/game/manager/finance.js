@@ -25,6 +25,7 @@
 
 import { rand, seedFrom } from '../../engine/math/prng.js';
 import { clamp, pow } from '../../engine/math/dmath.js';
+import { tvFactor } from './events.js';   // U62
 
 /**
  * Every money constant (D-U19-F-1..4). r = club reputation 1..10 (clubs.json), t = tier of the
@@ -77,7 +78,7 @@ const tierNow = (c, world, clubId) => leagueNow(c, world, clubId)?.tier ?? 1;
 // ---------------------------------------------------------------------------
 /** Capacity from the data reputation and data tier, seeded per club id (stable for a career). */
 export function stadium(club, world = null) {
-  const K = FIN.cap, r = repOf(club), t = dataTier(club, world);
+  const K = FIN.cap, r = repOf(club?.rep0 ? { reputation: club.rep0 } : club), t = dataTier(club, world);   // U62: the ground does not follow the living reputation
   const h = { rngState: seedFrom(`stadium:${club?.id || '?'}`) };
   const j = 2 * rand(h) - 1;
   const cap = t > 1 ? (K.base2 + K.lin2 * r) * (1 + K.jit2 * j) : (K.base + K.sq * r * r) * (1 + K.jit * j);
@@ -186,7 +187,7 @@ export function seasonIncome(c, world, clubId = c.user.club) {
   const K = FIN.fill;
   const fill = clamp(t > 1 ? K.t2 + K.t2r * r : K.t1 + K.t1r * r, K.min, K.max);
   const gate = Math.round(homes * stadium(club, world).cap * fill * ticketPrice(ld, club));
-  const tv = tvOf(t, r), comm = commOf(t, r), prize = prizeFor(Math.ceil(n / 2), n, t);
+  const tv = Math.round(tvOf(t, r) * (c.biz && clubId === c.user.club ? tvFactor(c.year, ld?.country) : 1)), comm = commOf(t, r), prize = prizeFor(Math.ceil(n / 2), n, t);
   const costs = Math.round((t > 1 ? FIN.costs.t2 : FIN.costs.t1) + (FIN.costs.share + (t === 1 && (c.dv ?? 1) >= 2 ? FIN.costs.resShare : 0)) * (gate + tv + comm + prize));
   return { tv, comm, gate, prize, costs, total: tv + comm + gate + prize };
 }
@@ -254,7 +255,7 @@ export function seasonEndLedger(c, world, summary) {
 }
 
 // U20 M4: transfer fees (in / out), signing-on fees and loan fees → season.trf
-const FIELD = { gate: 'gate', tv: 'tv', prize: 'prize', bonus: 'prize', parachute: 'prize', comm: 'comm', wages: 'wages', transfer: 'trf', signon: 'trf', loanfee: 'trf' };
+const FIELD = { staff: 'staff', sponsor: 'comm', loan: 'bank', loanpay: 'bank', interest: 'bank', build: 'build', gate: 'gate', tv: 'tv', prize: 'prize', bonus: 'prize', parachute: 'prize', comm: 'comm', wages: 'wages', transfer: 'trf', signon: 'trf', loanfee: 'trf' };
 /** Apply ledger entries ({ k, amt } signed; md defaults to c.md) to c.fin. */
 export function book(c, entries) {
   const f = c.fin;

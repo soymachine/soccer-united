@@ -99,7 +99,10 @@ export function applyPeople(data, people, year = null) {
       return wp === l.winPoints ? l : { ...l, winPoints: wp };
     });
   }
-  return { leagues, clubs: C, players: { ...P, players: out } };
+  // U62: the clubs' living reputation (business.js nextReputation, tenths); rep0 = the data's value
+  const rp = people?.rep;
+  const clubs = rp && Object.keys(rp).length ? { ...C, clubs: C.clubs.map((x) => (rp[x.id] ? { ...x, reputation: rp[x.id] / 10, rep0: x.reputation } : x)) } : C;
+  return { leagues, clubs, players: { ...P, players: out } };
 }
 
 /**

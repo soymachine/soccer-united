@@ -28,6 +28,7 @@
 // only in a window ('window'). Search rows / talkState expose `retained` and `owner` (the last club);
 // the row's `asking` / the stance is the fee.
 
+import { seenOf } from './scouts.js';   // U62
 import { asciiName } from '../cup.js';
 import { ageOn } from './squad.js';
 import { MAX_TALKS, preferredYears } from './contracts.js';
@@ -143,9 +144,10 @@ export function searchPlayers(c, world, filters = {}) {
     if (f.listedOnly && !listed) continue;
     const fo = isForeign(p, myCountry, year);   // U21: EU nationals are not foreign from the Bosman ruling
     if (f.foreignOk === false && fo) continue;
-    const ovr = Math.round(p.ovr * 10) / 10;
+    const seen = c.scout ? seenOf(c, world, p) : null;   // U62: what the scouts know (filters and sorts use it, never the truth)
+    const ovr = seen ? seen.ovr : Math.round(p.ovr * 10) / 10;
     if (ovr < ovrMin || ovr > ovrMax) continue;
-    const pot = p.potential ?? Math.round(p.ovr);
+    const pot = seen ? seen.pot ?? 0 : p.potential ?? Math.round(p.ovr);
     if (pot < potMin) continue;
     const age = ageOn(p.birth, year) ?? 25;
     if (age < ageMin || age > ageMax) continue;
@@ -154,7 +156,7 @@ export function searchPlayers(c, world, filters = {}) {
     all.push({ p, id: p.id, pos: p.pos, age, ovr, pot, value: p.value || 0, wage: p.contract?.wage || 0, club: p.club || null,
       league: pf ? 'free' : lg.get(p.club) || null, nat: p.nat, foreign: fo, free: pf, listed, loan: !!p.loan,
       fcls: fo ? foreignClass(p, myCountry, year, dataYear, world) : null,   // U21: 'foreign' | 'assim' (UEFA 3+2: ≥ 5 seasons here)
-      retained: rf > 0, ...(rf > 0 ? { owner: p.lc } : {}) });
+      retained: rf > 0, ...(seen ? { seen } : {}), ...(rf > 0 ? { owner: p.lc } : {}) });
   }
   const win = windowAt(c);
   const regCtx = registerContext(c, world, me);   // U21: the season's foreign rules (limit / UEFA 3+2 / Bosman), the squad cap

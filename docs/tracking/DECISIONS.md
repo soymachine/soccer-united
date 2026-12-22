@@ -2548,3 +2548,14 @@ browser tests.
 
 ## D-U61-4 — Reserve-team cost (2026-12-22)
 - Smaller squads cut the wage bill, and mid-table clubs kept 15 % of their income. Tier-1 clubs pay 6 % of income for the reserve team, only on data revision ≥ 2, so running careers do not change.
+
+## D-U62-1 — Choices move the cash, not the rules (2026-12-22)
+- `seasonIncome` stays the club's neutral income (board budgets, running costs). Sponsors, TV, tickets, stands and loans only change the real money, so a bad deal never changes what the board asks for.
+- Every choice has a default the board takes (shirt and kit at matchday 3, boards at 8), so nobody has to open the screen.
+
+## D-U62-2 — Going broke is slow (2026-12-22)
+- Sacked for money only after 30 matchdays in a row in the red with a debt over 0.6 × the season income; freeze at 5, sales at 10, warning at 20. Spending the whole transfer budget must not end a career.
+
+## D-U62-3 — The market never leaks the truth (2026-12-22)
+- Filters and sorts use what the user has seen (`scouts.js seenOf`), with a fixed seeded error whose card range always contains the true value. Price and value stay real: a dear unknown player is a hint, as in life.
+- CPU clubs know everything.

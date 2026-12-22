@@ -21,7 +21,7 @@ const fresh = (club = 'eng-luton', seed = 7) => { const c = S.createCareer(caree
 /** Play on with the manager kept in the job (as the M4 measuring tools do). */
 const keep = (c, w, n = Infinity) => { for (let i = 0; i < n && !c.finished; i++) { S.simulateUserMatch(c, w); if (c.board.conf < 50) c.board.conf = 50; } return c; };
 const ledgerOk = (f) => f.bal === f.season.start + f.season.in - f.season.out;
-const sumOk = (s) => s.in - s.out === s.gate + s.tv + s.prize + s.comm + s.wages + (s.trf || 0) + s.other;
+const sumOk = (s) => s.in - s.out === s.gate + s.tv + s.prize + s.comm + s.wages + (s.trf || 0) + s.other + (s.bank || 0) + (s.build || 0) + (s.staff || 0);
 const ids = (w, club) => w.squadOf(club).map((p) => p.id).sort();
 const rich = (c) => { c.fin.budget.transfer = 30e6; c.fin.budget.wage = 3e6; };
 
@@ -143,8 +143,9 @@ test('the user\'s deals through season.js: purchase, free agent, loan in, accept
   const { career: n, world: w2 } = S.advanceSeason(c, w, DATA);
   rich(n);
   keep(n, w2, 6);   // past the summer window
+  rich(n);   // U62: the debt of last season's spending froze the transfers
   assert.equal(T.windowAt(n).open, false);
-  const own = M.searchPlayers(n, w2, { league: 'free', foreignOk: false, per: 50 }).rows[0];
+  const own = M.searchPlayers(n, w2, { league: 'free', foreignOk: false, per: 500 }).rows.find((r) => r.retained);
   assert.equal(own?.block, 'window', 'a retained free agent waits for the window');
   delete n.people.p[own.id].rt; refreshWorld(w2, n.people, n.year);   // U61: 26-man squads release nobody: his club lets this one go
   const fa = M.searchPlayers(n, w2, { league: 'free', foreignOk: false, per: 50 }).rows.find((r) => r.block == null);

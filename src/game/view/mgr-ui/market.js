@@ -19,6 +19,7 @@ import {
   marketDefaults, chipsOf, leagueOpts, searchFilters, sortOf, rowFlag, bidZones, bidZone,
   POS_OPTS, AGE_OPTS, OVR_OPTS, PRICE_OPTS, shortList, shortHas, shortAdd, shortDel, shortClean, SHORT_MAX, clubInks,
 } from './model.js';
+import { seenOf, seenAttr, watchPlayer, watched } from '../../manager/scouts.js';   // U62
 import { section, answerLine, marketTabs } from './common.js';
 
 const C = UI;
@@ -38,7 +39,7 @@ export function createMarket(ms, api, shell) {
   // ---------------------------------------------------------------- data
   function search() {
     const cr = c(), wd = w(), f = searchFilters(st, { budget: budget(), per: MK_PER }), m2 = cr.mkt || {};
-    const key = `${JSON.stringify(f)}|${cr.year}|${cr.week}|${cr.md}|${m2.tx?.length}|${Object.keys(m2.listed || {}).length}|${budget()}|${st.ver}|${wd.squadOf(cr.user.club).length}`;
+    const key = `${JSON.stringify(f)}|${cr.year}|${cr.week}|${cr.md}|${m2.tx?.length}|${Object.keys(m2.listed || {}).length}|${budget()}|${st.ver}|${wd.squadOf(cr.user.club).length}|${cr.scout?.reports.length}`;
     if (memo && memo.key === key && memo.w === wd) return memo.r;
     const r = searchPlayers(cr, wd, f);
     if (r.page !== st.page) st.page = r.page;
@@ -129,12 +130,14 @@ export function createMarket(ms, api, shell) {
   const flagCtx = { budget: 0, nfsWhy: (id) => sellerStance(c(), w(), id).reason, ownerCode: (id) => c().codes[id] || '' };
   const flagOf = (r) => { flagCtx.budget = budget(); return rowFlag(r, flagCtx); };
   const clubCode = (r) => (r.retained ? c().codes[r.owner] || '?' : r.free ? 'FREE' : c().codes[r.club] || '?');
+  // U62: 7? = an estimate, ? = nobody knows (scouts.js seenOf)
+  const seenTip = (s) => (!s || s.k >= 3 ? null : [s.k === 2 ? 'WELL KNOWN' : s.k ? 'ONLY ABOUT RIGHT' : 'A ROUGH IDEA', { s: 'SEND A SCOUT TO BE SURE', ink: C.BR }]);
   const COLS = [
     { key: 'name', label: 'NAME', w: 76, sort: 'asc', headTip: ['SORT BY NAME', { s: `WITHIN THE PAGE (${MK_PER} PLAYERS)`, ink: C.BR }], ink: (r) => (r.block && r.block !== 'budget' ? C.GR : C.W) },
     { key: 'pos', label: 'POS', w: 24, sort: 'asc', ink: C.GR, value: (r) => POS_OPTS.indexOf(r.pos) },
     { key: 'age', label: 'AGE', w: 24, align: 'r', sort: 'asc', ink: C.GR },
-    { key: 'ovr', label: 'OVR', w: 28, align: 'r', sort: 'desc', fmt: (r) => r.ovr.toFixed(1), ink: (r) => (r.ovr >= 8 ? C.Y : C.W) },
-    { key: 'pot', label: 'POT', w: 24, align: 'r', sort: 'desc', ink: (r) => (r.pot >= 8 ? C.Y : C.GR) },
+    { key: 'ovr', label: 'OVR', w: 28, align: 'r', sort: 'desc', fmt: (r) => r.seen?.text ?? r.ovr.toFixed(1), ink: (r) => ((r.seen?.k ?? 3) < 2 ? C.GR : r.ovr >= 8 ? C.Y : C.W), tip: (r) => seenTip(r.seen) },
+    { key: 'pot', label: 'POT', w: 24, align: 'r', sort: 'desc', fmt: (r) => r.seen?.potText ?? String(r.pot), ink: (r) => (r.pot >= 8 ? C.Y : C.GR), tip: (r) => seenTip(r.seen) },
     { key: 'club', label: 'CLUB', w: 30, sort: 'asc', headTip: ['SORT BY CLUB', { s: `WITHIN THE PAGE (${MK_PER} PLAYERS)`, ink: C.BR }], fmt: clubCode, value: clubCode, ink: (r) => (r.free && !r.retained ? C.CY : C.GR) },
     { key: 'price', label: 'PRICE', w: 48, align: 'r', sort: 'asc', fmt: (r) => (r.free && !r.retained ? '0' : fmtMoney(r.asking)), value: (r) => r.asking },
     { key: 'flag', label: '', w: 40, fmt: (r) => flagOf(r)?.code || '', ink: (r) => flagOf(r)?.ink ?? C.W, tip: (r) => flagOf(r)?.tip || null },
@@ -237,12 +240,12 @@ export function createMarket(ms, api, shell) {
     fillRect(L, fx, fy, fx + 32, fy + 42, C.LO); strokeRect(L, fx, fy, fx + 32, fy + 42, C.HI);
     const [s0, s1] = free ? [C.GR, C.W] : clubInks(wd, p.club);
     figure(L, fx + 6, fy + 3, 3, { shirt: s0, shorts: s1, socks: s0, skin: (p.look?.skin | 0) >= 2 ? C.BR : C.OR, hair: C.K });
-    const age = ageOn(p.birth, cr.year) ?? 25;
+    const age = ageOn(p.birth, cr.year) ?? 25, seen = seenOf(cr, wd, p);   // U62
     const kx = fx + 40, vx = kx + 54;
     const facts = [
       ['POS', `${p.pos}${p.foot ? `  ${p.foot === 'L' ? 'LEFT' : p.foot === 'B' ? 'BOTH' : 'RIGHT'} FOOT` : ''}`, C.W],
       ['AGE', String(age), C.W],
-      ['OVR/POT', `${p.ovr.toFixed(1)} / ${Math.max(p.potential ?? 0, Math.round(p.ovr))}`, C.Y],
+      ['OVR/POT', `${seen.k < 2 ? `${seen.lo}-${seen.hi}` : seen.text} / ${seen.potText}`, C.Y],
       ['VALUE', fmtMoney(p.value || 0), C.W],
       ['CONTRACT', p.contract ? `${p.contract.until}  ${api.fmtWage(p.contract.wage)}/M` : 'NONE', C.W],
     ];
@@ -251,10 +254,10 @@ export function createMarket(ms, api, shell) {
     const ax0 = wide ? x0 + 208 : x0 + 6, ay0 = wide ? fy : fy + 48;
     const colW = Math.min(108, wide ? ((x1 - ax0 - 10) / 2) | 0 : ((x1 - x0 - 18) / 2) | 0);
     ATTRS.forEach(([lab, k], i) => {
-      const cx = ax0 + (i >= 5 ? colW + 6 : 0), y = ay0 + (i % 5) * 9, v = p[k] | 0;
+      const cx = ax0 + (i >= 5 ? colW + 6 : 0), y = ay0 + (i % 5) * 9, { v, sure } = seenAttr(cr, wd, p, k);
       T(L, lab, cx, y, C.GR);
       attrBar(L, cx + 44, y + 1, v);
-      TR(L, String(v), cx + colW - 4, y, v >= 8 ? C.Y : C.W);
+      TR(L, sure ? String(v) : `${v}?`, cx + colW - 4, y, !sure ? C.GR : v >= 8 ? C.Y : C.W);
     });
     let y = (wide ? fy + 48 : ay0 + 46) + 3;
     // ---- the talks
@@ -266,7 +269,10 @@ export function createMarket(ms, api, shell) {
     section(L, head, x0 + 6, y, x1 - 6, ph === 'done' ? C.Y : C.CY);
     y += 12;
     const bx = x0 + 6, by = y1 - 18;
-    const shortBtn = (xx) => button(ui, 'card:short', xx, by, shortHas(cr, o.id) ? '- SHORTLIST' : '+ SHORTLIST', { group: 'card', fire: () => toggleShort(ui, o.id, api.pShort(p)), help: 'KEEP AN EYE ON HIM: THE SHORTLIST UNDER THE LIST' });
+    // U62: send a scout to see him
+    const eye = watched(cr, o.id);
+    const shortBtn = (xx) => { if (cr.scout && seen.k < 3 && ph !== 'gone') xx += button(ui, 'card:scout', xx, by, eye ? `${eye.left} MD` : 'SCOUT', { disabled: !!eye, group: 'card', fire: () => { const r = watchPlayer(cr, o.id); if (r.ok) api.save(); ui.toast(r.ok ? { kind: 'done', lines: [`${r.scout.name} GOES TO SEE HIM`, `REPORT IN ${r.scout.left} MATCHDAY${r.scout.left > 1 ? 'S' : ''}`] } : { kind: 'bad', lines: [r.reason === 'none' ? 'YOU HAVE NO SCOUTS' : 'ALL YOUR SCOUTS ARE BUSY'] }); }, help: 'SEND A SCOUT: HIS EXACT LEVEL AND POTENTIAL' }) + 6; return shortBtn0(xx); };
+    const shortBtn0 = (xx) => button(ui, 'card:short', xx, by, cr.scout && seen.k < 3 ? (shortHas(cr, o.id) ? '- LIST' : '+ LIST') : shortHas(cr, o.id) ? '- SHORTLIST' : '+ SHORTLIST', { group: 'card', fire: () => toggleShort(ui, o.id, api.pShort(p)), help: 'KEEP AN EYE ON HIM: THE SHORTLIST UNDER THE LIST' });
     if (ph === 'fee') {
       T(L, 'ASKING', bx, y, C.GR);
       T(L, stc.forSale ? `${fmtMoney(stc.asking)}${stc.listed ? ' LISTED' : ''}` : 'NOT FOR SALE', bx + 48, y, stc.forSale ? C.W : C.R);
@@ -332,7 +338,7 @@ export function createMarket(ms, api, shell) {
       if (!p || p.retired) continue;
       const free = !!(p.free || !p.club), s = free ? null : sellerStance(cr, wd, id);
       const [a, b] = free ? [C.GR, C.W] : clubInks(wd, p.club);
-      cards.push({ key: id, id, pos: p.pos, ovr: p.ovr.toFixed(1), age: ageOn(p.birth, cr.year), name: api.pShort(p), club: free ? 'FREE' : cr.codes[p.club],
+      cards.push({ key: id, id, pos: p.pos, ovr: seenOf(cr, wd, p).text, age: ageOn(p.birth, cr.year), name: api.pShort(p), club: free ? 'FREE' : cr.codes[p.club],
         price: free ? 'FREE' : fmtMoney(s.asking), priceInk: free ? C.CY : !s.forSale ? C.R : s.asking > budget() ? C.OR : C.Y, shirt: a, shorts: b, socks: a });
     }
     shortMemo = { key, w: wd, cards };
@@ -397,7 +403,7 @@ export function createMarket(ms, api, shell) {
       columns: curCols, rows: list, sort: st.sort, onSort: (k, d) => { st.sort = { key: k, dir: d }; changed(); },
       selected: sel, onSelect: (row) => select(row.id), onFire: (row) => { select(row.id, { view: 'card' }); ui.focus(actionId()); },
       rowKey: (row) => row.id, rowCtx: (row) => rowCtx(ui, row),
-      rowDrag: (row) => ({ id: row.id, name: row.name }), rowDragLabel: (row) => `${row.pos} ${row.ovr.toFixed(1)} ${row.name}`,
+      rowDrag: (row) => ({ id: row.id, name: row.name }), rowDragLabel: (row) => `${row.pos} ${row.seen?.text ?? row.ovr.toFixed(1)} ${row.name}`,
       rowHelp: (row) => `${row.name} - ${clubCode(row)} - ${row.free && !row.retained ? 'FREE AGENT' : `ASKING ${fmtMoney(row.asking)}`}${compact ? '' : ' - R-CLICK: MENU, DRAG: SHORTLIST'}`,
       empty: 'NO PLAYERS MATCH THESE FILTERS',
     });

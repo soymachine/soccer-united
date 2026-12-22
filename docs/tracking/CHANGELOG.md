@@ -6204,3 +6204,13 @@ Stream G2 (UI-U21 §6.1 row G2): every INTERNATIONAL CUP screen and the TEAM EDI
 - Verified: all manager and browser tests pass; market 5 seasons × 2 clubs and foreign rules 0 violations; save / load every matchday identical. Failing, not from this round: `match-view` (known), `sim-cold-alloc` (same failure on 2bfb815 on this machine), alloc TODO.
 - Open: fra2 still generated; esp2 57 % real; few unretained free agents outside the windows; not deployed.
 - Report: `docs/research/U61-PLANTILLAS-FILIAL.md`.
+
+## U62/dinero-ojeadores — 2026-12-22
+- Owner order: start the manager depth plan and take the recommended option on any doubt. Rounds 1 (money) and 2 (scouts).
+- New `src/game/manager/business.js`, `src/game/view/mgr-ui/business.js`: sponsors, TV, tickets, stadium works, loans, debts, living reputation (`people.rep`).
+- New `src/game/manager/scouts.js`, `src/game/view/mgr-ui/scouting.js`: knowledge levels, scouts, reports, boys for the reserves, next rival. The market list, card and shortlist show what is known.
+- Wired in `season.js`, `finance.js`, `people.js`, `events.js` (TV_DEALS), `market.js`, `mgr-ui/*`, `manager-screens.js`, `ui/frame.js`, `ui/icons.js`.
+- Tests: new `manager-u62-business`, `manager-u62-scouts`; `manager-m4-season` counts the new ledger fields, refills the budget once more and looks for a retained free agent instead of the first row.
+- Tools: `tools/qa/u62-economy.mjs`, `tools/qa/u62-shots.mjs` (real clicks, full and compact).
+- Design `docs/design/MANAGER-DEPTH.md` §1–2; report `docs/research/U62-DINERO-Y-OJEADORES.md`.
+- Open: instalments, home advantage from the crowd and brands inside the match are not done; not deployed.

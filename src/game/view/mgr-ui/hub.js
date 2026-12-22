@@ -13,6 +13,7 @@ import {
 import { TACTICS, TACTIC_NAMES } from '../../manager/quicksim.js';
 import { VERDICT_TEXT } from '../../manager/board.js';
 import { fmtMoney, wageBill } from '../../manager/finance.js';
+import { onTv } from '../../manager/business.js';
 import { MAX_SQUAD } from '../../manager/transfer.js';
 import { ageOn } from '../../manager/squad.js';
 import { clubInks, tableWindow, lastResults, newsRows, windowPill } from './model.js';
@@ -56,7 +57,7 @@ export function createHub(ms, api, shell) {
     TC(L, nm(f.home, ph), hx + (bw >> 1), ny, f.home === c.user.club ? C.Y : C.W);
     TC(L, nm(f.away, pa), ax + (bw >> 1), ny, f.away === c.user.club ? C.Y : C.W);
     const cl = condLabel(f.cond);
-    TC(L, fit(`${away ? 'AWAY' : 'HOME'}${cl ? ` - ${cl}` : ''}`, x1 - x0 - 10), cx, ny + 11, C.GR);
+    TC(L, fit(`${away ? 'AWAY' : 'HOME'}${cl ? ` - ${cl}` : ''}${c.biz?.tv === 'match' && onTv(c, w, f) ? ' - ON TV' : ''}`, x1 - x0 - 10), cx, ny + 11, C.GR);
     // buttons
     const by2 = y1 - (compact ? 17 : 34);
     let bx = x0 + 8;

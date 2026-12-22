@@ -42,6 +42,7 @@ import { createMgrUi } from './mgr-ui/index.js';   // U21 B-MKT: the v2 screens 
 
 const SCREENS = new Set(['mgr', 'mgrleague', 'mgrclub', 'mgrhub', 'mgrtable', 'mgrresults', 'mgrscorers', 'mgrsquad', 'mgrnews', 'mgrend',
   'mgrcontracts', 'mgrplayer', 'mgrfin', 'mgrboard', 'mgrreport', 'mgrsacked',   // U19 M3
+  'mgrbiz', 'mgrscouts',   // U62 (v2 UI only)
   'mgrmarket', 'mgrcard', 'mgroffers', 'mgrtrf', 'mgrleave']);   // U20 M4
 const W = IDX.WHITE, G = IDX.GREY, R = IDX.RED;
 const COUNTRY = { ENG: 'ENGLAND', ESP: 'SPAIN', ITA: 'ITALY', GER: 'WEST GERMANY', FRA: 'FRANCE' };
@@ -50,7 +51,8 @@ const FORM_ARW = { '-2': '▼▼', '-1': '▼', 0: '-', 1: '▲', 2: '▲▲' };
 // U19 M3
 const HUB_ROWS = 10, CON_ROWS = 18, LINE_ORDER = { GK: 0, DF: 1, MF: 2, FW: 3 };   // U20 M4: the hub has two columns of 10
 const KIND = { gate: 'GATE', tv: 'TV', comm: 'COMMERCIAL', wages: 'WAGES', costs: 'RUNNING COSTS', release: 'RELEASE', prize: 'PRIZE MONEY', bonus: 'PROMO BONUS', parachute: 'PARACHUTE',
-  transfer: 'TRANSFER FEE', signon: 'SIGN-ON FEE', loanfee: 'LOAN FEE' };   // U20 M4
+  transfer: 'TRANSFER FEE', signon: 'SIGN-ON FEE', loanfee: 'LOAN FEE',
+  sponsor: 'SPONSOR BONUS', loan: 'BANK LOAN', loanpay: 'LOAN PAYMENT', interest: 'INTEREST', build: 'BUILDING', owners: 'OWNERS SHARE', staff: 'STAFF' };   // U20 M4
 // U20 M4: TRANSFER MARKET filters (label, values) and list size
 const MK_POS = ['ALL', 'GK', 'DF', 'MF', 'FW'];
 const MK_AGE = [['ANY'], ['21-', null, 21], ['23-', null, 23], ['24-29', 24, 29], ['30+', 30, null]];
@@ -775,7 +777,7 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
         out.forEach((it, i) => { it.x = i < HUB_ROWS ? 24 : 172; it.y = 121 + 9 * (i % HUB_ROWS); });
         return out;
       }
-      case 'mgrtable': case 'mgrscorers': case 'mgrsquad': case 'mgrnews': case 'mgrfin': case 'mgrboard':
+      case 'mgrtable': case 'mgrscorers': case 'mgrsquad': case 'mgrnews': case 'mgrfin': case 'mgrboard': case 'mgrbiz': case 'mgrscouts':
         return [{ label: 'BACK', x: 140, y: 228, fire: () => hub() }];
       case 'mgrcontracts':
         return [{ label: 'BACK', x: 140, y: 228, fire: () => hub() }];
@@ -1692,7 +1694,7 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
   const V2_OF = { mgrhub: 'hub', mgrmarket: 'market', mgrcard: 'market', mgroffers: 'offers', mgrtrf: 'trf',
     // U21 C: the rest of the manager (blocks 2-4)
     mgr: 'entry', mgrleague: 'leaguePick', mgrclub: 'clubPick',
-    mgrcontracts: 'contracts', mgrplayer: 'contracts', mgrleave: 'leave', mgrfin: 'fin', mgrboard: 'board',
+    mgrcontracts: 'contracts', mgrplayer: 'contracts', mgrleave: 'leave', mgrfin: 'fin', mgrboard: 'board', mgrbiz: 'biz', mgrscouts: 'scouts',
     mgrtable: 'table', mgrresults: 'results', mgrscorers: 'scorers', mgrsquad: 'squad', mgrnews: 'news',
     mgrreport: 'report', mgrend: 'end', mgrsacked: 'sacked' };
   const V2_PRE = new Set(['entry', 'leaguePick', 'clubPick']);              // no career needed
@@ -1706,7 +1708,7 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
     saveAndQuit: () => { save(); env.actions('mainMenu'); },
     openTrf: () => { ms.tPageT = 0; to0('mgrtrf'); },
     openSquadStatus: () => { ms.sqPage = 0; to('mgrsquad'); },
-    openFinances: () => to0('mgrfin'), openBoard: () => to0('mgrboard'), openReport: () => to0('mgrreport'),
+    openFinances: () => to0('mgrfin'), openBoard: () => to0('mgrboard'), openBusiness: () => to0('mgrbiz'), openScouts: () => to0('mgrscouts'), openReport: () => to0('mgrreport'),
     openSummary: () => to('mgrend'),
     openResults: () => { const cr = c(); if (!cr || playedRounds(cr) === 0) return false; ms.rRound = Math.max(0, playedRounds(cr) - 1); ms.rNext = 'mgrhub'; to('mgrresults'); return true; },
     openScorers: () => { const cr = c(); ms.sLeague = Math.max(0, cr.leagues.findIndex((l) => l.id === cr.user.league)); to('mgrscorers'); },
