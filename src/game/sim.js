@@ -500,6 +500,7 @@ function stepCtx(ctx, state, inputs) {
     const ignoreB = state.aux.kickT < 0.2 ? state.aux.kickId : -1;
     stepBallTick(b, ctx.BP, ctx.goals, state.players, b.owner, ignoreB, state, ctx.contacts);
     contactsToEvents(ctx.contacts, state.tick, ev);
+    if ((b.flags & 4) && (ctx.contacts.n || b.owner >= 0)) b.flags &= ~4;   // U73: the dip ends at the first touch
     if (ctx.contacts.n) playerContacts(ctx, state);
   }
   // 6. possession

@@ -175,7 +175,7 @@ export function classify(T, c, withK, noK) {
     if (d.ballV < 10) f.slow = 1;
     // standing reach (keeping 5: × 1.0), or a slow ball (< 15 m/s) he could walk half-way across to
     const walk = K.moveSpeed_mps * Math.max(0, d.tArr - 0.1);
-    if (d.off < reach || (d.ballV < 15 && d.off - reach < walk * 0.5)) f.reachable = 1;
+    if ((d.off < reach && !(K.leapZ_m > 0 && c.to[2] > K.jumpCatchZ_m - 0.6)) || (d.ballV < 15 && d.off - reach < walk * 0.5)) f.reachable = 1;   // U73: a ball over his hands is leapt at
     if (d.dirErr_deg > 90) f.wrongdir = 1;
     if (d.passed) f.passed = 1;
     if (d.tArr > 0.6 || d.ballD > 20) f.early = 1;

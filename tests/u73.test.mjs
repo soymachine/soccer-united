@@ -40,24 +40,27 @@ test('HUGE pitch: defenders and forwards about 50 m apart, few men offside with 
 });
 
 const kick = (dx, dy, f, o = {}) => {
-  const st = make(9, { humans: [{ team: 0 }, null], ...o }), sim = createSim(T), inp = createInput();
+  const st = make(o.seed ?? 9, { humans: [{ team: 0 }, null] }), sim = createSim(T), inp = createInput();
   for (let i = 0; i < 200; i++) sim.step(st, [inp, null]);
   const gy = attackGoalY(0, st.half);
   award(sim, st, 'freekick', 0, CX + dx, gy + (gy > 1 ? -dy : dy));
-  let held = 0, wall = -1, z = NaN, wallHit = false;
+  let held = 0, wall = -1, z = NaN, wallHit = false, v = 0, dive = false, end = 'none';
   for (let i = 0; i < 60 * 20; i++) {
     const ready = st.phase === 'freekick' && st.aux.spWait === 0;
     if (ready) st.ctl[0].aim = atan2(gy - st.ball.y, CX + (o.tx ?? 3) - st.ball.x);
     inp.shoot = ready && held++ < Math.max(1, Math.round(f * T.gameplay.kicks.fkShot.barTime_s * 60));
     const py = st.ball.y, ev = sim.step(st, [inp, null]) || [];
+    if (st.players[11].act === 'dive') dive = true;
+    if (ev.some((e) => e.kind === 'goal')) end = 'goal'; else if (ev.some((e) => e.kind === 'save')) end = 'save';
+    if (wall < 0 && ev.some((e) => e.kind === 'kick')) v = Math.hypot(st.ball.vx, st.ball.vy);
     if (wall < 0 && ev.some((e) => e.kind === 'kick')) wall = st.players.slice(12).filter((q) => !q.sentOff && Math.abs(Math.hypot(q.x - st.ball.x, q.y - st.ball.y) - 9.15) < 1.3).length;
     else if (wall >= 0) {
       if (st.ball.lastTouch > 11 && Math.abs(st.ball.y - gy) > dy - 13) wallHit = true;
       if ((py - gy) * (st.ball.y - gy) <= 0) { z = st.ball.z; break; }
-      if (st.phase !== 'play' || wallHit) break;
+      if (st.phase !== 'play' || wallHit || end !== 'none') break;
     }
   }
-  return { wall, z, wallHit };
+  return { wall, z, wallHit, v, dive, end };
 };
 
 test('free kicks near the area: a wall of 4 or more, a drawn one filled up; the bar goes from the wall to over the bar', () => {
@@ -67,9 +70,22 @@ test('free kicks near the area: a wall of 4 or more, a drawn one filled up; the 
     assert.ok(low.wallHit, `a low one hits the wall (${dy} m)`);
     assert.ok(!high.wallHit && high.z > GOAL.crossbarZ, `a full bar goes over the goal (${dy} m): z ${high.z}`);
   }
-  const mid = kick(-8, 22, 0.72);
+  const mid = kick(-8, 22, 0.66);
   assert.ok(!mid.wallHit, 'the middle of the bar clears the wall');
   assert.ok(!(mid.z > GOAL.crossbarZ), 'and comes down under the bar');
+});
+
+test('a free kick is hard to score: fast ball, the keeper always goes for it, the middle is his', () => {
+  const N = { mid: 0, midGoal: 0, corner: 0, cornerGoal: 0 };
+  for (let s = 0; s < 14; s++) for (const tx of [0, 5.4]) {
+    const r = kick(s % 2 ? 7 : -7, 22 + (s % 3), 0.64 + 0.02 * (s % 4), { tx, seed: 40 + s });
+    assert.ok(r.v > 31, `speed ${r.v.toFixed(1)} m/s`);
+    if (r.end === 'goal') assert.ok(r.dive, `seed ${s} x ${tx}: a goal and he did not dive`);
+    if (r.wallHit) continue;
+    const k = tx ? 'corner' : 'mid'; N[k]++; if (r.end === 'goal') N[k + 'Goal']++;
+  }
+  assert.ok(N.mid >= 8 && N.midGoal / N.mid <= 0.35, `middle ${N.midGoal}/${N.mid}`);
+  assert.ok(N.cornerGoal > 0 && N.cornerGoal < N.corner, `corner ${N.cornerGoal}/${N.corner}`);
 });
 
 test('the plan: SIMULATION and far kicks keep the old shot; the bar is monotone', () => {
@@ -78,6 +94,7 @@ test('the plan: SIMULATION and far kicks keep the old shot; the bar is monotone'
   assert.ok(!fkNear({ gameplay: { kicks: { fkShot: null } } }, st, 0));
   assert.equal(T.gameplay.simulation.overlay.gameplay.kicks.fkShot, null);
   assert.equal(T.gameplay.simulation.overlay.ai.offside.iq, null);
+  assert.equal(T.gameplay.simulation.overlay.gameplay.keeper.leapZ_m, null);
   let last = -1; for (let f = 0; f <= 1; f += 0.1) { fkPlan(T, st, 0, f, o); assert.ok(o[1] > last); last = o[1]; }
   assert.equal(fkFrac(T.gameplay.kicks.fkShot, 99), 1);
   st.restart.y = attackGoalY(0, st.half) - attackSign(0, st.half) * 60; assert.ok(!fkNear(T, st, 0));

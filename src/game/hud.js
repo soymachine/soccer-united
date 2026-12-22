@@ -35,6 +35,7 @@ import { barFrac } from './kickplan.js';
 import { makeBallParams, stepBallP, createContacts } from '../engine/physics/ball.js';
 import { sin as dsin, cos as dcos } from '../engine/math/dmath.js';
 import { humanSlotOf } from './common.js';
+import { BALL_FLAGS } from './state.js';
 
 /** UI palette slots (hud.md §0): P1 yellow, P2 cyan. */
 export const UI_COLOURS = Object.freeze({ U1: [240, 224, 64], U2: [64, 192, 240] });
@@ -445,7 +446,7 @@ export function createHud({ T, setup, palette = null }) {
    * the ball stops / leaves the pitch when nobody meets it. View only: nothing here touches the sim.
    */
   const AIM = { gap_m: 2, max: 1200 }, aimPlan = new Float64Array(5);
-  const aimBall = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, spin: 0 }, aimContacts = createContacts(4);
+  const aimBall = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, spin: 0, flags: 0 }, aimContacts = createContacts(4);
   let aimBP = null, aimSimT = null, aimSimSrc = null;
   const T0 = T;
   function aimDot(L, x, y, ink) {
@@ -471,7 +472,7 @@ export function createHud({ T, setup, palette = null }) {
     const ex = tx - b.x, ey = ty - b.y, D = Math.sqrt(ex * ex + ey * ey) || 1;
     // pl[2] is the real launch speed (the kick divides a ground pass by speedMul, actions.kick multiplies it
     // back; U24 fix: the line used to apply speedMul once more, too long with a BALL PHYSICS speed > 1)
-    const nb = aimBall; nb.x = b.x; nb.y = b.y; nb.z = 0; nb.spin = 0;
+    const nb = aimBall; nb.x = b.x; nb.y = b.y; nb.z = 0; nb.spin = 0; nb.flags = 0;
     nb.vx = (ex / D) * pl[2]; nb.vy = (ey / D) * pl[2]; nb.vz = pl[3];
     const ink = U[k] >= 0 ? U[k] : IDX.WHITE, j = pl[4], LN = K.thruPass.line || {};
     // U24 (1b): the ball's real path (past the bar spot, bounces included) up to where the planned receiver is
@@ -496,9 +497,8 @@ export function createHud({ T, setup, palette = null }) {
   }
   /**
    * U73 (owner: "point the direction with the dotted line ... free kicks that can end in goal"): the shot of a free kick
-   * near the goal. Before SHOOT: the direction on the grass to the goal line. While the bar fills: the ball's real arc
-   * (fkPlan, the kick's own) in the slot colour and its shadow on the grass; at the goal line a cross, red when it
-   * goes over the bar or wide.
+   * near the goal. Before SHOOT: the direction on the grass to the goal line. While the bar fills: the first guide_m of the
+   * ball's real arc (fkPlan, the kick's own) in the slot colour and its shadow on the grass.
    */
   const fkO = new Float64Array(2);
   function drawFkAim(L, state, cam, k, T, P, id, c) {
@@ -517,16 +517,12 @@ export function createHud({ T, setup, palette = null }) {
       return;
     }
     fkPlan(T, state, team, fkFrac(F, c.shootT), fkO);
-    const nb = aimBall; nb.x = b.x; nb.y = b.y; nb.z = 0; nb.spin = 0; nb.vx = sx * fkO[0]; nb.vy = sy * fkO[0]; nb.vz = fkO[1];
-    const side = Math.sign(gy - b.y); let lx = b.x, ly = b.y;
+    const nb = aimBall; nb.x = b.x; nb.y = b.y; nb.z = 0; nb.spin = 0; nb.flags = BALL_FLAGS.DIP; nb.vx = sx * fkO[0]; nb.vy = sy * fkO[0]; nb.vz = fkO[1];
+    // only the start of the flight, to just past the wall: where it comes down is for the player to judge (U73, owner: a goal here must be hard)
+    const x0 = b.x, y0 = b.y; let lx = b.x, ly = b.y;
     for (let n = 0; n < AIM.max; n++) {
       aimContacts.n = 0; stepBallP(nb, P, aimContacts);
-      if ((gy - nb.y) * side <= 0) {
-        const ok = nb.z < GOAL.crossbarZ && Math.abs(nb.x - CX) < GOAL.halfWidth, q = ok ? ink : IDX.RED;
-        const px = Math.round(SX * nb.x) - cam[0], py = Math.round(SY * nb.y - SZ * nb.z) - cam[1];
-        if (px > 3 && py > 3 && px < FW - 4 && py < FH - 4) for (let d = -2; d <= 2; d++) { fillRect(L, px + d, py + d, px + d, py + d, q); fillRect(L, px + d, py - d, px + d, py - d, q); }
-        return;
-      }
+      if ((nb.x - x0) * (nb.x - x0) + (nb.y - y0) * (nb.y - y0) > F.guide_m * F.guide_m || aimContacts.n > 0) return;
       if (nb.x < 0 || nb.x > WIDTH || nb.y < 0 || nb.y > LENGTH || nb.vx * nb.vx + nb.vy * nb.vy < 0.25) return;
       if ((nb.x - lx) * (nb.x - lx) + (nb.y - ly) * (nb.y - ly) < 2.25) continue;
       lx = nb.x; ly = nb.y;

@@ -823,7 +823,7 @@ export function fkBar(ctx, state, team, z) {
     const m = 0.5 * (lo + hi);
     fkPlan(ctx.T, state, team, m, _fk);
     const t = (d / _fk[0]) * (1 + 0.5 * ctx.BP.drag * d);
-    if (_fk[1] * t - 0.5 * ctx.BP.g * t * t < z) lo = m; else hi = m;
+    if (_fk[1] * t - 0.5 * (ctx.BP.g + ctx.BP.dipG) * t * t < z) lo = m; else hi = m;
   }
   return 0.5 * (lo + hi);
 }
@@ -837,7 +837,7 @@ function fkShot(ctx, state, i, ang, f) {
     vz *= 1 + (rand(state) + rand(state) + rand(state) - 1.5) * 2 * F.spreadVz * k;
   }
   kickAlong(ctx, state, i, a, v, vz, 'shot', f);
-  b.vx = cos(a) * v; b.vy = sin(a) * v; b.vz = vz;      // as planned: kick() scales lofted balls (BP.loftK)
+  b.vx = cos(a) * v; b.vy = sin(a) * v; b.vz = vz; b.flags |= BALL_FLAGS.DIP;      // as planned: kick() scales lofted balls (BP.loftK)
 }
 
 export function restartKick(ctx, state, i, ang, pw) {
@@ -1461,11 +1461,13 @@ export function keeperSaves(ctx, state) {
     const end = defendedEnd(t, state.half);
     if (!objInPenaltyBox(p, end)) continue;
     const diving = p.act === 'dive';
-    const R = (K.bodyReach_m + (diving ? K.diveBodyExtra_m ?? 0.2 : 0)) * (K.reachAttrBase + K.reachAttrPerPoint * p.attr.keeping);
+    let R = (K.bodyReach_m + (diving ? K.diveBodyExtra_m ?? 0.2 : 0)) * (K.reachAttrBase + K.reachAttrPerPoint * p.attr.keeping);
     let zMax = diving ? K.diveCatchZ_m ?? 1.9 : K.jumpCatchZ_m - 0.6;   // KEEPER-DIVE: diveCatchZ_m (was 1.9)
     // U11: a human keeper's dive has the height he chose (ctl.gkH: 1 low = 0..lowDiveZ_m, 2 mid = midDiveZ_m[0..1])
     let zMin = -1;
     if (diving && p.ctrl >= 0) { const h = state.ctl[p.ctrl].gkH; if (h === 1) zMax = K.lowDiveZ_m; else if (h === 2) { zMin = K.midDiveZ_m[0]; zMax = K.midDiveZ_m[1]; } }
+    // U73: a leaping dive reaches balls up to leapZ_m, with less reach the higher they are (above diveCatchZ_m)
+    if (diving && K.leapZ_m > zMax && b.z > zMax && (p.ctrl < 0 || state.ctl[p.ctrl].gkH === 0)) { R *= 1 - K.leapLoss * ((b.z - zMax) / (K.leapZ_m - zMax)); zMax = K.leapZ_m; }
     if (b.z > zMax || b.z < zMin) continue;
     // = distToSeg(p, ball → ball + v·dt), inline (per-tick path: no boxed double arguments)
     const ex = (b.x + b.vx * dt) - b.x, ey = (b.y + b.vy * dt) - b.y, l2 = ex * ex + ey * ey;   // (not v·dt: same bits as before)
@@ -1509,14 +1511,15 @@ export function keeperSaves(ctx, state) {
     // U15 (owner: low shots slipped under a diving keeper): a diving keeper's body lies along the
     // grass, so a ball below lowEdgeZ_m squeezes past his fingertips less often (× lowEdgeMul)
     const lowF = diving && b.z < (K.lowEdgeZ_m ?? 0) ? K.lowEdgeMul ?? 1 : 1;
-    if (edge > 0 && v >= 6 && K.edgeMiss > 0 && rand(state) < edge * K.edgeMiss * seenF * lowF * clamp(v / K.edgeRefSpeed_mps, 0, 1.5)) {
+    const fk = (b.flags & BALL_FLAGS.DIP) !== 0;     // U73: a free kick at goal: firmer hands
+    if (edge > 0 && v >= 6 && K.edgeMiss > 0 && rand(state) < edge * K.edgeMiss * (fk ? K.fkEdge : 1) * seenF * lowF * clamp(v / K.edgeRefSpeed_mps, 0, 1.5)) {
       aux.noOwnId = i; aux.noOwnT = 0.2;
       return;
     }
     // near-post power (U1-fix-game, D-U1-fix-5): a keeper covering his near post (within
     // nearPostBeatDist_m of it) can be beaten by a hard shot: p = nearPostBeat·clamp((v − 20)/12, 0, 1)
     // (the near-post cover had made near-post shots 100 % saves, which felt scripted)
-    if (shot && nearPostBeaten(K, state, p, v)) {
+    if (shot && !fk && nearPostBeaten(K, state, p, v)) {
       aux.noOwnId = i; aux.noOwnT = 0.2;
       return;
     }
@@ -1539,7 +1542,7 @@ export function keeperSaves(ctx, state) {
         const s = K.parrySpeedMul * sqrt(b.vx * b.vx + b.vy * b.vy);
         b.vx = side * cos(ang) * s; b.vy = into * sin(ang) * s; b.vz = 1.5 + 1.5 * rand(state);
       }
-      b.spin = 0; b.at.t = AT_NEVER;
+      b.spin = 0; b.at.t = AT_NEVER; b.flags &= ~BALL_FLAGS.DIP;
       b.lastTouch = i; b.lastTeam = t;
       aux.kickId = i; aux.kickT = 0; aux.noOwnId = i; aux.noOwnT = 0.5; aux.shot = 0; aux.noDirect = 0;
       emit(ctx.events, state.tick, 'save', 'gk', i, 'team', t, 'catch', 0);

@@ -85,7 +85,12 @@ export function deadPhase(ctx, state) {
       continue;
     }
     if (ph === 'penalty' || ph === 'kickoff') continue;
-    if (isGK(i)) { homeOf(ctx.T, state, i, _t, 0); moveToT(ctx, state, i, _t, false, 1e9); continue; }
+    if (isGK(i)) {
+      homeOf(ctx.T, state, i, _t, 0);
+      // U73: a free kick near his goal: he waits close to his line, a step to the side the wall leaves open (a dipping ball used to drop behind him)
+      if (p.team !== r.team && fkNear(ctx.T, state, r.team)) { const g = attackGoalY(r.team, state.half); _t[0] = CX + clamp((CX - r.x) * 0.08, -0.9, 0.9); _t[1] = g + (r.y > g ? 0.8 : -0.8); }
+      moveToT(ctx, state, i, _t, false, 1e9); continue;
+    }
     const mine = p.team === r.team;
     // U73: once the kick is ready the wall stands, drawn or not
     if (!mine && ((state.aux.fsMask >> i) & 1) && state.phase === 'freekick' && resetTarget(ctx, state, i, _w) === 1) {

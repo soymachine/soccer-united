@@ -13,7 +13,7 @@ import { setProfile, pitchPreset, CX, GOAL } from '../../src/game/pitch.js';
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
 setProfile('default');
 const { T, teams } = loadData(), mode = arg('mode', 'cpu'), N = +arg('n', 8), [part, parts] = arg('part', '0/1').split('/').map(Number);
-const SPOTS = [[0, 18], [-8, 20], [10, 24], [-4, 28], [6, 33]], BARS = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1];
+const SPOTS = [[0, 18], [-8, 20], [10, 24], [-4, 28], [6, 33]], BARS = arg('bars', '0.1,0.2,0.3,0.4,0.5,0.6,0.7,0.8,0.9,1').split(',').map(Number), AIMS = arg('aims', '-2.8,0,2.8').split(',').map(Number);
 const out = {}; let id = 0;
 function run(seed, dx, dy, f, tx) {
   const human = mode === 'human';
@@ -22,7 +22,7 @@ function run(seed, dx, dy, f, tx) {
   for (let i = 0; i < 240; i++) sim.step(st, [inp, null]);
   gy = attackGoalY(0, st.half);
   award(sim.ctx ?? sim, st, 'freekick', 0, CX + dx, gy + (gy > 1 ? -dy : dy));
-  let wall = -1, res = 'none', t = 0, z = NaN, best = 1e9;
+  let wall = -1, res = 'none', t = 0, z = NaN, best = 1e9, dived = 0, seen = 0;
   for (let i = 0; i < 60 * 14; i++) {
     const tk = st.restart?.takerId;
     if (wall < 0 && human && st.phase === 'freekick' && st.aux.spWait === 0) {
@@ -37,6 +37,7 @@ function run(seed, dx, dy, f, tx) {
     }
     if (wall >= 0) {
       t++;
+      if (st.players[11].act === 'dive' || st.players[11].act === 'catch') dived = 1;
       if (ev.some((e) => e.kind === 'goal')) { res = 'goal'; break; }
       if (ev.some((e) => e.kind === 'save' || e.kind === 'catch') || (st.ball.lastTouch === 11 && t > 3)) { res = 'save'; break; }
       if ((py - gy) * (st.ball.y - gy) <= 0 && res === 'other') { res = st.ball.z > GOAL.crossbarZ ? 'over' : 'wide'; z = st.ball.z; if (st.ball.z > GOAL.crossbarZ || Math.abs(st.ball.x - CX) > GOAL.halfWidth) break; res = 'other'; }
@@ -44,11 +45,11 @@ function run(seed, dx, dy, f, tx) {
       if (t > 200) break;
     }
   }
-  return [wall, res];
+  return [wall, res, dived];
 }
-for (const [dx, dy] of SPOTS) for (const f of mode === 'human' ? BARS : [0]) for (const tx of mode === 'human' ? [-2.8, 0, 2.8] : [0]) for (let s = 0; s < (mode === 'human' ? Math.ceil(N / 4) : N); s++) {
+for (const [dx, dy] of SPOTS) for (const f of mode === 'human' ? BARS : [0]) for (const tx of mode === 'human' ? AIMS : [0]) for (let s = 0; s < (mode === 'human' ? Math.ceil(N / 4) : N); s++) {
   if (id++ % parts !== part) continue;
-  const [w, r] = run(100 + s * 13 + Math.round(dy), dx, dy, f, tx), k = mode === 'human' ? `d${dy} f${f}` : `d${dy}`;
-  const o = out[k] || (out[k] = { wall: [], r: {} }); o.wall.push(w); o.r[r] = (o.r[r] || 0) + 1;
+  const [w, r, dv] = run(100 + s * 13 + Math.round(dy), dx, dy, f, tx), k = mode === 'human' ? (arg('by') === 'aim' ? `x${tx} f${f}` : `d${dy} f${f}`) : `d${dy}`;
+  const o = out[k] || (out[k] = { wall: [], r: {}, noDive: 0 }); o.wall.push(w); o.r[r] = (o.r[r] || 0) + 1; if (!dv && r === 'goal') o.noDive++;   // a goal and the keeper only watched
 }
 console.log(JSON.stringify(out));

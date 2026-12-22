@@ -32,7 +32,7 @@
 //   33 u8  ball aftertouch age (ticks since the kick, 0..254; 255 = window never opened).
 //          This is the SYNTHESIS "lift" byte: v1 keeps no separate lift state, the host
 //          applies aftertouch lift itself; the guest only needs to know the window.
-//   34 u8  ball flags        bits 0-2 BALL_FLAGS (IN_NET, HELD, OUT), bit 3 aftertouch
+//   34 u8  ball flags        bits 0-2 BALL_FLAGS (IN_NET, HELD, DIP), bit 3 aftertouch
 //                            active (derived), bits 4-5 lastTeam+1, bit 6 (U4) restart.kind is
 //                            'penalty' (the kind is not the phase during 'foul'/'sendoff'/'reset')
 //   35 22 × 8 B players      u16 x, u16 y, u8 face, u8 anim (bits 0-5 ACTS index, 6-7

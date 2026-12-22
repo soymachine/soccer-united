@@ -64,6 +64,7 @@ export function makeBallParams(T, out = {}, opts = null) {
   out.dt = 1 / (rate * sub);                       // 1/120 s
   out.r = B.radius_m;
   out.g = B.gravity_mps2 * oG;
+  out.dipG = (B.dip_mps2 ?? 0) * oG;               // U73: extra fall of a free kick with top spin (flag DIP)
   out.drag = B.airDrag * oD;
   out.rollLin = B.rollLinear_hz * S.rollMul * oF * S2.rollMul;
   out.rollConst = B.rollConst_mps2 * S.rollMul * oF * S2.rollMul;
@@ -204,7 +205,7 @@ export function kickBall(b, vx, vy, vz, atMult = 1, kicker = -1) {
   if (vy - vy !== 0) vy = 0;
   if (vz - vz !== 0) vz = 0;
   if (!(atMult >= 0)) atMult = 0;
-  b.vx = vx; b.vy = vy; b.vz = vz; b.spin = 0;
+  b.vx = vx; b.vy = vy; b.vz = vz; b.spin = 0; b.flags &= ~4;
   if (b.z < 0) b.z = 0;
   const at = b.at, l = sqrt(vx * vx + vy * vy);
   if (l > EPS_V && atMult > 0) {
@@ -304,7 +305,7 @@ function stepBallSub(b, P, contacts) {
     const sp = sqrt(vx * vx + vy * vy + vz * vz);
     const kd = P.drag * sp;
     let ax = -kd * vx, ay = -kd * vy;
-    const az = -P.g - kd * vz;
+    const az = -((b.flags & 4) !== 0 ? P.g + P.dipG : P.g) - kd * vz;   // U73: BALL_FLAGS.DIP
     if (P.windOn !== 0) {
       // U11: wind, stronger with height (low drives barely move; lofted balls drift)
       const zh = b.z * P.windInvH, f = P.windLow + (1 - P.windLow) * (zh > 1 ? 1 : zh);
@@ -324,7 +325,7 @@ function stepBallSub(b, P, contacts) {
     if (b.z <= 0) {
       // ground impact: bounce or settle (inline: a rarely called helper stays
       // un-optimized and would box every double it touches)
-      b.z = 0;
+      b.z = 0; b.flags &= ~4;
       const vin = -b.vz;
       if (vin < P.stopBounceVz) { b.vz = 0; return; }   // soft landing: just roll on
       const vout = P.bounceZ * vin;

@@ -6355,3 +6355,12 @@ Stream G2 (UI-U21 §6.1 row G2): every INTERNATIONAL CUP screen and the TEAM EDI
 - Verified: node suite 164 files; the failures (lint in `hud.js`, `u5c-game` counting a diving header as a curled shot, `ai` allocation test on three seeds, now five) fixed and passed again; `manager-m4-cpu` test 7 failed only under load (196 ms) and passes with less. Browser suite 28 files pass. Cup and manager played in the browser through a match with a man sent off to the next one.
 - Open: the allocation TODO of `critic-b2-net` (item 15) is unchanged. On HUGE there are slightly fewer shots and goals than before. SIMULATION also gets the closer lines on HUGE.
 - Media: `docs/tracking/rounds/U73/`.
+
+## U73/hard-freekicks-keeper — 2026-12-22
+- Owner: faster shot, the keeper must always dive, a free kick goal must be a matter of precision (it was 9 of 9 with the right bar).
+- Shot: 33-41 m/s by distance (was 19-30), with top spin: flag `BALL_FLAGS.DIP` (the unused bit 2, already in snapshots and hash) and `ball.dip_mps2` 8 until the first touch. More error of the foot (`spread_deg`, `spreadVz`), bar 1.1 s. While the bar fills the HUD draws only the first 11 m of the flight.
+- Cause of the statue: the goal is 3.3 m high and his dive reached 1.9 m, standing 2.3 m; at a free kick he also stood off his line and the ball dropped behind him. Now a dive reaches up to 3.2 m with less reach the higher it is (`keeper.leapZ_m`, `leapLoss`), in open play too; a ball over his head is leapt at. At near free kicks he waits near his line, does not shuffle, reads the ball better (`fkErr`, `fkEdge`) and dives at every ball that does not come straight at him, near misses included.
+- Measured (`tools/qa/freekick-probe.mjs`, 1600 human kicks): corner of the goal with the right bar 35-55 %, middle 7-17 %, bar off by 0.15 about 5 %; no goal without a dive. CPU 26 -> 9 % of near kicks. Open play on HUGE unchanged: 0.59 goals, 3.5 shots. `keeper-dive` probe: mean dive angle 2.6 deg, saves 0.77.
+- SIMULATION: `leapZ_m` null, no DIP: hash-identical with the U73 knobs off.
+- `tools/qa/u3-keeper-probe.mjs`: a leap at a ball over his hands is no longer classed as a needless dive ("reachable").
+- Verified: all node files and the 28 browser files. `u3-game` failed on that probe rule and passes since; `ai.test` items 12 and 13 (CPU cost, allocations) failed under the load of the parallel run and pass alone (allocations per seed as in the previous commit). Video `rounds/U73/faltas-dificiles.mp4`.

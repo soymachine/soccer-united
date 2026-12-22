@@ -43,8 +43,8 @@ export const EVENT_KINDS = Object.freeze(['kick', 'bounce', 'post', 'goal', 'out
   'shootout']);          // knockout: shootout {team, taker, result: 'goal'|'saved'|'missed', g0, g1}
 /** Restart kinds (MatchState.restart.kind) — the set-piece phases. */
 export const RESTART_KINDS = Object.freeze(['kickoff', 'throw', 'corner', 'goalkick', 'freekick', 'penalty']);
-/** ball.flags bits. */
-export const BALL_FLAGS = Object.freeze({ IN_NET: 1, HELD: 2, OUT: 4 });
+/** ball.flags bits. DIP (U73): a free kick struck with top spin, falls faster (ball.dip_mps2) until it touches anything; bit 2 was the unused OUT. */
+export const BALL_FLAGS = Object.freeze({ IN_NET: 1, HELD: 2, DIP: 4 });
 /** InputFrame button bits in the codec's low nibble. */
 export const BUTTONS = Object.freeze({ FIRE: 1, FIRE2: 2, SHOOT: 4, THRU: 8 });
 /** U10: InputFrame button bits of the codec's third byte (SPRINT held = bit 0; U11: KEEPER = bit 1; bits 2–7 spare, 0). */
