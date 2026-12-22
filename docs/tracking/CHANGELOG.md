@@ -6380,3 +6380,8 @@ Stream G2 (UI-U21 §6.1 row G2): every INTERNATIONAL CUP screen and the TEAM EDI
 - Tests: new `tests/u74.test.mjs`; `keeper-dive` save band to 0.86, `tuning`, `u28`, `critic-b3-net` (version list) and the u73 free kick limits follow the change. `tactics` high recoveries now over four blocks of 24 matches (two blocks gave 5.3 v 5.5 by chance; six give 3.2 v 2.6) and `u66-game` watches 7000 ticks (too few stopped frames). Tool `tools/qa/u74-low-dive.mjs`; `freekick-probe --set`. Video `rounds/U74/portero.mp4`.
 - `ai.test` allocations: a seed over its bound is measured twice (the same seed gives 40 or 103 B from process to process, in the previous commit too).
 - Verified: 164 node files (the failures above fixed and run again) and the 28 browser files.
+
+## Release 0.21.0 — 2026-12-22
+- Contents: U74 (keeper: ground dive, quicker, fewer free kick goals).
+- Deployed to Firebase hosting (version 170cce2020886445) and merged into main. PROTO 19: both players online need this version.
+- Verified live: version.js 0.21.0, the 8 changed files identical to the branch, /.env 404, no console errors on desktop and mobile.
