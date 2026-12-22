@@ -36,6 +36,9 @@
 // U21-only events hover / ctx / wheel / info / page keys are dropped). QA: __SU.game.ui.
 
 import { createRenderer } from '../engine/render/renderer.js';
+import { drawChallenge } from '../game/view/challenge-hud.js';   // U78
+import { saveBest, CHALLENGES } from '../game/challenge.js';
+import { createMatchFeats, practiceFeats, earn } from '../game/feats.js';   // U80
 import { createLayer, drawTextC, drawText, fillRect } from '../engine/render/font.js';
 import { createInput, loadBindings, saveBindings } from '../engine/input/index.js';
 import { loadPadMap, savePadMap } from '../engine/input/gamepad.js';
@@ -374,6 +377,13 @@ export async function create(ctx) {
       tj = { ...tj, teams: [...(tj.teams || []).filter((t) => !ex.has(t.code)), ...cfg.extraTeams] };
     }
     match = await createPlay({ T, teams: tj, renderer: matchR, input, lib, cfg, session, audio, layout });
+    if (match.drill?.info) match.drill.onOver = (pts) => {   // U78
+      const b = saveBest(cfg.drill, pts);
+      earn(practiceFeats(Object.keys(CHALLENGES).map((k) => { const M = CHALLENGES[k].medals; return b[k] >= M[2] ? 3 : b[k] >= M[1] ? 2 : b[k] >= M[0] ? 1 : 0; })));   // U80
+    };
+    // U80: one human against the computer, on this machine
+    const hs = match.setup.humans || [];
+    feats = !match.online && !match.drill && !!hs[0] !== !!hs[1] && !cfg.mgr?.joined ? createMatchFeats({ team: hs[1] ? 1 : 0, level: cfg.difficulty || options.difficulty }) : null;
     const comp = cfg.cup || cfg.mgr;   // U18 M2: manager matches record like cup matches
     cupStartNums = match.state.players.filter((p) => comp && p.team === (comp.userSide | 0)).map((p) => p.num);
     flow = 'match'; overlay = null; halfShown = 0; overlayT = 0;
@@ -400,6 +410,7 @@ export async function create(ctx) {
   // ---- INTERNATIONAL CUP: goals of the cup match in play (scene side), result at full time ----
   const cupGoals = [], injuredNums = [];
   let cupDone = false, cupStartNums = [];
+  let feats = null;                                 // U80: feats.js of the match in play
   const isCupMatch = () => !!(lastCfg?.cup && match);
   const isMgrMatch = () => !!(lastCfg?.mgr && match && !match.online);   // U18 M2: offline only
   /** The side that records the cup result: offline, or the host of a CUP co-op room (the guest mirrors). */
@@ -436,8 +447,13 @@ export async function create(ctx) {
 
   // ---- menus ----
   const env = {
+    /** U80: the goals kept of the match: { of, n (shown now), now, codes }. */
+    goals: () => (match?.goals ? { of: match.goals.length, n: match.showingN, now: match.showing, codes: match.setup.teams.map((t) => t.code) } : null),
     actions(kind, data) {
       switch (kind) {
+        case 'goalsOn': if (match?.showGoals(0)) menus.go('goals', { replace: true }); break;   // U80
+        case 'goalNext': match?.showGoals(match.showingN < match.goals.length ? match.showingN : 0); break;
+        case 'goalsOff': match?.showGoals(null); menus.go('full', { replace: true }); break;
         case 'options': saveOptions(options); applyOpts(); break;
         case 'figures': figReq = data; buildFigures(data); break;
         case 'start':
@@ -817,7 +833,7 @@ export async function create(ctx) {
       ...(q.player != null && q.p2 !== '1' ? { solo: { player: Number(q.player) | 0 } } : {}) }));   // U16 J1 QA: &player=k = PLAYER MODE on slot k
     if (Number(q.half) > 0) match.state.aux.halfLen = Number(q.half);
   } else if (q.go === 'drill') {   // U56: ?go=drill = DRIBBLE PRACTICE straight away
-    await startMatch(matchCfg({ mode: 'cpu', home: q.home || 'BRA', away: q.away || 'ARG', kits: undefined, drill: 'dribble' }));
+    await startMatch(matchCfg({ mode: 'cpu', home: q.home || 'BRA', away: q.away || 'ARG', kits: undefined, drill: q.drill || 'dribble' }));
   } else if (q.go === 'teams') { menus.go('play'); menus.openTeams(q.p2 === '1' ? 'local2' : 'cpu', null, q.solo === '1'); }   // U16 J1: &solo=1
   else if (q.go) { menus.go('play'); if (q.go !== 'play') menus.go(q.go); }
   // U21 dev / QA: ?uitest=1 shows the UI test screen (scenes/uikit.js) over the attract demo
@@ -898,17 +914,19 @@ export async function create(ctx) {
       const frozen = overlay !== null || turn;
       if (overlay) overlayT++;
       if (overlay === 'half' && overlayT >= HALF_AUTO) { overlay = null; input.setMode('play'); }
+      if (overlay === 'full' && menus.screen === 'goals' && !match.stepGoals()) menus.go('full', { replace: true });   // U80
       if (!frozen || match.online) {
         const ev = match.step();
         emit(ev, match.state, 'match');
         haptics(ev, match.state);
         const st = match.state;
         if ((isCupMatch() && cupRecorder()) || isMgrMatch()) { cupCollect(ev, st); if (st.phase === 'end') cupFinish(st); }   // U18 M2: + manager
+        if (feats && ev.length) feats.update(ev, st, match.hud?.minuteOf ? match.hud.minuteOf(st) : 1);   // U80
         if (st.phase === 'halftime' && halfShown < 1 && !overlay) {
           halfShown = 1; overlay = 'half'; overlayT = 0; menus.go('half', { replace: true }); input.setMode('menu');
         }
         if (st.phase === 'end' && overlay !== 'full' && overlay !== 'left') {
-          overlay = 'full'; overlayT = 0; menus.go('full', { replace: true }); menus.resetFull(); input.setMode('menu');
+          overlay = 'full'; overlayT = 0; menus.go('full', { replace: true }); menus.resetFull(feats ? earn(feats.done(st, RULES.matchResult(st))) : []); input.setMode('menu');
         }
       }
     } else if (demo) {
@@ -922,6 +940,7 @@ export async function create(ctx) {
   const BIG2 = { scale: 2 };
   function menuDraw(L) { L.origin(uiOx, uiOy); menus.draw(L); L.origin(0, 0); }
   function matchExtra(L) {
+    if (match?.drill?.info && !overlay) drawChallenge(L, match.drill, match.state.tick);   // U78
     if (!overlay) drawZoom(L);
     if (!overlay) { const n = onlineNote(); if (n) { fillRect(L, (L.w >> 1) - 3 * n.length - 4, 38, (L.w >> 1) + 3 * n.length + 3, 48, 7); drawTextC(L, n, 40, 4, undefined, L.w >> 1); } }
     if (overlay && !activeV2()) menuDraw(L);

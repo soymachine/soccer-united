@@ -350,6 +350,10 @@ export function createHud({ T, setup, palette = null }) {
         // U75: advantage, added time, injuries
         case 'advantage': notice(`ADVANTAGE ${codes[e.team]}`, state.tick); break;   // (small: the ball is in play)
         case 'added': notice(`ADDED TIME: ${e.min} MIN`, state.tick); break;
+        case 'whistle':                               // U78: why the referee stopped it
+          if (e.why === 'hand') notice('HANDBALL!', state.tick);
+          else if (e.why === 'indirect') notice('INDIRECT FREE KICK', state.tick);
+          break;
         case 'injury': notice(`${codes[e.team]}: ${names[e.player] || state.players[e.player].num} INJURED`.slice(0, 26), state.tick); break;
         case 'sub': {
           // U6 (D-U6-game-0 'sub' event, shirt numbers): "BRA: 14 PIMENTEL ON" / "BRA: 2 <> 5 SWAP"
@@ -1204,9 +1208,9 @@ export function createHud({ T, setup, palette = null }) {
   }
 
   /** Half-time / full-time panel (hud.md §3.6, §3.7). Menus draw the items on top. */
-  function drawCard(L, kind, state, tick) {
+  function drawCard(L, kind, state, tick, more = 0) {
     if (kind === 'ratings') { drawRatings(L, state); return; }
-    panel(L, 40, 40, 279, kind === 'full' ? 223 : 215);   // full time: +8 rows so the 2nd item row (y 212) sits inside
+    panel(L, 40, 40, 279, kind === 'full' ? 223 + more : 215);   // full time: +8 rows so the 2nd item row (y 212) sits inside; U80: `more` = a third row
     const ko = state.aux?.ko && (state.half || 1) >= 2;
     drawTextC(L, kind === 'half' ? (ko && state.half === 2 ? 'EXTRA TIME' : 'HALF TIME') : 'FULL TIME', 48, IDX.WHITE, { scale: 2 });
     // knockout: after extra time / the shootout result under the title

@@ -98,6 +98,10 @@ export function resetTarget(ctx, state, i, out) {
     const d = sqrt((CX - r.x) * (CX - r.x) + (gy - r.y) * (gy - r.y));
     const ux = d > 1e-6 ? (CX - r.x) / d : 0, uy = d > 1e-6 ? (gy - r.y) / d : into, R = M.wallDistance_m;
     const n = countOf(aux.fsMask), k = rankOf(aux.fsMask, i), off = (k - (n - 1) / 2) * 0.75;
+    if (d < R + 0.6) {                                           // U78: nearer than the wall's distance: they stand on the goal line, between the posts
+      out[0] = clamp(CX + (r.x - CX) * 0.35 + (k - (n - 1) / 2) * 0.85, CX - 3.2, CX + 3.2); out[1] = gy + into * 0.45; out[2] = atan2(r.y - out[1], r.x - out[0]);
+      return 1;
+    }
     out[0] = r.x + ux * R - uy * off; out[1] = r.y + uy * R + ux * off; out[2] = atan2(-uy, -ux);
     return 1;
   }

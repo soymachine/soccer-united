@@ -7,6 +7,7 @@
 // Right click / pad X on a row: RENEW / RELEASE / LIST / LOAN LIST / VIEW IN MARKET.
 // The state and the rules stay in manager-screens.js (ms.offer, makeOffer, doRelease, toggleList).
 
+import { charOf } from '../../manager/character.js';   // U79
 import { r100 } from '../../r100.js';   // U65: ratings shown 1-100
 import { UI } from '../../ui/palette.js';
 import { T, TR, TC, fit, pane, fillRect, POS_INK } from '../../ui/kit.js';
@@ -132,6 +133,7 @@ export function createContracts(ms, api, shell) {
     if (loanClub) kv('ON LOAN', `${kind === 'out' ? 'AT' : 'FROM'} ${clubName(wd, loanClub)}`, C.CY);
     else kv('RELEASE', `${fmtMoney(rc.cost)} (${rc.months} MONTHS)`);
     kv('VALUE', fmtMoney(s.value));
+    if (kind !== 'in') kv('CHARACTER', charOf(p).name, C.CY);   // U79
     if (kind === 'in') {
       y += 4;
       T(L, fit(`ON LOAN UNTIL THE SUMMER, THEN BACK TO ${clubName(wd, loanClub)}`, x1 - x0 - 12), ax, y, C.GR);

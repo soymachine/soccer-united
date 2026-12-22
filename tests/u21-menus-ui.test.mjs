@@ -14,6 +14,8 @@ const nonEmpty = (L) => { let n = 0; for (let i = 0; i < L.px.length; i++) if (L
 
 const PREP = {
   play: (h) => go(h, 'play'),
+  practice: (h) => go(h, 'play', 'practice'),   // U78
+  feats: (h) => go(h, 'play', 'feats'),   // U80
   options: (h) => go(h, 'play', 'options'),
   controls: (h) => go(h, 'play', 'options', 'controls'),
   howto: (h) => go(h, 'play', 'options', 'controls', 'howto'),

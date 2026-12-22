@@ -16,7 +16,12 @@ import { button } from '../../ui/widgets.js';
 const INFO = {
   'VS CPU': { sec: 'PLAY A MATCH', icon: ICON.ball, who: '1 PLAYER', text: 'A FRIENDLY AGAINST THE COMPUTER. PICK TWO TEAMS AND THEIR KITS, THEN YOUR LINE-UP AND TACTIC.' },
   'PLAYER MODE': { sec: 'PLAY A MATCH', icon: ICON.shirt, who: '1 PLAYER', text: 'YOU ARE ONE FOOTBALLER OF YOUR TEAM FOR THE WHOLE MATCH: CALL FOR THE BALL, KEEP YOUR SPOT IN THE SHAPE, SCORE.' },
-  'DRIBBLE PRACTICE': { sec: 'PLAY A MATCH', icon: ICON.ball, who: '1 PLAYER', text: 'YOU AND THE BALL AGAINST ONE DEFENDER, AGAIN AND AGAIN. PAD: FLICK THE RIGHT STICK - AHEAD, SIDE, BACK, HALF CIRCLE, SIDE-SIDE.' },
+  PRACTICE: { sec: 'PLAY A MATCH', icon: ICON.star, who: '1 PLAYER', text: 'TEN FREE KICKS, PENALTIES, CROSSES OR SHOTS TO SAVE FOR A SCORE AND A MEDAL. AND ONE DEFENDER TO DRIBBLE PAST, AS OFTEN AS YOU LIKE.' },
+  'FREE KICKS': { sec: 'FOR A SCORE', icon: ICON.ball, who: '10 ATTEMPTS', text: 'TEN FREE KICKS OVER THE WALL. HOLD SHOOT FOR THE HEIGHT, AIM WITH THE STICK. THE NEARER TO A CORNER OF THE GOAL, THE MORE POINTS; GOALS IN A ROW ADD UP.' },
+  PENALTIES: { sec: 'FOR A SCORE', icon: ICON.ball, who: '10 ATTEMPTS', text: 'TEN PENALTIES. A CORNER IS WORTH MORE THAN THE MIDDLE, AND A RUN OF GOALS ADDS UP.' },
+  'FINISH THE CROSS': { sec: 'FOR A SCORE', icon: ICON.shirt, who: '10 ATTEMPTS', text: 'THE WINGER CROSSES, ONE DEFENDER MARKS YOU: GET THERE FIRST AND PRESS SHOOT FOR THE HEADER OR THE VOLLEY.' },
+  GOALKEEPER: { sec: 'FOR A SCORE', icon: ICON.shirt, who: '10 ATTEMPTS', text: 'YOU ARE THE KEEPER. MOVE ALONG THE LINE, THEN THE STICK AND PASS FOR A LOW DIVE, LOB FOR A HIGH ONE. EVERY SHOT IS FASTER.' },
+  DRIBBLE: { sec: 'FREE PRACTICE', icon: ICON.ball, who: '1 PLAYER', text: 'YOU AND THE BALL AGAINST ONE DEFENDER, AGAIN AND AGAIN. PAD: FLICK THE RIGHT STICK - AHEAD, SIDE, BACK, HALF CIRCLE, SIDE-SIDE.' },
   'INTERNATIONAL CUP': { sec: 'COMPETITIONS', icon: ICON.star, who: '1-2 PLAYERS OR ONLINE CO-OP', text: 'NATIONS IN GROUPS AND KNOCKOUT ROUNDS. TAKE YOURS TO THE TROPHY - ALONE, WITH A FRIEND, OR ONLINE.' },
   MANAGER: { sec: 'COMPETITIONS', icon: ICON.chart, who: '1 PLAYER', text: 'RUN A CLUB FROM 1990-91 IN FIVE LEAGUES: TRANSFERS, CONTRACTS, MONEY AND THE BOARD. PLAY OR SIMULATE EVERY MATCH.' },
   'LOCAL 2 PLAYERS': { sec: 'WITH FRIENDS', icon: ICON.swap, who: '2 PLAYERS, ONE SCREEN', text: 'TWO PLAYERS ON ONE SCREEN, ONE TEAM EACH: TWO PADS, OR KEYBOARD AND PAD, OR BOTH ON THE KEYBOARD.' },
@@ -24,22 +29,24 @@ const INFO = {
   'ONLINE: CO-OP ROOM': { sec: 'WITH FRIENDS', icon: ICON.club, label: 'ONLINE CO-OP ROOM', who: '2 PLAYERS, ONLINE, SAME TEAM', text: 'YOU AND A FRIEND ON THE SAME TEAM AGAINST THE COMPUTER, OVER THE INTERNET.' },
   'ONLINE: JOIN ROOM': { sec: 'WITH FRIENDS', icon: ICON.search, label: 'JOIN ONLINE ROOM', who: '2 PLAYERS, ONLINE', text: 'TYPE OR PASTE THE CODE YOUR FRIEND SENT YOU (OR OPEN THE LINK).' },
   OPTIONS: { sec: 'MORE', icon: ICON.list, who: '', text: 'MATCH LENGTH, DIFFICULTY, PITCH AND WEATHER, SOUND, CONTROLS, BALL PHYSICS AND THE SIZE OF THESE MENUS.' },
+  ACHIEVEMENTS: { sec: 'MORE', icon: ICON.star, who: '', text: 'WHAT YOU HAVE WON SO FAR, ON THE PITCH AND AS A MANAGER, AND WHAT IS LEFT TO DO.' },
   'TEAM EDITOR': { sec: 'MORE', icon: ICON.board, who: '', text: 'CREATE TEAMS, OR IMPORT REAL SQUADS FROM WIKIPEDIA OR A CSV FILE.' },
   DEBUG: { sec: 'MORE', icon: ICON.warn, who: '', text: 'LIVE TUNING AND THE POSE INSPECTOR (?DEBUG).' },
   BACK: { sec: 'MORE', icon: ICON.back, label: 'BACK TO TITLE', who: '', text: 'BACK TO THE TITLE SCREEN.' },
 };
-const infoOf = (it) => INFO[it.label] || { sec: 'MORE', icon: null, who: '', text: '' };
+const infoOf = (it) => (it.info ? BACK : INFO[it.label]) || { sec: 'MORE', icon: null, who: '', text: '' };
 const labelOf = (it) => infoOf(it).label || it.label;
+const BACK = { sec: 'MORE', icon: ICON.back, who: '', text: 'BACK TO THE LIST OF MODES.' };
 const KBD = (d) => d === 'key' || d === 'pad';
 
-export function createPlay(m, api) {
+export function createPlay(m, api, screen = 'play') {     // U78: also the PRACTICE list
   let lastSel = -1;
   const pos = [];                 // per item: [x0, y0, x1, y1, column] of the last draw
   const id = (k) => `pl:i:${k}`;
 
   function choose(ui, k) {
     const its = m.items(), it = its[k];
-    if (!it || it.disabled || m.screen !== 'play') return;
+    if (!it || it.disabled || m.screen !== screen) return;
     m.sel = k; lastSel = k;
     return it.fire?.();
   }
@@ -59,7 +66,7 @@ export function createPlay(m, api) {
   }
   function draw(ui, uctx) {
     const L = ui.layer, compact = uctx.mode === 'compact';
-    const rect = chrome(ui, uctx, { crumbs: ['PLAY'], back: () => m.handle({ type: 'back' }), hints: menuHints({ key: [['▲▼', 'CHOOSE']], pad: [['▲▼', 'CHOOSE', 'pad']] }) });
+    const rect = chrome(ui, uctx, { crumbs: screen === 'play' ? ['PLAY'] : ['PLAY', 'PRACTICE'], back: () => m.handle({ type: 'back' }), hints: menuHints({ key: [['▲▼', 'CHOOSE']], pad: [['▲▼', 'CHOOSE', 'pad']] }) });
     const its = m.items();
     if (m.sel >= its.length) m.sel = 0;
     // keyboard focus ⇄ menus.sel (sel changed elsewhere → focus follows; focus moved → sel follows)
@@ -88,7 +95,7 @@ export function createPlay(m, api) {
     }
     cols.forEach((col, ci) => {
       let y = rect.y0 + (compact ? 5 : 10);
-      if (col.pane) { pane(L, col.x0, y, col.x1, rect.y1 - 10, { title: 'GAME MODES', right: 'CHOOSE ONE' }); y += 15; }
+      if (col.pane) { pane(L, col.x0, y, col.x1, rect.y1 - 10, { title: screen === 'play' ? 'GAME MODES' : 'PRACTICE', right: 'CHOOSE ONE' }); y += 15; }
       else { pane(L, col.x0 - 2, y - 3, col.x1 + 2, rect.y1 - 4); y += 1; }   // compact: a plain panel (legible over the demo)
       let sec = null;
       for (let k = col.from; k < col.to; k++) {
@@ -141,5 +148,5 @@ export function createPlay(m, api) {
     });
     void kButtonRaw; void TC;
   }
-  return { id: 'play', draw, event: () => false };
+  return { id: screen, draw, event: () => false };
 }

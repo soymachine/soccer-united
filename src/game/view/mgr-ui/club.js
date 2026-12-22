@@ -12,6 +12,7 @@ import { table, link } from '../../ui/widgets.js';
 import { leagueTable, leagueOf, goalText, ordinal, clubName } from '../../manager/season.js';
 import { goalLine, VERDICT_TEXT } from '../../manager/board.js';
 import { fmtMoney, wageBill, stadium } from '../../manager/finance.js';
+import { dealsTotal } from '../../manager/deals.js';
 import { groundNow } from '../../manager/business.js';
 import { section, signedMoney } from './common.js';
 import { finRows, LEDGER_KIND, boardMood, careerRows, netByMd } from './model.js';
@@ -68,6 +69,9 @@ export function createFinances(ms, api, shell) {
     TC(L, bill > bud ? 'OVER THE BUDGET: NO NEW SIGNINGS' : `ROOM FOR ${fmtMoney(bud - bill)} A MONTH`, (x0 + x1) >> 1, y, bill > bud ? C.R : C.GR);
     y += 13;
     kv('TRANSFERS', fmtMoney(f.budget?.transfer || 0), C.Y, ['TRANSFER BUDGET', { s: 'FEES AND SIGN-ON FEES COME OUT OF IT', ink: C.BR }]);
+    const dt = dealsTotal(cr);   // U79: signings and sales paid in parts
+    if (dt.owe + dt.bonus) kv('STILL TO PAY', fmtMoney(dt.owe + dt.bonus), C.OR, ['EARLIER SIGNINGS', { s: `${fmtMoney(dt.owe)} IN THE NEXT SUMMERS`, ink: C.BR }, { s: `${fmtMoney(dt.bonus)} IF THEY PLAY 20 GAMES`, ink: C.BR }]);
+    if (dt.due) kv('STILL TO COME', fmtMoney(dt.due), C.GA, ['EARLIER SALES', { s: 'PAID NEXT SUMMER', ink: C.BR }]);
     const cap = cr.biz ? groundNow(cr, w).cap : stadium(w.clubById.get(cr.user.club), w).cap;
     kv('STADIUM', String(cap));
     const la = f.lastAtt;

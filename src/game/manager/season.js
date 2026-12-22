@@ -67,7 +67,7 @@ import { strengthOf, leagueNorm, tacticFor, simMatch, withPlan, TACTICS } from '
 import { emptyPeople, careerWorld, refreshWorld, seasonEndPeople, remapByNumber } from './people.js';
 import { releasePlayer, offerRenewal } from './contracts.js';
 import { attendance, initFinance, matchdayLedger, seasonIncome, seasonEndLedger, book, fmtMoney } from './finance.js';
-import { windowAt, marketState, MAX_SQUAD } from './transfer.js';
+import { windowAt, marketState, MAX_SQUAD, MKT } from './transfer.js';
 import { ensureReserves, promotePlayer, sendDown, squadOver } from './reserves.js';
 import { bidFee, offerTerms, bidLoan, listPlayer, loanOut, marketHousekeeping } from './market.js';
 import { cpuMarketWeek, cpuSummerOpening, cpuBidsForUser, answerBid, pruneInbox } from './cpu-market.js';
@@ -85,6 +85,8 @@ import { ensureHistory, historyAfterMatch, historyDeal, historySeason, historyNe
 import { nationClub, ensureNations, nationsAfterRound, newNatCup, advanceNat, calledUp, NAT, cupTitle } from './nations.js';   // U77
 import { condFactors, moraleOf, moraleBump, moraleForm, growFactor, focusGain, youthLift, staffWages, staffAfterMatch, ensureStaff, newSeasonStaff, raiseLevel, answerTalk } from './staff.js';   // U63
 import { ensureScouts, newSeasonScouts, scoutsAfterMatch, scoutWages, signBoy } from './scouts.js';
+import { giveAwards, awardRep } from './awards.js';   // U80
+import { dealsAfterMatch, dealsMoves, dealsNewSeason } from './deals.js';   // U79
 import { initBoard, boardAfterMatch, boardSeasonEnd, goalLine, goalTextFor, GOAL_TEXT, VERDICT_TEXT } from './board.js';
 
 export const CAREER_VERSION = 3;   // U20 M4: packed saves (pack.js)
@@ -355,7 +357,17 @@ export function seasonPerf(c, id) {
 }
 /** U77: the club's memory, what a derby means to the board and the men, the international weeks. */
 const DERBY = Object.freeze({ board: 1.5, morale: 2 });
+/** U79: transfer money that moves outside the window talks (bonuses, resale shares, later payments). */
+function dealMoney(c, amt) {
+  if (!c.fin || !amt) return;
+  book(c, [{ k: 'transfer', amt }]);
+  if (c.fin.budget) c.fin.budget.transfer = Math.max(0, Math.round(c.fin.budget.transfer + (amt > 0 ? MKT.saleShare * amt : amt)));
+}
+function resaleShares(c, world, moves) {
+  for (const s of dealsMoves(c, moves)) { dealMoney(c, s.amt); pushNews(c, `${pName(world, s.id)} SOLD ON: YOUR SHARE IS ${fmtMoney(s.amt)}`); }
+}
 function afterAll(c, world, f, res, ids, o) {
+  for (const b of dealsAfterMatch(c, ids)) { dealMoney(c, -b.amt); pushNews(c, `${pName(world, b.id)}: 20 GAMES, ${fmtMoney(b.amt)} BONUS PAID`); }
   for (const t of historyAfterMatch(c, world, f, res, ids, o)) pushNews(c, t);
   const sign = Math.sign(res.s[f.userSide] - res.s[1 - f.userSide]), derby = derbyOf(f.home, f.away);
   if (derby && sign) {
@@ -472,6 +484,7 @@ export function marketTick(c, world) {
     out.weeks.push(w);
     if (r.moves.length || r.released.length) refreshWorld(world, c.people, c.year);
     out.moves.push(...r.moves);
+    resaleShares(c, world, r.moves);   // U79
     mine.push(...(r.mine || []));
     cpuNews.push(...r.news.slice((r.mine || []).length));
   }
@@ -503,9 +516,9 @@ export function refreshUserSquad(c, world, oldTeam, data = null) {
 
 const noMarket = (c, world) => (isSacked(c) ? 'over' : !world?.data ? 'nodata' : null);
 /** Phase 1: a fee bid for another club's player (market.js bidFee; nothing moves yet). */
-export function bidUserFee(c, world, id, fee) {
+export function bidUserFee(c, world, id, fee, how = null) {   // U79: how = { pay, extra } (deals.js)
   const bad = noMarket(c, world);
-  return bad ? { ok: false, reason: bad, talksLeft: 0 } : bidFee(c, world, id, fee);
+  return bad ? { ok: false, reason: bad, talksLeft: 0 } : bidFee(c, world, id, fee, how);
 }
 /** Phase 2 (or a free agent): personal terms; a signing rebuilds the world and remaps the squad records. */
 export function signUserTerms(c, world, id, offer) {
@@ -532,11 +545,11 @@ export function loanUserIn(c, world, id, fee = null) {
   return { ...r, ...sq };
 }
 /** The user's answer to a CPU bid (cpu-market.js answerBid); a sale / loan out rebuilds the world. */
-export function answerUserBid(c, world, index, action) {
+export function answerUserBid(c, world, index, action, how = 0) {
   const bad = noMarket(c, world);
   if (bad) return { ok: false, reason: bad };
   const oldTeam = clubTeam(c, world, c.user.club);
-  const r = answerBid(c, world, index, action);
+  const r = answerBid(c, world, index, action, how);
   if (!r.ok || action !== 'accept') return r;
   const b = r.bid, name = pName(world, b.id);
   const sq = refreshUserSquad(c, world, oldTeam);
@@ -857,6 +870,7 @@ function finishSeason(c, world) {
   if (me.promoted) pushNews(c, 'PROMOTED TO THE FIRST DIVISION!');
   if (me.relegated) pushNews(c, 'RELEGATED - A SAD DAY FOR THE CLUB');
   for (const t of historySeason(c, { champion: me.champion, promoted: me.promoted, relegated: me.relegated, pos: me.pos, rows: topScorers(c, world, c.user.league, 200).filter((x) => x.club === c.user.club) })) pushNews(c, t);   // U77
+  for (const t of giveAwards(c, world, leagueTable(c, world, c.user.league), topScorers(c, world, c.user.league, 60), (id, d) => moraleBump(c, id, d))) pushNews(c, t);   // U80
   summerNations(c, world);
   // U19 M3: prize money, then the board's verdict (its `met` is the goal rule; 'sacked' ends the career)
   if (c.fin) {
@@ -943,7 +957,7 @@ export function advanceSeason(c, world, data = null, { market = true, job = null
   });
   const order = Object.fromEntries(c.leagues.map((l) => [l.id, leagueTable(c, world, l.id).map((r) => r.club)]));   // U64
   const cupsNow = () => { if (c.cups || c.biz) newCups(n, w2, { prev: order, cupWinner: c.cups?.list[0]?.win, honours: c.cups?.honours || [] }); };   // a save older than U64 gets its cups now
-  n.mgr = { rep: clamp(Math.round(10 * (repAfter(c, world) + (c.nat?.rep || 0))) / 10, 1, 10) };
+  n.mgr = { rep: clamp(Math.round(10 * (repAfter(c, world) + (c.nat?.rep || 0) + awardRep(c))) / 10, 1, 10) };
   if (c.nat) n.nat = { ...c.nat, caps: { ...c.nat.caps }, log: c.nat.log.slice(), offer: null, cup: null, rep: 0 };   // U77
   if (c.hist) { n.hist = structuredClone(c.hist); for (const t of historyNewSeason(n, w2)) pushNews(n, t); }
   if (data && !job) n.log = writeLog(c, world);   // U65: the real points of the career curves
@@ -966,6 +980,11 @@ export function advanceSeason(c, world, data = null, { market = true, job = null
   }
   const bizNews = c.biz ? newSeasonBiz(n, w2, c.biz, { relegated: s.user.relegated }) : [];   // U62
   for (const t of bizNews) pushNews(n, t);
+  if (c.deals) {   // U79: this summer's payments
+    const d = dealsNewSeason(n, c.deals);
+    if (d.get) { dealMoney(n, d.get); pushNews(n, `${fmtMoney(d.get)} COMES IN FROM LAST YEAR'S SALES`); }
+    if (d.pay) { dealMoney(n, -d.pay); pushNews(n, `${fmtMoney(d.pay)} PAID FOR EARLIER SIGNINGS`); }
+  }
   if (c.scout) newSeasonScouts(n, w2, c.scout);
   if (c.club) newSeasonStaff(n, w2, c.club);   // U63
   ensurePress(n);   // U64
@@ -982,6 +1001,7 @@ export function advanceSeason(c, world, data = null, { market = true, job = null
   if (market && w2.data) {
     const o = cpuSummerOpening(n, w2);
     if (o.moves.length || o.released.length) refreshWorld(w2, n.people, n.year);
+    resaleShares(n, w2, o.moves);   // U79
     const b = cpuBidsForUser(n, w2);
     for (const t of [...(o.mine || []), ...o.news.slice((o.mine || []).length, (o.mine || []).length + MKT_NEWS)]) pushNews(n, t);
     for (const t of b.news) pushNews(n, t);

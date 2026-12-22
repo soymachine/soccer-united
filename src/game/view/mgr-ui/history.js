@@ -14,7 +14,7 @@ import { rivalsOf, derbyOf } from '../../manager/rivals.js';
 import { NATIONS, GOALS, cupTitle, natRound, natTable, natWinner, natPool, natSquad, natCall, answerOffer, howFar, calledUp } from '../../manager/nations.js';
 import { condLabel } from '../../conditions.js';
 
-const C = UI, TABS = ['RECORDS', 'ALL-TIME', 'MATCHES', 'NATIONS'], FAR = ['GROUP STAGE', 'QUARTER-FINALS', 'SEMI-FINALS', 'FINAL', 'CHAMPIONS'];
+const C = UI, TABS = ['RECORDS', 'ALL-TIME', 'MATCHES', 'NATIONS', 'AWARDS'], FAR = ['GROUP STAGE', 'QUARTER-FINALS', 'SEMI-FINALS', 'FINAL', 'CHAMPIONS'];
 const nat = (k) => NATIONS[k][0].toUpperCase();
 const season = (y) => `${y}-${String((y + 1) % 100).padStart(2, '0')}`;
 
@@ -145,6 +145,39 @@ export function createHistory(ms, api, shell) {
       rows: calledUp(c, w), rowKey: (r) => r.p.id, selectOnFocus: false, empty: 'NOBODY IS CALLED UP' });
   }
 
+  /** U80: the awards of the last season and the ones before. */
+  function awards(ui, c, w, X0, Y0, X1, Y1) {
+    const L = ui.layer, A = c.awards, me = c.user.club, ink = (x) => (x?.club === me ? C.Y : C.W), nm = (id) => clubName(w, id);
+    const old = (c.hist.aw || []).map(([y, boot, best, young, mgr, n], i) => ({ y, boot, best, young, mgr, n, i })), W = X1 - X0;
+    const cw = Math.floor((W - 46 - 14) / 4), list = (y0) => table(ui, 'hi:aw', [X0, y0, X1, Y1], {
+      columns: [{ key: 'y', label: 'SEASON', w: 46, fmt: (r) => season(r.y), ink: C.CY }, ...[['boot', 'GOLDEN BOOT'], ['best', 'BEST PLAYER'], ['young', 'BEST YOUNG'], ['mgr', 'MANAGER']].map(([key, label]) => ({ key, label, w: cw, ink: (r) => (r[key] === 'YOU' ? C.Y : C.W) }))],
+      rows: old, rowKey: (r) => r.i, selectOnFocus: false, empty: 'THE AWARDS ARE GIVEN WHEN THE SEASON ENDS', rowHelp: (r) => `${season(r.y)}: ${r.n} PRIZE${r.n === 1 ? '' : 'S'} FOR YOUR CLUB`,
+    });
+    if (!A) { list(Y0); return; }
+    const h = Math.min(170, Math.round((Y1 - Y0) * 0.7)), mid = X0 + Math.round(W * 0.46);
+    pane(L, X0, Y0, mid - 3, Y0 + h, { title: `THE AWARDS ${season(A.y)}`, right: 'YELLOW: YOURS', rightInk: C.Y });
+    const rows = [['GOLDEN BOOT', A.boot, A.boot && `${A.boot.goals} GOALS`], ['PLAYER OF THE SEASON', A.best, A.best && `MARK ${A.best.mark.toFixed(1)}`], ['BEST YOUNG PLAYER', A.young, A.young && `AGE ${A.young.age}`],
+      ['MANAGER', A.mgr && { club: A.mgr.club, name: A.mgr.club === me ? 'YOU' : nm(A.mgr.club) }, A.mgr && `${ordinal(A.mgr.pos)}, SQUAD WAS ${ordinal(A.mgr.exp)}`]];
+    const st1 = Math.min(34, ((h - 18) / 4) | 0);
+    rows.forEach(([k, x, extra], i) => {
+      const y = Y0 + 17 + i * st1;
+      T(L, k, X0 + 6, y, C.GR); if (extra) TR(L, extra, mid - 9, y, C.GR);
+      T(L, x ? fit(`${x.name}${k === 'MANAGER' ? '' : `, ${nm(x.club)}`}`, mid - X0 - 14) : '-', X0 + 6, y + 10, x ? ink(x) : C.GR);
+    });
+    pane(L, mid + 3, Y0, X1, Y0 + h, { title: 'TEAM OF THE SEASON' });
+    fillRect(L, mid + 7, Y0 + 14, X1 - 4, Y0 + h - 4, C.LO);
+    const lines = ['FW', 'MF', 'DF', 'GK'], lh = ((h - 18) / 4) | 0;
+    lines.forEach((pos, i) => {
+      const men = A.xi.filter((q) => q.pos === pos), bw = (X1 - mid - 14) / Math.max(1, men.length);
+      men.forEach((q, k) => {
+        const cx = Math.round(mid + 9 + bw * (k + 0.5)), y = Y0 + 17 + i * lh, [a, b] = clubInks(w, q.club);
+        fillRect(L, cx - 4, y, cx + 3, y + 5, a); fillRect(L, cx - 3, y + 6, cx + 2, y + 8, b);
+        TC(L, fit(q.name, bw - 3), cx, y + 11, ink(q)); if (lh >= 30) TC(L, q.mark.toFixed(1), cx, y + 20, C.GR);
+      });
+    });
+    if (Y1 - Y0 - h > 34) list(Y0 + h + 5);
+  }
+
   function draw(ui, uctx) {
     ms.v2rt = ui;
     const rect = shell.frame(ui, uctx, 'cups'), c = api.c(), w = api.world(), L = ui.layer, X0 = rect.x0 + 3, X1 = rect.x1 - 4, Y0 = rect.y0 + 3, Y1 = rect.y1 - 3;
@@ -153,7 +186,7 @@ export function createHistory(ms, api, shell) {
     tabs(ui, 'hi:tab', X0, Y0, TABS.map((t, i) => (i === 3 && (c.nat.offer || api.natFixture()) ? `${t} !` : t)), st.tab, (i) => { st.tab = i; }, { group: 'hitabs' });
     button(ui, 'hi:back', X1 - 60, Y0 - 1, c.finished ? 'HUB' : 'CUPS', { w: 60, group: 'hitabs', fire: () => (c.finished ? api.hub() : api.openCups()) });
     const y = Y0 + 17;
-    [() => records(L, c, w, X0, y, X1, Y1), () => lists(ui, c, X0, y, X1, Y1), () => matches(ui, c, X0, y, X1, Y1), () => nations(ui, c, w, X0, y, X1, Y1)][st.tab]();
+    [() => records(L, c, w, X0, y, X1, Y1), () => lists(ui, c, X0, y, X1, Y1), () => matches(ui, c, X0, y, X1, Y1), () => nations(ui, c, w, X0, y, X1, Y1), () => awards(ui, c, w, X0, y, X1, Y1)][st.tab]();
     if (ms.histFocus) { ms.histFocus = false; if (ui.rect('na:play')) ui.focus('na:play'); }
     void tw; void fillRect;
   }

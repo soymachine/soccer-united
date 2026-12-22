@@ -6407,3 +6407,22 @@ Stream G2 (UI-U21 §6.1 row G2): every INTERNATIONAL CUP screen and the TEAM EDI
 - The club's memory (`manager/history.js`, `c.hist`, about 2 KB of the save): records, all-time scorers and matches (invented legends as a start), balance with rivals, matches to remember, your balance as a manager. Screen HISTORY (`mgr-ui/history.js`) from CUPS and LEAGUE.
 - National teams (`manager/nations.js`): 26 countries; international weeks with call-ups (and the odd injury); an offer to coach a country half-way through a season before a tournament; you pick 20 men and play, direct from the bench or simulate the cup in the summer (World 16 teams, Europe 8). Left alone, it is simulated.
 - Tests: new `tests/u77.test.mjs` (8); all 165 node files pass; browser flow at 960x768 and 800x360 without console errors. Video `rounds/U77/historia.mp4`.
+
+## U78/training-and-rules — 2026-12-22
+- Practice (PLAY → PRACTICE, `challenge.js`, `view/challenge-hud.js`, `view/menus-ui/play.js`): free play and four challenges (free kicks, penalties, finish the cross, goalkeeper) with points, medals and a best mark kept in the browser. Offline only.
+- Handball (`live.js`): a hard kick from an opponent against the arm; a card when it stops a shot. Indirect free kicks: offsides, and light pushes inside the box (no penalty); a goal straight from one does not count, the CPU passes first (`ai/setpiece.js`).
+- Measured on 48 matches: 5 handballs, 6 indirect free kicks in the box, 10 offsides, 3 penalties, 58 goals, no dead restart.
+- Tests: new `tests/u78.test.mjs`; pins of `ai`, `u21-match-rules`, and the set-up of `u4-game` (staged penalty), `u27-tempo`, `match-view`, `u21-menus-ui` follow the change. Video `rounds/U78/retos.mp4`.
+
+## U79/deals-and-characters — 2026-12-22
+- Transfers (`manager/deals.js`): pay in one, two or three summers; a share of the next sale or a bonus after 20 games; sell for cash, two payments or with a resale share. Seen in MARKET, OFFERS and FINANCES (what is still to pay and to come).
+- Characters (`manager/character.js`): leader, professional, ambitious, loyal, hot-headed, calm; they move contracts, growth and moods, never the match. A captain (chosen by the staff or by you in the MORALE tab) softens defeats.
+- Old saves open as before (`c.deals`, `c.user.cap` are optional). Tests: new `tests/u79.test.mjs`. Video `rounds/U79/despachos.mp4`.
+
+## U80/awards-and-goals — 2026-12-22
+- Awards of the season (`manager/awards.js`): golden boot, best player, best young player, manager and team of the season for the user's league; news, morale, a little reputation; button AWARDS in the season summary and a tab in HISTORY with the past ones.
+- Achievements (`feats.js`, PLAY → ACHIEVEMENTS): 22, half on the pitch (one player against the computer) and half as a manager; kept in the browser.
+- THE GOALS on the full-time card (`replay.js` keep / clipAt, `scenes/play.js`): up to eight goals of an offline match, as they were seen.
+- Tests: new `tests/u80.test.mjs`. Video `rounds/U80/premios.mp4`.
+- Verification: the new tests of U78, U79 and U80 pass; the full run of all node and browser files was still going when this was committed.
+- Open: the menu tune and the chants have not been listened to by a person; goals are not kept in online matches.

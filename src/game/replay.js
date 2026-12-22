@@ -26,6 +26,8 @@
 //   rp.bind(mv)                            // copy the static draw fields (kits, looks) from the live match view
 //   rp.viewAt(tick, view, frac)            // fill view.characters / view.ball / view.camPx from the track;
 //                                          //   frac ∈ [0,1): in-between of tick and tick+1 (slow motion)
+//   rp.keep(from, to)                      // U80: a copy of the view track of those ticks (a clip) or null
+//   rp.clipAt(clip, i, view)               // fill view with frame i of a clip (0 .. clip.n - 1)
 //   rp.reset()                             // forget everything (new half / new match)
 //
 // Memory (CAP = (replay_s + bufferExtra_s)·60 = 630 slots): states ≈ 630
@@ -190,7 +192,12 @@ export function createReplay({ T, setup, seconds = null }) {
     if (t0 < 0) return false;
     const s = slotOf(t0);
     const t1 = frac > 0 ? viewTick(tick + 1) : -1;
-    const s1 = t1 > t0 ? slotOf(t1) : -1, f = s1 >= 0 ? frac : 0;
+    const s1 = t1 > t0 ? slotOf(t1) : -1;
+    return fill(live, s, s1, s1 >= 0 ? frac : 0, view);
+  };
+  const live = { vN, vOrder, vF, vS, vBall, vCam };
+  /** Frame `s` of a track (part-way to frame `s1`) into the view. */
+  function fill({ vN, vOrder, vF, vS, vBall, vCam }, s, s1, f, view) {
     const list = view.characters || (view.characters = []);
     const nRec = rp.draws.length ? vN[s] : 0;
     let n = 0;
@@ -222,7 +229,30 @@ export function createReplay({ T, setup, seconds = null }) {
     if (f > 0) { cx = Math.round(cx + (vCam[s1 * 2] - cx) * f); cy = Math.round(cy + (vCam[s1 * 2 + 1] - cy) * f); }
     view.camPx[0] = cx - ((view.frameW || 320) >> 1); view.camPx[1] = cy - ((view.frameH || 256) >> 1);
     return true;
+  }
+
+  /** U80: the ticks from .. to, copied out of the ring (2.2 MB for four seconds). */
+  rp.keep = (from, to) => {
+    const slots = [];
+    let seen = 0, last = -1;                         // a slow screen draws fewer frames than ticks: the last one is held
+    for (let t = Math.max(from, rp.oldest); t <= Math.min(to, rp.newest); t++) {
+      if (vTick[slotOf(t)] === t) { last = slotOf(t); seen++; }
+      if (last >= 0) slots.push(last);
+    }
+    const n = slots.length;
+    if (n < 60 || seen < 20) return null;
+    const c = { n, from: Math.max(from, rp.oldest), vN: new Uint8Array(n), vOrder: new Int8Array(n * NP), vF: new Float32Array(n * NP * PF), vS: new Float64Array(n * NP * PS), vBall: new Float64Array(n * BV), vCam: new Int32Array(n * 2) };
+    slots.forEach((s, i) => {
+      c.vN[i] = vN[s];
+      c.vOrder.set(vOrder.subarray(s * NP, (s + 1) * NP), i * NP);
+      c.vF.set(vF.subarray(s * NP * PF, (s + 1) * NP * PF), i * NP * PF);
+      c.vS.set(vS.subarray(s * NP * PS, (s + 1) * NP * PS), i * NP * PS);
+      c.vBall.set(vBall.subarray(s * BV, (s + 1) * BV), i * BV);
+      c.vCam.set(vCam.subarray(s * 2, (s + 1) * 2), i * 2);
+    });
+    return c;
   };
+  rp.clipAt = (clip, i, view) => fill(clip, Math.max(0, Math.min(clip.n - 1, i | 0)), -1, 0, view);
 
   return rp;
 }

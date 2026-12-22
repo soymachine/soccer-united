@@ -5,6 +5,7 @@
 // Title, pause, half / full time and DEBUG stay legacy (not listed here).
 
 import { createPlay } from './play.js';
+import { createFeats } from './feats.js';   // U80
 import { createOptions } from './options.js';
 import { createControls, createHowTo } from './controls.js';
 import { createBall } from './ball.js';
@@ -14,13 +15,15 @@ import { createRoomScreens } from './online.js';
 import { createFocusMemory } from './common.js';
 
 /** The screens served by the v2 general menus. */
-export const MENUS_V2 = Object.freeze(['play', 'options', 'controls', 'howto', 'ball', 'teams', 'pickplayer', 'create', 'join', 'left']);
+export const MENUS_V2 = Object.freeze(['play', 'practice', 'feats', 'options', 'controls', 'howto', 'ball', 'teams', 'pickplayer', 'create', 'join', 'left']);
 
 export function createMenusUi(m, api) {
   const fm = createFocusMemory();
   const room = createRoomScreens(m, api, fm);
   const screens = {
-    play: createPlay(m, api, fm),
+    play: createPlay(m, api),
+    practice: createPlay(m, api, 'practice'),   // U78
+    feats: createFeats(m),
     options: createOptions(m, api, fm),
     controls: createControls(m, api, fm),
     howto: createHowTo(m, api, fm),

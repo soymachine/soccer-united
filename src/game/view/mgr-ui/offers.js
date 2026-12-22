@@ -5,9 +5,10 @@
 import { r100 } from '../../r100.js';   // U65: ratings shown 1-100
 import { UI } from '../../ui/palette.js';
 import { T, TR, TC, fit, pane } from '../../ui/kit.js';
-import { button, table } from '../../ui/widgets.js';
+import { button, stepper, table } from '../../ui/widgets.js';
 import { sellerStance, roleOf, windowAt } from '../../manager/transfer.js';
 import { clubName } from '../../manager/season.js';
+import { SELL_HOW, saleSplit, cutOf } from '../../manager/deals.js';   // U79
 import { fmtMoney } from '../../manager/finance.js';
 import { ageOn } from '../../manager/squad.js';
 import { answerLine, marketTabs } from './common.js';
@@ -18,20 +19,24 @@ const ROLE = { key: 'KEY PLAYER', xi: 'FIRST TEAM', bench: 'SQUAD PLAYER', surpl
 export function createOffers(ms, api, shell) {
   const c = () => api.c(), w = () => api.world();
 
-  function answer(ui, action) {
-    api.doBid(action);
+  const st = { how: 0 };   // U79: how the sale is paid (SELL_HOW)
+  function answer(ui, action, how = 0) {
+    api.doBid(action, how); st.how = 0;
     const m = ms.oMsg;
     if (m) ui.toast({ kind: m[1] === api.U()[0] ? 'done' : m[1] === C.R ? 'bad' : 'info', lines: [m[0]] });
   }
   function acceptModal(ui, b) {
+    const how = b.loan ? 0 : st.how, sp = b.loan ? null : saleSplit(b.fee, how), cut = sp ? cutOf(c(), b.id, sp.total) : 0;
     const wd = w(), p = wd.playerById.get(b.id), key = roleOf(wd, c().user.club, b.id) === 'key';
     ui.modal({
       title: b.loan ? 'LOAN HIM OUT?' : 'SELL HIM?',
       danger: key,
       lines: [b.loan ? `${api.pShort(p)} ON LOAN TO ${clubName(wd, b.from)}` : `${api.pShort(p)} TO ${clubName(wd, b.from)}`,
-        b.loan ? { s: 'HE COMES BACK IN THE SUMMER', ink: C.GR } : { s: `FOR ${fmtMoney(b.fee)} (VALUE ${fmtMoney(p?.value || 0)})`, ink: C.GR },
+        b.loan ? { s: 'HE COMES BACK IN THE SUMMER', ink: C.GR } : { s: `FOR ${fmtMoney(sp.total)} (VALUE ${fmtMoney(p?.value || 0)})`, ink: C.GR },
+        ...(how ? [{ s: sp.later ? `${fmtMoney(sp.now)} NOW, ${fmtMoney(sp.later)} NEXT SUMMER` : `PLUS ${sp.pct}% OF HIS NEXT SALE`, ink: C.CY }] : []),
+        ...(cut ? [{ s: `${fmtMoney(cut)} OF IT GOES TO HIS OLD CLUB`, ink: C.OR }] : []),
         ...(key ? [{ s: 'HE IS ONE OF YOUR KEY PLAYERS', ink: C.R }] : [])],
-      buttons: [{ label: b.loan ? 'LOAN HIM' : 'SELL', kind: key ? 'danger' : 'primary', run: () => answer(ui, 'accept') }, { label: 'CANCEL', cancel: true }],
+      buttons: [{ label: b.loan ? 'LOAN HIM' : 'SELL', kind: key ? 'danger' : 'primary', run: () => answer(ui, 'accept', how) }, { label: 'CANCEL', cancel: true }],
       def: key ? 1 : 0,
     });
   }
@@ -46,7 +51,7 @@ export function createOffers(ms, api, shell) {
     if (compact) { marketTabs(ui, api, X0, Y0, 'offers'); Y0 += 15; }
     ms.oSel = Math.max(0, Math.min(inbox.length - 1, ms.oSel | 0));
     const b = inbox[ms.oSel];
-    const detH = compact ? 62 : 92;
+    const detH = compact ? 76 : 100;
     const ty1 = Y1 - detH - 5;
     const rows = inbox.map((x, i) => ({ ...x, i, p: wd.playerById.get(x.id) }));
     const nameW = compact ? 76 : 96;
@@ -62,7 +67,7 @@ export function createOffers(ms, api, shell) {
         { key: 'ends', label: 'ENDS', w: 40, align: 'r', fmt: (r) => `${Math.max(0, r.until - (cr.week | 0))} WK`, ink: (r) => (r.until - (cr.week | 0) <= 1 ? C.R : C.GR) },
       ],
       rows, selected: b ? ms.oSel : -1, rowKey: (r) => `${r.id}:${r.from}`,
-      onSelect: (r) => { ms.oSel = r.i; ms.oMsg = null; }, onFire: (r) => { ms.oSel = r.i; ui.focus('of:accept'); },
+      onSelect: (r) => { ms.oSel = r.i; ms.oMsg = null; st.how = 0; }, onFire: (r) => { ms.oSel = r.i; ui.focus('of:accept'); },
       rowHelp: (r) => (r.loan ? `${clubName(wd, r.from)} WANT HIM ON LOAN` : `${clubName(wd, r.from)} BID ${fmtMoney(r.fee)}${r.r ? ' - FINAL OFFER' : ''}`),
       rowCtx: (r) => [
         { label: r.loan ? 'ACCEPT THE LOAN...' : 'ACCEPT...', run: () => { ms.oSel = r.i; acceptModal(ui, inbox[r.i]); } },
@@ -92,6 +97,12 @@ export function createOffers(ms, api, shell) {
     col(X0 + 6, 'CONTRACT', p?.contract ? `JUNE ${p.contract.until}` : '-'); col(X0 + 6 + cw, 'ROLE', ROLE[roleOf(wd, cr.user.club, b.id)] || '-', key ? C.R : C.W);
     if (!compact) { const wk = Math.max(0, b.until - (cr.week | 0)); col(X0 + 6 + 2 * cw, 'ENDS IN', `${wk} WEEK${wk === 1 ? '' : 'S'}`, wk <= 1 ? C.R : C.W); }
     y += 12;
+    if (!b.loan) {   // U79: how they pay
+      const S = SELL_HOW[st.how], sp = saleSplit(b.fee, st.how), n = SELL_HOW.length;
+      const sw = stepper(ui, 'of:how', X0 + 6, y - 1, S.name, { w: 62, group: 'how', onDec: () => { st.how = (st.how + n - 1) % n; }, onInc: () => { st.how = (st.how + 1) % n; }, tip: ['HOW THEY PAY YOU'] });
+      T(L, fit(`${fmtMoney(sp.total)} - ${S.text}`, X1 - X0 - sw - 18), X0 + 6 + sw + 6, y + 2, st.how ? C.CY : C.GR);
+      y += 15;
+    }
     if (ms.oMsg && y + 10 < Y1 - 20) answerLine(L, X0 + 6, y, X1 - 6, ms.oMsg[0], ms.oMsg[1] === api.U()[0] ? C.Y : ms.oMsg[1] === C.R ? C.R : C.CY);
     let bx = X0 + 6;
     const by = Y1 - 18;

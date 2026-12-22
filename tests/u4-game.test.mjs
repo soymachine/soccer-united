@@ -43,6 +43,7 @@ function cardT(kind) {
  */
 function stagedFoul(kind, o = {}) {
   const T = cardT(kind);
+  if (o.indirect === false) T.gameplay.live.indirect = null;
   const { st, sim } = openPlay(T, o.setup);
   while (st.tick % 6 !== 5) sim.step(st, [null, null]);
   const fx = o.x ?? CX, fy = o.y ?? CY;
@@ -141,7 +142,8 @@ test('send-off exits: nearest touchline, or beside the goal over the goal line',
 });
 
 test('penalty after a staged foul: box cleared on foot, keeper on his line, no teleport', () => {
-  const r = stagedFoul('none', { y: LENGTH - 10, setup: { humans: [null, { team: 1 }] } });   // team 0 defends the bottom goal in half 1
+  // U78: this push is a light one, an indirect free kick since then; here the penalty is what is tested
+  const r = stagedFoul('none', { y: LENGTH - 10, indirect: false, setup: { humans: [null, { team: 1 }] } });   // team 0 defends the bottom goal in half 1
   assert.ok(r.phases.penalty, JSON.stringify(r.phases));
   assert.ok(r.maxStep < 0.26, `no teleport: ${r.maxStep.toFixed(3)} m/tick (player ${r.maxStepWho})`);
   assert.ok(r.total_s < 12, `${r.total_s.toFixed(2)} s`);

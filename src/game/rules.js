@@ -48,7 +48,7 @@ import { emit } from './events.js';
 import { defaultAim } from './control.js';
 import { aheadOf } from './legs.js';   // U65
 import { REQ, clamp, dist, setControl, slotFor, isGK, isFloored, isScripted, atan2, cos, sin, sqrt } from './common.js';
-import { stepLive, startAdvantage, advantageOut, advantageGoal, bookPending, injureFouled, addLost, addedLeft, clearAdvantage } from './live.js';   // U75
+import { stepLive, startAdvantage, advantageOut, advantageGoal, bookPending, injureFouled, addLost, addedLeft, clearAdvantage, onlyIndirect } from './live.js';   // U75
 import { gameStateBand, adjBand, adjMods } from './tactics.js';
 
 export const RESTART_PHASES = Object.freeze(['kickoff', 'throw', 'corner', 'goalkick', 'freekick', 'penalty']);
@@ -197,6 +197,7 @@ export function award(ctx, state, kind, team, x, y, walked = false) {
   b.owner = -1; b.flags = 0; b.at.t = AT_NEVER; b.at.kicker = -1;
   aux.kickId = -1; aux.passTo = -1; aux.shot = 0; aux.noDirect = 0; aux.holdT = 0; aux.penDive = 9;
   aux.offMask = 0;                                   // U5: a restart ends any offside position
+  if (kind !== 'freekick') aux.indir = 0;            // U78
   aux.spWait = 0;
   aux.takeT = (kind === 'penalty' ? 1.2 : 0.9) + 0.6 * rand(state);
   // U27 P5 (D-U27-2): SIMULATION dead-ball time (match.restartExtra_s, overlay only): the CPU taker waits
@@ -355,7 +356,7 @@ function cornerMask(ctx, state, team, taker) {
 }
 
 /** Free-kick wall (U4 walk-in, U10 approach): the 4/3/2 defenders nearest the ball for a kick < 20/25/30 m from goal, as a mask. */
-function wallMask(ctx, state, team, x, y) {
+export function wallMask(ctx, state, team, x, y) {
   const M = ctx.T.gameplay.match, defTeam = 1 - team, gy = goalLineY(defendedEnd(defTeam, state.half)), d = dist(x, y, CX, gy);
   const drawn = setKind(ctx, state, defTeam) >= 0;                    // U67
   let n = 0, mask = 0;
@@ -419,6 +420,7 @@ export function rules(ctx, state) {
   if (isRestart(ph)) {
     state.clock += !run && (ph === 'kickoff' || aux.spWait > 0) ? 0 : dt;     // U10: stopped while the taker runs in
     if (ctx.taken) {
+      aux.indir = 0;
       aux.spWait = 0; aux.fsMask = 0;
       state.restart = null; setPhase(ctx, state, 'play');
       if (state.half >= 5) shootoutTaken(ctx, state);
@@ -533,7 +535,7 @@ function beginShootout(ctx, state) {
   emit(ctx.events, state.tick, 'whistle', 'why', 'end');
   aux.soFirst = rand(state) < 0.5 ? 0 : 1;
   aux.soN0 = 0; aux.soN1 = 0; aux.soG0 = 0; aux.soG1 = 0; aux.soBits0 = 0; aux.soBits1 = 0; aux.soRes = 0;
-  aux.kickId = -1; aux.passTo = -1; aux.shot = 0; aux.noDirect = 0; aux.holdT = 0; aux.penDive = 9; aux.offMask = 0;
+  aux.kickId = -1; aux.passTo = -1; aux.shot = 0; aux.noDirect = 0; aux.holdT = 0; aux.penDive = 9; aux.offMask = 0; aux.indir = 0;
   state.half = 5 + aux.soFirst;
   state.restart = null;
   penaltySpot(SHOOTOUT_END, _p);
@@ -705,6 +707,7 @@ export function offsideCheck(ctx, state) {
     emit(ctx.events, state.tick, 'offside', 'by', lt, 'team', t, 'x', x, 'y', y);
     emit(ctx.events, state.tick, 'whistle', 'why', 'offside');
     b.owner = -1; b.flags &= ~BALL_FLAGS.HELD;
+    if (ctx.T.gameplay.live?.indirect) aux.indir = 1;   // U78: an offside is an indirect free kick
     award(ctx, state, 'freekick', 1 - t, x, y);
     refereePoint(state);
     return true;
@@ -811,7 +814,9 @@ function applyFoul(ctx, state) {
   const G = ctx.T.gameplay, by = ctx.foulBy, victim = ctx.foulOn, p = state.players[by], aux = state.aux, b = state.ball;
   ctx.foulBy = -1;
   const defEnd = defendedEnd(p.team, state.half);
-  const pen = inPenaltyBox(ctx.foulX, ctx.foulY, defEnd) ? 1 : 0;
+  let pen = inPenaltyBox(ctx.foulX, ctx.foulY, defEnd) ? 1 : 0;
+  const ind = onlyIndirect(ctx, state, pen);                      // U78 (D-U78-1): not a penalty, an indirect free kick
+  if (ind) pen = 0;
   if (p.team === 0) aux.fouls0++; else aux.fouls1++;
   emit(ctx.events, state.tick, 'foul', 'by', by, 'victim', victim, 'penalty', pen, 'x', ctx.foulX, 'y', ctx.foulY);
   if (aux.advBy) bookPending(ctx, state);                         // U75: a new foul: the booking of the earlier one first
@@ -830,7 +835,8 @@ function applyFoul(ctx, state) {
     }
   }
   // U75 (D-U75-1): the advantage rule — the fouled side still has the ball in a good spot: play on
-  if (startAdvantage(ctx, state, by, victim, pen, card, w)) return;
+  if (startAdvantage(ctx, state, by, victim, pen || ind, card, w)) return;
+  aux.indir = ind ? 1 : 0;
   stageFoul(ctx, state, by, victim, pen, card, w, why, true);
 }
 
@@ -838,14 +844,14 @@ function applyFoul(ctx, state) {
 function recall(ctx, state) {
   const aux = state.aux, by = aux.advBy - 1, on = aux.advOn - 1, card = aux.advCard, w = aux.advWhy;
   ctx.foulX = aux.advX; ctx.foulY = aux.advY; ctx.foulBy = -1; ctx.foulKind = 1; ctx.foulSev = 0;
-  clearAdvantage(aux); aux.offMask = 0;
+  clearAdvantage(aux); aux.offMask = 0; aux.indir = 0;
   stageFoul(ctx, state, by, on, 0, card, w, 0, false);
 }
 
 /** The staged foul of applyFoul (fresh) or of an advantage that came to nothing (recall: nobody falls again). */
 function stageFoul(ctx, state, by, victim, pen, card, w, why, fresh) {
   const G = ctx.T.gameplay, p = state.players[by], aux = state.aux, b = state.ball, defEnd = defendedEnd(p.team, state.half);
-  emit(ctx.events, state.tick, 'whistle', 'why', 'foul');
+  emit(ctx.events, state.tick, 'whistle', 'why', ctx.foulKind === 4 ? 'hand' : aux.indir ? 'indirect' : 'foul');
   if (G.live) addLost(ctx, state, card ? 'card' : 'foul');
   aux.fsBy = by; aux.fsOn = victim; aux.fsCard = card; aux.fsWhy = w; aux.fsShown = 0; aux.fsMask = 0;
   refereeFoul(state, by, card ? 'run' : 'point');
@@ -882,7 +888,13 @@ function stageFoul(ctx, state, by, victim, pen, card, w, why, fresh) {
   // the restart to come (kind, team, spot); the taker is chosen when the walk back starts
   let x, y, kind;
   if (pen) { penaltySpot(defEnd, _p); x = _p[0]; y = _p[1]; kind = 'penalty'; }
-  else { foulSpotOf(ctx.foulX, ctx.foulY, defEnd, _p); x = _p[0]; y = _p[1]; kind = 'freekick'; }
+  else {
+    foulSpotOf(ctx.foulX, ctx.foulY, defEnd, _p); x = _p[0]; y = _p[1]; kind = 'freekick';
+    if (aux.indir) {                                              // U78: in the box, on its own spot, out of the goal area
+      const gy = goalLineY(defEnd), into = intoPitch(defEnd), m = G.live.indirect.minDepth_m;
+      x = ctx.foulX; y = (ctx.foulY - gy) * into < m ? gy + into * m : ctx.foulY;
+    }
+  }
   if (state.restart) { const r = state.restart; r.kind = kind; r.team = 1 - p.team; r.x = x; r.y = y; r.takerId = -1; }
   else state.restart = makeRestartRec(kind, 1 - p.team, x, y, -1);
   // dead ball: nobody owns it; it rolls to a stop (stepFoul). U4-fix-game (D-U4-fix-game-4): a ball

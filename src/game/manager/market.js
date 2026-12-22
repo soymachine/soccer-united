@@ -28,6 +28,7 @@
 // only in a window ('window'). Search rows / talkState expose `retained` and `owner` (the last club);
 // the row's `asking` / the stance is the fee.
 
+import { worthOf, feeFor, nowOf, dealBought } from './deals.js';   // U79
 import { potOf } from '../r100.js';   // U65: ratings shown 1-100
 import { seenOf } from './scouts.js';   // U62
 import { asciiName } from '../cup.js';
@@ -203,7 +204,7 @@ export function searchPlayers(c, world, filters = {}) {
  * → { ok, reason?: 'gone'|'own'|'free'|'window'|'budget'|'foreign'|'full'|'agreed'|'talks'|'nfs'|'low'|'counter'|'fee',
  *     why?, fee?, counter?, talksLeft }
  */
-export function bidFee(c, world, id, fee) {
+export function bidFee(c, world, id, fee, how = null) {   // U79: `how` = { pay, extra } (deals.js); the seller weighs its worth in cash
   const p = world.playerById.get(id);
   fee = Math.round(+fee || 0);
   if (!p || p.retired) return { ok: false, reason: 'gone', talksLeft: 0 };
@@ -212,21 +213,22 @@ export function bidFee(c, world, id, fee) {
   let n = negOf(c, world, id);
   if (n?.phase === 'terms') return { ok: true, reason: 'agreed', fee: n.fee, talksLeft: left(n, 'talks') };
   if (fee <= 0) return { ok: false, reason: 'fee', talksLeft: left(n, 'talks') };
-  const b = blockOf(c, world, p, { fee });
+  const b = blockOf(c, world, p, { fee: nowOf(fee, how) }), val = p.value || 0, worth = worthOf(fee, how, val);
   if (b) return { ok: false, reason: b, talksLeft: left(n, 'talks') };
   if (left(n, 'talks') <= 0) return { ok: false, reason: 'talks', talksLeft: 0 };
-  const st = sellerStance(c, world, id, { bid: fee });
+  const st = sellerStance(c, world, id, { bid: worth });
   if (!st.forSale) return { ok: false, reason: 'nfs', why: st.reason, talksLeft: left(n, 'talks') };
   n = negOf(c, world, id, true);
   n.talks++; n.w = c.week | 0;
   const talksLeft = left(n, 'talks');
-  if (fee >= st.asking || (n.counter && fee >= n.counter)) {
+  if (worth >= st.asking || (n.counter && worth >= n.counter)) {
     n.phase = 'terms'; n.fee = fee; delete n.counter;
+    if (how && (how.pay || how.extra)) n.how = { pay: how.pay | 0, extra: how.extra | 0 };
     return { ok: true, fee, talksLeft };
   }
-  if (fee >= st.min) {
-    n.counter = Math.max(fee, round((fee + st.asking) / 2, MKT.priceRound));
-    return { ok: false, reason: 'counter', counter: n.counter, talksLeft };
+  if (worth >= st.min) {
+    n.counter = Math.max(worth, round((worth + st.asking) / 2, MKT.priceRound));   // in cash; the answer is in the user's own terms
+    return { ok: false, reason: 'counter', counter: feeFor(n.counter, how, val), talksLeft };
   }
   return { ok: false, reason: 'low', talksLeft };
 }
@@ -255,11 +257,12 @@ export function offerTerms(c, world, id, { wage, years, bonus = 0 } = {}) {
   years = years | 0; wage = Math.round(+wage || 0); bonus = Math.max(0, Math.round(+bonus || 0));
   if (years < 1 || years > 5) return { ok: false, reason: 'years', talksLeft: left(n, 'tt') };
   if (wage <= 0) return { ok: false, reason: 'wage', talksLeft: left(n, 'tt') };
-  const fee = free ? retFeeOf(c, world, p) : n.fee;   // U20 M4-R: a retained free agent's compensation, fixed
-  const b = blockOf(c, world, p, { fee: fee + bonus });
+  const how = free ? null : n.how || null;   // U79
+  const fee = free ? retFeeOf(c, world, p) : n.fee, now = nowOf(fee, how), val = p.value || 0;   // U20 M4-R: a retained free agent's compensation, fixed
+  const b = blockOf(c, world, p, { fee: now + bonus });
   if (b) return { ok: false, reason: b, talksLeft: left(n, 'tt') };
   if (!free) {
-    const st = sellerStance(c, world, id, { bid: fee });
+    const st = sellerStance(c, world, id, { bid: worthOf(fee, how, val) });
     if (!st.forSale) { delete marketState(c).neg[id]; return { ok: false, reason: 'nfs', why: st.reason, talksLeft: 0 }; }
   }
   if (c.fin?.budget && wageBill(c, world) + wage > c.fin.budget.wage) return { ok: false, reason: 'wages', talksLeft: left(n, 'tt') };
@@ -279,10 +282,11 @@ export function offerTerms(c, world, id, { wage, years, bonus = 0 } = {}) {
   delete m.neg[id];
   delete m.listed[id];
   if (c.fin) {
-    book(c, [{ k: 'transfer', amt: -fee }, { k: 'signon', amt: -bonus }]);
-    if (c.fin.budget) c.fin.budget.transfer = Math.max(0, c.fin.budget.transfer - fee - bonus);
+    book(c, [{ k: 'transfer', amt: -now }, { k: 'signon', amt: -bonus }]);
+    if (c.fin.budget) c.fin.budget.transfer = Math.max(0, c.fin.budget.transfer - now - bonus);
   }
-  if (from && fee) creditSale(c, world, from, fee);
+  if (from && fee) creditSale(c, world, from, now);
+  dealBought(c, { id, from, fee, how, value: val });   // U79: the later payments, the promises
   return { ok: true, tx, fee, wage, years, bonus, until: c.people.p[id].k.until, talksLeft };
 }
 
@@ -373,7 +377,7 @@ export function talkState(c, world, id) {
   const budget = { transfer: c.fin?.budget?.transfer ?? 0, wage: c.fin?.budget?.wage ?? 0, bill: wageBill(c, world) };
   if (mine(c, p)) return { id, own: true, phase: 'own', window: win, listed: marketState(c).listed[id] | 0, budget, loan: p.loan || null };
   const free = isFree(p), n = negOf(c, world, id);
-  const stance = sellerStance(c, world, id, n?.phase === 'terms' ? { bid: n.fee } : {});
+  const stance = sellerStance(c, world, id, n?.phase === 'terms' ? { bid: worthOf(n.fee, n.how, p.value || 0) } : {});
   const age = ageOn(p.birth, c.year) ?? 25, years = clamp(preferredYears(p, age), 1, 5);
   const terms = { wage: termsNeed(c, world, id, me, years), years, bonus: signOnAsk(c, world, id, me, years) };
   const rf = free ? retFeeOf(c, world, p) : 0;
@@ -382,11 +386,11 @@ export function talkState(c, world, id) {
   const block = {
     buy: free ? 'free' : n?.phase === 'terms' ? 'agreed' : blockOf(c, world, p, { win, fee: n?.counter ?? stance.min, reg }) || (stance.forSale ? null : 'nfs') || (left(n, 'talks') ? null : 'talks'),
     loan: free ? 'free' : blockOf(c, world, p, { win, fee: loanFeeOf(p), reg }) || (stance.loanable ? null : 'noloan') || (budget.bill + (p.contract?.wage || 0) > budget.wage ? 'wages' : null) || (left(n, 'lt') ? null : 'talks'),
-    terms: fee == null ? 'fee' : blockOf(c, world, p, { win, fee, reg }) || (left(n, 'tt') ? null : 'talks'),
+    terms: fee == null ? 'fee' : blockOf(c, world, p, { win, fee: nowOf(fee, n?.how), reg }) || (left(n, 'tt') ? null : 'talks'),
   };
   return {
     id, own: false, free, retained: rf > 0, owner: rf > 0 ? p.lc : null, window: win, phase: free || n?.phase === 'terms' ? 'terms' : 'fee',
-    fee, counter: n?.counter ?? null, feeLeft: left(n, 'talks'), termsLeft: left(n, 'tt'), loanLeft: left(n, 'lt'),
+    fee, how: n?.how ?? null, counter: n?.counter ?? null, feeLeft: left(n, 'talks'), termsLeft: left(n, 'tt'), loanLeft: left(n, 'lt'),
     stance, loanFee: loanFeeOf(p), budget, terms, block,
     reg: reg.ok ? null : reg,   // U21: the refused registration (transfer.js canRegister / foreignText: which limit)
   };

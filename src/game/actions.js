@@ -59,7 +59,7 @@ export function kick(ctx, state, i, vx, vy, vz, type, power, atMult = 1) {
   kickBall(b, vx, vy, vz, atMult, i);
   b.lastTouch = i; b.lastTeam = p.team;
   aux.kickId = i; aux.kickT = 0; aux.passTo = -1; aux.shot = 0;
-  aux.noDirect = type === 'throwin' ? i + 1 : 0;
+  aux.noDirect = type === 'throwin' || (aux.indir && state.phase === 'freekick') ? i + 1 : 0;   // U78: an indirect free kick
   if (aux.bpRule) bpMark(state, i, type);   // U21: back-pass rule (setup.rules.backPass)
   ctx.kickBy = i;
   // U5 (D-U5-design-4): positions frozen at the kick; a kick (header, volley, first-time pass) by a

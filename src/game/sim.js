@@ -40,6 +40,7 @@ import { contactsToEvents } from './events.js';
 import { initIntercept, predictBall, timesToBall } from './ai/intercept.js';
 import { initControl, readSticks, controlAftertouch, controlHumans, sprintEnergy, sprintMul } from './control.js';
 import { aiThink, initAI } from './ai/team.js';
+import { handBall } from './live.js';   // U78
 import { executeRequests, stepActs, keeperSaves, ballSkip, readPass, dribble, possession, loseOnReverse, deflectBehind, startRoll } from './actions.js';
 import { rand } from '../engine/math/prng.js';
 import { rules, initMatch, halfLength } from './rules.js';
@@ -543,6 +544,7 @@ function playerContacts(ctx, state) {
     const c = ctx.contacts.list[k];
     if (c.kind !== 5 /* PLAYER */) continue;
     const team = state.players[c.id].team;
+    if (ctx.T.gameplay.live?.hand && handBall(ctx, state, c, team)) { b.lastTouch = c.id; b.lastTeam = team; aux.noDirect = 0; continue; }   // U78
     if (aux.noDirect && c.id !== aux.noDirect - 1) aux.noDirect = 0;
     if (SB && aux.shot === 2 - team && !isGK(c.id) && rand(state) < SB.outChance) {
       deflectBehind(state, defendedEnd(team, state.half), SB, c.speed);

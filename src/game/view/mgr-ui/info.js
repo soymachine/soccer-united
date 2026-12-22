@@ -326,6 +326,7 @@ export function createEnd(ms, api, shell) {
     if (sacked) button(ui, 'en:continue', bx - 80, Y1 - 15, 'CONTINUE', { w: 80, kind: 'primary', group: 'acts', fire: () => api.hub() });
     else {
       bx -= 60; button(ui, 'en:hub', bx, Y1 - 15, 'HUB', { w: 60, group: 'acts', fire: () => api.hub(), help: 'BACK TO THE HUB' });
+      if (cr.awards?.y === cr.year) { bx -= 66; button(ui, 'en:aw', bx + 2, Y1 - 15, 'AWARDS', { w: 60, group: 'acts', fire: () => api.openHistory(4), help: 'THE BEST OF THE SEASON' }); }   // U80
       const nj = jobOffers(cr, w).length;
       if (nj) { bx -= 96; button(ui, 'en:jobs', bx + 2, Y1 - 15, `JOB OFFERS ${nj}`, { w: 90, group: 'acts', fire: () => api.openJobs(), help: 'OTHER CLUBS WANT YOU' }); }   // U64
       bx -= 106; button(ui, 'en:next', bx, Y1 - 15, 'NEXT SEASON', { w: 100, kind: 'primary', group: 'acts', fire: () => api.nextSeason(), help: 'PROMOTIONS, NEW CONTRACTS, A NEW BUDGET' });

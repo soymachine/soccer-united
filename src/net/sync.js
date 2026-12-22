@@ -289,7 +289,7 @@ export function createHost(o) {
     }
     wasPaused = paused;
     // keyframe on phase change and at keyframe_hz
-    const live = state.aux ? (state.aux.injMask || 0) + (state.aux.addM || 0) * 4194304 + (state.aux.advBy ? 67108864 : 0) : 0;   // U75: hidden from the snapshots
+    const live = state.aux ? (state.aux.injMask || 0) + (state.aux.addM || 0) * 4194304 + (state.aux.advBy ? 67108864 : 0) + (state.aux.indir ? 134217728 : 0) : 0;   // U75: hidden from the snapshots
     if (state.phase !== lastPhase || live !== lastLive || state.tick - lastKeyTick >= 60 / cfg.keyframeHz) sendKeyframe();
     lastPhase = state.phase; lastLive = live;
     if (state.tick % snapEvery === 0) {

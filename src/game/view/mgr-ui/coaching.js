@@ -9,6 +9,7 @@ import { fmtMoney } from '../../manager/finance.js';
 import { ageOn } from '../../manager/squad.js';
 import { roleOf } from '../../manager/transfer.js';
 import { upgradeUserClub, answerUserTalk, clubTeam } from '../../manager/season.js';
+import { charOf, captainOf, setCaptain } from '../../manager/character.js';   // U79
 import {
   STF, ROLES, PLAN_TEXT, FOCUS_KEYS, hireStaff, fireStaff, levelQuote, setPlan, setFocus, moraleOf, moraleWord, staffWages,
 } from '../../manager/staff.js';
@@ -81,12 +82,20 @@ export function createCoaching(ms, api, shell) {
 
   function morale(ui, x0, y0, x1, y1) {
     const L = ui.layer, c = api.c(), w = api.world(), K = c.club, mid = x0 + Math.round((x1 - x0) * 0.56);
-    const rows = squad().map((p) => ({ id: p.id, name: api.pShort(p), pos: p.pos, ovr: p.ovr, mor: moraleOf(c, p.id), role: roleOf(w, c.user.club, p.id), vow: K.vows[p.id] }));
-    const cols = [{ key: 'name', label: 'NAME', w: Math.max(60, mid - x0 - 20 - 24 - 28 - 52 - 60), sort: 'asc' }, { key: 'pos', label: 'POS', w: 24, ink: C.GR }, { key: 'ovr', label: 'OVR', w: 28, align: 'r', sort: 'desc', fmt: (r) => r100(r.ovr) },
-      { key: 'role', label: ' ROLE', w: 52, fmt: (r) => ` ${ROLE_TEXT[r.role]}`, ink: C.GR }, { key: 'mor', label: ' MORALE', w: 60, sort: 'asc', fmt: (r) => ` ${r.vow ? `VOW ${r.vow.need}/${r.vow.left}` : moraleWord(r.mor)}`, ink: (r) => (r.vow ? C.CY : inkOf(r.mor)) }];
+    const cap = captainOf(c, w), y2 = y1 - 41;   // U79: the captain and what each player is like
+    const rows = squad().map((p) => ({ id: p.id, name: `${api.pShort(p)}${p.id === cap?.id ? ' (C)' : ''}`, pos: p.pos, ovr: p.ovr, mor: moraleOf(c, p.id), role: roleOf(w, c.user.club, p.id), vow: K.vows[p.id], cap: p.id === cap?.id, ch: charOf(p), chn: charOf(p).name, loan: !!p.loan }));
+    const big = mid - x0 > 380 ? 90 : 0;
+    const cols = [{ key: 'name', label: 'NAME', w: Math.max(60, mid - x0 - 20 - 24 - 28 - 52 - 60 - big), sort: 'asc' }, { key: 'pos', label: 'POS', w: 24, ink: C.GR }, { key: 'ovr', label: 'OVR', w: 28, align: 'r', sort: 'desc', fmt: (r) => r100(r.ovr) },
+      { key: 'role', label: ' ROLE', w: 52, fmt: (r) => ` ${ROLE_TEXT[r.role]}`, ink: C.GR }, ...(big ? [{ key: 'chn', label: ' CHARACTER', w: big, sort: 'asc', fmt: (r) => ` ${r.ch.name}`, ink: C.CY }] : []), { key: 'mor', label: ' MORALE', w: 60, sort: 'asc', fmt: (r) => ` ${r.vow ? `VOW ${r.vow.need}/${r.vow.left}` : moraleWord(r.mor)}`, ink: (r) => (r.vow ? C.CY : inkOf(r.mor)) }];
     const { key, dir } = st.sort;
     rows.sort((a, b) => ((a[key] < b[key] ? -1 : a[key] > b[key] ? 1 : 0) * dir) || (a.id < b.id ? -1 : 1));
-    table(ui, 'st:mor', [x0, y0, mid - 3, y1], { columns: cols, rows, sort: st.sort, onSort: (k, d) => { st.sort = { key: k, dir: d }; }, rowKey: (r) => r.id, onFire: (r) => api.openPlayerPanel(r.id), rowHelp: (r) => `${r.name}: ${moraleWord(r.mor)}${r.vow ? ` - YOU PROMISED ${r.vow.need} MORE GAMES IN THE NEXT ${r.vow.left}` : ''}` });
+    const at = Math.max(0, rows.findIndex((r) => r.id === st.sel)), me = rows[at];
+    table(ui, 'st:mor', [x0, y0, mid - 3, y2], { columns: cols, rows, selected: at, onSelect: (r) => { st.sel = r.id; }, sort: st.sort, onSort: (k, d) => { st.sort = { key: k, dir: d }; }, rowKey: (r) => r.id, onFire: (r) => api.openPlayerPanel(r.id), rowHelp: (r) => `${r.name}: ${moraleWord(r.mor)}${r.vow ? ` - YOU PROMISED ${r.vow.need} MORE GAMES IN THE NEXT ${r.vow.left}` : ''}` });
+    if (me) {
+      pane(L, x0, y2 + 4, mid - 3, y1, { title: `${me.name}: ${me.ch.name}`, right: me.cap ? (cap.auto ? "STAFF'S CHOICE" : 'YOUR CAPTAIN') : null, rightInk: C.Y });
+      if (!me.cap && !me.loan) button(ui, 'st:cap', mid - 3 - 84, y1 - 16, 'MAKE CAPTAIN', { w: 78, group: 'cap', help: 'A GOOD CAPTAIN SOFTENS EVERY DEFEAT', fire: () => { if (setCaptain(c, w, me.id).ok) done(ui, `${me.name} IS THE CAPTAIN`); } });
+      T(L, fit(me.ch.text, mid - 3 - x0 - (me.cap || me.loan ? 12 : 100)), x0 + 6, y1 - 12, C.GR);
+    }
     pane(L, mid + 3, y0, x1, y1, { title: 'WANT TO TALK', right: String(K.talks.length), rightInk: K.talks.length ? C.R : C.GR });
     if (!K.talks.length) { ['NOBODY HAS COMPLAINED', 'WINS AND MINUTES KEEP THEM HAPPY'].forEach((s, i) => T(L, fit(s, x1 - mid - 14), mid + 9, y0 + 17 + i * 10, C.GR)); return; }
     const hw = x1 - mid - 14, act = (id, how) => (ui2) => { const p = w.playerById.get(id), r = answerUserTalk(c, w, id, how); if (r.ok) done(ui2 || ui, how === 'promise' ? `${api.pShort(p)} WILL PLAY` : how === 'list' ? `${api.pShort(p)} IS FOR SALE` : `${api.pShort(p)} IS NOT PLEASED`); };

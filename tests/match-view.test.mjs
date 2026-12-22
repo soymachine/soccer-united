@@ -96,7 +96,7 @@ test('match view: 22 figures, act → clip mapping, kicks drawn at their contact
   // throw-ins: released from the held windup, release key within 0.1 s of clip time
   for (const k of kicks.filter((q) => q.type === 'throwin')) assert.ok(k.clip === 'throwin' && Math.abs(k.errMs) <= 100, JSON.stringify(k));
   // acts map to the expected clips
-  const ok = { slide: ['slide', 'slide_R'], divehead: ['divehead'], roll: ['roll'], header: ['header'], dive: ['dive', 'dive_R'], throwin: ['throwin'], catch: ['gk_catch'], hold: ['gk_catch'], celebrate: ['celeb_run', 'celeb_kneeslide'] };
+  const ok = { slide: ['slide', 'slide_R'], divehead: ['divehead'], roll: ['roll'], header: ['header'], dive: ['dive', 'dive_R', 'dive_low', 'dive_low_R'], throwin: ['throwin'], catch: ['gk_catch'], hold: ['gk_catch'], celebrate: ['celeb_run', 'celeb_kneeslide'] };
   for (const [k, n] of Object.entries(pairs)) {
     const [act, clip] = k.split(':');
     if (ok[act]) assert.ok(ok[act].includes(clip), `${k} ×${n}`);

@@ -253,16 +253,18 @@ export const hasConditions = (a) => !!(a && (a.surf || a.wthr || a.windX || a.wi
  *  lostM    game minutes lost in this half (goals, cards, substitutions, injuries, fouls)
  *  addM     added time of this half, game minutes (0 until the regular time is up)
  *  injMask  injured players on the pitch (bit = player index): they limp until they are replaced
+ * U78 (D-U78-1): indir  1 = the free kick being awarded / taken is indirect (no goal from the kick itself: actions.kick
+ *           sets noDirect to the taker); 0 again once it is taken
  * Append only.
  */
 export const RULE_AUX_KEYS = Object.freeze(['rSubs', 'bpRule', 'bpBan', 'bpBy', 'bpT', 'sim',
-  'advBy', 'advOn', 'advX', 'advY', 'advT', 'advCard', 'advWhy', 'lostM', 'addM', 'injMask']);
+  'advBy', 'advOn', 'advX', 'advY', 'advT', 'advCard', 'advWhy', 'lostM', 'addM', 'injMask', 'indir']);
 /** U21 rule keys hashed in the rules block (U26 `sim` is hashed on its own, so rule matches hash as before). */
 const RULE_HASH_N = 5;
 /** True when the aux holds a per-match rule (hash). */
 export const hasRules = (a) => !!(a && (a.rSubs || a.bpRule));
 /** U75: true when an advantage, lost / added time or an injury is on (hash, FULL tail). */
-export const hasLive = (a) => !!(a && (a.advBy || a.lostM || a.addM || a.injMask));
+export const hasLive = (a) => !!(a && (a.advBy || a.lostM || a.addM || a.injMask || a.indir));
 const LIVE_N0 = 6;   // RULE_AUX_KEYS from here on are the U75 block
 /** setup.rules.maxSubs → aux.rSubs (integer 1..11; anything else 0 = the tuning value). */
 function rulesSubs(setup) {
@@ -297,7 +299,7 @@ export function makeAux(setup = {}, rngState = 0) {
     surf: cd.surf, wthr: cd.wthr, windX: cd.windX, windY: cd.windY,
     rSubs: rulesSubs(setup), bpRule: setup.rules?.backPass ? 1 : 0, bpBan: 0, bpBy: -1, bpT: 0,   // U21
     sim: setup.sim ? 1 : 0,   // U26
-    advBy: 0, advOn: 0, advX: 0, advY: 0, advT: 0, advCard: 0, advWhy: 0, lostM: 0, addM: 0, injMask: 0,   // U75
+    advBy: 0, advOn: 0, advX: 0, advY: 0, advT: 0, advCard: 0, advWhy: 0, lostM: 0, addM: 0, injMask: 0, indir: 0,   // U75, U78
     ...(setup.knockout && setup.firstLeg ? { leg: 1, leg0: setup.firstLeg[0] | 0, leg1: setup.firstLeg[1] | 0 } : {}),   // U65: the second leg of a tie
   });
 }
@@ -676,7 +678,7 @@ function copyMatch(d, s) {
   y.rSubs = x.rSubs ?? 0; y.bpRule = x.bpRule ?? 0; y.bpBan = x.bpBan ?? 0; y.bpBy = x.bpBy ?? -1; y.bpT = x.bpT ?? 0;   // U21
   y.sim = x.sim ?? 0;   // U26
   y.advBy = x.advBy ?? 0; y.advOn = x.advOn ?? 0; y.advX = x.advX ?? 0; y.advY = x.advY ?? 0; y.advT = x.advT ?? 0;   // U75
-  y.advCard = x.advCard ?? 0; y.advWhy = x.advWhy ?? 0; y.lostM = x.lostM ?? 0; y.addM = x.addM ?? 0; y.injMask = x.injMask ?? 0;
+  y.advCard = x.advCard ?? 0; y.advWhy = x.advWhy ?? 0; y.lostM = x.lostM ?? 0; y.addM = x.addM ?? 0; y.injMask = x.injMask ?? 0; y.indir = x.indir ?? 0;
   if (x.leg || y.leg) { y.leg = x.leg ?? 0; y.leg0 = x.leg0 ?? 0; y.leg1 = x.leg1 ?? 0; }   // U65
   for (let t = 0; t < 2; t++) {
     const st = s.tac[t], dt = d.tac[t];

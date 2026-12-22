@@ -19,6 +19,7 @@ import { rand, seedFrom } from '../../engine/math/prng.js';
 import { ageOn, playerOvr } from './squad.js';
 import { ATTRS, attrMean } from './names.js';
 import { bosmanYear } from './events.js';
+import { askFactor } from './character.js';   // U79
 
 export const MAX_TALKS = 3;
 export const MIN_SQUAD = 16;
@@ -79,8 +80,9 @@ function clubRepOf(world, id) { return world.clubById.get(id)?.reputation ?? 5; 
 
 /** U64: an unhappy player of the user's asks for more (up to +15 %), a happy one for a little less (−6 %). 1 = no morale. */
 export function moodFactor(c, p) {
-  const m = p.club === c.user?.club ? c.club?.mor?.[p.id] : null;
-  return m == null ? 1 : m < 60 ? 1 + 0.15 * (60 - m) / 60 : 1 - 0.06 * (m - 60) / 40;
+  if (p.club !== c.user?.club || !c.club) return 1;   // U79: × his character
+  const m = c.club.mor?.[p.id];
+  return askFactor(p) * (m == null ? 1 : m < 60 ? 1 + 0.15 * (60 - m) / 60 : 1 - 0.06 * (m - 60) / 40);
 }
 export function contractStatus(c, world, id) {
   const p = world.playerById.get(id);

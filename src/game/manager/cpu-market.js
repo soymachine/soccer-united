@@ -23,6 +23,7 @@ import { TARGET } from './names.js';
 import { releaseCost } from './contracts.js';
 import { book, fmtMoney } from './finance.js';
 import { asciiName } from '../cup.js';
+import { saleSplit, cutOf, dealSold } from './deals.js';   // U79
 import {
   MKT, MAX_SQUAD, windowAt, canRegister, canLeave, sellerStance, termsNeed, marketState, kittyOf, debitKitty,
   creditSale, executeTransfer, executeLoan, leagueOfClub, retentionFee,
@@ -571,7 +572,7 @@ export function cpuBidsForUser(c, world) {
  * no longer register / afford him. counter → the bidder raises once (bidMax) or walks away. reject →
  * dropped. The caller rebuilds the world (refreshWorld) after an accepted bid.
  */
-export function answerBid(c, world, index, action) {
+export function answerBid(c, world, index, action, how = 0) {   // U79: `how` = SELL_HOW (deals.js)
   const m = marketState(c);
   const b = m.inbox[index];
   if (!b) return { ok: false, reason: 'gone' };
@@ -592,17 +593,20 @@ export function answerBid(c, world, index, action) {
   if (!canRegister(c, world, b.from, p).ok) { drop(); return { ok: false, reason: 'register', bid: b }; }
   if (b.fee > kittyOf(c, world, b.from)) { drop(); return { ok: false, reason: 'money', bid: b }; }
   let tx;
+  const split = b.loan ? null : saleSplit(b.fee, how), cut = b.loan ? 0 : cutOf(c, b.id, split.total);
   if (b.loan) tx = executeLoan(c, world, { id: b.id, to: b.from, fee: b.fee });
   else {
     const years = yearsFor(ageOn(p.birth, c.year) ?? 25);
-    tx = executeTransfer(c, world, { id: b.id, to: b.from, fee: b.fee, wage: termsNeed(c, world, b.id, b.from, years), years, kind: 'sell' });
+    tx = executeTransfer(c, world, { id: b.id, to: b.from, fee: split.total, wage: termsNeed(c, world, b.id, b.from, years), years, kind: 'sell' });
   }
   if (b.fee) {
-    book(c, [{ k: b.loan ? 'loanfee' : 'transfer', amt: +b.fee }]);
-    creditSale(c, world, user, b.fee);
-    debitKitty(c, world, b.from, b.fee);
+    const now = b.loan ? b.fee : split.now;
+    book(c, [{ k: b.loan ? 'loanfee' : 'transfer', amt: now }, ...(cut ? [{ k: 'transfer', amt: -cut }] : [])]);
+    creditSale(c, world, user, Math.max(0, now - cut));
+    debitKitty(c, world, b.from, now);
   }
+  if (split) dealSold(c, { id: b.id, to: b.from, split });
   m.inbox = m.inbox.filter((x) => x.id !== b.id);
   if (m.listed[b.id]) delete m.listed[b.id];
-  return { ok: true, tx, fee: b.fee, bid: b };
+  return { ok: true, tx, fee: split ? split.total : b.fee, bid: b, ...(split ? { split, cut } : {}) };
 }

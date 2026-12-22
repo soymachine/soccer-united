@@ -38,6 +38,8 @@ import { applyCupCondition, setCupSquad } from './cup.js';
 import { createManagerScreens } from './view/manager-screens.js';   // U18 M2: MANAGER mode
 import { DEFAULT_BINDINGS, KEY_ACTIONS, RESERVED_KEYS, keyLabel, rebind } from '../engine/input/index.js';
 import { DEFAULT_PAD_MAP, PAD_ACTIONS, PAD_RESERVED, padLabel, padActionLabel, rebindPad } from '../engine/input/gamepad.js';   // U24 (D-U24-6)
+import { FEATS, loadFeats, featName } from './feats.js';   // U80
+import { CHALLENGES, loadBests } from './challenge.js';   // U78
 import { GAME_VERSION } from '../version.js';
 import { createMenusUi, MENUS_V2 } from './view/menus-ui/index.js';   // U21 G1: v2 general menus
 
@@ -195,6 +197,9 @@ export function createMenus({ teams, options, env }) {
   let confirmQuit = false;
   let fullSel = 0, fullRat = false;   // U65: fullRat = the full-time panel shows the ratings
   const ratingsItem = () => ({ label: fullRat ? 'SUMMARY' : 'RATINGS', x: 176, y: 212, fire: () => { fullRat = !fullRat; } });
+
+  const goalsItem = (x, y) => (env.goals?.()?.of ? [{ label: 'THE GOALS', x, y, fire: () => env.actions('goalsOn') }] : []);   // U80
+  let notes = [];   // U80: achievements won in the match just over
 
   // ---- U6: BALL PHYSICS (view/ball-physics.js) ----
   m.ballOpts = env.ballOpts?.() || loadBallOpts();
@@ -589,8 +594,7 @@ export function createMenus({ teams, options, env }) {
           { label: 'VS CPU', fire: () => openTeams('cpu') },
           // U16 J1 (D-U16-J1-5): single-player mode — you are ONE footballer of your team for the whole match
           { label: 'PLAYER MODE', fire: () => openTeams('cpu', null, true) },
-          // U56 (D-U56-3): one man to beat, again and again (game/drill.js)
-          { label: 'DRIBBLE PRACTICE', fire: () => env.actions('start', { mode: 'cpu', home: 'BRA', away: 'ARG', drill: 'dribble' }) },
+          { label: 'PRACTICE', fire: () => go('practice') },   // U56: one man to beat; U78: challenges with a score
           { label: 'INTERNATIONAL CUP', fire: () => cup.open() },
           { label: 'MANAGER', fire: () => mgr.open() },   // U18 M2: 1990-91 club seasons (view/manager-screens.js)
           { label: 'LOCAL 2 PLAYERS', disabled: !!touch, hint: hint2, fire: () => openTeams('local2') },
@@ -599,15 +603,29 @@ export function createMenus({ teams, options, env }) {
           { label: 'ONLINE: CO-OP ROOM', fire: () => createRoom(true) },
           { label: 'ONLINE: JOIN ROOM', fire: () => go('join') },
           { label: 'OPTIONS', fire: () => go('options') },
+          { label: 'ACHIEVEMENTS', fire: () => go('feats') },   // U80
           { label: 'TEAM EDITOR', fire: () => go('editor') },   // U6: real squads from Wikipedia / CSV
           ...(env.debugTune ? [{ label: 'DEBUG', fire: () => go('debug') }] : []),   // ?debug: view/debug-menu.js
           { label: 'BACK', fire: () => go('title') },
         ];
         let y = 64;
-        const dy = out.length > 11 ? 13 : 14;   // U18 M2: MANAGER row added (12 rows; 13 with ?debug)
+        const dy = out.length > 13 ? 12 : out.length > 11 ? 13 : 14;   // U18 M2: MANAGER row added (12 rows; 13 with ?debug)
         out.forEach((it) => { it.x = 88; it.y = y; y += dy + (it.hint ? 8 : 0); });
         return out;
       }
+      case 'practice': {
+        // U56 (D-U56-3): one man to beat, again and again (game/drill.js); U78: ten attempts with a score (game/challenge.js)
+        const best = loadBests(), at = (drill) => () => env.actions('start', { mode: 'cpu', home: 'BRA', away: 'ARG', drill });
+        const out = Object.keys(CHALLENGES).map((k) => ({ label: CHALLENGES[k].title, x: 60, hint: best[k] ? `BEST ${best[k]}` : null, fire: at(k) }));
+        out.push({ label: 'DRIBBLE', x: 60, fire: at('dribble') }, { label: 'BACK', info: 1, x: 60, fire: () => back() });
+        out.forEach((it, i) => { it.y = 76 + 22 * i; });
+        return out;
+      }
+      case 'feats': return [{ label: 'BACK', x: 40, y: 236, fire: () => back() }];   // U80
+      case 'goals': return [   // U80: the goals of the match, after it
+        { label: (env.goals?.()?.n || 0) < (env.goals?.()?.of || 0) ? 'NEXT GOAL' : 'AGAIN', x: 56, y: 236, fire: () => env.actions('goalNext') },
+        { label: 'BACK', x: 200, y: 236, fire: () => env.actions('goalsOff') },
+      ];
       case 'options': {
         const online = env.isOnline?.();
         const out = OPTION_DEFS.filter((d) => !d.v2).map((d, i) => ({
@@ -663,13 +681,13 @@ export function createMenus({ teams, options, env }) {
         if (env.cupMatch?.() || env.mgrMatch?.()) return [
           { label: 'CONTINUE', x: 56, y: 200, fire: () => env.actions(env.mgrMatch?.() ? 'mgrContinue' : 'cupContinue') },   // U18 M2: manager too
           { label: 'MAIN MENU', x: 176, y: 200, fire: () => env.actions('mainMenu') },
-          ratingsItem(),
+          ratingsItem(), ...goalsItem(56, 212),
         ];
         return [
           { label: 'REMATCH', x: 56, y: 200, fire: () => env.actions('rematch') },
           { label: 'NEW TEAMS', x: 176, y: 200, fire: () => env.actions('newTeams') },
           { label: 'MAIN MENU', x: 56, y: 212, fire: () => env.actions('mainMenu') },
-          ratingsItem(),
+          ratingsItem(), ...goalsItem(56, 224),
         ];
       default: return cup.items(m.screen) || mgr.items(m.screen) || [];   // U18 M2: + manager screens
     }
@@ -704,6 +722,8 @@ export function createMenus({ teams, options, env }) {
     if (s === 'half' || s === 'full' || s === 'left') return;
     const p = m.prev.pop();
     if (s === 'editor') env.textEntry?.(false);
+    if (s === 'goals') { env.actions('goalsOff'); return; }
+    if (s === 'practice') { go('play', { replace: true }); m.sel = 2; return; }
     if (s === 'controls' && ctl.wait) { stopCapture(); return; }
     if (s === 'controls' && ctl.padWait) { stopPadCapture(); return; }
     if (s === 'options' || s === 'controls' || s === 'ball' || s === 'howto') { m.screen = p || 'title'; m.sel = s === 'howto' ? KEY_ROWS.length + 1 : 0; env.textEntry?.(false); return; }
@@ -1320,6 +1340,30 @@ export function createMenus({ teams, options, env }) {
         drawItems(L, items());
         { const k = keysOf(); hintLine(L, `${k[0]}:OK  ${k[1]}:BACK`); }
         break;
+      case 'practice':
+        L.dim = true;
+        drawTextC(L, 'PRACTICE', 24, W, { scale: 2 }); drawTextC(L, 'TEN ATTEMPTS, ONE SCORE', 52, W);
+        drawItems(L, items());
+        { const k = keysOf(); hintLine(L, `${k[0]}:OK  ${k[1]}:BACK`); }
+        break;
+      case 'feats': {   // U80 (?ui=legacy; the v2 screen is menus-ui/feats.js)
+        L.dim = true; const have = loadFeats();
+        drawTextC(L, 'ACHIEVEMENTS', 14, W);
+        FEATS.forEach(([id, t], i) => drawText(L, `${have[id] ? '+' : '-'} ${t}`, i < 11 ? 24 : 170, 34 + 17 * (i % 11), have[id] ? U()[0] : W));
+        drawItems(L, items());
+        break;
+      }
+      case 'goals': {   // U80
+        const g = env.goals?.();
+        if (g?.now) {
+          const a = `GOAL ${g.n}/${g.of}   ${g.codes[0]} ${g.now.score[0]}-${g.now.score[1]} ${g.codes[1]}`, b = `${g.now.name}${g.now.own ? ' (OWN GOAL)' : ''} ${g.now.minute}'`, w = 6 * Math.max(a.length, b.length) + 16;
+          fillRect(L, 160 - (w >> 1), 8, 160 + (w >> 1), 31, 7);
+          drawTextC(L, a, 11, W); drawTextC(L, b, 21, U()[0]);
+        }
+        fillRect(L, 40, 231, 279, 247, 7);
+        drawItems(L, items());
+        break;
+      }
       case 'options': L.dim = true; drawOptions(L); break;
       case 'controls': L.dim = true; drawControls(L); break;
       case 'howto': L.dim = true; drawHowTo(L); break;
@@ -1346,9 +1390,13 @@ export function createMenus({ teams, options, env }) {
       case 'full': {
         L.dim = true;
         const st = env.state?.(), h = env.hud?.();
-        if (st && h) h.drawCard(L, fullRat ? 'ratings' : 'full', st, m.t);
+        if (st && h) h.drawCard(L, fullRat ? 'ratings' : 'full', st, m.t, items().some((it) => it.y > 212) ? 12 : 0);
         m.sel = fullSel;
         drawItems(L, items());
+        if (notes.length) {   // U80
+          const s = `ACHIEVEMENT: ${featName(notes[((m.t / 120) | 0) % notes.length])}`;
+          fillRect(L, 60, 26, 259, 37, 7); drawTextC(L, s, 28, U()[0]);
+        }
         break;
       }
       default: if (mgr.has(m.screen)) { L.dim = true; mgr.draw(L); } break;   // U18 M2: MANAGER screens
@@ -1408,7 +1456,7 @@ export function createMenus({ teams, options, env }) {
     /** U6: the team list changed (custom teams saved / deleted): teams.json + customs. */
     setTeams(t) { teams = t; list = t?.teams || []; ts.idx = ts.idx.map((i) => Math.min(i, Math.max(0, list.length - 1))); },
     room, ts,
-    resetFull() { fullSel = 0; fullRat = false; m.sel = 0; },
+    resetFull(won = []) { fullSel = 0; fullRat = false; m.sel = 0; notes = won; },
   });
   Object.defineProperty(m, 'squad', { get: () => squad });   // U5: the SQUAD / TACTIC screen (QA, tests)
   // U21 S: the v2 SQUAD / TACTIC screen (view/squad-ui.js), a view over the same squad state

@@ -133,6 +133,31 @@ export function bookPending(ctx, state) {
   clearAdvantage(aux);
 }
 
+// ---------------------------------------------------------------- U78: handball, dangerous play
+
+/**
+ * A ball kicked by an opponent hits a player's body (sim.playerContacts): at arm height it may be a handball
+ * (live.hand: p, less from close range, where nobody has time to move the arm). Keepers are left out.
+ * A blocked shot is booked (foulSev). True = given; rules.applyFoul whistles it (foul kind 4, no victim).
+ */
+export function handBall(ctx, state, c, team) {
+  const H = ctx.T.gameplay.live.hand, aux = state.aux, b = state.ball, k = aux.kickId;
+  if (k < 0 || isGK(c.id) || state.players[k].team === team || state.phase !== 'play' || state.half >= 5 || ctx.foulBy >= 0) return false;
+  if (b.z < H.z_m[0] || b.z > H.z_m[1] || c.speed < H.minSpeed_mps) return false;
+  const p = aux.kickT < H.react_s ? H.pClose : H.p;
+  if (rand(state) >= p) return false;
+  ctx.foulBy = c.id; ctx.foulOn = -1; ctx.foulX = b.x; ctx.foulY = b.y; ctx.foulKind = 4; ctx.foulPoss = 0; ctx.foulSub = 0;
+  ctx.foulSev = aux.shot === 2 - team ? H.shotSev : 0;
+  return true;
+}
+
+/** Is this foul only an indirect free kick? A light push in the box, away from the ball or on a man without it. */
+export function onlyIndirect(ctx, state, pen) {
+  const D = ctx.T.gameplay.live?.indirect;
+  if (!D || !pen || (ctx.foulKind !== 1 && ctx.foulKind !== 2)) return false;
+  return ctx.foulPoss ? ctx.foulSev < D.lightSev : ctx.foulSev < D.offBallSev;
+}
+
 // ---------------------------------------------------------------- injuries
 
 /** May player i still be injured? (outfield, fit, nobody else of his team injured so far this match) */

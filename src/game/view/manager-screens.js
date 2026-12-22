@@ -18,6 +18,7 @@
 //   ms.hub() / ms.continueAfterMatch()
 //   ms.career / ms.world           (QA, tests)
 
+import { earn, careerFeats, featName } from '../feats.js';   // U80
 import { startDugout, dugResult, joinStart, joinResult, JOIN } from '../manager/dugout.js';   // U76
 import { startingLineup } from '../teams.js';
 import { r100, potOf } from '../r100.js';   // U65: ratings shown 1-100
@@ -140,6 +141,10 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
   function save() {
     const cr = c();
     if (!cr) return;
+    if (world()?.leagueById) for (const id of earn(careerFeats(cr, world()))) {   // U80
+      cr.news.unshift({ md: cr.md | 0, t: `ACHIEVEMENT: ${featName(id)}` });
+      ms.v2rt?.toast?.({ kind: 'done', lines: ['ACHIEVEMENT', featName(id)] });
+    }
     store().save(cr).catch((e) => { console.warn('manager save', e); note('SAVE FAILED'); });
   }
 
@@ -613,6 +618,7 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
       id, back, done: false, msg: '', ink: W,
       fee: ts.counter ?? ts.fee ?? round5k(p.value || 0), loanFee: ts.loanFee ?? 0,
       wage: ts.terms?.wage ?? 0, years: ts.terms?.years ?? 3, bonus: ts.terms?.bonus ?? 0,
+      how: ts.how ? { ...ts.how } : { pay: 0, extra: 0 },   // U79: how it is paid
     };
     return ms.card;
   }
@@ -662,7 +668,7 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
   }
   function cardBid() {
     const cr = c(), o = ms.card;
-    const r = bidUserFee(cr, world(), o.id, o.fee);
+    const r = bidUserFee(cr, world(), o.id, o.fee, o.how);
     if (r.ok) {
       const ts = talkState(cr, world(), o.id);
       Object.assign(o, { wage: ts.terms.wage, years: ts.terms.years, bonus: ts.terms.bonus });
@@ -738,11 +744,11 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
     ms.oMsg = null;
     to0('mgroffers');
   }
-  function doBid(action) {
+  function doBid(action, how = 0) {   // U79: how a sale is paid (deals.js SELL_HOW)
     const cr = c(), inbox = cr.mkt?.inbox || [], b = inbox[ms.oSel];
     if (!b) return;
     const name = pShort(world().playerById.get(b.id)), club = clubName(world(), b.from);
-    const r = answerUserBid(cr, world(), ms.oSel, action);
+    const r = answerUserBid(cr, world(), ms.oSel, action, how);
     if (r.ok && action === 'accept') { remapSavedTactic(r.oldTeam, r.newTeam); ms.oMsg = [b.loan ? `${name} GOES ON LOAN TO ${club}` : `${name} SOLD TO ${club} FOR ${fmtMoney(r.fee)}`, U()[0]]; }
     else if (r.ok && r.raised) ms.oMsg = [`${club} RAISE THEIR OFFER TO ${fmtMoney(r.bid.fee)}`, W];
     else if (r.ok) ms.oMsg = [`OFFER FOR ${name} REJECTED`, G];

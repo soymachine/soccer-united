@@ -2710,3 +2710,21 @@ browser tests.
 
 ## D-U77-3 — Derbies move moods, not results (2026-12-22)
 - Confidence, morale, gate and noise. No hidden change to the strength of either side.
+
+## D-U78-1 — Handball and indirect free kicks (2026-12-22)
+- Handball only for hard kicks by an opponent and seldom for close ones, so it is an event and not a lottery. A light push in the box is an indirect free kick rather than a penalty: fewer cheap penalties.
+
+## D-U78-2 — Challenges set the match state, they are not another game (2026-12-22)
+- Each try re-arranges the normal match state and runs the normal engine; own seeded generator, offline only, best marks in localStorage.
+
+## D-U79-1 — The seller weighs an offer by its worth in cash (2026-12-22)
+- Paying later or with extras is worth less to him, so the fee goes up; there is no free money in any combination.
+
+## D-U79-2 — Characters come from the player's id (2026-12-22)
+- Nothing new in the save, the same man is always the same. They act in the office and the dressing room, never in the match. Only a captain chosen by hand is stored.
+
+## D-U80-1 — Awards are read from the season, not simulated (2026-12-22)
+- User's men: their match ratings, with 40 % of the games at least. Others: level, goals, league position and a small seeded dice.
+
+## D-U80-2 — The goals are copies of what was seen (2026-12-22)
+- The replay ring's view frames of about four seconds are copied at each goal (about 2 MB, eight at most). No re-simulation, no effect on the match; not online, where there is no replay ring.

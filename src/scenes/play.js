@@ -40,8 +40,9 @@ import { createBallView } from '../game/view/ball.js';
 import { createHud } from '../game/hud.js';
 import { createDirector } from '../game/director.js';
 import { createReplay } from '../game/replay.js';
+import { createChallenge, CHALLENGES, loadBests } from '../game/challenge.js';   // U78: practice with a score
 import { createDribbleDrill } from '../game/drill.js';   // U56 (D-U56-3): DRIBBLE PRACTICE
-import { PX } from '../game/pitch.js';
+import { PX, SX, SY } from '../game/pitch.js';
 import { createWeatherView } from '../game/view/weather.js';
 import { posAid } from '../game/posaid.js';   // U17 J2: single-player position aid
 
@@ -120,7 +121,7 @@ export async function createPlay({ T, teams, renderer, input = null, lib = null,
   if (soloSlot >= 0) cam.setSolo(soloSlot);
   cam.reset(state);
   // U56: DRIBBLE PRACTICE re-arranges the state after each step (offline only; no replay of it)
-  const drill = cfg.drill === 'dribble' && !online ? createDribbleDrill(T) : null;
+  const drill = online || !cfg.drill ? null : CHALLENGES[cfg.drill] ? createChallenge(T, cfg.drill, { best: loadBests()[cfg.drill] }) : createDribbleDrill(T);
   const replay = online || drill ? null : createReplay({ T, setup });
   const director = createDirector({ T, cam, replay, audio, online, derby: !!cfg.mgr?.derby, sfx: cfg.sfx !== false });
   director.start(state);
@@ -141,6 +142,22 @@ export async function createPlay({ T, teams, renderer, input = null, lib = null,
     return inputFromVector(vec.dx, vec.dy, vec.fire, vec.fire2, frames[slot], vec.shoot, vec.thru, vec.sprint, vec.keeper, vec.skReq);   // U10: + SPRINT; U11: + KEEPER; U56: + right-stick dribble
   }
   const NO_EVENTS = [];
+  // U80: the goals of the match, kept for THE GOALS on the full-time card (offline; at most HL_MAX)
+  const HL_MAX = 8, HL_BEFORE = 200, HL_AFTER = 45;
+  const goals = [];
+  let goalDue = null, hl = null;                    // hl = { i, t } while the goals are shown
+  function watchGoals(ev) {
+    for (let i = 0; ev && i < ev.length; i++) {
+      const e = ev[i]; if (e.kind !== 'goal' || state.phase === 'shootout') continue;
+      const p = state.players[e.scorer], q = p ? setup.teams[p.team].players.find((x) => x.num === p.num) : null;
+      goalDue = { tick: state.tick, team: e.team, own: !!e.own, name: String(q?.shortAscii || q?.short || q?.name || '').toUpperCase(), minute: hud.minuteOf(state), score: [state.score[0], state.score[1]] };
+    }
+    if (goalDue && (state.tick >= goalDue.tick + HL_AFTER || state.phase === 'end')) {
+      const clip = goals.length < HL_MAX ? replay.keep(goalDue.tick - HL_BEFORE, state.tick) : null;
+      if (clip) goals.push({ ...goalDue, clip });
+      goalDue = null;
+    }
+  }
   const evBuf = [];
   // fire edges of the human slots (skip the replay)
   const fireWas = [true, true];
@@ -164,6 +181,17 @@ export async function createPlay({ T, teams, renderer, input = null, lib = null,
     qaAid: false,
     weather: wv,                                    // U11: view/weather.js (conditions in use, QA)
     get ended() { return state.phase === 'end'; },
+    goals,                                          // U80
+    get showing() { return hl ? goals[hl.i] : null; },
+    get showingN() { return hl ? hl.i + 1 : 0; },
+    /** U80: show the goals from number i (null = stop). */
+    showGoals(i = 0) { hl = i != null && goals[i] ? { i, t: 0 } : null; if (hl) replay.bind(mv); return !!hl; },
+    /** One tick of the show; a goal ends with a short still. Returns false when the last one is over. */
+    stepGoals() {
+      if (!hl) return false;
+      if (++hl.t > goals[hl.i].clip.n + 40) return pr.showGoals(hl.i + 1 < goals.length ? hl.i + 1 : null);
+      return true;
+    },
     /** One 60 Hz tick. Returns this tick's events (valid until the next step). */
     step() {
       if (director.holdSim) { director.held(firePressed()); return NO_EVENTS; }
@@ -178,7 +206,8 @@ export async function createPlay({ T, teams, renderer, input = null, lib = null,
         inputs[0] = humans[0] ? readInput(0) : null;
         inputs[1] = humans[1] ? readInput(1) : null;
         ev = sim.step(state, inputs);
-        if (drill) drill.after(state);
+        if (drill?.info) drill.after(sim, state, firePressed());   // U78
+        else if (drill) drill.after(state);
         else replay.record(state, inputs, ev);
       }
       if (ev) wv.onEvents(ev);                       // U11: splashes on wet / snow / mud
@@ -189,8 +218,15 @@ export async function createPlay({ T, teams, renderer, input = null, lib = null,
         else if (input) { input.player(online ? 0 : soloSlot, vec); look = !!vec.look; }
         cam.setLook(look);
       }
+      if (drill?.info) {                              // U78: each attempt starts framed; crosses and keeper on a fixed view
+        const w = drill.view;
+        if (drill.cut) { drill.cut = false; cam.reset(state); if (w) cam.place(w.x * SX, w.y * SY); }
+        if (w) cam.spot(w.x, w.y);
+      }
       cam.update(state, 1 / 60);
       hud.update(state, ev);
+      if (replay) watchGoals(ev);                     // U80
+      if (drill?.info) { hud._s.banner = null; hud._s.caption = null; hud._s.notice = null; }   // its own panel tells the result
       director.live(state, ev || NO_EVENTS);
       if (director.holdSim && replay) replay.bind(mv);         // the replay draws take the live kits / looks
       // keep the fire state current while live: a button still held from the goal must not skip the replay
@@ -203,6 +239,13 @@ export async function createPlay({ T, teams, renderer, input = null, lib = null,
         // U2: zoom / resize: the camera keeps its centre, the replay track stores centres
         view.frameW = layout.fw; view.frameH = layout.fh;
         cam.setView(layout.fw, layout.fh);
+      }
+      if (hl && replay.clipAt(goals[hl.i].clip, hl.t, view)) {   // U80
+        if (layer && extra) extra(layer);
+        wv.update(view, state);
+        view.hudLayer = layer;
+        present(1, true);
+        return;
       }
       if (director.showReplay && replay && replay.viewAt(director.vTick, view, director.vFrac)) {
         // replay: the recorded frame (figures, ball, camera) + REPLAY tag, tape noise

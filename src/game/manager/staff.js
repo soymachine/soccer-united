@@ -12,6 +12,7 @@ import { clamp } from '../../engine/math/dmath.js';
 import { ageOn } from './squad.js';
 import { genName, ATTRS } from './names.js';
 import { roleOf } from './transfer.js';
+import { growOf, moodSwing, captainShare } from './character.js';   // U79
 import { seasonIncome } from './finance.js';
 
 export const STF = Object.freeze({
@@ -46,7 +47,7 @@ export const moraleForm = (m) => 0.6 + 0.4 * m / 60;
 export function growFactor(c, p) {
   if (!c.club) return 1;
   const P = STF.plan[c.club.plan] || STF.plan[1];
-  return P.grow * (1 + STF.coachGrow * qOf(c, 'coach')) * (1 + STF.level.train * (c.club.level.train - 1)) * (p.pos === 'GK' ? 1 + STF.keepGrow * qOf(c, 'keeper') : 1);
+  return growOf(p) * P.grow * (1 + STF.coachGrow * qOf(c, 'coach')) * (1 + STF.level.train * (c.club.level.train - 1)) * (p.pos === 'GK' ? 1 + STF.keepGrow * qOf(c, 'keeper') : 1);
 }
 /** The individual plan's gain in tenths on one attribute at the season's end → { k, up } | null. */
 export function focusGain(c, p) {
@@ -133,12 +134,12 @@ export function answerTalk(c, id, how) {
  */
 export function staffAfterMatch(c, world, { onIds, outIds, outcome, cup = false }) {
   const K = c.club, M = STF.mor, T = STF.talk, news = [], leave = [], md = c.md | 0, sq = world.squadOf(c.user.club);
-  const here = new Set(sq.map((p) => p.id)), rows = [];
+  const here = new Set(sq.map((p) => p.id)), rows = [], share = outcome < 0 ? 1 - captainShare(c, world) : 1;   // U79: the captain softens a defeat
   for (const o of [K.mor, K.vows, K.cool]) for (const id of Object.keys(o)) if (!here.has(id)) delete o[id];
   K.talks = K.talks.filter((t) => here.has(t.id)); K.focus = K.focus.filter((f) => world.playerById.get(f.id)?.club === c.user.club);
   for (const p of sq) {
     const role = roleOf(world, c.user.club, p.id), on = onIds.has(p.id), out = outIds.has(p.id);
-    const d = (outcome > 0 ? M.win : outcome < 0 ? M.loss : 0) + (on ? M.play : out || cup ? 0 : M.miss[role]);
+    const d = moodSwing(p, (outcome > 0 ? M.win : outcome < 0 ? M.loss : 0) * share, 'result') + (on ? M.play : out || cup ? 0 : moodSwing(p, M.miss[role], 'miss'));
     bump(c, p.id, d + M.drift * (M.start - moraleOf(c, p.id)));
     const v = K.vows[p.id];
     if (v) {

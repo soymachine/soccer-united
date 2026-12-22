@@ -7,6 +7,8 @@
 // the top bar is selected with the bid focused. Compact: the card is a sub-view (◀ LIST).
 // The legacy mgrcard screen maps here with its player selected (manager-screens.js v2Screen).
 
+import { BUY_PAY, BUY_EXTRA, worthOf, feeFor, nowOf, laterOf, bonusOf } from '../../manager/deals.js';   // U79
+import { charOf } from '../../manager/character.js';
 import { r100 } from '../../r100.js';   // U65: ratings shown 1-100
 import { UI } from '../../ui/palette.js';
 import { T, TR, TC, tw, fit, fillRect, strokeRect, pane, figure, attrBar } from '../../ui/kit.js';
@@ -85,14 +87,25 @@ export function createMarket(ms, api, shell) {
     if (talkState(c(), w(), o.id).phase === 'terms') ui.focus('card:wage:inc');
     bump();
   }
+  /** U79: the seller's figures in the user's own terms of payment. */
+  const inTerms = (stc, how, p) => ({ ...stc, asking: feeFor(stc.asking, how, p?.value || 0), min: feeFor(stc.min, how, p?.value || 0) });
+  const saidIn = (ts, how, p) => (ts.counter ? feeFor(ts.counter, how, p?.value || 0) : null);
+  /** 'HALF NOW…': how the bid is paid, in a line ('' = all now, nothing else). */
+  function payLine(o, p) {
+    const E = BUY_EXTRA[o.how.extra], out = [];
+    if (o.how.pay) out.push(`${fmtMoney(nowOf(o.fee, o.how))} NOW, ${laterOf(o.fee, o.how).length} MORE SUMMER${o.how.pay > 1 ? 'S' : ''}`);
+    if (E.pct) out.push(`${E.pct}% OF HIS NEXT SALE`);
+    if (E.bonus) out.push(`${fmtMoney(bonusOf(p.value || 0, o.how))} AFTER 20 GAMES`);
+    return out.join(' + ');
+  }
   function bidModal(ui) {
     const o = ms.card, p = cardPlayer(); if (!o || !p) return;
-    const ts = talkState(c(), w(), o.id), z = bidZones(ts.stance, ts.counter);
+    const ts = talkState(c(), w(), o.id), z = bidZones(inTerms(ts.stance, o.how, p), saidIn(ts, o.how, p));
     const zone = bidZone(z, o.fee);
-    const over = o.fee > budget();
+    const over = nowOf(o.fee, o.how) > budget(), pays = payLine(o, p);
     ui.modal({
       title: 'MAKE A BID?',
-      lines: [`${fmtMoney(o.fee)} FOR ${api.pShort(p)}`, { s: `TO ${clubName(w(), p.club)}`, ink: C.GR },
+      lines: [`${fmtMoney(o.fee)} FOR ${api.pShort(p)}`, { s: `TO ${clubName(w(), p.club)}`, ink: C.GR }, ...(pays ? [{ s: pays, ink: C.CY }] : []),
         over ? { s: `OVER YOUR BUDGET (${fmtMoney(budget())})`, ink: C.R }
           : { s: zone === 'yes' ? 'THEY SHOULD ACCEPT' : zone === 'counter' ? 'THEY WILL PROBABLY COUNTER' : 'TOO LOW: THEY WILL REFUSE', ink: zone === 'yes' ? C.GA : zone === 'counter' ? C.OR : C.R },
         { s: `${ts.feeLeft} BID${ts.feeLeft === 1 ? '' : 'S'} LEFT THIS WINDOW`, ink: C.GR }],
@@ -245,7 +258,7 @@ export function createMarket(ms, api, shell) {
     const kx = fx + 40, vx = kx + 54;
     const facts = [
       ['POS', `${p.pos}${p.foot ? `  ${p.foot === 'L' ? 'LEFT' : p.foot === 'B' ? 'BOTH' : 'RIGHT'} FOOT` : ''}`, C.W],
-      ['AGE', String(age), C.W],
+      ['AGE', `${age}${seen.k >= 2 ? `  ${charOf(p).name}` : ''}`, C.W],
       ['OVR/POT', `${seen.k < 2 ? `${r100(seen.lo)}-${r100(seen.hi)}` : seen.text} / ${seen.potText}`, C.Y],
       ['VALUE', fmtMoney(p.value || 0), C.W],
       ['CONTRACT', p.contract ? `${p.contract.until}  ${api.fmtWage(p.contract.wage)}/M` : 'NONE', C.W],
@@ -282,17 +295,24 @@ export function createMarket(ms, api, shell) {
       y += 12;
       T(L, 'YOUR BID', bx, y + 3, C.GR);
       stepper(ui, 'card:fee', bx + 54, y, fmtMoney(o.fee), { w: 58, group: 'card', onDec: () => api.stepCard('fee', -1), onInc: () => api.stepCard('fee', 1), tip: ['YOUR BID', { s: '◀ ▶ OR DRAG THE BAR', ink: C.BR }] });
-      if (ts.counter) T(L, `THEY SAID ${fmtMoney(ts.counter)}`, bx + 54 + 96, y + 3, C.OR);
+      if (ts.counter) T(L, `THEY SAID ${fmtMoney(saidIn(ts, o.how, p))}`, bx + 54 + 96, y + 3, C.OR);
       y += 17;
-      const z = bidZones(stc, ts.counter);
+      const z = bidZones(inTerms(stc, o.how, p), saidIn(ts, o.how, p));
       slider(ui, 'card:bar', [bx + 2, y, x1 - 8], { value: Math.max(z.min, Math.min(z.max, o.fee)), min: z.min, max: z.max, step: z.step, zones: z.zones, group: 'card',
         onChange: (v) => { o.fee = v; }, tip: ['RED: REFUSED - ORANGE: A COUNTER', { s: 'GREEN: THEY ACCEPT', ink: C.BR }] });
       y += 26;
+      // U79: how it is paid
+      const turn = (k, n, d) => () => { const f = worthOf(o.fee, o.how, p.value || 0); o.how = { ...o.how, [k]: (o.how[k] + d + n) % n }; o.fee = feeFor(f, o.how, p.value || 0); };
+      const pw = stepper(ui, 'card:pay', bx, y, BUY_PAY[o.how.pay].name, { w: 56, group: 'card', onDec: turn('pay', 3, 2), onInc: turn('pay', 3, 1), tip: ['PAY IT IN PARTS', { s: 'THEY ASK FOR MORE IF THEY MUST WAIT', ink: C.BR }] });
+      stepper(ui, 'card:extra', bx + pw + 4, y, BUY_EXTRA[o.how.extra].name, { w: 64, group: 'card', onDec: turn('extra', 4, 3), onInc: turn('extra', 4, 1), tip: ['A PROMISE LOWERS THE FEE', { s: 'A SHARE OF HIS NEXT SALE OR A BONUS', ink: C.BR }] });
+      y += 16;
+      const pays = payLine(o, p);
+      if (pays) { T(L, fit(pays, x1 - bx - 6), bx, y, C.CY); y += 10; }
       const blk = ts.block?.buy;
       let warn = null;
       if (!stc.forSale) warn = stc.reason === 'key' ? `A KEY PLAYER: ONLY A BID OF ${fmtMoney(MKT.keyNfsK * (p.value || 0))}+` : api.reasonText({ reason: 'nfs', why: stc.reason });
       else if (blk && blk !== 'agreed' && blk !== 'budget' && blk !== 'nfs') warn = api.reasonText({ reason: blk, why: stc.reason, id: o.id, reg: ts.reg });
-      else if (o.fee > budget()) warn = `BUDGET ${fmtMoney(budget())} - BID IS ${fmtMoney(o.fee - budget())} OVER`;
+      else if (nowOf(o.fee, o.how) > budget()) warn = `BUDGET ${fmtMoney(budget())} - BID IS ${fmtMoney(nowOf(o.fee, o.how) - budget())} OVER`;
       if (warn) { T(L, fit(warn, x1 - bx - 6), bx, y, C.R); y += 10; }
       if (o.msg && y + 10 < by - 2) answerLine(L, bx, y + 1, x1 - 6, o.msg, o.ink === api.U()[0] ? C.Y : o.ink === C.W ? C.CY : C.R);
       const off = ts.feeLeft <= 0 || blk === 'window' || blk === 'full' || blk === 'foreign' || blk === 'talks';

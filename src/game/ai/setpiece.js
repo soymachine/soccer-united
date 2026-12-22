@@ -287,6 +287,15 @@ function takeRestart(ctx, state, i) {
       break;
     }
     case 'freekick': {
+      if (state.aux.indir && dist(b.x, b.y, CX, gy) < S.freeKickShoot_m) {      // U78: indirect near the goal: a short ball to the nearest mate, who shoots
+        let j = -1, bd = 1e9;
+        for (let q = team * 11 + 1; q < team * 11 + 11; q++) {
+          const m = state.players[q], d = dist(m.x, m.y, b.x, b.y);
+          if (q !== i && !m.sentOff && d > 1.5 && d < bd) { bd = d; j = q; }
+        }
+        request(ctx, i, REQ.RESTART, j >= 0 ? atan2(state.players[j].y - b.y, state.players[j].x - b.x) : att, -1, j);
+        break;
+      }
       if (dist(b.x, b.y, CX, gy) < S.freeKickShoot_m) {
         openGoal(state, team, b.x, b.y, gy, 0.6, _t, 0);
         // U73: over the wall and under the bar (kicks.fkShot), by its noise sometimes over it too
