@@ -2631,3 +2631,6 @@ browser tests.
 ## D-U69-1 — Real occlusion instead of class priorities (2026-12-22)
 - v2 bent the depth order to keep legs and head readable; in rolls, slides and falls it drew things that are not there. v3 shows only what the camera sees. Cost: a foot or hand behind the body disappears.
 - Kept from v2: head size, 1-px minimum limbs, face points, kit patterns, toon levels, shadow.
+
+## D-U69-2 — Model v3 is the default pixel figure (2026-12-22)
+- Owner's decision after the side-by-side test. v2 stays behind `?model=v2` and as the fallback if the anatomical body does not load.

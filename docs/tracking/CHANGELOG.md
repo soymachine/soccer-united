@@ -6292,3 +6292,7 @@ Stream G2 (UI-U21 §6.1 row G2): every INTERNATIONAL CUP screen and the TEAM EDI
 - Editor: MODELO v3 (ANATOMICO) and v2 | v3 side by side (`?scene=poses&model=compare3`); `modelShot` for QA. `compileAnatDef` / `loadAnatDef` in `engine/model/body-v2.js`.
 - Verified: v2 match frames byte-identical to 0.17.1 (180 frames); 36 poses v2 | v3 | 3D from the game camera, with kits, hair styles and keepers; frame cost +0.3 to +1 ms of about 10 on the software renderer (not measured on a real GPU). Test `browser-u69-model-v3`. Tools `u69-models.mjs`, `u69-match.mjs`, `u69-video.py`; results in `docs/tracking/rounds/U69/`.
 - Open: v3 as the default waits for the owner; the ground shadow is still v2's.
+
+## U69/release-0.18.0 — 2026-12-22
+- Model v3 is the default (owner's decision; `?model=v2` keeps the previous figure). `src/version.js` 0.18.0; Hosting version dc8e160e7de92daf. Checked live: version, changed files identical to the repo, a match on v3 without console errors, `/.env` 404. main fast-forwarded to the branch.
+- `browser-model-v2` expects v3 by default. All browser tests pass; known: `match-view` test 2, `manager-m4-cpu` test 7 (time limit).

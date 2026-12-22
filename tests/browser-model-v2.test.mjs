@@ -4,7 +4,7 @@
 //    mode and the #poses-model select work, and v2 differs from v1 for the same pose;
 //  - ?scene=match&cpu=1&model=v2 boots a match on the v2 pass (figures in the G-buffer);
 //  - ?view=3d&model=v2 (attract demo in 3D) boots without errors;
-//  - the default (no ?model) stays on v1.
+//  - the default (no ?model) is v3 since U69; ?model=v2 / v1 keep the older figures.
 // Screenshots go to SU_SHOT_DIR when set.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -81,7 +81,7 @@ test('character model v2: poses inspector, match, 3D view', async (t) => {
     });
 
     await t.test('default match uses v2; ?model=v1 keeps the original figures', async () => {
-      for (const [q, want] of [['', 'v2'], ['&model=v1', 'v1']]) {
+      for (const [q, want] of [['', 'v3'], ['&model=v2', 'v2'], ['&model=v1', 'v1']]) {
         const { page, errors } = await boot(ctx, `${srv.url}/index.html?scene=match&cpu=1&seed=3${q}`);
         await ticks(page, 5);
         assert.equal(await page.evaluate(() => __SU.renderer.charModel), want);

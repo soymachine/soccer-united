@@ -44,7 +44,7 @@
 // boxed double) only runs when enabled.
 //   r.palette                     // PaletteBuilder (add kit colours / ramps; re-uploaded automatically)
 //   r.projection(out)             // world m → clip matrix for the current camPx (3D passes)
-//   r.charModel / r.setCharModel('v1'|'v2')   // character model (default v2; `?model=v1` via render/char-model.js).
+//   r.charModel / r.setCharModel('v1'|'v2')   // character model (default v3 since U69; `?model=v1` via render/char-model.js).
 //                                 // v2 = passes/characters-v2.js + its shadow caster; needs the body
 //                                 // definition loaded first (engine/model/body-v2.js loadBodyDef)
 

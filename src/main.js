@@ -122,7 +122,7 @@ async function boot() {
   // must be loaded before a renderer switches to it (engine/model/body-v2.js).
   if (params.raw.model !== 'v1') {
     try { await (await import('./engine/model/body-v2.js')).loadBodyDef(); } catch (e) { console.warn('model v2 unavailable, v1 figures:', e); }
-    if (params.raw.model === 'v3') { try { await (await import('./engine/model/body-v2.js')).loadAnatDef(); } catch (e) { console.warn('model v3 unavailable, v2 figures:', e); } }
+    if (params.raw.model !== 'v2') { try { await (await import('./engine/model/body-v2.js')).loadAnatDef(); } catch (e) { console.warn('model v3 unavailable, v2 figures:', e); } }
   }
 
   // ---- Scale profile (U1, D-U1-1) ----
