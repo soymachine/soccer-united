@@ -6424,5 +6424,6 @@ Stream G2 (UI-U21 §6.1 row G2): every INTERNATIONAL CUP screen and the TEAM EDI
 - Achievements (`feats.js`, PLAY → ACHIEVEMENTS): 22, half on the pitch (one player against the computer) and half as a manager; kept in the browser.
 - THE GOALS on the full-time card (`replay.js` keep / clipAt, `scenes/play.js`): up to eight goals of an offline match, as they were seen.
 - Tests: new `tests/u80.test.mjs`. Video `rounds/U80/premios.mp4`.
-- Verification: the new tests of U78, U79 and U80 pass; the full run of all node and browser files was still going when this was committed.
+- Verified on the final code of U78-U80: the 170 node files and the 28 browser files. Two time limits failed with the machine loaded (`critic-b2-net` step p99, `manager-m4-cpu` summer opening) and pass alone.
+- Goals, computer against computer, 120 matches on HUGE: 0.46 a match before U75, 0.45 now; shots 3.85 → 3.24, fouls 4.8 → 5.8.
 - Open: the menu tune and the chants have not been listened to by a person; goals are not kept in online matches.
