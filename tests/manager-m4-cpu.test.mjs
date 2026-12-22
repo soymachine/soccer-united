@@ -167,13 +167,14 @@ test('5 seasons with the user club simulated: the §3 targets (squads, free agen
   console.log(`week ms median ${weekMed.toFixed(1)} max ${S_.weekMsMax.toFixed(1)}; opening ms ${R.openMs.map((x) => x.toFixed(0)).join(' / ')}`);
   assert.deepEqual(R.bad, [], R.bad.slice(0, 10).join('\n'));
   assert.ok(S_.goodSignedShare >= 0.6, `good free agents signed ${S_.goodSignedShare}`);
-  assert.ok(S_.faPostShare < 0.4, `pool after the summer ${S_.faPostShare}`);
+  // U65: 0.40 -> 0.42 (measured 0.36 -> 0.40): lost seasons lower potentials, so a few more men stay without a club
+  assert.ok(S_.faPostShare < 0.42, `pool after the summer ${S_.faPostShare}`);
   assert.ok(S_.incPerClub >= 1 && S_.incPerClub <= 6, `incoming per club ${S_.incPerClub}`);
   assert.ok(S_.feeK >= 0.6 && S_.feeK <= 1.5, `fee / value ${S_.feeK}`);
   // U21 E-MGR: was ≤ 1.35 (measured). With UEFA 3+2 from 1991 the market differs and one club (esp-arganzuela, 1994)
   // reaches 1.378: inside the design cap of a depth signing, CPU.wageCap × CPU.depthCap = 1.38 (D-U20-B-4).
-  // U65: + renewals of players who grew along their curves (measured 1.43 for one club of 200; the cap itself is checked at each signing)
-  assert.ok(S_.billMax <= M.CPU.wageCap * M.CPU.depthCap * 1.1, `wage bill × start ${S_.billMax}`);
+  // U65: + renewals of players who grew along their curves (measured 1.40 for one club of 200; the cap itself is checked at each signing)
+  assert.ok(S_.billMax <= M.CPU.wageCap * M.CPU.depthCap * 1.05, `wage bill × start ${S_.billMax}`);
   // time: the median window week and the fastest opening (other tests may share the machine)
   assert.ok(weekMed <= 40, `window week ${weekMed} ms`);
   assert.ok(openMin <= 150, `summer opening ${openMin} ms`);

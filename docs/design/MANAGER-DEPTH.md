@@ -71,11 +71,14 @@ the best 58.3; injured per match 0.43 normal, 0.25 light, 0.64 hard.
 | Cup | Clubs | Rounds due after (share of the league) | Who |
 |---|---|---|---|
 | National (SPANISH CUP...) | 32 | .12 .3 .5 .7 .9 | first division + best of the second; the user's club always |
-| CONTINENTAL CUP | 16 | .2 .4 .6 .8 | places 1–3 of the five first divisions + 1 |
-| MERIDIAN CUP | 16 | .2 .4 .6 .8 | places 4–6 + the national cup winner |
+| CONTINENTAL CUP | 16 | spread from .1 to .94 | places 1–3 of the five first divisions + 1 |
+| MERIDIAN CUP | 16 | spread from .1 to .94 | places 4–6 + the national cup winner |
 
 - First season: by reputation. Only one European cup is kept: the user's, else the Continental to follow.
-- One match per tie; a lower division plays at home. Level: extra time and penalties, on the pitch the match rules of WORLD FINALS (`knockout`).
+- **Europe over two legs (U65)**, away goals count double, then extra time and penalties in the second leg (`legs.js`, one rule for the engine and the manager). The final is one match (Meridian Cup: two legs).
+- Continental Cup by year (`events.js`, field `euro`; `FORMATS`): 1990 knockout; **1991 two groups of four after the round of 16, winners to the final**; 1993 the first two of each to the semi-finals; 1994 four groups first, then quarter-finals. A win is worth 2 points, 3 from 1995.
+- A career saved with a single-match European cup finishes it that way.
+- National cup: one match per tie; a lower division plays at home. Level: extra time and penalties, on the pitch the match rules of WORLD FINALS (`knockout`).
 - A tie is the user's next fixture when it is due (`nextUserFixture`, field `cup`) and is not a matchday: `c.md`, the market and the works stand still. Fatigue, injuries and form do count.
 - Money: half the gate (more in later rounds) and a prize per round won. Board: +1.5 / +2 a round, +8 the cup, −4 out against a lower division. Reputation: +0.1 / +0.2 / +0.4.
 - Honours (`c.cups.honours`): cups and league titles, kept for the whole career.

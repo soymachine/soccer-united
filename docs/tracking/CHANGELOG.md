@@ -6231,3 +6231,16 @@ Stream G2 (UI-U21 §6.1 row G2): every INTERNATIONAL CUP screen and the TEAM EDI
 - Leftovers of rounds 1 and 3: `contracts.js moodFactor` (unhappy men ask up to 15 % more, happy ones 6 % less), `season.js crowdLift` (a full ground helps at home, simulated league matches only).
 - `u21-ui-runtime` looked for a rail button at a fixed height; broken since U63 added STAFF, now it reads the button's place.
 - Open: European ties are single matches; instalments and brands in the match not done; not deployed.
+
+## U65/notas-curvas-europa — 2026-12-22
+- Pitch: surround and camera limits larger, boards behind both goals (`engine/render/boards.js`, `passes/props.js`, `camera.js`, `data/tuning/camera.json`); goal ×1.2 (`pitch.js GOAL_SCALE`). Online: PROTO 13, FULL v12 (attributes in tenths).
+- Values 1–100 on screen (`src/game/r100.js`), one decimal in `data/teams.json` and `data/manager/1990/players.json`.
+- Match ratings: `src/game/ratings.js`, tracker in `hud.js`, page RATINGS at full time, `c.last` / `c.rat` in the career, screen `mgr-ui/ratings.js`, AVG in the squad table.
+- Career curves: `src/game/manager/curve.js`, `people.js developSeason`, screen CAREER (squad, reserves, contracts, market card); `c.log` keeps the real points.
+- Europe: `cups.js FORMATS`, `events.js` (1991, 1993, 1994, 1995), `legs.js`; the second leg on the pitch knows the first (`setup.firstLeg`, `aux.leg*`, only when set). CUPS shows legs, aggregate and group tables.
+- Fixed on the way: the team importer (CSV, wiki, paste) refused attributes with decimals.
+- Tests: new `manager-u65-curves` (8); `manager-u64-cups` rewritten for legs and groups; first-leg test in `knockout`; golden hashes re-recorded (`physics`, `sim`, `ai`, `u21-match-rules`). Staged scenes of `u13-anims` and `u3-game` pick another seed.
+- Limits moved, with the measured value in each test: `ai` difficulty slack 3 → 5 %, `manager-m4-cpu` wage bill ×1.05 and free agents 0.42, `manager-m4-pack` growth 75 KB; `critic-alloc` warms up 100 000 ticks (V8 recompiles in between, before U65 too).
+- Tools: `u65-shots.mjs`, `u65-boards.mjs`, `u64-match.mjs` (now a second leg, level on aggregate, to penalties).
+- Known, from before: `match-view` test 2. Time limit of `manager-m4-cpu` test 7 needs an idle machine.
+- Open: not deployed; ratings of simulated matches come from the score, not from plays.

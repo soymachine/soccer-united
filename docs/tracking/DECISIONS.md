@@ -2570,3 +2570,18 @@ browser tests.
 
 ## D-U64-2 — A sacking is not the end (2026-12-22)
 - Two or three smaller clubs always call. The new club starts from its own state; only the manager's name, honours and scouts travel.
+
+## D-U65-1 — Goal 20 % wider and higher (2026-12-22)
+- Owner request. `data/tuning/gameplay.json`; the pitch itself keeps its size: the surround and the camera limits grow, so the boards behind both goals come into view. CPU matches: 1.17 → 1.37 goals.
+
+## D-U65-2 — 1–100 only on screen (2026-12-22)
+- Data, engine and saves keep 1..10 with one decimal, shown × 10. Every tuning constant, threshold and older save stays valid. The first decimal was spread in the shipped squads, so equals of before now differ.
+
+## D-U65-3 — Two legs and the group stage by year (2026-12-22)
+- The formats follow the real calendar (1991, 1993, 1994). Seven to eleven European dates a season are accepted, they were asked for. The ties are still not matchdays (D-U64-1).
+
+## D-U65-4 — The curve is a fixed promise (2026-12-22)
+- The curve never moves; the real level does, and the graph shows both. Good seasons may go over it, lost ones cost potential for good. CPU players get a seeded season instead of ratings: only the user's matches are kept.
+
+## D-U65-5 — Ratings only read the match (2026-12-22)
+- The tracker lives in the HUD and reads events; the simulation, its hashes and the online protocol know nothing about it.

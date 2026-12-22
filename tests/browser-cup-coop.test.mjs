@@ -90,7 +90,7 @@ test('online co-op cup: room from the cup, guest mirrors the hub, both play the 
     for (const p of [host, guest]) await p.waitForFunction(() => __SU.game.flow() === 'match:full', null, { timeout: 60000 });
     await guest.waitForTimeout(300);
     await shot(guest, '06-guest-fulltime');
-    assert.deepEqual(await guest.evaluate(() => __SU.game.menus.items().map((i) => i.label)), ['CONTINUE', 'MAIN MENU']);
+    assert.deepEqual(await guest.evaluate(() => __SU.game.menus.items().map((i) => i.label)), ['CONTINUE', 'MAIN MENU', 'RATINGS']);
     await guest.waitForFunction(() => __SU.game.menus.cup.cup.cur === 1, null, { timeout: 10000 });
     const hc2 = await host.evaluate(() => JSON.stringify(__SU.game.menus.cup.cup));
     assert.equal(await guest.evaluate(() => JSON.stringify(__SU.game.menus.cup.cup)), hc2, 'result recorded on the host and pushed');

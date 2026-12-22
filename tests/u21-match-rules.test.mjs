@@ -104,13 +104,13 @@ test('U21 rules absent / empty: the pre-U21 engine, hash for hash (pinned from t
       T.ai.formations.boxFloor_m = 0; R.pin = undefined; R.follow = undefined; R.gapRun = undefined; R.dummy = undefined; T.ai.utility.throughShort = undefined;
       u57off(); u58off();
       const st = play(extra);
-      assert.deepEqual(st.score, [1, 0]);   // U65: goal ×1.2 and ratings with one decimal (was [0, 1], 2622139361)
-      assert.equal(hashState(st), 2750903212, JSON.stringify(extra));
+      assert.deepEqual(st.score, [0, 0]);   // U65: goal ×1.2 and ratings with one decimal (was [0, 1], 2622139361)
+      assert.equal(hashState(st), 723762398, JSON.stringify(extra));
     } finally { G.dribble.firstTouch.enabled = ft0; G.kicks.thruPass.ahead_m = ah0; G.kicks.throwIn.toMate = tm0; T.ai.roles.receive.brake = rb0; T.ai.carrier.shotErr = se0; T.ai.roles.turbo = tb0;
       [T.ai.formations.boxFloor_m, R.pin, R.follow, R.gapRun, R.dummy, T.ai.utility.throughShort] = JSON.parse(u55); u57back(); u58back(); }
     const st = play(extra);
-    assert.deepEqual(st.score, [0, 0]);   // U58 foul run-on / last-man red / kick-off to a mate: was 1-0; U57 run-on / power / cushion / free-kick set-up: was 0-1; U55 low block + its attack: was 0-0; U54 CPU turbo: was 0-1; U27 CPU strike error (ai.carrier.shotErr): was 0-0
-    assert.equal(hashState(st), 141740712, `U22 + U25 + U26 + U27 + U54 + U55 + U57 + U58 ${JSON.stringify(extra)}`);   // U58 (D-U58-1..3), was 3856102076; U57 (D-U57-*), was 2528535627; U55 low block + its attack (D-U55-*), was 3955155204; U54 CPU turbo (D-U54-2), was 4180694251; U27 CPU strike error, was 2237975688; U26 braking receiver, was 2565690641; U25 throwIn.toMate (R0 throw fix), was 1428595346
+    assert.deepEqual(st.score, [1, 2]);   // U65 goal, tenths: was 0-0; U58 foul run-on / last-man red / kick-off to a mate: was 1-0; U57 run-on / power / cushion / free-kick set-up: was 0-1; U55 low block + its attack: was 0-0; U54 CPU turbo: was 0-1; U27 CPU strike error (ai.carrier.shotErr): was 0-0
+    assert.equal(hashState(st), 2581971658, `U22 + U25 + U26 + U27 + U54 + U55 + U57 + U58 ${JSON.stringify(extra)}`);   // U65 (D-U65-1, 2), was 141740712; U58 (D-U58-1..3), was 3856102076; U57 (D-U57-*), was 2528535627; U55 low block + its attack (D-U55-*), was 3955155204; U54 CPU turbo (D-U54-2), was 4180694251; U27 CPU strike error, was 2237975688; U26 braking receiver, was 2565690641; U25 throwIn.toMate (R0 throw fix), was 1428595346
   }
 });
 

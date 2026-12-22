@@ -152,8 +152,8 @@ function chargeFoul(o = {}) {
     if (o.run !== false) inputFromVector(1, 0, false, false, inp); else { inp.mag = 0; }
     if (st.phase === 'play') { a.vx = (o.run !== false ? 9 : 0) + 6; a.vy = 0; if (o.run !== false && t < 40) { v.vx = Math.max(v.vx, 8.5); } }
     const sp = Math.hypot(v.vx, v.vy);
-    const ev = ctx.step(st, [null, inp]);
-    for (const e of ev) if (e.kind === 'foul') { r.foul = true; r.speed = sp; }
+    const acts0 = st.players.map((p) => p.act), ev = ctx.step(st, [null, inp]);
+    for (const e of ev) if (e.kind === 'foul') { r.foul = true; r.staged ??= e.victim === 19 && (o.run === false ? e.by === 2 : acts0[e.by] !== 'slide' && st.players[e.by].act !== 'slide'); r.speed = sp; }
     if (v.act === 'roll' && !r.rolled && o.onRoll) o.onRoll(v);
     if (v.act === 'roll') r.rolled = true;
     if (r.acts[r.acts.length - 1] !== v.act) r.acts.push(v.act);
@@ -170,9 +170,12 @@ test('roll: a hard foul on a fast runner rolls him (forced p), then down / getup
   assert.ok(hard.rolled, `rolled: ${hard.acts.join(' ')}`);
   const i = hard.acts.indexOf('roll');
   assert.deepEqual(hard.acts.slice(i, i + 3), ['roll', 'down', 'getup']);
-  const slow = chargeFoul({ card: true, run: false, T: rollT({ base: 1, max: 1 }) });
+  // U65: the first seed where the foul on 19 is the staged one: by 2 on the standing man, without a slide on the runner
+  // (attributes in tenths: in seed 5 another man gets there first)
+  const staged = (o) => { let r; for (let seed = 5; seed < 45 && !r?.staged; seed++) r = chargeFoul({ ...o(), seed }); assert.ok(r.staged, 'a staged foul'); return r; };
+  const slow = staged(() => ({ card: true, run: false, T: rollT({ base: 1, max: 1 }) }));
   assert.ok(slow.foul && !slow.rolled, `standing victim never rolls (${slow.speed.toFixed(2)} m/s) ${slow.acts.join(' ')}`);
-  const soft = chargeFoul({ card: false, T: rollT({ base: 1, max: 1, hardClosing_mps: 99 }) });
+  const soft = staged(() => ({ card: false, T: rollT({ base: 1, max: 1, hardClosing_mps: 99 }) }));
   assert.ok(soft.foul && !soft.rolled, `a soft foul (no slide, no card, slow closing) never rolls: ${soft.acts.join(' ')}`);
 });
 

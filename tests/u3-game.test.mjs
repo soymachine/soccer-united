@@ -315,7 +315,7 @@ test('codec: snapshot stays 215 B and carries the referee exactly; FULL v3 carri
     assert.equal(out.players[i].sentOff, q.players[i].sentOff); assert.equal(out.players[i].ctrl, q.players[i].ctrl);
   }
   const full = encodeFull(st), back = decodeFull(full, createMatch(SET()));
-  assert.equal(full[1], 11, 'FULL v11 (U16/R1: + player skill / skCd, ctl prevSpr / sprT / sprA; v10 U11: + ctl gk / prevGk / gkH bits; v9 U10: + player sprint energy spr; v8 U9: + ctl loftT / thruT / prevThru / assist / asOwn / tx / ty; v7 U7: + ctl.shootT / lockK; v6 U6: + per-player instructions, ball options, substitutions; v5 U5: + tactics, duties, 10 attributes)');
+  assert.equal(full[1], 12, 'FULL v12 (U65: attributes in tenths; v11 U16/R1: + player skill / skCd, ctl prevSpr / sprT / sprA; v10 U11: + ctl gk / prevGk / gkH bits; v9 U10: + player sprint energy spr; v8 U9: + ctl loftT / thruT / prevThru / assist / asOwn / tx / ty; v7 U7: + ctl.shootT / lockK; v6 U6: + per-player instructions, ball options, substitutions; v5 U5: + tactics, duties, 10 attributes)');
   assert.equal(hashState(back), hashState(st));
   assert.deepEqual(back.referee, st.referee);
   assert.equal(back.aux.red0, 1);
@@ -324,7 +324,7 @@ test('codec: snapshot stays 215 B and carries the referee exactly; FULL v3 carri
 test('loopback host + guest with a red card: guest gets the card event, the sent-off flag and the referee; keyframes match', () => {
   const T = loadData().T;
   T.gameplay.tackle.chBase = 0.9; T.gameplay.tackle.yellowSeverity = 0.2; T.gameplay.tackle.redSeverity = 1.0;
-  const setup = matchSetup(D.teams, { seed: 5,   /* U57: seed 11 draws none after the bot tackles with B (5, 7, 8, 10, 13 do); U55: seed 10 draws none after the low-block line and its attack (5, 6, 11, 13, 14 do); U54: seed 9 draws none after the CPU turbo / loose-ball hand-over (5, 6, 10-12 do); U24: seed 7 draws none after the human pass / throw-in changes (5, 6, 9-11 do); U15: seed 6 draws none after the U15 AI roles (5, 7–11 do); U9: seed 5 draws none with the SHOOT-bar test bot; U4-fix-game: seed 3 drew no red after the tap/hold and foul-sequence tuning; U5b-game: seed 4 draws none after the U5b AI tuning (seeds 5–8 do) */ home: 'BRA', away: 'SCO', humans: [{ team: 0 }, { team: 1 }], halfLength_s: 150 });
+  const setup = matchSetup(D.teams, { seed: 8,   /* U65: seed 5 draws none with the bigger goal and attributes in tenths (7, 8, 10, 13, 14 do); U57: seed 11 draws none after the bot tackles with B (5, 7, 8, 10, 13 do); U55: seed 10 draws none after the low-block line and its attack (5, 6, 11, 13, 14 do); U54: seed 9 draws none after the CPU turbo / loose-ball hand-over (5, 6, 10-12 do); U24: seed 7 draws none after the human pass / throw-in changes (5, 6, 9-11 do); U15: seed 6 draws none after the U15 AI roles (5, 7–11 do); U9: seed 5 draws none with the SHOOT-bar test bot; U4-fix-game: seed 3 drew no red after the tap/hold and foul-sequence tuning; U5b-game: seed 4 draws none after the U5b AI tuning (seeds 5–8 do) */ home: 'BRA', away: 'SCO', humans: [{ team: 0 }, { team: 1 }], halfLength_s: 150 });
   const hostState = createMatch(setup);
   const link = createLoopback({ latencyMs: 60, jitterMs: 10, loss: 0.03, seed: 7 });
   const { host, guest } = wireLoopback(link, { T, state: hostState, sim: createSim(T) },

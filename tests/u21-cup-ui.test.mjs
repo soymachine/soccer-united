@@ -224,7 +224,7 @@ test('team editor: paste a CSV → edit (text boxes, steppers, kit menu) → sav
     // player: number stepper, attribute stepper, XI toggle
     const p = h.editor.team.players[h.editor.psel], sp = p.speed;
     h.click('ed:a:speed:inc'); h.draw();
-    assert.equal(p.speed, Math.min(10, sp + 1));
+    assert.equal(p.speed, Math.min(10, Math.round(10 * sp + 1) / 10));   // U65: one point of 1-100
     h.click('ed:pxi'); h.draw();
     assert.equal(h.editor.team.players.filter((q) => q.starter).length, 10);
     h.click('ed:pxi'); h.draw();

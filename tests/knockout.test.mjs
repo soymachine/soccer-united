@@ -318,3 +318,17 @@ test('HUD: EXTRA TIME at the break, 90+ minutes, PENALTIES panel and the winner'
   const L = createLayer(320, 256);
   hud.drawCard(L, 'full', st, 0);       // with the shootout line; must not throw
 });
+
+test('U65: the second leg of a tie: level counts both legs and away goals; the winner is the one on aggregate', () => {
+  const at90 = (score, firstLeg) => {
+    const st = newMatch({ knockout: true, firstLeg }), log = run(st, { onTick: (s) => { if (s.half <= 2) { s.score[0] = score[0]; s.score[1] = score[1]; } } });
+    return { st, et: log.some((e) => e.half >= 3), r: matchResult(st) };
+  };
+  const a = at90([1, 0], [0, 3]); assert.equal(a.et, false); assert.equal(a.r.winner, 1, 'won the night, out on aggregate');
+  const b = at90([1, 0], [1, 2]); assert.equal(b.et, false); assert.equal(b.r.winner, 0, '2-2, away goals');
+  const c = at90([1, 1], [2, 2]); assert.equal(c.et, false); assert.equal(c.r.winner, 0, '3-3: the home side scored two away');
+  const d = at90([1, 0], [0, 1]); assert.equal(d.et, true, 'level in everything'); assert.ok(d.r.winner >= 0);
+  // carried by clone and by the hash; nothing at all in a match without a first leg
+  const st = newMatch({ knockout: true, firstLeg: [1, 2] }), k = clone(st); assert.equal(k.aux.leg1, 2); assert.equal(hashState(k), hashState(st));
+  k.aux.leg1 = 3; assert.notEqual(hashState(k), hashState(st)); assert.ok(!('leg' in newMatch({ knockout: true }).aux) && !('leg' in newMatch({ firstLeg: [1, 2] }).aux));
+});

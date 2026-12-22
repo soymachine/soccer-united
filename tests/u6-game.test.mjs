@@ -375,7 +375,7 @@ test('stat estimation sanity on the 1986 + 1998 fixture squads (8 teams)', (t) =
       assert.ok(validateTeam(team, { formations: FORMS }).ok, `${team.name}`);
       teamsN++;
       for (const p of team.players) {
-        for (const a of ATTRS) assert.ok(Number.isInteger(p[a]) && p[a] >= 1 && p[a] <= 10, `${p.name} ${a}`);
+        for (const a of ATTRS) assert.ok(Math.abs(10 * p[a] - Math.round(10 * p[a])) < 1e-9 && p[a] >= 1 && p[a] <= 10, `${p.name} ${a}`);
         pos[p.pos].push(p);
       }
       const sorted = team.players.filter((p) => p.pos !== 'GK' && p.caps !== undefined).sort((a, b) => b.caps - a.caps);

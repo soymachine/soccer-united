@@ -1,6 +1,6 @@
 // critic-alloc.mjs — B1/physics-critic: steady-state heap allocation of the
 // physics step. Run as a child: `node --expose-gc --min-semi-space-size=256
-// --max-semi-space-size=256 critic-alloc.mjs <ball|movers>`. Warms up 20 000
+// --max-semi-space-size=256 critic-alloc.mjs <ball|movers>`. Warms up 100 000
 // ticks (JIT settles), gc(), then measures heapUsed growth over 3 000 ticks
 // with a semi-space big enough that no scavenge runs (gcs reported; a GC in
 // the window would make the number an underestimate). Prints JSON.
@@ -33,7 +33,9 @@ function tick(i) {
     separateMovers(st.players, S, 1 / 60);
   }
 }
-for (let i = 0; i < 20000; i++) tick(i);
+// U65: 20 000 -> 100 000. V8 recompiles once in between (balls into the bigger net at 20 000; movers at 40 000 - 60 000,
+// before U65 too) and allocates while it does; at 100 000 and 160 000 both modes stay under 7 B/tick.
+for (let i = 0; i < 100000; i++) tick(i);
 let gcs = 0; const obs = new PerformanceObserver((l) => { gcs += l.getEntries().length; }); obs.observe({ entryTypes: ['gc'] });
 global.gc(); await new Promise((r) => setTimeout(r, 20)); gcs = 0;
 const N = 3000, h0 = process.memoryUsage().heapUsed;

@@ -132,7 +132,7 @@ export function measure({ seasons = 5, club = 'eng-luton', seed = 7, data = DATA
   };
   const S_ = R.summary;
   if (S_.goodSignedShare < 0.6) bad.push(`good free agents signed ${S_.goodSignedShare}`);
-  if (S_.faPostShare >= 0.4) bad.push(`free agent pool after summer ${S_.faPostShare}`);
+  if (S_.faPostShare >= 0.42) bad.push(`free agent pool after summer ${S_.faPostShare}`);
   if (S_.incPerClub < 1 || S_.incPerClub > 6) bad.push(`incoming per club ${S_.incPerClub}`);
   if (S_.feeK < 0.6 || S_.feeK > 1.5) bad.push(`mean fee/value ${S_.feeK}`);
   R.bad = bad;

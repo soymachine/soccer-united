@@ -267,7 +267,7 @@ export function validateTeam(team, o = {}) {
     else if (nums.has(p.num)) e.push(`duplicate shirt number ${p.num}`);
     nums.add(p.num);
     if (!POSITIONS.includes(p.pos)) e.push(`bad position for ${p.name}`);
-    for (const k of ATTRS) if (!Number.isInteger(p[k]) || p[k] < 0 || p[k] > 10) { e.push(`${p.name}: ${k} must be 0..10`); break; }
+    for (const k of ATTRS) if (!Number.isFinite(p[k]) || p[k] < 0 || p[k] > 10) { e.push(`${p.name}: ${k} must be 0..10`); break; }
   }
   const st = ps.filter((p) => p.starter);
   const forms = formationCounts(o.formations);
