@@ -522,7 +522,13 @@ export function thruPlan(T, BP, state, i, ang, f, hi, out = _tp, R = T.gameplay.
   // speed follows the longer distance); R.freeKickMul does it for a free kick's lofted ball only
   let mul = R.powerMul ?? 1;
   if (R.freeKickMul && state.phase !== 'play' && state.restart?.kind === 'freekick') mul *= R.freeKickMul;
-  const b = state.ball, p = state.players[i], D = lerp2(R.dist_m, f) * mul;
+  const b = state.ball, p = state.players[i];
+  let D = lerp2(R.dist_m, f) * mul;
+  // U66 (D-U66-4): a fine passer's lofted ball bends a little toward the mate it is meant for
+  if (hi && R.assist && p.attr.passing >= R.assist.from) {
+    _as[0] = ang; _as[1] = D;
+    if (loftAssist(state, i, R.assist)) { ang = _as[0]; D = _as[1]; }
+  }
   const tx = clamp(b.x + cos(ang) * D, 1, WIDTH - 1), ty = clamp(b.y + sin(ang) * D, 1, LENGTH - 1);
   const d = dist(b.x, b.y, tx, ty);
   let best = -1, bt = R.rcvMax_s ?? 3;
@@ -549,6 +555,33 @@ export function thruPlan(T, BP, state, i, ang, f, hi, out = _tp, R = T.gameplay.
     out[2] = clamp(vt > va ? vt : va, R.v_mps[0] * mul, R.v_mps[1] * mul); out[3] = 0;
   }
   return out;
+}
+
+const _as = new Float64Array(2);
+/**
+ * U66 (D-U66-4, owner: "a player with a high passing value, 85 to 100, could make a small adjustment on a free
+ * lofted pass to steer it to a likely receiver, if there is one"): kicks.loftPass.assist. _as = [angle, distance]
+ * of the ball as aimed. The likely receiver: the mate whose spot when the ball lands (his run over flight_s,
+ * + ahead_m along the pass) lies nearest the aimed one, within cone_deg and span_m. The ball is steered toward
+ * that spot by at most turn_deg and shift_m (each [at passing `from`, at 10]): a nudge, the stick and the bar still
+ * decide; nobody near the aim → untouched. No PRNG; the HUD aim line reads the same plan, so it shows the nudge.
+ */
+function loftAssist(state, i, A) {
+  const b = state.ball, p = state.players[i], k = clamp((p.attr.passing - A.from) / (10 - A.from), 0, 1);
+  let bs = 1, ba = 0, bd = 0, found = false;
+  for (let j = p.team * 11 + 1; j < p.team * 11 + 11; j++) {
+    const q = state.players[j];
+    if (j === i || q.sentOff || isScripted(q.act)) continue;
+    const t = A.flight_s, ex = q.x + q.vx * t - b.x, ey = q.y + q.vy * t - b.y, d = sqrt(ex * ex + ey * ey);
+    if (d < A.min_m) continue;
+    const da = wrapAngle(atan2(ey, ex) - _as[0]), dd = d + A.ahead_m - _as[1];
+    const ua = da / (A.cone_deg * DEG), ud = dd / A.span_m, sc = ua * ua + ud * ud;
+    if (sc < bs) { bs = sc; ba = da; bd = dd; found = true; }
+  }
+  if (!found) return false;
+  const ma = lerp2(A.turn_deg, k) * DEG, md = lerp2(A.shift_m, k);
+  _as[0] += clamp(ba, -ma, ma); _as[1] += clamp(bd, -md, md);
+  return true;
 }
 
 /**

@@ -85,12 +85,12 @@ export const CORNER_ARC_R = 1;                             // m
  * rendering. halfWidth is from the centre to the INNER post face.
  */
 const LEGACY_GOAL = Object.freeze({ halfWidth: 5.0, crossbarZ: 2.5, depth: 1.7, backBarZ: 1.65 });
-/** U65 (owner: "the goal 20 % bigger"): size of the goal on top of the legacy one (width, height, depth) in every non-legacy profile. */
-export const GOAL_SCALE = 1.2;
-/** U65: the advertising boards behind each goal line (view/ads.js): metres from the line, height, thickness of the top edge (px). */
-export const BOARDS = Object.freeze({ dist_m: 5, height_m: 1, cap_px: 1 });
+/** U65 (owner: "the goal 20 % bigger"), U66 ("somewhat bigger" still: 1.2 → 1.32): size of the goal on top of the legacy one (width, height, depth) in every non-legacy profile. */
+export const GOAL_SCALE = 1.32;
+/** U65: the advertising boards behind each goal line (engine/render/boards.js; U66: 1 → 1.85 m, room for a mark and big letters): metres from the line, height, thickness of the top edge (px). */
+export const BOARDS = Object.freeze({ dist_m: 5, height_m: 1.85, cap_px: 1 });
 export const GOAL = {
-  halfWidth: 5.0,        // m → mouth 10.0 m between inner post faces (legacy; ×GOAL_SCALE in the game: 12 m × 3 m)
+  halfWidth: 5.0,        // m → mouth 10.0 m between inner post faces (legacy; ×GOAL_SCALE in the game: 13.2 m × 3.3 m)
   postRadius: 0.06,      // m (posts and bar are capsules, §4.8)
   crossbarZ: 2.5,        // m, crossbar height (18 px)
   depth: 1.7,            // m behind the goal line to the back bar

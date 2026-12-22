@@ -158,7 +158,7 @@ export function createAnimator({ lib, T, rig = null, blend = null, tuning = null
     action: null,                 // { clip, t, rate, tAlign, holdEnd, released }
     fade: 1, fadeDur: C.crossfade_s, fading: false, reachFrom: armBase,
     lean: 0, lookYaw: 0, prevSpeed: 0, blendSpeed: 0,
-    plant: [{ on: false, w: 0, x: 0, y: 0, z: 0, rel: 0 }, { on: false, w: 0, x: 0, y: 0, z: 0, rel: 0 }],
+    plant: [{ on: false, w: 0, x: 0, y: 0, z: 0, rel: 0, stand: false, fc: 9.5, fs: 9.5 }, { on: false, w: 0, x: 0, y: 0, z: 0, rel: 0, stand: false, fc: 9.5, fs: 9.5 }],
     lastFace: 0, hasOutput: false, lookW: 0,
     // QA/debug: what the IK did this update
     ik: { plant: [0, 0], kick: 0, kickMiss: 0, hands: 0 },
@@ -334,7 +334,9 @@ export function createAnimator({ lib, T, rig = null, blend = null, tuning = null
     // Blend speed follows the ground speed at ≤ blendAccel (a sudden stop or
     // a teleport must not snap idle ↔ sprint in one frame).
     const bMax = C.blendAccel_mps2 * dt;
-    S.blendSpeed += clamp(speed - S.blendSpeed, -bMax, bMax);
+    // U66 (D-U66-2, owner: "a player who stops must always go to idle"): below plantIdleSpeed the blend goes all
+    // the way to the idle clip (a crawl kept a share of the jog's stride)
+    S.blendSpeed += clamp((speed < C.plantIdleSpeed_mps ? 0 : speed) - S.blendSpeed, -bMax, bMax);
     locoWeights();
     let cyc = 0, wsum = 0;
     for (let i = 0; i < NL; i++) { const l = loco[i]; if (l.w > 0 && l.cyc) { cyc += l.w * l.cyc; wsum += l.w; } }
@@ -434,13 +436,18 @@ export function createAnimator({ lib, T, rig = null, blend = null, tuning = null
     // footPlantMaxSpeed (jog), its first runPlantKeys keys at run/sprint speeds.
     const fullPlant = speed < C.footPlantMaxSpeed_mps;
     const plantOn = C.footPlant && inLoco && inp.x !== undefined && (fullPlant || (C.runPlantKeys > 0 && speed < C.runPlantMaxSpeed_mps));
+    // U66: standing = the pure idle pose, no fade running: only then the feet are locked for the stand
+    const standing = speed < C.plantIdleSpeed_mps, settled = standing && S.blendSpeed <= 0 && !S.fading;
     const pl0 = fullPlant ? plantLoco : domLoco(), pc = pl0.clip;
     const pk = (Math.floor(S.phase * pc.nKeys + 1e-6) | 0) % pc.nKeys;
     for (let sd = 0; sd < 2; sd++) {
       const pl = S.plant[sd], an = LEG[sd][2];
       let down = false;
       if (plantOn) {
-        if (speed < C.plantIdleSpeed_mps) down = true;
+        // U66: a lock taken in the stride (or before the stop) is let go: the leg comes back to the idle
+        // stance and is locked there (it kept the stopped player in a running frame until he moved again)
+        // (and a stander who turns takes his feet with him: the old lock crossed his legs)
+        if (standing) down = settled && (pl.stand ? pl.fc === FR[3] && pl.fs === FR[4] : pl.w <= 0);
         else if (fullPlant) down = inRanges(pc.events.footDown[sd], pk);
         else { const si = pl0.stance[sd][pk]; down = si >= 0 && si < C.runPlantKeys; }
       }
@@ -451,8 +458,8 @@ export function createAnimator({ lib, T, rig = null, blend = null, tuning = null
         // run-speed plant: never lock below the rest ankle height (a low landing key would
         // hold the boot a row under the ground line while the body rises: 14-row frames)
         if (!fullPlant && pl.z < ankleRestZ) pl.z = ankleRestZ;
-        pl.on = true; pl.w = 1;
-      } else if (!down && pl.on) { pl.on = false; }
+        pl.on = true; pl.w = 1; pl.stand = standing; pl.fc = FR[3]; pl.fs = FR[4];
+      } else if (!down && pl.on) { pl.on = false; pl.stand = false; }
       if (!pl.on && pl.w > 0) pl.w = Math.max(0, pl.w - dt / Math.max(1e-3, C.plantRelease_s));
       if (pl.w > 0) {
         W[0] = pl.x - px; W[1] = pl.y - py; w2c(W, 0);
@@ -582,7 +589,7 @@ export function createAnimator({ lib, T, rig = null, blend = null, tuning = null
     S.action = null; S.fading = false; S.fade = 1; S.hasOutput = false; S.lean = 0; S.lookYaw = 0; S.lookW = 0;
     S.phase = 0; S.idlePhase = 0; S.prevSpeed = 0; S.blendSpeed = 0;
     rig.armExtra = armBase; S.reachFrom = armBase;
-    for (const p of S.plant) { p.on = false; p.w = 0; }
+    for (const p of S.plant) { p.on = false; p.w = 0; p.stand = false; }
   }
 
   return {

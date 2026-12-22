@@ -57,7 +57,8 @@ uniform ivec4 uLv;                      // frame levels (post −x, post +x, bar
 uniform ivec3 uFlagShape;
 uniform int uRampGoal, uRampFlag;
 uniform vec2 uKey;                      // KEY_MIN, KEY_MAX
-uniform highp usampler2D uAds;          // U65 boards: one row per pixel row (level), then the ramp id row; bottom end below the top one
+uniform highp usampler2D uAds;          // U65 boards: one row of colour codes per pixel row; bottom end below the top one
+uniform int uAdRamp;
 uniform ivec4 uBoard;                   // x0, rows, shadow rows, ramp 'shadow'
 flat in int vInst;
 out uvec4 o;
@@ -73,10 +74,10 @@ void main() {
     if (level < 0) discard;
     ramp = uint(uRampGoal);
   } else if (kind == 2) {                             // U65: p.y = end, p.z = world row of the foot
-    int h = int(p.z) - w.y, x = w.x - uBoard.x, row = int(p.y) * (uBoard.y + 1);
+    int h = int(p.z) - w.y, x = w.x - uBoard.x, row = int(p.y) * uBoard.y;
     if (h >= 0) {
-      level = int(texelFetch(uAds, ivec2(x, row + uBoard.y - 1 - h), 0).r);
-      ramp = texelFetch(uAds, ivec2(x, row + uBoard.y), 0).r;
+      int c = int(texelFetch(uAds, ivec2(x, row + uBoard.y - 1 - h), 0).r);   // U66: a colour code (boards.js defineBoardRamps)
+      level = c & 3; ramp = uint(uAdRamp + (c >> 2));
       key = goalKeyPx(p.z, float(h));
     } else {                                          // its shadow on the grass
       if (bayer2(w + ivec2(1 << 20)) > 0.6) discard;
@@ -187,6 +188,7 @@ export function createPropsPass(glc, { T, margin = 1, palette = null } = {}) {
       gl.uniform1i(u.uRampGoal, rampGoal);
       gl.uniform1i(u.uRampFlag, rampFlag);
       gl.uniform2f(u.uKey, KEY_MIN, KEY_MAX);
+      gl.uniform1i(u.uAdRamp, adsRamps ? adsRamps.base : 0);
       gl.uniform4i(u.uBoard, board.x0, board.rows, board.shadow, palette.ramp('shadow'));
       bindTexture(gl, 0, tex.tex, u.uInst);
       bindTexture(gl, 1, adsTex.tex, u.uAds);
