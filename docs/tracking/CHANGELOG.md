@@ -6332,3 +6332,7 @@ Stream G2 (UI-U21 §6.1 row G2): every INTERNATIONAL CUP screen and the TEAM EDI
 - Verified: node suite, 163 files, four failures: `sim-cold-alloc` (real, fixed as above); the time limit of `manager-m4-cpu` test 7 (only under load, passes alone); `u55-low-block` test 2 and `u66-tactics` test 4, which judged 1-2 fixed matches that now play out differently. Old and new builds compared over 14 matches (follow off / on 0.40 -> 0.27) and 80 matches (stamina cost 0.068 -> 0.080, +-0.013): no regression; the tests now use 7 and 24 matches with the same thresholds. (The round first reported two failures: the log was read before the run ended.) Browser suite, 28 files, on the released code: no failures.
 - Media: `docs/tracking/rounds/U72/antes-despues.mp4` (before = 0.18.1; `tools/qa/u72-video.mjs` + `.py`; staged scenes with chosen seeds, the steals with tackling 8 against dribbling 5).
 - Open: `sim` allocation TODO (item 15) unchanged in kind; about 1 in 4 ground passes is still intercepted, by design.
+
+## Release 0.19.0 — 2026-12-22
+- U72 (headers, ground pass, slide, bars, standing steal) deployed to hosting (version 040a808209bb6349) with the owner's approval; main fast-forwarded. PROTO 17: both players online need this version.
+- Verified live: version, the 16 changed files identical, `/.env` 404, title and a match without console errors.
