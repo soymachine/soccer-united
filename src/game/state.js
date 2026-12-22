@@ -283,6 +283,7 @@ export function makeAux(setup = {}, rngState = 0) {
     surf: cd.surf, wthr: cd.wthr, windX: cd.windX, windY: cd.windY,
     rSubs: rulesSubs(setup), bpRule: setup.rules?.backPass ? 1 : 0, bpBan: 0, bpBy: -1, bpT: 0,   // U21
     sim: setup.sim ? 1 : 0,   // U26
+    ...(setup.knockout && setup.firstLeg ? { leg: 1, leg0: setup.firstLeg[0] | 0, leg1: setup.firstLeg[1] | 0 } : {}),   // U65: the second leg of a tie
   });
 }
 const DEFAULT_ATTR = Object.freeze({ speed: 5, shooting: 5, passing: 5, tackling: 5, keeping: 5,
@@ -427,6 +428,7 @@ export function matchXI(team, lineup = null) { return lineupOf(team, lineup) ?? 
  * @param {number[][]} [setup.insts]        U6: [number[11]|null ×2] per-slot instruction bytes (tactics.encodeInst)
  * @param {object} [setup.ball]             U6: ball physics multipliers { speed, gravity, drag, friction, bounce, curl }
  * @param {boolean} [setup.knockout=false] knockout match: extra time + penalty shootout when level (aux.ko)
+ * @param {number[]} [setup.firstLeg]     U65: goals of the teams [0, 1] in the first leg (with setup.knockout; aux.leg, leg0, leg1)
  * @param {object} [setup.conditions]     U11: { surface, weather, windDir, windStr } (game/conditions.js; aux.surf/wthr/windX/windY)
  * @param {object} [setup.rules]          U21: per-match rules { maxSubs?: 1..11, backPass?: bool } (aux.rSubs / bpRule;
  *                                          absent = gameplay.match.maxSubs and no back-pass rule)
@@ -638,6 +640,7 @@ function copyMatch(d, s) {
   y.surf = x.surf ?? 0; y.wthr = x.wthr ?? 0; y.windX = x.windX ?? 0; y.windY = x.windY ?? 0;   // U11
   y.rSubs = x.rSubs ?? 0; y.bpRule = x.bpRule ?? 0; y.bpBan = x.bpBan ?? 0; y.bpBy = x.bpBy ?? -1; y.bpT = x.bpT ?? 0;   // U21
   y.sim = x.sim ?? 0;   // U26
+  if (x.leg || y.leg) { y.leg = x.leg ?? 0; y.leg0 = x.leg0 ?? 0; y.leg1 = x.leg1 ?? 0; }   // U65
   for (let t = 0; t < 2; t++) {
     const st = s.tac[t], dt = d.tac[t];
     for (let i = 0; i < TAC_KEYS.length; i++) dt[TAC_KEYS[i]] = st[TAC_KEYS[i]];
@@ -764,6 +767,7 @@ export function hashState(state) {
   if (state.aux) { const a = state.aux; for (let i = 0; i < AUX_KEYS.length; i++) h.q(a[AUX_KEYS[i]], Q.TIME); } else h.u32(0);
   // knockout bookkeeping: hashed only in knockout matches (normal-match goldens unchanged)
   if (state.aux && state.aux.ko) { const a = state.aux; h.u32(7); for (let i = 0; i < KO_AUX_KEYS.length; i++) h.q(a[KO_AUX_KEYS[i]] ?? 0, Q.TIME); }
+  if (state.aux && state.aux.leg) h.u32(65).i32(state.aux.leg0 | 0).i32(state.aux.leg1 | 0);   // U65
   // U11 match conditions: hashed only when not normal / clear / calm (older goldens unchanged)
   if (hasConditions(state.aux)) { const a = state.aux; h.u32(11); for (let i = 0; i < COND_AUX_KEYS.length; i++) h.q(a[COND_AUX_KEYS[i]] ?? 0, Q.TIME); }
   // U21 per-match rules: hashed only when a rule is set (matches without setup.rules unchanged)

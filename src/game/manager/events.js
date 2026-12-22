@@ -19,15 +19,19 @@ const all = 'all';
 /** The table (sorted by year). News lines: uppercase ASCII, ≤ 52 characters. */
 export const EVENTS = Object.freeze([
   { id: 'uefa32', year: 1991, leagues: all, set: { foreignRule: '3+2' }, news: 'NEW RULE: 3 FOREIGNERS + 2 ASSIMILATED (UEFA 3+2)' },
+  { id: 'eurogroups', year: 1991, leagues: all, set: { euro: 'g2' }, news: 'CONTINENTAL CUP: TWO GROUPS OF FOUR BEFORE THE FINAL' },   // U65 (cups.js FORMATS)
   { id: 'backpass', year: 1992, leagues: all, set: { backPass: true }, news: "NEW RULE: KEEPERS CAN'T HANDLE A BACK PASS" },
+  { id: 'eurosemis', year: 1993, leagues: all, set: { euro: 'g2s' }, news: 'CONTINENTAL CUP: SEMI-FINALS AFTER THE TWO GROUPS' },
+  { id: 'eurofour', year: 1994, leagues: all, set: { euro: 'g4' }, news: 'CONTINENTAL CUP: FOUR GROUPS, THEN QUARTER-FINALS' },
   { id: 'pts3-ita-fra', year: 1994, leagues: ['ITA', 'FRA'], set: { winPoints: 3 }, news: 'NEW RULE: 3 POINTS FOR A WIN' },
   { id: 'pts3-esp-ger', year: 1995, leagues: ['ESP', 'GER'], set: { winPoints: 3 }, news: 'NEW RULE: 3 POINTS FOR A WIN' },
   { id: 'bosman', year: 1995, leagues: all, set: { bosman: true, foreignRule: 'bosman' }, news: 'BOSMAN RULING: EU PLAYERS NOT FOREIGN, FREE MOVES' },
+  { id: 'pts3-euro', year: 1995, leagues: all, set: { euroWin: 3 }, news: '3 POINTS FOR A WIN IN THE EUROPEAN GROUPS' },
   { id: 'subs3', year: 1995, leagues: all, set: { maxSubs: 3 }, news: 'NEW RULE: 3 SUBSTITUTES A MATCH' },
 ].map((e) => Object.freeze({ ...e, leagues: e.leagues === all ? all : Object.freeze(e.leagues.slice()), set: Object.freeze({ ...e.set }) })));
 
 /** The 1990–91 rules. winPoints null = the league's leagues.json value (England 3, the others 2). */
-export const BASE_RULES = Object.freeze({ foreignRule: 'limit', backPass: false, winPoints: null, bosman: false, maxSubs: 2 });
+export const BASE_RULES = Object.freeze({ foreignRule: 'limit', backPass: false, winPoints: null, bosman: false, maxSubs: 2, euro: 'ko2', euroWin: 2 });
 
 /** Country names for a country-restricted news line ("ITALY AND FRANCE: …" when the career is elsewhere). */
 const COUNTRY = { ENG: 'ENGLAND', ESP: 'SPAIN', ITA: 'ITALY', GER: 'GERMANY', FRA: 'FRANCE' };

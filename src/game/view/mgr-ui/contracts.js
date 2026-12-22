@@ -103,6 +103,7 @@ export function createContracts(ms, api, shell) {
       { label: 'RENEW...', disabled: r.kind === 'in', run: () => { select(r.id, { view: 'panel' }); ui.focus('ct:wage:inc'); } },
       { label: r.lst === 1 ? 'TAKE OFF THE TRANSFER LIST' : 'TRANSFER LIST', disabled: !own || !mkt, run: () => toggle(ui, r.id, 1) },
       { label: r.lst === 2 ? 'TAKE OFF THE LOAN LIST' : 'LOAN LIST', disabled: !own || !mkt, run: () => toggle(ui, r.id, 2) },
+      { label: 'CAREER CURVE...', run: () => api.openCareer(r.id) },   // U65
       { label: 'VIEW IN MARKET', disabled: !mkt, run: () => api.marketCard(r.id) },
       '-',
       { label: 'RELEASE...', danger: true, disabled: !own, run: () => releaseModal(ui, r.id) },

@@ -9,6 +9,7 @@ import { T, TR, TC, fit, pane, fillRect } from '../../ui/kit.js';
 import { table, tabs, stepper, button } from '../../ui/widgets.js';
 import { leagueTable, leagueOf, roundOf, topScorers, playedRounds, clubName } from '../../manager/season.js';
 import { asciiName } from '../../cup.js';
+import { ratingsButton } from './ratings.js';   // U65
 import { leagueTabs, bareFrame } from './common.js';
 import { leagueTabLabel, zoneOf, zoneLegend, clubInks } from './model.js';
 
@@ -130,9 +131,10 @@ export function createResults(ms, api, shell) {
       empty: 'NO MATCHES',
     });
     if (uf?.res) goals(ui, X0, ty1 + 5, X1, ty1 + 5 + gh, uf);
+    if (!sacked) ratingsButton(ui, api, X1 - 150, Y1 - 15);   // U65
     button(ui, 'rs:continue', X1 - 80, Y1 - 15, 'CONTINUE', { w: 80, kind: 'primary', group: 'acts', fire: () => api.resultsContinue(), help: 'CONTINUE' });
-    T(L, fit('◀ ▶ ON THE STEPPER: OTHER MATCHDAYS', X1 - X0 - 100), X0, Y1 - 12, C.GR);
-    if (!/^(rs|nav|lgtab):/.test(ui.focusId || '')) ui.focus('rs:continue');
+    T(L, fit('◀ ▶ ON THE STEPPER: OTHER MATCHDAYS', X1 - X0 - 170), X0, Y1 - 12, C.GR);
+    if (!/^(rs|rt|nav|lgtab):/.test(ui.focusId || '')) ui.focus('rs:continue');
   }
   return {
     id: 'results', draw,

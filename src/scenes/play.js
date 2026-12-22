@@ -51,6 +51,7 @@ export async function createPlay({ T, teams, renderer, input = null, lib = null,
   // U6 (D-U6-game-0): + per-player orders (insts) and the ball physics options (ball)
   const u5 = { tactics: cfg.tactics, duties: cfg.duties, lineups: cfg.lineups, offside: cfg.offside, auto: cfg.auto, insts: cfg.insts, ball: cfg.ball,
     knockout: cfg.knockout ? true : undefined,   // knockout (cup): extra time + penalty shootout when level
+    firstLeg: cfg.knockout && cfg.firstLeg ? cfg.firstLeg : undefined,   // U65
     switchAssist: cfg.switchAssist ? true : undefined,     // U9 (D-U9-3): assisted auto-switch (OPTIONS → SWITCH)
     conditions: cfg.cond || undefined,                       // U11: pitch + weather (game/conditions.js → aux.surf/wthr/wind)
     rules: cfg.rules || undefined,                           // U21 (E-ENG): per-match rules { maxSubs?, backPass? } → setup.rules

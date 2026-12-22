@@ -25,6 +25,7 @@ import {
   mirrorX, mirrorY, rotCCW, trim, INK, SHADOW,
 } from '../engine/render/font.js';
 import { hexToRgb, deltaE } from '../engine/math/oklab.js';
+import { createRatings, manOf, rateClass } from './ratings.js';   // U65
 import { SX, SY, SZ, PX, WORLD_SCALE, PLAYER_SCALE, LENGTH, WIDTH, defendedEnd } from './pitch.js';
 import { gameMinute, matchResult } from './rules.js';
 import { tapTarget, thruPlan, thruMeet } from './actions.js';
@@ -183,6 +184,10 @@ export function createHud({ T, setup, palette = null }) {
     if (typeof gkHex === 'string') { const i = add(`gk:${codes[t]}:shirt`, hexToRgb(gkHex)); if (i >= 0) gkShirt[t] = i; }
   }
 
+  const rat = createRatings();            // U65: match ratings (ratings.js)
+  const posOf = (t, num) => (teams[t]?.players || []).find((p) => p.num === num)?.pos;
+  /** U65: rows { team, num, pos, name, r, g, a, … } of everybody who played so far. */
+  const ratings = () => rat.list(posOf).map((r) => { const p = (teams[r.team]?.players || []).find((q) => q.num === r.num); return { ...r, name: p ? hudName(p) : '' }; });
   const stats = {
     shots: [0, 0], onTarget: [0, 0], possTicks: [0, 0], corners: [0, 0], fouls: [0, 0],
     cards: [[0, 0], [0, 0]],            // U3: [team][yellow, red] (a second yellow counts as red)
@@ -242,6 +247,7 @@ export function createHud({ T, setup, palette = null }) {
   function update(state, events) {
     s.tick = state.tick;
     syncNames(state);
+    rat.update(state, events);
     const b = state.ball;
     if (b.owner >= 0) { s.lastOwner = b.owner; s.lostTick = 1e9; stats.possTicks[state.players[b.owner].team]++; }
     else if (s.lostTick === 1e9) s.lostTick = state.tick;
@@ -288,7 +294,7 @@ export function createHud({ T, setup, palette = null }) {
           if (!e.own) onTarget(e.team);
           s.banner = {
             t0: state.tick,
-            line2: `${codes[0]} ${state.score[0]}-${state.score[1]} ${codes[1]}`,
+            line2: `${codes[0]} ${state.score[0]}-${state.score[1]} ${codes[1]}${state.aux?.leg ? ` (${state.score[0] + state.aux.leg0}-${state.score[1] + state.aux.leg1})` : ''}`,
             line3: e.own ? `OWN GOAL ${nm}` : `${nm} ${min}'`,
           };
           s.caption = null;
@@ -1115,13 +1121,37 @@ export function createHud({ T, setup, palette = null }) {
     if (o.net) drawNet(L, o.net, tick);
   }
 
+  /** U65: the ratings page of the full-time panel: both teams, best of the match in yellow. */
+  function drawRatings(L, state) {
+    panel(L, 40, 40, 279, 223);
+    drawTextC(L, 'RATINGS', 46, IDX.WHITE, { scale: 2 });
+    const rows = ratings(), best = manOf(rows), INK = { 2: CARD_INK.yellow, 1: IDX.WHITE, 0: IDX.GREY, '-1': IDX.RED };
+    if (best) drawTextC(L, `MAN OF THE MATCH: ${best.name} ${best.r.toFixed(1)}`.slice(0, 38), 64, U[0] >= 0 ? U[0] : IDX.WHITE);
+    for (let t = 0; t < 2; t++) {
+      const x0 = t ? 164 : 46, x1 = t ? 273 : 155, list = rows.filter((r) => r.team === t).slice(0, 13);
+      drawText(L, codes[t], x0, 76, IDX.GREY); drawTextR(L, String(state.score[t]), x1, 76, IDX.WHITE);
+      list.forEach((r, i) => {
+        const y = 86 + 9 * i, tail = `${r.g ? (r.g > 1 ? `${r.g}G` : 'G') : ''}${r.a ? 'A' : ''}`;
+        drawText(L, `${r.num}`.padStart(2), x0, y, IDX.GREY);
+        drawText(L, r.name.slice(0, tail ? 9 : 11), x0 + 15, y, r === best ? INK[2] : IDX.WHITE);
+        if (tail) drawTextR(L, tail, x1 - 22, y, IDX.GREY);
+        drawTextR(L, r.r.toFixed(1), x1, y, INK[rateClass(r.r)]);
+      });
+    }
+  }
+
   /** Half-time / full-time panel (hud.md §3.6, §3.7). Menus draw the items on top. */
   function drawCard(L, kind, state, tick) {
+    if (kind === 'ratings') { drawRatings(L, state); return; }
     panel(L, 40, 40, 279, kind === 'full' ? 223 : 215);   // full time: +8 rows so the 2nd item row (y 212) sits inside
     const ko = state.aux?.ko && (state.half || 1) >= 2;
     drawTextC(L, kind === 'half' ? (ko && state.half === 2 ? 'EXTRA TIME' : 'HALF TIME') : 'FULL TIME', 48, IDX.WHITE, { scale: 2 });
     // knockout: after extra time / the shootout result under the title
-    if (kind === 'full' && (state.half || 1) >= 3) {
+    const lg = state.aux?.leg ? [state.score[0] + state.aux.leg0, state.score[1] + state.aux.leg1] : null;   // U65: the second leg
+    if (lg && !(kind === 'full' && state.half >= 5)) {
+      const w = kind === 'full' ? matchResult(state).winner : -1;
+      drawTextC(L, `AGGREGATE ${lg[0]}-${lg[1]}${w >= 0 ? ` - ${codes[w]} ${lg[0] === lg[1] ? 'ON AWAY GOALS' : 'GO THROUGH'}` : ''}`, 64, IDX.GREY);
+    } else if (kind === 'full' && (state.half || 1) >= 3) {
       const r = matchResult(state);
       drawTextC(L, r.pens && r.winner >= 0 ? `${codes[r.winner]} WIN ${r.pens[0]}-${r.pens[1]} ON PENALTIES` : 'AFTER EXTRA TIME', 64, IDX.GREY);
     }
@@ -1160,7 +1190,7 @@ export function createHud({ T, setup, palette = null }) {
   }
 
   return {
-    update, draw, drawCard, drawBoard, stats, codes, names, U, shirt, notice, offsideLineY, offs,
+    update, draw, drawCard, drawBoard, ratings, stats, codes, names, U, shirt, notice, offsideLineY, offs,
     /** Marker for slot k at head column hx / snapped ground row gy (QA, mock check). */
     markerAt(L, k, hx, gy) { drawShape(L, k ? MARK_HOLLOW : MARK_SOLID, hx - 3, gy - 18, U[k] >= 0 ? U[k] : IDX.WHITE); },
     /** Edge arrow for slot k whose figure root is at screen (x, y) off-screen (QA). */

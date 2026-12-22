@@ -45,6 +45,7 @@ import { refereeFoul, refereeRaise, refereePoint } from './ai/referee.js';
 import { resetTarget, foulSpotOf, CORNER_SPOTS } from './ai/foulseq.js';
 import { emit } from './events.js';
 import { defaultAim } from './control.js';
+import { aheadOf } from './legs.js';   // U65
 import { REQ, clamp, dist, setControl, slotFor, isGK, isFloored, isScripted, atan2, cos, sin, sqrt } from './common.js';
 import { gameStateBand, adjBand, adjMods } from './tactics.js';
 
@@ -121,11 +122,13 @@ export function shootoutTaker(state, t, n) {
  * winner from the score, else the shootout; −1 = level (a drawn non-knockout match, or a
  * knockout match not yet decided).
  */
+/** The side ahead: this match's score, with the first leg when there was one (U65, legs.js). */
+const legAhead = (state) => (state.aux.leg ? aheadOf(state.score, [state.aux.leg0, state.aux.leg1]) : state.score[0] > state.score[1] ? 0 : state.score[1] > state.score[0] ? 1 : -1);
 export function matchResult(state) {
   const a = state.aux, s0 = state.score[0], s1 = state.score[1];
   const shootout = state.half >= 5 || (a.soN0 ?? 0) + (a.soN1 ?? 0) > 0;
   const pens = shootout ? [a.soG0 ?? 0, a.soG1 ?? 0] : null;
-  let winner = s0 > s1 ? 0 : s1 > s0 ? 1 : -1;
+  let winner = legAhead(state);
   if (winner < 0 && pens && state.phase === 'end') winner = pens[0] > pens[1] ? 0 : pens[1] > pens[0] ? 1 : -1;
   return { score: [s0, s1], extraTime: state.half >= 3, pens, winner };
 }
@@ -500,7 +503,7 @@ export function rules(ctx, state) {
   if (state.clock >= halfLength(state, ctx.T)) {
     // knockout: level after 90' → extra time (a break first); a break between the extra-time
     // halves; level after 120' → penalty shootout
-    const h = state.half, level = aux.ko && state.score[0] === state.score[1];
+    const h = state.half, level = aux.ko && legAhead(state) < 0;
     if (level && h >= 4) { beginShootout(ctx, state); return; }
     const brk = h === 1 || (aux.ko && h === 3) || (level && h === 2);
     emit(ctx.events, state.tick, 'whistle', 'why', brk ? 'half' : 'end');

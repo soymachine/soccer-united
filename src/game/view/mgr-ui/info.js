@@ -17,6 +17,7 @@ import { fmtMoney } from '../../manager/finance.js';
 import { ageOn } from '../../manager/squad.js';
 import { asciiName } from '../../cup.js';
 import { ICON } from '../../ui/icons.js';
+import { avgText, rateInk } from './ratings.js';   // U65
 import { bareFrame, section, signedMoney } from './common.js';
 import { foreignLine, newsRows, careerRows, clubInks, zoneOf } from './model.js';
 
@@ -46,7 +47,7 @@ export function createSquadStatus(ms, api, shell) {
       const fit = Math.round(100 * (1 - (tp.cupFat || 0)));
       return { id: tp.id, num: tp.num, name: asciiName(tp.shortAscii || tp.short || tp.name), pos: tp.pos, age: tp.age ?? (p ? ageOn(p.birth, cr.year) : null),
         ovr: p ? p.ovr : 0, form: tp.cupForm | 0, fit, inj: tp.cupInj | 0, xi: !!tp.starter, fc, nat: p?.nat || tp.nat || '',
-        role: roles.get(tp.id) || 'SUB', gp: Math.ceil(cr.min?.[tp.id] || 0), real: p?.apps ?? null, loan: !!p?.loan };
+        role: roles.get(tp.id) || 'SUB', gp: Math.ceil(cr.min?.[tp.id] || 0), rat: cr.rat?.[tp.id] || null, real: p?.apps ?? null, loan: !!p?.loan };
     }).sort(byLine);
     memo = { key, w, rows };
     return rows;
@@ -111,7 +112,8 @@ export function createSquadStatus(ms, api, shell) {
       { key: 'role', label: ' ROLE', w: 54, sort: 'asc', fmt: (r) => ` ${r.role}`, value: (r) => ROLE_ORDER.indexOf(r.role), ink: (r) => ROLE_INK[r.role],
         tip: (r) => (r.role === 'STARTER' ? ['REGULAR STARTER'] : r.role === 'YOUTH' ? ['YOUNG PLAYER', { s: r.age <= RESERVES.age ? 'HE CAN GO TO THE RESERVES' : '', ink: C.BR }] : ['SUBSTITUTE']) },
       { key: 'gp', label: 'GP', w: 24, align: 'r', sort: 'desc', ink: (r) => (r.gp ? C.W : C.HI), headTip: ['GAMES PLAYED THIS SEASON'] },
-      ...(real ? [{ key: 'real', label: 'REAL', w: 32, align: 'r', sort: 'desc', value: (r) => r.real ?? -1, fmt: (r) => (r.real == null ? '-' : String(r.real)), ink: C.CY,
+      { key: 'rat', label: 'AVG', w: 30, align: 'r', sort: 'desc', value: (r) => (r.rat?.[0] ? r.rat[1] / r.rat[0] : 0), fmt: (r) => avgText(r.rat), ink: (r) => (r.rat?.[0] ? rateInk(r.rat[1] / r.rat[0] / 10) : C.HI), headTip: ['AVERAGE MATCH RATING THIS SEASON', { s: '1 TO 10 - 6 IS A NORMAL MATCH', ink: C.BR }] },   // U65
+      ...(real && !compact ? [{ key: 'real', label: 'REAL', w: 32, align: 'r', sort: 'desc', value: (r) => r.real ?? -1, fmt: (r) => (r.real == null ? '-' : String(r.real)), ink: C.CY,
         headTip: ['REAL LEAGUE GAMES IN 1990-91', { s: '- : NO RECORD', ink: C.BR }] }] : []),
       { key: 'form', label: 'FORM', w: 34, align: 'r', sort: 'desc', fmt: (r) => FORM_ARW[r.form] ?? '-', ink: (r) => (r.form > 0 ? C.GA : r.form < 0 ? C.R : C.GR),
         tip: () => ['FORM', { s: 'FROM HIS LAST MATCHES', ink: C.BR }] },
@@ -131,7 +133,7 @@ export function createSquadStatus(ms, api, shell) {
     const res = table(ui, 'sq:list', [X0, Y0 + 13, X1, Y1 - 17], {
       columns: COLS, rows: shown, rowH, sort: st.sort, onSort: (k, d) => { st.sort = { key: k, dir: d }; },
       rowKey: (r) => r.id, selected: sel, onSelect: (r) => { st.sel = r.id; }, onFire: (r) => api.openPlayerPanel(r.id),
-      rowCtx: (r) => [{ label: 'CONTRACT...', run: () => api.openPlayerPanel(r.id) }, { label: 'SEND TO THE RESERVES...', disabled: !canSendDown(api.c(), api.world(), r.id).ok, run: () => down(ui, r.id) }],
+      rowCtx: (r) => [{ label: 'CAREER CURVE...', run: () => api.openCareer(r.id) }, { label: 'CONTRACT...', run: () => api.openPlayerPanel(r.id) }, { label: 'SEND TO THE RESERVES...', disabled: !canSendDown(api.c(), api.world(), r.id).ok, run: () => down(ui, r.id) }],
       rowHelp: (r) => `${r.num}. ${r.name} - ${r.pos} - ${r.role}${r.real != null && real ? ` - ${r.real} REAL GAMES` : ''}${r.inj ? ` - INJURED ${r.inj}` : ''}`,
     });
     // fitness bars beside the % (inside the FIT column; the full layout only)
@@ -145,6 +147,7 @@ export function createSquadStatus(ms, api, shell) {
       const ok = canSendDown(cr, w, s.id);
       if (s.age <= RESERVES.age) { bx -= 90; button(ui, 'sq:down', bx, Y1 - 14, 'TO RESERVES', { w: 90, group: 'acts', disabled: !ok.ok, fire: () => down(ui, s.id), tip: ok.ok ? ['SEND HIM TO THE RESERVES'] : [reserveText(ok)] }); bx -= 4; }
       bx -= 66; button(ui, 'sq:con', bx, Y1 - 14, 'CONTRACT', { w: 66, group: 'acts', fire: () => api.openPlayerPanel(s.id), help: `${s.name}: RENEW, LIST, LOAN OR RELEASE` });
+      bx -= 54; button(ui, 'sq:cv', bx, Y1 - 14, 'CAREER', { w: 50, group: 'acts', fire: () => api.openCareer(s.id), help: `${s.name}: HIS CAREER CURVE AND HIS SEASONS` });   // U65
     }
     const txt = over ? `${over} PLAYER${over > 1 ? 'S' : ''} TOO MANY: SELL, LOAN, RELEASE OR SEND DOWN` : list.length >= MAX_SQUAD ? 'THE FIRST TEAM IS FULL: MAKE ROOM BEFORE YOU SIGN' : `ROOM FOR ${MAX_SQUAD - list.length} MORE - WHITE: STARTERS, BLUE: YOUTH`;
     T(L, fit(txt, bx - X0 - 6), X0, Y1 - 10, over ? C.R : list.length >= MAX_SQUAD ? C.OR : C.GR);
@@ -165,12 +168,12 @@ export function createSquadStatus(ms, api, shell) {
     table(ui, 'sq:res', [X0, Y0 + 13, X1, Y1 - 17], {
       columns: cols, rows: shown, rowH: 10, sort: st.sort, onSort: (k, d) => { st.sort = { key: k, dir: d }; }, empty: 'NOBODY IN THE RESERVES',
       rowKey: (r) => r.id, selected: sel, onSelect: (r) => { st.sel = r.id; }, onFire: (r) => promote(ui, r.id),
-      rowCtx: (r) => [{ label: 'PROMOTE...', run: () => promote(ui, r.id) }],
+      rowCtx: (r) => [{ label: 'CAREER CURVE...', run: () => api.openCareer(r.id) }, { label: 'PROMOTE...', run: () => promote(ui, r.id) }],
       rowHelp: (r) => `${r.name} - ${r.pos} - AGE ${r.age} - AGAIN: PROMOTE HIM`,
     });
     const s = shown[sel];
-    if (s) { const ok = canPromote(cr, w, s.id); button(ui, 'sq:up', X1 - 70, Y1 - 14, 'PROMOTE', { w: 70, kind: 'primary', group: 'acts', disabled: !ok.ok, fire: () => promote(ui, s.id), tip: ok.ok ? [`${s.name} INTO THE FIRST TEAM`] : [reserveText(ok)] }); }
-    T(L, fit(inj ? `${inj} INJURED IN THE FIRST TEAM - PROMOTE COVER IF YOU NEED IT` : `UP TO ${RESERVES.age} YEARS - THEY COST NO WAGES UNTIL PROMOTED`, X1 - X0 - 78), X0, Y1 - 10, inj ? C.OR : C.GR);
+    if (s) { const ok = canPromote(cr, w, s.id); button(ui, 'sq:cv', X1 - 128, Y1 - 14, 'CAREER', { w: 54, group: 'acts', fire: () => api.openCareer(s.id), help: `${s.name}: HIS CAREER CURVE` }); button(ui, 'sq:up', X1 - 70, Y1 - 14, 'PROMOTE', { w: 70, kind: 'primary', group: 'acts', disabled: !ok.ok, fire: () => promote(ui, s.id), tip: ok.ok ? [`${s.name} INTO THE FIRST TEAM`] : [reserveText(ok)] }); }
+    T(L, fit(inj ? `${inj} INJURED IN THE FIRST TEAM - PROMOTE COVER IF YOU NEED IT` : `UP TO ${RESERVES.age} YEARS - THEY COST NO WAGES UNTIL PROMOTED`, X1 - X0 - 136), X0, Y1 - 10, inj ? C.OR : C.GR);
   }
   return { id: 'squad', draw, state: st, rows, resRows, promote, down, event: (ev) => ev.type !== 'back' };
 }

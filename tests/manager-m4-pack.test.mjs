@@ -105,8 +105,9 @@ test('Luton seed 7, 5 seasons: exact round trip, sizes and times within the M4 t
   }
   for (const c of LUTON.starts) assert.deepStrictEqual(roundTrip(c), pruned(c), `season ${c.season} start`);
   assert.equal(sizes.length, 5);
+  // U65: 60000 -> 75000: potentials in tenths that move with the seasons (measured 68.6 K in the second, 268 K after five)
   assert.ok(sizes[0] <= 150000, `after season 1: ${sizes[0]}`);
-  for (let i = 1; i < sizes.length; i++) assert.ok(noMkt[i] - noMkt[i - 1] <= 60000, `growth season ${i + 1}: ${noMkt[i] - noMkt[i - 1]}`);
+  for (let i = 1; i < sizes.length; i++) assert.ok(noMkt[i] - noMkt[i - 1] <= 75000, `growth season ${i + 1}: ${noMkt[i] - noMkt[i - 1]}`);
   assert.ok(sizes[4] <= 450000, `after season 5: ${sizes[4]}`);
 });
 

@@ -33,6 +33,7 @@ import { ATTRS, TARGET, genPlayer, fillPlan } from './names.js';
 import { expireContracts, wageDemand, levelOf, ovrOf, tenthsOf } from './contracts.js';
 import { returnLoans, MAX_SQUAD } from './transfer.js';
 import { rulesFor } from './events.js';
+import { CV, declineBase, peakAge, growthOf, careerCurve } from './curve.js';   // U65
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const r01 = (key) => rand({ rngState: seedFrom(key) });
@@ -151,17 +152,7 @@ export function retireChance(age, ovr, pos) {
   return clamp((ae - 30) / 8, 0, 1);
 }
 
-/** Yearly growth rate (share of the gap to potential closed in a full season) by age during the season. */
-export function growthRate(age) {
-  const T = [0.42, 0.42, 0.40, 0.36, 0.32, 0.27, 0.22, 0.17, 0.12, 0.08, 0.04];   // ≤18 … 27
-  if (age >= 28) return 0;
-  return T[clamp(age - 17, 0, T.length - 1)];
-}
-/** Yearly decline in tenths before the per-attribute weight, by age (keepers use age − 2). */
-export function declineBase(age) {
-  const D = { 29: 0.5, 30: 1.5, 31: 3, 32: 4, 33: 5.5, 34: 7 };
-  return age < 29 ? 0 : D[age] ?? 8;
-}
+export { declineBase };
 /** Physical attributes first and fastest; keeping / positioning / vision / passing slowest. */
 export const DECLINE_W = Object.freeze({ speed: 1.6, shooting: 0.7, passing: 0.4, tackling: 0.8, keeping: 0.5, endurance: 1.4, positioning: 0.3, vision: 0.3, heading: 0.8, dribbling: 1.0 });
 const GROW_KEYS = {
@@ -175,19 +166,24 @@ export const CPU_MINUTES = Object.freeze({ xi: 1, bench: 0.35, rest: 0.15, res: 
 const sround = (x, u) => { const f = Math.floor(x); return f + (u < x - f ? 1 : 0); };
 
 /**
- * One player's attributes after a season: growth toward potential (scaled by minutes `m` 0..1),
- * decline from ~31 (keepers 2 years later). Returns new tenths.
+ * One player after a season (U65: along his career curve, curve.js): growth on the way to his potential until his
+ * peak age, scaled by minutes `m` 0..1, training `k` and how the season went (`perf` -1..1); decline after it.
+ * What he did not learn in time lowers what he can still become; a great season lifts it. → { t: tenths, pot }
  */
-export function developPlayer(p, age, m, key, k = 1) {
+export function developSeason(p, age, m, key, { k = 1, perf = 0, type = 1, pk = null } = {}) {
   const t = tenthsOf(p).slice();
   const named = {};
   ATTRS.forEach((k, i) => { named[k] = t[i] / 10; });
   named.pos = p.pos;
-  const ovr = playerOvr(named);
-  const luck = 0.7 + 0.6 * r01(`${key}:luck`);
-  const g = Math.max(0, (p.potential ?? 0) - ovr) * growthRate(age) * (0.4 + 0.6 * clamp(m, 0, 1)) * luck * k;   // overall units
-  const dAge = p.pos === 'GK' ? age - 2 : age;
-  const db = declineBase(dAge);
+  const ovr = playerOvr(named), pot0 = Math.max(p.potential ?? 0, ovr);
+  const peak = pk ?? peakAge({ ovr, age, pot: pot0, pos: p.pos }, type);
+  const luck = 0.8 + 0.4 * r01(`${key}:luck`), full = growthOf(ovr, age, pot0, peak);
+  let g = full * (0.4 + 0.6 * clamp(m, 0, 1)) * luck * k * (1 + CV.perfGrow * perf);
+  const miss = age >= peak ? pot0 - ovr : Math.max(0, full - g);
+  let pot = pot0 - CV.lostPot * miss;
+  const old = age - (p.pos === 'GK' ? CV.gk : 0);
+  if (perf > 0.2) { g += CV.up * perf; if (old < 31) pot += CV.potUp * perf; }
+  const db = declineBase(old - CV.fallShift * (type - 1)) * (1 - CV.perfFall * perf);
   const grow = p.pos === 'GK' ? GROW_KEYS.GK : GROW_KEYS.OUT;
   ATTRS.forEach((k, i) => {
     if (p.pos !== 'GK' && k === 'keeping') return;
@@ -196,8 +192,9 @@ export function developPlayer(p, age, m, key, k = 1) {
     if (db > 0) d -= db * DECLINE_W[k] * (0.7 + 0.6 * r01(`${key}:d:${k}`));
     if (d) t[i] = clamp(t[i] + sround(d, r01(`${key}:r:${k}`)), 10, 100);
   });
-  return t;
+  return { t, pot: clamp(Math.round(10 * pot) / 10, 1, 10) };
 }
+export const developPlayer = (p, age, m, key, k = 1) => developSeason(p, age, m, key, { k }).t;
 
 /** Mean ovr of a club's best XI (world players). */
 function xiOf(squad) {
@@ -279,7 +276,10 @@ export function seasonEndPeople(c, world, { minutes = null, club: uc = null } = 
     const mc = borrower.get(p.id) ?? club;
     const m = club === null ? 0 : mc === user && minutes ? +minutes[p.id] || 0 : cpuMin.get(p.id) ?? (p.res ? CPU_MINUTES.res : CPU_MINUTES.rest);
     const ageNow = ageOn(p.birth, y) ?? 25;
-    const t = developPlayer(p, clamp(ageNow, 16, 45), m, key(`dev:${p.id}`), uc && mc === user ? uc.grow(p) : 1);
+    // U65: along his curve; the CPU players' seasons go well or badly by the seed
+    const cv = careerCurve({ seed, history: c.history, people: old }, world, p.id), mine = uc && mc === user;
+    const perf = mine && uc.perf ? uc.perf(p) : 0.9 * (r01(key(`perf:${p.id}`)) - 0.6);
+    const { t, pot: pot1 } = developSeason(p, clamp(ageNow, 16, 45), m, key(`dev:${p.id}`), { k: mine ? uc.grow(p) : 1, perf, type: cv?.type ?? 1, pk: cv?.pk ?? null });
     const fg = uc && mc === user ? uc.focus(p) : null;   // U63: the individual plan
     if (fg) { const i = ATTRS.indexOf(fg.k); t[i] = clamp(t[i] + fg.up, 10, 100); }
     const cur = tenthsOf(p);
@@ -288,7 +288,8 @@ export function seasonEndPeople(c, world, { minutes = null, club: uc = null } = 
     const named = { pos: p.pos };
     ATTRS.forEach((kk, i) => { named[kk] = t[i] / 10; });
     const ovr1 = playerOvr(named);
-    const pot = Math.max(p.potential ?? 1, Math.round(10 * ovr1) / 10);
+    const pt = mine || Math.abs(pot1 - (p.potential ?? 1)) >= 0.25 ? pot1 : p.potential ?? 1;   // the others' small changes are not worth a line in the save
+    const pot = Math.max(pt, Math.round(10 * ovr1) / 10);
     if (ne.pot != null || pot !== p.potential) ne.pot = pot;
     if (Object.keys(ne).length) people.p[p.id] = ne;
     active.push({ p, club, res: !!p.res, ovr0: ovr0.get(p.id), ovr1 });

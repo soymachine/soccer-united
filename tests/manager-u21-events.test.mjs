@@ -25,6 +25,7 @@ function at(year, club = 'eng-luton', seed = 7) {
 }
 const countryOf = (w, id) => w.clubById.get(id).country;
 
+const ITFR = E.EVENTS.find((e) => e.id === 'pts3-ita-fra');
 test('the table: sorted, news lines ≤ 52 uppercase ASCII, Bosman unified', () => {
   assert.ok(Object.isFrozen(E.EVENTS));
   for (let i = 1; i < E.EVENTS.length; i++) assert.ok(E.EVENTS[i - 1].year <= E.EVENTS[i].year);
@@ -32,21 +33,21 @@ test('the table: sorted, news lines ≤ 52 uppercase ASCII, Bosman unified', () 
     assert.ok(e.news.length <= 52 && /^[A-Z0-9 :+()',.-]+$/.test(e.news), e.news);
     for (const k of ['ENG', 'ESP', 'ITA', 'GER', 'FRA']) { const t = E.newsFor(e, k); assert.ok(t && t.length <= 52 && t === t.toUpperCase(), t); }
   }
-  assert.deepEqual(E.EVENTS.map((e) => [e.id, e.year]), [['uefa32', 1991], ['backpass', 1992], ['pts3-ita-fra', 1994], ['pts3-esp-ger', 1995], ['bosman', 1995], ['subs3', 1995]]);
+  assert.deepEqual(E.EVENTS.map((e) => [e.id, e.year]), [['uefa32', 1991], ['eurogroups', 1991], ['backpass', 1992], ['eurosemis', 1993], ['eurofour', 1994], ['pts3-ita-fra', 1994], ['pts3-esp-ger', 1995], ['bosman', 1995], ['pts3-euro', 1995], ['subs3', 1995]]);
   assert.equal(E.bosmanYear(), 1995);
   assert.equal(BOSMAN_YEAR, E.bosmanYear());
   assert.equal(T.MKT.bosmanYear, E.bosmanYear());
   assert.ok(T.preBosman(1994) && !T.preBosman(1995));
-  assert.deepEqual(E.eventsAt(1995).map((e) => e.id), ['pts3-esp-ger', 'bosman', 'subs3']);
-  assert.deepEqual(E.eventsAt(1993), []);
-  assert.equal(E.newsFor(E.EVENTS[2], 'ITA'), 'NEW RULE: 3 POINTS FOR A WIN');
-  assert.equal(E.newsFor(E.EVENTS[2], 'ENG'), 'ITALY AND FRANCE: 3 POINTS FOR A WIN');
-  assert.equal(E.newsFor(E.EVENTS[2]), null);
+  assert.deepEqual(E.eventsAt(1995).map((e) => e.id), ['pts3-esp-ger', 'bosman', 'pts3-euro', 'subs3']);
+  assert.deepEqual(E.eventsAt(1996), []);
+  assert.equal(E.newsFor(ITFR, 'ITA'), 'NEW RULE: 3 POINTS FOR A WIN');
+  assert.equal(E.newsFor(ITFR, 'ENG'), 'ITALY AND FRANCE: 3 POINTS FOR A WIN');
+  assert.equal(E.newsFor(ITFR), null);
 });
 
 test('rulesFor folds the table by year and country', () => {
-  assert.deepEqual(E.rulesFor(1990, 'ITA'), { foreignRule: 'limit', backPass: false, winPoints: 2, bosman: false, maxSubs: 2 });
-  assert.deepEqual(E.rulesFor(1990, 'ENG'), { foreignRule: 'limit', backPass: false, winPoints: 3, bosman: false, maxSubs: 2 });
+  assert.deepEqual(E.rulesFor(1990, 'ITA'), { foreignRule: 'limit', backPass: false, winPoints: 2, bosman: false, maxSubs: 2, euro: 'ko2', euroWin: 2 });
+  assert.deepEqual(E.rulesFor(1990, 'ENG'), { foreignRule: 'limit', backPass: false, winPoints: 3, bosman: false, maxSubs: 2, euro: 'ko2', euroWin: 2 });
   assert.equal(E.rulesFor(1991, 'GER').foreignRule, '3+2');
   assert.equal(E.rulesFor(1991, 'GER').backPass, false);
   assert.equal(E.rulesFor(1992, 'GER').backPass, true);
@@ -56,7 +57,7 @@ test('rulesFor folds the table by year and country', () => {
   assert.equal(E.rulesFor(1994, 'ESP').winPoints, 2);
   assert.equal(E.rulesFor(1995, 'ESP').winPoints, 3);
   assert.equal(E.rulesFor(1995, 'GER').winPoints, 3);
-  assert.deepEqual(E.rulesFor(1995, 'ESP'), { foreignRule: 'bosman', backPass: true, winPoints: 3, bosman: true, maxSubs: 3 });
+  assert.deepEqual(E.rulesFor(1995, 'ESP'), { foreignRule: 'bosman', backPass: true, winPoints: 3, bosman: true, maxSubs: 3, euro: 'g4', euroWin: 3 });
   assert.equal(E.rulesFor(1994, 'ESP').maxSubs, 2);
   assert.equal(E.rulesFor(1990, 'ITA', { winPoints: 2 }).winPoints, 2);
 });
@@ -230,11 +231,11 @@ test('NEXT SEASON: one news line per new rule, before the market lines, and in t
   const n91 = run(1990, false);
   assert.equal(n91.year, 1991);
   assert.equal(n91.news.filter((x) => x.t === 'NEW RULE: 3 FOREIGNERS + 2 ASSIMILATED (UEFA 3+2)').length, 1);
-  assert.deepEqual(n91.report.rules, ['NEW RULE: 3 FOREIGNERS + 2 ASSIMILATED (UEFA 3+2)']);
+  assert.deepEqual(n91.report.rules, ['NEW RULE: 3 FOREIGNERS + 2 ASSIMILATED (UEFA 3+2)', 'CONTINENTAL CUP: TWO GROUPS OF FOUR BEFORE THE FINAL']);
   const n95 = run(1994, true);
   const ts = n95.news.map((x) => x.t);
   for (const t of ['NEW RULE: 3 SUBSTITUTES A MATCH', 'BOSMAN RULING: EU PLAYERS NOT FOREIGN, FREE MOVES', 'SPAIN AND GERMANY: 3 POINTS FOR A WIN']) assert.equal(ts.filter((x) => x === t).length, 1, t);
-  assert.deepEqual(n95.report.rules, ['SPAIN AND GERMANY: 3 POINTS FOR A WIN', 'BOSMAN RULING: EU PLAYERS NOT FOREIGN, FREE MOVES', 'NEW RULE: 3 SUBSTITUTES A MATCH']);
+  assert.deepEqual(n95.report.rules, ['SPAIN AND GERMANY: 3 POINTS FOR A WIN', 'BOSMAN RULING: EU PLAYERS NOT FOREIGN, FREE MOVES', '3 POINTS FOR A WIN IN THE EUROPEAN GROUPS', 'NEW RULE: 3 SUBSTITUTES A MATCH']);
   // the news list is newest first: the market lines were pushed after the rules
   const iRule = ts.indexOf('NEW RULE: 3 SUBSTITUTES A MATCH'), iWelcome = ts.findIndex((t) => t.startsWith('WELCOME TO'));
   assert.ok(iRule < iWelcome);

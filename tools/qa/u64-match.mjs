@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { ROOT, parseArgs, ensureDir, startServer, launchBrowser } from './lib/harness.mjs';
-const args = parseArgs(), out = ensureDir(path.resolve(ROOT, args.out || 'docs/tracking/rounds/U62'));
+const args = parseArgs(), out = ensureDir(path.resolve(ROOT, args.out || 'docs/tracking/rounds/U65'));
 const srv = await startServer(), browser = await launchBrowser();
 let fails = 0; const fail = (m) => { fails++; console.log('FAIL', m); };
 try {
@@ -22,8 +22,8 @@ try {
   if (!(await waitFor(() => !!__SU.game.menus.mgr.world))) fail('no manager data');
   const fx = await page.evaluate(async () => {
     const S = await import('/src/game/manager/season.js'), ms = __SU.game.menus.mgr; ms.startCareer('esp-barcelona');
-    let n = 0; while (!S.nextUserFixture(ms.career).cup && n++ < 30) ms.simulate();
-    ms.hub(); const f = S.nextUserFixture(ms.career); return { id: f.id, title: f.title, cup: f.cup, cr: f.cr, k: f.k, md: ms.career.md };
+    let n = 0; while (!S.nextUserFixture(ms.career).firstLeg && n++ < 30) ms.simulate();
+    ms.hub(); const f = S.nextUserFixture(ms.career); return { id: f.id, title: f.title, cup: f.cup, cr: f.cr, k: f.k, leg: f.firstLeg, md: ms.career.md };
   });
   console.log('tie', fx.title, 'after md', fx.md);
   await page.evaluate(() => { __SU.game.menus.items().find((it) => it.label === 'PLAY MATCH').fire(); });
@@ -33,15 +33,17 @@ try {
   // level after 90 minutes and after extra time: jump the clock of every half
   const halves = new Set();
   for (let i = 0; i < 1200; i++) {
-    const s = await page.evaluate(() => { const st = __SU.game.match().state; if (st.half < 5 && st.phase === 'play') { st.score[0] = st.score[1] = 1; st.clock = 1e4; } return { h: st.half, f: __SU.game.flow() }; });
+    const s = await page.evaluate((leg) => { const st = __SU.game.match().state; if (st.half < 5 && st.phase === 'play') { st.score[0] = leg ? leg[1] : 1; st.score[1] = leg ? leg[0] : 1; st.clock = 1e4; } return { h: st.half, f: __SU.game.flow() }; }, fx.leg);   // U65: the second leg, level on aggregate and on away goals
     halves.add(s.h); if (s.f === 'match:full') break; await step(s.h >= 5 ? 60 : 20);
   }
   if (!halves.has(3) || !halves.has(5)) fail(`halves seen ${[...halves]}`);
   if ((await page.evaluate(() => __SU.game.flow())) !== 'match:full') fail('no full time');
   await snap('tie_full');
-  const rec = await page.evaluate((fx) => { const c = __SU.game.menus.mgr.career; return { r: c.cups.list.find((x) => x.k === fx.cup).rounds[fx.cr][fx.k].r, md: c.md, news: c.news.slice(0, 2).map((n) => n.t) }; }, fx);
+  await page.evaluate(() => { __SU.game.menus.items().find((it) => it.label === 'RATINGS').fire(); }); await snap('tie_ratings');
+  await page.evaluate(() => { __SU.game.menus.items().find((it) => it.label === 'SUMMARY').fire(); });
+  const rec = await page.evaluate((fx) => { const c = __SU.game.menus.mgr.career; return { r: c.cups.list.find((x) => x.k === fx.cup).rounds[fx.cr][fx.k].r, md: c.md, news: c.news.slice(0, 2).map((n) => n.t), rat: c.last.r.length }; }, fx);
   console.log('recorded', JSON.stringify(rec));
-  if (!rec.r?.u || !rec.r.p || rec.r.p[0] === rec.r.p[1] || rec.md !== fx.md) fail('result not recorded');
+  if (!rec.r?.u || !rec.r.p || rec.r.p[0] === rec.r.p[1] || rec.md !== fx.md || rec.rat < 22) fail('result not recorded');
   await page.evaluate(() => { const its = __SU.game.menus.items(); __SU.game.menus.sel = its.findIndex((it) => it.label.startsWith('CONTINUE')); __SU.game.nav({ type: 'fire' }); });
   if (!(await waitFor(() => __SU.game.menus.screen === 'mgrcups'))) fail(`after the match: ${await page.evaluate(() => __SU.game.menus.screen)}`);
   await snap('tie_cups');

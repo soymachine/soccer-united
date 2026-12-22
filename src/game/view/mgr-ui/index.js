@@ -12,6 +12,7 @@ import { createEntry, createLeaguePick, createClubPick } from './entry.js';   //
 import { createContracts, createLeave } from './contracts.js';
 import { createFinances, createBoard } from './club.js';
 import { createCups, createJobs } from './cups.js';   // U64
+import { createRatingsScreen, createCareerScreen } from './ratings.js';   // U65
 import { createCoaching } from './coaching.js';   // U63
 import { createScouting } from './scouting.js';   // U62
 import { createBusiness } from './business.js';   // U62
@@ -31,6 +32,7 @@ export function createMgrUi(ms, api) {
     fin: createFinances(ms, api, shell), board: createBoard(ms, api, shell), biz: createBusiness(ms, api, shell), scouts: createScouting(ms, api, shell), staff: createCoaching(ms, api, shell), cups: createCups(ms, api, shell), jobs: createJobs(ms, api, shell),
     table: createTable(ms, api, shell), results: createResults(ms, api, shell), scorers: createScorers(ms, api, shell),
     squad: createSquadStatus(ms, api, shell), news: createNews(ms, api, shell), report: createReport(ms, api, shell),
+    ratings: createRatingsScreen(ms, api, shell), career: createCareerScreen(ms, api, shell),   // U65
     end: createEnd(ms, api, shell), sacked: createSacked(ms, api, shell),
   };
   return { screens, shell };

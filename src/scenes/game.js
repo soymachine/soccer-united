@@ -330,6 +330,7 @@ export async function create(ctx) {
       ...(sel.solo ? { solo: { player: sel.solo.player | 0 } } : {}),
       ...(sel.drill ? { drill: sel.drill } : {}),   // U56 (D-U56-3): DRIBBLE PRACTICE
       knockout: !!sel.knockout,                      // cup knockouts: extra time + shoot-out (rules.js)
+      ...(sel.knockout && sel.firstLeg ? { firstLeg: sel.firstLeg.slice() } : {}),   // U65: the second leg of a manager's tie
       ...(sel.cup ? { cup: { ...sel.cup } } : {}),
       ...(sel.teamOverride ? { teamOverride: sel.teamOverride } : {}),   // U15: cup condition of the user's nation
       ...(sel.mgr ? { mgr: { ...sel.mgr } } : {}),                       // U18 M2: MANAGER fixture (full time → season)
@@ -421,7 +422,7 @@ export async function create(ctx) {
       const us = comp.userSide | 0, played = [];
       for (const p of st.players) if (p.team === us && !p.sentOff) played.push({ num: p.num, frac: cupStartNums.includes(p.num) ? 1 : 0.5, sta: p.stamina ?? 1 });
       for (const n of cupStartNums) if (!played.some((q) => q.num === n)) played.push({ num: n, frac: 0.6, sta: 0.6 });
-      const res = { score: r.score.slice(), pens: r.pens ? r.pens.slice() : null, extraTime: !!r.extraTime, scorers: cupGoals.slice(), played };
+      const res = { score: r.score.slice(), pens: r.pens ? r.pens.slice() : null, extraTime: !!r.extraTime, scorers: cupGoals.slice(), played, ratings: match.hud?.ratings?.() || null };
       if (lastCfg.mgr) menus.mgr.record(res, lastCfg.mgr.id);   // U18 M2: the season takes the result
       else menus.cup.record(res, lastCfg.cup.id);
     } catch (e) { console.warn('cup result', e); }

@@ -21,20 +21,61 @@ test('32 clubs of the country and 16 of Europe, no club twice; all rounds are pl
   assert.ok(nat.rounds[0].every((t) => w.clubById.get(t.h).country === 'ESP'));
   const R = c.leagues.find((l) => l.id === c.user.league).rounds.length; season(c, w);
   assert.equal(c.md, R, 'cup ties are not matchdays');
-  for (const cup of c.cups.list) {
-    assert.equal(cup.rounds.length, cup.at.length); assert.ok(cup.win);
-    cup.rounds.forEach((ts, r) => { for (const t of ts) { assert.ok(t.r); assert.ok(t.r.s[0] !== t.r.s[1] || t.r.p[0] !== t.r.p[1]); } if (r) assert.deepEqual(ts.flatMap((t) => [t.h, t.a]).sort(), cup.rounds[r - 1].map(K.cupWinner).sort()); });
+  for (const cup of c.cups.list) { assert.equal(cup.rounds.length, cup.at.length); assert.ok(cup.win); assert.equal(K.cupWinner(cup.rounds.at(-1)[0]), cup.win); }
+  nat.rounds.forEach((ts, r) => { for (const t of ts) assert.ok(t.r.s[0] !== t.r.s[1] || t.r.p[0] !== t.r.p[1]); if (r) assert.deepEqual(ts.flatMap((t) => [t.h, t.a]).sort(), nat.rounds[r - 1].map(K.cupWinner).sort()); });
+});
+
+test('U65: Europe over two legs in 1990-91: sides swapped, the first leg carried over, a winner on aggregate', () => {
+  const { c, w } = start('esp-barcelona'), eur = c.cups.list[1]; assert.equal(eur.fmt, 'ko2'); season(c, w);
+  for (let r = 1; r < 6; r += 2) eur.rounds[r].forEach((t, k) => {
+    const f = eur.rounds[r - 1][k]; assert.equal(t.h, f.a); assert.equal(t.a, f.h); assert.deepEqual(t.f, [f.r.s[1], f.r.s[0]]); assert.equal(f.r.p, undefined);
+    assert.ok(K.aheadOf(t.r.s, t.f) >= 0 || t.r.p[0] !== t.r.p[1]);
+  });
+  for (const r of [2, 4, 6]) assert.deepEqual(eur.rounds[r].flatMap((t) => [t.h, t.a]).sort(), eur.rounds[r - 1].map(K.cupWinner).sort());
+  assert.equal(eur.rounds[6].length, 1); assert.equal(eur.rounds[6][0].f, undefined, 'one final');
+});
+
+test('U65: away goals and penalties on aggregate', () => {
+  assert.equal(K.aheadOf([1, 0], [0, 1]), -1); assert.equal(K.aheadOf([2, 1], [0, 1]), 1, '2-2: the visitor scored away');
+  assert.equal(K.aheadOf([2, 1], [1, 2]), -1); assert.equal(K.aheadOf([1, 0], [1, 2]), 0); assert.equal(K.aheadOf([0, 0], [0, 0]), -1); assert.equal(K.aheadOf([1, 1], null), -1);
+  const t = { h: 'A', a: 'B', f: [1, 2], r: { s: [1, 0] } }; assert.equal(K.cupWinner(t), 'A'); assert.equal(K.howOf(t), 'AWAY GOALS'); assert.deepEqual(K.aggOf(t), [2, 2]);
+  for (let i = 0; i < 40; i++) { const r = K.settle({ s: [2, 1], g: [] }, `k${i}`, 0, null, [1, 2]); assert.ok(r.p && r.p[0] !== r.p[1]); }
+});
+
+test('U65: the group stage by year: two groups (1991), semi-finals (1993), four groups (1994); the announcement', () => {
+  const want = { 1991: ['g2', 2, 2], 1992: ['g2', 2, 2], 1993: ['g2s', 2, 2], 1994: ['g4', 0, 4] };
+  for (const [y, [fmt, first, n]] of Object.entries(want)) {
+    const world = careerWorld(D, null, +y), c = S.createCareer(world, { clubId: 'ita-milano', seed: 11, year: +y }), w = S.prepareCareer(c, D);
+    const eur = c.cups.list[1]; assert.equal(eur.fmt, fmt, y); assert.equal(eur.at.length, K.FORMATS[fmt].length); season(c, w); assert.ok(eur.win);
+    assert.equal(eur.groups.length, n); assert.equal(new Set(eur.groups.flat()).size, 4 * n);
+    eur.groups.forEach((g, i) => {
+      const T = K.groupTable(eur, i); assert.ok(T.every((r) => r.p === 6)); assert.equal(T.reduce((s, r) => s + r.gf - r.ga, 0), 0); assert.ok(T.every((r, k) => !k || T[k - 1].pts >= r.pts));
+      const next = eur.rounds[first + 6].flatMap((t) => [t.h, t.a]); for (const r of T.slice(0, K.groupOut(eur))) assert.ok(next.includes(r.id)); for (const r of T.slice(K.groupOut(eur))) assert.ok(!next.includes(r.id));
+      for (let md = first; md < first + 6; md++) assert.equal(eur.rounds[md].filter((t) => t.g === i).length, 2);
+    });
   }
+  const { c, w } = start('esp-barcelona'); season(c, w); const n = S.advanceSeason(c, w, D).career;
+  assert.ok(n.news.some((x) => x.t.includes('CONTINENTAL CUP: TWO GROUPS'))); assert.ok(n.report.rules.some((t) => t.includes('TWO GROUPS')));
 });
 
 test('a played tie: penalties decide, a level result without them still gets a winner; money and league untouched', () => {
   for (const pens of [[5, 4], null]) {
-    const { c, w } = start('eng-liverpool'); let f; while (!(f = S.nextUserFixture(c)).cup) S.simulateUserMatch(c, w);
-    assert.ok(f.knockout && f.title.includes('CUP')); const md = c.md, bal = c.fin.bal, pts = JSON.stringify(S.leagueTable(c, w, c.user.league));
+    const { c, w } = start('eng-liverpool'); let f; while (!(f = S.nextUserFixture(c)).cup || f.cup !== 'nat') S.simulateUserMatch(c, w);
+    assert.ok(f.knockout && !f.firstLeg && f.title.includes('CUP')); const md = c.md, bal = c.fin.bal, pts = JSON.stringify(S.leagueTable(c, w, c.user.league));
     S.recordUserResult(c, w, { score: [1, 1], pens, scorers: [] });
     const t = c.cups.list.find((x) => x.k === f.cup).rounds[f.cr][f.k]; assert.ok(t.r.p && t.r.p[0] !== t.r.p[1]); if (pens) assert.deepEqual(t.r.p, pens);
     assert.equal(c.md, md); assert.ok(c.fin.bal > bal); assert.equal(JSON.stringify(S.leagueTable(c, w, c.user.league)), pts);
   }
+});
+
+test('U65: a played European tie: a level first leg stands, the second knows it and decides', () => {
+  const { c, w } = start('eng-liverpool'), next = () => { let f; while (!(f = S.nextUserFixture(c)).cup || f.cup === 'nat') S.simulateUserMatch(c, w); return f; };
+  const f1 = next(), U = c.user.club; assert.equal(f1.knockout, false); assert.ok(f1.title.includes('1ST LEG'));
+  S.recordUserResult(c, w, { score: f1.userSide ? [1, 1] : [1, 1], scorers: [] });
+  const cup = c.cups.list[1]; assert.equal(cup.rounds[0][f1.k].r.p, undefined); assert.ok(K.aliveIn(c, cup));
+  const f2 = next(); assert.equal(f2.userSide, 1 - f1.userSide); assert.equal(f2.knockout, true); assert.deepEqual(f2.firstLeg, [1, 1]);
+  S.recordUserResult(c, w, { score: [0, 0], scorers: [] });   // 1-1 on aggregate: the visitor's away goal
+  assert.equal(K.cupWinner(cup.rounds[1][f2.k]), f2.home === U ? f2.home : f2.home, 'the first-leg goal of today\'s home side was the away goal');
 });
 
 test('next season: Europe by the final table; honours last; save and load play on the same', () => {

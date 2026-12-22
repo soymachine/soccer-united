@@ -273,6 +273,7 @@ export function createMarket(ms, api, shell) {
     // U62: send a scout to see him
     const eye = watched(cr, o.id);
     const shortBtn = (xx) => { if (cr.scout && seen.k < 3 && ph !== 'gone') xx += button(ui, 'card:scout', xx, by, eye ? `${eye.left} MD` : 'SCOUT', { disabled: !!eye, group: 'card', fire: () => { const r = watchPlayer(cr, o.id); if (r.ok) api.save(); ui.toast(r.ok ? { kind: 'done', lines: [`${r.scout.name} GOES TO SEE HIM`, `REPORT IN ${r.scout.left} MATCHDAY${r.scout.left > 1 ? 'S' : ''}`] } : { kind: 'bad', lines: [r.reason === 'none' ? 'YOU HAVE NO SCOUTS' : 'ALL YOUR SCOUTS ARE BUSY'] }); }, help: 'SEND A SCOUT: HIS EXACT LEVEL AND POTENTIAL' }) + 6; return shortBtn0(xx); };
+    if (ph !== 'gone' && !o.done) button(ui, 'card:cv', x1 - 52, by, 'CAREER', { w: 46, group: 'card', fire: () => api.openCareer(o.id), help: 'HIS CAREER CURVE: HOW FAR HE CAN GO' });   // U65
     const shortBtn0 = (xx) => button(ui, 'card:short', xx, by, cr.scout && seen.k < 3 ? (shortHas(cr, o.id) ? '- LIST' : '+ LIST') : shortHas(cr, o.id) ? '- SHORTLIST' : '+ SHORTLIST', { group: 'card', fire: () => toggleShort(ui, o.id, api.pShort(p)), help: 'KEEP AN EYE ON HIM: THE SHORTLIST UNDER THE LIST' });
     if (ph === 'fee') {
       T(L, 'ASKING', bx, y, C.GR);

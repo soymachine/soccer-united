@@ -191,7 +191,8 @@ export function createMenus({ teams, options, env }) {
   };
   let lastTapItem = -1;
   let confirmQuit = false;
-  let fullSel = 0;
+  let fullSel = 0, fullRat = false;   // U65: fullRat = the full-time panel shows the ratings
+  const ratingsItem = () => ({ label: fullRat ? 'SUMMARY' : 'RATINGS', x: 176, y: 212, fire: () => { fullRat = !fullRat; } });
 
   // ---- U6: BALL PHYSICS (view/ball-physics.js) ----
   m.ballOpts = env.ballOpts?.() || loadBallOpts();
@@ -450,7 +451,7 @@ export function createMenus({ teams, options, env }) {
     ts.kit = resolveKits(th, ta, ['home', 'home']).kits.slice();
     pre.human = mt.userSide | 0; pre.cup = null;
     pre.mgr = { teams: [th, ta], fixture: mt.id };
-    pre.sel = { mode: 'cpu', home: th.code, away: ta.code, kits: ts.kit.slice(), online: null, humanSide: mt.userSide | 0, ...(mt.knockout ? { knockout: true } : {}),   // U64: a cup tie
+    pre.sel = { mode: 'cpu', home: th.code, away: ta.code, kits: ts.kit.slice(), online: null, humanSide: mt.userSide | 0, ...(mt.knockout ? { knockout: true, ...(mt.firstLeg ? { firstLeg: mt.firstLeg } : {}) } : {}),   // U64: a cup tie; U65: its first leg
       mgr: { id: mt.id, userSide: mt.userSide | 0, ...(mt.cond ? { cond: mt.cond } : {}) }, ...(mt.ads ? { ads: mt.ads } : {}), ...(mt.rules ? { rules: mt.rules } : {}) };   // U21: season rules; U65: ads
     pre.picks = [null, null];
     pre.seed = (Math.imul(m.t + 29, 2654435761) >>> 0);
@@ -659,11 +660,13 @@ export function createMenus({ teams, options, env }) {
         if (env.cupMatch?.() || env.mgrMatch?.()) return [
           { label: 'CONTINUE', x: 56, y: 200, fire: () => env.actions(env.mgrMatch?.() ? 'mgrContinue' : 'cupContinue') },   // U18 M2: manager too
           { label: 'MAIN MENU', x: 176, y: 200, fire: () => env.actions('mainMenu') },
+          ratingsItem(),
         ];
         return [
           { label: 'REMATCH', x: 56, y: 200, fire: () => env.actions('rematch') },
           { label: 'NEW TEAMS', x: 176, y: 200, fire: () => env.actions('newTeams') },
           { label: 'MAIN MENU', x: 56, y: 212, fire: () => env.actions('mainMenu') },
+          ratingsItem(),
         ];
       default: return cup.items(m.screen) || mgr.items(m.screen) || [];   // U18 M2: + manager screens
     }
@@ -1340,7 +1343,7 @@ export function createMenus({ teams, options, env }) {
       case 'full': {
         L.dim = true;
         const st = env.state?.(), h = env.hud?.();
-        if (st && h) h.drawCard(L, 'full', st, m.t);
+        if (st && h) h.drawCard(L, fullRat ? 'ratings' : 'full', st, m.t);
         m.sel = fullSel;
         drawItems(L, items());
         break;
@@ -1402,7 +1405,7 @@ export function createMenus({ teams, options, env }) {
     /** U6: the team list changed (custom teams saved / deleted): teams.json + customs. */
     setTeams(t) { teams = t; list = t?.teams || []; ts.idx = ts.idx.map((i) => Math.min(i, Math.max(0, list.length - 1))); },
     room, ts,
-    resetFull() { fullSel = 0; m.sel = 0; },
+    resetFull() { fullSel = 0; fullRat = false; m.sel = 0; },
   });
   Object.defineProperty(m, 'squad', { get: () => squad });   // U5: the SQUAD / TACTIC screen (QA, tests)
   // U21 S: the v2 SQUAD / TACTIC screen (view/squad-ui.js), a view over the same squad state
