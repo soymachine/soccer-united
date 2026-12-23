@@ -6538,6 +6538,6 @@ Stream G2 (UI-U21 §6.1 row G2): every INTERNATIONAL CUP screen and the TEAM EDI
 - Measured, contain in matches: steal pressed ~14 ticks after the mark 52 % won, at the wrong moment 16 %. Shield held 3 s: strong v weak 51 %, equal 35 %, weak v strong 19 %, without it about 1 %.
 - Measured, scripted player who always holds the stick (14 matches): passes received 51 % -> 83 % with the receiving help, conceded 111 -> 48, scored 1 -> 13.
 - With `duel` and `second` null the engine gives the old hashes. Pins renewed: sim golden hash, u21 shipped pin.
-- Tests: new `tests/u92-duels.test.mjs` (18); u8, u11, u21, u56, u74 and critic-b3-net adapted (their staged scenes run with the duels off, versions and key rows). TESTS_LINE
+- Tests: new `tests/u92-duels.test.mjs` (18); u8, u11, u21, u56, u74 and critic-b3-net adapted (their staged scenes run with the duels off, versions and key rows). All 206 test files pass (the ai.test golden hash renewed too).
 - Video: `rounds/U92/duels.mp4`.
 - Open: nobody has played it by hand; pad and touch checked only by tests. The push arrow and the second man are not in the video. The help on receiving makes the game easier for whoever keeps the stick held.
