@@ -6493,3 +6493,8 @@ Stream G2 (UI-U21 §6.1 row G2): every INTERNATIONAL CUP screen and the TEAM EDI
 - All test files pass (the slow ones alone); a few limits moved with the pace: guest correction at 250-300 ms delay 0.75 → 0.85 m and 0.65 → 0.75 m.
 - The AI's memory test measures eleven match states instead of five: over 16 states the median is the same as before (38 and 40 bytes), but three of the five had landed on high ones.
 - Open: heap use of the simulation 320 → 484 bytes a tick in the known TODO probe (one seed). Measured computer against computer; how much harder a strong rival feels to a person has to be played. The keeper stops 91 % of low shots straight at him (99 % before): the shooter is quicker to the rebound.
+
+## Release 0.24.0 — 2026-12-23
+- Contents: U88 (watch a manager's match) and U89 (more goals, combinations, shot sense).
+- Deployed to Firebase hosting (version 67db111bf85ea196) and merged into main. PROTO 22: both players online need this version.
+- Verified live: version.js 0.24.0, the 20 changed files identical to the branch, /.env 404, no console errors on desktop and mobile.
