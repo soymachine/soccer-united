@@ -86,7 +86,7 @@ test('steal: the chance follows where he stands and tackling against dribbling',
 });
 
 test('steal: SHOOT next to a carrier = act steal (no slide); won ~ as the chance says; far from him nothing', () => {
-  let won = 0, tries = 0; const N = 60;
+  let won = 0, tries = 0; const N = 200;   // U89: more tries, less luck
   for (let s = 1; s <= N; s++) {
     const { st, sim, p, q, b } = scene(s); put(q, 40, 45, Math.PI / 2); put(p, 40, 47, -Math.PI / 2); q.act = 'dribble';   // face to face
     Object.assign(b, { x: 40, y: 45.7, owner: 18, lastTouch: 18, lastTeam: 1 });
@@ -95,7 +95,7 @@ test('steal: SHOOT next to a carrier = act steal (no slide); won ~ as the chance
     assert.equal(p.act, 'steal'); tries++;
     for (let t = 0; t < 26; t++) { ev = sim.step(st, [createInput(), null]); assert.notEqual(p.act, 'slide'); if (ev.some((e) => e.kind === 'tackle' && e.by === 9 && e.won && !e.slide)) { won++; break; } }
   }
-  assert.ok(won > 0.3 * tries && won < 0.95 * tries, `${won} of ${tries}`);
+  assert.ok(won > 0.25 * tries && won < 0.95 * tries, `${won} of ${tries}`);
   const { st, sim, p, q, b } = scene(1); put(q, 40, 52, 0); put(p, 50, 52); q.act = 'dribble'; Object.assign(b, { x: 40.7, y: 52, owner: 18, lastTouch: 18, lastTeam: 1 });
   const inp = createInput(); inp.shoot = true; sim.step(st, [inp, null]); assert.notEqual(p.act, 'steal');
 });

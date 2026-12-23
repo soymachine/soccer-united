@@ -2774,3 +2774,14 @@ browser tests.
 ## D-U88-1 — a watched match is the real match, not a show of the quick engine (2026-12-23)
 - The same simulation as PLAY with no human on either side. Speed = 1, 2 or 4 ticks per frame, so the result does not depend on the speed chosen.
 - The manager's side makes no change by itself: he is there to decide. The rival's side changes men and plan as always.
+
+## D-U89-1 — combination by looking one move ahead, not by scripted plays (2026-12-23)
+- A pass is worth its own spot plus half of what the best free mate from there would add, weighted by the passer's IQ (nothing at 3, all at 10). The wall pass is a run of the man who has just passed; the carrier decides if he gives it back. No state is added: the kick's own tick decides who runs.
+
+## D-U89-2 — each man shoots from where he can score (2026-12-23)
+- Range = 17 m + 1.7 m a point of SHOOTING, up to 7 m more when his side has not shot for a while, never beyond 45 m. Poor finishers carry on or pass; good ones still try from far.
+
+## D-U89-3 — more goals through the slopes, not through a weaker keeper (2026-12-23)
+- The owner asked for a stronger keeper in U74, so he is not touched. Pace, shot power, passing and finishing now depend more on the attribute: that lifts strong sides more than weak ones.
+- Dead balls keep their U57 power: a free-kick goal stays hard (owner, U73-U74).
+- SIMULATION keeps its calibration through the overlay.

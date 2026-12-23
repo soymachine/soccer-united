@@ -18,7 +18,7 @@ const { T, teams } = loadData();
 const HALF = 12;      // s per half (extra-time halves 4 s)
 
 function newMatch(o = {}) {
-  return createMatch(matchSetup(teams, { seed: 1, home: 'ENG', away: 'FRA', humans: [null, null], halfLength_s: HALF, ...o }));
+  return createMatch(matchSetup(teams, { seed: 2, home: 'ENG', away: 'FRA', humans: [null, null], halfLength_s: HALF, ...o }));
 }
 
 /** Run to 'end' (or maxTicks), recording phase changes, whistles, goals and shootout kicks. */
@@ -135,7 +135,7 @@ test('non-knockout: knockout bookkeeping is not hashed; a level match ends after
 });
 
 // ---------------------------------------------------------------------------
-// A full knockout match (all CPU, 12 s halves; seed 1 is 0-0 after 120')
+// A full knockout match (all CPU, 12 s halves; seed 2 is 0-0 (U89; 1 before) after 120')
 // ---------------------------------------------------------------------------
 test('knockout match level after 90: extra time, then a shootout to a winner', () => {
   const st = newMatch({ knockout: true });
@@ -197,7 +197,7 @@ test('knockout match with a winner after 90 has no extra time', () => {
   // KEEPER-DIVE: 0-0 is the norm at HALF=12; the dive change moved the first decided seed from 23 to 51
   // U11: the reception reach change moved it again (first decided seed 8 → 71 in the U11 tree); search to 150
   // U54: the CPU turbo / loose-ball hand-over left seeds 2–149 all drawn at HALF=12; search to 600
-  for (let seed = 2; seed < 600; seed++) { st = newMatch({ knockout: true, seed }); run(st); if (st.half === 2) break; }
+  for (let seed = 1; seed < 600; seed++) { st = newMatch({ knockout: true, seed }); run(st); if (st.half === 2) break; }
   assert.equal(st.phase, 'end');
   assert.notEqual(st.score[0], st.score[1], 'a seed with a winner in 90');
   assert.equal(st.half, 2);
@@ -291,7 +291,7 @@ test('a human takes his team\'s kicks and keeps goal (stick right at the kick �
 // HUD
 // ---------------------------------------------------------------------------
 test('HUD: EXTRA TIME at the break, 90+ minutes, PENALTIES panel and the winner', () => {
-  const setup = matchSetup(teams, { seed: 1, home: 'ENG', away: 'FRA', humans: [null, null], halfLength_s: HALF, knockout: true });
+  const setup = matchSetup(teams, { seed: 2, home: 'ENG', away: 'FRA', humans: [null, null], halfLength_s: HALF, knockout: true });
   const st = createMatch(setup), hud = createHud({ T, setup }), sim = createSim(T), inp = [createInput(), createInput()];
   const captions = new Set(), mins = new Set();
   let drewPanel = false;

@@ -373,7 +373,8 @@ export function assistedAim(ctx, state, i, ang) {
 /** Shot with power p ∈ [0,1] (§3.2): vxy 18→32 × (0.8 + 0.04·shooting), vz 1.5→4. */
 export function shoot(ctx, state, i, ang, pw, type = 'shot', atMult = 1, vxyO = -1, vzO = -1) {
   const S = ctx.T.gameplay.kicks.shot, p = state.players[i];
-  const v = (vxyO >= 0 ? vxyO : lerp2(S.vxy_mps, pw)) * (S.attrBase + S.attrPerPoint * p.attr.shooting) * (type === 'penalty' ? 1 : S.powerMul ?? 1);   // U57: powerMul (not penalties: 20/20 corner penalties scored with it)
+  const X = S.still !== undefined && S.still !== null && (type === 'penalty' || state.phase === 'freekick') ? S.still : S;   // U89: a dead ball keeps the power it had
+  const v = (vxyO >= 0 ? vxyO : lerp2(S.vxy_mps, pw)) * (X.attrBase + X.attrPerPoint * p.attr.shooting) * (type === 'penalty' ? 1 : X.powerMul ?? 1);   // U57: powerMul (not penalties: 20/20 corner penalties scored with it)
   let a = assistedAim(ctx, state, i, ang);
   // human shot spread (B3-fix-game): σ = lerp(humanSpread_deg, power) × (spreadAttrBase −
   // spreadAttrPerPoint·shooting), one draw, after the goal assist. A hard shot inside the post
@@ -1740,6 +1741,8 @@ export function possession(ctx, state) {
         const ft = ftOn && b.lastTeam === q.team && b.lastTouch !== best && b.z > FT.footZ_m && !isGK(best);
         let thr = lerp2(D.trapRelSpeedByAttr_mps, clamp((touchSkill(D, q, ft) - 1) / 9, 0, 1));
         // (human-controlled receivers only: the CPU's slower pass table is tuned without it, fun gate)
+        // U89 (D-U89-3): the man a ball in the air was meant for kills it, the better his touch the harder a ball
+        if (best === aux.passTo && b.lastTeam === q.team && FT && b.z > FT.footZ_m && D.trapLongByAttr_mps) thr += lerp2(D.trapLongByAttr_mps, clamp((touchSkill(D, q, ft) - 1) / 9, 0, 1));
         if (best === aux.passTo && b.lastTeam === q.team && q.ctrl >= 0) thr += D.trapRcvBonus_mps ?? 0;
         // U57 (owner: "sometimes he does not control a ground pass"): a team-mate's ground pass (at foot height,
         // not his own touch) is cushioned by the intended receiver whoever controls him, and by a human-controlled

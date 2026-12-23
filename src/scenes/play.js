@@ -269,7 +269,7 @@ export async function createPlay({ T, teams, renderer, input = null, lib = null,
         }
         if (layer) director.drawOverlay(layer);
         if (layer && extra) extra(layer);
-        wv.update(view, state); sv?.update(view, state);   // U11, U84
+        wv.update(view, state); sv?.update(view, state, director.vTick);   // U11, U84
         view.hudLayer = layer;
         present(1, true);
         return;

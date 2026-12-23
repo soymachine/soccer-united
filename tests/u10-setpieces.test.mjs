@@ -161,9 +161,9 @@ for (const kind of KINDS) {
     assert.ok(r.readyTick > 0 && r.kickTick > 0, `ready ${r.readyTick} kick ${r.kickTick}`);
     assert.ok(r.keptBeforeReady, 'not taken while approaching');
     assert.ok(r.kickTick > r.readyTick, 'kick after ready');
-    // top speed ≤ 12.7 m/s → 0.21 m a tick; the arrival snap ≤ takerTol_m
-    assert.ok(r.maxTakerStep <= 0.22, `taker max step ${r.maxTakerStep.toFixed(3)} m/tick`);
-    assert.ok(r.maxStep <= 0.26, `max step ${r.maxStep.toFixed(3)} m/tick (player ${r.maxStepWho} ${r.maxStepAt})`);
+    // top speed ≤ 14.3 m/s (U89) → 0.24 m a tick; the arrival snap ≤ takerTol_m
+    assert.ok(r.maxTakerStep <= 0.25, `taker max step ${r.maxTakerStep.toFixed(3)} m/tick`);
+    assert.ok(r.maxStep <= 0.29, `max step ${r.maxStep.toFixed(3)} m/tick (player ${r.maxStepWho} ${r.maxStepAt})`);
     assert.ok(r.clockDuring <= DT + 1e-9, `clock stopped during the approach (+${r.clockDuring}; the ready tick counts)`);
     assert.ok(r.ready_s <= SP.takerMax_s + 0.05, `ready after ${r.ready_s.toFixed(2)} s`);
     if (r.d0 > 3) assert.ok(r.ready_s >= r.d0 / 13, `ran ${r.d0.toFixed(1)} m in ${r.ready_s.toFixed(2)} s`);
@@ -178,7 +178,7 @@ for (const kind of KINDS) {
     assert.ok(r.ready_s > 0.3, `the taker had to run (${r.ready_s.toFixed(2)} s)`);
     const after = (r.kickTick - r.readyTick) * DT;
     assert.ok(after >= SP.queueDelay_s - 0.02 && after <= SP.queueDelay_s + 0.1, `the queued press was played ${after.toFixed(2)} s after the arrival`);
-    assert.ok(r.maxTakerStep <= 0.22, `taker max step ${r.maxTakerStep.toFixed(3)} (${r.maxStepWho} ${r.maxStepAt}) ready ${r.ready_s}`);
+    assert.ok(r.maxTakerStep <= 0.25, `taker max step ${r.maxTakerStep.toFixed(3)} (${r.maxStepWho} ${r.maxStepAt}) ready ${r.ready_s}`);
     console.log(`# ${kind} human: ready ${r.ready_s.toFixed(2)} s, queued press played ${after.toFixed(2)} s later`);
   });
 }

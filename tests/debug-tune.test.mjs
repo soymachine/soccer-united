@@ -68,7 +68,7 @@ test('set / reset / reset all write T in place and restore the shipped values ex
   assert.equal(T2.gameplay.kicks.shot.vxy_mps[1], shot.max);
   assert.equal(dt2.count, 3);
   dt.reset(run);
-  assert.equal(T.gameplay.player.topSpeed_mps, 11.05);
+  assert.equal(T.gameplay.player.topSpeed_mps, 11.7);
   dt.resetAll();
   assert.equal(dt.count, 0);
   assert.deepEqual(JSON.parse(JSON.stringify(T.gameplay)), JSON.parse(JSON.stringify(freshT().gameplay)));
@@ -76,7 +76,7 @@ test('set / reset / reset all write T in place and restore the shipped values ex
   // corrupt / stale storage entries are ignored
   st.setItem(DEBUG_KEY, JSON.stringify({ v: 1, values: { 'gameplay.nope.x': 3, 'gameplay.player.topSpeed_mps': 'fast', 'gameplay.ball.gravity_mps2': 14 } }));
   const T3 = freshT(), dt3 = createDebugTune(T3, { storage: st });
-  assert.equal(dt3.count, 1); assert.equal(T3.gameplay.ball.gravity_mps2, 14); assert.equal(T3.gameplay.player.topSpeed_mps, 11.05);
+  assert.equal(dt3.count, 1); assert.equal(T3.gameplay.ball.gravity_mps2, 14); assert.equal(T3.gameplay.player.topSpeed_mps, 11.7);
 });
 
 test('derived rows: SLIDE DISTANCE solves slideBoost, REFEREE scales all three referees', () => {
@@ -143,9 +143,9 @@ test('online suspension: T back to the shipped values, overrides return offline'
   const T = freshT(), dt = createDebugTune(T, { storage: memStorage() });
   dt.set(row('players', 'RUN SPEED BASE'), 13);
   dt.suspend(true);
-  assert.equal(T.gameplay.player.topSpeed_mps, 11.05);
+  assert.equal(T.gameplay.player.topSpeed_mps, 11.7);
   assert.equal(dt.set(row('players', 'RUN SPEED BASE'), 14), false, 'locked while suspended');
-  assert.equal(dt.value(row('players', 'RUN SPEED BASE')), 11.05);
+  assert.equal(dt.value(row('players', 'RUN SPEED BASE')), 11.7);
   dt.suspend(false);
   assert.equal(T.gameplay.player.topSpeed_mps, 13);
 });
@@ -188,7 +188,7 @@ test('apply-tune.mjs writes an export into a temp copy of data/tuning, keeping l
     // --dry: prints, writes nothing
     const dry = spawnSync(process.execPath, [path.join(ROOT, 'tools/data/apply-tune.mjs'), pf, '--dry', '--dir', dir], { encoding: 'utf8' });
     assert.equal(dry.status, 0, dry.stderr);
-    assert.match(dry.stdout, /would set gameplay\.player\.topSpeed_mps: 11\.05 -> 12\.5/);
+    assert.match(dry.stdout, /would set gameplay\.player\.topSpeed_mps: 11\.7 -> 12\.5/);
     assert.match(dry.stdout, /ballOpts\.speed x1\.1/);
     for (const n of TUNING_FILES) assert.equal(fs.readFileSync(path.join(dir, `${n}.json`), 'utf8'), before[n], `${n} untouched by --dry`);
     // real run

@@ -127,7 +127,7 @@ function groundPass(trap, v) {
 }
 test('ground pass: a firm team-mate ground pass is controlled at the first reach (trapGround_mps 9); without it, it bounces off', () => {
   assert.equal(D.T.gameplay.dribble.trapGround_mps, 9);
-  const on = groundPass(9, 22), off = groundPass(0, 22);
+  const on = groundPass(9, 27), off = groundPass(0, 27);
   assert.ok(on.first >= 0 && off.first >= 0, 'the ball reached him');
   assert.ok(on.got, `cushioned: controlled (${JSON.stringify(on)})`);
   assert.ok(!off.got, `without the cushion the same pass is not controlled (${JSON.stringify(off)})`);
@@ -222,7 +222,7 @@ test('free kick-off: SHOOT shoots, Y plays a through ball, B a lofted ball (cont
 // ---------------------------------------------------------------------------
 test('power: shots / headers / through balls ×1.35, lofted free kicks ×1.35; penalties and SIMULATION unchanged', async () => {
   const K = D.T.gameplay.kicks;
-  assert.equal(K.shot.powerMul, 1.35); assert.equal(K.header.powerMul, 1.35); assert.equal(K.thruPass.powerMul, 1.35); assert.equal(K.loftPass.freeKickMul, 1.35);
+  assert.equal(K.shot.powerMul, 1.72); assert.equal(K.header.powerMul, 1.35); assert.equal(K.thruPass.powerMul, 1.35); assert.equal(K.loftPass.freeKickMul, 1.35);
   const SK = simTuning(D.T).gameplay.kicks;
   assert.deepEqual([SK.shot.powerMul, SK.header.powerMul, SK.thruPass.powerMul, SK.loftPass.freeKickMul], [1, 1, 1, 1]);
   const A = await import('../src/game/actions.js');

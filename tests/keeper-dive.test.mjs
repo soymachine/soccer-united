@@ -22,6 +22,8 @@ T.ai.roles.turbo = { chase_m: 0, run_m: 0, carryFree_m: 0 };
 // U57: likewise the pre-U57 shot power (kicks.shot.powerMul): the probe kicks at fixed speeds, but the shooter's
 // follow-up on a rebound was 35 % faster and changed three probe scenes (24 → 23 dives)
 T.gameplay.kicks.shot.powerMul = 1; T.gameplay.kicks.header.powerMul = 1;
+// U89: and the pre-U89 pace and shot power (the shooter follows his own shot in)
+Object.assign(T.gameplay.player, { topSpeed_mps: 11.05, speedAttrBase: 0.85, speedAttrPerPoint: 0.03, withBallMul: 0.92 }); Object.assign(T.gameplay.kicks.shot, { attrBase: 0.8, attrPerPoint: 0.04 });
 const BP = createSim(T).BP;
 const GK = 11;
 

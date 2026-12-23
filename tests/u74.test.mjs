@@ -8,6 +8,8 @@ import { CX } from '../src/game/pitch.js';
 import { runShot, solveLaunch } from '../tools/qa/keeper-dive-probe.mjs';
 
 const { T, teams } = loadData(), BP = makeBallParams(T);
+// U89: the shooter's rebounds at the pace and power he had when this was measured
+Object.assign(T.gameplay.player, { topSpeed_mps: 11.05, speedAttrBase: 0.85, speedAttrPerPoint: 0.03, withBallMul: 0.92 }); Object.assign(T.gameplay.kicks.shot, { powerMul: 1.35, attrBase: 0.8, attrPerPoint: 0.04 });
 const shots = () => {
   const o = { n: 0, dived: 0, conceded: 0 }; let id = 0;
   for (const d of [13, 18, 23, 14, 19, 24, 15, 20, 25]) for (const sx of [-6, 0, 6]) for (const tx of [-5.5, -4, 4, 5.5]) for (const v of [22, 28]) for (const keeping of [5, 8]) {

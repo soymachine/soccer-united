@@ -28,13 +28,15 @@ export function createStadiumView({ palette, away, st }) {
   const track = st.kind === KIND.TRACK ? 38 : 0;
   // 28 px beside the lines stay free (a throw-in is taken there); behind the goals the boards come first
   const out = { mow: st.mow, kind: st.kind, seed: st.seed, dens: st.dens, jump: 0, time: 0, dx: track ? 10 : 28, dy: track ? 22 : 43, track, ramps };
-  let hot = 0;
+  let hot = 0, last = -1, still = 0;
   return {
     data: out,
     /** Sim events of a tick: the home side's goal has everybody on his feet. */
     onEvents(events) { for (let i = 0; i < events.length; i++) if (events[i].kind === 'goal' && events[i].team === 0) hot = 420; },
-    update(view, state) {
-      out.time++;
+    /** U89: the people move with the match clock (a replay shows them as they were); they go on while it stands still. */
+    update(view, state, tick = state.tick) {
+      still = tick === last ? still + 1 : 0; last = tick;
+      out.time = tick + (still > 10 ? still - 10 : 0);
       if (hot > 0) hot--;
       out.jump = hot > 0 ? 0.9 : state.phase === 'end' ? 0.3 : 0.06;
       view.stadium = out;

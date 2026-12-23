@@ -44,6 +44,7 @@ test('U55 shipped on: box-edge line, pin, follow, gap run, amago, short through 
 
 test('U55 behaviours happen in a CPU match; without roles.follow far fewer defenders mark a forward', () => {
   const on = play(D.T);
+  for (const q of [5, 8]) { const m = play(D.T, q); for (const k in on) on[k] += m[k]; }   // U89: three matches (seed 7 alone has no man coming short)
   assert.ok(on.dfMarksFw > 100, `defender follows a forward: ${on.dfMarksFw} ticks`);
   assert.ok(on.check > 0 && on.go > 0, `amago: ${on.check} coming short, ${on.go} in behind`);
   assert.ok(on.gap + on.third > 0, `runs into a vacated lane: gap ${on.gap}, third man ${on.third}`);

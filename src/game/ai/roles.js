@@ -24,7 +24,7 @@
 // ctx.AIt[t].roles; the duty effects (ctx.dutyFx) shift the pressing pick
 // (BWM / PF bonus, noPress, pressRangeMul) and the marking (noMark).
 
-import { dist, isGK, isScripted, humanSlotOf, attackSign, ownGoalY, sincosAt } from '../common.js';
+import { dist, isGK, isScripted, humanSlotOf, iqOf, attackSign, ownGoalY, sincosAt } from '../common.js';
 import { WIDTH, LENGTH, CX, PITCH_SCALE } from '../pitch.js';
 import { formationTarget, zoneRow, outsideZone } from './shape.js';
 import { Z } from '../zones.js';
@@ -325,6 +325,7 @@ function attackRoles(ctx, state, t, role, markOf, w) {
   const o = state.players[b.owner];
   const sgn = attackSign(t, state.half), og = ownGoalY(t, state.half);
   const ballD = (b.y - og) * sgn;
+  if (A.combo) wallRun(ctx, state, t, role, markOf, w, A.combo, ballD, o);   // U89
   if (A.wingRunEvery_s > 0 && ballD > A.wingRunFrom * LENGTH) {
     const slots = formationOf(ctx.T, state.form?.[t]).slots;
     const P = Math.max(1, Math.round(A.wingRunEvery_s / ctx.dt)), Lc = Math.round(A.wingCall_s / ctx.dt), Rn = Math.round(A.wingRun_s / ctx.dt);
@@ -371,6 +372,25 @@ function attackRoles(ctx, state, t, role, markOf, w) {
       role[best] = ROLE.OFFER; markOf[best] = k;
     }
   }
+}
+
+/**
+ * U89 (D-U89-1) — roles.combo, LA PARED: the man who has just passed short to the carrier goes on into the space ahead
+ * (RUN markOf 5; target ai/team.js dummyTarget) for run_s instead of trotting back to his spot, and calls for the ball.
+ * From from·L on; a defender only past dfFrom·L with others behind him. The better his IQ, the more often he sees it
+ * (stateless: the kick's tick decides). It works for a human's side too: his old man runs on when he passes.
+ */
+function wallRun(ctx, state, t, role, markOf, w, CB, ballD, o) {
+  const aux = state.aux, j = aux.kickId;
+  if (j < 0 || j === state.ball.owner || aux.kickT > CB.run_s || ballD < CB.from * LENGTH) return;
+  const q = state.players[j];
+  if (q.team !== t || isGK(j) || q.ctrl >= 0 || q.sentOff || isScripted(q.act) || role[j] !== 0) return;
+  if (q.role === 'DF' && ballD < CB.dfFrom * LENGTH) return;
+  if ((q.x - o.x) * (q.x - o.x) + (q.y - o.y) * (q.y - o.y) > CB.near_m * CB.near_m) return;
+  if (hash3(state.tick - Math.round(aux.kickT / ctx.dt), j, aux.firstKick) >= CB.p * iqOf(q) * 0.14) return;
+  const sgn = attackSign(t, state.half), og = ownGoalY(t, state.half);
+  if (state.aux.offRule && (q.y - og) * sgn > w.offLine[t]) return;
+  role[j] = ROLE.RUN; markOf[j] = 5; w.call[j] = 1;
 }
 
 /**

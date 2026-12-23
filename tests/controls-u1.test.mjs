@@ -207,7 +207,7 @@ test('curl gesture: ±90° right after the kick curls toward that side (sign che
 
 test('faster ball: a full shot leaves at ≥ 34 m/s for an average shooter (was 32); a 14 m/s pass rolls ≥ 24 m (was 23)', () => {
   const S = T.gameplay.kicks.shot;
-  assert.ok(S.vxy_mps[1] * (S.attrBase + 5 * S.attrPerPoint) >= 34);
+  assert.ok(S.vxy_mps[1] * (S.attrBase + 5 * S.attrPerPoint) * S.powerMul >= 34 * 1.35);
   const B = T.gameplay.ball;
   let v = 14, d = 0;
   for (let k = 0; k < 100000 && v > 0; k++) { const dt = 1 / 120; const nv = v - (B.rollLinear_hz * v + B.rollConst_mps2) * dt; d += (v + Math.max(0, nv)) * 0.5 * dt; v = nv; }

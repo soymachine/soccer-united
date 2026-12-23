@@ -56,7 +56,7 @@ test('debug menu: pages, live change, pause access, export / import, persistence
     await page.evaluate(() => { __SU.debugTune.setPage(0); __SU.debugTune.sel = 0; });
     await nav(page, { type: 'down' });
     for (let k = 0; k < 4; k++) await nav(page, { type: 'right' });
-    assert.equal(await page.evaluate(() => __SU.T.gameplay.player.topSpeed_mps), 11.25);
+    assert.equal(await page.evaluate(() => __SU.T.gameplay.player.topSpeed_mps), 11.9);
     // a match: pause → DEBUG → BALL GRAVITY 14 → the running sim's ball params follow
     await page.evaluate(() => __SU.game.startMatch({}));
     await ticks(page, 30);
@@ -84,7 +84,7 @@ test('debug menu: pages, live change, pause access, export / import, persistence
     const ex = JSON.parse(boxText);
     assert.equal(ex.format, 'soccer-united-tune');
     assert.equal(ex.changes, 2);
-    assert.deepEqual(ex.gameplay, { ball: { gravity_mps2: 14 }, player: { topSpeed_mps: 11.25 } });
+    assert.deepEqual(ex.gameplay, { ball: { gravity_mps2: 14 }, player: { topSpeed_mps: 11.9 } });
     assert.deepEqual(fileJson.gameplay, ex.gameplay);
     await ticks(page, 2);
     const clip = await page.evaluate(() => navigator.clipboard.readText().catch(() => null));
@@ -95,12 +95,12 @@ test('debug menu: pages, live change, pause access, export / import, persistence
     // RESET ALL, then IMPORT the exported text through the overlay
     await page.evaluate((k) => { __SU.debugTune.sel = k; }, rowsN - 4);
     await nav(page, { type: 'fire' });
-    assert.equal(await page.evaluate(() => __SU.T.gameplay.player.topSpeed_mps), 11.05);
+    assert.equal(await page.evaluate(() => __SU.T.gameplay.player.topSpeed_mps), 11.7);
     await page.evaluate((k) => { __SU.debugTune.sel = k; }, rowsN - 2);
     await nav(page, { type: 'fire' });
     await page.fill('#su-debug-overlay textarea', boxText);
     await page.click('#su-debug-overlay button[data-act="apply"]');
-    assert.equal(await page.evaluate(() => __SU.T.gameplay.player.topSpeed_mps), 11.25);
+    assert.equal(await page.evaluate(() => __SU.T.gameplay.player.topSpeed_mps), 11.9);
     assert.equal(await page.evaluate(() => __SU.T.gameplay.ball.gravity_mps2), 14);
     // back to the pause menu, resume
     await nav(page, { type: 'back' });
@@ -112,12 +112,12 @@ test('debug menu: pages, live change, pause access, export / import, persistence
 
     // reload with ?debug: the saved overrides apply at boot
     const b = await boot(ctx, `${srv.url}/index.html?debug=1&seed=7`);
-    assert.equal(await b.page.evaluate(() => __SU.T.gameplay.player.topSpeed_mps), 11.25);
+    assert.equal(await b.page.evaluate(() => __SU.T.gameplay.player.topSpeed_mps), 11.9);
     await b.page.close();
     // without ?debug: no DEBUG item, shipped tuning even with su.debugTune saved
     const c = await boot(ctx, `${srv.url}/index.html?seed=7`);
     assert.ok(await c.page.evaluate(() => !!localStorage.getItem('su.debugTune')));
-    assert.equal(await c.page.evaluate(() => __SU.T.gameplay.player.topSpeed_mps), 11.05);
+    assert.equal(await c.page.evaluate(() => __SU.T.gameplay.player.topSpeed_mps), 11.7);
     assert.equal(await c.page.evaluate(() => __SU.T.gameplay.ball.gravity_mps2), 13);
     await nav(c.page, { type: 'fire' });
     const labels = await c.page.evaluate(() => __SU.game.menus.items().map((i) => i.label));

@@ -78,7 +78,7 @@ test('match view: 22 figures, act → clip mapping, kicks drawn at their contact
   // U1-fix-front: throw-ins are seed data and the U1 pitch (90.7 m wide) has fewer of
   // them per minute than the 68 m one, so scan seeds until a throw-in is held
   let r = null;
-  for (const seed of [5, 1, 2, 3, 4, 6]) { r = run({ n: 5400, seed }); if (r.held.some((h) => h.act === 'throwin')) break; }
+  for (const seed of [5, 1, 2, 3, 4, 6, 7, 8, 9, 10]) { r = run({ n: 5400, seed }); if (r.held.some((h) => h.act === 'throwin')) break; }
   const { mv, kicks, pairs, held } = r;
   // held ball: a throw-in taker holds it above his head (animator.heldBall), near his root
   const thr = held.filter((h) => h.act === 'throwin');

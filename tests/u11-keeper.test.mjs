@@ -75,7 +75,8 @@ test('low shots straight at the keeper are saved', () => {
   };
   const a = run(T);
   assert.ok(a.on >= 50, `on target ${a.on}`);
-  assert.ok(a.sv >= 0.92, `save rate on low shots straight at him ${a.sv.toFixed(3)}`);
+  assert.ok(a.sv >= 0.9,   // U89: 0.99 → 0.91, the shooter is quicker to the rebound
+    `save rate on low shots straight at him ${a.sv.toFixed(3)}`);
 });
 
 test('KEEPER bit selects the keeper; the stick moves him in his box; KEEPER again gives the outfield back', () => {

@@ -29,9 +29,10 @@ import { rand } from '../../engine/math/prng.js';
 import { CX, CY, WIDTH, LENGTH } from '../pitch.js';
 import { PI, TAU } from '../../engine/math/dmath.js';
 import { REQ, atan2, abs, clamp, sqrt, DEG, attackSign, attackAngle, attackGoalY, ownGoalY,
-  openGoalR, isScripted, atan2R, sincosAt, planSpeed } from '../common.js';
+  openGoalR, isScripted, atan2R, sincosAt, planSpeed, iqOf } from '../common.js';
 import { request, aimNoise, gauss, levelOf, posValueR, shotXGR, nearestOppR, gaussR, curlAimR, sprintNow } from './util.js';
 import { laneMarginR, leadTargetR } from './lanes.js';
+import { ROLE } from './roles.js';
 import { FX, dutyRow } from '../tactics.js';
 import { isStar } from '../traits.js';   // U83
 import { canSkill, startSkill, skillIntent, SK, SK_MIRROR } from '../skills.js';   // U17/R2: CPU dribbling moves
@@ -144,7 +145,10 @@ function decide(ctx, state, i) {
   let bestU = -1e9, bestK = 0, bestArg = 0;
   const gdx = CX - bx, gdy = gy - by, dGoal = sqrt(gdx * gdx + gdy * gdy);
   let shotX = CX;
-  if (dGoal <= Cr.shootRange_m) {
+  // U89 (D-U89-2): each man knows from how far he can score; a side that has not shot for long tries from farther out
+  const SR = Cr.shotSense;
+  if (SR) { dryR(state, team, Cr, R, 13); R[13] = SR.from_m + SR.perPoint_m * p.attr.shooting + SR.dry_m * R[13]; }
+  if (dGoal <= Cr.shootRange_m && (!SR || dGoal <= R[13])) {
     R[0] = bx; R[1] = by; R[2] = 0.7; openGoalR(state, team, gy, R, 0);
     shotX = R[3];
     const open = R[4];
@@ -159,6 +163,10 @@ function decide(ctx, state, i) {
   }
 
   // ---- pass ----
+  // U89 (D-U89-1): what each mate could do next, so a pass is worth the move after it, as far as the passer's wits see
+  const NX = U.next, w2 = NX ? NX.w * clamp((iqOf(p) - NX.fromIq) / (10 - NX.fromIq), 0, 1) : 0;
+  if (w2 > 0) onward(ctx, state, team, half, og, sgn, offLim);
+  const wall = w2 > 0 || ctx.AIt[team].roles.combo ? state.aux.kickId : -1, CB = ctx.AIt[team].roles.combo;
   for (let j = team * 11 + 1; j < team * 11 + 11; j++) {
     if (j === i) continue;
     const q = state.players[j];
@@ -182,6 +190,8 @@ function decide(ctx, state, i) {
     if (fwd > 0) gain += fwdB * fwd * 0.1;
     if (depth < LENGTH / 2) gain += fx[dutyRow(state, j) + FX.regBonus];
     if (U.starBonus !== undefined && isStar(q.attr) && q.role !== 'DF' && fwd > -4) gain += U.starBonus * (0.4 + 0.6 * free);   // U83: they look for their star
+    if (w2 > 0) { R[0] = tx; R[1] = ty; R[2] = gain; nextR(team, j, NX, R); gain += w2 * R[2]; }
+    if (CB && j === wall && state.aux.kickT < CB.back_s && ctx.aiw.role[j] === ROLE.RUN) gain += CB.bonus * (0.3 + 0.7 * free) * iqOf(p) * 0.14;   // the wall gives it back
     if (ctx.aiw.call[j] !== 0) gain += U.callBonus;            // U15: a winger calling for it
     if (j === hc && hck === 1 && p0 >= (U.humanCallMinP ?? 0.45)) gain += U.humanCallBonus ?? 0.15;   // U16 J1: PIDE
     gaussR(state, R, 10);
@@ -383,7 +393,7 @@ function decide(ctx, state, i) {
     }
     case 2:
       request(ctx, i, REQ.PASS, att, -1, bestArg);
-      ctx.reqErr[i] = gauss(state, lvl.passSigma_deg * (1.5 - 0.1 * p.attr.passing) * DEG);   // U5 passing
+      ctx.reqErr[i] = gauss(state, lvl.passSigma_deg * passErr(Cr, p.attr.passing) * DEG);   // U5 passing
       return;
     case 4: request(ctx, i, REQ.CROSS, 0, 1, -1); return;
     case 7: {
@@ -391,12 +401,12 @@ function decide(ctx, state, i) {
       // (> 0 marks it; actions.throughBall), aimed at (R[22], R[23])
       const ddx = R[22] - b.x, ddy = R[23] - b.y;
       request(ctx, i, REQ.PASS, atan2(ddy, ddx), sqrt(ddx * ddx + ddy * ddy), bestArg);   // pw = d > 0: over the top
-      ctx.reqErr[i] = gauss(state, lvl.passSigma_deg * (1.5 - 0.1 * p.attr.passing) * DEG);
+      ctx.reqErr[i] = gauss(state, lvl.passSigma_deg * passErr(Cr, p.attr.passing) * DEG);
       return;
     }
     case 6:
       request(ctx, i, REQ.LONG, att, 1, bestArg);
-      ctx.reqErr[i] = gauss(state, lvl.passSigma_deg * (1.5 - 0.1 * p.attr.passing) * DEG);
+      ctx.reqErr[i] = gauss(state, lvl.passSigma_deg * passErr(Cr, p.attr.passing) * DEG);
       return;
     case 5: {
       // hoof upfield, angled toward the near touchline (away from the middle of the own box)
@@ -555,6 +565,39 @@ function humanCallThrough(ctx, state, i, j, vOppHere, press, noise) {
 }
 
 /** R[o] = shot urgency f ∈ [0, 1] after ai.carrier.dryAfter_s without a shot (B3-fix-game). */
+/** CPU pass error factor by passing: carrier.passErr [base, perPoint, min] (absent: 1.5 − 0.1·passing, U5). */
+export function passErr(Cr, a) {
+  const E = Cr.passErr;
+  if (!E) return 1.5 - 0.1 * a;
+  const v = E[0] - E[1] * a;
+  return v < E[2] ? E[2] : v;
+}
+
+// U89: the mates' next step. NV[k] = the value of having the ball where mate k stands × how free he is (0: offside, out)
+const NV = new Float64Array(11), NP = new Float64Array(22);
+function onward(ctx, state, team, half, og, sgn, offLim) {
+  for (let k = 1; k < 11; k++) {
+    const q = state.players[team * 11 + k];
+    NP[2 * k] = q.x; NP[2 * k + 1] = q.y; NV[k] = 0;
+    if (q.sentOff || isScripted(q.act) || (q.y - og) * sgn > offLim) continue;
+    R[0] = q.x; R[1] = q.y; nearestOppR(state, team, R, 0);
+    const f = (R[2] - 1.5) / 5, free = f < 0 ? 0 : f > 1 ? 1 : f;
+    posValueR(ctx, team, half, R, 0);
+    NV[k] = R[2] * free;
+  }
+}
+/** R[2] = how much more than R[2] the best mate reachable from (R[0], R[1]) would give (≥ 0), excluding receiver j. */
+function nextR(team, j, NX, R) {
+  let best = 0;
+  for (let k = 1; k < 11; k++) {
+    if (team * 11 + k === j || NV[k] <= R[2]) continue;
+    const dx = NP[2 * k] - R[0], dy = NP[2 * k + 1] - R[1], d2 = dx * dx + dy * dy;
+    if (d2 < 36 || d2 > NX.reach_m * NX.reach_m) continue;
+    if (NV[k] - R[2] > best) best = NV[k] - R[2];
+  }
+  R[2] = best;
+}
+
 function dryR(state, team, Cr, R, o) {
   const dry = team === 0 ? state.aux.dry0 : state.aux.dry1, f = (dry - Cr.dryAfter_s) / Cr.dryRamp_s;
   R[o] = f < 0 ? 0 : f > 1 ? 1 : f;

@@ -306,9 +306,9 @@ function takeRestart(ctx, state, i) {
         }
         // direct free kick: curled round the wall toward the open point (B3-fix-game; the CPU
         // scored 0 direct free kicks): aim outside it, spin it back (ai/util.js curlAimR)
-        const Sh = ctx.T.gameplay.kicks.shot, Cr = ctx.AI.carrier;
+        const Sh = ctx.T.gameplay.kicks.shot, St = Sh.still ?? Sh, Cr = ctx.AI.carrier;
         _c[0] = b.x; _c[1] = b.y; _c[2] = gy; _c[3] = _t[0];
-        _c[4] = (Sh.vxy_mps[0] + (Sh.vxy_mps[1] - Sh.vxy_mps[0]) * S.freeKickPower) * (Sh.attrBase + Sh.attrPerPoint * p.attr.shooting) * (Sh.powerMul ?? 1);
+        _c[4] = (Sh.vxy_mps[0] + (Sh.vxy_mps[1] - Sh.vxy_mps[0]) * S.freeKickPower) * (St.attrBase + St.attrPerPoint * p.attr.shooting) * (St.powerMul ?? 1);
         curlAimR(ctx, Cr.curlSpin, _c, 0);
         request(ctx, i, REQ.RESTART, _c[0] + aimNoise(ctx, state, S.fkLoft ? S.fkLoft.curlErr : 1, team), S.freeKickPower, -1);
         ctx.reqErr[i] = _c[1];

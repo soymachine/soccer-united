@@ -6476,3 +6476,20 @@ Stream G2 (UI-U21 §6.1 row G2): every INTERNATIONAL CUP screen and the TEAM EDI
 - Tests: new `tests/browser-u88-watch.test.mjs`. Video `rounds/U88/ver-partido.mp4`.
 - Balance, 60 matches of a side on plain BALANCED against the computer: 11 won, 30 drawn, 19 lost, 30-42 goals; 25 ended 0-0 (the current scoring level, not changed here).
 - Open: not offered in the cups for nations outside MANAGER, nor in the player career; from the bench at 75' one still has to play.
+
+## U89/more-goals — 2026-12-23
+- Owner: more goals, above all for strong teams; touch base speed and shot power, and also improve the play (combinations, long balls, basic IQ).
+- Diagnosis (54 matches of the ten best sides): more than half of the shots came from 35-50 m and 4.5 % went in, against 46 % from 18-25 m; a side had the ball within 35 m of goal about 1.3 s a match.
+- Base values (`gameplay.json`): top speed 11.05 → 11.7 with a steeper slope by SPEED (a 5 gains 6 %, a 10 gains 12 %), 0.95 of it with the ball; shot power 1.35 → 1.72 with a steeper slope by SHOOTING; CPU passes leave 2 m/s faster. Free kicks and penalties keep their power (`kicks.shot.still`).
+- Play (CPU, by the wits and the attributes of each man): the wall pass (`roles.wallRun`: the passer runs on and may get it back), a pass is worth what the receiver could do next (`carrier.onward / nextR`), nobody shoots from beyond his range (`shotSense`), passing and shooting error fall faster with the attribute, more worth in getting near goal and in the through ball, good touch kills long balls (`trapLongByAttr_mps`).
+- The run-on and the better control also work for the mates and the player of a human.
+- Balance, computer against computer, 240 matches before and after (same sides and seeds): goals 1.27 → 2.15; strong against weak 0.81-0.50 → 1.61-0.68, won 28 lost 14 → won 49 lost 13; strong against strong 1.5 → 2.5; weak against weak 1.0 → 1.6; matches without goals about a third → about one in seven. Small final trims after that (speed 5 = x1, acceleration scaled) gave 2.06 in 120. Red cards 0.25 → 0.34 a match (within the noise of 240). No stuck state in 60 `fun.mjs` matches.
+- CPU free kicks from the edge of the box: 0 goals in 40 (1 in 40 before).
+- A steal (SHOOT without the ball): `steal.base` 0.43 → 0.55, because carriers now run at goal more; the same share is won as before (93 of 300, was 89).
+- SIMULATION: all the old values are in its overlay; six whole matches give the same hashes as before the round.
+- Fixed on the way: the people in the stands (U84) moved with the frames drawn, so a replay did not show them as they had been (`view/stadium.js` uses the match clock now).
+- PROTO 22. Tests: new `tests/u89-goals.test.mjs` (5); pinned hashes renewed; the U20 engine pin still holds with the new keys off. Staged scenes tuned at the old pace keep that pace in their tests.
+- Video `rounds/U89/mas-goles.mp4`.
+- All test files pass (the slow ones alone); a few limits moved with the pace: guest correction at 250-300 ms delay 0.75 → 0.85 m and 0.65 → 0.75 m.
+- The AI's memory test measures eleven match states instead of five: over 16 states the median is the same as before (38 and 40 bytes), but three of the five had landed on high ones.
+- Open: heap use of the simulation 320 → 484 bytes a tick in the known TODO probe (one seed). Measured computer against computer; how much harder a strong rival feels to a person has to be played. The keeper stops 91 % of low shots straight at him (99 % before): the shooter is quicker to the rebound.

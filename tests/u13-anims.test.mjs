@@ -134,6 +134,8 @@ function chargeFoul(o = {}) {
   Tk.yellowSeverity = o.card ? -20 : 99; Tk.redSeverity = 99;
   // U15: the new roles (2 v 1, a mate coming short, winger runs, basculación) move players into the staged foul
   T.ai.roles.doubleChance = 0; T.ai.roles.offerN = 0; T.ai.roles.wingRunEvery_s = 0; T.ai.formations.bascula = 0;
+  // U89: and at the pace of then (the runner is not caught by the charger otherwise)
+  Object.assign(T.gameplay.player, { topSpeed_mps: 11.05, speedAttrBase: 0.85, speedAttrPerPoint: 0.03, withBallMul: 0.92, accel_mps2: 36.4, decel_mps2: 54.6 }); T.ai.roles.combo = null;
   // U54: the staged foul keeps the pre-U54 movers (CPU sprint, box-edge line, loose-ball hand-over move the charger / victim)
   T.ai.roles.turbo = { chase_m: 0, run_m: 0, carryFree_m: 0 }; T.ai.formations.boxFloor_m = 0; T.ai.switching.looseTake_s = 0;
   T.ai.roles.pin.from = 0; T.ai.roles.follow.out_m = 0; T.ai.roles.gapRun.stepOut_m = 0; T.ai.roles.dummy.every_s = 0; T.ai.utility.throughShort.minSpace_m = 0;   // U55 low-block behaviours off: a staged foul

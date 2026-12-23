@@ -34,6 +34,7 @@
 //    lane-safe value within throwMax_m, else punt toward the forwards.
 //  - Penalty: the guess made at the kick (aux.penDive) is dived at once.
 
+import { passErr } from './carrier.js';   // U89
 import { FX, dutyRow } from '../tactics.js';
 import { rand, outputOf } from '../../engine/math/prng.js';
 import { atan2To } from '../../engine/math/dmath.js';
@@ -161,7 +162,7 @@ function bpFeet(ctx, state, i) {
   if (best >= 0) {
     const q = state.players[best];
     request(ctx, i, REQ.PASS, atan2(q.y - b.y, q.x - b.x), -1, best);
-    ctx.reqErr[i] = gauss(state, levelOf(ctx, state, team).passSigma_deg * (1.5 - 0.1 * p.attr.passing) * DEG);
+    ctx.reqErr[i] = gauss(state, levelOf(ctx, state, team).passSigma_deg * passErr(ctx.AIt[team].carrier, p.attr.passing) * DEG);
     return;
   }
   const att = attackAngle(team, state.half), sgnY = att > 0 ? 1 : -1;

@@ -62,7 +62,7 @@ for (const [lat, seed] of [[75, 3], [150, 7]]) {
     assert.ok(r.checks > 100); assert.equal(r.bad, 0, 'FULL keyframe hash mismatches');
     assert.equal(r.sentOffBad, 0); assert.equal(r.refBad, 0); assert.equal(r.kindBad, 0);
     // U8 (D-U8-2): players 30 % faster → bigger own-player corrections at high latency (contacts with
-    // extrapolated players): 0.3 m × 1.3 up to 150 ms RTT, 0.65 m at 250–300 ms RTT (measured 0.32–0.59)
-    assert.ok(r.p95 < (lat >= 125 ? 0.65 : 0.39), `p95 ${r.p95}`);
+    // extrapolated players): 0.3 m × 1.3 up to 150 ms RTT, 0.65 m at 250–300 ms RTT (measured 0.32–0.59); U89: + 7 % pace (measured 0.69)
+    assert.ok(r.p95 < (lat >= 125 ? 0.75 : 0.42), `p95 ${r.p95}`);
   });
 }

@@ -378,8 +378,8 @@ test('mover: 0 → top speed in 0.30 s, stop in 0.20 s, turn rate, reverse penal
   assert.equal(fl & MOVER.REVERSED, MOVER.REVERSED);
   assert.ok(r.vx < 0 && Math.abs(Math.hypot(r.vx, r.vy) - (V * 0.6 + MP.accel / 60)) < 1e-9);
   // with-ball and attribute scaling
-  assert.ok(Math.abs(makeMoverParams(T, 5, true).topSpeed - V * 0.92) < 1e-12);
-  assert.ok(Math.abs(makeMoverParams(T, 10, false).topSpeed - V * 1.15) < 1e-12);
+  assert.ok(Math.abs(makeMoverParams(T, 5, true).topSpeed - V * 0.95) < 1e-12);
+  assert.ok(Math.abs(makeMoverParams(T, 10, false).topSpeed - V * 1.22) < 1e-12);
 });
 
 test('separation: overlapping movers spread, never closer than one radius', () => {
@@ -404,7 +404,7 @@ test('separation: overlapping movers spread, never closer than one radius', () =
 // ---------------------------------------------------------------------------
 // Determinism and budget
 // ---------------------------------------------------------------------------
-const GOLDEN = { final: 2480530315 };   // U66 (D-U66-1): the goal 13.2 x 3.3 m, was 1643601330; U65 (D-U65-1): the goal ×1.2, was 28819868; U10 sprint energy p.spr hashed, default pitch HUGE 3/2, set-piece approach aux.spWait, faster referee (D-U10-*), was 1005478819; U8 player speed ×1.3 (D-U8-2), was 3983770350; U1-controls (D-U1-7): ball rolling friction −10 % (was 370267439); U1-scale (D-U1-1): pitch ×4/3 (was 2398105908);   // re-recorded B2/S6a-sim (D-ORC-4 110 m pitch + kick-off layout from the [x, d] slot frame, D-S6-2); before: 4179011015 (B1-fix-phys)
+const GOLDEN = { final: 2273347865 };   // U89 (D-U89-3: pace), was 2480530315; U66 (D-U66-1): the goal 13.2 x 3.3 m, was 1643601330; U65 (D-U65-1): the goal ×1.2, was 28819868; U10 sprint energy p.spr hashed, default pitch HUGE 3/2, set-piece approach aux.spWait, faster referee (D-U10-*), was 1005478819; U8 player speed ×1.3 (D-U8-2), was 3983770350; U1-controls (D-U1-7): ball rolling friction −10 % (was 370267439); U1-scale (D-U1-1): pitch ×4/3 (was 2398105908);   // re-recorded B2/S6a-sim (D-ORC-4 110 m pitch + kick-off layout from the [x, d] slot frame, D-S6-2); before: 4179011015 (B1-fix-phys)
 test('determinism: scenario tape is repeatable and matches the golden hash', (t) => {
   const a = runPhysicsScenario(RAW), b = runPhysicsScenario(RAW);
   assert.deepEqual(a.tape, b.tape);

@@ -421,6 +421,15 @@ function dummyTarget(ctx, state, i, mk, out) {
     out[0] = p.x + (b.x - p.x) * 0.15; out[1] = p.y - sgn * DM.check_m;
     return;
   }
+  if (mk === 5) {                                             // U89: the wall pass — straight on, past his man, up to the line
+    const CB = ctx.AIt[t].roles.combo, lim = state.aux.offRule ? w.offLine[t] - 0.5 : LENGTH - 8;
+    let d = (p.y - og) * sgn + CB.ahead_m;
+    if (d > lim) d = lim;
+    if (d > LENGTH - 8) d = LENGTH - 8;
+    const x = p.x + (CX - p.x) * CB.inside;
+    out[0] = x < 3 ? 3 : x > WIDTH - 3 ? WIDTH - 3 : x; out[1] = og + sgn * d;
+    return;
+  }
   const lx = mk === 4 ? state.players[w.runRef[i]].x : p.x;
   let d = w.offLine[t] + DM.go_m;
   if (d > LENGTH - 6) d = LENGTH - 6;
