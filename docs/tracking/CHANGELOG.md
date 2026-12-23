@@ -6498,3 +6498,9 @@ Stream G2 (UI-U21 §6.1 row G2): every INTERNATIONAL CUP screen and the TEAM EDI
 - Contents: U88 (watch a manager's match) and U89 (more goals, combinations, shot sense).
 - Deployed to Firebase hosting (version 67db111bf85ea196) and merged into main. PROTO 22: both players online need this version.
 - Verified live: version.js 0.24.0, the 20 changed files identical to the branch, /.env 404, no console errors on desktop and mobile.
+
+## U90/real-youngsters-study — 2026-12-23
+- Owner: study bringing the real outstanding youngsters of the following seasons into the manager, together with invented ones. Study only, nothing built: `docs/research/U90-JOVENES-REALES.md`.
+- Measured: 759 candidates born 1973-1984 and 390 born 1985-1988 (Wikidata, 40 or more languages, before filtering); 527 and 301 of them played for a club of the game.
+- Found: invented youngsters inflate the world. Players of 80 or more at a club go from 117 (1990) to 568 (2005) in one simulated career. It has to be fixed first, or the real ones will not stand out.
+- Open: waits for the owner (path A, B or C; B recommended).

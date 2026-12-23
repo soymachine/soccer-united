@@ -2785,3 +2785,6 @@ browser tests.
 - The owner asked for a stronger keeper in U74, so he is not touched. Pace, shot power, passing and finishing now depend more on the attribute: that lifts strong sides more than weak ones.
 - Dead balls keep their U57 power: a free-kick goal stays hard (owner, U73-U74).
 - SIMULATION keeps its calibration through the overlay.
+
+## D-U90-1 — real youngsters: study first (2026-12-23)
+- Recommended: born 1973-1984, altered names, at their real first club or as a talent abroad; high but not guaranteed potential; invented youngsters rebalanced so the number of players of 80 or more stays near 1990's. Waits for the owner.
