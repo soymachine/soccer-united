@@ -6445,3 +6445,8 @@ Stream G2 (UI-U21 §6.1 row G2): every INTERNATIONAL CUP screen and the TEAM EDI
 - Tests: new `tests/u82.test.mjs` (7). A real match from the manager in the browser (852x393) without console errors. Video `rounds/U82/entrenamiento.mp4`.
 - Verified: the 28 browser files pass, and the node files all pass (170 + 2); `critic-b2-net` missed its step-time limit with the machine loaded and passes alone.
 - Open: the v2 screens only; the classic 320x256 screens keep the default week. CPU clubs do not choose a theme.
+
+## Release 0.22.0 — 2026-12-23
+- Contents: U75-U82 (live match rules, the bench, derbies / history / national teams, practice challenges, deals and characters, awards and achievements, player career, weekly training).
+- Deployed to Firebase hosting (version 57de57e1fc6a652c) and merged into main. PROTO 20: both players online need this version.
+- Verified live: version.js 0.22.0, the 67 changed files identical to the branch, /.env 404, no console errors on desktop and mobile.
