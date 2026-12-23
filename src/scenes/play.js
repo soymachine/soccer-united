@@ -111,7 +111,7 @@ export async function createPlay({ T, teams, renderer, input = null, lib = null,
     r3o.state = state; r3o.prev = prev; r3o.alpha = alpha; r3o.layer = view.hudLayer; r3o.replay = replaying;
     r3d.frame(view, r3o);
   }
-  const hud = createHud({ T, setup: { ...setup, humans: humans || setup.humans, kits: mv?.kits || setup.kits }, palette: renderer.palette });
+  const hud = createHud({ T, setup: { ...setup, humans: humans || setup.humans, kits: mv?.kits || setup.kits, ...(cfg.watch ? { own: cfg.watch.team } : {}) }, palette: renderer.palette });
   // U11: pitch surface / weather presentation (ramps after the kits and HUD took their colours)
   const wv = createWeatherView({ T, palette: renderer.palette });
   wv.update(view, state);
@@ -180,7 +180,11 @@ export async function createPlay({ T, teams, renderer, input = null, lib = null,
   }
   const hudReplay = { offside: null, state: null, prev: null, alpha: 1, camPx: null, replay: true, paused: false, radar: false, quickRestarts: true, net: null, roots: null };
 
+  let skipReq = false;
   const pr = {
+    watch: online ? null : cfg.watch || null,         // U88: { team } = nobody plays, the manager watches his team
+    /** U88: leave the replay on screen. */
+    skip() { skipReq = director.holdSim; },
     online, setup, state, prev, cam, view, hud, mv, session, director, replay, sim, drill,   // sim: local sim context (debug retune); drill: U56 DRIBBLE PRACTICE
     solo: soloSlot >= 0,                            // U16 J1: single-player mode (radar forced on, ball arrow)
     qaLook: null,                                   // U17 J2 QA: true / false forces LOOK (null = the input)
@@ -200,7 +204,7 @@ export async function createPlay({ T, teams, renderer, input = null, lib = null,
     },
     /** One 60 Hz tick. Returns this tick's events (valid until the next step). */
     step() {
-      if (director.holdSim) { director.held(firePressed()); return NO_EVENTS; }
+      if (director.holdSim) { const sk = skipReq; skipReq = false; director.held(firePressed() || sk); return NO_EVENTS; }
       copyInto(prev, state);
       let ev;
       if (online) {

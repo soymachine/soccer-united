@@ -10,7 +10,7 @@
 //   inp.textEntry(on, { full })        // U6: full = any printable char, case kept (team editor names / URLs)
 //   inp.player(slot, out)               // out = { dx, dy, fire, fire2, shoot, thru, sprint, keeper, look, skReq } for human slot 0 / 1
 //                                       // (U56: skReq = pad right-stick dribble request, rstick.js; inp.rstick / setRstick(on))
-//   inp.setMode('menu' | 'play')        // touch overlay only in play
+//   inp.setMode('menu' | 'play' | 'watch')   // touch overlay only in play; watch (U88) = play without it
 //   inp.textEntry(on)                   // hidden <input> to raise the OS keyboard (room code, touch)
 //   inp.secondDevice()                  // a 2nd pad is connected (local 2P hint)
 //   inp.touchOnly                       // touch was used and no key/pad yet (local 2P disabled)
@@ -248,7 +248,7 @@ export function createInput({ getFrameRect, bindings = DEFAULT_BINDINGS, padMap 
     // U8: CONTROLS remap — the next key press is reported raw ({ type: 'keycap', code })
     if (capture) { if (!e.repeat) push({ type: 'keycap', code: e.code }); return; }
     if (e.code === 'Escape' || e.code === 'KeyP') {
-      if (mode === 'play') { if (!e.repeat) push({ type: 'pause' }); return; }
+      if (mode !== 'menu') { if (!e.repeat) push({ type: 'pause' }); return; }
       // menus: P toggles back out of the pause screen (menus.handle resumes on 'pause');
       // not while typing a room code (P is a code symbol)
       if (e.code === 'KeyP' && !textMode) { if (!e.repeat) push({ type: 'pause', code: e.code }); return; }

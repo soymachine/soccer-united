@@ -268,6 +268,7 @@ export function newsRows(c) { return (c?.news || []).map((n, i) => ({ i, md: n.m
  */
 export const HUB_ROWS_MAP = Object.freeze({
   'PLAY MATCH': 'hub: NEXT MATCH - PLAY MATCH button',
+  'WATCH MATCH': 'hub: NEXT MATCH - WATCH button',
   'SIMULATE MATCH': 'hub: NEXT MATCH - SIMULATE button',
   'SIM STYLE': 'hub: NEXT MATCH - SIM STYLE stepper',
   'SQUAD + TACTIC': 'hub: TACTIC button; rail TACTICS',

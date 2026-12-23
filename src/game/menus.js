@@ -462,6 +462,7 @@ export function createMenus({ teams, options, env }) {
     pre.mgr = { teams: [th, ta], fixture: mt.id };
     pre.sel = { mode: 'cpu', home: th.code, away: ta.code, kits: ts.kit.slice(), online: null, humanSide: mt.userSide | 0, ...(mt.knockout ? { knockout: true, ...(mt.firstLeg ? { firstLeg: mt.firstLeg } : {}) } : {}),   // U64: a cup tie; U65: its first leg
       ...(mt.solo != null ? { solo: { player: mt.solo } } : {}),   // U81
+      ...(mt.watch ? { watch: true } : {}),   // U88
       mgr: { id: mt.id, userSide: mt.userSide | 0, ...(mt.pro ? { pro: true } : {}), ...(mt.cond ? { cond: mt.cond } : {}), ...(mt.derby ? { derby: true } : {}), ...(mt.seats ? { seats: mt.seats } : {}) }, ...(mt.ads ? { ads: mt.ads } : {}), ...(mt.rules ? { rules: mt.rules } : {}), ...(mt.start ? { start: mt.start } : {}) };   // U21: season rules; U65: ads; U76: start
     pre.picks = [null, null];
     if (mt.direct) { pre.picks[mt.userSide | 0] = mt.pick || null; pre.mgr.start = !!mt.start; launch(); return; }   // U81: the coach names the eleven

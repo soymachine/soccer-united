@@ -101,6 +101,7 @@ export function createHistory(ms, api, shell) {
       TC(L, condLabel(f.cond) || '', (mid + 3 + X1) >> 1, Y0 + 62, C.GR);
       let bx = mid + 9; const by = Y0 + 72;
       bx += button(ui, 'na:play', bx, by, 'PLAY MATCH', { kind: 'primary', group: 'acts', fire: () => api.play(), help: 'PLAY THE MATCH YOURSELF' }) + 5;
+      bx += button(ui, 'na:watch', bx, by, 'WATCH', { group: 'acts', fire: () => api.play(true), help: 'WATCH THE WHOLE MATCH: YOU ONLY GIVE THE ORDERS' }) + 5;   // U88
       button(ui, 'na:dug', bx, by, api.dugOpen() ? 'BACK TO BENCH' : 'BENCH', { group: 'acts', fire: () => api.openDug(), help: 'DIRECT IT FROM THE BENCH, MINUTE BY MINUTE' });
       bx = mid + 9; bx += button(ui, 'na:sim', bx, by + 16, 'SIMULATE', { group: 'acts', fire: () => api.simulate(), help: 'PLAY IT INSTANTLY' }) + 5;
       if (api.hasTactics()) bx += button(ui, 'na:tac', bx, by + 16, 'TACTIC', { group: 'acts', fire: () => api.tactics(), help: 'LINE-UP AND FORMATION OF YOUR COUNTRY' }) + 5;

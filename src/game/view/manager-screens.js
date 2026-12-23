@@ -318,10 +318,10 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
   /** U77: the match to play now: the club's, or in the summer the national team's. */
   const nx = (cr) => nextUserFixture(cr) || natFixture(cr);
   const adsOf = (cr, f) => (f.nat ? {} : { ads: boardAds(cr, f, world()), derby: !!derbyOf(f.home, f.away), seats: seatsOf(cr, world(), f) });   // U84: seats = the size of the ground
-  function play() {
+  function play(watch = false) {
     const cr = c(), f = cr && nx(cr);
     if (!f) return;
-    playMatch({ ...f, ...adsOf(cr, f), teams: fixtureTeams(f), rules: matchRules(cr, world()) });   // U21: the season's match rules (subs, back pass)
+    playMatch({ ...f, ...adsOf(cr, f), teams: fixtureTeams(f), rules: matchRules(cr, world()), ...(watch === true ? { watch: true } : {}) });   // U88: watch = nobody plays; U21: the season's match rules (subs, back pass)
   }
   // ---- U76: the match from the bench (manager/dugout.js) ----
   function newDug() { ms.dug = startDugout(c(), world(), { lineup: savedTactic()?.lineup || null, plan: simPlan() }); return ms.dug; }
@@ -897,6 +897,7 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
         if (!cr.finished) {
           out.push({ label: 'PLAY MATCH', fire: () => play() });
           out.push({ label: 'SIMULATE MATCH', fire: () => simulate() });
+          out.push({ label: 'WATCH MATCH', fire: () => play(true) });   // U88
           const flip = (d) => () => cycleTactic(d);
           out.push({ label: `SIM STYLE: ${TACTIC_NAMES[cr.user.tactic]}`, fire: flip(1), left: flip(-1), right: flip(1) });
           if (editTactic) out.push({ label: 'SQUAD + TACTIC', fire: () => tactics() });

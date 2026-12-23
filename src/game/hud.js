@@ -176,7 +176,7 @@ export function createHud({ T, setup, palette = null }) {
   const shirt = [IDX.WHITE, IDX.WHITE], holderInk = [IDX.WHITE, IDX.WHITE], gkShirt = [IDX.GREY, IDX.GREY];
   // U57 (owner): the radar uses fixed colours — grass, the human's team (P1's, else home) and the rivals — never
   // the kits, so two similar kits or a kit close to the grass cannot hide anyone.
-  const ownTeam = setup?.humans?.[0]?.team ?? setup?.humans?.[1]?.team ?? 0;
+  const ownTeam = setup?.own ?? setup?.humans?.[0]?.team ?? setup?.humans?.[1]?.team ?? 0;
   const RCOL = (() => {
     const g = add('radar:grass', RADAR_RGB.grass), o = add('radar:own', RADAR_RGB.own), r = add('radar:rival', RADAR_RGB.rival);
     return { grass: g >= 0 ? g : IDX.PANEL, own: o >= 0 ? o : IDX.WHITE, rival: r >= 0 ? r : 5 };

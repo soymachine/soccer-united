@@ -77,6 +77,7 @@ export function createHub(ms, api, shell) {
     const by2 = y1 - (compact ? 17 : 34);
     let bx = x0 + 8;
     bx += button(ui, 'hub:play', bx, by2, 'PLAY MATCH', { kind: 'primary', group: 'match', fire: () => api.play(), tip: ['PLAY MATCH', { s: 'PLAY IT ON THE PITCH', ink: C.BR }], help: 'PLAY THE MATCH YOURSELF' }) + 6;
+    bx += button(ui, 'hub:watch', bx, by2, 'WATCH', { group: 'match', fire: () => api.play(true), tip: ['WATCH', { s: 'THE WHOLE MATCH, YOUR TEAM PLAYS ALONE.', ink: C.BR }, { s: 'PAUSE FOR CHANGES; SPEED X1, X2, X4', ink: C.BR }], help: 'WATCH THE WHOLE MATCH: YOU ONLY GIVE THE ORDERS' }) + 6;   // U88
     bx += button(ui, 'hub:dug', bx, by2, api.dugOpen() ? 'BACK TO BENCH' : 'BENCH', { group: 'match', fire: () => api.openDug(), tip: ['BENCH', { s: 'LIVE BY MINUTES: TALK, CHANGES, ORDERS.', ink: C.BR }, { s: "FROM 75' YOU CAN PLAY IT YOURSELF", ink: C.BR }], help: 'DIRECT THE MATCH FROM THE BENCH' }) + 6;   // U76
     bx += button(ui, 'hub:sim', bx, by2, 'SIMULATE', { group: 'match', fire: () => api.simulate(), tip: () => ['SIMULATE (S)', { s: 'INSTANT RESULT, NO MATCH', ink: C.BR }, ...planLines(api.simPlan?.())], help: 'SIMULATE: PLAY THE MATCH INSTANTLY, SEE ONLY THE RESULT' }) + 6;
     if (api.hasTactics()) bx += button(ui, 'hub:tactic', bx, by2, 'TACTIC', { group: 'match', fire: () => api.tactics(), help: 'SQUAD + TACTIC: LINE-UP AND FORMATION' }) + 6;

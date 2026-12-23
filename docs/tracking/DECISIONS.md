@@ -2770,3 +2770,7 @@ browser tests.
 
 ## D-U87-1 — More eras: study first (2026-12-23)
 - Owner's request: only the cost, nothing built. `docs/research/U87-MAS-EPOCAS-COSTE.md`; recommended one era, 1998-99, real first divisions. Waits for the owner.
+
+## D-U88-1 — a watched match is the real match, not a show of the quick engine (2026-12-23)
+- The same simulation as PLAY with no human on either side. Speed = 1, 2 or 4 ticks per frame, so the result does not depend on the speed chosen.
+- The manager's side makes no change by itself: he is there to decide. The rival's side changes men and plan as always.

@@ -306,6 +306,30 @@ export async function create(ctx) {
     }
   }
 
+  // ---- U88: WATCH — a manager's match that nobody plays: speed and pause, on a bar at the foot of the frame ----
+  const SPEEDS = [1, 2, 4], WB = { w: 116, h: 13 };
+  const NO_SH = { shadow: 0 };
+  let watchK = 0;                                   // SPEEDS index, kept from match to match
+  function playMode() { input.setMode(match?.watch ? 'watch' : 'play'); }
+  /** The bar's cells: [x0, x1] of PAUSE, x1, x2, x4 (frame px); y0 = its top. */
+  const watchX = (L, i) => (L.w >> 1) - (WB.w >> 1) + (i ? 44 + 24 * (i - 1) : 0), watchY = (L) => L.h - WB.h - 4;
+  function drawWatch(L) {
+    const y = watchY(L), hot = matchR?.uiIdx?.[0] ?? 4;
+    fillRect(L, watchX(L, 0), y, watchX(L, 0) + WB.w - 1, y + WB.h - 1, 7);
+    drawText(L, 'PAUSE', watchX(L, 0) + 6, y + 3, 4);
+    SPEEDS.forEach((k, i) => { const x = watchX(L, i + 1); if (i === watchK) fillRect(L, x + 1, y + 1, x + 22, y + WB.h - 2, hot); drawText(L, `X${k}`, x + 6, y + 3, i === watchK ? 7 : 4, i === watchK ? NO_SH : undefined); });
+  }
+  function watchNav(ev) {
+    const t = ev.type;
+    if (t === 'left' || t === 'down') watchK = Math.max(0, watchK - 1);
+    else if (t === 'right' || t === 'up') watchK = Math.min(SPEEDS.length - 1, watchK + 1);
+    else if (t === 'fire') match.skip();
+    else if (t === 'tap') {
+      const L = layer, x = ev.x + uiOx, y = ev.y + uiOy, x0 = watchX(L, 0);
+      if (y >= watchY(L) - 6 && x >= x0 - 4 && x < x0 + WB.w + 4) { if (x < x0 + 44) openPause(); else watchK = Math.min(2, ((x - x0 - 44) / 24) | 0); } else match.skip();
+    }
+  }
+
   // ---- matches ----
   /**
    * U11 (game/conditions.js): the match conditions: a cup fixture's own (random, from the cup seed),
@@ -329,9 +353,11 @@ export async function create(ctx) {
       mode: sel.mode, home: sel.home, away: sel.away, kits: sel.kits,
       // CUP co-op (sel.coop): P1 and P2 both on the user's nation
       humans: sel.mode === 'local2' ? [{ team: 0 }, { team: 1 }] : sel.coop ? [{ team: hs }, { team: hs }]
+        : sel.watch ? [null, null]   // U88: the manager watches: nobody holds a player
         : sel.solo ? [{ team: hs, solo: true, player: sel.solo.player | 0, gkAssist: options.keeperAssist !== false }, null]   // U16 J1: single-player mode (one human, offline); U17 J2: KEEPER ASSIST
           : [{ team: hs }, null],
       ...(sel.solo ? { solo: { player: sel.solo.player | 0 } } : {}),
+      ...(sel.watch ? { watch: { team: hs } } : {}),   // U88
       ...(sel.drill ? { drill: sel.drill } : {}),   // U56 (D-U56-3): DRIBBLE PRACTICE
       knockout: !!sel.knockout,                      // cup knockouts: extra time + shoot-out (rules.js)
       ...(sel.knockout && sel.firstLeg ? { firstLeg: sel.firstLeg.slice() } : {}),   // U65: the second leg of a manager's tie
@@ -388,7 +414,7 @@ export async function create(ctx) {
     cupStartNums = match.state.players.filter((p) => comp && p.team === (comp.userSide | 0)).map((p) => p.num);
     flow = 'match'; overlay = null; halfShown = 0; overlayT = 0;
     cupGoals.length = 0; injuredNums.length = 0; cupDone = false;
-    input.setMode('play');
+    playMode();
     menus.prev.length = 0;
     if (window.__SU) window.__SU.match = { state: match.state, prev: match.prev, setup: match.setup, cam: match.cam, view: match.mv, hud: match.hud, T };
   }
@@ -497,10 +523,10 @@ export async function create(ctx) {
           break;
         }
         case 'resume':
-          overlay = null; menus.prev.length = 0; input.setMode('play');
+          overlay = null; menus.prev.length = 0; playMode();
           if (match?.online) room?.pause?.(false);   // U7: both sides report; play resumes when neither is in the menu
           break;
-        case 'continue': overlay = null; input.setMode('play'); break;
+        case 'continue': overlay = null; playMode(); break;
         case 'setTactic': setTactic(data); break;
         case 'ballOpts':
           // U6: offline, a change in the pause applies to the match in play (the sim rebuilds its
@@ -605,6 +631,7 @@ export async function create(ctx) {
         if (match.session?.config?.coop) return sl === 0 ? [{ team: ct, label: 'YOU', side: ct }] : [];
         return [{ team: sl, label: 'YOU', side: sl }];
       }
+      if (match.watch) return [{ team: match.watch.team, label: 'YOU', side: match.watch.team }];   // U88
       const hs = match.setup?.humans || [];
       const out = [];
       hs.forEach((h, k) => { if (h && !out.some((o) => o.team === h.team)) out.push({ team: h.team, label: k ? 'P2' : 'P1', side: k }); });
@@ -682,7 +709,7 @@ export async function create(ctx) {
     const st = match.state;
     if (st.phase === 'play' || st.phase === 'end' || lastCfg?.drill) return;
     for (let t = 0; t < 2; t++) {
-      if ((match.setup?.humans || []).some((h) => h && h.team === t)) continue;
+      if (match.watch?.team === t || (match.setup?.humans || []).some((h) => h && h.team === t)) continue;   // U88: his changes are his
       const team = match.setup?.teams?.[t], ch = cpuSub(T, st, t, team, RULES.gameMinute(st, T));
       const ev = ch && TEAMS.applySquadChange(T, st, t, ch, team);
       if (ev) { emit([ev], st, 'match'); match.hud?.update?.(st, [ev]); return; }
@@ -862,7 +889,7 @@ export async function create(ctx) {
         // it for the next stoppage (a second press cancels)
         if (match.online && match.state.phase === 'play') { pauseArmed = !pauseArmed; return; }
         openPause();
-      }
+      } else if (match.watch) watchNav(ev);   // U88
       return;
     }
     menus.handle(ev);
@@ -894,6 +921,22 @@ export async function create(ctx) {
     }
   }
 
+  /** One tick of the match in play: events, season / feats, half time, full time. */
+  function matchTick() {
+    const ev = match.step();
+    emit(ev, match.state, 'match');
+    haptics(ev, match.state);
+    const st = match.state;
+    if ((isCupMatch() && cupRecorder()) || isMgrMatch()) { cupCollect(ev, st); if (st.phase === 'end') cupFinish(st); }   // U18 M2: + manager
+    if (feats && ev.length) feats.update(ev, st, match.hud?.minuteOf ? match.hud.minuteOf(st) : 1);   // U80
+    if (st.phase === 'halftime' && halfShown < 1 && !overlay) {
+      halfShown = 1; overlay = 'half'; overlayT = 0; menus.go('half', { replace: true }); input.setMode('menu');
+    }
+    if (st.phase === 'end' && overlay !== 'full' && overlay !== 'left') {
+      overlay = 'full'; overlayT = 0; menus.go('full', { replace: true }); menus.resetFull(feats ? earn(feats.done(st, RULES.matchResult(st))) : []); input.setMode('menu');
+    }
+  }
+
   function step() {
     tickN++;
     // U2: menus / overlays need a frame that holds the 320×256 layouts; play uses the zoom level
@@ -905,29 +948,20 @@ export async function create(ctx) {
     audio.music(flow !== 'match');   // U75
     env.debugTune?.tick(match, demo, !!room || !!match?.online);   // ?debug: live retune; off online
     // portrait touch play: frame at the top, controls below (hud.md §4)
-    ctx.setFrameTop?.(flow === 'match' && input.touch.active && window.innerHeight > window.innerWidth);
-    if (flow === 'match' && match && !overlay) { pumpSquad(); if (!match.online && (match.state.tick & 63) === 0) cpuSubs(); }
+    ctx.setFrameTop?.(flow === 'match' && !match?.watch && input.touch.active && window.innerHeight > window.innerWidth);
     if (pauseArmed && (flow !== 'match' || !match?.online)) pauseArmed = false;
     if (pauseArmed && !overlay && match.state.phase !== 'play' && match.state.phase !== 'end') openPause();
     if (flow === 'match' && match) {
-      const turn = input.touch.active && input.touch.layout?.mode === 'turn';
+      if (!overlay) { pumpSquad(); if (!match.online && (match.state.tick & 63) === 0) cpuSubs(); }
+      const turn = !match.watch && input.touch.active && input.touch.layout?.mode === 'turn';
       const frozen = overlay !== null || turn;
       if (overlay) overlayT++;
-      if (overlay === 'half' && overlayT >= HALF_AUTO) { overlay = null; input.setMode('play'); }
+      if (overlay === 'half' && overlayT >= HALF_AUTO) { overlay = null; playMode(); }
       if (overlay === 'full' && menus.screen === 'goals' && !match.stepGoals()) menus.go('full', { replace: true });   // U80
       if (!frozen || match.online) {
-        const ev = match.step();
-        emit(ev, match.state, 'match');
-        haptics(ev, match.state);
-        const st = match.state;
-        if ((isCupMatch() && cupRecorder()) || isMgrMatch()) { cupCollect(ev, st); if (st.phase === 'end') cupFinish(st); }   // U18 M2: + manager
-        if (feats && ev.length) feats.update(ev, st, match.hud?.minuteOf ? match.hud.minuteOf(st) : 1);   // U80
-        if (st.phase === 'halftime' && halfShown < 1 && !overlay) {
-          halfShown = 1; overlay = 'half'; overlayT = 0; menus.go('half', { replace: true }); input.setMode('menu');
-        }
-        if (st.phase === 'end' && overlay !== 'full' && overlay !== 'left') {
-          overlay = 'full'; overlayT = 0; menus.go('full', { replace: true }); menus.resetFull(feats ? earn(feats.done(st, RULES.matchResult(st))) : []); input.setMode('menu');
-        }
+        matchTick();
+        // U88: X2 / X4 = more ticks in the same frame (each with its changes and its substitutions)
+        for (let n = match.watch ? SPEEDS[watchK] : 1; n > 1 && !overlay; n--) { pumpSquad(); if ((match.state.tick & 63) === 0) cpuSubs(); matchTick(); }
       }
     } else if (demo) {
       const ev = demo.step();
@@ -942,9 +976,10 @@ export async function create(ctx) {
   function matchExtra(L) {
     if (match?.drill?.info && !overlay) drawChallenge(L, match.drill, match.state.tick);   // U78
     if (!overlay) drawZoom(L);
+    if (match?.watch && !overlay) drawWatch(L);   // U88
     if (!overlay) { const n = onlineNote(); if (n) { fillRect(L, (L.w >> 1) - 3 * n.length - 4, 38, (L.w >> 1) + 3 * n.length + 3, 48, 7); drawTextC(L, n, 40, 4, undefined, L.w >> 1); } }
     if (overlay && !activeV2()) menuDraw(L);
-    if (input.touch.active && input.touch.layout?.mode === 'turn') { L.dim = true; drawTextC(L, 'TURN YOUR DEVICE', (L.h >> 1) - 8, 4, BIG2, L.w >> 1); }
+    if (!match?.watch && input.touch.active && input.touch.layout?.mode === 'turn') { L.dim = true; drawTextC(L, 'TURN YOUR DEVICE', (L.h >> 1) - 8, 4, BIG2, L.w >> 1); }
   }
   const menuExtra = (L) => menuDraw(L);
 

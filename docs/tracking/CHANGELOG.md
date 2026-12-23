@@ -6468,3 +6468,11 @@ Stream G2 (UI-U21 §6.1 row G2): every INTERNATIONAL CUP screen and the TEAM EDI
 - Contents: U83-U87 (stars, CPU styles, grounds, five manager careers, rival report; the era study is a document only).
 - Deployed to Firebase hosting (version 119570c954fe004b) and merged into main. PROTO 21: both players online need this version.
 - Verified live: version.js 0.23.0, the 34 changed files identical to the branch, /.env 404, no console errors on desktop and mobile.
+
+## U88/watch-match — 2026-12-23
+- Owner: watch a manager's match without controlling the players. New WATCH button in the hub (and for the national team): SQUAD + TACTIC as before, then the user's side plays alone with his line-up, tactic and orders (`humans: [null, null]`, the user's side keeps `auto` off; no engine change, PROTO stays 21).
+- Bar at the foot of the frame: PAUSE, X1, X2, X4 (click, tap, arrows); FIRE or a tap leaves a replay. The speed is kept for the next match. `game.js` matchTick / watchNav, `play.js` watch + skip(), input mode `watch` (no touch pads).
+- Pause → TACTICS works for his side; its substitutions are only his (`cpuSubs` skips it). The result, cards, injuries and ratings go to the season like any match. No feats for a watched match.
+- Tests: new `tests/browser-u88-watch.test.mjs`. Video `rounds/U88/ver-partido.mp4`.
+- Balance, 60 matches of a side on plain BALANCED against the computer: 11 won, 30 drawn, 19 lost, 30-42 goals; 25 ended 0-0 (the current scoring level, not changed here).
+- Open: not offered in the cups for nations outside MANAGER, nor in the player career; from the bench at 75' one still has to play.
