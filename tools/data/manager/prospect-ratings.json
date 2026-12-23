@@ -1,0 +1,1179 @@
+{
+ "_doc": "U91 hand-made potentials (tool-side): key = Wikidata id, note = the shipped name, early = good at 17, skin = look index. See prospects.mjs.",
+ "Q207644": {
+  "note": "C. Blancko",
+  "potential": 8.4
+ },
+ "Q1249859": {
+  "note": "R. Cenni",
+  "potential": 8.7,
+  "skin": 1
+ },
+ "Q184362": {
+  "note": "C. Macélélé",
+  "potential": 9,
+  "skin": 4
+ },
+ "Q18976": {
+  "note": "O. G. Solskjer",
+  "potential": 7.8
+ },
+ "Q185115": {
+  "note": "E. Davyds",
+  "potential": 9,
+  "skin": 4
+ },
+ "Q190651": {
+  "note": "J. Dudec",
+  "potential": 8.1
+ },
+ "Q219248": {
+  "note": "M. Obermars",
+  "potential": 8.4,
+  "early": 1
+ },
+ "Q152340": {
+  "note": "J. Koler",
+  "potential": 8.1
+ },
+ "Q429039": {
+  "note": "R. Carlo",
+  "potential": 9.6,
+  "skin": 3
+ },
+ "Q168287": {
+  "note": "C. Panuci",
+  "potential": 8.1,
+  "early": 1
+ },
+ "Q189535": {
+  "note": "R. Ayalla",
+  "potential": 8.7
+ },
+ "Q218165": {
+  "note": "Paulletta",
+  "potential": 7.8
+ },
+ "Q152972": {
+  "note": "O. Neuvile",
+  "potential": 7.8
+ },
+ "Q201900": {
+  "note": "Rüstu",
+  "potential": 7.8
+ },
+ "Q188696": {
+  "note": "C. Vierri",
+  "potential": 9
+ },
+ "Q126503": {
+  "note": "F. Inzagi",
+  "potential": 8.7
+ },
+ "Q52876": {
+  "note": "J. Zaneti",
+  "potential": 9.6
+ },
+ "Q605817": {
+  "note": "J. Okotcha",
+  "potential": 8.4
+ },
+ "Q155903": {
+  "note": "D. Haman",
+  "potential": 7.8
+ },
+ "Q102027": {
+  "note": "F. Canavaro",
+  "potential": 9.8
+ },
+ "Q188544": {
+  "note": "Didah",
+  "potential": 9,
+  "skin": 4
+ },
+ "Q192840": {
+  "note": "S. Hyypyä",
+  "potential": 8.1
+ },
+ "Q299624": {
+  "note": "V. Kandela",
+  "potential": 7.8
+ },
+ "Q113156": {
+  "note": "R. Piress",
+  "potential": 8.7,
+  "skin": 0
+ },
+ "Q159050": {
+  "note": "J. Nowottny",
+  "potential": 7.8,
+  "early": 1
+ },
+ "Q296965": {
+  "note": "A. Ortegah",
+  "potential": 8.4,
+  "early": 1
+ },
+ "Q295410": {
+  "note": "G. Mendietaho",
+  "potential": 8.7
+ },
+ "Q271882": {
+  "note": "R. Kobač",
+  "potential": 7.8
+ },
+ "Q217760": {
+  "note": "S. Viltord",
+  "potential": 8.1,
+  "skin": 4
+ },
+ "Q297768": {
+  "note": "V. Montellaho",
+  "potential": 8.1
+ },
+ "Q309731": {
+  "note": "M. Amorozo",
+  "potential": 7.8
+ },
+ "Q57167": {
+  "note": "Zé Robério",
+  "potential": 8.4,
+  "skin": 4
+ },
+ "Q208020": {
+  "note": "A. Oijer",
+  "potential": 7.8
+ },
+ "Q295883": {
+  "note": "C. Lópes",
+  "potential": 8.4
+ },
+ "Q214734": {
+  "note": "S. Cambell",
+  "potential": 9,
+  "skin": 4
+ },
+ "Q624": {
+  "note": "A. Del Pierro",
+  "potential": 9.8,
+  "early": 1
+ },
+ "Q45613": {
+  "note": "P. Sholes",
+  "potential": 9.6,
+  "skin": 0
+ },
+ "Q295438": {
+  "note": "M. Sala",
+  "potential": 8.7
+ },
+ "Q295506": {
+  "note": "N. Buttt",
+  "potential": 7.8
+ },
+ "Q203451": {
+  "note": "Juninio",
+  "potential": 8.7,
+  "skin": 3
+ },
+ "Q173360": {
+  "note": "G. Van Bronkhorst",
+  "potential": 8.1,
+  "skin": 1
+ },
+ "Q348857": {
+  "note": "G. Nevil",
+  "potential": 8.7,
+  "skin": 0
+ },
+ "Q152725": {
+  "note": "R. Macaay",
+  "potential": 8.4
+ },
+ "Q46502": {
+  "note": "J. S. Veróno",
+  "potential": 9
+ },
+ "Q296975": {
+  "note": "I. Helgueraho",
+  "potential": 8.1
+ },
+ "Q206548": {
+  "note": "R. Fowlar",
+  "potential": 8.4,
+  "early": 1
+ },
+ "Q10520": {
+  "note": "D. Bekham",
+  "potential": 9.6,
+  "skin": 0
+ },
+ "Q311089": {
+  "note": "J. C. Balerón",
+  "potential": 8.4
+ },
+ "Q160206": {
+  "note": "H. Crespa",
+  "potential": 9
+ },
+ "Q299488": {
+  "note": "R. Barajja",
+  "potential": 8.4
+ },
+ "Q239513": {
+  "note": "M. Viduca",
+  "potential": 7.8
+ },
+ "Q216816": {
+  "note": "M. Salgadao",
+  "potential": 8.4
+ },
+ "Q242193": {
+  "note": "D. Simik",
+  "potential": 7.8,
+  "early": 1
+ },
+ "Q309778": {
+  "note": "M. Yepez",
+  "potential": 7.8,
+  "skin": 3
+ },
+ "Q204108": {
+  "note": "A. Recova",
+  "potential": 8.4
+ },
+ "Q227892": {
+  "note": "A. Nestta",
+  "potential": 9.8,
+  "early": 1
+ },
+ "Q484909": {
+  "note": "C. Zeedorf",
+  "potential": 9,
+  "early": 1,
+  "skin": 4
+ },
+ "Q215952": {
+  "note": "Emersom",
+  "potential": 8.7,
+  "skin": 3
+ },
+ "Q45567": {
+  "note": "F. Morientez",
+  "potential": 8.4
+ },
+ "Q215812": {
+  "note": "S. Givan",
+  "potential": 8.1
+ },
+ "Q239914": {
+  "note": "S. Finan",
+  "potential": 7.8
+ },
+ "Q220746": {
+  "note": "J. Sorím",
+  "potential": 7.8
+ },
+ "Q211120": {
+  "note": "T. Sörensen",
+  "potential": 7.8
+ },
+ "Q125438": {
+  "note": "M. Odo",
+  "potential": 7.8
+ },
+ "Q46347": {
+  "note": "P. Viera",
+  "potential": 9.4,
+  "early": 1,
+  "skin": 4
+ },
+ "Q189686": {
+  "note": "P. Cluibert",
+  "potential": 8.7,
+  "early": 1,
+  "skin": 3
+ },
+ "Q45626": {
+  "note": "R. Van Nistelroi",
+  "potential": 9.4,
+  "skin": 0
+ },
+ "Q193568": {
+  "note": "N. Gomez",
+  "potential": 7.8
+ },
+ "Q219771": {
+  "note": "L. Giuli",
+  "potential": 7.8
+ },
+ "Q296058": {
+  "note": "Edmílzen",
+  "potential": 8.1,
+  "skin": 3
+ },
+ "Q194439": {
+  "note": "M. Sennah",
+  "potential": 8.1,
+  "skin": 4
+ },
+ "Q599675": {
+  "note": "N. Canu",
+  "potential": 8.4,
+  "early": 1
+ },
+ "Q231348": {
+  "note": "I. Córdova",
+  "potential": 7.8
+ },
+ "Q271615": {
+  "note": "B. Senden",
+  "potential": 7.8,
+  "early": 1
+ },
+ "Q203657": {
+  "note": "J. D. Tomason",
+  "potential": 7.8
+ },
+ "Q529207": {
+  "note": "Ronalddo",
+  "potential": 10,
+  "early": 1,
+  "skin": 3
+ },
+ "Q11948": {
+  "note": "M. Balak",
+  "potential": 9.4,
+  "skin": 0
+ },
+ "Q20110": {
+  "note": "F. Toti",
+  "potential": 9.8,
+  "early": 1
+ },
+ "Q41244": {
+  "note": "A. Shevchencko",
+  "potential": 9.8
+ },
+ "Q189716": {
+  "note": "M. Camoranessi",
+  "potential": 8.1
+ },
+ "Q190142": {
+  "note": "Gilbertto",
+  "potential": 8.4,
+  "skin": 3
+ },
+ "Q107076": {
+  "note": "T. Fringz",
+  "potential": 8.1
+ },
+ "Q153387": {
+  "note": "H. Salihammidžyć",
+  "potential": 7.8
+ },
+ "Q218063": {
+  "note": "P. Nebille",
+  "potential": 7.8,
+  "early": 1
+ },
+ "Q128725": {
+  "note": "H. Nakatta",
+  "potential": 8.4
+ },
+ "Q182907": {
+  "note": "G. Zambrota",
+  "potential": 8.7
+ },
+ "Q44513": {
+  "note": "W. Sagnoll",
+  "potential": 8.4,
+  "skin": 0
+ },
+ "Q219618": {
+  "note": "M. De Sanctiso",
+  "potential": 7.8
+ },
+ "Q10560": {
+  "note": "F. Ljunberg",
+  "potential": 8.4
+ },
+ "Q151853": {
+  "note": "M. Van Bomell",
+  "potential": 8.1
+ },
+ "Q200868": {
+  "note": "M. Jankulovsky",
+  "potential": 7.8
+ },
+ "Q186478": {
+  "note": "L. Tonni",
+  "potential": 8.7
+ },
+ "Q188564": {
+  "note": "M. Ambroziny",
+  "potential": 7.8
+ },
+ "Q11576": {
+  "note": "Raül",
+  "potential": 9.6,
+  "early": 1,
+  "skin": 1
+ },
+ "Q62166": {
+  "note": "C. Abbiaty",
+  "potential": 8.1
+ },
+ "Q359738": {
+  "note": "A. Santoz",
+  "potential": 7.8
+ },
+ "Q177343": {
+  "note": "M. Silvestr",
+  "potential": 7.8,
+  "skin": 4
+ },
+ "Q1937": {
+  "note": "W. Galás",
+  "potential": 8.4,
+  "skin": 4
+ },
+ "Q45901": {
+  "note": "T. Henri",
+  "potential": 10,
+  "skin": 4
+ },
+ "Q107089": {
+  "note": "R. Enk",
+  "potential": 8.1
+ },
+ "Q659634": {
+  "note": "Dekko",
+  "potential": 9,
+  "skin": 1
+ },
+ "Q294852": {
+  "note": "D. Albeldah",
+  "potential": 8.4
+ },
+ "Q218394": {
+  "note": "F. Kannouté",
+  "potential": 7.8
+ },
+ "Q192491": {
+  "note": "O. Melberg",
+  "potential": 7.8
+ },
+ "Q232789": {
+  "note": "S. Perota",
+  "potential": 7.8
+ },
+ "Q167281": {
+  "note": "A. Di Natal",
+  "potential": 8.4
+ },
+ "Q183967": {
+  "note": "D. Trezeget",
+  "potential": 9,
+  "skin": 3
+ },
+ "Q29339": {
+  "note": "Manich",
+  "potential": 7.8
+ },
+ "Q230529": {
+  "note": "F. Groso",
+  "potential": 7.8
+ },
+ "Q116980": {
+  "note": "G. Gatuso",
+  "potential": 8.4
+ },
+ "Q191162": {
+  "note": "E. Heskei",
+  "potential": 7.8,
+  "early": 1,
+  "skin": 4
+ },
+ "Q68060": {
+  "note": "G. Bufón",
+  "potential": 10,
+  "early": 1,
+  "skin": 1
+ },
+ "Q172211": {
+  "note": "J. Carager",
+  "potential": 8.4,
+  "skin": 0
+ },
+ "Q188793": {
+  "note": "Joakin",
+  "potential": 7.8
+ },
+ "Q44309": {
+  "note": "D. Van Buiten",
+  "potential": 7.8
+ },
+ "Q192031": {
+  "note": "K. Caladze",
+  "potential": 7.8
+ },
+ "Q48892": {
+  "note": "D. Drogbah",
+  "potential": 9.6
+ },
+ "Q193702": {
+  "note": "W. Sammuel",
+  "potential": 9
+ },
+ "Q221129": {
+  "note": "T. Ujfalushi",
+  "potential": 7.8
+ },
+ "Q17158": {
+  "note": "C. Puyolo",
+  "potential": 9.4
+ },
+ "Q63659": {
+  "note": "G. Heinse",
+  "potential": 7.8
+ },
+ "Q156822": {
+  "note": "Lúsio",
+  "potential": 9,
+  "skin": 3
+ },
+ "Q570811": {
+  "note": "R. Carvallo",
+  "potential": 8.7
+ },
+ "Q80471": {
+  "note": "M. Klosse",
+  "potential": 9
+ },
+ "Q41533": {
+  "note": "F. Lampar",
+  "potential": 9.6,
+  "skin": 0
+ },
+ "Q191138": {
+  "note": "S. Nakamurra",
+  "potential": 7.8
+ },
+ "Q192965": {
+  "note": "J. Riquelmi",
+  "potential": 9,
+  "early": 1
+ },
+ "Q295416": {
+  "note": "L. Garcíah",
+  "potential": 7.8
+ },
+ "Q484968": {
+  "note": "L. Zaha",
+  "potential": 7.8,
+  "skin": 4
+ },
+ "Q192640": {
+  "note": "D. Stankobyć",
+  "potential": 8.1,
+  "early": 1
+ },
+ "Q187396": {
+  "note": "E. Guðjohnzen",
+  "potential": 7.8
+ },
+ "Q204429": {
+  "note": "H. Kewel",
+  "potential": 8.1,
+  "early": 1
+ },
+ "Q109397": {
+  "note": "C. Pisarro",
+  "potential": 7.8
+ },
+ "Q483417": {
+  "note": "R. Ferdinan",
+  "potential": 9.4,
+  "early": 1,
+  "skin": 4
+ },
+ "Q202645": {
+  "note": "A. Mutto",
+  "potential": 7.8
+ },
+ "Q202429": {
+  "note": "Juam",
+  "potential": 8.4,
+  "skin": 3
+ },
+ "Q186330": {
+  "note": "R. Marques",
+  "potential": 8.4,
+  "early": 1
+ },
+ "Q192971": {
+  "note": "D. Daff",
+  "potential": 7.8,
+  "early": 1
+ },
+ "Q1939": {
+  "note": "N. Annelka",
+  "potential": 8.4,
+  "early": 1,
+  "skin": 4
+ },
+ "Q261534": {
+  "note": "D. Forlam",
+  "potential": 8.7
+ },
+ "Q43926": {
+  "note": "A. Pirllo",
+  "potential": 9.6
+ },
+ "Q76089": {
+  "note": "D. Militto",
+  "potential": 8.7
+ },
+ "Q190515": {
+  "note": "C. Belami",
+  "potential": 7.8
+ },
+ "Q186415": {
+  "note": "C. Marchenna",
+  "potential": 7.8
+ },
+ "Q182459": {
+  "note": "J. Césaro",
+  "potential": 8.7,
+  "skin": 1
+ },
+ "Q1935": {
+  "note": "E. Abidall",
+  "potential": 8.1,
+  "skin": 4
+ },
+ "Q360580": {
+  "note": "S. Onno",
+  "potential": 7.8,
+  "early": 1
+ },
+ "Q83756": {
+  "note": "W. Browne",
+  "potential": 7.8,
+  "early": 1,
+  "skin": 4
+ },
+ "Q130215": {
+  "note": "P. Aymar",
+  "potential": 8.7,
+  "early": 1
+ },
+ "Q187238": {
+  "note": "T. Cahil",
+  "potential": 7.8
+ },
+ "Q128829": {
+  "note": "M. Owenn",
+  "potential": 9.4,
+  "early": 1,
+  "skin": 0
+ },
+ "Q17500": {
+  "note": "Chabi",
+  "potential": 10,
+  "skin": 1,
+  "team": "Chabi"
+ },
+ "Q39444": {
+  "note": "Ronaldiño",
+  "potential": 10,
+  "skin": 3
+ },
+ "Q459830": {
+  "note": "S. Gerard",
+  "potential": 9.6,
+  "skin": 0
+ },
+ "Q1913": {
+  "note": "F. Malouida",
+  "potential": 8.1,
+  "skin": 4
+ },
+ "Q184612": {
+  "note": "R. Kean",
+  "potential": 8.1,
+  "early": 1
+ },
+ "Q294214": {
+  "note": "D. Kuit",
+  "potential": 8.1,
+  "skin": 0
+ },
+ "Q192122": {
+  "note": "E. Cambiaso",
+  "potential": 8.7
+ },
+ "Q193221": {
+  "note": "G. Militto",
+  "potential": 8.1
+ },
+ "Q189827": {
+  "note": "J. A. Rise",
+  "potential": 7.8
+ },
+ "Q29162": {
+  "note": "T. Rosicki",
+  "potential": 8.4
+ },
+ "Q207401": {
+  "note": "L. Kyng",
+  "potential": 7.8,
+  "skin": 4
+ },
+ "Q210491": {
+  "note": "C. Kivu",
+  "potential": 8.4
+ },
+ "Q373547": {
+  "note": "D. Lujano",
+  "potential": 8.1
+ },
+ "Q152984": {
+  "note": "C. Metselder",
+  "potential": 7.8
+ },
+ "Q192963": {
+  "note": "L. Fabianno",
+  "potential": 8.1,
+  "skin": 3
+ },
+ "Q83456": {
+  "note": "J. Terri",
+  "potential": 9.4,
+  "skin": 0
+ },
+ "Q133556": {
+  "note": "A. Col",
+  "potential": 9.4,
+  "skin": 4
+ },
+ "Q150947": {
+  "note": "M. Demmicheliz",
+  "potential": 7.8
+ },
+ "Q211151": {
+  "note": "S. Apiah",
+  "potential": 7.8
+ },
+ "Q190929": {
+  "note": "M. Rodrigues",
+  "potential": 8.1
+ },
+ "Q244894": {
+  "note": "L. Gonsález",
+  "potential": 8.1
+ },
+ "Q437545": {
+  "note": "O. Hargreeves",
+  "potential": 7.8,
+  "early": 1
+ },
+ "Q170235": {
+  "note": "D. Berbatof",
+  "potential": 8.7
+ },
+ "Q180939": {
+  "note": "P. Krouch",
+  "potential": 7.8
+ },
+ "Q210950": {
+  "note": "Luissão",
+  "potential": 7.8,
+  "skin": 4
+ },
+ "Q191855": {
+  "note": "G. Barri",
+  "potential": 7.8,
+  "early": 1
+ },
+ "Q50603": {
+  "note": "P. Ji-zung",
+  "potential": 7.8
+ },
+ "Q1255625": {
+  "note": "S. Etoo",
+  "potential": 9.6
+ },
+ "Q147589": {
+  "note": "K. Turé",
+  "potential": 8.1
+ },
+ "Q205188": {
+  "note": "N. Burdiso",
+  "potential": 7.8
+ },
+ "Q306351": {
+  "note": "J. O'Sheah",
+  "potential": 7.8
+ },
+ "Q107051": {
+  "note": "A. Barzali",
+  "potential": 8.1
+ },
+ "Q1916": {
+  "note": "P. Evrah",
+  "potential": 8.7,
+  "skin": 4
+ },
+ "Q11584": {
+  "note": "I. Casiyas",
+  "potential": 9.8,
+  "early": 1,
+  "skin": 1
+ },
+ "Q47230": {
+  "note": "A. Arshavinn",
+  "potential": 8.1
+ },
+ "Q294204": {
+  "note": "Joaquíney",
+  "potential": 8.4
+ },
+ "Q177686": {
+  "note": "Maikon",
+  "potential": 9,
+  "skin": 4
+ },
+ "Q29566": {
+  "note": "M. Carick",
+  "potential": 8.4,
+  "skin": 0
+ },
+ "Q1936": {
+  "note": "D. Cisé",
+  "potential": 7.8,
+  "early": 1,
+  "skin": 4
+ },
+ "Q152492": {
+  "note": "R. S. Crus",
+  "potential": 7.8,
+  "early": 1
+ },
+ "Q204895": {
+  "note": "J. Vaptistah",
+  "potential": 7.8,
+  "skin": 3
+ },
+ "Q46896": {
+  "note": "Z. Ibrahimovik",
+  "potential": 9.8
+ },
+ "Q163564": {
+  "note": "N. Vidyć",
+  "potential": 9.4
+ },
+ "Q192747": {
+  "note": "S. Rigth-Philips",
+  "potential": 7.8,
+  "skin": 4
+ },
+ "Q180581": {
+  "note": "M. Barosh",
+  "potential": 7.8
+ },
+ "Q184946": {
+  "note": "J. Kole",
+  "potential": 8.4,
+  "early": 1
+ },
+ "Q208104": {
+  "note": "X. Alonzo",
+  "potential": 9.4
+ },
+ "Q83006": {
+  "note": "D. Vila",
+  "potential": 9.4
+ },
+ "Q186071": {
+  "note": "J. Saviolla",
+  "potential": 8.1,
+  "early": 1
+ },
+ "Q47548": {
+  "note": "V. Valdéso",
+  "potential": 8.7
+ },
+ "Q215831": {
+  "note": "F. Colocini",
+  "potential": 8.1
+ },
+ "Q310635": {
+  "note": "R. Pallacio",
+  "potential": 7.8
+ },
+ "Q170452": {
+  "note": "Adrianno",
+  "potential": 9,
+  "early": 1,
+  "skin": 3
+ },
+ "Q202237": {
+  "note": "L. Donavan",
+  "potential": 7.8,
+  "early": 1
+ },
+ "Q185572": {
+  "note": "M. Artetta",
+  "potential": 8.1
+ },
+ "Q1917": {
+  "note": "P. Meksès",
+  "potential": 7.8,
+  "early": 1,
+  "skin": 0
+ },
+ "Q531814": {
+  "note": "Cacá",
+  "potential": 9.8,
+  "skin": 1,
+  "team": "Cacá"
+ },
+ "Q184269": {
+  "note": "D. Serna",
+  "potential": 8.1
+ },
+ "Q483137": {
+  "note": "P. Čecch",
+  "potential": 9.6,
+  "early": 1
+ },
+ "Q182451": {
+  "note": "A. Gilardinno",
+  "potential": 8.1,
+  "early": 1
+ },
+ "Q180993": {
+  "note": "A. Casano",
+  "potential": 8.4,
+  "early": 1
+ },
+ "Q211996": {
+  "note": "J. Bozingva",
+  "potential": 7.8,
+  "skin": 4
+ },
+ "Q191885": {
+  "note": "T. Mottah",
+  "potential": 8.1
+ },
+ "Q163666": {
+  "note": "P. Reyna",
+  "potential": 8.4,
+  "early": 1
+ },
+ "Q188746": {
+  "note": "J. Defo",
+  "potential": 8.1,
+  "skin": 4
+ },
+ "Q969520": {
+  "note": "M. Essyen",
+  "potential": 8.7
+ },
+ "Q163974": {
+  "note": "R. Van der Vart",
+  "potential": 8.4,
+  "early": 1,
+  "skin": 1
+ },
+ "Q1938": {
+  "note": "B. Sagnah",
+  "potential": 8.1,
+  "skin": 4
+ },
+ "Q485697": {
+  "note": "Peppe",
+  "potential": 9,
+  "skin": 3
+ },
+ "Q201860": {
+  "note": "C. Dempsy",
+  "potential": 7.8
+ },
+ "Q175296": {
+  "note": "R. Meirelleso",
+  "potential": 7.8
+ },
+ "Q1918": {
+  "note": "F. Ribérri",
+  "potential": 9.6,
+  "skin": 0
+ },
+ "Q172720": {
+  "note": "D. Albes",
+  "potential": 9.6,
+  "skin": 3
+ },
+ "Q184277": {
+  "note": "Y. Tourré",
+  "potential": 9,
+  "skin": 4
+ },
+ "Q168497": {
+  "note": "D. De Rosi",
+  "potential": 8.7
+ },
+ "Q238163": {
+  "note": "G. Pandeb",
+  "potential": 7.8
+ },
+ "Q2339": {
+  "note": "R. Van Persi",
+  "potential": 9.4,
+  "skin": 1
+ },
+ "Q26069": {
+  "note": "K.-J. Huntellaar",
+  "potential": 8.1,
+  "skin": 0
+ },
+ "Q276399": {
+  "note": "J. A. Reies",
+  "potential": 7.8,
+  "early": 1
+ },
+ "Q188241": {
+  "note": "R. Quaresmaho",
+  "potential": 8.1,
+  "early": 1,
+  "skin": 3
+ },
+ "Q192505": {
+  "note": "M. Bučinić",
+  "potential": 7.8
+ },
+ "Q312772": {
+  "note": "Fredd",
+  "potential": 8.1
+ },
+ "Q43682": {
+  "note": "P. Lam",
+  "potential": 9.8,
+  "skin": 0
+ },
+ "Q946457": {
+  "note": "J. Heitinha",
+  "potential": 7.8
+ },
+ "Q43913": {
+  "note": "A. Roben",
+  "potential": 9.8,
+  "early": 1,
+  "skin": 0
+ },
+ "Q58441": {
+  "note": "Robiño",
+  "potential": 8.7,
+  "early": 1,
+  "skin": 4
+ },
+ "Q50600": {
+  "note": "C. Tébez",
+  "potential": 9.4,
+  "early": 1
+ },
+ "Q181921": {
+  "note": "B. Ibannović",
+  "potential": 8.7
+ },
+ "Q386876": {
+  "note": "E. Adevayor",
+  "potential": 8.1
+ },
+ "Q42731": {
+  "note": "F. Tores",
+  "potential": 9.4,
+  "early": 1,
+  "skin": 1
+ },
+ "Q43729": {
+  "note": "A. Iniestta",
+  "potential": 10,
+  "skin": 1
+ },
+ "Q161571": {
+  "note": "J. Mascherana",
+  "potential": 9
+ },
+ "Q124086": {
+  "note": "W. Sneider",
+  "potential": 9.4,
+  "skin": 0
+ },
+ "Q191151": {
+  "note": "A. Akillani",
+  "potential": 7.8,
+  "early": 1
+ },
+ "Q213002": {
+  "note": "S. Handanovich",
+  "potential": 8.1
+ },
+ "Q44298": {
+  "note": "B. Schweinstaiger",
+  "potential": 9.4,
+  "early": 1,
+  "skin": 0
+ },
+ "Q80306": {
+  "note": "G. Chielliney",
+  "potential": 9.4
+ },
+ "Q185208": {
+  "note": "G. Johnzon",
+  "potential": 7.8,
+  "skin": 4
+ },
+ "Q193768": {
+  "note": "S. Muntary",
+  "potential": 7.8
+ },
+ "Q210453": {
+  "note": "T. Zilva",
+  "potential": 9.4,
+  "skin": 3
+ },
+ "Q70550": {
+  "note": "P. Mertesaker",
+  "potential": 8.1
+ },
+ "Q207548": {
+  "note": "O. Martinz",
+  "potential": 7.8,
+  "early": 1
+ },
+ "Q185650": {
+  "note": "N. de Jonng",
+  "potential": 7.8,
+  "early": 1,
+  "skin": 3
+ },
+ "Q187989": {
+  "note": "L. Vaines",
+  "potential": 7.8
+ },
+ "Q184205": {
+  "note": "D. Ager",
+  "potential": 8.1
+ },
+ "Q185225": {
+  "note": "S. Cazorlah",
+  "potential": 8.4
+ },
+ "Q192913": {
+  "note": "M. Skrtell",
+  "potential": 8.1
+ }
+}

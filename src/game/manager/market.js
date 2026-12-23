@@ -31,6 +31,7 @@
 import { worthOf, feeFor, nowOf, dealBought } from './deals.js';   // U79
 import { potOf } from '../r100.js';   // U65: ratings shown 1-100
 import { seenOf } from './scouts.js';   // U62
+import { ABROAD, isAbroad } from './prospects.js';   // U91
 import { asciiName } from '../cup.js';
 import { ageOn } from './squad.js';
 import { MAX_TALKS, preferredYears } from './contracts.js';
@@ -127,7 +128,7 @@ export function searchPlayers(c, world, filters = {}) {
   const f = filters || {}, me = userClub(c), year = c.year ?? world.year;
   const lg = leagueMap(c, world), m = marketState(c);
   const myCountry = world.clubById.get(me)?.country, dataYear = world.data?.leagues?.year ?? 1990;
-  const pos = f.pos || null, lid = f.league || null, free = lid === 'free';
+  const pos = f.pos || null, lid = f.league || null, free = lid === 'free', away = lid === ABROAD;   // U91
   const num = (v, d) => (v == null || v === '' || Number.isNaN(+v) ? d : +v);
   const ageMin = num(f.ageMin, -Infinity), ageMax = num(f.ageMax, Infinity);
   const ovrMin = num(f.ovrMin, -Infinity), ovrMax = num(f.ovrMax, Infinity), potMin = num(f.potMin, -Infinity);
@@ -138,7 +139,7 @@ export function searchPlayers(c, world, filters = {}) {
   for (const p of world.playerById.values()) {
     if (p.retired || p.res || p.club === me || p.loan?.from === me) continue;
     const pf = isFree(p);
-    if (free ? !pf : lid && lg.get(p.club) !== lid) continue;
+    if (free || away ? !pf || isAbroad(p) !== away : lid && lg.get(p.club) !== lid) continue;
     if (pos && p.pos !== pos) continue;
     if (f.country && (pf || world.clubById.get(p.club)?.country !== f.country)) continue;
     if (f.nat && p.nat !== f.nat) continue;

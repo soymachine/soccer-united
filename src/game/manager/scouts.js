@@ -15,6 +15,7 @@ import { ageOn } from './squad.js';
 import { genName } from './names.js';
 import { RESERVES, reserveIntake } from './people.js';
 import { sellerStance } from './transfer.js';
+import { ABROAD, isAbroad } from './prospects.js';   // U91
 
 export const SCT = Object.freeze({
   max: 3, wage: [0, 1200, 2400, 4200, 7000, 11000],         // a month, by quality
@@ -34,7 +35,7 @@ const r01 = (k) => rand({ rngState: seedFrom(k) });
 export function knowOf(c, world, p) {
   if (!c?.scout || !p || p.club === c.user.club || p.loan?.from === c.user.club || p.lc === c.user.club) return 3;
   let k = c.scout.known[p.id] | 0;
-  if (k >= 3) return 3;
+  if (k >= 3 || isAbroad(p)) return k;   // U91: abroad only a scout knows
   const lid = p.club ? leagueIdx(c).get(p.club) : null;
   if (lid && lid === c.user.league) k = Math.max(k, 2);
   if (p.ovr >= SCT.star) k = Math.max(k, 2);
@@ -112,7 +113,9 @@ export const watched = (c, id) => (c?.scout?.staff || []).find((s) => s.job?.t =
 // ---------------------------------------------------------------- reports
 function leagueReport(c, world, s) {
   const j = s.job, [, a0, a1] = AGES[j.age | 0] || AGES[0], l = c.leagues.find((x) => x.id === j.id), all = [];
-  for (const id of l?.clubs || []) if (id !== c.user.club) for (const p of world.squadOf(id)) {
+  const men = j.id === ABROAD ? [[...world.playerById.values()].filter((p) => isAbroad(p))]   // U91: the countries outside the game
+    : (l?.clubs || []).filter((id) => id !== c.user.club).map((id) => world.squadOf(id));
+  for (const sq of men) for (const p of sq) {
     const age = ageOn(p.birth, c.year) ?? 25;
     if ((j.pos && p.pos !== j.pos) || age < a0 || age > a1) continue;
     all.push([p, age]);

@@ -6504,3 +6504,16 @@ Stream G2 (UI-U21 §6.1 row G2): every INTERNATIONAL CUP screen and the TEAM EDI
 - Measured: 759 candidates born 1973-1984 and 390 born 1985-1988 (Wikidata, 40 or more languages, before filtering); 527 and 301 of them played for a club of the game.
 - Found: invented youngsters inflate the world. Players of 80 or more at a club go from 117 (1990) to 568 (2005) in one simulated career. It has to be fixed first, or the real ones will not stand out.
 - Open: waits for the owner (path A, B or C; B recommended).
+
+## U91/real-youngsters — 2026-12-23
+- Owner: "Sí" to option B of the U90 study: the outstanding real youngsters born 1973-1984 come of age summer by summer in the manager, with more projection than the invented ones, and invented ones rebalanced.
+- Data: new `data/manager/prospects.json` (550 players, 175 KB, 30 KB on the wire; altered names, checked against every real one). Tools: `tools/data/manager/prospects-fetch.mjs` (Wikidata, cached), `prospects.mjs` (build), `prospect-ratings.json` (hand-made potentials, by Wikidata id). The 91 already in the 1990 data are left out. (The U90 list had a few women, coaches and referees and lacked some famous names whose label is not marked English; corrected.)
+- Engine: new `src/game/manager/prospects.js`. 200 start in the reserves of their real first club, 24 at a second-division club of their country, 319 abroad with the club and summer that really brought them. In each career one in five falls short, not the same ones.
+- ABROAD: market filter, scouts can be sent there, club ABR; the user pays his club (1.6 × value) and agrees terms; foreigners' limits apply. The computer's clubs do not take one before he is 20; his real club does in its year, and the user's club gets a tip instead.
+- Invented youngsters: ordinary promises, a quota of about 13 talents a summer shared with the real ones (at least 3 invented), and a brake when a division has risen above its 1990 level.
+- CPU clubs give a place to reserves who are already as good as their bench.
+- News: ONES TO WATCH every summer, both kinds mixed; nothing says who is real. Running careers get them from the next summer.
+- Measured (4 careers, 16-18 seasons): players of 80 or more 117 (1990) → about 200 (1996, the 1990 youngsters growing up) → 126-155 (2006-2008); before 568 in 2005. 36-43 of the best 50 are real ones by 2006-2008, 7-13 invented. Division 1 elevens 68 → 71, division 2 54 → 61. Save 433 KB. No club under 19 men.
+- Tests: new `tests/u91-prospects.test.mjs` (5). All 205 test files pass.
+- Images: `rounds/U91/`.
+- Open: a real one reaches 80 at 20-22, so before 1995 they are promises, not stars. Born 1985-1988 not included. After 2002 only invented ones arrive.

@@ -2788,3 +2788,12 @@ browser tests.
 
 ## D-U90-1 — real youngsters: study first (2026-12-23)
 - Recommended: born 1973-1984, altered names, at their real first club or as a talent abroad; high but not guaranteed potential; invented youngsters rebalanced so the number of players of 80 or more stays near 1990's. Waits for the owner.
+
+## D-U91-1 — real youngsters come with their promise, not with their career (2026-12-23)
+- Potential decides what they may become; training, minutes and the career's seed decide the rest. One in five falls short, others in every career, so knowing football history helps but does not settle it. No screen says who is real.
+
+## D-U91-2 — "abroad" is a place with no club of the game (2026-12-23)
+- A free agent record with last club `abroad`: old saves and the market need nothing new. The computer waits until he is 20, so that the user has time after the news.
+
+## D-U91-3 — the world must stay as good as in 1990 (2026-12-23)
+- Great players come by a yearly quota that the real ones use up first; the rest is braked by how much each division has risen since the data year. The test is the number of players of 80 or more.

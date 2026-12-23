@@ -12,6 +12,7 @@ import { ageOn } from '../../manager/squad.js';
 import { fmtMoney } from '../../manager/finance.js';
 import { SCT, AGES, JOB_POS, hireScout, fireScout, setJob, seenOf, rivalReport, refuseBoy, scoutWages } from '../../manager/scouts.js';
 import { reserveText } from '../../manager/reserves.js';
+import { ABROAD, ABROAD_CODE, isAbroad } from '../../manager/prospects.js';   // U91
 import { marketTabs } from './common.js';
 
 const C = UI;
@@ -19,7 +20,7 @@ const LINE = { GK: 'GOALKEEPER', DF: 'DEFENCE', MF: 'MIDFIELD', FW: 'ATTACK' };
 
 export function createScouting(ms, api, shell) {
   const toast = (ui, kind, ...lines) => ui.toast({ kind, lines });
-  const lg = (id) => { const l = api.world().leagueById.get(id); return l ? `${l.country} DIV ${l.tier}` : '?'; };
+  const lg = (id) => { if (id === ABROAD) return 'ABROAD'; const l = api.world().leagueById.get(id); return l ? `${l.country} DIV ${l.tier}` : '?'; };
   const stars = (q) => '*'.repeat(q) + '-'.repeat(5 - q);
 
   function slot(ui, x0, y0, x1, y1, i) {
@@ -39,7 +40,7 @@ export function createScouting(ms, api, shell) {
       return;
     }
     pane(L, x0, y0, x1, y1, { title: s.name, right: stars(s.q), rightInk: C.Y });
-    const job = s.job, leagues = c.leagues.map((l) => l.id), places = [null, ...leagues, 'youth'];
+    const job = s.job, leagues = [...c.leagues.map((l) => l.id), ABROAD], places = [null, ...leagues, 'youth'];
     const at = !job ? 0 : job.t === 'youth' ? places.length - 1 : job.t === 'league' ? places.indexOf(job.id) : -1;
     const set = (j) => { setJob(c, i, j); api.save(); };
     const move = (d) => () => { const v = places[((at < 0 ? 0 : at) + d + places.length) % places.length]; set(v === null ? null : v === 'youth' ? { t: 'youth' } : { t: 'league', id: v, pos: job?.pos ?? null, age: job?.age ?? 0 }); };
@@ -65,7 +66,7 @@ export function createScouting(ms, api, shell) {
       const p = w.playerById.get(id);
       if (r.t === 'youth' || !p || p.retired) return;
       const s = seenOf(c, w, p);
-      rows.push({ key: `${a}:${id}`, id, md: r.md, name: api.pShort(p), pos: p.pos, age: ageOn(p.birth, c.year) ?? 25, club: p.club ? c.codes[p.club] || '' : 'FREE', s, value: p.value || 0, by: r.by });
+      rows.push({ key: `${a}:${id}`, id, md: r.md, name: api.pShort(p), pos: p.pos, age: ageOn(p.birth, c.year) ?? 25, club: p.club ? c.codes[p.club] || '' : isAbroad(p) ? ABROAD_CODE : 'FREE', s, value: p.value || 0, by: r.by });
     }));
     const wide = x1 - x0 > 300, room = x1 - x0 - 24 - 24 - 28 - 26 - 30 - 28 - 24 - (wide ? 50 : 0);
     table(ui, 'sc:rep', [x0, y0, x1, y1], {

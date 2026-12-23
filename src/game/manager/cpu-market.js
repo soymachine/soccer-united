@@ -17,6 +17,7 @@
 // batch the module keeps its own view of the squads (a light copy of the world's maps, updated after
 // every move), so every decision of the batch sees the earlier ones.
 
+import { tooYoung } from './prospects.js';   // U91
 import { rand, seedFrom } from '../../engine/math/prng.js';
 import { ageOn } from './squad.js';
 import { TARGET } from './names.js';
@@ -220,7 +221,7 @@ function makePool(c, v) {
   if (c.pro) moved.add(c.pro.id);   // U81: a player career: the user's man decides for himself
   const by = { GK: [], DF: [], MF: [], FW: [] }, free = { GK: [], DF: [], MF: [], FW: [] };
   for (const p of v._world.playerById.values()) {
-    if (p.retired || p.res || p.club === user || p.loan || moved.has(p.id) || !by[p.pos]) continue;
+    if (p.retired || p.res || p.club === user || p.loan || moved.has(p.id) || !by[p.pos] || tooYoung(p, c.year)) continue;   // U91
     by[p.pos].push(p);
     if (!p.club) free[p.pos].push(p);
   }

@@ -16,6 +16,7 @@ import { windowAt, foreignText, MKT, MAX_SQUAD } from '../../manager/transfer.js
 import { leagueOf, leagueTable, nextUserFixture, playedRounds, ordinal, isSacked } from '../../manager/season.js';
 import { asciiName } from '../../cup.js';
 import { nationClub } from '../../manager/nations.js';
+import { ABROAD, ABROAD_CODE } from '../../manager/prospects.js';   // U91
 
 const C = UI;
 
@@ -106,7 +107,7 @@ export function marketDefaults() {
  */
 export function leagueOpts(leagues) {
   return [{ v: 'free', label: 'FREE AGENTS' }, { v: 'listed', label: 'LISTED' },
-    ...leagues.map((l) => ({ v: l.id, label: `${l.country} DIV ${l.tier}` }))];
+    ...leagues.map((l) => ({ v: l.id, label: `${l.country} DIV ${l.tier}` })), { v: ABROAD, label: 'ABROAD' }];   // U91
 }
 /** Active filters as chips: [{ key, label, tip }] (removing one clears that key). */
 export function chipsOf(f, leagues = []) {
@@ -179,6 +180,7 @@ export function rowFlag(row, ctx = {}) {
     const code = BLOCK_FLAG[row.block];
     return code ? { code, ink: C.GR, tip: null } : null;
   }
+  if (row.owner === ABROAD) return { code: ABROAD_CODE, ink: C.CY, tip: ['HE PLAYS ABROAD', { s: `HIS CLUB WANTS ${fmtMoney(row.asking)}`, ink: C.BR }, { s: 'A FIXED FEE: NO BIDDING, TERMS ONLY', ink: C.BR }] };   // U91
   if (row.retained) return { code: 'TRIB', ink: C.Y, tip: ['OUT OF CONTRACT - PRE-BOSMAN', { s: `HIS LAST CLUB ${ctx.ownerCode ? ctx.ownerCode(row.owner) : ''} GETS ${fmtMoney(row.asking)}`.replace('  ', ' '), ink: C.BR }, { s: 'A FIXED FEE: NO BIDDING, TERMS ONLY', ink: C.BR }] };
   if (row.listed === 1) return { code: 'LIST', ink: C.Y, tip: ['TRANSFER LISTED', { s: 'HIS CLUB WANTS TO SELL: LOWER PRICE', ink: C.BR }] };
   if (row.free) return { code: 'FREE', ink: C.CY, tip: ['FREE AGENT', { s: 'NO FEE: AGREE TERMS WITH HIM ANY TIME', ink: C.BR }] };

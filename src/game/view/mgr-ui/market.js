@@ -24,6 +24,7 @@ import {
   POS_OPTS, AGE_OPTS, OVR_OPTS, PRICE_OPTS, shortList, shortHas, shortAdd, shortDel, shortClean, SHORT_MAX, clubInks,
 } from './model.js';
 import { seenOf, seenAttr, watchPlayer, watched } from '../../manager/scouts.js';   // U62
+import { isAbroad } from '../../manager/prospects.js';   // U91
 import { section, answerLine, marketTabs } from './common.js';
 
 const C = UI;
@@ -247,7 +248,7 @@ export function createMarket(ms, api, shell) {
       return;
     }
     const ts = talkState(cr, wd, o.id), free = !!(p.free || !p.club), stc = ts.stance || {};
-    const club = free ? 'FREE AGENT' : `${cr.codes[p.club] || clubName(wd, p.club)}`;
+    const club = free ? (isAbroad(p) ? 'ABROAD' : 'FREE AGENT') : `${cr.codes[p.club] || clubName(wd, p.club)}`;
     pane(L, x0, y0, x1, y1, { title: api.pShort(p) + traitTag(p), right: `${club} - ${p.nat || ''}`, rightInk: free ? C.CY : C.CY });
     const wide = x1 - x0 >= 330;
     // figure + facts

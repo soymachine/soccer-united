@@ -17,6 +17,7 @@
 //   executeTransfer(c, world, deal) / executeLoan(c, world, deal) / returnLoans(people, year)
 
 import { rand, seedFrom } from '../../engine/math/prng.js';
+import { ABROAD, isAbroad, abroadFee } from './prospects.js';   // U91
 import { ageOn, bestXI } from './squad.js';
 import { wageDemand, yearsFactor, MIN_SQUAD, MIN_GK, BOSMAN_YEAR } from './contracts.js';
 import { rulesFor, isEU } from './events.js';
@@ -233,8 +234,10 @@ export const preBosman = (year) => (year | 0) < MKT.bosmanYear;
  * 0.3), rounded to 5K, ≥ 5K. 0 for anyone else, and for the last club itself (`buyer` === lc).
  */
 export function retentionFee(c, world, p, buyer = null) {
-  if (!p || p.retired || p.club || !preBosman(c.year)) return 0;
+  if (!p || p.retired || p.club) return 0;
   const e = c.people?.p?.[p.id];
+  if (isAbroad(p, e)) return abroadFee(p);   // U91: his club abroad, in any year
+  if (!preBosman(c.year)) return 0;
   const rt = e ? !!e.rt : !!p.retained;
   const fa = e && 'fa' in e ? e.fa : p.fa;
   const lc = (e && e.lc) ?? p.lc;
@@ -330,6 +333,7 @@ export function kittyOf(c, world, clubId) {
 }
 /** A sale's money: a CPU club's kitty, or the user's transfer budget (saleShare of the fee). */
 export function creditSale(c, world, clubId, fee) {
+  if (clubId === ABROAD) return;   // U91: the money leaves the game
   if (clubId === c.user?.club) { if (c.fin?.budget) c.fin.budget.transfer = Math.round(c.fin.budget.transfer + MKT.saleShare * fee); }
   else { kittyOf(c, world, clubId); c.mkt.cpu[clubId] += fee; }
 }

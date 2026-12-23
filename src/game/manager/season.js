@@ -67,7 +67,8 @@ import { strengthOf, leagueNorm, tacticFor, simMatch, withPlan, TACTICS } from '
 import { emptyPeople, careerWorld, refreshWorld, seasonEndPeople, remapByNumber } from './people.js';
 import { releasePlayer, offerRenewal } from './contracts.js';
 import { attendance, initFinance, matchdayLedger, seasonIncome, seasonEndLedger, book, fmtMoney } from './finance.js';
-import { windowAt, marketState, MAX_SQUAD, MKT } from './transfer.js';
+import { windowAt, marketState, MAX_SQUAD, MKT, canRegister, kittyOf, debitKitty, executeTransfer, termsNeed } from './transfer.js';
+import { ABROAD, ABROAD_CODE, abroadFee, comingHome } from './prospects.js';   // U91
 import { ensureReserves, promotePlayer, sendDown, squadOver } from './reserves.js';
 import { bidFee, offerTerms, bidLoan, listPlayer, loanOut, marketHousekeeping } from './market.js';
 import { cpuMarketWeek, cpuSummerOpening, cpuBidsForUser, answerBid, pruneInbox } from './cpu-market.js';
@@ -1015,6 +1016,11 @@ export function advanceSeason(c, world, data = null, { market = true, job = null
   const rules = eventsAt(n.year).map((ev) => newsFor(ev, userCountry(n, w2))).filter(Boolean);
   for (const t of rules) pushNews(n, t);
   // U20 M4: the CPU's summer business on the new world (the user's squad is not touched), then bids
+  if (report?.watch) {   // U91: the summer's promises, then the men who come from abroad
+    n.codes = { ...n.codes, [ABROAD]: ABROAD_CODE };
+    pushNews(n, watchLine(n, w2, report.watch));
+    for (const t of foreignArrivals(n, w2)) pushNews(n, t);
+  }
   if (market && w2.data) {
     const o = cpuSummerOpening(n, w2);
     if (o.moves.length || o.released.length) refreshWorld(w2, n.people, n.year);
@@ -1038,6 +1044,30 @@ export function advanceSeason(c, world, data = null, { market = true, job = null
   const over = squadOver(n, w2);   // U61: loans back home can take the first team over the cap
   if (over && !c.pro) pushNews(n, `SQUAD OVER THE LIMIT: ${MAX_SQUAD + over} OF ${MAX_SQUAD} PLAYERS`);
   return { career: n, world: w2 };
+}
+/** U91: "ONES TO WATCH: ..." with as many names as fit in a line of news. */
+function watchLine(c, world, list) {
+  let s = 'ONES TO WATCH:';
+  for (const x of list) {
+    const p = world.playerById.get(x.id), t = ` ${asciiName(p?.shortAscii || p?.short || '?')} (${x.club ? c.codes[x.club] || '?' : ABROAD_CODE})`;
+    if (s.length + t.length <= 52) s += t;
+  }
+  return s;
+}
+/** U91: players abroad whose summer has come go to the club that brings them; the user's club only gets the tip. → news */
+function foreignArrivals(c, world) {
+  const news = [];
+  for (const { p, to } of comingHome(world, c.year)) {
+    const name = asciiName(p.shortAscii || p.short);
+    if (to === c.user.club && !c.pro) { news.push(`${name} (${ABROAD_CODE}) WOULD LIKE TO PLAY FOR YOU`); continue; }
+    if (!canRegister(c, world, to, p).ok) continue;   // no place this summer: next one, or another club
+    const fee = Math.min(abroadFee(p), Math.max(0, kittyOf(c, world, to)));
+    executeTransfer(c, world, { id: p.id, to, fee, wage: termsNeed(c, world, p.id, to, 4), years: 4, kind: 'trib' });
+    debitKitty(c, world, to, fee);
+    refreshWorld(world, c.people, c.year);
+    if ((p.potential ?? 0) >= 8.5 && news.length < 3) news.push(`${name} COMES FROM ABROAD TO ${clubName(world, to)}`.slice(0, 52));
+  }
+  return news;
 }
 export function nextSeason(c, world, data = null) { return advanceSeason(c, world, data)?.career ?? null; }
 

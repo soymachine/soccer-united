@@ -28,8 +28,8 @@ export function loadManagerData(year = 1990, fetchJson = null) {
   if (memo.has(key)) return memo.get(key);
   const get = fetchJson || (async (u) => { const r = await fetch(u); if (!r.ok) throw new Error(`${u}: HTTP ${r.status}`); return r.json(); });
   const base = `data/manager/${year}/`;
-  const p = Promise.all(['leagues', 'clubs', 'players'].map((f) => get(`${base}${f}.json`)))
-    .then(([leagues, clubs, players]) => ({ leagues, clubs, players }));
+  const p = Promise.all([...['leagues', 'clubs', 'players'].map((f) => get(`${base}${f}.json`)), get('data/manager/prospects.json')])   // U91: the youngsters of the next seasons
+    .then(([leagues, clubs, players, prospects]) => ({ leagues, clubs, players, prospects }));
   p.catch(() => memo.delete(key));   // a failed load can be retried
   memo.set(key, p);
   return p;
