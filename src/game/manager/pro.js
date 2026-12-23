@@ -247,6 +247,7 @@ function grow(c, world, list, pts, R) {
   if (!list.length || pts <= 0) return;
   const P = c.pro, p = me(c, world), e = c.people.p[P.id], f = ageF(proAge(c, world));
   let moved = false;
+  if (!c.people.n0?.[P.id]) c.people.n0 = { ...c.people.n0, [P.id]: e.a.slice() };   // U82: he keeps his number while he improves
   for (const k of list) {
     const i = ATTRS.indexOf(k); P.xp[i] += round(pts / list.length * f * PRO.pace[p.pos] * growthRoom(p, k));
     while (P.xp[i] >= 100 && e.a[i] < 99) { P.xp[i] -= 100; e.a[i]++; moved = true; if (!R.up.includes(k)) R.up.push(k); }

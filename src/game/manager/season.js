@@ -84,6 +84,8 @@ import { derbyOf } from './rivals.js';   // U77
 import { ensureHistory, historyAfterMatch, historyDeal, historySeason, historyNewSeason } from './history.js';   // U77
 import { nationClub, ensureNations, nationsAfterRound, newNatCup, advanceNat, calledUp, NAT, cupTitle } from './nations.js';   // U77
 import { condFactors, moraleOf, moraleBump, moraleForm, growFactor, focusGain, youthLift, staffWages, staffAfterMatch, ensureStaff, newSeasonStaff, raiseLevel, answerTalk } from './staff.js';   // U63
+import { sharpen, restFat, weekFat, trainWeek, seasonTraining } from './training.js';   // U82
+import { ATTRS } from './names.js';
 import { ensureScouts, newSeasonScouts, scoutsAfterMatch, scoutWages, signBoy } from './scouts.js';
 import { giveAwards, awardRep } from './awards.js';   // U80
 import { dealsAfterMatch, dealsMoves, dealsNewSeason } from './deals.js';   // U79
@@ -185,7 +187,8 @@ export function userTeam(c, world) {
   const { cup, team } = condCup(c, world);
   const tt = c.tt?.men?.length && c.tt.id === nextUserFixture(c)?.id ? new Set(c.tt.men) : null;   // U76: the talk before the match moves the form of a few men
   if (tt) { cup.cond = { ...cup.cond }; for (const p of team.players) if (tt.has(p.id) && cup.cond[p.num]) cup.cond[p.num] = { ...cup.cond[p.num], form: clamp((cup.cond[p.num].form | 0) + c.tt.e, -2, 2) }; }
-  return applyCupCondition(cup, team);
+  if (c.club && c.cond && restFat(c, 1) < 1) { cup.cond = { ...cup.cond }; for (const p of team.players) if (cup.cond[p.num]?.fat) cup.cond[p.num] = { ...cup.cond[p.num], fat: restFat(c, cup.cond[p.num].fat) }; }   // U82
+  return applyCupCondition(cup, sharpen(c, team));
 }
 
 // ---------------------------------------------------------------------------
@@ -431,6 +434,8 @@ function finishUserFixture(c, world, f, res, played, market = true, rows = null)
     const idOf = new Map(team.players.map((p) => [p.num, p.id])), onIds = new Set((played || []).filter((q) => q.frac > 0).map((q) => idOf.get(q.num)));
     const r = staffAfterMatch(c, world, { onIds, outIds, outcome: Math.sign(gf - ga) });
     for (const n of r.news) pushNews(c, n);
+    const up = trainWeek(c, world, { onIds, outIds, rounds: l.rounds.length }).up;   // U82
+    if (up.length) pushNews(c, trainingLine(c, world, 1));
     if (hasMarket(c, world)) for (const id of r.leave) if (!c.mkt?.listed?.[id]) listUserPlayer(c, world, id, 1);
   }
   if (c.board) {
@@ -703,9 +708,10 @@ function leagueCondition(c, team, names, key, played, goals, outcome) {
     const was = cd.inj;
     if (cd.inj > 0) cd.inj--;
     const q = pl.get(n), on = q && q.frac > 0;
+    cd.fat = restFat(c, cd.fat);   // U82
     if (serveBan(cd, q?.red)) news.push(redNews(names[n] || `NO ${n}`));   // U73
     if (on) {
-      const fat = clamp(cd.fat + F.fat * q.frac * (K.fatBase + K.fatTired * (1 - clamp(q.sta ?? 0.75, 0, 1))), 0, 1);
+      const fat = clamp(cd.fat + weekFat(c) * F.fat * q.frac * (K.fatBase + K.fatTired * (1 - clamp(q.sta ?? 0.75, 0, 1))), 0, 1);
       if (was === 0 && (q.live ? !!q.inj : r(`inj:${n}`) < F.inj * (K.injBase + K.injFat * fat) * q.frac)) {
         const x = r(`injn:${n}`);
         cd.inj = x < 0.55 ? 1 : x < 0.85 ? 2 : x < 0.95 ? 3 : 4;
@@ -786,6 +792,11 @@ export function dugoutSides(c, world, f, lineup = null) {
   };
 }
 
+/** U82: the points of the last training week in one line ('' = none). */
+export function trainingLine(c, world, n = 2) {
+  const up = c.club?.up || [], one = ([id, i, v]) => `${pName(world, id)} ${ATTRS[i].toUpperCase()} ${v}`;
+  return up.length ? `TRAINING: ${up.slice(0, n).map(one).join(', ')}${up.length > n ? ` AND ${up.length - n} MORE` : ''}` : '';
+}
 export function setTactic(c, t) { if (TACTICS.includes(t)) c.user.tactic = t; return c.user.tactic; }
 
 // ---------------------------------------------------------------------------
@@ -949,7 +960,7 @@ export function advanceSeason(c, world, data = null, { market = true, job = null
   const history = [...(c.history || []), { season: c.season, league: c.user.league, club: c.user.club, pos: s.user.pos, pts: s.user.pts, ...(verdict ? { verdict } : {}) }];
   let people = c.people || emptyPeople(), report = null, w2 = world;
   if (data) {
-    ({ people, report } = seasonEndPeople(c, world, { minutes: seasonMinutes(c), club: c.club ? { grow: (p) => growFactor(c, p), focus: (p) => focusGain(c, p), lift: youthLift(c), perf: (p) => seasonPerf(c, p.id) } : null }));
+    ({ people, report } = seasonEndPeople(c, world, { minutes: seasonMinutes(c), club: c.club ? { grow: (p) => growFactor(c, p), focus: (p) => focusGain(c, p), train: seasonTraining(c), lift: youthLift(c), perf: (p) => seasonPerf(c, p.id) } : null }));
     if (c.biz || c.pro) people.rep = nextReputation(c, world, s, (lid) => leagueTable(c, world, lid));   // U62
     const cr = cupRep(c), ru = world.clubById.get(c.user.club)?.reputation ?? 4;   // U64: cups won
     if (cr && people.rep) people.rep[c.user.club] = clamp((people.rep[c.user.club] ?? Math.round(10 * ru)) + Math.round(10 * cr), 10, 100);

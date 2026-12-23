@@ -64,6 +64,23 @@ State `c.club`. An empty post, normal training and level 1 facilities are exactl
 Check: `node tools/qa/u63-staff.mjs` (3 seasons, 2 seeds, Barcelona): normal 55.5 points a season, everything at
 the best 58.3; injured per match 0.43 normal, 0.25 light, 0.64 hard.
 
+### 3b. The training week (U82, `src/game/manager/training.js`, STAFF → TRAINING, hub)
+
+One theme a week: BALANCED (default), ATTACKING, PASSING GAME, DEFENDING, CROSSES, FITNESS, RECOVERY.
+
+| Part | Rule |
+|---|---|
+| Next match | the theme's attributes +0.2 / +0.3 / +0.4 (2 / 3 / 4 on the 1-100 scale) in the 1st / 2nd / 3rd week running; on the pitch and simulated alike |
+| Learning | 70 % of the growth a season is worth arrives week by week (minutes, staff, ground, intensity as before), the theme's attributes at 2.2 × the usual share; the rest in the summer. A point is shown when it is won |
+| No double growth | the summer works from the attributes before the season (`people.n0`) and adds only what is missing (`settle`) |
+| Individual plan | its points also come along the season |
+| FITNESS / RECOVERY | 12 % more tiredness / the tiredness before the match × 0.55, and 35 % of the learning |
+| Over 29, or at his potential | nothing new; what is trained at least every other week falls up to 35 % more slowly |
+| Injured | do not train; a man who did not play learns less, reserves count as 40 % of the minutes |
+| Shirt numbers | from the attributes at the start of the season, so nobody changes number for improving |
+
+CPU clubs are unchanged (they grow in the summer). Check: 9 seasons, same seeds, BALANCED against the code of before.
+
 ## 4. Cups, jobs, press (`cups.js`, `jobs.js`, `press.js`; screens CUPS, JOB OFFERS)
 
 **Cups** (`c.cups`, made before the first match of a season; a career saved in mid-season gets them the next one).

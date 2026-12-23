@@ -33,6 +33,7 @@ import { ATTRS, TARGET, genPlayer, fillPlan } from './names.js';
 import { expireContracts, wageDemand, levelOf, ovrOf, tenthsOf } from './contracts.js';
 import { returnLoans, MAX_SQUAD } from './transfer.js';
 import { rulesFor } from './events.js';
+import { settle } from './training.js';   // U82
 import { CV, declineBase, peakAge, growthOf, careerCurve } from './curve.js';   // U65
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -77,6 +78,7 @@ export function applyPeople(data, people, year = null) {
     if (o) {
       if (o.a) { rec.a10 = o.a.slice(); rec.attrs = o.a.map((t) => clamp(t, 10, 100) / 10);   // U65: one decimal
         }
+      if (people.n0?.[base.id]) rec.n0 = people.n0[base.id];   // U82: before this season's training
       if (o.pot != null) rec.potential = o.pot;
       if (o.k) rec.contract = { until: o.k.until, wage: o.k.wage };
       if (o.ln && !o.ret && o.club) rec.loan = { from: o.ln.from, y: o.ln.y };   // U20 M4: on loan at rec.club
@@ -194,6 +196,8 @@ export function developSeason(p, age, m, key, { k = 1, perf = 0, type = 1, pk = 
   });
   return { t, pot: clamp(Math.round(10 * pot) / 10, 1, 10) };
 }
+/** U82: the player as he was before this season's training weeks (his own record without them). */
+const untrained = (p) => { if (!p.n0) return p; const q = { ...p, a10: p.n0, attrs: p.n0.map((x) => x / 10) }; ATTRS.forEach((k, i) => { q[k] = p.n0[i] / 10; }); q.ovr = playerOvr(q); return q; };
 export const developPlayer = (p, age, m, key, k = 1) => developSeason(p, age, m, key, { k }).t;
 
 /** Mean ovr of a club's best XI (world players). */
@@ -247,7 +251,7 @@ export function seasonEndPeople(c, world, { minutes = null, club: uc = null } = 
     rest.forEach((p, i) => cpuMin.set(p.id, i < 7 ? CPU_MINUTES.bench : CPU_MINUTES.rest));
   }
   const ovr0 = new Map();
-  for (const p of world.playerById.values()) if (!p.retired) ovr0.set(p.id, ovrOf(p));
+  for (const p of world.playerById.values()) if (!p.retired) ovr0.set(p.id, p.n0 ? ovrOf(untrained(p)) : ovrOf(p));   // U82: the whole season, training weeks included
 
   // 1. contracts
   const k = expireContracts(people, wv, { year: y, userClub: c.pro ? null : user, seed, xiMean, keep: c.pro?.id });   // U81
@@ -273,15 +277,19 @@ export function seasonEndPeople(c, world, { minutes = null, club: uc = null } = 
     }
     // minutes: the user's from `minutes`, CPU by rank, free agents none
     // (a returning loan: the minutes he had at the borrower)
-    if (p.id === c.pro?.id) { active.push({ p, club, res: false, ovr0: ovr0.get(p.id), ovr1: ovr0.get(p.id) }); continue; }   // U81: he grows week by week (pro.js)
+    if (p.id === c.pro?.id) { active.push({ p, club, res: false, ovr0: ovr0.get(p.id), ovr1: ovrOf(p) }); continue; }   // U81: he grows week by week (pro.js)
     const mc = borrower.get(p.id) ?? club;
     const m = club === null ? 0 : mc === user && minutes ? +minutes[p.id] || 0 : cpuMin.get(p.id) ?? (p.res ? CPU_MINUTES.res : CPU_MINUTES.rest);
     const ageNow = ageOn(p.birth, y) ?? 25;
     // U65: along his curve; the CPU players' seasons go well or badly by the seed
     const cv = careerCurve({ seed, history: c.history, people: old }, world, p.id), mine = uc && mc === user;
     const perf = mine && uc.perf ? uc.perf(p) : 0.9 * (r01(key(`perf:${p.id}`)) - 0.6);
-    const { t, pot: pot1 } = developSeason(p, clamp(ageNow, 16, 45), m, key(`dev:${p.id}`), { k: mine ? uc.grow(p) : 1, perf, type: cv?.type ?? 1, pk: cv?.pk ?? null });
+    const sk = `dev:${p.id}`;
+    const { t: dev, pot: pot1 } = developSeason(untrained(p), clamp(ageNow, 16, 45), m, key(sk), { k: mine ? uc.grow(p) : 1, perf, type: cv?.type ?? 1, pk: cv?.pk ?? null });
+    const tr = mine && uc.train ? uc.train(p) : { given: 0, keep: null };   // U82: most of it came week by week
+    const t = p.n0 || tr.keep ? settle(p.n0 || tenthsOf(p), tenthsOf(p), dev, tr, (x, i) => sround(x, r01(key(`${sk}:s:${i}`)))) : dev;
     const fg = uc && mc === user ? uc.focus(p) : null;   // U63: the individual plan
+    if (fg) fg.up = Math.max(0, fg.up - tr.given);
     if (fg) { const i = ATTRS.indexOf(fg.k); t[i] = clamp(t[i] + fg.up, 10, 100); }
     const cur = tenthsOf(p);
     const ne = people.p[p.id] || {};

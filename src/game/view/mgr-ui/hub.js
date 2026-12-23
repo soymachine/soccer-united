@@ -23,6 +23,7 @@ import { clubInks, tableWindow, lastResults, newsRows, windowPill } from './mode
 import { kv } from './common.js';
 import { offerModal } from './history.js';   // U77
 import { derbyOf } from '../../manager/rivals.js';
+import { THEMES, weekOf, setWeek } from '../../manager/training.js';   // U82
 
 const C = UI;
 
@@ -94,6 +95,11 @@ export function createHub(ms, api, shell) {
       T(L, 'SIM STYLE', sx, sy + 3, C.GR);
       stepper(ui, 'hub:style', sx + 58, sy, tac, { w: 62, group: compact ? 'match' : 'style', onDec: () => { api.cycleTactic(-1); }, onInc: () => { api.cycleTactic(1); },
         tip: () => ['SIM STYLE', { s: 'ON TOP OF YOUR TACTIC, WHEN SIMULATED', ink: C.BR }, { s: TACTICS.map((x) => TACTIC_NAMES[x]).join(' / '), ink: C.BR }, ...planLines(api.simPlan?.())] });
+      if (c.club && sx + 316 < x1) {   // U82: what we train this week
+        const i = THEMES.findIndex((t) => t[0] === weekOf(c)), n = THEMES.length, turn = (d) => () => { setWeek(c, THEMES[(i + d + n) % n][0]); api.save(); };
+        T(L, 'TRAINING', sx + 162, sy + 3, C.GR);
+        stepper(ui, 'hub:week', sx + 214, sy, THEMES[i][1], { w: 86, group: 'style', onDec: turn(-1), onInc: turn(1), tip: () => ['TRAINING THIS WEEK', { s: THEMES[i][3], ink: C.BR }, { s: 'DETAILS IN STAFF + MORALE', ink: C.BR }] });
+      }
     }
   }
 

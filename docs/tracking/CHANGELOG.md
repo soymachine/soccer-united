@@ -6435,3 +6435,13 @@ Stream G2 (UI-U21 §6.1 row G2): every INTERNATIONAL CUP screen and the TEAM EDI
 - Tests: new `tests/u81.test.mjs` (9). Whole careers of up to 24 seasons simulated in the four positions without a fault. A forward of Spain gets his first cap at about 22-23. Real matches in the browser, as a starter (960x540) and from the bench (852x393), without console errors. Video `rounds/U81/carrera.mp4`.
 - Verified: the 171 node files and the 28 browser files. Two failed with the machine loaded (`critic-b2-net`, `u6-fix-game`) and pass alone.
 - Open: the v2 screens only (no 320x256 version); one career at a time; no agent for talks (an offer is taken or left).
+
+## U82/training-week — 2026-12-23
+- Weekly training of the manager (`manager/training.js`, `docs/design/MANAGER-DEPTH.md` §3b): one theme a week out of seven (balanced, attacking, passing, defending, crosses, fitness, recovery). It sharpens those attributes in the next match (+2 to +4 of 100, more when kept) on the pitch and simulated, and it is what the men learn first.
+- Growth now arrives week by week (70 % of the season's) and the summer adds only what is missing (`people.js` `settle`); individual plans too. Injured men do not train; veterans fall a little more slowly in what is trained.
+- STAFF → TRAINING redrawn (`mgr-ui/coaching.js`): the theme, how hard, a table with what every man has learnt and his next point, and the ten attributes of the chosen man with bars; his own plan is set there. The hub has a TRAINING switch; the inbox and RESULTS say who improved.
+- `squad.js`: shirt numbers come from the attributes at the start of the season. Player career (U81): his number no longer moves while he improves either.
+- Balance, 9 seasons each with the same seeds: Coventry 31.0 points before, 30.8 with BALANCED, 33.2 ATTACKING, 34.3 DEFENDING; Liverpool 86.3, 86.3, 87.7, 86.8. Yearly growth of the men up to 24: +0.112 before, +0.119 now (Liverpool +0.218, +0.223).
+- Tests: new `tests/u82.test.mjs` (7). A real match from the manager in the browser (852x393) without console errors. Video `rounds/U82/entrenamiento.mp4`.
+- Verified: the 28 browser files pass, and the node files all pass (170 + 2); `critic-b2-net` missed its step-time limit with the machine loaded and passes alone.
+- Open: the v2 screens only; the classic 320x256 screens keep the default week. CPU clubs do not choose a theme.

@@ -161,11 +161,13 @@ export function buildTeam(world, clubId, code) {
   if (hit) return hit;
   const c = world.clubById.get(clubId);
   const squad = world.squadOf(clubId);
-  const xi = bestXI(squad);
+  // U82: the numbers of the season's start (p.n0, manager/training.js): a man who improves keeps his shirt
+  const view = squad.map((p) => { if (!p.n0) return p; const q = { ...p }; ATTR_KEYS.forEach((k, i) => { q[k] = p.n0[i] / 10; }); q.ovr = playerOvr(q); return q; }), real = new Map(squad.map((p) => [p.id, p]));
+  const xi = bestXI(view).map((p) => real.get(p.id));
   const inXI = new Set(xi.map((p) => p.id));
   const players = xi.map((p, k) => teamPlayer(p, SLOTS[k][2], SLOTS[k], world.year));
-  const bench = squad.filter((p) => !inXI.has(p.id))
-    .sort((x, y) => LINE[x.pos] - LINE[y.pos] || y.ovr - x.ovr || (x.id < y.id ? -1 : 1));
+  const bench = view.filter((p) => !inXI.has(p.id))
+    .sort((x, y) => LINE[x.pos] - LINE[y.pos] || y.ovr - x.ovr || (x.id < y.id ? -1 : 1)).map((p) => real.get(p.id));
   bench.forEach((p, i) => players.push(teamPlayer(p, 12 + i, null, world.year)));
   const kits = { home: { ...c.kits.home }, away: { ...(c.kits.away || c.kits.home) } };
   const team = {

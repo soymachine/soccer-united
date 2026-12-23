@@ -173,6 +173,6 @@ export function newSeasonStaff(c, world, prev) {
   const here = new Set(world.squadOf(c.user.club).map((p) => p.id)), mor = {};
   for (const [id, m] of Object.entries(prev.mor)) if (here.has(id)) mor[id] = Math.round(10 * (m + STF.mor.start) / 2) / 10;
   const mine = (id) => world.playerById.get(id)?.club === c.user.club;
-  c.club = { ...prev, mor, talks: [], vows: {}, cool: {}, focus: prev.focus.filter((f) => mine(f.id)), work: prev.work ? { ...prev.work } : null, level: { ...prev.level }, men: { ...prev.men } };
+  c.club = { ...prev, mor, talks: [], vows: {}, cool: {}, focus: prev.focus.filter((f) => mine(f.id)), work: prev.work ? { ...prev.work } : null, level: { ...prev.level }, men: { ...prev.men }, fp: {}, wks: {}, up: [] };   // U82: the training of the new season
   newPool(c, world);
 }

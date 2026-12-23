@@ -2740,3 +2740,12 @@ browser tests.
 
 ## D-U81-4 — From the bench he plays the end of the match (2026-12-23)
 - The first part is simulated by the minute engine of the bench (U76) and the pitch opens with that score. A goalkeeper on the bench does not come on.
+
+## D-U82-1 — Weekly training moves WHEN men grow, not how much (2026-12-23)
+- 70 % of a season's growth now arrives in weekly points and the summer adds the rest, so careers keep their balance (young men +0.119 a season at Coventry, +0.112 before). What the user decides is where it goes.
+
+## D-U82-2 — A small edge in the next match (2026-12-23)
+- The theme is worth +0.2 to +0.4 in its attributes that week; it makes the choice matter at once. BALANCED gives none and is the default, so whoever ignores it plays as before.
+
+## D-U82-3 — Shirt numbers stay for the season (2026-12-23)
+- Numbers come from the attributes before the season's training: conditions and saved line-ups go by number.

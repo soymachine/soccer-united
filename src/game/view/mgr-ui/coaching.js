@@ -1,7 +1,7 @@
-// mgr-ui/coaching.js — U63: the STAFF screen: STAFF (four posts + the club's two facilities), TRAINING (how hard,
-// three individual plans) and MORALE (who is unhappy, who wants to talk). Everything runs by itself if left alone.
+// mgr-ui/coaching.js — U63: the STAFF screen: STAFF (four posts + the club's two facilities), TRAINING (the week's theme, how
+// hard, what every man learns, three individual plans: U82) and MORALE (who is unhappy, who wants to talk). Everything runs by itself if left alone.
 
-import { r100 } from '../../r100.js';   // U65: ratings shown 1-100
+import { r100, potOf } from '../../r100.js';   // U65: ratings shown 1-100
 import { UI } from '../../ui/palette.js';
 import { T, TR, tw, fit, pane, fillRect, meter } from '../../ui/kit.js';
 import { button, tabs, stepper, table } from '../../ui/widgets.js';
@@ -9,6 +9,9 @@ import { fmtMoney } from '../../manager/finance.js';
 import { ageOn } from '../../manager/squad.js';
 import { roleOf } from '../../manager/transfer.js';
 import { upgradeUserClub, answerUserTalk, clubTeam } from '../../manager/season.js';
+import { ATTRS } from '../../manager/names.js';
+import { tenthsOf } from '../../manager/contracts.js';
+import { THEMES, themeOf, weekOf, setWeek, sharpness, startOf } from '../../manager/training.js';   // U82
 import { charOf, captainOf, setCaptain } from '../../manager/character.js';   // U79
 import {
   STF, ROLES, PLAN_TEXT, FOCUS_KEYS, hireStaff, fireStaff, levelQuote, setPlan, setFocus, moraleOf, moraleWord, staffWages,
@@ -17,11 +20,11 @@ import {
 const C = UI;
 const stars = (q) => '*'.repeat(q) + '-'.repeat(5 - q);
 const inkOf = (m) => (m >= STF.mor.happy ? C.GA : m >= STF.mor.low ? C.W : m >= STF.mor.angry ? C.OR : C.R);
-const KEY_TEXT = { endurance: 'STAMINA', positioning: 'POSITION' };
+const KEY_TEXT = { endurance: 'STAMINA', positioning: 'POSITION' }, short = (k) => KEY_TEXT[k] || k.toUpperCase();
 const ROLE_TEXT = { key: 'KEY MAN', xi: 'STARTER', bench: 'SUB', surplus: 'RESERVE' };
 
 export function createCoaching(ms, api, shell) {
-  const st = { tab: 0, sel: null, sort: { key: 'mor', dir: 1 } };
+  const st = { tab: 0, sel: null, sort: { key: 'mor', dir: 1 }, man: null, tsort: { key: 'pts', dir: -1 } };
   const done = (ui, ...lines) => { api.save(); ui.toast({ kind: 'done', lines }); };
   const squad = () => api.world().squadOf(api.c().user.club);
 
@@ -56,28 +59,53 @@ export function createCoaching(ms, api, shell) {
     });
   }
 
+  /** U82: the week's theme and how hard on the left; the men, what they have learnt and the individual plans on the right. */
   function training(ui, x0, y0, x1, y1) {
-    const L = ui.layer, c = api.c(), K = c.club, mid = x0 + Math.round((x1 - x0) * 0.46);
-    pane(L, x0, y0, mid - 3, y1, { title: 'HOW HARD WE TRAIN' });
-    tabs(ui, 'st:plan', x0 + 6, y0 + 17, PLAN_TEXT, K.plan, (i) => { setPlan(c, i); api.save(); }, { group: 'plan' });
-    const P = [['FRESH LEGS, FEW INJURIES', 'LESS FORM, LESS PROGRESS'], ['THE USUAL WEEK', 'NOTHING GAINED, NOTHING LOST'], ['MORE FORM, MORE PROGRESS', 'TIRED LEGS, MORE INJURIES']][K.plan];
-    T(L, fit(P[0], mid - x0 - 15), x0 + 6, y0 + 38, K.plan === 1 ? C.W : C.GA); T(L, fit(P[1], mid - x0 - 15), x0 + 6, y0 + 48, K.plan === 1 ? C.GR : C.OR);
-    const sq = squad(), tired = clubTeam(c, api.world(), c.user.club).players.filter((p) => (c.cond[p.num]?.fat || 0) > 0.15).length;
-    T(L, 'TIRED PLAYERS', x0 + 6, y0 + 64, C.GR); T(L, String(tired), x0 + 96, y0 + 64, tired > 5 ? C.R : C.W);
-    pane(L, mid + 3, y0, x1, y1, { title: 'INDIVIDUAL PLANS', right: `${K.focus.length}/${STF.focusMax}`, rightInk: C.Y });
-    const list = [...sq, ...api.world().reservesOf(c.user.club)].filter((p) => p.pos !== 'GK' && (ageOn(p.birth, c.year) ?? 25) <= 29).sort((a, b) => (ageOn(a.birth, c.year) ?? 25) - (ageOn(b.birth, c.year) ?? 25) || (a.id < b.id ? -1 : 1));
-    const free = () => list.filter((p) => !K.focus.some((f) => f.id === p.id));
-    for (let i = 0; i < STF.focusMax; i++) {
-      const y = y0 + 17 + i * 30, f = K.focus[i], w = x1 - mid - 60;
-      if (y + 28 > y1) break;
-      if (i) fillRect(L, mid + 6, y - 3, x1 - 3, y - 3, C.HI);
-      if (!f) { if (i === K.focus.length) button(ui, 'st:add', mid + 9, y, '+ ADD A PLAYER', { group: 'focus', help: 'HE WORKS ON ONE THING ALL SEASON (UP TO 29 YEARS OLD)', fire: () => { const p = free()[0]; if (p) { setFocus(c, p.id, 'speed'); api.save(); } } }); continue; }
-      const p = api.world().playerById.get(f.id), step = (d) => () => { const fr = free(); if (!fr.length) return; const at = list.indexOf(p); let q = at; do q = (q + d + list.length) % list.length; while (K.focus.some((g) => g.id === list[q].id) && q !== at); f.id = list[q].id; api.save(); };
-      const ki = FOCUS_KEYS.indexOf(f.k), nk = FOCUS_KEYS.length;
-      stepper(ui, `st:who:${i}`, mid + 9, y - 1, fit(`${api.pShort(p)} ${ageOn(p.birth, c.year) ?? ''}`, w - 34), { w: w - 30, group: `f${i}`, onDec: step(-1), onInc: step(1) });
-      stepper(ui, `st:key:${i}`, mid + 9, y + 12, `${KEY_TEXT[f.k] || f.k.toUpperCase()} ${r100(p[f.k])}`, { w: w - 30, group: `f${i}`, onDec: () => { f.k = FOCUS_KEYS[(ki + nk - 1) % nk]; api.save(); }, onInc: () => { f.k = FOCUS_KEYS[(ki + 1) % nk]; api.save(); } });
-      button(ui, `st:del:${i}`, x1 - 42, y - 1, 'STOP', { w: 36, group: `f${i}`, fire: () => { setFocus(c, f.id, null); api.save(); } });
-    }
+    const L = ui.layer, c = api.c(), w = api.world(), K = c.club, wide = x1 - x0 > 520, mid = x0 + (wide ? 200 : 172), cur = weekOf(c);
+    const ph = 46, rh = Math.max(12, Math.min(20, ((y1 - y0 - ph - 32) / THEMES.length) | 0)), ty = y0 + 13 + rh * THEMES.length;
+    pane(L, x0, y0, mid - 3, y1 - ph - 3, { title: 'THIS WEEK', right: K.wk?.run ? `WEEK ${K.wk.run + 1}` : '', rightInk: C.CY });
+    THEMES.forEach(([k, name, , what], i) => {
+      const y = y0 + 13 + i * rh, on = k === cur, s = ui.region(`st:wk:${k}`, x0 + 2, y, mid - 5, y + rh - 1, { group: 'week', ring: 'row', help: `${name}: ${what}`, fire: () => { setWeek(c, k); api.save(); } });
+      if (on) { fillRect(L, x0 + 2, y, mid - 5, y + rh - 1, C.HI); fillRect(L, x0 + 2, y, x0 + 3, y + rh - 1, C.Y); } else if (s.hover) fillRect(L, x0 + 2, y, mid - 5, y + rh - 1, C.LO);
+      T(L, name, x0 + 8, y + ((rh - 7) >> 1), on ? C.Y : C.W);
+    });
+    const sh = Math.round(10 * sharpness(c)), gain = cur === 'rest' ? 'TIRED LEGS RECOVER' : sh ? `NEXT MATCH: +${sh} IN` : 'NO EDGE, NO GAPS';
+    if (ty + 8 < y1 - ph - 3) T(L, gain, x0 + 6, ty + 3, C.GA);
+    if (ty + 17 < y1 - ph - 3) T(L, fit(cur === 'rest' ? 'LITTLE IS LEARNT' : themeOf(cur)[3], mid - x0 - 12), x0 + 6, ty + 12, sh ? C.GA : C.GR);
+    const tired = clubTeam(c, w, c.user.club).players.filter((p) => (c.cond[p.num]?.fat || 0) > 0.15).length;
+    pane(L, x0, y1 - ph, mid - 3, y1, { title: 'HOW HARD', right: `${tired} TIRED`, rightInk: tired > 5 ? C.R : C.GR });
+    tabs(ui, 'st:plan', x0 + 6, y1 - ph + 15, PLAN_TEXT, K.plan, (i) => { setPlan(c, i); api.save(); }, { group: 'plan' });
+    T(L, fit(['FRESH LEGS, LESS PROGRESS', 'THE USUAL WEEK', 'MORE PROGRESS, INJURIES'][K.plan], mid - x0 - 12), x0 + 6, y1 - 10, K.plan === 1 ? C.GR : C.OR);
+
+    // the men
+    const last = new Set((K.up || []).map((u) => u[0])), dh = 92, ry = y1 - dh;
+    const rows = [...squad(), ...w.reservesOf(c.user.club)].map((p) => {
+      const a0 = startOf(c.people, p), a = tenthsOf(p), x = K.xp?.[p.id], pl = K.focus.find((f) => f.id === p.id);
+      let bi = -1; if (x) for (let i = 0; i < 10; i++) if (x[i] > 0 && (bi < 0 || x[i] > x[bi])) bi = i;
+      return { id: p.id, p, name: api.pShort(p), pos: p.pos, age: ageOn(p.birth, c.year) ?? 25, ovr: p.ovr, pts: a.reduce((t, v, i) => t + v - a0[i], 0), next: bi < 0 ? '' : short(ATTRS[bi]), frac: bi < 0 ? 0 : x[bi], plan: pl ? short(pl.k) : '', res: !!p.res, last: last.has(p.id) };
+    });
+    const { key, dir } = st.tsort;
+    rows.sort((a, b) => ((a[key] < b[key] ? -1 : a[key] > b[key] ? 1 : 0) * dir) || b.ovr - a.ovr || (a.id < b.id ? -1 : 1));
+    const at = Math.max(0, rows.findIndex((r) => r.id === st.man)), me = rows[at], nw = x1 - mid - 3 - 20;
+    const cols = [{ key: 'name', label: 'NAME', w: Math.max(60, nw - (wide ? 284 : 196)), sort: 'asc', ink: (r) => (r.res ? C.GR : C.W) }, { key: 'pos', label: 'POS', w: 26, ink: C.GR }, { key: 'age', label: 'AGE', w: 28, align: 'r', sort: 'asc' }, { key: 'ovr', label: 'OVR', w: 28, align: 'r', sort: 'desc', fmt: (r) => r100(r.ovr) },
+      { key: 'pts', label: 'LEARNT', w: 52, align: 'r', sort: 'desc', fmt: (r) => (r.pts ? `+${r.pts}` : '-'), ink: (r) => (r.last ? C.Y : r.pts ? C.GA : C.GR) },
+      ...(wide ? [{ key: 'next', label: ' NEXT', w: 88, fmt: (r) => (r.next ? ` ${r.next} ${r.frac}%` : ' -'), ink: C.GR }] : []), { key: 'plan', label: ' PLAN', w: 60, sort: 'desc', fmt: (r) => ` ${r.plan}`, ink: C.CY }];
+    table(ui, 'st:men', [mid + 1, y0, x1, ry - 4], { columns: cols, rows, selected: at, onSelect: (r) => { st.man = r.id; }, sort: st.tsort, onSort: (k, d) => { st.tsort = { key: k, dir: d }; }, rowKey: (r) => r.id, onFire: (r) => { st.man = r.id; },
+      rowHelp: (r) => `${r.name}: ${r.pts ? `${r.pts} POINTS LEARNT THIS SEASON` : r.age > 29 ? 'TRAINING ONLY SLOWS HIS DECLINE' : r.ovr >= (r.p.potential ?? 0) ? 'HE IS AS GOOD AS HE CAN BE' : 'NOTHING NEW YET'}${r.res ? ' (RESERVES)' : ''}` });
+    if (!me) return;
+    const p = me.p, a0 = startOf(c.people, p), a = tenthsOf(p), x = K.xp?.[p.id], pl = K.focus.find((f) => f.id === p.id), keys = themeOf(cur)[2], cw = ((x1 - mid - 9) / 2) | 0;
+    pane(L, mid + 1, ry, x1, y1, { title: `${me.name}, ${me.age}`, right: `LEVEL ${r100(p.ovr)} OF ${r100(potOf(p))}`, rightInk: C.Y });
+    ATTRS.forEach((k, i) => {
+      const bx = mid + 7 + (i >= 5 ? cw : 0), y = ry + 15 + (i % 5) * 11, d = a[i] - a0[i], just = (K.up || []).some((u) => u[0] === p.id && u[1] === i);
+      T(L, short(k), bx, y, keys.includes(k) || pl?.k === k ? C.Y : C.GR); TR(L, String(a[i]), bx + 68, y, just ? C.Y : C.W);
+      if (d) T(L, `+${d}`, bx + 72, y, just ? C.Y : C.GA);
+      const mw = cw - 100; if (mw > 16) meter(L, bx + 90, y + 1, mw, (x?.[i] || 0) / 100, C.GA, 5);
+    });
+    const by = y1 - 16;
+    if (p.pos === 'GK' || me.age > 29) { T(L, p.pos === 'GK' ? 'KEEPERS WORK WITH THEIR COACH' : 'OVER 29: NO INDIVIDUAL PLAN', mid + 7, by + 3, C.GR); return; }
+    const all = [null, ...FOCUS_KEYS], ki = pl ? all.indexOf(pl.k) : 0, step = (d) => () => { const r = setFocus(c, p.id, all[(ki + d + all.length) % all.length]); if (r.ok) api.save(); else ui.toast({ kind: 'warn', lines: [`ONLY ${STF.focusMax} INDIVIDUAL PLANS`] }); };
+    T(L, `OWN PLAN ${K.focus.length}/${STF.focusMax}`, mid + 7, by + 3, C.CY);
+    stepper(ui, 'st:own', mid + 82, by, pl ? short(pl.k) : 'NONE', { w: 74, group: 'own', onDec: step(-1), onInc: step(1), help: 'EXTRA WORK ON ONE THING, ALL SEASON (UP TO 29 YEARS OLD)' });
   }
 
   function morale(ui, x0, y0, x1, y1) {
