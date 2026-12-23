@@ -76,7 +76,8 @@ function defaultBackend() {
   return memoryBackend();
 }
 
-export function createStore(backend = null) {
+/** One career in one drawer: `key` 'career' = the manager's, 'pro' = the player's (U81). */
+export function createStore(backend = null, key = 'career') {
   let be = backend || defaultBackend();
   const fallback = async (fn) => {
     try { return await fn(be); } catch (e) {
@@ -87,9 +88,9 @@ export function createStore(backend = null) {
   };
   return {
     get kind() { return be.kind; },
-    async load() { const s = await fallback((b) => b.get('career')); return s ? loadCareer(s) : null; },
-    async save(career) { await fallback((b) => (career ? b.set('career', serializeCareer(career)) : b.del('career'))); return true; },
-    async clear() { await fallback((b) => b.del('career')); },
+    async load() { const s = await fallback((b) => b.get(key)); return s ? loadCareer(s) : null; },
+    async save(career) { await fallback((b) => (career ? b.set(key, serializeCareer(career)) : b.del(key))); return true; },
+    async clear() { await fallback((b) => b.del(key)); },
   };
 }
 

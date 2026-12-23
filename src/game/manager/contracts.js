@@ -188,11 +188,11 @@ export function renewChance(age, ovr, xiMean) {
  * last club keeps the registration for season y + 1 and is owed a fee (transfer.js retentionFee).
  * `xiMean` = { [clubId]: mean ovr of the club's best XI }.
  */
-export function expireContracts(people, world, { year, userClub, seed = 1, xiMean = {}, bosmanYear = BOSMAN_YEAR }) {
+export function expireContracts(people, world, { year, userClub, seed = 1, xiMean = {}, bosmanYear = BOSMAN_YEAR, keep = null }) {
   const out = { left: [], renewed: [], userLeft: [], userRenewed: [] };
   const retain = year + 1 < bosmanYear;
   for (const p of world.playerById.values()) {
-    if (p.free || p.retired || p.res || !p.club || !p.contract) continue;   // U61: reserves: people.js
+    if (p.free || p.retired || p.res || !p.club || !p.contract || p.id === keep) continue;   // U61: reserves: people.js
     const e0 = people.p[p.id];
     if (e0 && (e0.ret || e0.club === null)) continue;
     const until = p.contract.until;

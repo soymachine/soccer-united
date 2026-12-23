@@ -440,7 +440,7 @@ export async function create(ctx) {
       for (const p of st.players) if (p.team === us && p.sentOff) { const q = played.find((x) => x.num === p.num); if (q) q.red = true; else played.push({ num: p.num, frac: 0.5, sta: 0.6, red: true }); }   // U73: a red card = out of the next match
       for (const q of played) { q.live = true; if (injuredNums.includes(q.num)) q.inj = true; }   // U75: the injuries seen on the pitch are the ones that count
       const res = { score: r.score.slice(), pens: r.pens ? r.pens.slice() : null, extraTime: !!r.extraTime, scorers: cupGoals.slice(), played, ratings: match.hud?.ratings?.() || null };
-      if (lastCfg.mgr) menus.mgr.record(res, lastCfg.mgr.id);   // U18 M2: the season takes the result
+      if (lastCfg.mgr) (lastCfg.mgr.pro ? menus.pro : menus.mgr).record(res, lastCfg.mgr.id);   // U18 M2: the season takes the result
       else menus.cup.record(res, lastCfg.cup.id);
     } catch (e) { console.warn('cup result', e); }
   }
@@ -514,10 +514,10 @@ export async function create(ctx) {
           closeRoom();
           // a cup match quit from the pause records nothing (the user can replay it): back to the hub
           if (isCupMatch() && !cupDone && cupRecorder()) { toMenus('title').then(() => menus.cup.hub()); break; }
-          if (isMgrMatch() && !cupDone) { toMenus('title').then(() => menus.mgr.hub()); break; }   // U18 M2: same for the manager
+          if (isMgrMatch() && !cupDone) { toMenus('title').then(() => (lastCfg.mgr.pro ? menus.pro : menus.mgr).hub()); break; }   // U18 M2: same for the manager
           toMenus('title'); break;
         case 'cupContinue': toMenus('title').then(() => menus.cup.continueAfterMatch()); break;
-        case 'mgrContinue': toMenus('title').then(() => menus.mgr.continueAfterMatch()); break;   // U18 M2
+        case 'mgrContinue': toMenus('title').then(() => (lastCfg.mgr.pro ? menus.pro : menus.mgr).continueAfterMatch()); break;   // U18 M2
         case 'rematch': if (lastCfg && !lastCfg.online) startMatch({ ...lastCfg, seed: nextSeed() }); else { closeRoom(); toMenus('play'); } break;
         case 'newTeams': {
           const mode = lastCfg?.mode || 'cpu';

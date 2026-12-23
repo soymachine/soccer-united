@@ -250,7 +250,7 @@ export function seasonEndPeople(c, world, { minutes = null, club: uc = null } = 
   for (const p of world.playerById.values()) if (!p.retired) ovr0.set(p.id, ovrOf(p));
 
   // 1. contracts
-  const k = expireContracts(people, wv, { year: y, userClub: user, seed, xiMean });
+  const k = expireContracts(people, wv, { year: y, userClub: c.pro ? null : user, seed, xiMean, keep: c.pro?.id });   // U81
   delete people.talks;
 
   // 2. retirements, 3. ageing / progression
@@ -266,13 +266,14 @@ export function seasonEndPeople(c, world, { minutes = null, club: uc = null } = 
       const fa = e?.fa ?? p.fa ?? ny;
       ret = age >= 33 || ny - fa >= 2;
     } else ret = r01(key(`ret:${p.id}`)) < retireChance(age, ovr0.get(p.id), p.pos);
-    if (ret) {
+    if (ret && p.id !== c.pro?.id) {   // U81: the user's man retires when he says so
       people.p[p.id] = { ret: 1, lc: club ?? e?.lc ?? p.lc ?? p.club };
       retired.push({ id: p.id, club: club ?? null, lc: people.p[p.id].lc });
       continue;
     }
     // minutes: the user's from `minutes`, CPU by rank, free agents none
     // (a returning loan: the minutes he had at the borrower)
+    if (p.id === c.pro?.id) { active.push({ p, club, res: false, ovr0: ovr0.get(p.id), ovr1: ovr0.get(p.id) }); continue; }   // U81: he grows week by week (pro.js)
     const mc = borrower.get(p.id) ?? club;
     const m = club === null ? 0 : mc === user && minutes ? +minutes[p.id] || 0 : cpuMin.get(p.id) ?? (p.res ? CPU_MINUTES.res : CPU_MINUTES.rest);
     const ageNow = ageOn(p.birth, y) ?? 25;

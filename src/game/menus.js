@@ -38,6 +38,7 @@ import { applyCupCondition, setCupSquad } from './cup.js';
 import { createManagerScreens } from './view/manager-screens.js';   // U18 M2: MANAGER mode
 import { DEFAULT_BINDINGS, KEY_ACTIONS, RESERVED_KEYS, keyLabel, rebind } from '../engine/input/index.js';
 import { DEFAULT_PAD_MAP, PAD_ACTIONS, PAD_RESERVED, padLabel, padActionLabel, rebindPad } from '../engine/input/gamepad.js';   // U24 (D-U24-6)
+import { createProScreens } from './view/pro-ui.js';   // U81
 import { FEATS, loadFeats, featName } from './feats.js';   // U80
 import { CHALLENGES, loadBests } from './challenge.js';   // U78
 import { GAME_VERSION } from '../version.js';
@@ -459,8 +460,10 @@ export function createMenus({ teams, options, env }) {
     pre.human = mt.userSide | 0; pre.cup = null;
     pre.mgr = { teams: [th, ta], fixture: mt.id };
     pre.sel = { mode: 'cpu', home: th.code, away: ta.code, kits: ts.kit.slice(), online: null, humanSide: mt.userSide | 0, ...(mt.knockout ? { knockout: true, ...(mt.firstLeg ? { firstLeg: mt.firstLeg } : {}) } : {}),   // U64: a cup tie; U65: its first leg
-      mgr: { id: mt.id, userSide: mt.userSide | 0, ...(mt.cond ? { cond: mt.cond } : {}), ...(mt.derby ? { derby: true } : {}) }, ...(mt.ads ? { ads: mt.ads } : {}), ...(mt.rules ? { rules: mt.rules } : {}), ...(mt.start ? { start: mt.start } : {}) };   // U21: season rules; U65: ads; U76: start
+      ...(mt.solo != null ? { solo: { player: mt.solo } } : {}),   // U81
+      mgr: { id: mt.id, userSide: mt.userSide | 0, ...(mt.pro ? { pro: true } : {}), ...(mt.cond ? { cond: mt.cond } : {}), ...(mt.derby ? { derby: true } : {}) }, ...(mt.ads ? { ads: mt.ads } : {}), ...(mt.rules ? { rules: mt.rules } : {}), ...(mt.start ? { start: mt.start } : {}) };   // U21: season rules; U65: ads; U76: start
     pre.picks = [null, null];
+    if (mt.direct) { pre.picks[mt.userSide | 0] = mt.pick || null; pre.mgr.start = !!mt.start; launch(); return; }   // U81: the coach names the eleven
     if (mt.start) { pre.picks[mt.userSide | 0] = mt.pick || null; pre.mgr.start = true; launch(); return; }   // U76: the men and the orders come from the bench
     pre.seed = (Math.imul(m.t + 29, 2654435761) >>> 0);
     pre.queue = [mt.userSide | 0];
@@ -596,6 +599,7 @@ export function createMenus({ teams, options, env }) {
           { label: 'PLAYER MODE', fire: () => openTeams('cpu', null, true) },
           { label: 'PRACTICE', fire: () => go('practice') },   // U56: one man to beat; U78: challenges with a score
           { label: 'INTERNATIONAL CUP', fire: () => cup.open() },
+          { label: 'PLAYER CAREER', fire: () => pro.open() },   // U81
           { label: 'MANAGER', fire: () => mgr.open() },   // U18 M2: 1990-91 club seasons (view/manager-screens.js)
           { label: 'LOCAL 2 PLAYERS', disabled: !!touch, hint: hint2, fire: () => openTeams('local2') },
           { label: 'ONLINE: CREATE ROOM', fire: () => createRoom() },
@@ -987,6 +991,7 @@ export function createMenus({ teams, options, env }) {
     if (s === 'pickplayer' && ev.type === 'back') { pickBack(); return; }   // U16 J1: back to the team select
     if (cup.has(s) && cup.handle(ev)) return;
     if (mgr.has(s) && mgr.handle(ev)) return;   // U18 M2
+    if (pro.has(s) && pro.handle(ev)) return;   // U81
     if (s === 'controls') { controlsInput(ev); return; }
     if (s === 'howto') {
       if (ev.type === 'left' || ev.type === 'right') { howPage = 1 - howPage; return; }   // U18 J3: page 2 = PLAYER MODE
@@ -1411,6 +1416,9 @@ export function createMenus({ teams, options, env }) {
   const legacyUi = typeof location !== 'undefined' && /[?&]ui=legacy\b/.test(location.search);   // U21: ?ui=legacy = the 320×256 screens only
   const mgr = createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, U, playMatch: (mt) => playMgrMatch(mt), editTactic: (o) => editMgrTactic(o) });
 
+  // U81: the player career (v2 screens only)
+  const pro = createProScreens({ m, env, go, playMatch: (mt) => playMgrMatch(mt), ensureData: () => mgr.ensureData(), dataNow: () => mgr.dataBy[mgr.baseWorld?.rev] || null });
+
   // ---- U21 G1: the v2 general menus (view/menus-ui/*; UI-U21.md §6.1 G1) — views over this state ----
   const gapi = {
     env, U, moveSel, back, go, options, list: () => list,
@@ -1443,10 +1451,11 @@ export function createMenus({ teams, options, env }) {
   Object.assign(m, {
     go, back, handle, tick, draw, items, cup, playCupMatch,
     mgr, playMgrMatch,   // U18 M2
+    pro,   // U81
     /** U21 B-MKT: the v2 screen module for the current screen (scenes/game.js bridge), or null (legacy 320×256). */
     // U21: the current screen's v2 module (scenes/game.js bridge). Manager screens via manager-screens.js;
     // every other migrated screen registers a provider with m.registerV2(screen, () => module | null).
-    v2Screen: () => (legacyUi ? null : mgr.has(m.screen) ? mgr.v2Screen() : (v2Providers.get(m.screen)?.() ?? null)),
+    v2Screen: () => (pro.has(m.screen) ? pro.v2Screen() : legacyUi ? null : mgr.has(m.screen) ? mgr.v2Screen() : (v2Providers.get(m.screen)?.() ?? null)),
     registerV2(screen, fn) { v2Providers.set(screen, fn); },
     /** Pre-fill the join screen from a #join=CODE link and join at once. */
     joinFromLink(code) { go('play'); go('join'); room.entry = codeSymbols(code).slice(0, CODE_LEN); if (room.entry.length === CODE_LEN) joinRoom(); },
@@ -1464,7 +1473,7 @@ export function createMenus({ teams, options, env }) {
   m.registerV2('squad', () => (squad?.cfg && squad.ops && api() ? (squadV2 ||= createSquadUi({ sq: squad, api: api(), env: sqEnv })) : null));
   Object.defineProperty(m, 'squadV2', { get: () => squadV2 });
   /** Team-select kit figures are drawn on this screen (the scene renders them under it). */
-  Object.defineProperty(m, 'figScreen', { get: () => m.screen === 'teams' || m.screen === 'cupteam' || m.screen === 'mgrclub' });   // U18 M2: + club pick
+  Object.defineProperty(m, 'figScreen', { get: () => m.screen === 'teams' || m.screen === 'cupteam' || m.screen === 'mgrclub' || m.screen === 'pronew' });   // U18 M2: + club pick
   Object.defineProperty(m, 'editor', { get: () => editor });        // U6 (QA, tests)
   for (const [s, fn] of cupV2Providers(m, cup)) m.registerV2(s, fn);   // U21 G2: v2 cup screens + TEAM EDITOR (view/cup-ui)
   Object.defineProperty(m, 'list', { get: () => list });           // U7: the team list (QA, tests; a peer's custom team is appended)

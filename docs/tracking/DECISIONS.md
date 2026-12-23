@@ -2728,3 +2728,15 @@ browser tests.
 
 ## D-U80-2 — The goals are copies of what was seen (2026-12-22)
 - The replay ring's view frames of about four seconds are copied at each goal (about 2 MB, eight at most). No re-simulation, no effect on the match; not online, where there is no replay ring.
+
+## D-U81-1 — The player's career runs on the manager's engine (2026-12-23)
+- `c.pro` marks a career without a manager's desk: leagues, cups, market, nations and awards are the same code; the user's club is run by the computer. One engine to keep right, and both modes share the world.
+
+## D-U81-2 — Its save is apart (2026-12-23)
+- One player career and one manager career can live side by side (keys 'pro' and 'career' of the same store).
+
+## D-U81-3 — Trust, not only level, decides who plays (2026-12-23)
+- Trust is worth at most ±1.1 levels: a good boy can win a place, a star does not lose it for one bad day.
+
+## D-U81-4 — From the bench he plays the end of the match (2026-12-23)
+- The first part is simulated by the minute engine of the bench (U76) and the pitch opens with that score. A goalkeeper on the bench does not come on.

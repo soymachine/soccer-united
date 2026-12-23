@@ -1,5 +1,5 @@
 // feats.js — U80: ACHIEVEMENTS. What you have done, kept in this browser (localStorage 'su.feats' = { id: day }).
-// Two sources: a match as a human against the computer (createMatchFeats) and the manager's career (careerFeats).
+// Two sources: a match as a human against the computer (createMatchFeats) the manager's career (careerFeats) and the player's (proFeats, U81).
 // Pure but for the storage passed in; nothing here feeds the sim.
 
 export const FEATS = Object.freeze([
@@ -26,6 +26,15 @@ export const FEATS = Object.freeze([
   ['mgr', 'BEST OF ALL', 'BE THE MANAGER OF THE SEASON', 'MANAGER'],
   ['boot', 'SHARPSHOOTER', 'ONE OF YOUR MEN WINS THE GOLDEN BOOT', 'MANAGER'],
   ['boy', 'ONE OF OUR OWN', 'AN ACADEMY BOY PLAYS 20 GAMES IN A SEASON', 'MANAGER'],
+  // U81
+  ['debut', 'THE DEBUT', 'PLAY YOUR FIRST MATCH', 'PLAYER CAREER'],
+  ['move', 'BIG MOVE', 'PLAY FOR ONE OF THE BIGGEST CLUBS', 'PLAYER CAREER'],
+  ['capped', 'FOR YOUR COUNTRY', 'WIN YOUR FIRST CAP', 'PLAYER CAREER'],
+  ['level', 'WORLD CLASS', 'REACH LEVEL 85', 'PLAYER CAREER'],
+  ['medal', 'A MEDAL OF YOUR OWN', 'WIN A TITLE OR A CUP AS A PLAYER', 'PLAYER CAREER'],
+  ['star', 'PLAYER OF THE SEASON', 'BE THE BEST OF YOUR LEAGUE', 'PLAYER CAREER'],
+  ['games', 'THREE HUNDRED', 'PLAY 300 MATCHES IN ONE CAREER', 'PLAYER CAREER'],
+  ['boots', 'HANGING THEM UP', 'END A CAREER AFTER TEN SEASONS', 'PLAYER CAREER'],
 ]);
 const KEY = 'su.feats', IDS = new Set(FEATS.map((f) => f[0]));
 export const featName = (id) => FEATS.find((f) => f[0] === id)?.[1] || '';
@@ -101,6 +110,20 @@ export function careerFeats(c, world) {
     if (c.awards?.boot?.club === U) out.push('boot');
   }
   for (const [id, m] of Object.entries(c.min || {})) if (m >= 20 && /^y\d{4}-/.test(id)) { out.push('boy'); break; }
+  return out;
+}
+/** What a player's career shows now (manager/pro.js) → ids. */
+const PERSONAL = new Set(['GOLDEN BOOT', 'PLAYER OF THE SEASON', 'YOUNG PLAYER OF THE SEASON', 'TEAM OF THE SEASON']);
+export function proFeats(c, world) {
+  const P = c.pro, out = [], p = world.playerById.get(P.id);
+  if (P.tot[0] > 0) out.push('debut');
+  if (P.s.ap > 0 && (world.clubById.get(c.user.club)?.reputation || 0) >= 9) out.push('move');
+  if (P.caps[0] > 0) out.push('capped');
+  if (p && Math.round(p.ovr * 10) >= 85) out.push('level');
+  if (P.hon.some(([, t]) => !PERSONAL.has(t))) out.push('medal');
+  if (P.hon.some(([, t]) => t === 'PLAYER OF THE SEASON')) out.push('star');
+  if (P.tot[0] >= 300) out.push('games');
+  if (P.end && P.hist.length >= 10) out.push('boots');
   return out;
 }
 function derbyWins(c) {

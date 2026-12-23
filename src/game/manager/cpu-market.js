@@ -213,8 +213,11 @@ function needsOf(c, v, ev, key, { freeOnly = false } = {}) {
 // ---------------------------------------------------------------------------
 // The candidate pool (all players a CPU club could sign), by position, best first
 // ---------------------------------------------------------------------------
+/** The club the computer leaves alone: the user's; none in a player career (U81: his club is run like the others). */
+const ownClub = (c) => (c.pro ? null : c.user?.club);
 function makePool(c, v) {
-  const user = c.user?.club, moved = new Set(marketState(c).tx.map((t) => t.id));
+  const user = ownClub(c), moved = new Set(marketState(c).tx.map((t) => t.id));
+  if (c.pro) moved.add(c.pro.id);   // U81: a player career: the user's man decides for himself
   const by = { GK: [], DF: [], MF: [], FW: [] }, free = { GK: [], DF: [], MF: [], FW: [] };
   for (const p of v._world.playerById.values()) {
     if (p.retired || p.res || p.club === user || p.loan || moved.has(p.id) || !by[p.pos]) continue;
@@ -248,7 +251,7 @@ function sellerKeeps(c, v, clubId, p) {
 function findDeal(c, v, pool, ev, need, key, { freeOnly, kitty }) {
   const list = (freeOnly ? pool.free : pool.by)[need.pos];
   const top = ev.mean + CPU.reach;
-  const user = c.user?.club, country = v.clubById.get(ev.id)?.country;
+  const user = ownClub(c), country = v.clubById.get(ev.id)?.country;
   const myLeague = v._lg.get(ev.id), kh = seedFrom(key);
   const cands = [];
   for (let i = firstAtMost(list, top), seen = 0; i < list.length && cands.length < CPU.scan && seen < CPU.scanMax; i++, seen++) {
@@ -357,7 +360,7 @@ function trimSquad(c, v, clubId, out, { release }) {
   const ev = evalClub(c, v, clubId);
   if (ev.size <= CPU.listAbove) return;
   const inXI = new Set(ev.xi.map((p) => p.id));
-  const sq = v.squadOf(clubId).filter((p) => !inXI.has(p.id) && !p.loan && !p.free);
+  const sq = v.squadOf(clubId).filter((p) => !inXI.has(p.id) && !p.loan && !p.free && p.id !== c.pro?.id);
   // worst first: overall, older first on ties
   sq.sort((a, b) => a.ovr - b.ovr || v._age(b) - v._age(a) || (a.id < b.id ? -1 : 1));
   let size = ev.size;
@@ -384,7 +387,7 @@ function trimSquad(c, v, clubId, out, { release }) {
 }
 
 function clubOrder(c, v, key) {
-  const user = c.user?.club, ids = [];
+  const user = ownClub(c), ids = [];
   for (const l of c.leagues || v.leagues) for (const id of l.clubs) if (id !== user) ids.push(id);
   const h = seedFrom(`${key}:ord`);
   return ids.map((id) => [noise(h, id), id]).sort((a, b) => a[0] - b[0] || (a[1] < b[1] ? -1 : 1)).map((x) => x[1]);

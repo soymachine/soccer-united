@@ -6427,3 +6427,11 @@ Stream G2 (UI-U21 §6.1 row G2): every INTERNATIONAL CUP screen and the TEAM EDI
 - Verified on the final code of U78-U80: the 170 node files and the 28 browser files. Two time limits failed with the machine loaded (`critic-b2-net` step p99, `manager-m4-cpu` summer opening) and pass alone.
 - Goals, computer against computer, 120 matches on HUGE: 0.46 a match before U75, 0.45 now; shots 3.85 → 3.24, fouls 4.8 → 5.8.
 - Open: the menu tune and the chants have not been listened to by a person; goals are not kept in online matches.
+
+## U81/player-career — 2026-12-23
+- New mode PLAY → PLAYER CAREER (`manager/pro.js`, `view/pro-ui.js`, design `docs/design/PLAYER-CAREER.md`): you create a footballer of 17 (name, country, position, foot, looks, first club) and live his career: selection by level and the coach's trust, matches as this one man (from the start or from the bench), weekly training, targets, helpers, questions off the pitch, winter and summer offers, loans, national team, honours, retirement.
+- `season.js`, `people.js`, `contracts.js`, `cpu-market.js`, `nations.js`, `awards.js`: a career with `c.pro` leaves the club to the computer; manager careers go through the same code as before. `store.js`: a second drawer ('pro'). `menus.js`, `scenes/game.js`: launch with the coach's eleven, the result goes back to the career.
+- Achievements: a third list, PLAYER CAREER (8, so 30 in all); the screen shows as many columns as lists.
+- Tests: new `tests/u81.test.mjs` (9). Whole careers of up to 24 seasons simulated in the four positions without a fault. A forward of Spain gets his first cap at about 22-23. Real matches in the browser, as a starter (960x540) and from the bench (852x393), without console errors. Video `rounds/U81/carrera.mp4`.
+- Verified: the 171 node files and the 28 browser files. Two failed with the machine loaded (`critic-b2-net`, `u6-fix-game`) and pass alone.
+- Open: the v2 screens only (no 320x256 version); one career at a time; no agent for talks (an offer is taken or left).

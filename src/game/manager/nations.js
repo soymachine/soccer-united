@@ -142,7 +142,7 @@ export function nationsAfterRound(c, world, round, R, rep) {
     }
   }
   if (n.offer && (c.md | 0) > n.offer.md + NAT.offerFor) n.offer = null;
-  if (round === Math.ceil(NAT.offerAt * R) && !n.team && !n.offer && n.no !== c.year) {
+  if (round === Math.ceil(NAT.offerAt * R) && !n.team && !n.offer && n.no !== c.year && !c.pro) {
     const code = offerOf(c, world, rep);
     if (code) { n.offer = { code, md: c.md | 0 }; out.news.push(`${N[code][0].toUpperCase()} WANT YOU FOR THE ${cupTitle(summerCup(c.year))}`); }
   }
@@ -256,7 +256,7 @@ function finish(c) {
     if (far === 4 && c.cups?.honours) c.cups.honours.unshift({ y: c.year, t: `${cupTitle(cup.k)} (${n.team})` });
     if (far === 4) news.push(`YOU WIN THE ${cupTitle(cup.k)} WITH ${N[n.team][0].toUpperCase()}!`);
     else news.push(`${N[n.team][0].toUpperCase()}: OUT IN ${FAR[far]}`);
-    if (!met && far < cup.goal - 1 || (!met && cup.goal === 0)) { news.push(`${N[n.team][0].toUpperCase()} LOOK FOR ANOTHER COACH`); n.team = null; n.men = null; }
+    if (!c.pro && (!met && far < cup.goal - 1 || (!met && cup.goal === 0))) { news.push(`${N[n.team][0].toUpperCase()} LOOK FOR ANOTHER COACH`); n.team = null; n.men = null; }
   }
   n.log.unshift(row); if (n.log.length > 20) n.log.length = 20;
   return news;

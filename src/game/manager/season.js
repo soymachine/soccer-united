@@ -135,6 +135,9 @@ export function createCareer(world, { clubId, seed = 1, reserved = [], comp = nu
   return c;
 }
 
+/** U81: a player career has no board, no money of the club and no messages for a manager. */
+export function asPlayer(c) { delete c.fin; delete c.board; delete c.biz; c.news = []; return c; }
+
 /** The board's goal as text (`ld` = the league record: a second division's 'safe' is the bottom three). */
 export function goalText(goal, ld = null) { return ld ? goalTextFor(goal, ld) : GOAL_TEXT[goal] || ''; }
 /** True once the board has sacked the manager: the career is over. */
@@ -447,7 +450,7 @@ function finishUserFixture(c, world, f, res, played, market = true, rows = null)
   else {
     if (pos === 1) pushNews(c, `TOP OF THE TABLE AFTER ${f.round + 1} MATCHES`);
     pressAfterMatch(c, { diff: gf - ga });   // U64
-    expiryReminder(c, world, f);
+    if (!c.pro) expiryReminder(c, world, f);
     // U20 M4: the CPU market of the weeks passed, the window news
     if (market && hasMarket(c, world)) {
       const win1 = windowAt(c);
@@ -476,6 +479,7 @@ const MKT_NEWS = 3;
 export function marketTick(c, world) {
   const out = { weeks: [], moves: [], bids: [], news: [] };
   if (!hasMarket(c, world) || c.finished) return out;
+  const t0 = c.pro ? clubTeam(c, world, c.user.club) : null;   // U81: his club buys and sells too
   const m = marketState(c), now = c.week | 0;
   const cpuNews = [], mine = [];
   for (let w = m.last + 1; w <= now; w++) {
@@ -489,9 +493,10 @@ export function marketTick(c, world) {
     cpuNews.push(...r.news.slice((r.mine || []).length));
   }
   m.last = Math.max(m.last, now);
+  if (t0 && out.moves.length) c.cond = remapByNumber(c.cond, t0, clubTeam(c, world, c.user.club));
   marketHousekeeping(c);
   pruneInbox(c);
-  if (windowAt(c).open) {
+  if (windowAt(c).open && !c.pro) {
     const b = cpuBidsForUser(c, world);
     out.bids.push(...b.bids);
     out.news.push(...b.news);
@@ -894,7 +899,7 @@ function finishSeason(c, world) {
     // contracts that end this summer (people.js lets them go at NEXT SEASON unless renewed)
     const exp = expiringPlayers(c, world).length;
     if (exp && !v.sacked) pushNews(c, `${exp} CONTRACT${exp > 1 ? 'S END' : ' ENDS'} - RENEW BEFORE NEXT SEASON`);
-  } else pushNews(c, me.goalMet ? 'THE BOARD IS PLEASED WITH YOUR SEASON' : 'THE BOARD IS DISAPPOINTED');
+  } else if (!c.pro) pushNews(c, me.goalMet ? 'THE BOARD IS PLEASED WITH YOUR SEASON' : 'THE BOARD IS DISAPPOINTED');
 }
 export function ordinal(n) { const s = n % 100 >= 11 && n % 100 <= 13 ? 'TH' : ['TH', 'ST', 'ND', 'RD'][n % 10] || 'TH'; return `${n}${s}`; }
 
@@ -945,16 +950,17 @@ export function advanceSeason(c, world, data = null, { market = true, job = null
   let people = c.people || emptyPeople(), report = null, w2 = world;
   if (data) {
     ({ people, report } = seasonEndPeople(c, world, { minutes: seasonMinutes(c), club: c.club ? { grow: (p) => growFactor(c, p), focus: (p) => focusGain(c, p), lift: youthLift(c), perf: (p) => seasonPerf(c, p.id) } : null }));
-    if (c.biz) people.rep = nextReputation(c, world, s, (lid) => leagueTable(c, world, lid));   // U62
+    if (c.biz || c.pro) people.rep = nextReputation(c, world, s, (lid) => leagueTable(c, world, lid));   // U62
     const cr = cupRep(c), ru = world.clubById.get(c.user.club)?.reputation ?? 4;   // U64: cups won
     if (cr && people.rep) people.rep[c.user.club] = clamp((people.rep[c.user.club] ?? Math.round(10 * ru)) + Math.round(10 * cr), 10, 100);
     if (job) delete people.rsv;   // the new club's reserves are set up below
     w2 = careerWorld(data, people, c.year + 1);
   }
   const n = createCareer(w2, {
-    clubId: job || c.user.club, seed: (c.seed + 0x9e3779b9) >>> 0, comp: s.comp, year: c.year + 1, codes: c.codes, history,
+    clubId: job || c.pro?.next || c.user.club, seed: (c.seed + 0x9e3779b9) >>> 0, comp: s.comp, year: c.year + 1, codes: c.codes, history,
     people, finFrom: job ? null : c.fin || null, boardFrom: job ? null : c.board || null, biz: job ? null : c.biz || null,
   });
+  if (c.pro) { n.pro = structuredClone(c.pro); asPlayer(n); }   // U81
   const order = Object.fromEntries(c.leagues.map((l) => [l.id, leagueTable(c, world, l.id).map((r) => r.club)]));   // U64
   const cupsNow = () => { if (c.cups || c.biz) newCups(n, w2, { prev: order, cupWinner: c.cups?.list[0]?.win, honours: c.cups?.honours || [] }); };   // a save older than U64 gets its cups now
   n.mgr = { rep: clamp(Math.round(10 * (repAfter(c, world) + (c.nat?.rep || 0) + awardRep(c))) / 10, 1, 10) };
@@ -1002,11 +1008,11 @@ export function advanceSeason(c, world, data = null, { market = true, job = null
     const o = cpuSummerOpening(n, w2);
     if (o.moves.length || o.released.length) refreshWorld(w2, n.people, n.year);
     resaleShares(n, w2, o.moves);   // U79
-    const b = cpuBidsForUser(n, w2);
+    const b = c.pro ? { news: [] } : cpuBidsForUser(n, w2);
     for (const t of [...(o.mine || []), ...o.news.slice((o.mine || []).length, (o.mine || []).length + MKT_NEWS)]) pushNews(n, t);
     for (const t of b.news) pushNews(n, t);
   }
-  if (report) {
+  if (report && !c.pro) {
     const { counts, ...mine } = report;
     n.report = mine;
     if (rules.length) n.report.rules = rules;   // U21: the pre-season report's NEW RULES
@@ -1019,7 +1025,7 @@ export function advanceSeason(c, world, data = null, { market = true, job = null
     if (mine.renewed.length) pushNews(n, mine.renewed.length > 1 ? `${mine.renewed.length} PLAYERS STAY ON NEW CONTRACTS` : 'ONE PLAYER STAYS ON A NEW CONTRACT');
   }
   const over = squadOver(n, w2);   // U61: loans back home can take the first team over the cap
-  if (over) pushNews(n, `SQUAD OVER THE LIMIT: ${MAX_SQUAD + over} OF ${MAX_SQUAD} PLAYERS`);
+  if (over && !c.pro) pushNews(n, `SQUAD OVER THE LIMIT: ${MAX_SQUAD + over} OF ${MAX_SQUAD} PLAYERS`);
   return { career: n, world: w2 };
 }
 export function nextSeason(c, world, data = null) { return advanceSeason(c, world, data)?.career ?? null; }

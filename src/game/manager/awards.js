@@ -56,7 +56,7 @@ export function giveAwards(c, world, table, scorers, happy = () => {}) {
   if (mine(A.boot)) news.push(`${A.boot.name} WINS THE GOLDEN BOOT: ${A.boot.goals} GOALS`);
   if (mine(A.best)) news.push(`${A.best.name} IS THE PLAYER OF THE SEASON`);
   if (mine(A.young)) news.push(`${A.young.name} IS THE YOUNG PLAYER OF THE SEASON`);
-  if (mine(A.mgr)) news.push('YOU ARE THE MANAGER OF THE SEASON');
+  if (mine(A.mgr) && !c.pro) news.push('YOU ARE THE MANAGER OF THE SEASON');
   const xi = A.xi.filter(mine).length;
   if (xi) news.push(`${xi} OF YOUR MEN IN THE TEAM OF THE SEASON`);
   for (const id of new Set([A.boot, A.best, A.young, ...A.xi].filter(mine).map((x) => x.id))) happy(id, AWARDS.morale);
