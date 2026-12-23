@@ -33,6 +33,7 @@ import { REQ, atan2, abs, clamp, sqrt, DEG, attackSign, attackAngle, attackGoalY
 import { request, aimNoise, gauss, levelOf, posValueR, shotXGR, nearestOppR, gaussR, curlAimR, sprintNow } from './util.js';
 import { laneMarginR, leadTargetR } from './lanes.js';
 import { FX, dutyRow } from '../tactics.js';
+import { isStar } from '../traits.js';   // U83
 import { canSkill, startSkill, skillIntent, SK, SK_MIRROR } from '../skills.js';   // U17/R2: CPU dribbling moves
 
 const _o = new Float64Array(4);
@@ -180,6 +181,7 @@ function decide(ctx, state, i) {
     // U5: directness (forward progress), the playmaker in our half
     if (fwd > 0) gain += fwdB * fwd * 0.1;
     if (depth < LENGTH / 2) gain += fx[dutyRow(state, j) + FX.regBonus];
+    if (U.starBonus !== undefined && isStar(q.attr) && q.role !== 'DF' && fwd > -4) gain += U.starBonus * (0.4 + 0.6 * free);   // U83: they look for their star
     if (ctx.aiw.call[j] !== 0) gain += U.callBonus;            // U15: a winger calling for it
     if (j === hc && hck === 1 && p0 >= (U.humanCallMinP ?? 0.45)) gain += U.humanCallBonus ?? 0.15;   // U16 J1: PIDE
     gaussR(state, R, 10);
@@ -447,7 +449,7 @@ function cpuSkill(ctx, state, i, lvl, Cr) {
   const far = dj > C.maxD_m, fast = p.attr.speed >= (C.knockMinSpeed ?? 0) && p.attr.speed >= q.attr.speed + C.knockPace &&
     p.vx * ux + p.vy * uy >= (C.knockMinRun ?? 0) * planSpeed(ctx.T, p);
   if (far && !fast) return false;                                  // beyond maxD_m: a knock-on or nothing
-  const r0 = lvl.skillRate * (Cr.skillMul ?? 1) * (1 + C.perDribble * (p.attr.dribbling - 5));
+  const r0 = lvl.skillRate * (Cr.skillMul ?? 1) * (1 + C.perDribble * (p.attr.dribbling - 5)) * (p.attr.dribbling > 10 ? C.starMul ?? 1 : 1);   // U83: a star dribbler takes his man on
   if (rand(state) >= r0) return false;
   // open sides: the point side_m to that side and sideAhead_m on, in the pitch, no opponent within space_m
   let open = 0;                                                    // bit 0 = his right (+), bit 1 = his left (−)

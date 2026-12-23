@@ -4,7 +4,7 @@
 import { r100 } from '../../r100.js';   // U65: ratings shown 1-100
 import { UI } from '../../ui/palette.js';
 import { T, TR, tw, fit, pane, fillRect } from '../../ui/kit.js';
-import { button, stepper, table } from '../../ui/widgets.js';
+import { button, stepper, table, link } from '../../ui/widgets.js';
 import { nextUserFixture, clubName, signUserBoy } from '../../manager/season.js';
 import { strengthOf, tacticFor, TACTIC_NAMES } from '../../manager/quicksim.js';
 import { clubTeam } from '../../manager/season.js';
@@ -98,6 +98,7 @@ export function createScouting(ms, api, shell) {
     const id = f.userSide ? f.home : f.away;
     if (!c.scout.staff.length) { T(L, fit(`${clubName(w, id)}: NO SCOUTS, NO REPORT`, x1 - x0 - 12), x0 + 6, y0 + 17, C.R); return; }
     const r = rivalReport(w, id), str = (k) => strengthOf(clubTeam(c, w, k)), tac = tacticFor(str(id), str(c.user.club), !!f.userSide);
+    link(ui, 'sc:rival', x1 - 4 - tw('FULL REPORT') - 40, y0 + 2, 'FULL REPORT', { fire: () => api.openRival(), help: 'HOW THEY PLAY, WHO HURTS AND WHAT WOULD WORK', group: 'rival' });   // U86
     const rows = [['CLUB', clubName(w, id), C.W], ['DANGER MAN', `${api.pShort(r.danger)} ${r.danger.pos}`, C.R], ['STRONG IN', LINE[r.strong], C.OR], ['WEAK IN', LINE[r.weak], C.GA], ['WILL PLAY', TACTIC_NAMES[tac] || tac, C.W]];
     rows.forEach(([k, v, ink], i) => { const y = y0 + 16 + i * 10; if (y + 8 > y1) return; T(L, k, x0 + 6, y, C.GR); T(L, fit(v, x1 - x0 - 82), x0 + 76, y, ink); });
   }

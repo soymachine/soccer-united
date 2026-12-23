@@ -9,7 +9,7 @@ import { UI, nearestUI } from '../../ui/palette.js';
 import { T, TR, TC, tw, fit, fillRect, pane, badge, figure, meter, POS_INK } from '../../ui/kit.js';
 import { button, table } from '../../ui/widgets.js';
 import { asciiName } from '../../cup.js';
-import { clubName, nextUserFixture, isSacked } from '../../manager/season.js';
+import { clubName } from '../../manager/season.js';
 import { strengthOf } from '../../manager/quicksim.js';
 import { ICON } from '../../ui/icons.js';
 import { bareFrame, section } from './common.js';
@@ -44,31 +44,43 @@ export function createEntry(ms, api) {
       return;
     }
     const pw = Math.min(300, rect.x1 - rect.x0 - 20), px0 = cx - (pw >> 1), px1 = px0 + pw;
-    const saved = api.saved(), w = saved ? api.savedWorld() : api.world();
-    if (saved && w) {
-      const ph = compact ? 50 : 58;
-      const club = w.clubById.get(saved.user.club);
-      const sk = isSacked(saved), f = nextUserFixture(saved);
-      pane(L, px0, y, px1, y + ph, { title: 'SAVED CAREER', right: saved.season, rightInk: C.CY });
-      const [a, b] = clubInks(w, saved.user.club);
-      badge(L, px0 + 8, y + 16, saved.codes?.[saved.user.club] || '', a, b, 1);
-      T(L, fit(clubName(w, saved.user.club), pw - 50), px0 + 36, y + 16, C.Y);
-      const ld = w.leagueById.get(saved.user.league);
-      T(L, fit(`${ld ? `${ld.country} DIV ${ld.tier}` : ''} - ${sk ? 'SACKED' : saved.finished ? 'SEASON OVER' : f ? `MATCHDAY ${f.round + 1}/${f.rounds}` : ''}`, pw - 50), px0 + 36, y + 26, sk ? C.R : C.GR);
-      void club;
-      button(ui, 'en:continue', px0 + 8, y + ph - 17, 'CONTINUE CAREER', { kind: 'primary', group: 'entry', fire: () => api.continueCareer(), help: 'CARRY ON WITH THE SAVED CAREER' });
-      y += ph + 8;
+    const saved = api.saved(), rows = api.slots() || [], pick = api.slotNow(), some = rows.some(Boolean), full = api.slotsFull();
+    if (some) {   // U85: the careers side by side
+      const rh = compact ? 14 : 22, ph = 17 + rows.length * rh;
+      pane(L, px0, y, px1, y + ph, { title: 'YOUR CAREERS', right: `${rows.filter(Boolean).length} OF ${rows.length}`, rightInk: C.GR });
+      rows.forEach((s, i) => {
+        const ry = y + 15 + i * rh, on = s && i + 1 === pick;
+        if (!s) { T(L, `${i + 1}`, px0 + 6, ry + (compact ? 3 : 7), C.GR); T(L, 'FREE', px0 + 40, ry + (compact ? 3 : 7), C.GR); return; }
+        const r = ui.region(`en:slot:${i + 1}`, px0 + 2, ry, px1 - 2, ry + rh - 2, { group: 'slots', ring: 'box', fire: () => (on ? api.continueCareer() : api.pickSlot(i + 1)), help: on ? 'CARRY ON WITH THIS CAREER' : 'CHOOSE THIS CAREER' });
+        if (on || r.hover) fillRect(L, px0 + 2, ry, px1 - 2, ry + rh - 2, on ? C.HI : C.LO);
+        const [a, b] = s.kit ? s.kit.map((h) => nearestUI(hexRGB(h))) : [C.W, C.GR];
+        T(L, `${i + 1}`, px0 + 6, ry + (compact ? 3 : 7), on ? C.Y : C.GR);
+        badge(L, px0 + 15, ry + (compact ? -1 : 2), s.code, a, b, 1);
+        const right = `${s.season}`, tx = px0 + 40;
+        if (compact) { TR(L, `${s.st}  ${right}`, px1 - 6, ry + 3, on ? C.W : C.GR); T(L, fit(s.name, px1 - tx - 12 - tw(`${s.st}  ${right}`)), tx, ry + 3, on ? C.Y : C.W); return; }
+        T(L, fit(s.name, px1 - tx - 60), tx, ry + 2, on ? C.Y : C.W); TR(L, right, px1 - 6, ry + 2, on ? C.W : C.GR);
+        T(L, fit(`${s.league} - ${s.st}${s.pos ? ` - POSITION ${s.pos}` : ''}`, px1 - tx - 8), tx, ry + 11, s.st === 'SACKED' ? C.R : C.GR);
+      });
+      y += ph + 4;
+      const nm = rows[pick - 1]?.name || '';
+      const w0 = button(ui, 'en:continue', px0, y, 'CONTINUE CAREER', { kind: 'primary', group: 'entry', disabled: !saved, fire: () => api.continueCareer(), help: `CARRY ON WITH ${nm}` });
+      void w0;
+      button(ui, 'en:del', px1 - 60, y, 'DELETE', { w: 60, group: 'entry', kind: 'danger', disabled: !pick, help: `DELETE ${nm}`, fire: () => ui.modal({ title: 'DELETE THIS CAREER?', danger: true, lines: [nm, { s: 'IT CANNOT BE UNDONE. EXPORT IT FIRST', ink: C.GR }, { s: 'FROM ITS SAVE MENU TO KEEP A COPY.', ink: C.GR }], def: 1,
+        buttons: [{ label: 'DELETE', kind: 'danger', run: () => { api.deleteSlot(pick); } }, { label: 'KEEP IT', cancel: true }] }) });
+      y += 18;
     }
+    // no empty place left: a new career takes the chosen one's, but only after asking
+    const ask = (go) => () => { if (!full) { go(); return; } ui.modal({ title: 'ALL PLACES ARE TAKEN', danger: true, lines: [`IT WILL REPLACE PLACE ${pick}:`, { s: rows[pick - 1]?.name || '', ink: C.Y }], def: 1, buttons: [{ label: 'REPLACE IT', kind: 'danger', run: go }, { label: 'NO', cancel: true }] }); };
     const bw = Math.min(140, (pw - 8) >> 1);
-    button(ui, 'en:new', px0, y, 'NEW CAREER', { w: bw, kind: saved ? 'normal' : 'primary', group: 'entry', fire: () => api.newCareer(),
-      tip: ['NEW CAREER', { s: 'CHOOSE A LEAGUE, THEN A CLUB', ink: C.BR }, ...(saved ? [{ s: 'THE SAVED CAREER IS REPLACED', ink: C.OR }] : [])], help: 'START A NEW CAREER: A LEAGUE, THEN A CLUB' });
-    button(ui, 'en:import', px1 - bw, y, 'IMPORT SAVE', { w: bw, group: 'entry', fire: () => api.importSave(), tip: ['IMPORT SAVE', { s: 'LOAD A CAREER FILE YOU EXPORTED', ink: C.BR }], help: 'LOAD A CAREER FROM AN EXPORTED FILE' });
-    y += 20;
+    button(ui, 'en:new', px0, y, 'NEW CAREER', { w: bw, kind: some ? 'normal' : 'primary', group: 'entry', fire: ask(() => api.newCareer()),
+      tip: ['NEW CAREER', { s: 'CHOOSE A LEAGUE, THEN A CLUB', ink: C.BR }, ...(some ? [{ s: full ? `IT REPLACES PLACE ${pick}` : 'THE OTHERS ARE KEPT', ink: full ? C.OR : C.BR }] : [])], help: 'START A NEW CAREER: A LEAGUE, THEN A CLUB' });
+    button(ui, 'en:import', px1 - bw, y, 'IMPORT SAVE', { w: bw, group: 'entry', fire: ask(() => api.importSave()), tip: ['IMPORT SAVE', { s: 'LOAD A CAREER FILE YOU EXPORTED', ink: C.BR }], help: 'LOAD A CAREER FROM AN EXPORTED FILE' });
+    y += 18;
     button(ui, 'en:back', cx - 30, y, 'BACK', { w: 60, group: 'entry', fire: () => api.toPlay(), help: 'BACK TO THE GAME MODES' });
     const note = api.noteNow();
-    if (note) TC(L, note, cx, Math.min(rect.y1 - 12, y + 22), C.R);
+    if (note) TC(L, note, cx, Math.min(rect.y1 - 10, y + 18), C.R);
     // FIRE straight away runs the main button (CONTINUE CAREER when there is a save)
-    const want = saved && w ? 'en:continue' : 'en:new';   // (the save loads after the first frame)
+    const want = saved ? 'en:continue' : 'en:new';   // (the save loads after the first frame)
     if (!/^en:/.test(ui.focusId || '') || ms.v2entryWant !== want) { ui.focus(want); ms.v2entryWant = want; }
   }
   return { id: 'entry', draw, event: (ev) => ev.type !== 'back' };

@@ -31,6 +31,8 @@
 // Inputs: human slot s reads input.player(s) (keyboard binding, pad s, touch for P1).
 
 import { DEFAULT_ADS } from '../engine/render/boards.js';   // U65
+import { stadiumOf, stadiumMargin } from '../game/stadiums.js';   // U84
+import { createStadiumView } from '../game/view/stadium.js';
 import { nationAds } from '../game/ads.js';   // U67
 import { createMatch, copyInto, inputFromVector, createInput } from '../game/state.js';
 import { createSim } from '../game/sim.js';
@@ -113,9 +115,13 @@ export async function createPlay({ T, teams, renderer, input = null, lib = null,
   // U11: pitch surface / weather presentation (ramps after the kits and HUD took their colours)
   const wv = createWeatherView({ T, palette: renderer.palette });
   wv.update(view, state);
+  // U84 (D-U84-1): the home side's ground: its grass, its stands, its people
+  const ground = !online && cfg.drill ? null : stadiumOf(setup.teams[0], { seats: cfg.mgr?.seats | 0 }), sv = ground ? createStadiumView({ palette: renderer.palette, away: setup.teams[1], st: ground }) : null;
+  sv?.update(view, state);
   const fw0 = layout?.fw || 320, fh0 = layout?.fh || 256;
   view.frameW = fw0; view.frameH = fh0;
   const cam = createCamera(T, { w: fw0, h: fh0 });
+  if (ground) cam.setMargin(stadiumMargin(ground));
   // U16 J1 (D-U16-J1-3): single-player mode — the camera frames the local human's one player too
   const soloSlot = humans ? humans.findIndex((h) => h && h.solo) : -1;
   if (soloSlot >= 0) cam.setSolo(soloSlot);
@@ -210,7 +216,7 @@ export async function createPlay({ T, teams, renderer, input = null, lib = null,
         else if (drill) drill.after(state);
         else replay.record(state, inputs, ev);
       }
-      if (ev) wv.onEvents(ev);                       // U11: splashes on wet / snow / mud
+      if (ev) { wv.onEvents(ev); sv?.onEvents(ev); }                       // U11: splashes on wet / snow / mud
       // U17 J2 (D-U17-J2-5): LOOK held (B / L / pad L3) = the single-player camera looks at the play (presentation only)
       if (soloSlot >= 0) {
         let look = false;
@@ -242,7 +248,7 @@ export async function createPlay({ T, teams, renderer, input = null, lib = null,
       }
       if (hl && replay.clipAt(goals[hl.i].clip, hl.t, view)) {   // U80
         if (layer && extra) extra(layer);
-        wv.update(view, state);
+        wv.update(view, state); sv?.update(view, state);
         view.hudLayer = layer;
         present(1, true);
         return;
@@ -259,7 +265,7 @@ export async function createPlay({ T, teams, renderer, input = null, lib = null,
         }
         if (layer) director.drawOverlay(layer);
         if (layer && extra) extra(layer);
-        wv.update(view, state);                     // U11
+        wv.update(view, state); sv?.update(view, state);   // U11, U84
         view.hudLayer = layer;
         present(1, true);
         return;
@@ -286,6 +292,7 @@ export async function createPlay({ T, teams, renderer, input = null, lib = null,
         hud.draw(layer, hudOpts);
         wv.drawHud(layer, (layer.w || 320) - 16, 20);   // U11: wind arrow (only with wind)
       }
+      sv?.update(view, state);
       wv.update(view, state);                        // U11: surface + weather fields of the view
       if (layer && director.holdSim) director.drawOverlay(layer);
       if (layer && extra) extra(layer);

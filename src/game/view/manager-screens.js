@@ -11,7 +11,7 @@
 // Pixel UI on the 320×256 HUD layer. The season is game/manager/season.js (pure);
 // this module owns UI state, the lazy data load and the saves (manager/store.js, IndexedDB).
 //
-//   const ms = createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, U, playMatch, editTactic });
+//   const ms = createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, U, playMatch, editTactic, norms = null });
 //   ms.has(screen)  ms.items(screen)  ms.handle(ev) → consumed?  ms.draw(L)
 //   ms.open()                      PLAY → MANAGER
 //   ms.record(result, fixtureId)   full time of a manager match (scene) → result in, autosaved
@@ -38,19 +38,20 @@ import {
 import { searchPlayers, talkState } from '../manager/market.js';
 import { MKT, MAX_SQUAD, windowAt, termsNeed, signOnAsk, sellerStance, preBosman, canRegister, foreignText } from '../manager/transfer.js';
 import { contractStatus, releaseCost, preferredYears, MAX_TALKS } from '../manager/contracts.js';
-import { boardAds } from '../manager/business.js';   // U65
+import { boardAds, seatsOf } from '../manager/business.js';   // U65
 import { derbyOf } from '../manager/rivals.js';   // U77
-import { planOf } from '../manager/plan.js';   // U67
+import { planOf } from '../manager/plan.js';
+import { rivalDossier } from '../manager/report.js';   // U86   // U67
 import { natFixture, natTeam, natUserTeam, recordNat, simulateNat } from '../manager/nations.js';   // U77
 import { fmtMoney, wageBill, stadium } from '../manager/finance.js';
 import { goalLine, VERDICT_TEXT } from '../manager/board.js';
-import { loadManagerData, createStore, exportName, pickFile } from '../manager/store.js';
+import { loadManagerData, createSlots, SLOTS, exportName, pickFile } from '../manager/store.js';
 import { loadSavedTactic } from './squad.js';
 import { createMgrUi } from './mgr-ui/index.js';   // U21 B-MKT: the v2 screens (hub, market, offers, transfers)
 
 const SCREENS = new Set(['mgr', 'mgrleague', 'mgrclub', 'mgrhub', 'mgrtable', 'mgrresults', 'mgrscorers', 'mgrsquad', 'mgrnews', 'mgrend',
   'mgrcontracts', 'mgrplayer', 'mgrfin', 'mgrboard', 'mgrreport', 'mgrsacked',   // U19 M3
-  'mgrbiz', 'mgrscouts', 'mgrstaff', 'mgrcups', 'mgrjobs', 'mgrratings', 'mgrcareer', 'mgrdug', 'mgrhist',   // U62, U63, U64, U65, U76 (v2 UI only)
+  'mgrbiz', 'mgrscouts', 'mgrstaff', 'mgrcups', 'mgrjobs', 'mgrratings', 'mgrcareer', 'mgrdug', 'mgrhist', 'mgrrival',   // U62, U63, U64, U65, U76 (v2 UI only)
   'mgrmarket', 'mgrcard', 'mgroffers', 'mgrtrf', 'mgrleave']);   // U20 M4
 const W = IDX.WHITE, G = IDX.GREY, R = IDX.RED;
 const COUNTRY = { ENG: 'ENGLAND', ESP: 'SPAIN', ITA: 'ITALY', GER: 'WEST GERMANY', FRA: 'FRANCE' };
@@ -82,11 +83,12 @@ export function fmtWage(x) {
 const signed = (x) => `${x > 0 ? '+' : ''}${fmtMoney(x)}`;
 const pShort = (p) => asciiName(p?.shortAscii || p?.short || p?.name || '?');
 
-export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, U, playMatch, editTactic }) {
+export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, U, playMatch, editTactic, norms = null }) {
   const ms = {
     world: null, data: null, loadErr: '', loading: null,
     dataBy: {},   // U61: the data files by revision (a career keeps the one it began with)
     career: null, saved: null, store: null,
+    slots: null, slot: 0, pick: 0,               // U85: the places' records, the one in play, the one chosen in the entry screen
     league: 0, club: 0, clubScroll: 0,          // NEW CAREER picks
     tLeague: 0, tPage: 0,                        // table: league index, page
     rRound: 0, rNext: 'mgrhub',                  // results: round shown, where CONTINUE goes
@@ -105,7 +107,37 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
   function note(s) { ms.note = s; ms.noteT = m.t; }
   function to(screen) { go(screen, { replace: true }); m.prev.length = 0; m.prev.push('play'); }
   function to0(screen) { to(screen); m.sel = 0; }   // U19 M3: a screen whose only item is BACK / CONTINUE
-  const store = () => ms.store || (ms.store = env.mgrStore?.() || createStore());
+  // U85 (D-U85-1): several careers. env.mgrStore (tests) = one place { save, load }
+  const store = () => ms.store || (ms.store = env.mgrStore ? oneSlot(env.mgrStore()) : createSlots(env.mgrBackend?.() || null, careerSum));
+  function oneSlot(st) { return { list: async () => { const s = await st.load(); ms.pre = s; const rows = new Array(SLOTS).fill(null); if (s) rows[0] = careerSum(s); return { last: s ? 1 : 0, rows }; }, load: async () => ms.pre ?? st.load(), save: (i, x) => st.save(x), del: async () => st.clear?.() }; }
+  /** What the entry screen shows of a career without opening it. */
+  function careerSum(cr) {
+    const w = ms.dataBy[cr.dv ?? 1] && ms.world ? (cr === c() ? ms.world : worldOf(cr)) : null, club = w?.clubById?.get(cr.user.club), ld = w?.leagueById?.get(cr.user.league), f = isSacked(cr) || cr.finished ? null : nextUserFixture(cr);
+    let pos = 0; try { pos = w && cr === c() ? leagueTable(cr, w, cr.user.league).findIndex((r) => r.club === cr.user.club) + 1 : 0; } catch { pos = 0; }
+    return { club: cr.user.club, name: club ? clubName(w, cr.user.club) : cr.user.club.toUpperCase(), code: cr.codes?.[cr.user.club] || '', season: cr.season, league: ld ? `${ld.country} DIV ${ld.tier}` : '', pos,
+      st: isSacked(cr) ? 'SACKED' : cr.finished ? 'SEASON OVER' : f ? `MATCHDAY ${f.round + 1}/${f.rounds}` : '', kit: club ? [club.kits.home.shirt, club.kits.home.shirt2 || club.kits.home.shorts] : null };
+  }
+  function worldOf(cr) {
+    const rev = cr?.dv ?? 1, d = ms.dataBy[rev];
+    if (!d || !ms.baseWorld || ms.baseWorld.rev === rev) return ms.baseWorld || ms.world;
+    if (ms.savedW?.rev !== rev) ms.savedW = indexWorld(d);
+    return ms.savedW;
+  }
+  /** The first empty place; none = the one picked in the entry screen (the screen asks first). */
+  const freeSlot = () => { const i = (ms.slots || []).indexOf(null); return i >= 0 ? i + 1 : ms.pick || 1; };
+  const slotsFull = () => !!ms.slots && !ms.slots.includes(null);
+  // the saved tactics live under the club's code (view/squad.js): each career keeps its own copy
+  const tacStore = () => env.tacticStorage?.() ?? globalThis.localStorage;
+  const tacKeys = (cr) => [`su.tac.${cr.codes?.[cr.user.club]}`, ...(cr.nat?.team ? [`su.tac.nt.${cr.nat.team}`] : [])];
+  function stashTactics(cr, slot) {
+    if (!cr || !slot) return;
+    try { const st = tacStore(), o = {}; for (const k of tacKeys(cr)) { const v = st?.getItem(k); if (v) o[k] = v; } st?.setItem(`su.mgrtac.${slot}`, JSON.stringify(o)); } catch { /* no storage */ }
+  }
+  function fetchTactics(cr, slot) {
+    try { const st = tacStore(), o = JSON.parse(st?.getItem(`su.mgrtac.${slot}`) || 'null'); if (o) for (const k of tacKeys(cr)) { if (o[k]) st.setItem(k, o[k]); else st.removeItem(k); } } catch { /* no storage */ }
+  }
+  /** Leave the career on the table (its tactics are kept) and take another one, or none. */
+  function changeSlot(slot) { stashTactics(c(), ms.slot); ms.slot = slot; }
   const reserved = () => (env.nationalCodes?.() || []);
 
   // ---- data + saves (lazy: players.json is 2 MB, loaded only here) ----
@@ -132,12 +164,7 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
     return !!ms.dataBy[rev]?.clubs?.clubs?.some((x) => x.id === cr.user.club);
   }
   /** The clubs of the saved career's own data revision (the entry screen names its club). */
-  const savedWorld = () => {
-    const rev = ms.saved?.dv ?? 1, d = ms.dataBy[rev];
-    if (!d || !ms.baseWorld || ms.baseWorld.rev === rev) return ms.baseWorld || ms.world;
-    if (ms.savedW?.rev !== rev) ms.savedW = indexWorld(d);
-    return ms.savedW;
-  };
+  const savedWorld = () => worldOf(ms.saved);
   function save() {
     const cr = c();
     if (!cr) return;
@@ -145,7 +172,12 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
       cr.news.unshift({ md: cr.md | 0, t: `ACHIEVEMENT: ${featName(id)}` });
       ms.v2rt?.toast?.({ kind: 'done', lines: ['ACHIEVEMENT', featName(id)] });
     }
-    store().save(cr).catch((e) => { console.warn('manager save', e); note('SAVE FAILED'); });
+    // a career without a place yet (new, imported) takes the first empty one
+    if (!ms.slot && !ms.slots) { store().list().catch(() => ({ rows: new Array(SLOTS).fill(null) })).then((r) => { ms.slots = ms.slots || r.rows; if (c() === cr) save(); }); return; }
+    if (!ms.slot) ms.slot = freeSlot();
+    const slot = ms.slot; ms.pick = slot; if (ms.slots) ms.slots[slot - 1] = careerSum(cr);
+    stashTactics(cr, slot);
+    store().save(slot, cr).catch((e) => { console.warn('manager save', e); note('SAVE FAILED'); });
   }
 
   // ---- entry ----
@@ -154,12 +186,29 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
     ms.saved = null;
     // U21 C: the v2 entry redraws on events only; poke it when the data / the save arrive
     const poke = () => { if (m.screen === 'mgr') ms.v2rt?.closeOverlays?.(); };
-    ensureData().then(() => { poke(); return store().load(); }).then(async (s) => {
-      if (s && await dataFor(s)) ms.saved = s;
+    ensureData().then(() => { poke(); return store().list(); }).then(async (r) => {
+      ms.slots = r.rows; ms.pick = r.last || r.rows.findIndex(Boolean) + 1;
+      if (ms.pick) await loadPick();
       if (m.screen === 'mgr') m.sel = 0;
       poke();
     }).catch(() => { if (ms.world && !ms.loadErr) ms.loadErr = 'COULD NOT LOAD YOUR SAVE'; poke(); });
   }
+  /** U85: read the career of the chosen place. */
+  async function loadPick() {
+    const i = ms.pick; ms.saved = null;
+    const s = await store().load(i);
+    if (i === ms.pick && s && await dataFor(s)) { ms.saved = s; ms.slots[i - 1] = { ...careerSum(s), pos: ms.slots[i - 1]?.pos || 0 }; }
+    ms.v2rt?.closeOverlays?.();
+  }
+  function pickSlot(i) { if (!ms.slots?.[i - 1] || i === ms.pick) return; ms.pick = i; loadPick().catch(() => note('COULD NOT LOAD YOUR SAVE')); }
+  async function deleteSlot(i) {
+    await store().del(i).catch(() => {});
+    ms.slots[i - 1] = null; if (ms.slot === i) { ms.slot = 0; ms.career = null; }
+    try { tacStore()?.removeItem(`su.mgrtac.${i}`); } catch { /* no storage */ }
+    ms.pick = ms.slots.findIndex(Boolean) + 1; ms.saved = null;
+    if (ms.pick) await loadPick(); else ms.v2rt?.closeOverlays?.();
+  }
+  function continueSaved() { if (!ms.saved) return; changeSlot(ms.pick || 1); fetchTactics(ms.saved, ms.slot); useCareer(ms.saved); save(); hub(); }   // saved: this is now the last one played
   function hub() {
     if (!c()) { to('mgr'); return; }
     env.actions('figures', []);
@@ -176,6 +225,7 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
   }
   function startCareer(clubId) {
     const seed = (env.mgrSeed?.() ?? (Math.imul(m.t + 77, 2654435761) >>> 0)) >>> 0;
+    changeSlot(0);
     ms.world = ms.baseWorld || ms.world;
     useCareer(createCareer(world(), { clubId, seed, reserved: reserved() }));
     save();
@@ -224,7 +274,7 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
     await ensureData().catch(() => null);
     const cr = loadCareer(txt);
     if (!cr || !(await dataFor(cr).catch(() => false))) { note('NOT A MANAGER SAVE'); return; }
-    useCareer(cr); save(); hub();
+    changeSlot(0); useCareer(cr); save(); hub();
   }
   function exportSave() {
     const cr = c();
@@ -267,7 +317,7 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
   }
   /** U77: the match to play now: the club's, or in the summer the national team's. */
   const nx = (cr) => nextUserFixture(cr) || natFixture(cr);
-  const adsOf = (cr, f) => (f.nat ? {} : { ads: boardAds(cr, f, world()), derby: !!derbyOf(f.home, f.away) });
+  const adsOf = (cr, f) => (f.nat ? {} : { ads: boardAds(cr, f, world()), derby: !!derbyOf(f.home, f.away), seats: seatsOf(cr, world(), f) });   // U84: seats = the size of the ground
   function play() {
     const cr = c(), f = cr && nx(cr);
     if (!f) return;
@@ -328,6 +378,15 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
     planKey = key; planNow = null;
     try { planNow = planOf(env.tactics().T, { ...s, team: f.nat ? natTeam(cr, world(), cr.nat.team) : clubTeam(cr, world(), cr.user.club), opp: f.nat ? natTeam(cr, world(), f.userSide ? f.homeCode : f.awayCode) : clubTeam(cr, world(), f.userSide ? f.home : f.away) }); } catch (e) { console.warn('plan', e); }
     return planNow;
+  }
+  /** U86: the report on the next rival (manager/report.js), kept until the match, the squad or the tactic change. */
+  let dosKey = '', dos = null;
+  function dossier() {
+    const cr = c(), f = cr && nextUserFixture(cr);
+    if (!f) return null;
+    const mine = savedTactic(), key = JSON.stringify([cr.seed, cr.year, f.id, cr.md, cr.squadRev | 0, (cr.scout?.staff || []).length, clubTeam(cr, world(), cr.user.club).players.map((p) => [p.num, p.id]), mine]);
+    if (key !== dosKey) { dosKey = key; dos = rivalDossier(env.tactics?.()?.T || null, cr, world(), f, { norms: norms?.() || null, mine }); }
+    return dos;
   }
   function simulate() {
     const cr = c(), f = cr && nx(cr);
@@ -817,7 +876,7 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
       case 'mgr': {
         if (!ms.world) return [{ label: 'BACK', x: 140, y: 200, fire: () => to('play') }];
         const out = [];
-        if (ms.saved) out.push({ label: 'CONTINUE CAREER', fire: () => { useCareer(ms.saved); hub(); } });
+        if (ms.saved) out.push({ label: 'CONTINUE CAREER', fire: () => continueSaved() });
         out.push({ label: 'NEW CAREER', fire: () => { ms.world = ms.baseWorld || ms.world; to('mgrleague'); } });
         out.push({ label: 'IMPORT SAVE', fire: () => { importSave(); } });
         out.push({ label: 'BACK', fire: () => to('play') });
@@ -870,7 +929,7 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
         out.forEach((it, i) => { it.x = i < HUB_ROWS ? 24 : 172; it.y = 121 + 9 * (i % HUB_ROWS); });
         return out;
       }
-      case 'mgrtable': case 'mgrscorers': case 'mgrsquad': case 'mgrnews': case 'mgrfin': case 'mgrboard': case 'mgrbiz': case 'mgrscouts': case 'mgrstaff': case 'mgrcups': case 'mgrjobs': case 'mgrratings': case 'mgrcareer':
+      case 'mgrtable': case 'mgrscorers': case 'mgrsquad': case 'mgrnews': case 'mgrfin': case 'mgrboard': case 'mgrbiz': case 'mgrscouts': case 'mgrstaff': case 'mgrcups': case 'mgrjobs': case 'mgrratings': case 'mgrcareer': case 'mgrrival':
         return [{ label: 'BACK', x: 140, y: 228, fire: () => hub() }];
       case 'mgrcontracts':
         return [{ label: 'BACK', x: 140, y: 228, fire: () => hub() }];
@@ -1787,7 +1846,7 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
   const V2_OF = { mgrhub: 'hub', mgrmarket: 'market', mgrcard: 'market', mgroffers: 'offers', mgrtrf: 'trf',
     // U21 C: the rest of the manager (blocks 2-4)
     mgr: 'entry', mgrleague: 'leaguePick', mgrclub: 'clubPick',
-    mgrcontracts: 'contracts', mgrplayer: 'contracts', mgrleave: 'leave', mgrfin: 'fin', mgrboard: 'board', mgrbiz: 'biz', mgrscouts: 'scouts', mgrstaff: 'staff', mgrcups: 'cups', mgrjobs: 'jobs', mgrratings: 'ratings', mgrcareer: 'career', mgrdug: 'dugout', mgrhist: 'history',
+    mgrcontracts: 'contracts', mgrplayer: 'contracts', mgrleave: 'leave', mgrfin: 'fin', mgrboard: 'board', mgrbiz: 'biz', mgrscouts: 'scouts', mgrstaff: 'staff', mgrcups: 'cups', mgrjobs: 'jobs', mgrrival: 'rival', mgrratings: 'ratings', mgrcareer: 'career', mgrdug: 'dugout', mgrhist: 'history',
     mgrtable: 'table', mgrresults: 'results', mgrscorers: 'scorers', mgrsquad: 'squad', mgrnews: 'news',
     mgrreport: 'report', mgrend: 'end', mgrsacked: 'sacked' };
   const V2_PRE = new Set(['entry', 'leaguePick', 'clubPick']);              // no career needed
@@ -1805,6 +1864,7 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
     openFinances: () => to0('mgrfin'), openBoard: () => to0('mgrboard'), openBusiness: () => to0('mgrbiz'), openScouts: () => to0('mgrscouts'), openStaff: () => to0('mgrstaff'), openCups: () => to0('mgrcups'), openJobs: () => to0('mgrjobs'), takeJob, openReport: () => to0('mgrreport'),
     openSummary: () => to('mgrend'),
     // U65: the last match's ratings, a player's career curve; back() = the screen they were opened from
+    openRival: () => to0('mgrrival'), dossier, tacticsApi: () => env.tactics?.() || null,   // U86
     openRatings: () => { ms.from65 = m.screen; to('mgrratings'); },
     openCareer: (id) => { ms.cvId = id; ms.from65 = m.screen; to('mgrcareer'); },
     back: () => { const s = ms.from65; ms.from65 = null; if (s && s !== m.screen) to0(s); else hub(); },
@@ -1819,7 +1879,8 @@ export function createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, 
     items: (s) => items(s) || [],
     saved: () => ms.saved, savedWorld, loadErr: () => ms.loadErr, loading: () => !ms.world,
     noteNow: () => (ms.note && m.t - ms.noteT < 180 ? ms.note : null),
-    continueCareer: () => { if (ms.saved) { useCareer(ms.saved); hub(); } },
+    continueCareer: () => continueSaved(),
+    slots: () => ms.slots, slotNow: () => ms.pick, pickSlot, deleteSlot, slotsFull,   // U85
     newCareer: () => { ms.world = ms.baseWorld || ms.world; to('mgrleague'); },
     importSave: () => importSave(), toPlay: () => to('play'), toEntry: () => to('mgr'), mainMenu: () => { env.actions('mainMenu'); },
     leagues, pickLeague, pickClubs, pickTeam, openClubs, startCareer, clearFigures: () => env.actions('figures', []),

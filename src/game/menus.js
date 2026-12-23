@@ -35,6 +35,7 @@ import { createTeamEditor } from './view/team-editor.js';
 import { createCupScreens } from './view/cup-screens.js';
 import { cupV2Providers } from './view/cup-ui/index.js';   // U21 G2: v2 cup screens + team editor
 import { applyCupCondition, setCupSquad } from './cup.js';
+import { leagueNorms } from './tactics.js';   // U86
 import { createManagerScreens } from './view/manager-screens.js';   // U18 M2: MANAGER mode
 import { DEFAULT_BINDINGS, KEY_ACTIONS, RESERVED_KEYS, keyLabel, rebind } from '../engine/input/index.js';
 import { DEFAULT_PAD_MAP, PAD_ACTIONS, PAD_RESERVED, padLabel, padActionLabel, rebindPad } from '../engine/input/gamepad.js';   // U24 (D-U24-6)
@@ -461,7 +462,7 @@ export function createMenus({ teams, options, env }) {
     pre.mgr = { teams: [th, ta], fixture: mt.id };
     pre.sel = { mode: 'cpu', home: th.code, away: ta.code, kits: ts.kit.slice(), online: null, humanSide: mt.userSide | 0, ...(mt.knockout ? { knockout: true, ...(mt.firstLeg ? { firstLeg: mt.firstLeg } : {}) } : {}),   // U64: a cup tie; U65: its first leg
       ...(mt.solo != null ? { solo: { player: mt.solo } } : {}),   // U81
-      mgr: { id: mt.id, userSide: mt.userSide | 0, ...(mt.pro ? { pro: true } : {}), ...(mt.cond ? { cond: mt.cond } : {}), ...(mt.derby ? { derby: true } : {}) }, ...(mt.ads ? { ads: mt.ads } : {}), ...(mt.rules ? { rules: mt.rules } : {}), ...(mt.start ? { start: mt.start } : {}) };   // U21: season rules; U65: ads; U76: start
+      mgr: { id: mt.id, userSide: mt.userSide | 0, ...(mt.pro ? { pro: true } : {}), ...(mt.cond ? { cond: mt.cond } : {}), ...(mt.derby ? { derby: true } : {}), ...(mt.seats ? { seats: mt.seats } : {}) }, ...(mt.ads ? { ads: mt.ads } : {}), ...(mt.rules ? { rules: mt.rules } : {}), ...(mt.start ? { start: mt.start } : {}) };   // U21: season rules; U65: ads; U76: start
     pre.picks = [null, null];
     if (mt.direct) { pre.picks[mt.userSide | 0] = mt.pick || null; pre.mgr.start = !!mt.start; launch(); return; }   // U81: the coach names the eleven
     if (mt.start) { pre.picks[mt.userSide | 0] = mt.pick || null; pre.mgr.start = true; launch(); return; }   // U76: the men and the orders come from the bench
@@ -1414,7 +1415,7 @@ export function createMenus({ teams, options, env }) {
   // ---- U18 M2: MANAGER (view/manager-screens.js) ----
   const v2Providers = new Map();   // U21: screen → () => v2 module | null (registerV2)
   const legacyUi = typeof location !== 'undefined' && /[?&]ui=legacy\b/.test(location.search);   // U21: ?ui=legacy = the 320×256 screens only
-  const mgr = createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, U, playMatch: (mt) => playMgrMatch(mt), editTactic: (o) => editMgrTactic(o) });
+  const mgr = createManagerScreens({ m, env, go, drawItems, hintLine, keysOf, U, playMatch: (mt) => playMgrMatch(mt), editTactic: (o) => editMgrTactic(o), norms: () => { const a = api(); return a ? leagueNorms(a.T, teams) : null; } });
 
   // U81: the player career (v2 screens only)
   const pro = createProScreens({ m, env, go, playMatch: (mt) => playMgrMatch(mt), ensureData: () => mgr.ensureData(), dataNow: () => mgr.dataBy[mgr.baseWorld?.rev] || null });

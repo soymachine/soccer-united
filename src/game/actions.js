@@ -832,7 +832,7 @@ function fkShot(ctx, state, i, ang, f) {
   fkPlan(ctx.T, state, p.team, f, _fk);
   let a = ang, v = _fk[0], vz = _fk[1];
   if (p.ctrl >= 0) {      // the foot decides how close to the line it goes (the CPU has its own noise, ai/setpiece.js)
-    const k = F.skill[0] - F.skill[1] * p.attr.shooting;
+    const k = F.skill[0] - F.skill[1] * (p.attr.shooting > 10 ? 10 : p.attr.shooting);   // U83: a star's lift does not make free kicks easy
     a += (rand(state) + rand(state) + rand(state) - 1.5) * 2 * lerp2(F.spread_deg, f) * k * DEG;
     vz *= 1 + (rand(state) + rand(state) + rand(state) - 1.5) * 2 * F.spreadVz * k;
   }

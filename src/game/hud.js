@@ -20,11 +20,13 @@
 // markers, right-edge arrow) match ref/locked/hud_mock.png exactly
 // (tests/hud.test.mjs).
 
+import { PRESET_EN } from './view/tactics-api.js';   // U83
 import {
   drawText, drawTextC, drawTextR, textWidth, fillRect, strokeRect, plot, panel, shape, drawShape,
   mirrorX, mirrorY, rotCCW, trim, INK, SHADOW,
 } from '../engine/render/font.js';
 import { hexToRgb, deltaE } from '../engine/math/oklab.js';
+import { traitOf, isStar } from './traits.js';   // U83
 import { createRatings, manOf, rateClass } from './ratings.js';   // U65
 import { SX, SY, SZ, PX, WORLD_SCALE, PLAYER_SCALE, LENGTH, WIDTH, CX, GOAL, defendedEnd } from './pitch.js';
 import { gameMinute, matchResult } from './rules.js';
@@ -61,6 +63,8 @@ export const CALL_HAND = shape(['#.#.#', '#####', '#####', '.###.', '..#..']);
 export const BAR = Object.freeze({ w: 25, h: 3, dy: 3 });
 /** U10 (D-U10-2): sprint-energy gauge under the controlled player: 17×3 box (1-px black frame, 15×1 fill). */
 export const SPRINT = Object.freeze({ w: 15 });
+/** U83: a star player's mark (7 x 6). */
+const STAR = shape(['...#...', '...#...', '#######', '.#####.', '..###..', '.##.##.']);
 const ARROW_SOLID_R = shape(['#....', '##...', '###..', '####.', '###..', '##...', '#....']);
 const ARROW_HOLLOW_R = shape(['#....', '##...', '#.#..', '#..#.', '#.#..', '##...', '#....']);
 /** Edge arrows [solid, hollow] × { r, l, u, d }, trimmed to their ink (right: 4×7, up: 7×4). */
@@ -80,6 +84,8 @@ export const T_OFFSIDE = 90;
 /** U5: tactic notice (a CPU team's game-state band, a mid-match change) 1.5 s under the clock row. */
 export const T_NOTICE = 90;
 export const NOTICE_Y = 19;
+/** U83: how long a side's style stays on screen, and a star's trait under his name the first time he has the ball. */
+export const T_STYLE = 200, T_MEET = 150;
 /** U5 game-state bands (tactics.md §6.4) as the notice names them. */
 export const BAND_NAMES = ['NORMAL', 'PROTECT', 'CLOSE', 'CHASE', 'ALL IN'];
 export const T_STOPPAGE_STRIP = 60;      // dead time ≥ 1 s shows the score strip
@@ -165,6 +171,7 @@ export function createHud({ T, setup, palette = null }) {
   const CARD_WAIT = 8 * 60;             // U4: longest wait for the referee's raise (approach run)
 
   // per-player names / height classes and per-team shirt colours
+  const traits = new Array(22).fill(null), met = new Uint8Array(22);   // U83: star players; met = already introduced
   const names = new Array(22).fill(''), heights = new Array(22).fill(1);
   const shirt = [IDX.WHITE, IDX.WHITE], holderInk = [IDX.WHITE, IDX.WHITE], gkShirt = [IDX.GREY, IDX.GREY];
   // U57 (owner): the radar uses fixed colours — grass, the human's team (P1's, else home) and the rivals — never
@@ -225,7 +232,7 @@ export function createHud({ T, setup, palette = null }) {
       if (!p || p.num === numAt[i]) continue;
       numAt[i] = p.num;
       const src = (teams[p.team]?.players || []).find((q) => q.num === p.num);
-      if (src) { names[i] = hudName(src); heights[i] = src.look?.height ?? 1; }
+      if (src) { names[i] = hudName(src); heights[i] = src.look?.height ?? 1; traits[i] = traitOf(src); met[i] = 0; }
     }
   }
   const quickDefault = { throw: true, corner: true, goalkick: true, freekick: true };
@@ -250,6 +257,7 @@ export function createHud({ T, setup, palette = null }) {
   const CAPTIONS = { penalty: 'PENALTY', freekick: 'FREE KICK', corner: 'CORNER', throw: 'THROW-IN', goalkick: 'GOAL KICK', offside: 'OFFSIDE' };
 
   /** Once per sim tick, after sim.step: events = the array step() returned. */
+  let styleDue = setup?.start ? 2 : 0;
   function update(state, events) {
     s.tick = state.tick;
     syncNames(state);
@@ -269,6 +277,11 @@ export function createHud({ T, setup, palette = null }) {
       const rf = state.referee;
       if (rf && (rf.act === 'yellow' || rf.act === 'red')) { C.t0 = state.tick; C.pending = false; }
       else if (!rf || state.tick - C.ev >= CARD_WAIT) { C.t0 = C.ev + cardDelay; C.pending = false; }
+    }
+    // U83: the first ten seconds of play tell how each CPU side plays (its style: tactics.styleOf)
+    if (state.half === 1 && state.phase === 'play' && styleDue < 2 && !s.notice) {
+      const t = styleDue++, tc = state.tac?.[t], P = tc && tc.auto ? T.tactics?.presets?.[tc.preset] : null;
+      if (P) { notice(`${codes[t]}: ${PRESET_EN[P.id] || P.name}`, state.tick); s.notice.line2 = P.desc; s.notice.dur = T_STYLE; }
     }
     if (!events) return;
     for (let i = 0; i < events.length; i++) {
@@ -776,6 +789,27 @@ export function createHud({ T, setup, palette = null }) {
     drawText(L, str, tx, 6, ink);
   }
 
+  /** U83: a star beside the name of a man with a trait; the first time he has the ball, what he is known for under it. */
+  function drawStarName(L, id, x, tick) {
+    fillRect(L, x + 3, 4, x + 10, 15, IDX.PANEL);
+    drawShape(L, STAR, x + 3, 7, CARD_INK.yellow);
+    if (!met[id]) { met[id] = 1; metId = id; metT = tick; }
+    if (metId !== id || tick - metT > T_MEET || tick < metT) return;
+    const n = traits[id].name;
+    fillRect(L, 4, 16, 8 + textWidth(n), 26, IDX.PANEL);
+    drawText(L, n, 6, 18, CARD_INK.yellow);
+  }
+  let metId = -1, metT = -1e9;
+  /** U83: the star over the head of a star player who has the ball. */
+  function drawStars(L, state, prev, alpha, cam) {
+    const i = state.ball.owner;
+    if (i < 0 || state.phase !== 'play' || !isStar(state.players[i].attr)) return;
+    const sp = screenOf(state, prev, alpha, i, cam), x = sp[0], y = sp[1] - markerUp - 9;
+    if (x < 5 || x > FW - 6 || y < 5 || y > FH - 6) return;
+    for (let d = -1; d <= 1; d += 2) { drawShape(L, STAR, x - 3 + d, y - 3, IDX.BLACK); drawShape(L, STAR, x - 3, y - 3 + d, IDX.BLACK); }
+    drawShape(L, STAR, x - 3, y - 3, CARD_INK.yellow);
+  }
+
   let scoreA = -1, scoreB = -1, scoreStr = '';
   function scoreText(state) {   // cached: rebuilt only when the score changes
     if (state.score[0] !== scoreA || state.score[1] !== scoreB) { scoreA = state.score[0]; scoreB = state.score[1]; scoreStr = `${codes[0]} ${scoreA}-${scoreB} ${codes[1]}`; }
@@ -917,11 +951,13 @@ export function createHud({ T, setup, palette = null }) {
   function notice(text, tick = s.tick) { s.notice = { t0: tick, text }; }
   function drawNotice(L, tick) {
     const N = s.notice, t = tick - N.t0;
-    if (t < 0 || t >= T_NOTICE) { s.notice = null; return; }
-    const w = textWidth(N.text), x = (FW >> 1) - (w >> 1);
-    fillRect(L, x - 3, NOTICE_Y - 2, x + w + 2, NOTICE_Y + 8, IDX.PANEL);
-    fillRect(L, x - 3, NOTICE_Y + 9, x + w + 2, NOTICE_Y + 9, SHADOW);
-    drawText(L, N.text, x, NOTICE_Y, IDX.WHITE);
+    if (t < 0 || t >= (N.dur || T_NOTICE)) { s.notice = null; return; }
+    const w = textWidth(N.text), x = (FW >> 1) - (w >> 1), two = N.line2 ? 10 : 0;
+    const wb = two ? Math.max(w, textWidth(N.line2)) : w, xb = (FW >> 1) - (wb >> 1);
+    fillRect(L, xb - 3, NOTICE_Y - 2, xb + wb + 2, NOTICE_Y + 8 + two, IDX.PANEL);
+    fillRect(L, xb - 3, NOTICE_Y + 9 + two, xb + wb + 2, NOTICE_Y + 9 + two, SHADOW);
+    drawText(L, N.text, x, NOTICE_Y, two ? CARD_INK.yellow : IDX.WHITE);
+    if (two) drawText(L, N.line2, (FW >> 1) - (textWidth(N.line2) >> 1), NOTICE_Y + 10, IDX.WHITE);
   }
 
   /**
@@ -1154,6 +1190,7 @@ export function createHud({ T, setup, palette = null }) {
         if (pipOn && o.pips !== false) for (let k = 0; k < 2; k++) drawMates(L, state, o.prev, o.alpha ?? 1, cam, k, !!o.radar);
         if (o.posAid && o.posAid.on) drawPosAid(L, state, o.prev, o.alpha ?? 1, cam, o.posAid);   // U17 J2 (under the markers)
         drawInjured(L, state, o.prev, o.alpha ?? 1, cam, tick);
+        drawStars(L, state, o.prev, o.alpha ?? 1, cam);   // U83
         for (let k = 0; k < 2; k++) drawMarker(L, state, o.prev, o.alpha ?? 1, cam, k, tick);
         for (let k = 0; k < 2; k++) drawBallArrow(L, state, o.prev, o.alpha ?? 1, cam, k, !!o.radar);   // U16 J1
         // U9: NEXT-switch markers and the charge bars
@@ -1170,7 +1207,7 @@ export function createHud({ T, setup, palette = null }) {
       } else {
         const b = state.ball;
         const id = b.owner >= 0 ? b.owner : (tick - s.lostTick < T_HOLDER_AFTER ? s.lastOwner : -1);
-        if (id >= 0) textBox(L, holderText(id, state), 6, holderInk[state.players[id].team]);
+        if (id >= 0) { const str = holderText(id, state); textBox(L, str, 6, holderInk[state.players[id].team]); if (traits[id]) drawStarName(L, id, 6 + textWidth(str), tick); }
         // U24 (D-U24-3, owner: the score always on screen while playing): a compact score box left of the clock
         if (o.score !== false) { const sc = scoreText(state); textBox(L, sc, FW - 6 - textWidth(clockText(state)) - 8 - textWidth(sc), IDX.WHITE); }
       }

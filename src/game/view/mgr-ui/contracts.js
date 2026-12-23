@@ -7,6 +7,7 @@
 // Right click / pad X on a row: RENEW / RELEASE / LIST / LOAN LIST / VIEW IN MARKET.
 // The state and the rules stay in manager-screens.js (ms.offer, makeOffer, doRelease, toggleList).
 
+import { traitTag } from '../../traits.js';   // U83
 import { charOf } from '../../manager/character.js';   // U79
 import { r100 } from '../../r100.js';   // U65: ratings shown 1-100
 import { UI } from '../../ui/palette.js';
@@ -117,7 +118,7 @@ export function createContracts(ms, api, shell) {
     if (!p) { pane(L, x0, y0, x1, y1, { title: 'PLAYER' }); TC(L, 'CHOOSE A PLAYER', (x0 + x1) >> 1, y0 + 30, C.GR); return; }
     const s = contractStatus(cr, wd, p.id), kind = api.playerKind(p), age = ageOn(p.birth, cr.year) ?? 25;
     const loanClub = kind === 'out' ? p.club : kind === 'in' ? p.loan?.from : null;
-    pane(L, x0, y0, x1, y1, { title: api.pShort(p), right: `${p.pos}  AGE ${age}  OVR ${r100(p.ovr)}`, rightInk: C.CY });
+    pane(L, x0, y0, x1, y1, { title: api.pShort(p) + traitTag(p), right: `${p.pos}  AGE ${age}  OVR ${r100(p.ovr)}`, rightInk: C.CY });
     const two = x1 - x0 >= 380;
     const cw = two ? ((x1 - x0) >> 1) - 4 : x1 - x0;
     const ax = x0 + 6, ax1 = (two ? x0 + cw : x1) - 6;

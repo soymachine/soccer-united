@@ -1,0 +1,43 @@
+// view/stadium.js — U84 (D-U84-1): the home side's ground in the pixel renderer. Turns stadiumOf(team) into the fields the
+// pitch pass reads (view.stadium): palette ramps in the club's colours and how much the crowd jumps. Presentation only.
+//
+//   const sv = createStadiumView({ palette, home, away, st });   // after the kits, the HUD and the weather took their colours
+//   sv.onEvents(events); sv.update(view, state)                  // every tick / every rendered frame
+
+import { hexToRgb } from '../../engine/math/oklab.js';
+import { KIND } from '../stadiums.js';
+
+const FREE = 43;          // the palette keeps some room (48 at most: boards and weather come later)
+const grid = (c) => c.map((v) => Math.max(0, Math.min(240, Math.round(v / 16) * 16)));
+
+export function createStadiumView({ palette, away, st }) {
+  const col = (name, rgb) => { const g = grid(rgb), i = palette.indexOf(g); return i >= 0 ? i : palette.size < FREE ? palette.add(`st:${name}`, g) : palette.nearest(g); };
+  const kit = away?.kits?.home || {}, hex = (h, d) => { try { return hexToRgb(h || d); } catch { return hexToRgb(d); } };
+  const white = col('white', [240, 240, 240]), night = col('dark', [48, 48, 64]);
+  const step = col('step', [144, 144, 144]), dark = col('stepDark', [96, 96, 96]);
+  const h0 = col('home', st.home[0]), h1 = col('home2', st.home[1]);
+  const v0 = col('away', hex(kit.shirt, '#F0F0F0')), v1 = col('away2', hex(kit.shirt2 || kit.shorts, '#202020'));
+  const rail = st.kind === KIND.RAIL;
+  const ramps = [
+    palette.defineRamp('st:base', rail ? [white, dark, col('leaf', [48, 80, 16]), col('hedge', [32, 64, 16])] : [white, step, dark, h1 === white || h1 === step ? h0 : h1]),
+    palette.defineRamp('st:crowd', [h0, h1, white, night]),
+    palette.defineRamp('st:away', [v0, v1, white, night]),
+    palette.defineRamp('st:skin', [col('skin', [224, 160, 112]), col('skin2', [144, 80, 48]), night, col('hair', [128, 80, 32])]),
+    palette.defineRamp('st:track', [col('track', [192, 80, 48]), col('track2', [176, 64, 32]), white, step]),
+  ];
+  const track = st.kind === KIND.TRACK ? 38 : 0;
+  // 28 px beside the lines stay free (a throw-in is taken there); behind the goals the boards come first
+  const out = { mow: st.mow, kind: st.kind, seed: st.seed, dens: st.dens, jump: 0, time: 0, dx: track ? 10 : 28, dy: track ? 22 : 43, track, ramps };
+  let hot = 0;
+  return {
+    data: out,
+    /** Sim events of a tick: the home side's goal has everybody on his feet. */
+    onEvents(events) { for (let i = 0; i < events.length; i++) if (events[i].kind === 'goal' && events[i].team === 0) hot = 420; },
+    update(view, state) {
+      out.time++;
+      if (hot > 0) hot--;
+      out.jump = hot > 0 ? 0.9 : state.phase === 'end' ? 0.3 : 0.06;
+      view.stadium = out;
+    },
+  };
+}

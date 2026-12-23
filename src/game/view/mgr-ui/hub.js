@@ -87,6 +87,7 @@ export function createHub(ms, api, shell) {
         buttons: [...t.ans.map((a, i) => ({ label: a.label, run: say(i) })), { label: 'NO COMMENT', run: say(-1) }] }) }) + 6;
     }
     if (c.nat?.offer) bx += button(ui, 'hub:nato', bx, by2, 'NATION !', { group: 'match', help: 'A NATIONAL TEAM WANTS YOU. NO ANSWER = NO', fire: () => offerModal(ui, api) }) + 6;   // U77
+    button(ui, 'hub:rival', x1 - 86, compact ? by2 : by2 + 18, 'RIVAL REPORT', { w: 80, group: compact ? 'match' : 'style', fire: () => api.openRival(), help: 'HOW THEY PLAY, WHO HURTS AND WHAT WOULD WORK' });   // U86
     // SIM STYLE: beside the buttons (compact) or on its own row
     const tac = TACTIC_NAMES[c.user.tactic] || c.user.tactic;
     const sy = compact ? by2 : by2 + 18;

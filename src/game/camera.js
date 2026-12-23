@@ -89,9 +89,10 @@ export function createCamera(T, { w = 320, h = 256 } = {}) {
   const VS = C.viewScale || {};
   const vsLo = VS.min ?? 0.75, vsHi = VS.max ?? 1.5;
   let fx = 1, fy = 1, dzx = C.deadzone_px[0], dzy = C.deadzone_px[1], leadMax = C.leadMax_px, biasY = C.attackBiasY_px, windK = 1;
+  const more = { side: 0, top: 0, bottom: 0 };       // U84: room for the stands (setMargin)
   function setLimits() {
-    lim.x0 = Math.floor(-M.side); lim.x1 = Math.ceil(PX.width + M.side - (w - 1));
-    lim.y0 = Math.floor(-M.top); lim.y1 = Math.ceil(PX.length + M.bottom - (h - 1));
+    lim.x0 = Math.floor(-M.side - more.side); lim.x1 = Math.ceil(PX.width + M.side + more.side - (w - 1));
+    lim.y0 = Math.floor(-M.top - more.top); lim.y1 = Math.ceil(PX.length + M.bottom + more.bottom - (h - 1));
     // a pitch narrower / shorter than the view (U2: small pitch + far zoom) would invert
     // the box: the view is centred on the pitch on that axis
     if (lim.x1 < lim.x0) lim.x0 = lim.x1 = Math.round((PX.width - (w - 1)) / 2);
@@ -128,6 +129,8 @@ export function createCamera(T, { w = 320, h = 256 } = {}) {
     solo: { slot: -1, on: false, split: false, wb: 1, s: 0, vx: 0, vy: 0, kx: 0, ky: 0, tx: 0, ty: 0 },
     look: false,                // U17 J2: "look at the play" held (single-player framing only)
   };
+  /** U84: px the view may go beyond its usual limits (stadiums.js stadiumMargin). */
+  cam.setMargin = (o) => { more.side = o.side | 0; more.top = o.top | 0; more.bottom = o.bottom | 0; setLimits(); };
   cam.setSolo = (slot) => { const S = cam.solo; S.slot = slot >= 0 ? slot : -1; S.on = false; S.split = false; S.vx = 0; S.vy = 0; };
   let lookWas = false;
   /** U17 J2: hold / release "look at the play" (presentation only; never reaches the sim). */

@@ -190,6 +190,8 @@
   },
   "utility": {
     "_U15_doc": "U15: callBonus on a pass to a team-mate calling for the ball (winger run), callThroughBonus on a through ball to him.",
+    "_U83_doc": "U83 (D-U83-1): starBonus = extra worth of a pass to a team-mate with a trait (traits.js), at most 4 m backwards: the team plays for its star.",
+    "starBonus": 0.02,
     "callBonus": 0.04, "callThroughBonus": 0.04,
     "_U16_J1_doc": "U16 J1 (D-U16-J1-2): single-player mode, the human calls for the ball (gameplay.controls.soloCall_s). PIDE: + humanCallBonus on a pass to him when its lane chance p ≥ humanCallMinP (a suicidal pass is never forced). PIDE AL HUECO: a ground through ball to the spot humanCallLead_m ahead of his run (toward goal when standing), ≥ humanCallEdge_m inside the lines, offered when p = min(race, lane) ≥ humanCallMinP, valued p·(V(spot) + humanCallBonus).",
     "humanCallBonus": 0.15, "humanCallMinP": 0.45, "humanCallLead_m": 9, "humanCallEdge_m": 3,

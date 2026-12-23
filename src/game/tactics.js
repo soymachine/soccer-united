@@ -112,7 +112,7 @@ export function attachTactics(T, json) {
     return row;
   });
   T.tactics = json;
-  T.tacRt = { axes, dutyOrder, dutyIndex, dutyRows, presetIndex: Object.fromEntries(json.presets.map((p, i) => [p.id, i])), normsCache: new WeakMap(),
+  T.tacRt = { axes, dutyOrder, dutyIndex, dutyRows, presetIndex: Object.fromEntries(json.presets.map((p, i) => [p.id, i])), normsCache: new WeakMap(), styleCache: new WeakMap(),
     inst: compileInst(json.instructions) };   // U6 (D-U6-game-3)
   // identity: the default level of every axis leaves T.ai unchanged (D-U5-design-1)
   if (T.ai) {
@@ -590,6 +590,7 @@ export function attrUnits(T, key, v) {
 
 /** League mean / sd of the six indexes over every team's default line-up (cached per teams object). */
 export function leagueNorms(T, teamsJson) {
+  teamsJson = teamsJson.base ?? teamsJson;   // U83: a manager match adds its clubs to the national teams: the yardstick stays theirs
   const R = rt(T);
   const hit = R.normsCache.get(teamsJson);
   if (hit) return hit;
@@ -610,6 +611,42 @@ export function leagueNorms(T, teamsJson) {
  * o: { difficulty: 'easy'|'normal'|'hard', seed, oppTac (the human's TacRec, hard only), norms, teamsJson, oppFormation }
  * → { rec, duty, formation, lineup, preset, why, scores }
  */
+/**
+ * U83 (D-U83-2, owner: "CPU styles easier to recognise"): the style a team is known for, whoever it meets: its men (the
+ * league-relative profile) and a small constant lean from its name (autoRules.style.jitter), so two sides alike do not
+ * all play the same. The two presets autoTactic never picks (CERROJO, ATAQUE TOTAL) can be somebody's style
+ * (autoRules.style.only). Pure. → preset index
+ */
+export function styleOf(T, team, norms) {
+  const R = rt(T), J = T.tactics, ST = J.autoRules.style || {};
+  const memo = R.styleCache.get(team);
+  if (memo && memo.norms === norms) return memo.i;
+  const prof = teamProfile(team, null, team.formation, T), z = {};
+  for (const k of PROFILE_KEYS) z[k] = norms ? (prof[k] - norms.mu[k]) / norms.sd[k] : (prof[k] - 6) / 1.5;
+  const zm = PROFILE_KEYS.reduce((a, k) => a + z[k], 0) / PROFILE_KEYS.length;
+  let best = 0, bs = -1e9;
+  J.presets.forEach((p, i) => {
+    const A = ST.only?.[p.id] ?? p.auto ?? {};
+    if (A.never || A.gate?.hardOnly) return;
+    if (A.below !== undefined && !(zm <= A.below)) return;       // a small side's style
+    if (A.above !== undefined && !(zm >= A.above)) return;
+    if (A.share !== undefined && nameLean(team, `share|${p.id}`) >= A.share) return;
+    for (const [k, v] of Object.entries(A.gate ?? {})) if (PROFILE_KEYS.includes(k) && !(prof[k] >= v)) return;
+    let s = (ST.bias?.[p.id] ?? A.bias ?? 0) + (ST.jitter ?? 0) * nameLean(team, p.id);
+    for (const [k, w] of Object.entries(A.w ?? {})) s += w * (z[k] - zm);
+    if (s > bs) { bs = s; best = i; }
+  });
+  R.styleCache.set(team, { norms, i: best });
+  return best;
+}
+/** 0..1 from a team's name and a word (FNV-1a). */
+function nameLean(team, word) {
+  let h = 2166136261;
+  for (const ch of `${team.id ?? team.name ?? team.code}|${word}`) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+  h ^= h >>> 15;
+  return ((h >>> 0) % 1000) / 1000;
+}
+
 const clampN = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 
 export function autoTactic(T, team, opp, o = {}) {
@@ -629,13 +666,13 @@ export function autoTactic(T, team, opp, o = {}) {
   // side still sits deeper / counters by default instead of falling back to EQUILIBRADO
   const strength = oppProf ? meanIdx(prof) - meanIdx(oppProf) : norms ? meanIdx(prof) - meanIdx(norms.mu) : 0;
   const ref = oppProf || norms;
-  const scores = [];
+  const scores = [], SR = AR.style || {}, style = SR.bonus ? styleOf(T, team, norms) : -1;   // U83: what they are known for
   J.presets.forEach((p, i) => {
     const A = p.auto ?? {};
-    if (A.never) return;
+    if (A.never && i !== style) return;
     if (diff === 'easy' && (p.id === 'asfixia')) return;
     if (diff !== 'hard' && A.gate?.hardOnly) return;
-    const g = A.gate ?? {};
+    const g = i === style ? {} : A.gate ?? {};
     for (const [k, v] of Object.entries(g)) {
       if (k === 'hardOnly') continue;
       if (k === 'underdog') { if (!(ref && strength <= -v)) return; continue; }   // D-U5-game-8
@@ -644,6 +681,7 @@ export function autoTactic(T, team, opp, o = {}) {
       if (!(have >= v)) return;
     }
     let s = (A.bias ?? 0) + (A.diffBias?.[diff] ?? 0);                    // D-U5-fix-game-6: per-difficulty bias
+    if (i === style) s = Math.max(s, 0) + SR.bonus;
     for (const [k, w] of Object.entries(A.w ?? {})) s += w * zr[k];
     if (A.vsStronger && ref) s += A.vsStronger * clampN(-strength / (AR.strengthScale ?? 0.6), -1, 1);   // D-U5-game-8
     scores.push({ i, id: p.id, s: Math.round(s * 1000) / 1000 });
@@ -653,6 +691,7 @@ export function autoTactic(T, team, opp, o = {}) {
   if (scores.length > 1 && scores[0].s - scores[1].s < AR.tieGap && ((o.seed ?? 0) & 1)) pick = scores[1];
   let pi = pick.i;
   const why = [`${J.presets[pi].name} (score ${pick.s.toFixed(2)})`];
+  if (pi === style) why.push('their own style');
   // hard: read the human's tactic
   if (diff === 'hard' && o.oppTac) {
     if (o.oppTac.block >= 3 && zr.counter >= 0) { pi = R.presetIndex.contragolpe; why.push('vs high block → CONTRAGOLPE'); }
@@ -693,7 +732,7 @@ export function autoTactic(T, team, opp, o = {}) {
   // U67 (D-U67-1): the CPU draws its spots, zones and set plays too
   const of = o.oppFormation ?? opp?.formation, plan = o.plan === false ? null : cpuPlan(T, { formation, xi: lineupPlayers(team, lineup), oppXi: opp ? lineupPlayers(opp, null) : null, oppSlots: opp ? formationOf(T, of).slots : null, preset: P.id, rec, difficulty: diff, seed: o.seed ?? 0 });
   if (plan) why.push(...plan.why);
-  return { rec, duty, formation, lineup, zones: plan && hasZones(plan.zones) ? plan.zones : null, preset: P.id, why: why.join('; '), scores, profile: prof };
+  return { rec, duty, formation, lineup, zones: plan && hasZones(plan.zones) ? plan.zones : null, preset: P.id, style: style >= 0 ? J.presets[style].id : null, why: why.join('; '), scores, profile: prof };
 }
 
 // ---------------------------------------------------------------------------

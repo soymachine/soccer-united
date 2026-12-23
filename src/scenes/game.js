@@ -370,11 +370,11 @@ export async function create(ctx) {
     squadQ.length = 0; squadSentT = -1e9;   // U6-fix: no queued sub carries into a new match
     // U15: a cup match plays the user's nation with its cup condition (form, fatigue, injured players out)
     const ov = cfg.teamOverride;
-    let tj = ov ? { ...teams, teams: (teams.teams || []).map((t) => (t.code === ov.code ? ov : t)) } : teams;
+    let tj = ov ? { base: teams,  ...teams, teams: (teams.teams || []).map((t) => (t.code === ov.code ? ov : t)) } : teams;
     // U18 M2: MANAGER club teams replace a same-code team or join the list (codes avoid national ones)
     if (cfg.extraTeams?.length) {
       const ex = new Map(cfg.extraTeams.map((t) => [t.code, t]));
-      tj = { ...tj, teams: [...(tj.teams || []).filter((t) => !ex.has(t.code)), ...cfg.extraTeams] };
+      tj = { base: teams, ...tj, teams: [...(tj.teams || []).filter((t) => !ex.has(t.code)), ...cfg.extraTeams] };
     }
     match = await createPlay({ T, teams: tj, renderer: matchR, input, lib, cfg, session, audio, layout });
     if (match.drill?.info) match.drill.onOver = (pts) => {   // U78

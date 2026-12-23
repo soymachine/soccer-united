@@ -4,6 +4,7 @@
 //                                              2 MB, fetched only when the user enters MANAGER)
 //   createStore(backend?)                    → { load(), save(career), clear() }  (IndexedDB 'su-manager' /
 //                                              object store 'saves' / key 'career'; localStorage fallback)
+//   createSlots(backend?, sum)               → U85: SLOTS careers side by side { list, load, save, del }
 //   memoryBackend()                          → an in-memory backend (tests)
 //   exportName(career)                       → 'soccer-united-manager-1990-91-md12.json'
 //   pickFile()                               → Promise<string|null> (a file dialog; the text of the chosen file)
@@ -88,9 +89,37 @@ export function createStore(backend = null, key = 'career') {
   };
   return {
     get kind() { return be.kind; },
+    get backend() { return be; },
+    /** U85: the plain text under this key (with a value: write it). */
+    raw(v) { return fallback((b) => (v === undefined ? b.get(key) : b.set(key, v))); },
     async load() { const s = await fallback((b) => b.get(key)); return s ? loadCareer(s) : null; },
     async save(career) { await fallback((b) => (career ? b.set(key, serializeCareer(career)) : b.del(key))); return true; },
     async clear() { await fallback((b) => b.del(key)); },
+  };
+}
+
+/** U85: how many manager careers a player can keep. */
+export const SLOTS = 5;
+const slotKey = (i) => (i === 1 ? 'career' : `career${i}`);        // place 1 is where the only career lived before
+/**
+ * U85 (D-U85-1): several manager careers side by side. A small index (key 'slots') holds what the entry screen shows,
+ * so nothing big is read until one is picked. `sum(career)` → the plain record shown for it.
+ *   list() → { last, rows: [record | null] × SLOTS }   load(i)   save(i, career)   del(i)      i = 1..SLOTS
+ */
+export function createSlots(backend = null, sum = () => ({})) {
+  const st = createStore(backend, 'slots'), one = (i) => createStore(st.backend, slotKey(i));
+  const read = async () => { try { const x = JSON.parse(await st.raw() || 'null'); return x && x.rows ? x : { last: 0, rows: {} }; } catch { return { last: 0, rows: {} }; } };
+  let q = Promise.resolve();                                          // one write at a time: the index is read, changed, written
+  const queue = (fn) => { const p = q.then(fn, fn); q = p.catch(() => {}); return p; };
+  return {
+    list: () => queue(async () => {
+      const x = await read();
+      if (!x.rows[1]) { const old = await one(1).load().catch(() => null); if (old) { x.rows[1] = sum(old); x.last = x.last || 1; await st.raw(JSON.stringify(x)); } }   // the career of an older version
+      return { last: x.last | 0, rows: Array.from({ length: SLOTS }, (_, i) => x.rows[i + 1] || null) };
+    }),
+    load: (i) => queue(() => one(i).load()),
+    save: (i, c) => queue(async () => { await one(i).save(c); const x = await read(); x.rows[i] = sum(c); x.last = i; await st.raw(JSON.stringify(x)); return true; }),
+    del: (i) => queue(async () => { await one(i).clear(); const x = await read(); delete x.rows[i]; if (x.last === i) x.last = +Object.keys(x.rows)[0] || 0; await st.raw(JSON.stringify(x)); }),
   };
 }
 

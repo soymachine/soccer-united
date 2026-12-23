@@ -155,6 +155,8 @@ export function groundNow(c, world) {
   const base = stadium(clubOf(c, world), world).cap, extra = c.biz?.seats | 0, full = base + extra;
   return { base, extra, full, cap: c.biz?.work ? Math.round(full * (1 - BIZ.build.closed)) : full, work: c.biz?.work || null };
 }
+/** U84: the seats of the ground a match is played on (the user's own grows with what he builds). */
+export const seatsOf = (c, world, f) => (f.home === c.user.club ? groundNow(c, world).full : stadium(world.clubById.get(f.home), world).cap);
 /** Building projects → [{ seats, cost, len, ok, why? }]. */
 export function buildOptions(c, world) {
   const K = BIZ.build, g = groundNow(c, world);

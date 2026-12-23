@@ -7,6 +7,7 @@
 // the top bar is selected with the bid focused. Compact: the card is a sub-view (◀ LIST).
 // The legacy mgrcard screen maps here with its player selected (manager-screens.js v2Screen).
 
+import { traitTag } from '../../traits.js';   // U83
 import { BUY_PAY, BUY_EXTRA, worthOf, feeFor, nowOf, laterOf, bonusOf } from '../../manager/deals.js';   // U79
 import { charOf } from '../../manager/character.js';
 import { r100 } from '../../r100.js';   // U65: ratings shown 1-100
@@ -247,7 +248,7 @@ export function createMarket(ms, api, shell) {
     }
     const ts = talkState(cr, wd, o.id), free = !!(p.free || !p.club), stc = ts.stance || {};
     const club = free ? 'FREE AGENT' : `${cr.codes[p.club] || clubName(wd, p.club)}`;
-    pane(L, x0, y0, x1, y1, { title: api.pShort(p), right: `${club} - ${p.nat || ''}`, rightInk: free ? C.CY : C.CY });
+    pane(L, x0, y0, x1, y1, { title: api.pShort(p) + traitTag(p), right: `${club} - ${p.nat || ''}`, rightInk: free ? C.CY : C.CY });
     const wide = x1 - x0 >= 330;
     // figure + facts
     const fx = x0 + 6, fy = y0 + 15;

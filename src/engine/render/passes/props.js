@@ -162,7 +162,8 @@ export function createPropsPass(glc, { T, margin = 1, palette = null } = {}) {
       const ads = view.ads;
       if (ads) {
         syncAds(ads, palette);
-        for (let e = 0; e < 2; e++) put(board.x0, board.foot[e] - board.rows + 1, board.x0 + board.w, board.foot[e] + 1 + board.shadow, KIND_BOARD, e, board.foot[e], 0);
+        const sd = view.stadium && view.stadium.kind ? view.stadium.dx - 3 : 0, bx0 = sd ? -sd : board.x0, bx1 = sd ? board.w + 2 * board.x0 + sd : board.x0 + board.w;   // U84: the boards end where the stands begin
+        for (let e = 0; e < 2; e++) put(bx0, board.foot[e] - board.rows + 1, bx1, board.foot[e] + 1 + board.shadow, KIND_BOARD, e, board.foot[e], 0);
       }
       const f = view.flags;
       if (f) {

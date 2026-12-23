@@ -15,6 +15,7 @@ import { deltaE, hexToRgb } from '../engine/math/oklab.js';
 import { CX, CY, LENGTH, WIDTH, PITCH_SCALE, CENTRE_CIRCLE_R, defendedEnd } from './pitch.js';
 import { TEAM_SIZE, ROLES, slotOf } from './state.js';
 import { autoTactic, defaultLineup } from './tactics.js';
+import { traitOf, boostedAttr } from './traits.js';   // U83
 
 /** Built-in fallback (same numbers as data/formations.json "4-4-2"). */
 export const DEFAULT_FORMATIONS = Object.freeze({
@@ -348,7 +349,7 @@ export function applySquadChange(T, state, t, change, teamData) {
   const o = indexOfNum(state, t, change.out), p = state.players[o];
   const src = teamData.players.find((q) => q.num === change.in);
   p.num = src.num; p.stamina = 1; p.spr = 1; p.card = 0; p.skill = 0; p.skCd = 0;   // U10: a substitute comes on with full sprint energy; U16/R1: no dribbling-move state
-  for (const k in p.attr) { const v = src[k]; p.attr[k] = typeof v === 'number' ? (v < 0 ? 0 : v > 10 ? 10 : Math.round(10 * v) / 10) : 5; }
+  const trait = traitOf(src); for (const k in p.attr) p.attr[k] = typeof src[k] === 'number' ? boostedAttr(src, k, trait) : 5;   // U83
   const A = state.aux, n = t === 0 ? A.subs0 : A.subs1;
   let w = 1; for (let k = 0; k < n; k++) w *= 100;
   A.injMask = (A.injMask | 0) & ~(1 << o); if (T.gameplay.live) A.lostM = (A.lostM || 0) + (T.gameplay.live.added.lost.sub ?? 0);   // U75

@@ -21,6 +21,7 @@ import { createHasher } from '../engine/math/hash.js';
 import { seedFrom } from '../engine/math/prng.js';
 import { CX, CY, LENGTH, WIDTH, PITCH_SCALE, defendedEnd, setPitchScale } from './pitch.js';
 import { condAux } from './conditions.js';
+import { traitOf, boostedAttr } from './traits.js';   // U83
 
 // ---------------------------------------------------------------------------
 // Enumerations (order is part of the hash/codec contract: append only)
@@ -489,7 +490,9 @@ export function createMatch(setup = {}) {
       const p = state.players[t * TEAM_SIZE + k], src = xi[k];
       p.num = src.num; p.role = ROLES.includes(src.pos) ? src.pos : p.role;
       // U5 / U65: 0..10 with one decimal (the FULL keyframe sends the tenths as u8)
-      for (const a of ATTRS) if (typeof src[a] === 'number') { const v = Math.round(10 * src[a]) / 10; p.attr[a] = v < 0 ? 0 : v > 10 ? 10 : v; }
+      // U83 (D-U83-1): a star plays above the scale in what he is best at (traits.js)
+      const trait = traitOf(src);
+      for (const a of ATTRS) if (typeof src[a] === 'number') p.attr[a] = boostedAttr(src, a, trait);
     }
   }
 

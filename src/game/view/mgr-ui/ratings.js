@@ -1,6 +1,7 @@
 // mgr-ui/ratings.js — U65: MATCH RATINGS of the user's last match (both teams, the man of the match) and the
 // PLAYER screen: his career curve, the seasons behind him and this one (docs/design/RATINGS-CURVES.md).
 
+import { traitTag } from '../../traits.js';   // U83
 import { r100, potOf } from '../../r100.js';
 import { rateClass } from '../../ratings.js';
 import { UI } from '../../ui/palette.js';
@@ -101,7 +102,7 @@ export function createCareerScreen(ms, api, shell) {
     if (!p) { TC(L, 'NO PLAYER', (X0 + X1) >> 1, Y0 + 40, C.GR); button(ui, 'cv:back', X1 - 60, by, 'BACK', { w: 60, group: 'acts', fire: () => api.back() }); return; }
     const know = knowOf(c, w, p), v = seenCurve(c, w, p, know), s = seenOf(c, w, p), age = ageOn(p.birth, c.year) ?? 25;
     const rw = Math.min(168, ((X1 - X0) * 0.36) | 0), mid = X1 - rw - 6;
-    pane(L, X0, Y0, mid, by - 5, { title: `${api.pShort(p)} - CAREER CURVE`, right: v?.none || !v ? 'NOT KNOWN' : TYPE_TEXT[v.type], rightInk: v?.none || !v ? C.GR : C.Y });
+    pane(L, X0, Y0, mid, by - 5, { title: `${api.pShort(p)}${traitTag(p) || ' - CAREER CURVE'}`, right: v?.none || !v ? 'NOT KNOWN' : TYPE_TEXT[v.type], rightInk: v?.none || !v ? C.GR : C.Y });
     if (v) {
       const g = drawCurve(L, X0 + 5, Y0 + 15, mid - 4, by - 18, v); drawReal(L, g, v);
       let x = X0 + 25; const y = by - 14, key = (ink, t) => { fillRect(L, x, y + 2, x + 6, y + 4, ink); T(L, t, x + 9, y, C.GR); x += tw(t) + 18; };

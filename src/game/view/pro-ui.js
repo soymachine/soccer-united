@@ -4,6 +4,7 @@
 //   protable   the league            procareer the seasons, honours, his story  proend   the last day
 // The career is saved apart from the manager's (store.js, key 'pro').
 
+import { traitTag } from '../traits.js';   // U83
 import { ICON } from '../ui/icons.js';
 import { T, TR, TC, tw, fit, fillRect, strokeRect, pane, meter, badge, icon, figure, POS_INK } from '../ui/kit.js';
 import { button, table, textBox, stepper } from '../ui/widgets.js';
@@ -20,7 +21,7 @@ import { NATIONS } from '../manager/nations.js';
 import { fmtMoney } from '../manager/finance.js';
 import { clubName, leagueTable, clubTeam, ordinal, topScorers } from '../manager/season.js';
 import { createStore } from '../manager/store.js';
-import { boardAds } from '../manager/business.js';
+import { boardAds, seatsOf } from '../manager/business.js';
 import { derbyOf } from '../manager/rivals.js';
 import { earn, proFeats, featName } from '../feats.js';
 import {
@@ -56,7 +57,7 @@ export function createProScreens({ m, env, go, ensureData, dataNow, playMatch })
   function play() {
     const cr = c(), P = cr && startPro(cr, w()); if (!P) return;
     S.play = P; const f = P.f, a = env.tactics?.();
-    playMatch({ ...f, ...(f.nat ? {} : { ads: boardAds(cr, f, w()), derby: !!derbyOf(f.home, f.away) }), teams: P.teams, rules: P.rules, pro: true, direct: true, solo: P.k, ...(P.start ? { start: P.start } : {}),
+    playMatch({ ...f, ...(f.nat ? {} : { ads: boardAds(cr, f, w()), derby: !!derbyOf(f.home, f.away), seats: seatsOf(cr, w(), f) }), teams: P.teams, rules: P.rules, pro: true, direct: true, solo: P.k, ...(P.start ? { start: P.start } : {}),
       pick: a ? { rec: a.makeTacRec(0), duty: null, form: '4-4-2', lineup: P.lineup } : null });
   }
   function record(result, id) {
@@ -83,7 +84,7 @@ export function createProScreens({ m, env, go, ensureData, dataNow, playMatch })
 
   function himPane(ui, x0, y0, x1, y1) {
     const L = ui.layer, cr = c(), p = me(cr, w()), P = cr.pro;
-    pane(L, x0, y0, x1, y1, { title: asciiName(p.name), right: `${proAge(cr, w())} YEARS` });
+    pane(L, x0, y0, x1, y1, { title: asciiName(p.name) + traitTag(p), right: `${proAge(cr, w())} YEARS` });
     T(L, POS_NAME[p.pos], x0 + 6, y0 + 15, POS_INK[p.pos] ?? C.W);
     T(L, fit(`${clubName(w(), cr.user.club)}${P.cap ? ' (CAPTAIN)' : P.loan ? ' (LOAN)' : ''}`, x1 - x0 - 50), x0 + 6, y0 + 25, C.W);
     TR(L, r100(p.ovr), x1 - 6, y0 + 15, C.Y, { scale: 2 });

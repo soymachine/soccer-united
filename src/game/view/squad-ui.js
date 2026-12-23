@@ -21,6 +21,7 @@
 //   const v2 = createSquadUi({ sq, api, env });   // sq = squad.js createSquad(), opened
 //   v2.draw(ui, uctx);  v2.event(ev, res) → consumed   (scenes/game.js bridge, menus.registerV2)
 
+import { traitOf } from '../traits.js';   // U83
 import { outText } from '../cup.js';   // U73
 import { r100 } from '../r100.js';   // U65: ratings shown 1-100
 import { UI, nearestUI } from '../ui/palette.js';
@@ -770,6 +771,7 @@ export function createSquadUi({ sq, api, env = {} }) {
     else kv('STATUS', lk ? lockText[lk] || lk : 'BENCH', lk ? C.R : C.GR);
     if (starter) kv('FIT', `${suit}%`, suit >= 70 ? C.Y : suit < 50 ? C.R : C.W);
     kv('OVR', ops().ovrOf(p), C.W);
+    const tr = traitOf(p); if (tr) kv('STAR', tr.name, C.Y);   // U83
     const b = bestRole(p); if (b) kv('BEST', `${b[0]} ${b[1]}%`, C.CY);
     if (pause() && starter && c.energy) { const e = Math.round(100 * clamp(c.energy(row) ?? 1, 0, 1)); kv('ENERGY', `${e}%`, e < 40 ? C.R : e < 70 ? C.OR : C.W); }
     else if (typeof p.cupFat === 'number') kv('COND', `${Math.round(100 * (1 - p.cupFat))}% ${FORM_TXT[p.cupForm | 0] ?? ''}`, p.cupFat > 0.3 ? C.OR : C.W);

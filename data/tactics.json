@@ -190,7 +190,8 @@
     },
     "protectMin": 65, "closeMin": 60, "chaseMin": 60, "allInMin": 82
   },
-  "autoRules": {
+  "autoRules": { "style": { "bonus": 0.6, "jitter": 0.8, "bias": { "equilibrado": -0.3, "bloque-medio": -0.3, "juego-directo": -0.6, "presion-alta": 0.1, "bloque-bajo": -0.3, "contragolpe": -0.3 }, "only": { "posesion": { "above": 0.1, "bias": 0, "w": { "poss": 0.8, "counter": -0.2 } }, "cerrojo": { "below": -0.4, "share": 0.5, "bias": -0.35, "w": { "low": 0.6, "line": -0.4, "poss": -0.3 } }, "bloque-bajo": { "below": -0.3, "share": 0.4, "bias": -0.3, "w": { "line": -0.5, "counter": 0.5, "low": 0.2 } }, "ataque-total": { "above": -0.3, "share": 0.5, "bias": -0.3, "w": { "counter": 0.3, "low": -0.6, "aerial": 0.2, "poss": 0.2 } } },
+      "_doc": "U83 (D-U83-2): tactics.styleOf, the style a team is known for: score = bias + w x relative profile + jitter x (0..1 from its name); below / above = only sides this weak / strong on average (sd), share = the part of the names it can suit. autoTactic adds `bonus` to that preset, so it is what they play unless the rival asks for something else." },
     "_doc": "§6.3: opponent and difficulty rules for autoTactic (src/game/tactics.js).",
     "oppCounter": 7.5, "ourLineBelow": 7, "oppPossLow": 5.5, "oppLineLow": 5, "ourCounter": 7, "oppAerial": 7.5,
     "tieGap": 0.15,

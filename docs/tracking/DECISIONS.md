@@ -2749,3 +2749,24 @@ browser tests.
 
 ## D-U82-3 — Shirt numbers stay for the season (2026-12-23)
 - Numbers come from the attributes before the season's training: conditions and saved line-ups go by number.
+
+## D-U83-1 — A star breaks the scale at one thing (2026-12-23)
+- A star is a man rated 86 to 88 or more (of 100) in an attribute; he has ONE trait, his clearest one, worth +15 to +20 in that attribute while he is on the pitch. Nothing is saved and nobody is listed by hand: it is read from the ratings, so it comes and goes with a career. About 130 men of 4,744, and three clubs out of four have none: they must be few to be noticed.
+- Computer team-mates look for him a little more and he dribbles more often. A yellow star by his name and over his head when he has the ball, his trait the first time.
+
+## D-U83-2 — Every side has its own style (2026-12-23)
+- The computer picks by what the side is known for (its ratings against the others', and its name), not by the rival of the day: BALANCED fell from 45 % of the picks to about 13 %. The notice at kick-off says it in two lines.
+- Stars and styles change the simulation: PROTO 21, both online players need the new version.
+
+## D-U84-1 — The ground belongs to the home side (2026-12-23)
+- Drawn in the pitch shader from the club's name, country and seats: seven ways to mow and four kinds of ground. View only; the match never reads it, so both online players see the same one and nothing has to be sent.
+
+## D-U85-1 — Five careers, one small index (2026-12-23)
+- Each career has its own drawer; the first is the one that already existed, so old saves appear in place 1 by themselves. The entry screen reads only a small index. Saved tactics live under the club's code, so each career keeps its copy. With no place left a new career asks before replacing the chosen one.
+
+## D-U86-1 — The report says what the match will use (2026-12-23)
+- Their style comes from the same function that picks it on the pitch, and the advice from the one that weighs the user's tactic in a simulated match: the report cannot promise what the game does not reward. Without scouts only public facts.
+- The advice does not change the tactic by itself; it takes the user to the board.
+
+## D-U87-1 — More eras: study first (2026-12-23)
+- Owner's request: only the cost, nothing built. `docs/research/U87-MAS-EPOCAS-COSTE.md`; recommended one era, 1998-99, real first divisions. Waits for the owner.

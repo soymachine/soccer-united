@@ -130,6 +130,12 @@ uniform int uRampPatch;
 uniform vec4 uMudC;          // centre patch: cx, cy (world px), rx, ry (px)
 uniform vec4 uMudG;          // goalmouths: rx, ry (px), depth from the goal line (px), unused
 uniform vec2 uRipple;        // (density 0..1, time in frames)
+// U84 the ground (game/stadiums.js): (0, 0, ..) = the grass of the reference with nothing round it
+uniform ivec4 uStad;         // mowing pattern, kind, seed, time in frames
+uniform ivec4 uStadD;        // first px of the surround beside / behind the lines, track width, unused
+uniform vec2 uStadC;         // part of the places taken, part of the people jumping
+uniform ivec4 uStadRamp;     // base (wall, step, dark, seat), home crowd, visitors, skin + hair
+uniform int uStadTrack;      // track (red, dark red, line, kerb)
 
 out uvec4 oG;                // (ramp, level, objId, flags)
 
@@ -251,11 +257,80 @@ int surfacePatch(ivec2 w, uint tile, out bool cover) {
   return 0;
 }
 
+// U84: which of the two tones of the mown grass (0 / 1) for patterns other than the reference's bands
+int mowBand(ivec2 w) {
+  ivec2 c = w - uCentre + ivec2(1 << 14);
+  if (uStad.x == 1) return (c.y >> 6) & 1;
+  if (uStad.x == 2) return (c.x >> 6) & 1;
+  if (uStad.x == 3) return ((c.x >> 6) + (c.y >> 6)) & 1;
+  if (uStad.x == 4) return ((c.x + c.y) / 72) & 1;
+  if (uStad.x == 5) { vec2 d = vec2(w - uCentre) * vec2(1.0, 1.34); return int(length(d)) / 56 & 1; }
+  return (c.y >> 7) & 1;
+}
+// U84: one spectator per 10 x 9 px cell, rows staggered. true = this pixel is his (ramp, level)
+bool person(ivec2 w, float dens, out int ramp, out int level) {
+  ivec2 q = w + ivec2(1 << 14);
+  int row = q.y / 9; if ((row & 1) == 1) q.x += 5;
+  ivec2 c = ivec2(q.x / 10, row), l = ivec2(q.x - (q.x / 10) * 10, q.y - row * 9);
+  uint h = ihash(c + ivec2(uStad.z, 77));
+  if (float(h & 1023u) / 1023.0 > dens) return false;
+  int k = int(h >> 10);
+  if (float(k & 255) / 255.0 < uStadC.y && (((uStad.w >> 3) + (k >> 3)) & 1) == 0) l.y += 1;   // up on his toes
+  if (l.y >= 1 && l.y <= 4 && l.x >= 3 && l.x <= 6 && !((l.y == 1 || l.y == 4) && (l.x == 3 || l.x == 6))) {
+    ramp = uStadRamp.w; level = l.y <= 2 ? 2 + int((k >> 8) % 5 == 0) : int((k >> 11) % 6 == 0); return true;
+  }
+  if (l.y >= 5 && l.x >= 1 && l.x <= 8 && !(l.y == 5 && (l.x == 1 || l.x == 8))) {
+    int s = (k >> 5) % 10;
+    // the visitors have the top right corner
+    bool vis = w.y < 0 && w.x > uPitch.x * 7 / 10;
+    ramp = vis ? uStadRamp.z : uStadRamp.y; level = s < 6 ? 0 : s < 8 ? 1 : s == 8 ? 2 : 3; return true;
+  }
+  return false;
+}
+// U84: what is round the pitch. true = this pixel is not grass
+bool stadium(ivec2 w, out int ramp, out int level) {
+  ivec2 d = ivec2(max(-w.x, w.x - uPitch.x) - uStadD.x, max(-w.y, w.y - uPitch.y) - uStadD.y);
+  if (d.x < 0 && d.y < 0) return false;
+  vec2 e = max(vec2(d), 0.0);
+  int kind = uStad.y, r = int(length(e));
+  if (kind == 4) {                                   // the running track, then the stand
+    if (r < uStadD.z) {
+      ramp = uStadTrack; level = r < 2 ? 3 : (r - 2) % 9 == 8 ? 2 : (ihash(w) & 7u) == 0u ? 1 : 0;
+      return true;
+    }
+    d -= uStadD.z;
+  }
+  int k = max(d.x, d.y);                             // px into the surround (square corners)
+  if (k < 0) return false;
+  ivec2 q = w + ivec2(1 << 14);
+  if (kind == 1) {                                   // village: a white rail, a few people, a hedge
+    if (k < 2) { ramp = uStadRamp.x; level = 0; bool post = ((d.x > d.y ? q.y : q.x) % 26) < 2; if (k == 1 && !post) level = 2; return true; }
+    if (k < 7) return false;
+    if (k < 27) {                                    // whole people only: his cell must lie inside the strip
+      int off = ((q.y / 9) & 1) == 1 ? 5 : 0, x0 = ((q.x + off) / 10) * 10 - off - (1 << 14), y0 = (q.y / 9) * 9 - (1 << 14);
+      ivec2 a = ivec2(max(-x0, x0 - uPitch.x), max(-y0, y0 - uPitch.y)) - uStadD.xy, b = ivec2(max(-x0 - 9, x0 + 9 - uPitch.x), max(-y0 - 8, y0 + 8 - uPitch.y)) - uStadD.xy;
+      int ka = max(a.x, a.y), kb = max(b.x, b.y);
+      return min(ka, kb) >= 4 && max(ka, kb) < 27 && person(w, uStadC.x * 0.8, ramp, level);
+    }
+    ramp = uStadRamp.x; level = 3; if (vnoise(w, 7, 3) > 0.62) level = 2; if ((ihash(w) & 3u) == 0u) return false; return true;
+  }
+  if (k < 5) { ramp = uStadRamp.x; level = k == 4 ? 2 : 0; if (k == 0 || k == 3) { ramp = uStadRamp.y; level = 0; } return true; }   // the front wall in the club's colour
+  int along = d.x > d.y ? q.y : q.x;
+  bool aisle = along % 150 < 9;
+  if (!aisle && person(w, uStadC.x, ramp, level)) return true;
+  ramp = uStadRamp.x;
+  int row = (q.y % 9);
+  if (kind == 2 || aisle) level = row == 8 ? 2 : 1;                          // concrete steps
+  else level = row == 8 ? 2 : (row >= 4 && ((q.x + (((q.y / 9) & 1) == 1 ? 5 : 0)) % 10) > 0) ? 3 : 2;   // seats
+  return true;
+}
+
 void main() {
   ivec2 t = ivec2(gl_FragCoord.xy);                       // target texel (bottom-up)
   ivec2 w = targetToWorld(t, uTargetH, uCam);              // world px
   ivec2 wp = w + uTileOff + ivec2(1 << 20);                // keep & on positive ints
-  uint level = texelFetch(uTile, ivec2(wp.x & 15, wp.y & 63), 0).r;
+  int ty = uStad.x == 0 ? wp.y & 63 : (wp.y & 15) + 32 * mowBand(w) + 8;   // U84: the inner rows of a band (its edges fade into the next one)
+  uint level = texelFetch(uTile, ivec2(wp.x & 15, ty), 0).r;
   uint ramp = uint(uRampGrass);
   bool cover = false;
   if (uSurf != 0) {
@@ -268,6 +343,8 @@ void main() {
     int m = marking(w);
     if (m != 0 && !cover) { ramp = uint(uRampLine); level = uint(m - 1); }
   }
+  int sr, sl;
+  if (uStad.y != 0 && stadium(w, sr, sl)) { ramp = uint(sr); level = uint(sl); }   // U84
   uint flags = FLAG_GROUND;
   vec4 mask = texelFetch(uMask, t, 0);
   float th = bayer2(w + ivec2(1 << 20));
@@ -380,6 +457,15 @@ export function createPitchPass(glc, { margin = 1, geometry = PX } = {}) {
         if (m) { gl.uniform4f(u.uMudC, m[0], m[1], m[2], m[3]); gl.uniform4f(u.uMudG, m[4], m[5], m[6], 0); }
         gl.uniform2f(u.uRipple, p.ripple || 0, p.time || 0);
       }
+      // U84: the home side's ground (view.stadium, set by game/view/stadium.js)
+      const st = view.stadium;
+      if (st) {
+        gl.uniform4i(u.uStad, st.mow, st.kind, st.seed, st.time | 0);
+        gl.uniform4i(u.uStadD, st.dx, st.dy, st.track, 0);
+        gl.uniform2f(u.uStadC, st.dens, st.jump);
+        gl.uniform4i(u.uStadRamp, st.ramps[0], st.ramps[1], st.ramps[2], st.ramps[3]);
+        gl.uniform1i(u.uStadTrack, st.ramps[4]);
+      } else gl.uniform4i(u.uStad, 0, 0, 0, 0);
       bindTexture(gl, 0, tile.tex, u.uTile);
       bindTexture(gl, 1, ellTex.tex, u.uEll);
       bindTexture(gl, 2, targets.mask.color, u.uMask);
