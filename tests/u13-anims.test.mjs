@@ -4,6 +4,7 @@
 //  - a diving header ('divehead') starts only when the predicted ball passes ahead beyond the
 //    standing header reach but within the dive reach; it heads the ball; CPU and human
 //  - a fouled carrier rolls only when fast + hard, deterministically; the roll stops at the apron
+import { TRAITS } from '../src/game/traits.js';   // U83
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -137,6 +138,7 @@ function chargeFoul(o = {}) {
   T.ai.roles.turbo = { chase_m: 0, run_m: 0, carryFree_m: 0 }; T.ai.formations.boxFloor_m = 0; T.ai.switching.looseTake_s = 0;
   T.ai.roles.pin.from = 0; T.ai.roles.follow.out_m = 0; T.ai.roles.gapRun.stepOut_m = 0; T.ai.roles.dummy.every_s = 0; T.ai.utility.throughShort.minSpace_m = 0;   // U55 low-block behaviours off: a staged foul
   const st = createMatch(matchSetup(D.teams, { seed: o.seed ?? 5, home: 'ENG', away: 'FRA', halfLength_s: 150, humans: [null, { team: 1 }] }));
+  for (const p of st.players) for (const k of Object.keys(p.attr)) if (p.attr[k] > 10) p.attr[k] = Math.round(10 * (p.attr[k] - TRAITS.find((q) => q.key === k).add)) / 10;   // U83: the staged foul without star players
   const ctx = createSim(T);
   ctx.step(st, [null, null]);
   st.phase = 'play'; st.phaseT = 0; st.restart = null;

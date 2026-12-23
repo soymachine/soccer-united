@@ -3,6 +3,7 @@
 //  - backPass: a team-mate's deliberate foot kick to his keeper is played with the feet (owner, no HELD);
 //    shots, headers and an opponent's ball are still caught; the CPU keeper releases it within seconds;
 //  - rules absent (or empty) = the pre-U21 engine, hash for hash.
+import { TRAITS } from '../src/game/traits.js';   // U83
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -103,11 +104,15 @@ test('U21 rules absent / empty: the pre-U21 engine, hash for hash (pinned from t
   const u73off = () => { G.live = null; u73set([null, OV.gameplay.match.wallSizes, 0, null, null, 28]); u74set([0.4, null, 8.8, 0, 0.75, 0]); };
   const u57off = () => { G.match.outRun_s = 0; G.match.fkSetupWait_s = 0; K.shot.powerMul = 1; K.header.powerMul = 1; K.thruPass.powerMul = 1; K.loftPass.freeKickMul = 1; G.dribble.trapGround_mps = 0; SPc.fkMark = undefined; SPc.fkBox = null; SPc.fkZone = null; };
   const u57back = () => { [G.match.outRun_s, G.match.fkSetupWait_s, K.shot.powerMul, K.header.powerMul, K.thruPass.powerMul, K.loftPass.freeKickMul, G.dribble.trapGround_mps, SPc.fkMark, SPc.fkBox, SPc.fkZone] = JSON.parse(u57); if (SPc.fkMark === null) SPc.fkMark = undefined; };
+  const AR = T.tactics.autoRules, style0 = AR.style;   // U83: the pins are the engine without stars and own styles
   const play = (extra) => {
+    AR.style = undefined;
     const st = createMatch(matchSetup(teams, { seed: 100, home: 'BRA', away: 'ENG', halfLength_s: 90, humans: [null, null], T, auto: [true, true], cpuPlan: false, ...extra }));   // U67: no CPU drawings, the U66 hashes hold
+    for (const p of st.players) for (const k of Object.keys(p.attr)) if (p.attr[k] > 10) p.attr[k] = Math.round(10 * (p.attr[k] - TRAITS.find((q) => q.key === k).add)) / 10;   // U83: no stars in the pin
     const sim = createSim(T);
     for (let n = 0; n < 60 * 400 && st.phase !== 'end'; n++) sim.step(st, [null, null]);
     assert.equal(st.phase, 'end');
+    AR.style = style0;
     return st;
   };
   for (const extra of [{}, { rules: {} }, { rules: { maxSubs: 0, backPass: false } }]) {

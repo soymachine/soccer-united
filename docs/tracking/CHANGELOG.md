@@ -6450,3 +6450,16 @@ Stream G2 (UI-U21 §6.1 row G2): every INTERNATIONAL CUP screen and the TEAM EDI
 - Contents: U75-U82 (live match rules, the bench, derbies / history / national teams, practice challenges, deals and characters, awards and achievements, player career, weekly training).
 - Deployed to Firebase hosting (version 57de57e1fc6a652c) and merged into main. PROTO 20: both players online need this version.
 - Verified live: version.js 0.22.0, the 67 changed files identical to the branch, /.env 404, no console errors on desktop and mobile.
+
+## U83-U87/stars-styles-grounds-careers-report — 2026-12-23
+- U83 stars (`src/game/traits.js`): a man rated 86-88 or more in something has one trait (THE CAT, GOALSCORER, DRIBBLER, PLAYMAKER, ROCKET, AIR POWER, THE WALL) and plays beyond the scale at it. Yellow star by his name and over his head, his trait the first time; also in the squad, market, contract and career cards.
+- U83 styles (`tactics.js` styleOf, `data/tactics.json` autoRules.style): every side is known for one way of playing and the computer plays it in nine matches out of ten; a notice at kick-off names it. BALANCED went from 45 % of the picks to about 13 %.
+- U84 grounds (`stadiums.js`, `view/stadium.js`, `passes/pitch.js`): seven mown patterns; village rail, terraces, stands or a running track with people in the club's colours, who jump at a home goal; they grow with the manager's seats. The camera shows a little more at the edges.
+- U85 up to five manager careers (`store.js` createSlots, `mgr-ui/entry.js`): list with club, season and matchday; continue, new, import, delete (asks first). The career of an older version appears in place 1. Each keeps its saved tactics.
+- U86 rival report (`manager/report.js`, `mgr-ui/rival.js`): button in the hub and in SCOUTS: style and shape, stars and scorer, line by line against yours, the duels, their ground, and every style of yours weighed against them. Without scouts, only public facts.
+- U87: `docs/research/U87-MAS-EPOCAS-COSTE.md`, the cost of more starting years. Study only, nothing built.
+- PROTO 21 (stars and styles change the simulation).
+- Tests: new `tests/u83.test.mjs` (8). Pinned hashes in `sim` and `ai` renewed; with stars and styles off the engine gives exactly the old ones (checked), and the U21 pins keep their values that way. The 171 node files and the 28 browser files pass; `critic-b2-net`, `u6-fix-game` and `manager-m4-cpu` missed time limits with the machine loaded and pass alone.
+- Balance, computer against computer, 96 matches before and after: goals 0.90 to 1.15, shots 8.5 to 9.1, fouls 9.6 to 7.5. Red cards looked higher there (0.12 to 0.29), but over 120 matches with varied sides they are the same with and without styles (25 and 26).
+- Video `rounds/U86/novedades.mp4`.
+- Open: the grounds have not been measured on a slow phone; the report covers club matches, not national teams; the player career still has one place.

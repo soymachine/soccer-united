@@ -30,7 +30,7 @@ test('createMatch: attributes rounded to tenths (U65) and clamped to 0..10; miss
   const st = createMatch({ ...setup, teams: [t0, setup.teams[1]] });
   const byNum = (n) => st.players.slice(0, 11).find((p) => p.num === n);
   assert.equal(byNum(xi[1].num).attr.vision, 7.6);
-  assert.equal(byNum(xi[2].num).attr.heading, 10);
+  assert.equal(byNum(xi[2].num).attr.heading, 12);   // U83: 12 → 10, and a star's trait on top (+2)
   assert.equal(byNum(xi[3].num).attr.dribbling, 0);
   assert.equal(byNum(xi[4].num).attr.endurance, 5);
   for (const p of st.players) for (const a of ATTRS) assert.ok(p.attr[a] === Math.round(10 * p.attr[a]) / 10, `${p.num} ${a}`);

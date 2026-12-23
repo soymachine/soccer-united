@@ -110,7 +110,7 @@ test('net: checkPick validates a peer\'s tactic, FULL v5 carries tactics, duties
   assert.ok(bytes.length < 4096, `FULL ${bytes.length} B`);
 });
 
-test('autoTactic: deterministic, varied over the shipped teams, never ATAQUE TOTAL / CERROJO, ASFIXIA only on hard', () => {
+test('autoTactic: deterministic, varied over the shipped teams, ATAQUE TOTAL / CERROJO only as their own style (U83), ASFIXIA only on hard', () => {
   const norms = TAC.leagueNorms(T, D.teams), count = {};
   for (const team of D.teams.teams) {
     const a = TAC.autoTactic(T, team, null, { difficulty: 'normal', seed: 0, norms });
@@ -123,8 +123,7 @@ test('autoTactic: deterministic, varied over the shipped teams, never ATAQUE TOT
   }
   assert.ok(Object.keys(count).length >= 4, JSON.stringify(count));
   assert.ok(Math.max(...Object.values(count)) <= Math.ceil(D.teams.teams.length * 2 / 3), JSON.stringify(count));   // cup round: 53 teams (was ≤ 16 of 24)   // no rival: EQUILIBRADO leads (bias), the rest by profile
-  assert.equal(count['ataque-total'] ?? 0, 0);
-  assert.equal(count.cerrojo ?? 0, 0);
+  assert.ok((count['ataque-total'] ?? 0) <= 4 && (count.cerrojo ?? 0) <= 4, JSON.stringify(count));
   assert.equal(count.asfixia ?? 0, 0);
   // vs a rival: deep presets only for clear underdogs (gate.underdog)
   const strong = D.teams.teams.find((t) => t.tier === 1), weak = D.teams.teams.find((t) => t.tier === 3);
