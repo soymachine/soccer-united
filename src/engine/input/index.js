@@ -24,6 +24,9 @@
 // U11: KEEPER (press: select the goalkeeper / back to the outfield) = V (P1) / K (P2), pad LT + RT together, touch GK.
 // U17 J2: LOOK (hold: the single-player camera looks at the play) = B (P1) / U (P2), pad L3 (left stick press, button 10).
 //   Presentation only: never part of the InputFrame (scenes/play.js hands it to the camera).
+// U92 (D-U92-7): GUARD (hold: contain without the ball, shield with it) = E (P1) / L (P2), pad LT, touch D held;
+//   ASK for a run = R / O, pad LB, touch D swiped up; ASK for support (without the ball: a second man) = Q / I,
+//   pad RB, touch D swiped down. They travel in skReq (56 + bits; a dribble gesture on the right stick wins its tick).
 //   inp.lastDevice(withMouse = true)    // 'key' | 'pad' | 'touch' | 'mouse' | null: the device used last (hints);
 //                                       // withMouse = false: the pre-U21 answer (mouse use ignored; legacy screens)
 //   inp.bindings / inp.setBindings(b)   // U8: keyboard bindings (remappable; loadBindings / saveBindings / rebind)
@@ -56,13 +59,13 @@ import { createGamepads } from './gamepad.js';
 import { createTouch } from './touch.js';
 
 export const DEFAULT_BINDINGS = Object.freeze([
-  { up: ['ArrowUp'], down: ['ArrowDown'], left: ['ArrowLeft'], right: ['ArrowRight'], fire: ['Space'], fire2: ['KeyZ'], shoot: ['KeyX'], thru: ['KeyC'], sprint: ['ShiftLeft'], keeper: ['KeyV'], look: ['KeyB'] },
-  { up: ['KeyW'], down: ['KeyS'], left: ['KeyA'], right: ['KeyD'], fire: ['KeyF'], fire2: ['KeyG'], shoot: ['KeyH'], thru: ['KeyT'], sprint: ['KeyJ'], keeper: ['KeyK'], look: ['KeyU'] },
+  { up: ['ArrowUp'], down: ['ArrowDown'], left: ['ArrowLeft'], right: ['ArrowRight'], fire: ['Space'], fire2: ['KeyZ'], shoot: ['KeyX'], thru: ['KeyC'], sprint: ['ShiftLeft'], keeper: ['KeyV'], look: ['KeyB'], guard: ['KeyE'], askRun: ['KeyR'], askNear: ['KeyQ'] },
+  { up: ['KeyW'], down: ['KeyS'], left: ['KeyA'], right: ['KeyD'], fire: ['KeyF'], fire2: ['KeyG'], shoot: ['KeyH'], thru: ['KeyT'], sprint: ['KeyJ'], keeper: ['KeyK'], look: ['KeyU'], guard: ['KeyL'], askRun: ['KeyO'], askNear: ['KeyI'] },
 ]);
 
 // ---- U8 (owner: "remappable buttons, keyboard at least"): saved bindings + key names ----
 /** The remappable actions, in the CONTROLS table order. */
-export const KEY_ACTIONS = Object.freeze(['up', 'down', 'left', 'right', 'fire', 'shoot', 'fire2', 'thru', 'sprint', 'keeper', 'look']);   // U10: + sprint; U11: + keeper; U17 J2: + look
+export const KEY_ACTIONS = Object.freeze(['up', 'down', 'left', 'right', 'fire', 'shoot', 'fire2', 'thru', 'sprint', 'keeper', 'look', 'guard', 'askRun', 'askNear']);   // U10: + sprint; U11: + keeper; U17 J2: + look
 /** Keys that can never be bound (pause / menu / browser keys; modifiers never reach the game). */
 export const RESERVED_KEYS = new Set(['Escape', 'KeyP', 'Enter', 'NumpadEnter', 'Backspace', 'Tab', 'F5', 'F11', 'F12',
   'Minus', 'Equal', 'NumpadAdd', 'NumpadSubtract',   // zoom keys in play
@@ -339,6 +342,7 @@ export function createInput({ getFrameRect, bindings = DEFAULT_BINDINGS, padMap 
       let keeper = B.keeper ? anyDown(B.keeper) : false;   // U11
       let look = B.look ? anyDown(B.look) : false;         // U17 J2
       let skReq = 0;                                       // U56
+      let guard = B.guard ? anyDown(B.guard) : false, askRun = B.askRun ? anyDown(B.askRun) : false, askNear = B.askNear ? anyDown(B.askNear) : false;   // U92
       const p = pads.state(slot);
       if (p.connected) {
         if (p.dx || p.dy) { dx = p.dx; dy = p.dy; }
@@ -347,6 +351,7 @@ export function createInput({ getFrameRect, bindings = DEFAULT_BINDINGS, padMap 
         keeper = keeper || p.keeper;   // U11: LT + RT
         look = look || p.look;         // U17 J2: L3
         skReq = p.skReq;               // U56: right-stick dribble gesture
+        guard = guard || p.guard; askRun = askRun || p.askRun; askNear = askNear || p.askNear;   // U92: LT, LB, RB
       }
       if (slot === 0 && touch.active) {
         if (touch.stick.mag > 0) { dx = touch.stick.dx; dy = touch.stick.dy; }
@@ -354,7 +359,9 @@ export function createInput({ getFrameRect, bindings = DEFAULT_BINDINGS, padMap 
         sprint = sprint || touch.sprint;   // U10: touch S
         if (touch.dribActive) sprint = touch.dribSpr;   // U17/R2: the D button plays a SPRINT double tap (overrides S for 3 ticks)
         keeper = keeper || touch.keeper;   // U11: touch GK
+        guard = guard || touch.guard; askRun = askRun || touch.askRun; askNear = askNear || touch.askNear;   // U92: D held / swiped
       }
+      if (!skReq && (guard || askRun || askNear)) skReq = 56 | (guard ? 1 : 0) | (askRun ? 2 : 0) | (askNear ? 4 : 0);   // game/state.js SKREQ.BITS
       out.dx = dx; out.dy = dy; out.fire = fire; out.fire2 = fire2; out.shoot = shoot; out.thru = thru; out.sprint = sprint; out.keeper = keeper; out.look = look; out.skReq = skReq;
       return out;
     },

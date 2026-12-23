@@ -486,8 +486,10 @@ function writeFull(w, s) {
     W.f64(w, c.tx ?? -1); W.f64(w, c.ty ?? -1); W.f64(w, c.sprT ?? -1); W.f64(w, c.sprA ?? 0);   // U16/R1: sprT, sprA
     // U16 J1: flags2 bit 0 solo, bit 1 = a call for the ball follows (u8 call, f64 callT)
     const callOn = (c.call ?? 0) !== 0 || (c.callT ?? -1) >= 0;
-    W.u8(w, (c.solo ? 1 : 0) | (callOn ? 2 : 0) | (c.gkAuto ? 4 : 0));   // U17 J2: bit 2 = keeper assist (gkAuto)
+    const duelOn = !!(c.gd || c.gdT || c.prevAsk || c.ask);   // U92: bit 3 = the guard / ask block follows
+    W.u8(w, (c.solo ? 1 : 0) | (callOn ? 2 : 0) | (c.gkAuto ? 4 : 0) | (duelOn ? 8 : 0));   // U17 J2: bit 2 = keeper assist (gkAuto)
     if (callOn) { W.u8(w, c.call & 255); W.f64(w, c.callT ?? -1); }
+    if (duelOn) { W.u8(w, (c.gd & 3) | ((c.ask & 3) << 2) | ((c.prevAsk & 7) << 4)); W.f64(w, c.gdT ?? 0); W.f64(w, c.askT ?? -1); W.i8(w, c.askId ?? -1); }
   }
   const aux = s.aux ?? makeAux({}, s.rngState);
   W.u8(w, AUX_KEYS.length);
@@ -524,7 +526,7 @@ function writeFull(w, s) {
   }
 }
 /** U21: any per-match rule aux key off its default (rules tail of the FULL keyframe). */
-function anyRuleAux(a) { return !!(a.rSubs || a.bpRule || a.bpBan || (a.bpBy ?? -1) !== -1 || a.bpT || a.sim || hasLive(a)); }   // U26: + sim
+function anyRuleAux(a) { return !!(a.rSubs || a.bpRule || a.bpBan || (a.bpBy ?? -1) !== -1 || a.bpT || a.sim || a.mom || hasLive(a)); }   // U26: + sim
 
 /**
  * Decode a FULL keyframe into `state` (a MatchState with 22 players, reused in
@@ -576,7 +578,9 @@ export function decodeFull(bytes, state) {
     c.atKicker = R.i16(r); c.switchT = R.f64(r); c.aim = R.f64(r); c.nbT = R.f64(r); c.shootT = R.f64(r); c.lockK = R.i16(r);
     c.loftT = R.f64(r); c.thruT = R.f64(r); c.asOwn = R.i16(r); { const f = R.u8(r); c.prevThru = (f & 1) !== 0; c.assist = (f & 2) ? 1 : 0; c.gk = (f & 4) ? 1 : 0; c.prevGk = (f & 8) !== 0; c.gkH = (f >> 4) & 3; c.prevSpr = (f & 64) !== 0; }   // U9; U11 keeper bits; U16/R1 prevSpr
     c.tx = R.f64(r); c.ty = R.f64(r); c.sprT = R.f64(r); c.sprA = R.f64(r);
-    { const f2 = R.u8(r); c.solo = (f2 & 1) ? 1 : 0; c.gkAuto = (f2 & 4) ? 1 : 0; if (f2 & 2) { c.call = R.u8(r); c.callT = R.f64(r); } else { c.call = 0; c.callT = -1; } }   // U16 J1
+    { const f2 = R.u8(r); c.solo = (f2 & 1) ? 1 : 0; c.gkAuto = (f2 & 4) ? 1 : 0; if (f2 & 2) { c.call = R.u8(r); c.callT = R.f64(r); } else { c.call = 0; c.callT = -1; }
+      if (f2 & 8) { const g = R.u8(r); c.gd = g & 3; c.ask = (g >> 2) & 3; c.prevAsk = (g >> 4) & 7; c.gdT = R.f64(r); c.askT = R.f64(r); c.askId = R.i8(r); }   // U92
+      else { c.gd = 0; c.gdT = 0; c.prevAsk = 0; c.ask = 0; c.askT = -1; c.askId = -1; } }   // U16 J1
   }
   if (!state.aux) state.aux = makeAux({}, state.rngState);
   const na = R.u8(r);

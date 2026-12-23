@@ -70,7 +70,7 @@ test('InputFrame: skReq round-trips in byte 2 bits 2..7 with SPRINT / KEEPER; ol
     }
   }
   for (let v = 0; v < 4; v++) assert.equal(decodeInput(Uint8Array.of(0, 0, v)).skReq, 0, 'pre-U56 byte 2 (SPRINT / KEEPER only)');
-  assert.equal(decodeInput(Uint8Array.of(0, 0, 63 << 2)).skReq, 0, 'codes above MAX read as none');
+  assert.equal(decodeInput(Uint8Array.of(0, 0, 55 << 2)).skReq, 0, 'codes above MAX read as none (U92: 57..63 are the duel buttons)');
   assert.equal(inputFromVector(0, 0, false, false, createInput(), false, false, false, false, 99).skReq, 0);
 });
 

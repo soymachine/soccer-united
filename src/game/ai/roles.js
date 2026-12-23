@@ -30,6 +30,7 @@ import { formationTarget, zoneRow, outsideZone } from './shape.js';
 import { Z } from '../zones.js';
 import { FX, dutyRow } from '../tactics.js';
 import { slotOf } from '../state.js';
+import { ASK } from '../duel.js';   // U92
 import { formationOf } from '../teams.js';
 
 export const ROLE = Object.freeze({ NONE: 0, CHASE: 1, PRESS: 2, MARK: 3, RECEIVE: 4, SCREEN: 5, COVER: 6, OFFER: 7, RUN: 8, DOUBLE: 9, BLOCK: 10 });
@@ -101,6 +102,7 @@ export function assignRoles(ctx, state, poss) {
     const humanChasing = hp && !hp.sentOff && hp.act !== 'down' && hp.act !== 'getup' && hp.act !== 'roll' && hp.act !== 'slide' && !isGK(hp.id);
     const rcvMine = rcv >= 0 && state.players[rcv].team === t;
     if (rcvMine && state.players[rcv].ctrl < 0 && b.owner < 0) role[rcv] = ROLE.RECEIVE;
+    if (hs >= 0) askRoles(ctx, state, t, poss, role, markOf, w, hp);   // U92: what a human has asked of this side
     if (poss === t) { attackRoles(ctx, state, t, role, markOf, w); continue; }
     const sgn = attackSign(t, state.half), og = ownGoalY(t, state.half);
     const o = poss === 1 - t ? state.players[b.owner] : null;
@@ -159,6 +161,7 @@ export function assignRoles(ctx, state, poss) {
     }
     // U15: 2 v 1 on a good carrier (doubleTeam)
     if (o && engaged && A.doubleChance > 0) doubleTeam(ctx, state, t, o, hp, c1, role, markOf);
+    if (A.second !== undefined && A.second !== null && !o) secondBalls(ctx, state, t, nk, role, A.second);   // U92
     // cover shadow target: the opponent (≠ carrier) within 25 m of the carrier nearest our goal line
     if (o && A.pressShadow > 0) {
       let best = -1, bd = 1e9;
@@ -265,6 +268,38 @@ function spareOf(ctx, state, t) {
     if (d < bd) { bd = d; best = j; }
   }
   return best;
+}
+
+/** U92 (D-U92-4): the player a human of side t has given an order to (ctl.ask) carries it out, before anything else is dealt out. */
+function askRoles(ctx, state, t, poss, role, markOf, w, hp) {
+  for (let s = 0; s < 2; s++) {
+    const c = state.ctl[s], j = c.askId;
+    if (c.ask === ASK.NONE || j < 0 || state.players[j].team !== t || role[j] !== 0) continue;
+    const q = state.players[j];
+    if (q.ctrl >= 0 || q.sentOff || isScripted(q.act)) continue;
+    if (c.ask === ASK.PRESS) {
+      if (poss !== 1 - t) continue;
+      const o = state.players[state.ball.owner];
+      // with his human on the carrier he comes from the other side (2 v 1); else he goes straight at him
+      const on = hp && (hp.x - o.x) * (hp.x - o.x) + (hp.y - o.y) * (hp.y - o.y) < 49;
+      role[j] = on ? ROLE.DOUBLE : ROLE.CHASE; markOf[j] = on ? hp.id : -1;
+    } else if (poss === t) {
+      if (c.ask === ASK.RUN) { role[j] = ROLE.RUN; markOf[j] = 5; } else { role[j] = ROLE.OFFER; markOf[j] = 0; }
+    } else continue;
+    w.call[j] = 1;
+  }
+}
+
+/**
+ * U92 (D-U92-5): the second ball: a loose ball on the ground (nobody's pass) within box_m of either goal is everybody's
+ * who gets there in time: the next `n` quickest of each side within slack_s of its quickest go for it too.
+ */
+function secondBalls(ctx, state, t, nk, role, S) {
+  const b = state.ball;
+  if (b.owner >= 0 || state.aux.passTo >= 0 || state.aux.shot !== 0 || b.z > 1) return;
+  const dy = b.y < LENGTH - b.y ? b.y : LENGTH - b.y, dx = b.x - CX;
+  if (dy > S.box_m || dx > S.box_m || dx < -S.box_m) return;
+  for (let k = 1, n = 0; k < nk && n < S.n; k++) if (_kt[k] < S.max_s && _kt[k] < _kt[0] + S.slack_s) { role[_ki[k]] = ROLE.CHASE; n++; }
 }
 
 /**

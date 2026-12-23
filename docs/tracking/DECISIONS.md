@@ -2797,3 +2797,24 @@ browser tests.
 
 ## D-U91-3 — the world must stay as good as in 1990 (2026-12-23)
 - Great players come by a yearly quota that the real ones use up first; the rest is braked by how much each division has risen since the data year. The test is the number of players of 80 or more.
+
+## D-U92-1 — contain: the moment decides, not the button (2026-12-23)
+- Holding the button places him; it never takes the ball. The steal is good only in the window (just received, turning, a long touch), shown with a "!" kept 0.33 s so that a person can react. Won cleanly = the ball stays with him.
+
+## D-U92-2 — the stick chooses the first touch in the last moment of a pass (2026-12-23)
+- Under 0.45 s from the ball a stick that would take him over 1 m off it only aims the touch. Before that he runs where he is told.
+
+## D-U92-3 — shielding uses existing ratings (2026-12-23)
+- Strength = 50 % heading, 30 % tackling, 20 % stamina: no new rating, old saves and data hold.
+
+## D-U92-4 — three asks, buttons reused by context (2026-12-23)
+- LT contains or shields according to who has the ball; LB / RB switch without it and ask with it. On touch everything hangs from D. LT + RT must be pressed together for the keeper.
+
+## D-U92-5 — loose balls stay alive (2026-12-23)
+- A blocked shot keeps 20-50 % of its speed and spreads; a few players per side go for it, never the whole team.
+
+## D-U92-6 — the push is a nudge (2026-12-23)
+- At most 3 % pace. Without it computer matches gave 2.05 goals instead of 2.1-2.2: it moves the rhythm, it does not decide.
+
+## D-U92-7 — new state is hashed and sent only when used; SIMULATION keeps its calibration (2026-12-23)
+- Protocol 23. The computer's side of the round is off in the simulation overlay.

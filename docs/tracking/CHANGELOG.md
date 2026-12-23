@@ -6522,3 +6522,22 @@ Stream G2 (UI-U21 §6.1 row G2): every INTERNATIONAL CUP screen and the TEAM EDI
 - Contents: U91 (real youngsters of 1991-2002 in the manager, players abroad, stable world).
 - Deployed to Firebase hosting (version 3ea88d2651b6904b) and merged into main. PROTO stays 22.
 - Verified live: version.js 0.25.0, the 13 changed files identical to the branch, /.env and the manager cache 404, no console errors on desktop and mobile.
+
+## U92/duels — 2026-12-23
+- Owner: six gameplay items, unattended: defend with intent, directed first touch, shield the ball, ask the mates for movement, loose balls and second chances, changes of rhythm. NOT published.
+- New `src/game/duel.js`, tuning `gameplay.duel` and `ai.roles.second`; hooks in `control.js`, `actions.js`, `sim.js`, `ai/roles.js`, `ai/team.js`, `state.js`; `codec.js`, `room.js` PROTO 23.
+- Contain (E, L for P2, LT, or D held on touch): he closes the carrier's way by himself, facing him. A white "!" over the marker = the ball is exposed; SHOOT then takes it cleanly, at another moment he is beaten.
+- First touch: the stick as the ball comes says where the control goes; dribbling and vision against speed, turn and pressure decide whether it gets away or escapes. In the last 0.45 s a stick across the pass no longer takes the receiver off the ball.
+- Shield (same button with the ball): slow, back to the rival; strength (heading, tackling, stamina) decides; it wears off after 2 s.
+- Asks: R / LB a run, Q / RB come close, and without the ball a second man on the carrier (touch: D swiped up / down). LT + RT pressed together is still the keeper.
+- Loose balls: defenders get a leg to shots, the ball stays alive; players near the box go for the second ball.
+- Push: scoring, saves and corners, or losing near the end, give up to 3 % pace and some bite in the duels; arrow by the score, louder crowd.
+- CONTROLS, HOW TO PLAY (also the legacy screens), keys, pad map and touch updated.
+- Fixed while staging it: a well-timed steal won round the body lost the ball at once; a ball the carrier let go during the steal was not picked up; the robbed man could take it straight back from a person.
+- Measured, computer v computer (240 matches): goals 2.24 a match (2.03 before), strong v weak 2.04-0.34 (1.69-0.35), shots 12.0 (11.8), fouls 6.4 (6.6). SIMULATION identical (160 matches, same figures).
+- Measured, contain in matches: steal pressed ~14 ticks after the mark 52 % won, at the wrong moment 16 %. Shield held 3 s: strong v weak 51 %, equal 35 %, weak v strong 19 %, without it about 1 %.
+- Measured, scripted player who always holds the stick (14 matches): passes received 51 % -> 83 % with the receiving help, conceded 111 -> 48, scored 1 -> 13.
+- With `duel` and `second` null the engine gives the old hashes. Pins renewed: sim golden hash, u21 shipped pin.
+- Tests: new `tests/u92-duels.test.mjs` (18); u8, u11, u21, u56, u74 and critic-b3-net adapted (their staged scenes run with the duels off, versions and key rows). TESTS_LINE
+- Video: `rounds/U92/duels.mp4`.
+- Open: nobody has played it by hand; pad and touch checked only by tests. The push arrow and the second man are not in the video. The help on receiving makes the game easier for whoever keeps the stick held.

@@ -85,6 +85,7 @@ import {
 } from './common.js';
 import { barFrac } from './kickplan.js';
 import { canSkill, skillPick, startSkill, skillControl, stepoverSide, skillFromRequest, REQ_STICK, SK } from './skills.js';   // U16/R1 dribbling moves; U17/R2 stepover side
+import { GD, duelBits, openOf, containWho, containMove, canShield, shieldMove, startAsk, askTick } from './duel.js';   // U92
 import { keeperArcSpot } from './ai/keeper.js';   // U17 J2: the single-player keeper's assisted repositioning
 
 // 16-direction stick LUT (dmath, built once at load: deterministic)
@@ -101,6 +102,12 @@ export const AT_G_HOLD = 8;
 /** U72: a human A pass: the men at the passer's feet do not stop it (actions.ballSkip). */
 export const AT_G_CLEAR = 16;
 
+/** U92 (D-U92-2): the stick (ctx.ivx/ivy) would take receiver i more than m from the ball by the time it is due. */
+function offPath(ctx, p, i, m) {
+  const t = ctx.ttb[i], k = ctx.ttk[i] * 3, dx = p.x + ctx.ivx[i] * t - ctx.path[k], dy = p.y + ctx.ivy[i] * t - ctx.path[k + 1];
+  return dx * dx + dy * dy > m * m;
+}
+
 /** Allocate per-slot stick scratch on the sim context. */
 export function initControl(ctx) {
   ctx.stickX = new Float64Array(2); ctx.stickY = new Float64Array(2);
@@ -109,6 +116,7 @@ export function initControl(ctx) {
   // U9 (D-U9-2): the team-mate a switch would give slot s now (stick as held; −1 none). Presentation
   // (the HUD's NEXT marker) and tests read it; the sim itself recomputes at the switch.
   ctx.swNext = new Int8Array(2).fill(-1);
+  ctx.open = new Uint8Array(2);                    // U92: slot s is containing and the carrier's ball is there to be won now (the HUD's mark)
   // U10: SPRINT this tick per player (0 not sprinting, 1 held + moving but no energy left, 2 boosted);
   // written by controlHumans, read by the mover (sim.movePlayers), fatigue and the dribble spring
   ctx.sprint = new Uint8Array(NUM_PLAYERS);
@@ -249,6 +257,11 @@ export function controlHumans(ctx, state, inputs) {
         else { c.sprT = 0; c.sprA = state.ctrlOf[s] >= 0 ? state.players[state.ctrlOf[s]].face : 0; }
       }
     }
+    // U92: the duel buttons (guard held; asks on the press)
+    const db = duelBits(inp?.skReq | 0), guard = (db & 1) !== 0, ask = db & 6 & ~c.prevAsk;
+    c.prevAsk = db & 6;
+    ctx.open[s] = 0;
+    if (c.ask) askTick(ctx, state, s);
     if (c.solo) soloTick(ctx, state, s, !!inp?.keeper);   // U16 J1: single-player mode — no switching at all
     else {
       // U11 (D-U11-3): KEEPER button = select the goalkeeper / back to the outfield (ctl.gk)
@@ -261,6 +274,14 @@ export function controlHumans(ctx, state, inputs) {
     if (c.solo && p.sentOff) { ctx.ivx[i] = 0; ctx.ivy[i] = 0; c.fireT = -1; c.nbT = -1; c.shootT = -1; c.loftT = -1; c.thruT = -1; continue; }
     const sx = ctx.stickX[s], sy = ctx.stickY[s], mag = ctx.stickMag[s];
     const ph = state.phase;
+    // U92: guard state. A contained steal under way keeps its verdict (GOOD / BAD) until the act ends
+    if (guard || c.gd !== GD.NONE) {
+      if (!(c.gd >= GD.GOOD && p.act === 'steal')) c.gd = guard && ph === 'play' && !isGK(i) ? GD.ON : GD.NONE;
+      // with the ball: how long he has been shielding; without it: what is left of the window for a steal
+      if (c.gd !== GD.ON) c.gdT = 0; else if (b.owner === i) c.gdT += dt; else c.gdT = c.gdT > dt && b.owner >= 0 ? c.gdT - dt : 0;
+    }
+    // the asks: with the ball a run / support; without it a second man (LB / RB only ask while guarding: they switch)
+    if (ask !== 0 && (b.owner === i || guard || !(inp && inp.fire2 && inp.thru)) && !(c.solo && b.owner !== i && b.owner >= 0 && state.players[b.owner].team === p.team)) startAsk(ctx, state, s, ask);
     let top = planSpeed(ctx.T, p) * 1.2;            // mover clamps to the real top speed
     // U10 (owner round 10): SPRINT held while moving in open play = a faster top speed (sprintMul, by pace)
     // while the player's sprint energy lasts (sprintEnergy); every control (steering, kicks, bars) is unchanged
@@ -357,7 +378,7 @@ export function controlHumans(ctx, state, inputs) {
       // U16/R1 (D-U16-R1-2): SPRINT double tap → a dribbling move picked by the stick vs the run
       // U56 (D-U56-2): or a right-stick request (InputFrame.skReq, held a few ticks by the input layer), judged
       // against his facing with the same bands; a double tap in the same tick wins
-      const rq = SKT && SKT.enabled !== false && !dbl ? (inp?.skReq | 0) : 0;
+      const rq = SKT && SKT.enabled !== false && !dbl && db === 0 ? (inp?.skReq | 0) : 0;
       if ((dbl || rq) && c.shootT < 0 && c.loftT < 0 && c.thruT < 0 && canSkill(ctx, state, i)) {
         let sub, run, stick;
         if (dbl) {
@@ -371,6 +392,7 @@ export function controlHumans(ctx, state, inputs) {
           continue;
         }
       }
+      if (c.gd === GD.ON && canShield(ctx)) shieldMove(ctx, i);   // U92
       if (C.passOnPress === false) { legacyWithBall(ctx, state, s, i, p, c, C, dt, aim, mag, fire, press, release, press2, pressS, releaseS, shoot); continue; }
       // U9 (D-U9-1, owner round 9): one charge at a time. SHOOT / B / Y: hold = charge bar
       // (controls.barTime_s), release (or barHoldFull_s at full) = the kick with the bar fraction f:
@@ -435,7 +457,9 @@ export function controlHumans(ctx, state, inputs) {
     // receive assist (U1-fix-game): the intended receiver of our pass with the stick
     // neutral walks to his interception point on the predicted ball path, as the CPU
     // receiver does (he used to stop when control arrived and let the pass roll 1–2 m past)
-    if ((mag === 0 || c.lockK !== -2) && waiting) {
+    // U92 (D-U92-2): the ball all but there: the stick says where the first touch goes (duel.aimTouch), it no longer takes him off it
+    const FT = ctx.T.gameplay.duel?.touch, aiming = waiting && mag > 0 && !!FT && FT.enabled && b.lastTeam === p.team && ctx.ttb[i] < FT.aim_s && offPath(ctx, p, i, FT.off_m);
+    if ((mag === 0 || c.lockK !== -2 || aiming) && waiting) {
       if (mag > 0) { ctx.ivx[i] = 0; ctx.ivy[i] = 0; }
       // U9: a through pass's receiver runs at full speed onto the spot it was played to (ctl.tx/ty)
       const thr = c.tx >= 0, k = ctx.ttk[i] * 3;
@@ -456,6 +480,14 @@ export function controlHumans(ctx, state, inputs) {
     if (rcv && press) c.fireT = 0; else if (rcv && fire && c.fireT >= 0) c.fireT += dt; else c.fireT = -1;
     // U7: SHOOT without the ball = header / volley when the ball is in the air within reach,
     // else a slide tackle at once (no tap threshold to wait for)
+    // U92 (D-U92-1): CONTAIN: he closes the carrier's way by himself; the steal out of it is judged at the press
+    const who = c.gd === GD.ON ? containWho(ctx, state, i) : -1;
+    if (who >= 0) {
+      containMove(ctx, state, s, i, who, top);
+      if (openOf(ctx, state)) c.gdT = ctx.T.gameplay.duel.contain.latch_s;   // the window stays open long enough to react to
+      ctx.open[s] = c.gdT > 0 && dist(p.x, p.y, b.x, b.y) <= ctx.T.gameplay.duel.contain.mark_m ? 1 : 0;
+      if (pressS && canSteal(ctx, state, i, 1)) { c.gd = ctx.open[s] ? GD.GOOD : GD.BAD; request(ctx, i, REQ.STEAL, atan2(b.y - p.y, b.x - p.x), 1); c.nbT = fire ? -2 : -1; continue; }
+    }
     if (pressS && canSteal(ctx, state, i)) { request(ctx, i, REQ.STEAL, atan2(b.y - p.y, b.x - p.x), 1); c.nbT = fire ? -2 : -1; continue; }   // U72: X at a carrier = standing steal
     if ((pressS || armed < -1) && !press && !pressLoft && !pressSw && headerWait(ctx, state, s, i, pressS ? -2 - (ctx.T.gameplay.header.human?.buffer_s ?? 0) : armed, top)) { c.nbT = fire ? -2 : -1; continue; }
     if (pressS) {
@@ -498,7 +530,7 @@ export function controlHumans(ctx, state, inputs) {
     } else if (!fire) c.nbT = -1;
     // U16 J1 (D-U16-J1-2): in single-player mode the switch buttons call for the ball: B / LB / RB = PIDE
     // (to feet), Y = PIDE AL HUECO (a through ball into the space ahead of the run)
-    if (pressSw && !rcv) {
+    if (pressSw && !rcv && !(guard && (db & 6))) {   // U92: LB / RB while containing = a second man, not a switch
       if (c.solo) startCall(state, c, pressThru ? 2 : 1);
       else if (ctx.AI.switching.auto) manualSwitch(ctx, state, s); else switchNearest(ctx, state, s, true);
     }
@@ -511,10 +543,10 @@ export function controlHumans(ctx, state, inputs) {
 }
 
 /** U72: player i may try a standing steal: an opponent carries the ball (not in his hands) within steal.range_m. */
-function canSteal(ctx, state, i) {
+function canSteal(ctx, state, i, contained = 0) {
   const S = ctx.T.gameplay.steal, b = state.ball, p = state.players[i];
   return !!S && S.enabled && b.owner >= 0 && !(b.flags & BALL_FLAGS.HELD) && state.players[b.owner].team !== p.team
-    && dist(p.x, p.y, b.x, b.y) <= S.range_m;
+    && dist(p.x, p.y, b.x, b.y) <= (contained ? ctx.T.gameplay.duel.contain.steal_m : S.range_m);
 }
 
 /**

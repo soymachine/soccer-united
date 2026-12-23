@@ -58,6 +58,8 @@
 import { T_BANNER } from './hud.js';
 import { PX, SX, SY, LENGTH, attackedEnd, defendedEnd } from './pitch.js';
 import { attackSign } from './common.js';
+import { pushOf } from './duel.js';   // U92
+import { halfLength } from './rules.js';
 
 const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 
@@ -188,6 +190,9 @@ export function createDirector({ T, cam, replay = null, audio = null, online = f
     const b = state.ball;
     const team = b.owner >= 0 ? state.players[b.owner].team : b.lastTeam;
     let lvl = 0.18 + stands.edge + (derby ? 0.12 : 0);   // U77: a derby is loud from the first minute
+    // U92 (D-U92-6): behind the side that pushes, the home crowd most
+    const hl = halfLength(state, T), p0 = pushOf(T, state, 0, hl), p1 = pushOf(T, state, 1, hl) * 0.5;
+    lvl += 0.16 * (p0 > p1 ? p0 : p1);
     if (team === 0 || team === 1) {
       const gy = attackedEnd(team, state.half) === 1 ? LENGTH : 0;   // the goal line this team attacks
       const d = Math.abs(gy - b.y);                             // m to the attacked goal line

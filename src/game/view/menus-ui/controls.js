@@ -12,10 +12,10 @@ import { button, tabs } from '../../ui/widgets.js';
 /** Pad buttons (the defaults; U24: remappable, input/gamepad.js PAD_ACTIONS) and touch buttons (input/touch.js). */
 export const PAD_ROWS = Object.freeze([
   ['A', 'PASS / SWITCH'], ['B', 'LOFTED PASS / CALL'], ['X', 'SHOOT (HOLD = POWER)'], ['Y', 'THROUGH BALL'],
-  ['RT', 'SPRINT'], ['LT+RT', 'TAKE THE KEEPER'], ['LB RB', 'SWITCH PLAYER'], ['L3', 'LOOK AT THE BALL'], ['START', 'PAUSE'],
+  ['RT', 'SPRINT'], ['LT+RT', 'TAKE THE KEEPER'], ['LT', 'CONTAIN / SHIELD'], ['LB RB', 'SWITCH / ASK FOR A RUN, SUPPORT'], ['L3', 'LOOK AT THE BALL'], ['START', 'PAUSE'],
 ]);
 export const TOUCH_ROWS = Object.freeze([
-  ['A', 'PASS'], ['B', 'LOFT'], ['X', 'SHOOT'], ['Y', 'THROUGH'], ['S', 'SPRINT'], ['D', 'DRIBBLE MOVE'], ['G', 'KEEPER'], ['❚', 'PAUSE'],
+  ['A', 'PASS'], ['B', 'LOFT'], ['X', 'SHOOT'], ['Y', 'THROUGH'], ['S', 'SPRINT'], ['D', 'SKILL / HOLD'], ['G', 'KEEPER'], ['❚', 'PAUSE'],
 ]);
 
 export function createControls(m, api, fm) {

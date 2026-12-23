@@ -11,7 +11,8 @@
 // B (1) = B / fire2 (U9: lofted pass with the ball, switch without), X (2) = SHOOT (U7), Y (3) = THRU (U9:
 // through pass with the ball, switch without), LB (4) / RB (5) = sw (U9: switch only), RT (7) = SPRINT (U10, held),
 // LT (6) + RT (7) pressed together = keeper (U11: select / leave the goalkeeper), L3 (10) = look (U17 J2, held),
-// Start (9) = pause. U56 (D-U56-2): the right stick (axes 2 / 3) + R3 (11) = dribble gestures (rstick.js) →
+// LT alone, held = guard (U92; together with RT only when both go down within KEEPER_GAP polls = keeper), LB / RB = also
+// askRun / askNear (U92: what they ask for with the ball, or while guarding, game/duel.js). Start (9) = pause. U56 (D-U56-2): the right stick (axes 2 / 3) + R3 (11) = dribble gestures (rstick.js) →
 // state(i).skReq while gp.rstick is on (OPTIONS / CONTROLS, saved as 'su.rstick'; default on). Nav types: up down left right fire back pause
 // (U5: LB (4) / RB (5) = tabPrev / tabNext, Y (3) = auto — SQUAD / TACTIC screen).
 // U21 (UI-U21.md §2): X (2) = ctx, SELECT/BACK (8) = info, LT (6) / RT (7) = pageUp / pageDown.
@@ -19,6 +20,7 @@
 // X stays SHOOT and RT SPRINT: the per-player state above is unchanged).
 
 const DEAD = 0.25;
+const KEEPER_GAP = 9;                       // polls: LT and RT pressed this close = the keeper combo, else guard + sprint (U92)
 const REPEAT_FIRST = 18, REPEAT_EVERY = 6;   // ticks
 
 // ---- U24 (D-U24-6, owner: "change the actions to other buttons"): the in-match pad buttons are remappable ----
@@ -31,8 +33,8 @@ import { createStickGestures } from './rstick.js';
 export function loadRstick(storage = globalThis.localStorage) { try { return storage?.getItem('su.rstick') !== '0'; } catch { return true; } }
 export function saveRstick(on, storage = globalThis.localStorage) { try { storage?.setItem('su.rstick', on ? '1' : '0'); } catch { /* private mode */ } }
 
-export const PAD_ACTIONS = Object.freeze(['fire', 'fire2', 'shoot', 'thru', 'sw', 'sprint', 'look', 'keeper']);
-export const DEFAULT_PAD_MAP = Object.freeze({ fire: [0], fire2: [1], shoot: [2], thru: [3], sw: [4, 5], sprint: [7], look: [10], keeper: [] });
+export const PAD_ACTIONS = Object.freeze(['fire', 'fire2', 'shoot', 'thru', 'sw', 'sprint', 'look', 'keeper', 'guard']);
+export const DEFAULT_PAD_MAP = Object.freeze({ fire: [0], fire2: [1], shoot: [2], thru: [3], sw: [4, 5], sprint: [7], look: [10], keeper: [], guard: [6] });
 export const PAD_RESERVED = new Set([8, 9, 12, 13, 14, 15]);
 const PAD_NAMES = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'SELECT', 'START', 'L3', 'R3', 'UP', 'DOWN', 'LEFT', 'RIGHT', 'HOME'];
 /** A button's name (standard layout: Xbox letters). */
@@ -53,6 +55,8 @@ export function loadPadMap(storage = globalThis.localStorage) {
       const v = s[a];
       if (Array.isArray(v) && v.length <= 2 && v.every((k) => Number.isInteger(k) && k >= 0 && k < 20 && !PAD_RESERVED.has(k))) out[a] = v.slice();
     }
+    // U92: a map saved before GUARD keeps LT for whatever had it
+    if (s && typeof s === 'object' && !Array.isArray(s.guard)) for (const a of PAD_ACTIONS) if (a !== 'guard' && out[a].includes(6)) out.guard = [];
   } catch { /* defaults */ }
   return out;
 }
@@ -75,7 +79,7 @@ export function rebindPad(m, a, k) {
 }
 
 export function createGamepads(nav = typeof navigator !== 'undefined' ? navigator : null, now = () => performance.now()) {
-  const pads = [0, 1, 2, 3].map(() => ({ connected: false, dx: 0, dy: 0, skReq: 0, gest: createStickGestures(), fire: false, fire2: false, shoot: false, thru: false, sw: false, sprint: false, keeper: false, look: false, start: false,
+  const pads = [0, 1, 2, 3].map(() => ({ connected: false, dx: 0, dy: 0, skReq: 0, guard: false, askRun: false, askNear: false, ltT: 0, rtT: 0, gest: createStickGestures(), fire: false, fire2: false, shoot: false, thru: false, sw: false, sprint: false, keeper: false, look: false, start: false,
     prev: { u: false, d: false, l: false, r: false, a: false, b: false, s: false, lb: false, rb: false, y: false, x: false, sel: false, lt: false, rt: false },
     cur: { u: false, d: false, l: false, r: false, a: false, b: false, s: false, lb: false, rb: false, y: false, x: false, sel: false, lt: false, rt: false },
     hold: 0, lastUse: 0 }));
@@ -101,7 +105,7 @@ export function createGamepads(nav = typeof navigator !== 'undefined' ? navigato
       gp.count = 0;
       for (let i = 0; i < 4; i++) {
         const p = pads[i], g = list && list[i];
-        if (!g || !g.connected) { p.connected = false; p.dx = p.dy = 0; p.skReq = 0; p.gest.reset(); p.fire = p.fire2 = p.shoot = p.thru = p.sw = p.sprint = p.keeper = p.look = p.start = false; continue; }
+        if (!g || !g.connected) { p.connected = false; p.dx = p.dy = 0; p.skReq = 0; p.gest.reset(); p.fire = p.fire2 = p.shoot = p.thru = p.sw = p.sprint = p.keeper = p.look = p.start = p.guard = p.askRun = p.askNear = false; p.ltT = p.rtT = 0; continue; }
         p.connected = true; gp.count++;
         const btn = (k) => !!(g.buttons[k] && (g.buttons[k].pressed || ((k === 6 || k === 7) && g.buttons[k].value > 0.3)));   // triggers: analog > 30 %
         const any = (ks) => { for (let j = 0; j < ks.length; j++) if (btn(ks[j])) return true; return false; };
@@ -110,7 +114,7 @@ export function createGamepads(nav = typeof navigator !== 'undefined' ? navigato
           let got = -1;
           for (let k = 0; k < 20; k++) { const on = btn(k); if (on && !prev[k] && got < 0) got = k; prev[k] = on ? 1 : 0; }
           if (got >= 0) onNav('padcap', i, got);
-          p.dx = p.dy = 0; p.fire = p.fire2 = p.shoot = p.thru = p.sw = p.sprint = p.keeper = p.look = p.start = false;
+          p.dx = p.dy = 0; p.fire = p.fire2 = p.shoot = p.thru = p.sw = p.sprint = p.keeper = p.look = p.start = p.guard = p.askRun = p.askNear = false;
           p.skReq = 0; p.gest.reset();
           continue;
         }
@@ -121,7 +125,12 @@ export function createGamepads(nav = typeof navigator !== 'undefined' ? navigato
         // RT SPRINT (U10), LT + RT KEEPER (U11), L3 LOOK (U17 J2)); START = pause (fixed)
         p.dx = dx; p.dy = dy; p.fire = any(map.fire); p.fire2 = any(map.fire2); p.shoot = any(map.shoot); p.start = btn(9);
         p.thru = any(map.thru); p.sw = any(map.sw); p.sprint = any(map.sprint);
-        p.keeper = map.keeper.length ? any(map.keeper) : p.sprint && btn(6);
+        // U11 / U92: LT and SPRINT pressed together = the keeper; LT on its own (or well after / before SPRINT) = guard
+        p.ltT = btn(6) ? p.ltT + 1 : 0; p.rtT = p.sprint ? p.rtT + 1 : 0;
+        const both = p.ltT > 0 && p.rtT > 0 && Math.abs(p.ltT - p.rtT) <= KEEPER_GAP;
+        p.keeper = map.keeper.length ? any(map.keeper) : both;
+        p.guard = any(map.guard) && !p.keeper;
+        p.askRun = map.sw.length > 0 && btn(map.sw[0]); p.askNear = map.sw.length > 1 && btn(map.sw[1]);
         p.look = any(map.look);
         // U56: right-stick gestures (R3 = button 11 unless the map gave it to an action)
         let r3 = btn(11);
@@ -133,7 +142,7 @@ export function createGamepads(nav = typeof navigator !== 'undefined' ? navigato
         cur.u = dy < -0.5; cur.d = dy > 0.5; cur.l = dx < -0.5; cur.r = dx > 0.5; cur.a = btn(0); cur.b = btn(1); cur.s = p.start;
         cur.lb = btn(4); cur.rb = btn(5); cur.y = btn(3);   // U5: LB/RB tabs, Y = AUTO (SQUAD / TACTIC)
         cur.x = btn(2); cur.sel = btn(8); cur.lt = btn(6); cur.rt = btn(7);   // U21
-        const used = dx !== 0 || dy !== 0 || p.fire || p.fire2 || p.shoot || p.thru || p.sw || p.sprint || p.start || cur.a || cur.b || cur.x || cur.y || cur.sel || cur.lt || cur.rt;
+        const used = dx !== 0 || dy !== 0 || p.fire || p.fire2 || p.shoot || p.thru || p.sw || p.sprint || p.guard || p.start || cur.a || cur.b || cur.x || cur.y || cur.sel || cur.lt || cur.rt;
         if (used) { p.lastUse = now(); gp.lastUse = p.lastUse; }
         if (onNav) {
           const dir = cur.u ? 'up' : cur.d ? 'down' : cur.l ? 'left' : cur.r ? 'right' : null;

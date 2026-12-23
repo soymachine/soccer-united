@@ -42,6 +42,7 @@ import { initControl, readSticks, controlAftertouch, controlHumans, sprintEnergy
 import { aiThink, initAI } from './ai/team.js';
 import { handBall } from './live.js';   // U78
 import { executeRequests, stepActs, keeperSaves, ballSkip, readPass, dribble, possession, loseOnReverse, deflectBehind, startRoll } from './actions.js';
+import { duelMove, blockShots, stepPush, pushOf } from './duel.js';   // U92
 import { rand } from '../engine/math/prng.js';
 import { rules, initMatch, halfLength } from './rules.js';
 import { buildAiView, compileDuties, tacSig, adjBand, adjMods, NF } from './tactics.js';
@@ -72,6 +73,7 @@ export function createSim(T) {
     reqPow: new Float64Array(NUM_PLAYERS), reqTo: new Int16Array(NUM_PLAYERS),
     reqErr: new Float64Array(NUM_PLAYERS),          // CPU pass aim error (rad), ai/carrier.js
     // per-tick flags written by actions, read by rules
+    push: new Float64Array(2), blocked: -1,            // U92: how much each side pushes (duel.pushOf); who last blocked a shot
     taken: 0, advLost: 0, foulBy: -1, foulOn: -1, foulX: 0, foulY: 0, foulSev: 0,
     foulKind: 0, foulPoss: 0, foulSub: 0,   // U35: foulSub (diagnostic only) 1 charge front, 2 side, 3 behind, 4 tug, 5 contest
                           // U3: 0 slide, 1 standing challenge, 2 aerial, 3 box steal; victim had / was getting the ball
@@ -474,6 +476,8 @@ function stepCtx(ctx, state, inputs) {
   ctx.taken = 0; ctx.advLost = 0; ctx.foulBy = -1; ctx.actBall = -1; ctx.offHit = -1; ctx.kickBy = -1;
   for (let i = 0; i < NUM_PLAYERS; i++) { ctx.req[i] = REQ.NONE; ctx.ivx[i] = 0; ctx.ivy[i] = 0; ctx.reqTo[i] = -1; ctx.reqErr[i] = 0; }
 
+  // U92 (D-U92-6): how much each side pushes this tick (0 = the block is off or nobody has the wind)
+  ctx.push[0] = pushOf(ctx.T, state, 0, halfLength(state, ctx.T)); ctx.push[1] = pushOf(ctx.T, state, 1, halfLength(state, ctx.T));
   // 0. prediction
   predictBall(ctx, state);
   timesToBall(ctx, state);
@@ -498,6 +502,7 @@ function stepCtx(ctx, state, inputs) {
   const live = state.phase === 'play' || state.phase === 'goal' || state.phase === 'shootout' || state.phase === 'out';   // U57: the ball rolls on after going out   // shootout pause: the last kick rolls on
   if (live && !(b.flags & HELD)) {
     ctx.BP.skip = ballSkip(ctx, state);                // U72
+    blockShots(ctx, state);                            // U92
     const ignoreB = state.aux.kickT < 0.2 ? state.aux.kickId : -1;
     stepBallTick(b, ctx.BP, ctx.goals, state.players, b.owner, ignoreB, state, ctx.contacts);
     contactsToEvents(ctx.contacts, state.tick, ev);
@@ -509,6 +514,7 @@ function stepCtx(ctx, state, inputs) {
   // 7. rules
   rules(ctx, state);
   stepReferee(ctx, state);
+  stepPush(ctx, state);                                // U92
   // 8.
   state.tick++;
   state.phaseT += dt;
@@ -681,12 +687,12 @@ function movePlayers(ctx, state) {
     // U10: + SPRINT boosted this tick (control.js ctx.sprint 2): top speed × sprintMul (pace)
     const spr = ctx.sprint[i] === 2;
     const hurt = state.aux.injMask !== 0 && (state.aux.injMask >> i) & 1;   // U75: an injured player limps
-    const key = (hurt ? 131072 : 0) + (withBall ? 2 : 0) + (cpu ? 1 : 0) + bucket * 4 + (withBall ? Math.round(p.attr.dribbling * 10) * 256 : 0) + (spr ? 65536 : 0), spd = p.attr.speed;   // dribbling: a context stepping two matches must not reuse params
-    if (ctx.mpKey[i] !== key || ctx.mpSpd[i] !== spd) { ctx.mpKey[i] = key; ctx.mpSpd[i] = spd; moverParams(ctx, p, withBall, (cpu ? lvl.cpuSpeedMul : 1) * (hurt ? T.gameplay.live?.injury?.speedMul ?? 1 : spr ? sprintMul(T.gameplay.player.sprint, spd) : 1), bucket, i); }
+    const key = (hurt ? 131072 : 0) + (withBall ? 2 : 0) + (cpu ? 1 : 0) + bucket * 4 + (withBall ? Math.round(p.attr.dribbling * 10) * 256 : 0) + (spr ? 65536 : 0) + ((ctx.push[p.team] * 4 + 0.5) | 0) * 262144, spd = p.attr.speed;   // dribbling: a context stepping two matches must not reuse params
+    if (ctx.mpKey[i] !== key || ctx.mpSpd[i] !== spd) { ctx.mpKey[i] = key; ctx.mpSpd[i] = spd; moverParams(ctx, p, withBall, (cpu ? lvl.cpuSpeedMul : 1) * (1 + ((ctx.push[p.team] * 4 + 0.5) | 0) * 0.25 * (T.gameplay.duel?.push?.speed ?? 0)) * (hurt ? T.gameplay.live?.injury?.speedMul ?? 1 : spr ? sprintMul(T.gameplay.player.sprint, spd) : 1), bucket, i); }
     if (p.act === 'kick' || p.act === 'catch' || p.act === 'throwin') { ctx.ivx[i] = 0; ctx.ivy[i] = 0; }
     if (withBall && state.phase === 'play') loseOnReverse(ctx, state, i);
     // U16/R1 (D-U16-R1-1): a cut / drag-back moves him along its script instead of the mover
-    if (p.act !== 'skill' || !skillMove(ctx, state, i)) stepMoverV(p, ctx.ivx, ctx.ivy, i, ctx.MP[i]);
+    if (p.act === 'skill' ? !skillMove(ctx, state, i) : !duelMove(ctx, state, i, ctx.MP[i])) stepMoverV(p, ctx.ivx, ctx.ivy, i, ctx.MP[i]);
     if (ctx.stamBucket > 0 && !isGK(i)) fatigue(ctx, state, p);
     // locomotion act from motion / possession
     if (p.act === 'idle' || p.act === 'run' || p.act === 'dribble') {

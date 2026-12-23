@@ -172,8 +172,8 @@ const ITEM_HIT = { x0: 40, x1: 279 };
 const VIEW_Y = 178, BOARD_EXIT = new Set(['fire', 'back', 'pause', 'tap', 'tabPrev', 'tabNext']);
 const KEY_WORDS = ['ENTER', 'ESC'], PAD_WORDS = ['FIRE', 'B'], TOUCH_WORDS = ['TAP', 'BACK'];
 /** U8 CONTROLS table: [action, label] rows and the layout (columns x, first row y, row step, menu items y). */
-const KEY_ROWS = [['up', 'UP'], ['down', 'DOWN'], ['left', 'LEFT'], ['right', 'RIGHT'], ['fire', 'FIRE / PASS'], ['shoot', 'SHOOT / HEADER'], ['fire2', 'B / LOFT / TACKLE'], ['thru', 'Y / THROUGH'], ['sprint', 'SPRINT'], ['keeper', 'KEEPER'], ['look', 'LOOK AT BALL']];   // U17 J2: + LOOK (held, single-player camera)
-const CT = { x: [36, 140, 222], y0: 55, dy: 9, items: 172 };   // U9: 8 rows (THROUGH added); U10: 9 rows (SPRINT), 10 px apart; U11: 10 rows (KEEPER); U17 J2: 11 rows (LOOK), 9 px apart
+const KEY_ROWS = [['up', 'UP'], ['down', 'DOWN'], ['left', 'LEFT'], ['right', 'RIGHT'], ['fire', 'FIRE / PASS'], ['shoot', 'SHOOT / HEADER'], ['fire2', 'B / LOFT / TACKLE'], ['thru', 'Y / THROUGH'], ['sprint', 'SPRINT'], ['keeper', 'KEEPER'], ['look', 'LOOK AT BALL'], ['guard', 'CONTAIN / SHIELD'], ['askRun', 'ASK FOR A RUN'], ['askNear', 'ASK FOR SUPPORT']];   // U92: + the last three   // U17 J2: + LOOK (held, single-player camera)
+const CT = { x: [36, 140, 222], y0: 53, dy: 8, items: 180 };   // U92: 14 rows, 8 px apart   // U9: 8 rows (THROUGH added); U10: 9 rows (SPRINT), 10 px apart; U11: 10 rows (KEEPER); U17 J2: 11 rows (LOOK), 9 px apart
 
 export function createMenus({ teams, options, env }) {
   let list = teams?.teams || [];
@@ -537,7 +537,7 @@ export function createMenus({ teams, options, env }) {
   function startCapture() { ctl.wait = true; env.captureKey?.(true); }
   function stopCapture() { ctl.wait = false; env.captureKey?.(false); }
   // U24 (D-U24-6): the pad's in-match buttons (input/gamepad.js PAD_ACTIONS): the next button pressed
-  const PAD_LABEL = { fire: 'PASS / SWITCH', fire2: 'LOFT / TACKLE', shoot: 'SHOOT / HEADER', thru: 'THROUGH', sw: 'SWITCH PLAYER', sprint: 'SPRINT', look: 'LOOK AT BALL', keeper: 'TAKE THE KEEPER' };
+  const PAD_LABEL = { fire: 'PASS / SWITCH', fire2: 'LOFT / TACKLE', shoot: 'SHOOT / HEADER', thru: 'THROUGH', sw: 'SWITCH / ASK MATE', sprint: 'SPRINT', look: 'LOOK AT BALL', keeper: 'TAKE THE KEEPER', guard: 'CONTAIN / SHIELD' };   // U92: + guard
   const padMap = () => env.padMap?.() || DEFAULT_PAD_MAP;
   const defaultPad = () => PAD_ACTIONS.every((a) => padMap()[a].join() === DEFAULT_PAD_MAP[a].join());
   function setPadMap(mp) { env.setPadMap?.(mp); }
@@ -1207,7 +1207,7 @@ export function createMenus({ teams, options, env }) {
     // per action and a P1 / P2 key cell each (FIRE on a cell, then the new key); the help text
     // moved to its own HOW TO PLAY screen
     const b = keys(), its = items();
-    panel(L, 16, 34, 303, 158, { border: G });
+    panel(L, 16, 34, 303, 167, { border: G });
     drawText(L, 'KEYBOARD', 26, 40, W);
     drawText(L, 'P1', CT.x[1], 40, U()[0]);
     drawText(L, 'P2', CT.x[2], 40, U()[1]);
@@ -1223,7 +1223,7 @@ export function createMenus({ teams, options, env }) {
       }
       if (rowSel && !ctl.wait) cursor(L, CT.x[0], y);
     });
-    drawText(L, 'ONLINE: YOU PLAY WITH THE P1 KEYS', 26, 158, G, { shadow: -1 });   // U11: below the 10th row
+    drawText(L, 'ONLINE: YOU PLAY WITH THE P1 KEYS', 26, 170, G, { shadow: -1 });   // below the last row
     drawItems(L, its.slice(KEY_ROWS.length).map((it) => it), KEY_ROWS.length);
     if (m.t - ctl.noteT < 150 && ctl.note) drawTextC(L, ctl.note, 222, U()[0]);
     hintLine(L, ctl.wait ? 'PRESS THE NEW KEY  ESC: CANCEL' : `▲▼◀▶ SELECT  FIRE: CHANGE  ${keysOf()[1]}: BACK`);
@@ -1238,16 +1238,18 @@ export function createMenus({ teams, options, env }) {
     ['', 'AFTER A KICK: STICK BACK LOB, SIDE CURL'],
     // U16/R1 (D-U16-R1-2): double tap SPRINT = dribbling move by the stick; U17/R2 (D-U17-R2-1): + no stick =
     // stepover, back diagonal = roulette (spin), touch D button = the double tap
+    ['', 'E/LT/HOLD D: SHIELD  LB RUN  RB NEAR'],   // U92
     ['', 'SPRINT X2 (TOUCH D): SIDE CUT FWD PUSH'],
     ['', 'BACK DRAG BACK-DIAG SPIN NONE ELASTICO'],   // U60: kind 4 = elastico
     ['WITHOUT THE BALL', 'FIRE: SWITCH, THE STICK PICKS WHO'],
     ['', 'B: SLIDE TACKLE  X NEAR THE BALL: STEAL'],   // U72: X at a carrier = standing steal   // U57 (controls.tackleOnB): B tackles, X heads, FIRE switches on the press
     ['', 'Y LB RB: SWITCH  AIR BALL: X EARLY=HEAD'],
-    ['', 'HIGH BALL: CHEST/THIGH, SKILL = TOUCH'],   // U22 (D-U22-B1): graded first touch by skill
+    ['', 'E/LT/HOLD D: CONTAIN, X ON THE !'],   // U92
+    ['', 'STICK AS IT COMES: FIRST TOUCH THAT WAY'],   // U92   // U22 (D-U22-B1): graded first touch by skill
     ['KEEPER', 'KEEPER KEY OR PAD LT+RT: TAKE/LEAVE HIM'],
     ['', 'A: LOW DIVE  B: MID DIVE  X: RUSH OUT'],
     ['MORE', 'RT: SPRINT  B/Y: DOTTED LINE = THE PASS'],   // U24: the aim line for B and Y (Y+RT no longer lofts)
-    ['', 'P1 SPC X Z C SHIFT V B P2 F H G T J K U'],   // U17 J2: + LOOK (B / U)
+    ['', 'P1 SPC X Z C SHIFT V B  ASK R Q'],   // U17 J2: + LOOK (B / U)
     ['', 'ESC/P PAUSE  PAUSE>TACTICS  +/-: ZOOM'],
   ];
   // U18 J3: page 2 (◀▶) — PLAYER MODE, offline and online
@@ -1265,10 +1267,10 @@ export function createMenus({ teams, options, env }) {
     ['', 'LOOK AND THE RING: ONLY ON YOUR SCREEN'],
   ];
   let howPage = 0;
-  const HOW_DY = 9;
+  const HOW_DY = 8;
   function drawHowTo(L) {
     drawTextC(L, howPage ? 'PLAYER MODE' : 'HOW TO PLAY', 10, W, { scale: 2 });   // U18 J3: two pages
-    panel(L, 16, 32, 303, 216, { border: G });
+    panel(L, 16, 32, 303, 219, { border: G });
     let y = 32;
     for (const [sec, line] of howPage ? HOW2 : HOW) {
       // U16/R1: 5 → 3 px before a section so the dribbling-move line fits the panel; U17/R2: 3 → 2 and the

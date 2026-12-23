@@ -18,6 +18,8 @@
 //   tc.dribble, tc.dribSpr             // U17/R2 (D-U16-2): small D button = DRIBBLE: a press plays a SPRINT double tap
 //                                      // (dribSpr on / off / on over 3 ticks, DRIB_PULSE) so the stick picks the move
 //                                      // exactly as the double tap of S does (no new input bit: online / replay unchanged)
+//   tc.guard, tc.askRun, tc.askNear    // U92: the same D button: a tap (< TOUCH.D_TAP_S) plays the dribble pulse on release,
+//                                      // held = GUARD, swiped up / down (TOUCH.D_SWIPE px) = ask for a run / for support
 //   tc.active                          // a touch was the last input (overlay visible in play)
 //   tc.layout                          // computeTouchLayout() result (CSS px)
 //   tc.hide()                          // on keyboard / pad input
@@ -52,6 +54,7 @@ export const TOUCH = Object.freeze({
   K_D: 36, K_OFFS: [[10, -150], [-210, -96], [-120, -176], [-212, 6]],   // U11: KEEPER (G) candidates (smaller; none fits = no button)
   D_D: 36, D_OFFS: [[-104, -160], [-196, -60], [-220, -150], [12, -150], [-250, -20], [-60, -206]],   // U17/R2: DRIBBLE (D) candidates (small)
   MIN_BAR: 140, MIN_BELOW: 160, TAP_S: 0.12, AUTO_RELEASE_S: 0.6,
+  D_TAP_S: 0.18, D_SWIPE: 26, ASK_TICKS: 4,   // U92: the D button
   LONG_S: 0.5, LONG_PX: 8, DRAG_PX: 4,   // U21: touch long press (ctx), drag thresholds (CSS px)
 });
 
@@ -170,11 +173,12 @@ export function createTouch({ getFrameRect, onTap = null, onPause = null, onZoom
     stick: { dx: 0, dy: 0, mag: 0, sector: -1 },
     fire: false, fire2: false, shoot: false, thru: false, sprint: false, keeper: false,
     dribble: false, dribSpr: false, dribActive: false,   // U17/R2: D button held / the SPRINT bit of its pulse / pulse running
+    guard: false, askRun: false, askNear: false,         // U92: D held / swiped up / swiped down
     lastUse: 0, mouseUse: 0,
   };
   const tapFlags = { drag: false, long: false };   // U21: handed to onTap (reused)
   const ptr = new Map();          // pointerId → { ctl: 'stick'|'fire'|'b'|'pause'|'tap', x0, y0, x, y, t }
-  const st = { shown: false, cx: 0, cy: 0, on: false, kx: 0, ky: 0, fireHeld: 0, dirty: true, fx: 0, fy: 0, fw: 0, ffw: 0, drib: -1 };
+  const st = { shown: false, cx: 0, cy: 0, on: false, kx: 0, ky: 0, fireHeld: 0, dirty: true, fx: 0, fy: 0, fw: 0, ffw: 0, drib: -1, dT: 0, ask: 0, askN: 0 };
 
   function relayout() {
     const f = getFrameRect();
@@ -217,7 +221,7 @@ export function createTouch({ getFrameRect, onTap = null, onPause = null, onZoom
     if (ctl === 'y') tc.thru = true;
     if (ctl === 's') tc.sprint = true;
     if (ctl === 'k') tc.keeper = true;
-    if (ctl === 'd') { tc.dribble = true; st.drib = 0; }   // U17/R2: the pulse starts at the next update()
+    if (ctl === 'd') { tc.dribble = true; st.dT = now(); st.ask = 0; }   // U92: what it means is known when it is held, swiped or let go
     if (ctl === 'pause' && onPause) onPause();
     // U21: right button = context menu (never a tap / drag); the native menu stays suppressed
     if (ctl === 'tap' && (e.button ?? 0) === 2) { ctl = 'rclick'; onCtx?.(x, y, e.pointerType); }
@@ -253,6 +257,10 @@ export function createTouch({ getFrameRect, onTap = null, onPause = null, onZoom
     if (!p.moved && Math.abs(p.x - p.x0) + Math.abs(p.y - p.y0) > (p.kind === 'touch' ? TOUCH.LONG_PX : TOUCH.DRAG_PX)) p.moved = true;
     if (p.pinch) { pinchMove(); return; }
     if (p.ctl === 'tap' && onPointer) { const f = toFrame(e.clientX, e.clientY); if (f) onPointer('pmove', f[0], f[1], e.pointerType, e.clientX, e.clientY, 0); }
+    if (p.ctl === 'd' && tc.dribble && !st.ask) {   // U92: a swipe on D asks once
+      const oy = p.y - p.y0;
+      if (oy <= -TOUCH.D_SWIPE) { st.ask = 1; st.askN = TOUCH.ASK_TICKS; } else if (oy >= TOUCH.D_SWIPE) { st.ask = 2; st.askN = TOUCH.ASK_TICKS; }
+    }
     if (p.ctl === 'stick') {
       let ox = e.clientX - st.cx, oy = e.clientY - st.cy;
       const l = Math.hypot(ox, oy), R = TOUCH.R;
@@ -275,7 +283,10 @@ export function createTouch({ getFrameRect, onTap = null, onPause = null, onZoom
     if (p.ctl === 'y') tc.thru = false;
     if (p.ctl === 's') tc.sprint = false;
     if (p.ctl === 'k') tc.keeper = false;
-    if (p.ctl === 'd') tc.dribble = false;
+    if (p.ctl === 'd') {
+      if (tc.dribble && !st.ask && !tc.guard && e.type === 'pointerup') st.drib = 0;   // U17/R2, U92: a tap = the dribbling move (its pulse starts at the next update())
+      tc.dribble = false; tc.guard = false;
+    }
     if (p.ctl === 'tap' && onPointer) { const f = toFrame(e.clientX, e.clientY); onPointer(e.type === 'pointerup' ? 'pup' : 'pcancel', f ? f[0] : -1, f ? f[1] : -1, e.pointerType, e.clientX, e.clientY, 0); }
     if (p.ctl === 'tap' && onTap && e.type === 'pointerup') {
       const f = getFrameRect();
@@ -372,7 +383,7 @@ export function createTouch({ getFrameRect, onTap = null, onPause = null, onZoom
   }
 
   Object.assign(tc, {
-    setMode(m) { if (tc.mode !== m) { tc.mode = m; st.dirty = true; if (m !== 'play') { tc.fire = tc.fire2 = tc.shoot = tc.thru = tc.sprint = tc.keeper = tc.dribble = tc.dribSpr = tc.dribActive = false; st.drib = -1; } } },
+    setMode(m) { if (tc.mode !== m) { tc.mode = m; st.dirty = true; if (m !== 'play') { tc.fire = tc.fire2 = tc.shoot = tc.thru = tc.sprint = tc.keeper = tc.dribble = tc.dribSpr = tc.dribActive = tc.guard = tc.askRun = tc.askNear = false; st.drib = -1; } } },
     hide() { if (tc.active) { tc.active = false; st.dirty = true; } },
     update() {
       // U21: touch long press → onCtx once (a still finger, not a pinch, not on a play control)
@@ -386,6 +397,10 @@ export function createTouch({ getFrameRect, onTap = null, onPause = null, onZoom
       // U17/R2: DRIBBLE pulse, one step per sim tick (input.poll runs once per tick before the sticks are read)
       if (st.drib >= 0 && st.drib < DRIB_PULSE) { tc.dribActive = true; tc.dribSpr = dribblePulse(st.drib); st.drib++; st.dirty = true; }
       else { tc.dribActive = false; tc.dribSpr = false; st.drib = -1; }
+      // U92: D held = guard; a swipe = its ask bit for ASK_TICKS ticks
+      tc.guard = tc.dribble && now() - st.dT >= TOUCH.D_TAP_S * 1000;
+      tc.askRun = st.askN > 0 && st.ask === 1; tc.askNear = st.askN > 0 && st.ask === 2;
+      if (st.askN > 0) st.askN--;
       if (tc.fire) { st.fireHeld++; if (st.fireHeld >= TOUCH.AUTO_RELEASE_S * 60) { tc.fire = false; } st.dirty = true; }
       draw();
     },

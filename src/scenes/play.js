@@ -284,6 +284,7 @@ export async function createPlay({ T, teams, renderer, input = null, lib = null,
         hudOpts.refCard = mv ? mv.referee.card : null;   // U3: card in the referee's hand
         // U9 (D-U9-2): the NEXT-switch markers come from the sim context that stepped this state
         hudOpts.swNext = (online ? (session.host?.sim ?? session.guest?.sim) : sim)?.swNext ?? null;
+        { const sx = online ? (session.host?.sim ?? session.guest?.sim) : sim; hudOpts.open = sx?.open ?? null; hudOpts.push = sx?.push ?? null; }   // U92
         hudOpts.call = (online ? (session.host?.sim ?? session.guest?.sim) : sim)?.aiw?.call ?? null;
         hudOpts.BP = (online ? (session.host?.sim ?? session.guest?.sim) : sim)?.BP ?? null;   // U23: the live ball model for the through-pass aim line   // U15: team-mates calling for the ball
         // U17 J2 (D-U17-J2-6): the position aid of the single player (OPTIONS POSITION AID: hudOpts.posAidOn)

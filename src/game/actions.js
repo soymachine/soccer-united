@@ -25,6 +25,7 @@ import {
   REQ, cos, sin, atan2, wrapAngle, DEG, sqrt, abs, clamp, lerp, lerp2, dist, distToSeg, isScripted, isBusy, isFloored,
   attackGoalY, attackAngle, isGK, setControl, slotFor, planSpeed, sincosAt, RESTART_LOFT, RESTART_THRU, RESTART_SHOT
 } from './common.js';
+import { GD, aimTouch, bodyMul, shielding } from './duel.js';   // U92
 import { skillDribble, stepSkill, coolSkill, skillStealMul, skillDuel } from './skills.js';   // U16/R1 dribbling moves
 
 const HELD = BALL_FLAGS.HELD;
@@ -1090,7 +1091,7 @@ export function stepActs(ctx, state) {
         else { p.vx *= 0.88; p.vy *= 0.88; }
         toApron(p);
         if (p.actT >= G.steal.hit_s[0] && p.actT <= G.steal.hit_s[1]) stealContact(ctx, state, i);
-        if (p.act === 'steal' && p.actT >= G.steal.dur_s) { p.act = 'idle'; p.actT = 0; }
+        if (p.act === 'steal' && p.actT >= G.steal.dur_s + stealLate(ctx, state, i)) { p.act = 'idle'; p.actT = 0; }
         break;
       case 'dive':
         p.x += p.vx * dt; p.y += p.vy * dt;
@@ -1201,6 +1202,14 @@ function robbed(state, i) {
   return aux.noOwnT > 0 && aux.noOwnId === i && state.players[i].ctrl < 0 && l >= 0 && state.players[l].ctrl >= 0 && state.players[l].team !== state.players[i].team;
 }
 
+/** U92 (D-U92-1): the verdict of a steal pressed out of a contain (ctl.gd GOOD / BAD), 0 = an ordinary steal. */
+function stealTiming(state, p) { const g = p.ctrl >= 0 ? state.ctl[p.ctrl].gd : 0; return g >= GD.GOOD ? g : 0; }
+/** U92: a contained steal that missed leaves him beaten this much longer. */
+function stealLate(ctx, state, i) {
+  const p = state.players[i];
+  return stealTiming(state, p) && state.aux.actHit & (1 << i) ? ctx.T.gameplay.duel?.contain?.miss_s ?? 0 : 0;
+}
+
 /** U72 (D-U72-3): a standing steal by player i: he lunges at the carrier's ball (see gameplay.steal). */
 function startSteal(ctx, state, i) {
   const p = state.players[i];
@@ -1227,20 +1236,43 @@ export function stealChance(ctx, o, q) {
   return clamp(pr, S.clamp[0], S.clamp[1]);
 }
 
+/** U92 (D-U92-1): won round the carrier's body the ball may lie beyond dribble.ownDist_m: it comes within it, or he would lose it at once. */
+function toFeet(ctx, p, b) {
+  const m = ctx.T.gameplay.dribble.ownDist_m * 0.8, dx = b.x - p.x, dy = b.y - p.y, d = sqrt(dx * dx + dy * dy);
+  if (d > m) { b.x = p.x + dx * m / d; b.y = p.y + dy * m / d; }
+}
+
+/** U92 (D-U92-1): a well-timed steal, and the carrier has just let the ball go (a sharp turn, a heavy touch): it is his if he reaches it. */
+function stealLoose(ctx, state, i) {
+  const p = state.players[i], b = state.ball, CT = ctx.T.gameplay.duel?.contain;
+  if (!CT || stealTiming(state, p) !== GD.GOOD || b.lastTeam === p.team || b.z > ctx.T.gameplay.dribble.ownMaxZ_m) return;
+  if (b.vx * b.vx + b.vy * b.vy > CT.loose_mps * CT.loose_mps || dist(p.x, p.y, b.x, b.y) > ctx.T.gameplay.steal.reach_m) return;
+  const v = b.lastTouch;
+  state.aux.actHit |= 1 << i;
+  gain(state, i); toFeet(ctx, p, b);
+  if (v < 0) return;
+  state.aux.noOwnId = v; state.aux.noOwnT = ctx.T.gameplay.steal.noOwn_s;
+  emit(ctx.events, state.tick, 'tackle', 'by', i, 'victim', v, 'won', 1, 'slide', 0);
+}
+
 /** U72: the foot of a standing steal meets the ball (one try per act). */
 function stealContact(ctx, state, i) {
   const G = ctx.T.gameplay, S = G.steal, p = state.players[i], b = state.ball, aux = state.aux, bit = 1 << i, v = b.owner;
-  if (state.phase !== 'play' || ctx.foulBy >= 0 || (aux.actHit & bit) || v < 0 || (b.flags & HELD)) return;
+  if (state.phase !== 'play' || ctx.foulBy >= 0 || (aux.actHit & bit) || (b.flags & HELD)) return;
+  if (v < 0) { stealLoose(ctx, state, i); return; }
   const o = state.players[v];
   if (o.team === p.team || (dist(p.x, p.y, b.x, b.y) > S.reach_m && dist(p.x, p.y, o.x, o.y) > S.bodyReach_m)) return;
   aux.actHit |= bit;
-  if (rand(state) < stealChance(ctx, o, p)) {
-    if (rand(state) < S.pokeP) {
+  const tm = stealTiming(state, p), CT = G.duel?.contain;   // U92
+  let pr = stealChance(ctx, o, p) * bodyMul(ctx, state, o, p);
+  if (tm && CT) pr = clamp(pr + (tm === GD.GOOD ? CT.good : -CT.bad), 0.05, 0.96);
+  if (rand(state) < pr) {
+    if (rand(state) < S.pokeP && tm !== GD.GOOD) {
       const a = p.actDir + (rand(state) - 0.5) * 1.6, s = lerp2(S.poke_mps, rand(state));
       noteLoss(state, o.team);
       b.owner = -1; kickBall(b, cos(a) * s, sin(a) * s, 0.5, 0, i); b.at.t = AT_NEVER;
       b.lastTouch = i; b.lastTeam = p.team; aux.passTo = -1; aux.shot = 0; aux.noDirect = 0;
-    } else gain(state, i);   // (gain ends the act: he has it at his feet)
+    } else { gain(state, i); if (tm === GD.GOOD) toFeet(ctx, p, b); }   // (gain ends the act: he has it at his feet)
     aux.noOwnId = v; aux.noOwnT = S.noOwn_s;
     emit(ctx.events, state.tick, 'tackle', 'by', i, 'victim', v, 'won', 1, 'slide', 0);
     return;
@@ -1755,7 +1787,9 @@ export function possession(ctx, state) {
           if (firstTouch(ctx, state, best, thr, rvx * rvx + rvy * rvy)) return;
         } else if (rvx * rvx + rvy * rvy <= thr * thr) {
           if (ctx.T.gameplay.tackle.contestRange_m > 0 && contestFoul(ctx, state, best)) return;
+          const own = b.lastTouch === best, iv = sqrt(b.vx * b.vx + b.vy * b.vy), ivx = iv > 0.1 ? b.vx / iv : 0, ivy = iv > 0.1 ? b.vy / iv : 0;
           gain(state, best, D.ownMaxZ_m);   // U11: a thigh / chest stop (ball above ownMaxZ_m) drops it at his feet
+          if (!own) aimTouch(ctx, state, best, sqrt(rvx * rvx + rvy * rvy), ivx, ivy);   // U92 (D-U92-2)
         }
       }
     }
@@ -1827,6 +1861,7 @@ function autoSteal(ctx, state) {
   for (let j = 0; j < state.players.length; j++) {
     const q = state.players[j];
     if (q.team === o.team || q.sentOff || isBusy(q) || q.act === 'skill') continue;   // U17/R2: a bitten defender (stepover) cannot steal
+    if (o.ctrl >= 0 && j === aux.noOwnId && aux.noOwnT > 0 && G.duel) continue;   // U92 (D-U92-1): the man a person has just robbed needs a moment to go back in
     const cx = q.x - o.x, cy = q.y - o.y, c2 = cx * cx + cy * cy;
     if (c2 <= CR2) near++;
     const qx = b.x - q.x, qy = b.y - q.y;
@@ -1838,6 +1873,8 @@ function autoSteal(ctx, state) {
     let pr = clamp(Tk.autoStealBase + Tk.autoStealPerPoint * (q.attr.tackling - o.attr.dribbling), Tk.autoStealClamp[0], Tk.autoStealClamp[1]) * mul;
     if (q.ctrl < 0) pr *= levelOf(ctx, state, q.team).stealMul;
     if (o.skCd > 0) pr *= skillStealMul(ctx, o);   // U16/R1: a dribbling move's risk / advantage window
+    pr *= bodyMul(ctx, state, o, q);               // U92: shielding, his body, a directed touch
+    if (ctx.push[q.team] > 0) pr *= 1 + ctx.push[q.team] * ctx.T.gameplay.duel.push.steal;   // U92
     if (SM > 0) pr *= (1 - SM * (1 - q.stamina)) * (1 + SM * (1 - o.stamina));   // U5-fix-game: tired legs (D-U5-fix-game-4)
     if (rand(state) < pr) { stealWin(ctx, state, j); return; }
   }
@@ -1933,7 +1970,7 @@ function challengeFoul(ctx, state, o) {
       pf = ((Tk.chBase + Tk.chBehind * behind + Tk.chSide * side + Tk.chCharge) * ch - Tk.foulPerTackling * q.attr.tackling) * ref;
       if (q.ctrl < 0) pf *= levelOf(ctx, state, q.team).chFoulMul ?? 1;
       if (q.ctrl < 0 && o.skCd > 0 && skillDuel(ctx, o)) pf *= G.skill.duelChargeFoulMul ?? 1;   // U18/R3: he reads the move, stays on his feet
-    } else if (q.ctrl < 0 && (behind || side)) {
+    } else if (q.ctrl < 0 && (behind || side) && !shielding(state, o)) {   // U92: nobody has beaten him, so no pull
       const end = defendedEnd(q.team, state.half);
       if (end === 1 ? o.y > LENGTH * 0.5 : o.y < LENGTH * 0.5) {
         pf = levelOf(ctx, state, q.team).tugP ?? 0; tug = 1;
@@ -1943,6 +1980,7 @@ function challengeFoul(ctx, state, o) {
     // U4-fix-game (D-U4-fix-game-5): a CPU defender at a HUMAN carrier who stands / shields (speed
     // < chStill_mps) plays for the ball (autoSteal); he neither keeps charging nor pulls him back
     if (q.ctrl < 0 && o.ctrl >= 0 && pf > 0 && o.vx * o.vx + o.vy * o.vy < stillV2) pf *= Tk.chStillMul ?? 1;
+    else if (q.ctrl < 0 && pf > 0 && shielding(state, o)) pf *= G.duel.shield.foulMul;   // U92: leaning on him is part of the duel
     // U30 P14 (D-U30-2, SIMULATION: tackle.boxFoulMul): defenders are careful in their own box (fewer penalties)
     if (pf > 0 && Tk.boxFoulMul !== undefined && objInPenaltyBox(o, defendedEnd(q.team, state.half))) pf *= Tk.boxFoulMul;
     if (!(pf > 0) || rand(state) >= pf) continue;

@@ -151,7 +151,9 @@ export const CTL_KEYS = Object.freeze(['fireT', 'prevFire', 'prevFire2', 'atKick
 // ball far (setup.humans[s].gkAssist, OPTIONS KEEPER ASSIST, default on); 0 otherwise
 export function makeCtl() { return stabilizeShape({ fireT: -1, prevFire: false, prevFire2: false, atKicker: -1, switchT: 0, aim: 0, nbT: -1, prevShoot: false, shootT: -1, lockK: -2,
   prevThru: false, loftT: -1, thruT: -1, assist: 0, asOwn: -2, tx: -1, ty: -1, gk: 0, prevGk: false, gkH: 0, solo: 0, call: 0, callT: -1, gkAuto: 0,
-  prevSpr: false, sprT: -1, sprA: 0 }); }   // U16/R1 (D-U16-R1-2): SPRINT held last tick; s since the first tap of a possible double tap (−1 none); his facing at that tap
+  prevSpr: false, sprT: -1, sprA: 0,
+  gd: 0, gdT: 0, prevAsk: 0, ask: 0, askT: -1, askId: -1 }); }   // U92 (duel.js): guard state and its time, ask bits held last tick, the order given (kind, s since, player)
+//   // U16/R1 (D-U16-R1-2): SPRINT held last tick; s since the first tap of a possible double tap (−1 none); his facing at that tap
 
 /**
  * Match bookkeeping (src/game/rules.js, actions.js, ai/*). All numbers.
@@ -259,13 +261,15 @@ export const hasConditions = (a) => !!(a && (a.surf || a.wthr || a.windX || a.wi
  * Append only.
  */
 export const RULE_AUX_KEYS = Object.freeze(['rSubs', 'bpRule', 'bpBan', 'bpBy', 'bpT', 'sim',
-  'advBy', 'advOn', 'advX', 'advY', 'advT', 'advCard', 'advWhy', 'lostM', 'addM', 'injMask', 'indir']);
+  'advBy', 'advOn', 'advX', 'advY', 'advT', 'advCard', 'advWhy', 'lostM', 'addM', 'injMask', 'indir',
+  'mom']);   // U92 (D-U92-6): who has the wind behind, −1 team 1 .. 1 team 0 (duel.stepPush)
 /** U21 rule keys hashed in the rules block (U26 `sim` is hashed on its own, so rule matches hash as before). */
 const RULE_HASH_N = 5;
 /** True when the aux holds a per-match rule (hash). */
 export const hasRules = (a) => !!(a && (a.rSubs || a.bpRule));
 /** U75: true when an advantage, lost / added time or an injury is on (hash, FULL tail). */
 export const hasLive = (a) => !!(a && (a.advBy || a.lostM || a.addM || a.injMask || a.indir));
+const MOM_AT = RULE_AUX_KEYS.indexOf('mom');   // U92: hashed on its own
 const LIVE_N0 = 6;   // RULE_AUX_KEYS from here on are the U75 block
 /** setup.rules.maxSubs → aux.rSubs (integer 1..11; anything else 0 = the tuning value). */
 function rulesSubs(setup) {
@@ -300,7 +304,7 @@ export function makeAux(setup = {}, rngState = 0) {
     surf: cd.surf, wthr: cd.wthr, windX: cd.windX, windY: cd.windY,
     rSubs: rulesSubs(setup), bpRule: setup.rules?.backPass ? 1 : 0, bpBan: 0, bpBy: -1, bpT: 0,   // U21
     sim: setup.sim ? 1 : 0,   // U26
-    advBy: 0, advOn: 0, advX: 0, advY: 0, advT: 0, advCard: 0, advWhy: 0, lostM: 0, addM: 0, injMask: 0, indir: 0,   // U75, U78
+    advBy: 0, advOn: 0, advX: 0, advY: 0, advT: 0, advCard: 0, advWhy: 0, lostM: 0, addM: 0, injMask: 0, indir: 0, mom: 0,   // U75, U78, U92
     ...(setup.knockout && setup.firstLeg ? { leg: 1, leg0: setup.firstLeg[0] | 0, leg1: setup.firstLeg[1] | 0 } : {}),   // U65: the second leg of a tie
   });
 }
@@ -661,6 +665,7 @@ function copyMatch(d, s) {
     e.gk = c.gk ?? 0; e.prevGk = c.prevGk ?? false; e.gkH = c.gkH ?? 0;   // U11
     e.prevSpr = c.prevSpr ?? false; e.sprT = c.sprT ?? -1; e.sprA = c.sprA ?? 0;   // U16/R1
     e.solo = c.solo ?? 0; e.call = c.call ?? 0; e.callT = c.callT ?? -1; e.gkAuto = c.gkAuto ?? 0;   // U16 J1; U17 J2
+    e.gd = c.gd ?? 0; e.gdT = c.gdT ?? 0; e.prevAsk = c.prevAsk ?? 0; e.ask = c.ask ?? 0; e.askT = c.askT ?? -1; e.askId = c.askId ?? -1;   // U92
   }
   const x = s.aux, y = d.aux;
   y.started = x.started; y.ref = x.ref; y.halfLen = x.halfLen; y.firstKick = x.firstKick; y.kickId = x.kickId; y.kickT = x.kickT;
@@ -681,7 +686,7 @@ function copyMatch(d, s) {
   y.rSubs = x.rSubs ?? 0; y.bpRule = x.bpRule ?? 0; y.bpBan = x.bpBan ?? 0; y.bpBy = x.bpBy ?? -1; y.bpT = x.bpT ?? 0;   // U21
   y.sim = x.sim ?? 0;   // U26
   y.advBy = x.advBy ?? 0; y.advOn = x.advOn ?? 0; y.advX = x.advX ?? 0; y.advY = x.advY ?? 0; y.advT = x.advT ?? 0;   // U75
-  y.advCard = x.advCard ?? 0; y.advWhy = x.advWhy ?? 0; y.lostM = x.lostM ?? 0; y.addM = x.addM ?? 0; y.injMask = x.injMask ?? 0; y.indir = x.indir ?? 0;
+  y.advCard = x.advCard ?? 0; y.advWhy = x.advWhy ?? 0; y.lostM = x.lostM ?? 0; y.addM = x.addM ?? 0; y.injMask = x.injMask ?? 0; y.indir = x.indir ?? 0; y.mom = x.mom ?? 0;
   if (x.leg || y.leg) { y.leg = x.leg ?? 0; y.leg0 = x.leg0 ?? 0; y.leg1 = x.leg1 ?? 0; }   // U65
   for (let t = 0; t < 2; t++) {
     const st = s.tac[t], dt = d.tac[t];
@@ -809,6 +814,7 @@ export function hashState(state) {
       if (c.gk || c.prevGk || c.gkH) h.u32(5).i32(c.gk | 0).bool(!!c.prevGk).i32(c.gkH | 0);   // U11: only when used
       if (c.prevSpr || (c.sprT ?? -1) >= 0) h.u32(6).bool(!!c.prevSpr).q(c.sprT ?? -1, Q.TIME).q(c.sprA ?? 0, Q.TIME);   // U16/R1: only when used
       if (c.solo || c.call || (c.callT ?? -1) >= 0) h.u32(7).i32((c.solo | 0) | ((c.gkAuto | 0) << 1)).i32(c.call | 0).q(c.callT ?? -1, Q.TIME);   // U16 J1: only when used
+      if (c.gd || c.gdT || c.prevAsk || c.ask) h.u32(92).i32(c.gd | 0).q(c.gdT ?? 0, Q.TIME).i32(c.prevAsk | 0).i32(c.ask | 0).q(c.askT ?? -1, Q.TIME).i32(c.askId ?? -1);   // U92: only when used
     }
   } else h.u32(0);
   if (state.aux) { const a = state.aux; for (let i = 0; i < AUX_KEYS.length; i++) h.q(a[AUX_KEYS[i]], Q.TIME); } else h.u32(0);
@@ -820,7 +826,8 @@ export function hashState(state) {
   // U21 per-match rules: hashed only when a rule is set (matches without setup.rules unchanged)
   if (hasRules(state.aux)) { const a = state.aux; h.u32(21); for (let i = 0; i < RULE_HASH_N; i++) h.q(a[RULE_AUX_KEYS[i]] ?? 0, Q.TIME); }
   if (state.aux && state.aux.sim) { h.u32(26); h.q(state.aux.sim, Q.TIME); }   // U26 SIMULATION match
-  if (hasLive(state.aux)) { const a = state.aux; h.u32(75); for (let i = LIVE_N0; i < RULE_AUX_KEYS.length; i++) h.q(a[RULE_AUX_KEYS[i]] ?? 0, Q.TIME); }   // U75
+  if (hasLive(state.aux)) { const a = state.aux; h.u32(75); for (let i = LIVE_N0; i < MOM_AT; i++) h.q(a[RULE_AUX_KEYS[i]] ?? 0, Q.TIME); }   // U75
+  if (state.aux && state.aux.mom) h.u32(92).q(state.aux.mom, Q.TIME);   // U92
   const rf = state.referee;   // U3: the referee is sim state (absent in pre-U3 states: 0 marker)
   if (rf) h.u32(1).q(rf.x, Q.POS).q(rf.y, Q.POS).q(rf.vx, Q.VEL).q(rf.vy, Q.VEL).q(rf.face, Q.TIME).u32(indexOf(REF_ACTS, rf.act)).q(rf.actT, Q.TIME).i32(rf.target).u32(rf.next | 0);
   else h.u32(0);
@@ -838,13 +845,16 @@ export function createInput() { return { ang: 0, mag: 0, fire: false, fire2: fal
 // the InputFrame angle convention) = a flick; ZIG + d = a side-to-side flick starting toward d (stepover feinting
 // that way); SPIN + o·2 + w (o = 0..7 the octant the stick ends at, w = 1 when the sweep went the way the angle
 // grows) = a half circle (roulette); R3 = the stick pressed (stepover, side automatic).
-export const SKREQ = Object.freeze({ NONE: 0, FLICK: 1, ZIG: 17, SPIN: 33, R3: 49, MAX: 49 });
+export const SKREQ = Object.freeze({ NONE: 0, FLICK: 1, ZIG: 17, SPIN: 33, R3: 49, MAX: 49,
+  BITS: 56, GUARD: 1, ASK_RUN: 2, ASK_NEAR: 4 });   // U92 (D-U92-1): 56 + bits = the duel buttons (guard held, ask for a run / for support), 57..63
+/** A valid skReq code, or 0. */
+export const skReqOk = (q) => (q > 0 && (q <= SKREQ.MAX || (q > SKREQ.BITS && q <= SKREQ.BITS + 7)) ? q | 0 : 0);
 
 /** Build an InputFrame from a stick vector (any length; clamped to 1). */
 export function inputFromVector(dx, dy, fire = false, fire2 = false, out = createInput(), shoot = false, thru = false, sprint = false, keeper = false, skReq = 0) {
   const l = Math.sqrt(dx * dx + dy * dy);
   out.fire = !!fire; out.fire2 = !!fire2; out.shoot = !!shoot; out.thru = !!thru; out.sprint = !!sprint; out.keeper = !!keeper;
-  out.skReq = skReq > 0 && skReq <= SKREQ.MAX ? skReq | 0 : 0;   // U56
+  out.skReq = skReqOk(skReq);   // U56, U92
   if (l < 1e-6) { out.ang = 0; out.mag = 0; return out; }
   out.ang = Math.round((atan2(dy, dx) / TAU) * 256) & 255;
   const m = Math.round((l > 1 ? 1 : l) * 15);
@@ -869,7 +879,7 @@ export function decodeInput(bytes, offset = 0, out = createInput()) {
   out.ang = bytes[offset]; const b = bytes[offset + 1];
   out.mag = b >> 4; out.fire = (b & BUTTONS.FIRE) !== 0; out.fire2 = (b & BUTTONS.FIRE2) !== 0; out.shoot = (b & BUTTONS.SHOOT) !== 0; out.thru = (b & BUTTONS.THRU) !== 0;
   out.sprint = (bytes[offset + 2] & BUTTONS2.SPRINT) !== 0; out.keeper = (bytes[offset + 2] & BUTTONS2.KEEPER) !== 0;
-  const q = bytes[offset + 2] >> 2; out.skReq = q <= SKREQ.MAX ? q : 0;   // U56 (codes above MAX: none)
+  out.skReq = skReqOk(bytes[offset + 2] >> 2);   // U56, U92 (codes without a meaning: none)
   return out;
 }
 

@@ -38,6 +38,7 @@ import { receiveSpot } from './intercept.js';   // U26 (P3): the pass receiver w
 import { laneMarginR } from './lanes.js';
 import { FX, dutyRow } from '../tactics.js';
 import { diveHeadTarget } from '../actions.js';
+import { ASK, askOf, shielding } from '../duel.js';   // U92
 
 export { initAI, formationTarget, ROLE };
 
@@ -152,7 +153,7 @@ function offBall(ctx, state, i, poss, sposs) {
     case ROLE.OFFER: {
       // U15: come short to offer the carrier a passing line
       offerTarget(ctx, state, i, _t);
-      moveToT(ctx, state, i, _t, false, -1);
+      moveToT(ctx, state, i, _t, askOf(state, i) === ASK.NEAR, -1);   // U92: asked for, he comes running
       return;
     }
     case ROLE.DOUBLE:
@@ -520,7 +521,7 @@ function maybeSlide(ctx, state, i, poss) {
   // is challenged on foot (autoSteal), rarely slid into: the ball is at his feet, so a slide is a foul.
   // Human carriers only, so CPU v CPU balance (fun.mjs fouls / cards / set-piece goals) is unchanged
   const sv = RA.slideStill_mps ?? 0;
-  const still = o.ctrl >= 0 && o.vx * o.vx + o.vy * o.vy < sv * sv ? RA.slideStillMul ?? 1 : 1;
+  const still = o.ctrl >= 0 && (o.vx * o.vx + o.vy * o.vy < sv * sv || shielding(state, o)) ? RA.slideStillMul ?? 1 : 1;
   // U9-fix: no slide that would carry him more than slideOut_m over the touch / goal line (a slide at a
   // winger running along the line went 6–8 m off the pitch). Its end point: the slide (v0 = max(v,
   // slideMinV) + slideBoost, slideDecel over slideDuration) plus the floor drift (× 0.85 per tick).

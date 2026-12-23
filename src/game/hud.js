@@ -50,6 +50,11 @@ export const MARK_HOLLOW = shape(['#######', '.#...#.', '..#.#..', '...#...']);
 /** U9 (D-U9-2): NEXT-switch marker (the mate a switch gives now): a small 5×3 triangle, P1 solid / P2 hollow. */
 export const NEXT_SOLID = shape(['#####', '.###.', '..#..']);
 export const NEXT_HOLLOW = shape(['#####', '.#.#.', '..#..']);
+// U92 (D-U92-1): the player who guards (contain / shield) has a bracket each side of his marker; while the ball is there
+// to be won the marker turns white under a '!'
+export const GUARD_L = shape(['##', '#.', '#.', '##']), GUARD_R = shape(['##', '.#', '.#', '##']);
+export const STEAL_NOW = shape(['##', '##', '##', '..', '##']);
+export const PUSH_UP = shape(['..#..', '.###.', '#####']);   // beside the score: this side has the wind behind (duel.pushOf)
 // U15: raised hand over a CPU team-mate calling for the ball (winger run, sim ctx.aiw.call)
 // U17 J2 (D-U17-J2-6): position aid — a dotted chalk ring on the grass at the solo player's tactical spot (the dots
 // are part of the shape: it moves as one rigid sprite, never re-dithers) and a small arrow by his feet when he is far
@@ -405,7 +410,7 @@ export function createHud({ T, setup, palette = null }) {
     PIP.x1 = w - 5; PIP.y1 = h - 5;
   }
   /** Marker / arrow for human slot k (0 = P1 solid U1, 1 = P2 hollow U2). */
-  function drawMarker(L, state, prev, alpha, cam, k, tick) {
+  function drawMarker(L, state, prev, alpha, cam, k, tick, open = null) {
     const id = state.ctrlOf[k];
     if (id < 0) return;
     const ink = U[k] >= 0 ? U[k] : IDX.WHITE;
@@ -427,6 +432,16 @@ export function createHud({ T, setup, palette = null }) {
     const down = p.act === 'down' || p.act === 'getup' || p.act === 'roll';
     if (down && (tick & 15) >= 8) return;               // stunned: 8 on / 8 off (U4: also while getting up)
     if (!down && sw >= 0 && sw < T_SWITCH_BLINK && (sw & 7) >= 4) return;   // switch: 4 on / 4 off
+    if (cl && cl.gd > 0 && state.phase === 'play' && gy - markerUp - 8 >= 1) {   // U92
+      const now = open !== null && open[k] > 0, my = gy - markerUp;
+      drawShape(L, GUARD_L, x - 7, my, now ? IDX.WHITE : ink); drawShape(L, GUARD_R, x + 6, my, now ? IDX.WHITE : ink);
+      if (now) {
+        fillRect(L, x - 2, my - 8, x + 1, my - 2, IDX.BLACK);
+        drawShape(L, STEAL_NOW, x - 1, my - 7, IDX.WHITE);
+        drawShape(L, MARK_SOLID, x - 3, my, IDX.WHITE);
+        return;
+      }
+    }
     drawShape(L, k ? MARK_HOLLOW : MARK_SOLID, x - 3, gy - markerUp, ink);   // above the head: 18 px legacy, ×worldScale (U1)
   }
 
@@ -1173,7 +1188,8 @@ export function createHud({ T, setup, palette = null }) {
    *       pips (team-mate edge pips, default true; camera.matePips),
    *       roots (CharacterDraw[] whose rootPx anchors the markers, as drawn),
    *       refCard (U3: view/referee.js rv.card, the card in the referee's hand),
-   *       swNext (U9: [slot 0, slot 1] mate index a switch gives now, sim ctx.swNext; next: false hides) }
+   *       swNext (U9: [slot 0, slot 1] mate index a switch gives now, sim ctx.swNext; next: false hides),
+   *       open (U92: [slot 0, slot 1] the ball is there to be won, sim ctx.open), push (U92: how much each side pushes, sim ctx.push) }
    */
   function draw(L, o) {
     const state = o.state, tick = state.tick, cam = o.camPx;
@@ -1191,7 +1207,7 @@ export function createHud({ T, setup, palette = null }) {
         if (o.posAid && o.posAid.on) drawPosAid(L, state, o.prev, o.alpha ?? 1, cam, o.posAid);   // U17 J2 (under the markers)
         drawInjured(L, state, o.prev, o.alpha ?? 1, cam, tick);
         drawStars(L, state, o.prev, o.alpha ?? 1, cam);   // U83
-        for (let k = 0; k < 2; k++) drawMarker(L, state, o.prev, o.alpha ?? 1, cam, k, tick);
+        for (let k = 0; k < 2; k++) drawMarker(L, state, o.prev, o.alpha ?? 1, cam, k, tick, o.open ?? null);
         for (let k = 0; k < 2; k++) drawBallArrow(L, state, o.prev, o.alpha ?? 1, cam, k, !!o.radar);   // U16 J1
         // U9: NEXT-switch markers and the charge bars
         if (o.swNext && o.next !== false) for (let k = 0; k < 2; k++) drawNext(L, state, o.prev, o.alpha ?? 1, cam, k, o.swNext[k], tick);
@@ -1209,7 +1225,10 @@ export function createHud({ T, setup, palette = null }) {
         const id = b.owner >= 0 ? b.owner : (tick - s.lostTick < T_HOLDER_AFTER ? s.lastOwner : -1);
         if (id >= 0) { const str = holderText(id, state); textBox(L, str, 6, holderInk[state.players[id].team]); if (traits[id]) drawStarName(L, id, 6 + textWidth(str), tick); }
         // U24 (D-U24-3, owner: the score always on screen while playing): a compact score box left of the clock
-        if (o.score !== false) { const sc = scoreText(state); textBox(L, sc, FW - 6 - textWidth(clockText(state)) - 8 - textWidth(sc), IDX.WHITE); }
+        if (o.score !== false) { const sc = scoreText(state); const sx = FW - 6 - textWidth(clockText(state)) - 8 - textWidth(sc); textBox(L, sc, sx, IDX.WHITE);
+          // U92 (D-U92-6): an arrow under the side that is pushing
+          const pu = o.push, t = pu ? (pu[0] >= pu[1] ? 0 : 1) : 0;
+          if (pu && pu[t] >= 0.3 && state.phase === 'play') { const ax = t === 0 ? sx + 6 : sx + textWidth(sc) - 11; drawShape(L, PUSH_UP, ax + 1, 18, IDX.BLACK); drawShape(L, PUSH_UP, ax, 17, shirt[t]); } }
       }
       drawTextR(L, clockText(state), FW - 6, 6, IDX.WHITE);
     }
