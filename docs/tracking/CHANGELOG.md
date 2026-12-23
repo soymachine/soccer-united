@@ -6517,3 +6517,8 @@ Stream G2 (UI-U21 §6.1 row G2): every INTERNATIONAL CUP screen and the TEAM EDI
 - Tests: new `tests/u91-prospects.test.mjs` (5). All 205 test files pass.
 - Images: `rounds/U91/`.
 - Open: a real one reaches 80 at 20-22, so before 1995 they are promises, not stars. Born 1985-1988 not included. After 2002 only invented ones arrive.
+
+## Release 0.25.0 — 2026-12-23
+- Contents: U91 (real youngsters of 1991-2002 in the manager, players abroad, stable world).
+- Deployed to Firebase hosting (version 3ea88d2651b6904b) and merged into main. PROTO stays 22.
+- Verified live: version.js 0.25.0, the 13 changed files identical to the branch, /.env and the manager cache 404, no console errors on desktop and mobile.
