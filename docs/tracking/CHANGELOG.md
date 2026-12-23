@@ -6463,3 +6463,8 @@ Stream G2 (UI-U21 §6.1 row G2): every INTERNATIONAL CUP screen and the TEAM EDI
 - Balance, computer against computer, 96 matches before and after: goals 0.90 to 1.15, shots 8.5 to 9.1, fouls 9.6 to 7.5. Red cards looked higher there (0.12 to 0.29), but over 120 matches with varied sides they are the same with and without styles (25 and 26).
 - Video `rounds/U86/novedades.mp4`.
 - Open: the grounds have not been measured on a slow phone; the report covers club matches, not national teams; the player career still has one place.
+
+## Release 0.23.0 — 2026-12-23
+- Contents: U83-U87 (stars, CPU styles, grounds, five manager careers, rival report; the era study is a document only).
+- Deployed to Firebase hosting (version 119570c954fe004b) and merged into main. PROTO 21: both players online need this version.
+- Verified live: version.js 0.23.0, the 34 changed files identical to the branch, /.env 404, no console errors on desktop and mobile.
