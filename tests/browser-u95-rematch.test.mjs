@@ -14,13 +14,12 @@ test('pause options: the note, and REMATCH with the new options', { timeout: 900
     const info = () => page.evaluate(() => { const s = window.__SU.game.match().state, a = s.aux; return { pitch: a.pitch, sim: a.sim, half: a.halfLen, offside: window.__SU.game.match().setup.offside, tick: s.tick, home: window.__SU.game.match().setup.home, humans: s.ctrlOf.map((x) => x >= 0) }; });
     await page.evaluate(() => { const o = window.__SU.game.options; o.mode = 'arcade'; o.pitchSize = 'classic'; o.halfLength = 150; o.offside = true; return window.__SU.game.startMatch({ mode: 'cpu', home: 'ESP', away: 'ITA', humanSide: 0, offside: true }); });
     const a = await info(); assert.equal(a.pitch, 1);
-    const notes = await page.evaluate(() => {
-      const g = window.__SU.game, M = g.menus, out = [];
-      g.actions('pause'); if (M.screen !== 'pause') M.go('pause'); M.go('options'); out.push(M.nextNote);
-      return out;
-    });
-    assert.deepEqual(notes, [null], 'nothing changed, nothing said');
-    const st = (n) => page.evaluate((k) => { window.__SU.loop.stepN(k); const M = window.__SU.game.menus; return M.nextNote; }, n);
+    await page.waitForFunction(() => window.__SU.game.flow() === 'match:play' && window.__SU.game.match().state.tick > 30, null, { polling: 50 });
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => window.__SU.game.menus.screen === 'pause', null, { polling: 50 });
+    assert.equal(await page.evaluate(() => { const M = window.__SU.game.menus; M.go('options'); return M.nextNote; }), null, 'nothing changed, nothing said');
+    const st = (n) => page.evaluate((k) => { window.__SU.loop.stepN(k); window.__SU.scene.render(1, 0); return window.__SU.game.menus.nextNote; }, n);
+    await st(6);
     let note = null;
     for (let k = 0; k < 24 && note !== 'pitchSize'; k++) {   // down the list, every row one step forth (and back when it is not this one)
       await page.keyboard.press('ArrowRight'); note = await st(3); if (note === 'pitchSize') break;
