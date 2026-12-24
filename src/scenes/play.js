@@ -28,7 +28,7 @@
 //         state.aux.rSubs / bpRule; absent = gameplay.match.maxSubs and no back-pass rule) }
 // layout (optional, U2): main.js layout; the camera / HUD follow layout.fw × layout.fh
 // (the variable fill frame) at every render; without it the view is 320×256.
-// Inputs: human slot s reads input.player(s) (keyboard binding, pad s, touch for P1).
+// Inputs: human slot s reads input.player(s) (keyboard binding, his pad: gamepad.js forSlot, touch for P1).
 
 import { DEFAULT_ADS } from '../engine/render/boards.js';   // U65
 import { stadiumOf, stadiumMargin } from '../game/stadiums.js';   // U84
@@ -123,6 +123,7 @@ export async function createPlay({ T, teams, renderer, input = null, lib = null,
   const cam = createCamera(T, { w: fw0, h: fh0 });
   if (ground) cam.setMargin(stadiumMargin(ground));
   // U16 J1 (D-U16-J1-3): single-player mode — the camera frames the local human's one player too
+  const alone = online || !(humans && humans[0] && humans[1]);   // U93: one human at this screen: whichever pad he picks up
   const soloSlot = humans ? humans.findIndex((h) => h && h.solo) : -1;
   if (soloSlot >= 0) cam.setSolo(soloSlot);
   cam.reset(state);
@@ -141,7 +142,7 @@ export async function createPlay({ T, teams, renderer, input = null, lib = null,
     if (!input) return null;
     // U7 (owner: "online player 2 should move with the arrows, not WASD"): online the one local
     // human always reads the P1 controls (arrows + Space / X / Z, pad 0, touch), whatever the slot
-    input.player(online ? 0 : slot, vec);
+    input.player(online ? 0 : slot, vec, alone);
     // no human kick-off while the camera still pans to the ball (the 1.4 s intro pan,
     // post-goal pans): the buttons read as released until it arrives (B3-fix-ui)
     if (state.phase === 'kickoff' && cam.mode === 'pan') { vec.fire = false; vec.fire2 = false; vec.shoot = false; vec.thru = false; }
@@ -171,7 +172,7 @@ export async function createPlay({ T, teams, renderer, input = null, lib = null,
     let hit = false;
     for (let k = 0; k < 2; k++) {
       if (!humans[k] || !input) continue;
-      input.player(online ? 0 : k, vec);
+      input.player(online ? 0 : k, vec, alone);
       const f = !!(vec.fire || vec.fire2 || vec.shoot || vec.thru);
       if (f && !fireWas[k]) hit = true;
       fireWas[k] = f;
@@ -225,7 +226,7 @@ export async function createPlay({ T, teams, renderer, input = null, lib = null,
       if (soloSlot >= 0) {
         let look = false;
         if (pr.qaLook != null) look = !!pr.qaLook;
-        else if (input) { input.player(online ? 0 : soloSlot, vec); look = !!vec.look; }
+        else if (input) { input.player(online ? 0 : soloSlot, vec, alone); look = !!vec.look; }
         cam.setLook(look);
       }
       if (drill?.info) {                              // U78: each attempt starts framed; crosses and keeper on a fixed view

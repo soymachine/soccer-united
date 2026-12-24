@@ -8,7 +8,7 @@
 //               tabPrev tabNext auto (U5: Q/E/Tab, Y; pad LB/RB, Y)
 //               pdown pmove pup pcancel { x, y, kind } (U6: menu pointer drag, frame px; a pup is followed by the tap)
 //   inp.textEntry(on, { full })        // U6: full = any printable char, case kept (team editor names / URLs)
-//   inp.player(slot, out)               // out = { dx, dy, fire, fire2, shoot, thru, sprint, keeper, look, skReq } for human slot 0 / 1
+//   inp.player(slot, out, alone)               // out = { dx, dy, fire, fire2, shoot, thru, sprint, keeper, look, skReq } for human slot 0 / 1
 //                                       // (U56: skReq = pad right-stick dribble request, rstick.js; inp.rstick / setRstick(on))
 //   inp.setMode('menu' | 'play' | 'watch')   // touch overlay only in play; watch (U88) = play without it
 //   inp.textEntry(on)                   // hidden <input> to raise the OS keyboard (room code, touch)
@@ -335,7 +335,7 @@ export function createInput({ getFrameRect, bindings = DEFAULT_BINDINGS, padMap 
     get rstick() { return pads.rstick; },          // U56: right-stick dribble gestures on / off
     setRstick(on) { pads.setRstick(on); },
     capturePad(on) { pads.capture(on); },
-    player(slot, out) {
+    player(slot, out, alone = false) {   // alone: the only human at this screen (U93: any pad is his)
       const B = bindings[slot];
       let dx = (anyDown(B.right) ? 1 : 0) - (anyDown(B.left) ? 1 : 0), dy = (anyDown(B.down) ? 1 : 0) - (anyDown(B.up) ? 1 : 0);
       let fire = anyDown(B.fire), fire2 = anyDown(B.fire2), shoot = B.shoot ? anyDown(B.shoot) : false, thru = B.thru ? anyDown(B.thru) : false, sprint = B.sprint ? anyDown(B.sprint) : false;
@@ -343,7 +343,7 @@ export function createInput({ getFrameRect, bindings = DEFAULT_BINDINGS, padMap 
       let look = B.look ? anyDown(B.look) : false;         // U17 J2
       let skReq = 0;                                       // U56
       let guard = B.guard ? anyDown(B.guard) : false, askRun = B.askRun ? anyDown(B.askRun) : false, askNear = B.askNear ? anyDown(B.askNear) : false;   // U92
-      const p = pads.state(slot);
+      const p = pads.forSlot(slot, alone);
       if (p.connected) {
         if (p.dx || p.dy) { dx = p.dx; dy = p.dy; }
         fire = fire || p.fire; fire2 = fire2 || p.fire2 || p.sw; shoot = shoot || p.shoot; thru = thru || p.thru || p.sw;   // U9: LB/RB = FIRE2 + THRU (switch)

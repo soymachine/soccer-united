@@ -6546,3 +6546,11 @@ Stream G2 (UI-U21 §6.1 row G2): every INTERNATIONAL CUP screen and the TEAM EDI
 - Contents: U92 (contain and timed steal, directed first touch, shield, asks, loose balls, push).
 - Deployed to Firebase hosting (version 9eb5fa70969e65e0) and merged into main. PROTO 23: both players online need this version.
 - Verified live: version.js 0.26.0, the 20 changed files identical to the branch, /.env and the manager cache 404, no console errors on desktop and mobile.
+
+## U93/pad-fix — 2026-12-24
+- Owner: "ahora no puedo controlar los jugadores con el gamepad". Reproduced on the live 0.26.0 with simulated pads; which case is the owner's is not known.
+- Cause 1 (older than 0.26.0): only the pad on port 0 moved player 1, while every pad moves the menus. A pad the browser puts on another port did nothing in the match. Now, with one human at the screen, the pad used last is his; with two, pads go in port order without holes (`gamepad.js` forSlot, `play.js`).
+- Cause 2 (new in 0.26.0): LT alone became GUARD, so a trigger that does not rest at 0 contained or shielded all the time and took over the player. LT now counts only after it has been seen released, and not while stuck half way (`gamepad.js`).
+- Also: a pad whose connection event came before the page was listening is found; SPRINT moved to LT no longer takes the keeper with itself.
+- Verified: 7 simulated pads in the browser (normal, two resting triggers, port 1, port 1 beside an idle one, old saved map, non-standard) follow the four directions; before, 4 of them did not. New `tests/u93-pad.test.mjs` (6).
+- Open: not tried with a real pad.

@@ -2818,3 +2818,6 @@ browser tests.
 
 ## D-U92-7 — new state is hashed and sent only when used; SIMULATION keeps its calibration (2026-12-23)
 - Protocol 23. The computer's side of the round is off in the simulation overlay.
+
+## D-U93-1 — the port is not the player (2026-12-24)
+- Browsers keep a pad on its old port after a reconnection. One human at the screen plays with whichever pad he touches; two take them in port order.

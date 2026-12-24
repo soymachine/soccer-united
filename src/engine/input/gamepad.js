@@ -21,6 +21,8 @@
 
 const DEAD = 0.25;
 const KEEPER_GAP = 9;                       // polls: LT and RT pressed this close = the keeper combo, else guard + sprint (U92)
+const LT_STUCK = 360;                        // polls LT may stay half down without its value moving: beyond that it is a trigger that does not rest at 0 (U93)
+const RESCAN = 30;                           // polls between two looks for a pad whose 'gamepadconnected' was missed (U93)
 const REPEAT_FIRST = 18, REPEAT_EVERY = 6;   // ticks
 
 // ---- U24 (D-U24-6, owner: "change the actions to other buttons"): the in-match pad buttons are remappable ----
@@ -78,12 +80,15 @@ export function rebindPad(m, a, k) {
   return out;
 }
 
+/** A pad nobody holds (forSlot). */
+const NO_PAD = Object.freeze({ connected: false });
+
 export function createGamepads(nav = typeof navigator !== 'undefined' ? navigator : null, now = () => performance.now()) {
-  const pads = [0, 1, 2, 3].map(() => ({ connected: false, dx: 0, dy: 0, skReq: 0, guard: false, askRun: false, askNear: false, ltT: 0, rtT: 0, gest: createStickGestures(), fire: false, fire2: false, shoot: false, thru: false, sw: false, sprint: false, keeper: false, look: false, start: false,
+  const pads = [0, 1, 2, 3].map(() => ({ connected: false, dx: 0, dy: 0, skReq: 0, guard: false, askRun: false, askNear: false, ltT: 0, rtT: 0, ltOk: false, ltV: 0, ltS: 0, gest: createStickGestures(), fire: false, fire2: false, shoot: false, thru: false, sw: false, sprint: false, keeper: false, look: false, start: false,
     prev: { u: false, d: false, l: false, r: false, a: false, b: false, s: false, lb: false, rb: false, y: false, x: false, sel: false, lt: false, rt: false },
     cur: { u: false, d: false, l: false, r: false, a: false, b: false, s: false, lb: false, rb: false, y: false, x: false, sel: false, lt: false, rt: false },
     hold: 0, lastUse: 0 }));
-  let seen = false, map = copyPadMap(DEFAULT_PAD_MAP), capture = false, rstick = loadRstick();
+  let seen = false, scan = 0, mainPad = 0, map = copyPadMap(DEFAULT_PAD_MAP), capture = false, rstick = loadRstick();
   if (typeof window !== 'undefined') window.addEventListener('gamepadconnected', () => { seen = true; });
   // pads connected before this page loaded show up on the first button press as a gamepadconnected event too
   const gp = {
@@ -93,6 +98,20 @@ export function createGamepads(nav = typeof navigator !== 'undefined' ? navigato
     get rstick() { return rstick; },
     setRstick(on) { rstick = !!on; saveRstick(rstick); for (const p of pads) { p.gest.reset(); p.skReq = 0; } },
     state: (i) => pads[i],
+    /**
+     * U93: the pad of human slot `slot`. The browser gives a pad any of its four ports (it keeps the old one
+     * after a reconnection, a virtual device may hold the first), so the port is not the player. alone = the only
+     * human here: the pad used last. Otherwise the slot-th connected pad.
+     */
+    forSlot(slot, alone = false) {
+      if (alone) {
+        let m = pads[mainPad];
+        for (let i = 0; i < 4; i++) { const p = pads[i]; if (p.connected && (!m.connected || p.lastUse > m.lastUse)) { m = p; mainPad = i; } }
+        return m;
+      }
+      for (let i = 0, n = 0; i < 4; i++) if (pads[i].connected && n++ === slot) return pads[i];
+      return pads[slot].connected ? NO_PAD : pads[slot];
+    },
     /** U24: the in-match button map in use / replace it. */
     get map() { return map; },
     setMap(m) { map = copyPadMap(m); },
@@ -100,12 +119,19 @@ export function createGamepads(nav = typeof navigator !== 'undefined' ? navigato
     capture(on) { capture = !!on; for (const p of pads) p.capPrev = null; },
     poll(onNav) {
       // getGamepads() returns a fresh array per call: skip it until a pad ever connected
-      if (!seen) { gp.count = 0; return; }
+      // (U93: but look now and then: the event may have come before this module was listening)
+      if (!seen) {
+        gp.count = 0;
+        if (scan++ % RESCAN) return;
+        const l = nav?.getGamepads ? nav.getGamepads() : null;
+        for (let i = 0; l && i < l.length; i++) if (l[i] && l[i].connected) seen = true;
+        if (!seen) return;
+      }
       const list = nav?.getGamepads ? nav.getGamepads() : null;
       gp.count = 0;
       for (let i = 0; i < 4; i++) {
         const p = pads[i], g = list && list[i];
-        if (!g || !g.connected) { p.connected = false; p.dx = p.dy = 0; p.skReq = 0; p.gest.reset(); p.fire = p.fire2 = p.shoot = p.thru = p.sw = p.sprint = p.keeper = p.look = p.start = p.guard = p.askRun = p.askNear = false; p.ltT = p.rtT = 0; continue; }
+        if (!g || !g.connected) { p.connected = false; p.dx = p.dy = 0; p.skReq = 0; p.gest.reset(); p.fire = p.fire2 = p.shoot = p.thru = p.sw = p.sprint = p.keeper = p.look = p.start = p.guard = p.askRun = p.askNear = false; p.ltT = p.rtT = 0; p.ltOk = false; p.ltS = 0; continue; }
         p.connected = true; gp.count++;
         const btn = (k) => !!(g.buttons[k] && (g.buttons[k].pressed || ((k === 6 || k === 7) && g.buttons[k].value > 0.3)));   // triggers: analog > 30 %
         const any = (ks) => { for (let j = 0; j < ks.length; j++) if (btn(ks[j])) return true; return false; };
@@ -126,10 +152,14 @@ export function createGamepads(nav = typeof navigator !== 'undefined' ? navigato
         p.dx = dx; p.dy = dy; p.fire = any(map.fire); p.fire2 = any(map.fire2); p.shoot = any(map.shoot); p.start = btn(9);
         p.thru = any(map.thru); p.sw = any(map.sw); p.sprint = any(map.sprint);
         // U11 / U92: LT and SPRINT pressed together = the keeper; LT on its own (or well after / before SPRINT) = guard
-        p.ltT = btn(6) ? p.ltT + 1 : 0; p.rtT = p.sprint ? p.rtT + 1 : 0;
-        const both = p.ltT > 0 && p.rtT > 0 && Math.abs(p.ltT - p.rtT) <= KEEPER_GAP;
+        // U93: LT counts once it has been seen released, and not while it sits down with the very same value for LT_STUCK polls
+        const lt = btn(6), lv = g.buttons[6] ? g.buttons[6].value : 0;
+        if (!lt) { p.ltOk = true; p.ltS = 0; } else if (lv !== p.ltV) p.ltS = 0; else if (lv < 0.99 && ++p.ltS > LT_STUCK) p.ltOk = false;
+        p.ltV = lv;
+        p.ltT = lt && p.ltOk ? p.ltT + 1 : 0; p.rtT = p.sprint ? p.rtT + 1 : 0;
+        const both = p.ltT > 0 && p.rtT > 0 && !map.sprint.includes(6) && Math.abs(p.ltT - p.rtT) <= KEEPER_GAP;
         p.keeper = map.keeper.length ? any(map.keeper) : both;
-        p.guard = any(map.guard) && !p.keeper;
+        p.guard = any(map.guard) && !p.keeper && (p.ltOk || !map.guard.includes(6));
         p.askRun = map.sw.length > 0 && btn(map.sw[0]); p.askNear = map.sw.length > 1 && btn(map.sw[1]);
         p.look = any(map.look);
         // U56: right-stick gestures (R3 = button 11 unless the map gave it to an action)

@@ -230,7 +230,7 @@ test('pad: LT alone guards, LT + RT together take the keeper, LT held before or 
   try {
     const gp = createGamepads({ getGamepads: () => [pad] }, () => 1); on();
     const go = (ks, n = 1) => { buttons.forEach((b, k) => { b.pressed = ks.includes(k); b.value = b.pressed ? 1 : 0; }); for (let k = 0; k < n; k++) gp.poll(null); return gp.state(0); };
-    let p = go([6], 3); assert.deepEqual([p.guard, p.keeper], [true, false]);
+    go([]); let p = go([6], 3); assert.deepEqual([p.guard, p.keeper], [true, false]);
     go([]); p = go([6, 7], 2); assert.deepEqual([p.guard, p.keeper], [false, true]);
     go([]); go([6], 30); p = go([6, 7], 5); assert.deepEqual([p.guard, p.keeper, p.sprint], [true, false, true]);
     go([]); go([7], 30); p = go([6, 7], 5); assert.deepEqual([p.guard, p.keeper], [true, false]);
