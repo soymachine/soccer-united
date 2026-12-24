@@ -6598,3 +6598,8 @@ Stream G2 (UI-U21 §6.1 row G2): every INTERNATIONAL CUP screen and the TEAM EDI
 - Verified: `tests/u96.test.mjs`, `tests/browser-u96-crowd-whistle.test.mjs`; CPU v CPU on HUGE, 120 matches each: goals 0.94 → 0.96; a scripted person v CPU 3.4 → 2.8 goals (slower shots). All 211 test files: 201 passed in the full run; the other 10 are the new block test (first draft measured counters too), the three manager speed limits (passed alone), and tests whose pinned numbers or sample depended on the shot or the protocol (ai golden, u21-match-rules, u57-game, u5c-game, u74, critic-b3-net) updated and rerun.
 - Media: `docs/tracking/rounds/U96/`.
 - Open: the 3D view keeps its own crowd.
+
+## Release 0.27.0 — 2026-12-24
+- Contents: U96 (hardest shots held back, cushioned first touch, back line follows the attack on HUGE, computed whistles, stands with the 3D figures).
+- Deployed to Firebase hosting (version d9b621d27aafa098) and merged into main. PROTO 24.
+- Verified live: version.js 0.27.0, the 16 changed files identical to the branch, /.env and the manager cache 404, no console errors on desktop and mobile, a HUGE match with the new crowd.
