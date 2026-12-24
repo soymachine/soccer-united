@@ -6541,3 +6541,8 @@ Stream G2 (UI-U21 §6.1 row G2): every INTERNATIONAL CUP screen and the TEAM EDI
 - Tests: new `tests/u92-duels.test.mjs` (18); u8, u11, u21, u56, u74 and critic-b3-net adapted (their staged scenes run with the duels off, versions and key rows). All 206 test files pass (the ai.test golden hash renewed too).
 - Video: `rounds/U92/duels.mp4`.
 - Open: nobody has played it by hand; pad and touch checked only by tests. The push arrow and the second man are not in the video. The help on receiving makes the game easier for whoever keeps the stick held.
+
+## Release 0.26.0 — 2026-12-24
+- Contents: U92 (contain and timed steal, directed first touch, shield, asks, loose balls, push).
+- Deployed to Firebase hosting (version 9eb5fa70969e65e0) and merged into main. PROTO 23: both players online need this version.
+- Verified live: version.js 0.26.0, the 20 changed files identical to the branch, /.env and the manager cache 404, no console errors on desktop and mobile.
