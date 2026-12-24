@@ -342,10 +342,10 @@ export async function create(ctx) {
     const needSeed = pt === 'random' || wt === 'random' || wt === 'wind' || wt === 'storm';
     return conditionsFromOptions(pt, wt, needSeed ? nextSeed() : 1);
   }
-  // U26 (D-U26-2): OPTIONS → MODE. SIMULATION: real pitch (pitchScale 1), halves of SIM LENGTH, aux.sim
+  // U26 (D-U26-2): OPTIONS → MODE. SIMULATION: halves of SIM LENGTH, aux.sim (U94: on the PITCH SIZE chosen, as ARCADE; CLASSIC = the real 68 x 110 m)
   function simMode() { return options.mode === 'simulation'; }
   function matchHalf() { return simMode() ? (options.simHalf || 1200) : options.halfLength; }
-  function matchPitchScale() { return simMode() ? 1 : pitchPreset(options.pitchSize).pitchScale; }
+  function matchPitchScale() { return pitchPreset(options.pitchSize).pitchScale; }
   function matchCfg(sel) {
     const cond = condFor(sel);
     const hs = sel.humanSide | 0;   // INTERNATIONAL CUP: the user's team may play away (P1 controls team 1)
@@ -369,7 +369,7 @@ export async function create(ctx) {
       ...(sel.rules ? { rules: { ...sel.rules } } : {}),                 // U21: manager season rules { maxSubs, backPass } (play.js → setup.rules)
       ...(sel.extraTeams ? { extraTeams: sel.extraTeams } : {}),         // U18 M2: club teams (not in teams.json)
       halfLength_s: sel.drill ? 1800 : matchHalf(), seed: nextSeed(), cond,   // U56: a practice runs 30 min a half; U11: pitch + weather; U26: SIMULATION half
-      pitchScale: matchPitchScale(),   // U2; U26: the real pitch in SIMULATION
+      pitchScale: matchPitchScale(),   // U2; U94: in SIMULATION too
       ...(simMode() ? { sim: true } : {}),   // U26 (D-U26-2): OPTIONS → MODE SIMULATION
       // U5: SQUAD / TACTIC picks (menus) and the offside option; CPU sides adjust by the score
       ...(sel.tactics ? { tactics: sel.tactics, duties: sel.duties, lineups: sel.lineups } : {}),
@@ -490,7 +490,7 @@ export async function create(ctx) {
                 const t = (teams.teams || []).find((x) => x.code === c); return t?.custom ? t : null; });
               data.online.start({ home: data.home, away: data.away, halfLength_s: matchHalf(), difficulty: options.difficulty, seed: nextSeed(),
                 ...(cust[0] || cust[1] ? { custom: cust } : {}),
-                pitchScale: matchPitchScale(),   // U2: the host's pitch size applies to both (U26: real pitch in SIMULATION)
+                pitchScale: matchPitchScale(),   // U2: the host's pitch size applies to both
                 ...(simMode() ? { sim: true } : {}),   // U26: the host's MODE applies to both
                 cond: condFor(data),                                     // U11: the host's pitch + weather apply to both
                 // U5 (tactics.md §8): the host's offside option and his side's SQUAD / TACTIC pick

@@ -6560,3 +6560,10 @@ Stream G2 (UI-U21 §6.1 row G2): every INTERNATIONAL CUP screen and the TEAM EDI
 - Contents: U93 (gamepad fix).
 - Deployed to Firebase hosting (version 4204b945dcfdf0fc) and merged into main. PROTO stays 23.
 - Verified live: version.js 0.26.1, the 4 changed files identical to the branch, /.env and the manager cache 404, no console errors on desktop and mobile, the 7 simulated pads follow the four directions.
+
+## U94/simulation-pitch — 2026-12-24
+- Owner: "Quiero el modo simulation pero pudiendo cambiar el campo de tamaño a huge". SIMULATION forced the real 68 x 110 m pitch and ignored PITCH SIZE without saying so.
+- `scenes/game.js` matchPitchScale: PITCH SIZE holds in both modes, offline and for the host online. Option texts updated (`menus-ui/options.js`). Speeds, times and tuning of SIMULATION unchanged.
+- Measured, computer v computer, 2 x 10 min, 40 matches each: CLASSIC 1.40 goals, 11.9 shots; HUGE 1.00 goals, 5.5 shots.
+- Verified in the browser (both modes, HUGE and CLASSIC): new `tests/browser-u94-simpitch.test.mjs`.
+- Open: PITCH SIZE is HUGE by default, so SIMULATION is now HUGE too unless CLASSIC (the real size) is chosen. Its calibration was made on CLASSIC.

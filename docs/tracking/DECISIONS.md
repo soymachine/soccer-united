@@ -2821,3 +2821,6 @@ browser tests.
 
 ## D-U93-1 — the port is not the player (2026-12-24)
 - Browsers keep a pad on its old port after a reconnection. One human at the screen plays with whichever pad he touches; two take them in port order.
+
+## D-U94-1 — PITCH SIZE is the player's choice in SIMULATION too (2026-12-24)
+- One option for both modes instead of a second row: what the screen says is what is played. Replaces the fixed real pitch of D-U26-2; CLASSIC is the real size.

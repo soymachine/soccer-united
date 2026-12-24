@@ -50,7 +50,7 @@ import { createMenusUi, MENUS_V2 } from './view/menus-ui/index.js';   // U21 G1:
 // ---------------------------------------------------------------------------
 const ZOOM_VALUES = [-4, -3, -2, -1, 0, 1, 2, 3, 4];
 export const OPTION_DEFS = [
-  // U26 (D-U26-2): ARCADE (the game as it was) or SIMULATION (real pitch 68×110 m, real speeds,
+  // U26 (D-U26-2): ARCADE (the game as it was) or SIMULATION (U94: any PITCH SIZE, real speeds,
   // halves of SIM LENGTH; gameplay.simulation); online the host's applies. v2 OPTIONS screen only.
   { key: 'mode', label: 'MODE', values: ['arcade', 'simulation'], names: ['ARCADE', 'SIMULATION'], v2: true },
   { key: 'simHalf', label: 'SIM LENGTH', values: [600, 1200, 2700], names: ['2×10 MIN', '2×20 MIN', '2×45 MIN'], v2: true },
