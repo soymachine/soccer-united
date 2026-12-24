@@ -6579,4 +6579,5 @@ Stream G2 (UI-U21 §6.1 row G2): every INTERNATIONAL CUP screen and the TEAM EDI
 - REMATCH built the match from the old settings whatever OPTIONS said. It is now made again from the same teams, side, kits and tactics with the options of the moment: pitch size, mode, length, pitch, weather, offside, switch (`scenes/game.js`, cfg.sel).
 - Changing one of those from the pause says "APPLIES TO THE NEXT MATCH" under the list and in the row's help (full, compact and legacy screens; `menus.js` NEXT_MATCH_OPTIONS, `menus-ui/options.js`). The match under way keeps what it began with.
 - Verified: new `tests/browser-u95-rematch.test.mjs` (keys in the pause, then REMATCH), screenshots of the three screens.
+- All 209 test files pass.
 - Open: with RANDOM pitch or weather a rematch draws new ones.
