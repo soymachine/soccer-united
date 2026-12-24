@@ -2824,3 +2824,6 @@ browser tests.
 
 ## D-U94-1 — PITCH SIZE is the player's choice in SIMULATION too (2026-12-24)
 - One option for both modes instead of a second row: what the screen says is what is played. Replaces the fixed real pitch of D-U26-2; CLASSIC is the real size.
+
+## D-U95-1 — a rematch is a new match (2026-12-24)
+- Same sides, today's options. The pitch is never resized under a match: every position depends on it and online both peers must share it.

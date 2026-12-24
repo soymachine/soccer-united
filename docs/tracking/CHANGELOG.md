@@ -6573,3 +6573,10 @@ Stream G2 (UI-U21 §6.1 row G2): every INTERNATIONAL CUP screen and the TEAM EDI
 - Contents: U94 (PITCH SIZE in SIMULATION).
 - Deployed to Firebase hosting (version 9c63b844242f9376) and merged into main. PROTO stays 23.
 - Verified live: version.js 0.26.2, the 4 changed files identical to the branch, /.env and the manager cache 404, no console errors on desktop and mobile, SIMULATION with HUGE starts at pitch scale 1.95.
+
+## U95/next-match-options — 2026-12-24
+- Owner: "Cuando cambio el tamaño in-game, desde el menu de pausa, no se modifica el campo", then yes to two fixes.
+- REMATCH built the match from the old settings whatever OPTIONS said. It is now made again from the same teams, side, kits and tactics with the options of the moment: pitch size, mode, length, pitch, weather, offside, switch (`scenes/game.js`, cfg.sel).
+- Changing one of those from the pause says "APPLIES TO THE NEXT MATCH" under the list and in the row's help (full, compact and legacy screens; `menus.js` NEXT_MATCH_OPTIONS, `menus-ui/options.js`). The match under way keeps what it began with.
+- Verified: new `tests/browser-u95-rematch.test.mjs` (keys in the pause, then REMATCH), screenshots of the three screens.
+- Open: with RANDOM pitch or weather a rematch draws new ones.

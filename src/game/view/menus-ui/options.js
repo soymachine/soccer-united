@@ -55,7 +55,8 @@ export function createOptions(m, api, fm) {
   function setSound(v) { if (api.options.sound === v) return; api.options.sound = v; api.env.actions('options', api.options); }
   function rowTip(d) {
     const t = OPT_TIPS[d.key] || [d.label];
-    return locked(d) ? [...t, { s: 'ONLINE: THE HOST SETS IT', ink: C.R }] : t;
+    if (locked(d)) return [...t, { s: 'ONLINE: THE HOST SETS IT', ink: C.R }];
+    return m.prev.includes('pause') && api.NEXT_MATCH_OPTIONS.has(d.key) ? [...t, { s: api.NEXT_MATCH_NOTE, ink: C.Y }] : t;   // U95
   }
   let shownKey = 'halfLength';
 
@@ -94,6 +95,9 @@ export function createOptions(m, api, fm) {
     if (online()) {
       const s = 'ONLINE: GREY VALUES ARE SET BY THE HOST';
       if (compact) TR(L, s, x1 - 4, bot - 10, C.GR); else T(L, s, x0 + 8, bot - 11, C.GR);
+    } else if (m.nextNote) {   // U95: changed from the pause: this match keeps what it began with
+      const s = `${defOf.get(m.nextNote).label}: ${api.NEXT_MATCH_NOTE}`;
+      if (compact) TR(L, s, x1 - 4, bot - 10, C.Y); else T(L, s, x0 + 8, bot - 11, C.Y);
     }
     if (descH) {
       const d = defOf.get(shownKey) || defOf.get('halfLength');

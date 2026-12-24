@@ -350,6 +350,7 @@ export async function create(ctx) {
     const cond = condFor(sel);
     const hs = sel.humanSide | 0;   // INTERNATIONAL CUP: the user's team may play away (P1 controls team 1)
     return {
+      sel,   // U95: REMATCH builds the match again from it, with the options of then
       mode: sel.mode, home: sel.home, away: sel.away, kits: sel.kits,
       // CUP co-op (sel.coop): P1 and P2 both on the user's nation
       humans: sel.mode === 'local2' ? [{ team: 0 }, { team: 1 }] : sel.coop ? [{ team: hs }, { team: hs }]
@@ -544,7 +545,7 @@ export async function create(ctx) {
           toMenus('title'); break;
         case 'cupContinue': toMenus('title').then(() => menus.cup.continueAfterMatch()); break;
         case 'mgrContinue': toMenus('title').then(() => (lastCfg.mgr.pro ? menus.pro : menus.mgr).continueAfterMatch()); break;   // U18 M2
-        case 'rematch': if (lastCfg && !lastCfg.online) startMatch({ ...lastCfg, seed: nextSeed() }); else { closeRoom(); toMenus('play'); } break;
+        case 'rematch': if (lastCfg && !lastCfg.online) startMatch(lastCfg.sel ? matchCfg({ ...lastCfg.sel, offside: undefined }) : { ...lastCfg, seed: nextSeed() }); else { closeRoom(); toMenus('play'); } break;
         case 'newTeams': {
           const mode = lastCfg?.mode || 'cpu';
           closeRoom();

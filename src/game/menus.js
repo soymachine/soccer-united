@@ -94,6 +94,9 @@ const OPT_Y0 = 44, OPT_DY = 10;
 export function zoomName(z) { return z === 0 ? 'NORMAL' : z < 0 ? `FAR ${-z}` : `NEAR ${z}`; }
 /** Options that can still change during an online match (hud.md §3.4). Zoom is local to each player. */
 export const ONLINE_OPTIONS = new Set(['sound', 'music', 'touchLayout', 'zoom']);
+/** U95: options read when a match starts: changed from the pause they wait for the next one (OPTIONS says so). */
+export const NEXT_MATCH_OPTIONS = new Set(['mode', 'simHalf', 'halfLength', 'pitchType', 'weather', 'pitchSize', 'offside', 'switchAssist']);
+export const NEXT_MATCH_NOTE = 'APPLIES TO THE NEXT MATCH';
 export const DEFAULT_OPTIONS = Object.freeze({
   halfLength: 150, difficulty: 'normal', aftertouch: 'normal', pitchType: 'normal', weather: 'clear', offside: true, radar: true,
   quickRestarts: true, sound: 7, music: 3, touchLayout: 'right', zoom: 0, pitchSize: DEFAULT_PITCH_PRESET, switchAssist: 'off',
@@ -706,12 +709,14 @@ export function createMenus({ teams, options, env }) {
     const i = d.values.indexOf(options[d.key]);
     const n = d.values.length;
     options[d.key] = d.values[d.bar ? Math.max(0, Math.min(n - 1, i + dir)) : (i + dir + n) % n];
+    if (m.prev.includes('pause') && NEXT_MATCH_OPTIONS.has(d.key)) m.nextNote = d.key;   // U95
     env.actions('options', options);
   }
 
   // ---- navigation ----
   function go(name, opts = {}) {
     if (!opts.replace && m.screen !== name) m.prev.push(m.screen);
+    if (name === 'options') m.nextNote = null;   // U95
     m.screen = name; m.sel = 0; m.idle = 0; lastTapItem = -1; confirmQuit = false;
     env.textEntry?.(name === 'join');
     if (name === 'ball') ballScreen().open(m.ballOpts);
@@ -1199,6 +1204,7 @@ export function createMenus({ teams, options, env }) {
     drawTextC(L, 'OPTIONS', 16, W, { scale: 2 });
     drawItems(L, items());
     if (env.isOnline?.()) drawTextC(L, 'ONLINE: GREY VALUES ARE LOCKED', OPT_Y0 + OPT_DY * (LEGACY_OPTS + 1) + 2, G, { shadow: -1 });   // U2-fix: why rows are greyed
+    else if (m.nextNote) drawTextC(L, NEXT_MATCH_NOTE, OPT_Y0 + OPT_DY * (LEGACY_OPTS + 1) + 2, U()[0], { shadow: -1 });   // U95
     hintLine(L, `◀▶ CHANGE  ${keysOf()[1]}:BACK`);
   }
   function drawControls(L) {
@@ -1426,7 +1432,7 @@ export function createMenus({ teams, options, env }) {
   // ---- U21 G1: the v2 general menus (view/menus-ui/*; UI-U21.md §6.1 G1) — views over this state ----
   const gapi = {
     env, U, moveSel, back, go, options, list: () => list,
-    OPTION_DEFS, ONLINE_OPTIONS, optionText, cycle,
+    OPTION_DEFS, ONLINE_OPTIONS, NEXT_MATCH_OPTIONS, NEXT_MATCH_NOTE, optionText, cycle,
     // CONTROLS
     ctl, keys, setKeys, startCapture, stopCapture, controlsInput, KEY_ROWS, keyLabel, defaultKeys, note, DEFAULT_BINDINGS,
     padMap, setPadMap, startPadCapture, stopPadCapture, defaultPad, PAD_ACTIONS, PAD_LABEL, padActionLabel, DEFAULT_PAD_MAP,   // U24
