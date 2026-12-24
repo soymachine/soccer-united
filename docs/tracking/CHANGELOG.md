@@ -6566,4 +6566,5 @@ Stream G2 (UI-U21 §6.1 row G2): every INTERNATIONAL CUP screen and the TEAM EDI
 - `scenes/game.js` matchPitchScale: PITCH SIZE holds in both modes, offline and for the host online. Option texts updated (`menus-ui/options.js`). Speeds, times and tuning of SIMULATION unchanged.
 - Measured, computer v computer, 2 x 10 min, 40 matches each: CLASSIC 1.40 goals, 11.9 shots; HUGE 1.00 goals, 5.5 shots.
 - Verified in the browser (both modes, HUGE and CLASSIC): new `tests/browser-u94-simpitch.test.mjs`.
+- All 208 test files pass.
 - Open: PITCH SIZE is HUGE by default, so SIMULATION is now HUGE too unless CLASSIC (the real size) is chosen. Its calibration was made on CLASSIC.
