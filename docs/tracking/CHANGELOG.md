@@ -6553,4 +6553,5 @@ Stream G2 (UI-U21 §6.1 row G2): every INTERNATIONAL CUP screen and the TEAM EDI
 - Cause 2 (new in 0.26.0): LT alone became GUARD, so a trigger that does not rest at 0 contained or shielded all the time and took over the player. LT now counts only after it has been seen released, and not while stuck half way (`gamepad.js`).
 - Also: a pad whose connection event came before the page was listening is found; SPRINT moved to LT no longer takes the keeper with itself.
 - Verified: 7 simulated pads in the browser (normal, two resting triggers, port 1, port 1 beside an idle one, old saved map, non-standard) follow the four directions; before, 4 of them did not. New `tests/u93-pad.test.mjs` (6).
+- All 207 test files pass.
 - Open: not tried with a real pad.
