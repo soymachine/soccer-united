@@ -6581,3 +6581,8 @@ Stream G2 (UI-U21 §6.1 row G2): every INTERNATIONAL CUP screen and the TEAM EDI
 - Verified: new `tests/browser-u95-rematch.test.mjs` (keys in the pause, then REMATCH), screenshots of the three screens.
 - All 209 test files pass.
 - Open: with RANDOM pitch or weather a rematch draws new ones.
+
+## Release 0.26.3 — 2026-12-24
+- Contents: U95 (REMATCH with the current options, the next-match note in the pause).
+- Deployed to Firebase hosting (version 2209af09bf7bf7e6) and merged into main. PROTO stays 23.
+- Verified live: version.js 0.26.3, the 4 changed files identical to the branch, /.env and the manager cache 404, no console errors on desktop and mobile, a rematch after CLASSIC → HUGE starts at pitch scale 1.95.
