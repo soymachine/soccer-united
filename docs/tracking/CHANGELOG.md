@@ -6555,3 +6555,8 @@ Stream G2 (UI-U21 §6.1 row G2): every INTERNATIONAL CUP screen and the TEAM EDI
 - Verified: 7 simulated pads in the browser (normal, two resting triggers, port 1, port 1 beside an idle one, old saved map, non-standard) follow the four directions; before, 4 of them did not. New `tests/u93-pad.test.mjs` (6).
 - All 207 test files pass.
 - Open: not tried with a real pad.
+
+## Release 0.26.1 — 2026-12-24
+- Contents: U93 (gamepad fix).
+- Deployed to Firebase hosting (version 4204b945dcfdf0fc) and merged into main. PROTO stays 23.
+- Verified live: version.js 0.26.1, the 4 changed files identical to the branch, /.env and the manager cache 404, no console errors on desktop and mobile, the 7 simulated pads follow the four directions.
