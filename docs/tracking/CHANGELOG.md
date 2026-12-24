@@ -6568,3 +6568,8 @@ Stream G2 (UI-U21 §6.1 row G2): every INTERNATIONAL CUP screen and the TEAM EDI
 - Verified in the browser (both modes, HUGE and CLASSIC): new `tests/browser-u94-simpitch.test.mjs`.
 - All 208 test files pass.
 - Open: PITCH SIZE is HUGE by default, so SIMULATION is now HUGE too unless CLASSIC (the real size) is chosen. Its calibration was made on CLASSIC.
+
+## Release 0.26.2 — 2026-12-24
+- Contents: U94 (PITCH SIZE in SIMULATION).
+- Deployed to Firebase hosting (version 9c63b844242f9376) and merged into main. PROTO stays 23.
+- Verified live: version.js 0.26.2, the 4 changed files identical to the branch, /.env and the manager cache 404, no console errors on desktop and mobile, SIMULATION with HUGE starts at pitch scale 1.95.
