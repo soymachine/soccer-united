@@ -40,5 +40,5 @@ export const groundText = (st) => `${KIND_TEXT[st.kind]}, ${MOW_TEXT[st.mow]} GR
 /** Room for the stands at the edges of the view (px at any zoom). */
 export function stadiumMargin(st) {
   if (!st || st.kind === KIND.PLAIN) return { side: 0, top: 0, bottom: 0 };
-  return st.kind === KIND.TRACK ? { side: 46, top: 40, bottom: 44 } : st.kind === KIND.RAIL ? { side: 22, top: 18, bottom: 22 } : { side: 30, top: 28, bottom: 32 };
+  return st.kind === KIND.TRACK ? { side: 68, top: 64, bottom: 84 } : st.kind === KIND.RAIL ? { side: 48, top: 36, bottom: 58 } : { side: 60, top: 60, bottom: 76 };
 }

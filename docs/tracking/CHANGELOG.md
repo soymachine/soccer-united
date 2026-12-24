@@ -6586,3 +6586,15 @@ Stream G2 (UI-U21 §6.1 row G2): every INTERNATIONAL CUP screen and the TEAM EDI
 - Contents: U95 (REMATCH with the current options, the next-match note in the pause).
 - Deployed to Firebase hosting (version 2209af09bf7bf7e6) and merged into main. PROTO stays 23.
 - Verified live: version.js 0.26.3, the 4 changed files identical to the branch, /.env and the manager cache 404, no console errors on desktop and mobile, a rematch after CLASSIC → HUGE starts at pitch scale 1.95.
+
+## U96/shot-touch-block-whistle-stands — 2026-12-24
+- Owner, five items: the full shot is too fast; lofted balls bounce off the receiver; with Barcelona the defenders stay very far back when attacking; the whistles sound synthetic; stands farther away, with figures from the 3D models, moving, facing the right way.
+- Shot: `kicks.shot.top` {43 m/s, keep 0.45} (`actions.topShot`; shoot, volley, CPU plan). Full bar by a star about 70 → 55 m/s, soft shots as before. SIMULATION: only the person's bar, [23, 30] m/s x attribute instead of [27, 35].
+- Control: `dribble.mateTouch` (`actions.js` cushions, firstTouch): on a side with a person, the man a pass is meant for and the man that person controls take a team-mate's ball with +6 m/s of margin, up to 2 m high, and when it is still too fast it is a heavy touch forward, not a rebound. CPU sides unchanged. Lab (lofted and high through balls of every length, 720 each): rebounds 44 % → 5 % in ARCADE, 51 % → 2 % in SIMULATION.
+- Block: on HUGE (the pitches of `formations.squeeze`) the back line follows the ball at most 32 m behind, up to 0.68 of the length (`behind_m`, `lineIn`; `shape.js`). It stopped at `lineMax_m`, the halfway line there. Settled attacks near the box, SIMULATION, ball to centre-backs: 70-88 m before, 32-49 m now; a quick counter still leaves them behind for a few seconds.
+- Whistles: new `src/engine/audio/whistle.js`: the referee's pea whistle and six finger whistles for the crowd, computed sample by sample (breath, uneven pea, overtones, echo of the ground), no recordings.
+- Stands: new `src/game/view/crowd.js` draws the characters pass's own figure in 8 facings, 4 poses and 3 haircuts into an atlas at the first match; `pitch.js` person() dresses each spectator (skin, hair, shirt). Sides look to the goal of their half, the north end at us, the south end shows its back. Stands 16 px farther at the sides and 17 px at the ends, camera margins opened to match.
+- PROTO 24.
+- Verified: `tests/u96.test.mjs`, `tests/browser-u96-crowd-whistle.test.mjs`; CPU v CPU on HUGE, 120 matches each: goals 0.94 → 0.96; a scripted person v CPU 3.4 → 2.8 goals (slower shots). All 211 test files: 201 passed in the full run; the other 10 are the three manager speed limits (passed alone), and tests whose pinned numbers or sample depended on the shot or the protocol (u21-match-rules, u57-game, u5c-game, u74, critic-b3-net) updated and rerun.
+- Media: `docs/tracking/rounds/U96/`.
+- Open: the 3D view keeps its own crowd.

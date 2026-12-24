@@ -33,6 +33,7 @@
 import { DEFAULT_ADS } from '../engine/render/boards.js';   // U65
 import { stadiumOf, stadiumMargin } from '../game/stadiums.js';   // U84
 import { createStadiumView } from '../game/view/stadium.js';
+import { bakeCrowd } from '../game/view/crowd.js';   // U96
 import { nationAds } from '../game/ads.js';   // U67
 import { createMatch, copyInto, inputFromVector, createInput } from '../game/state.js';
 import { createSim } from '../game/sim.js';
@@ -116,7 +117,7 @@ export async function createPlay({ T, teams, renderer, input = null, lib = null,
   const wv = createWeatherView({ T, palette: renderer.palette });
   wv.update(view, state);
   // U84 (D-U84-1): the home side's ground: its grass, its stands, its people
-  const ground = !online && cfg.drill ? null : stadiumOf(setup.teams[0], { seats: cfg.mgr?.seats | 0 }), sv = ground ? createStadiumView({ palette: renderer.palette, away: setup.teams[1], st: ground }) : null;
+  const ground = !online && cfg.drill ? null : stadiumOf(setup.teams[0], { seats: cfg.mgr?.seats | 0 }), sv = ground ? createStadiumView({ palette: renderer.palette, away: setup.teams[1], st: ground, crowd: r3d ? null : bakeCrowd(renderer, T) }) : null;
   sv?.update(view, state);
   const fw0 = layout?.fw || 320, fh0 = layout?.fh || 256;
   view.frameW = fw0; view.frameH = fh0;

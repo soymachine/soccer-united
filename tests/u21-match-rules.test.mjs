@@ -109,7 +109,8 @@ test('U21 rules absent / empty: the pre-U21 engine, hash for hash (pinned from t
   const F89 = [[P, 'topSpeed_mps', 11.05], [P, 'speedAttrBase', 0.85], [P, 'speedAttrPerPoint', 0.03], [P, 'withBallMul', 0.92], [P, 'accel_mps2', 36.4], [P, 'decel_mps2', 54.6], [K.shot, 'attrBase', 0.8], [K.shot, 'attrPerPoint', 0.04], [K.shot, 'still', null],
     [K.pass, 'v0Base_mps', 13], [K.pass, 'v0Max_mps', 26], [D, 'trapRelSpeedByAttr_mps', [10, 17]], [D, 'trapLongByAttr_mps', null], [R, 'combo', null], [U, 'next', null], [U, 'vMax', 0.45], [U, 'valueRange_m', 52],
     [U, 'throughPerS', 0.35], [U, 'throughBonus', 0.03], [C, 'shotSense', null], [C, 'passErr', null],
-    [G, 'duel', null], [R, 'second', null]]   // U92 (duels, loose balls, push) too
+    [G, 'duel', null], [R, 'second', null],   // U92 (duels, loose balls, push) too
+    [K.shot, 'top', null]]   // U96 (the hardest shots held back) too
    .map((q) => [...q, q[0][q[1]]]);
   const u89off = () => { for (const q of F89) q[0][q[1]] = q[2]; }, u89back = () => { for (const q of F89) q[0][q[1]] = q[3]; };
   const AR = T.tactics.autoRules, style0 = AR.style;   // U83: the pins are the engine without stars and own styles
@@ -134,8 +135,8 @@ test('U21 rules absent / empty: the pre-U21 engine, hash for hash (pinned from t
     } finally { G.dribble.firstTouch.enabled = ft0; G.kicks.thruPass.ahead_m = ah0; G.kicks.throwIn.toMate = tm0; T.ai.roles.receive.brake = rb0; T.ai.carrier.shotErr = se0; T.ai.roles.turbo = tb0;
       [T.ai.formations.boxFloor_m, R.pin, R.follow, R.gapRun, R.dummy, T.ai.utility.throughShort] = JSON.parse(u55); u57back(); u58back(); u72back(); u73set(u73); u74set(u74); G.live = live; u89back(); }
     const st = play(extra);
-    assert.deepEqual(st.score, [1, 0]);   // U92 (was 0-0, 2774032826); U75: advantage, added time, injuries (was 0-0, 3494455580); U73: IQ and offside, walls (was 0-2, 463737263); U66: goal, keepers, loft assist (was 1-2, 2581971658); U65 goal, tenths: was 0-0; U58 foul run-on / last-man red / kick-off to a mate: was 1-0; U57 run-on / power / cushion / free-kick set-up: was 0-1; U55 low block + its attack: was 0-0; U54 CPU turbo: was 0-1; U27 CPU strike error (ai.carrier.shotErr): was 0-0
-    assert.equal(hashState(st), 991366421, `U22 + U25 + U26 + U27 + U54 + U55 + U57 + U58 + U72 ${JSON.stringify(extra)}`);   // U89 (more goals), was 1107904300 at 0-0; U78 (D-U78-1: handball, indirect free kicks), was 4216451640; U72 (D-U72-2), was 451354811; U65 (D-U65-1, 2), was 141740712; U58 (D-U58-1..3), was 3856102076; U57 (D-U57-*), was 2528535627; U55 low block + its attack (D-U55-*), was 3955155204; U54 CPU turbo (D-U54-2), was 4180694251; U27 CPU strike error, was 2237975688; U26 braking receiver, was 2565690641; U25 throwIn.toMate (R0 throw fix), was 1428595346
+    assert.deepEqual(st.score, [1, 1]);   // U96 (was 1-0, 991366421); U92 (was 0-0, 2774032826); U75: advantage, added time, injuries (was 0-0, 3494455580); U73: IQ and offside, walls (was 0-2, 463737263); U66: goal, keepers, loft assist (was 1-2, 2581971658); U65 goal, tenths: was 0-0; U58 foul run-on / last-man red / kick-off to a mate: was 1-0; U57 run-on / power / cushion / free-kick set-up: was 0-1; U55 low block + its attack: was 0-0; U54 CPU turbo: was 0-1; U27 CPU strike error (ai.carrier.shotErr): was 0-0
+    assert.equal(hashState(st), 2909150801, `U22 + U25 + U26 + U27 + U54 + U55 + U57 + U58 + U72 ${JSON.stringify(extra)}`);   // U89 (more goals), was 1107904300 at 0-0; U78 (D-U78-1: handball, indirect free kicks), was 4216451640; U72 (D-U72-2), was 451354811; U65 (D-U65-1, 2), was 141740712; U58 (D-U58-1..3), was 3856102076; U57 (D-U57-*), was 2528535627; U55 low block + its attack (D-U55-*), was 3955155204; U54 CPU turbo (D-U54-2), was 4180694251; U27 CPU strike error, was 2237975688; U26 braking receiver, was 2565690641; U25 throwIn.toMate (R0 throw fix), was 1428595346
   }
 });
 

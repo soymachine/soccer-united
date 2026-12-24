@@ -136,6 +136,8 @@ uniform ivec4 uStadD;        // first px of the surround beside / behind the lin
 uniform vec2 uStadC;         // part of the places taken, part of the people jumping
 uniform ivec4 uStadRamp;     // base (wall, step, dark, seat), home crowd, visitors, skin + hair
 uniform int uStadTrack;      // track (red, dark red, line, kerb)
+uniform highp usampler2D uCrowd;   // U96: the people's atlas (game/view/crowd.js)
+uniform int uCrowdRamp[7];   // U96: 3 skins, 4 kinds of hair
 
 out uvec4 oG;                // (ramp, level, objId, flags)
 
@@ -267,23 +269,63 @@ int mowBand(ivec2 w) {
   if (uStad.x == 5) { vec2 d = vec2(w - uCentre) * vec2(1.0, 1.34); return int(length(d)) / 56 & 1; }
   return (c.y >> 7) & 1;
 }
-// U84: one spectator per 10 x 9 px cell, rows staggered. true = this pixel is his (ramp, level)
+// U84 / U96: distance (px) of a point into the surround beside (x) and behind (y) the lines; the running track taken off
+ivec2 around(ivec2 w) { return ivec2(max(-w.x, w.x - uPitch.x) - uStadD.x, max(-w.y, w.y - uPitch.y) - uStadD.y) - (uStad.y == 4 ? uStadD.z : 0); }
+// U96: a place of the stands: how far its feet are inside; the first row stands behind the wall, in the near stand below it
+bool place(ivec2 f, out int along) {
+  ivec2 d = around(f);
+  bool ends = d.y >= d.x, near = f.y > uPitch.y;
+  int k = max(d.x, d.y), lo = ends ? (near ? 26 : 0) : 14;
+  along = ends ? f.x : f.y;
+  return k >= lo && (uStad.y != 1 || k < lo + 20) && (uStad.y == 1 || (along + (1 << 14)) % 150 >= 20);
+}
+// U96: the people: the game's own figures (view/crowd.js atlas), ROW px between rows, COL px between places, the nearest row in
+// front. The sides look at the goal of their half, the far end at us, the near end has its back to us.
+const int CW = 24, CH = 38, FOOT = 35, ROW = 13, COL = 15;
 bool person(ivec2 w, float dens, out int ramp, out int level) {
   ivec2 q = w + ivec2(1 << 14);
-  int row = q.y / 9; if ((row & 1) == 1) q.x += 5;
-  ivec2 c = ivec2(q.x / 10, row), l = ivec2(q.x - (q.x / 10) * 10, q.y - row * 9);
-  uint h = ihash(c + ivec2(uStad.z, 77));
-  if (float(h & 1023u) / 1023.0 > dens) return false;
-  int k = int(h >> 10);
-  if (float(k & 255) / 255.0 < uStadC.y && (((uStad.w >> 3) + (k >> 3)) & 1) == 0) l.y += 1;   // up on his toes
-  if (l.y >= 1 && l.y <= 4 && l.x >= 3 && l.x <= 6 && !((l.y == 1 || l.y == 4) && (l.x == 3 || l.x == 6))) {
-    ramp = uStadRamp.w; level = l.y <= 2 ? 2 + int((k >> 8) % 5 == 0) : int((k >> 11) % 6 == 0); return true;
-  }
-  if (l.y >= 5 && l.x >= 1 && l.x <= 8 && !(l.y == 5 && (l.x == 1 || l.x == 8))) {
-    int s = (k >> 5) % 10;
-    // the visitors have the top right corner
-    bool vis = w.y < 0 && w.x > uPitch.x * 7 / 10;
-    ramp = vis ? uStadRamp.z : uStadRamp.y; level = s < 6 ? 0 : s < 8 ? 1 : s == 8 ? 2 : 3; return true;
+  int r0 = q.y / ROW;
+  for (int dr = 3; dr >= 0; dr--) {
+    int row = r0 + dr, off = (row & 1) * 7, fy = row * ROW;
+    int c0 = (q.x + off - CW / 2) / COL;
+    for (int dc = 0; dc < 3; dc++) {
+      ivec2 c = ivec2(c0 + dc, row);
+      uint h = ihash(c + ivec2(uStad.z, 77));
+      if (float(h & 1023u) / 1023.0 > dens) continue;
+      int k = int(h >> 10) & 0xFFFFF, along;
+      ivec2 f = ivec2(c.x * COL - off + COL / 2 + (k & 1), fy) - ivec2(1 << 14);
+      if (!place(f, along)) continue;
+      int beat = (uStad.w + (k & 127) * 3) >> 4;                                    // his own clock
+      bool up = float((k >> 3) & 255) / 255.0 < uStadC.y;
+      int pose = up ? ((beat & 1) == 0 ? 3 : 2) : ((beat >> 3) + k) % 7 == 0 ? 1 : (k >> 5) % 5 == 0 ? 1 : 0;
+      if (up && (beat & 1) == 0) f.y -= 2;                                          // off the ground
+      else if (((beat >> 2) + (k >> 4)) % 5 == 0) f.x += 1;                         // from one foot to the other
+      // where he looks: the goal of his half
+      ivec2 d = around(f);
+      int face;
+      if (d.y >= d.x) {
+        bool l = f.x < uBox.x, r = f.x > uBox.y;
+        face = f.y < 0 ? (l ? 1 : r ? 3 : 2) : (l ? 7 : r ? 5 : 6);
+      } else {
+        int s = abs(f.y - uCentre.y) < uPitch.y / 9 ? 0 : f.y > uCentre.y ? 1 : -1;
+        face = f.x < 0 ? (s + 8) % 8 : 4 - s;
+      }
+      ivec2 l = ivec2(w.x - f.x + CW / 2, w.y - f.y + FOOT);
+      if (l.x < 0 || l.x >= CW || l.y < 0 || l.y >= CH) continue;
+      int hair = (k >> 6) % 8; hair = hair < 5 ? 0 : hair < 7 ? 1 : 2;
+      int v = int(texelFetch(uCrowd, ivec2((hair * 8 + face) * CW + l.x, pose * CH + l.y), 0).r);
+      if (v == 0) continue;
+      int part = (v - 1) >> 2; level = (v - 1) & 3;
+      if (part == 0) {
+        int s = (k >> 9) % 10;
+        bool vis = f.y < 0 && f.x > uPitch.x * 7 / 10;                              // the visitors have the top right corner
+        ramp = vis ? uStadRamp.z : uStadRamp.y; level = s < 6 ? 0 : s < 8 ? 1 : s == 8 ? 2 : 3;
+      } else if (part == 1) { ramp = uStadRamp.w; level = (k >> 12) % 3 == 0 ? 1 : 0; }
+      else if (part == 2) ramp = uCrowdRamp[(k >> 13) % 8 < 5 ? 0 : (k >> 13) % 8 < 7 ? 1 : 2];
+      else if (part == 3) ramp = uCrowdRamp[3 + (k >> 15) % 5 % 4];
+      else { ramp = uStadRamp.w; level = 2; }
+      return true;
+    }
   }
   return false;
 }
@@ -291,8 +333,7 @@ bool person(ivec2 w, float dens, out int ramp, out int level) {
 bool stadium(ivec2 w, out int ramp, out int level) {
   ivec2 d = ivec2(max(-w.x, w.x - uPitch.x) - uStadD.x, max(-w.y, w.y - uPitch.y) - uStadD.y);
   if (d.x < 0 && d.y < 0) return false;
-  vec2 e = max(vec2(d), 0.0);
-  int kind = uStad.y, r = int(length(e));
+  int kind = uStad.y, r = int(length(max(vec2(d), 0.0)));
   if (kind == 4) {                                   // the running track, then the stand
     if (r < uStadD.z) {
       ramp = uStadTrack; level = r < 2 ? 3 : (r - 2) % 9 == 8 ? 2 : (ihash(w) & 7u) == 0u ? 1 : 0;
@@ -302,26 +343,22 @@ bool stadium(ivec2 w, out int ramp, out int level) {
   }
   int k = max(d.x, d.y);                             // px into the surround (square corners)
   if (k < 0) return false;
+  bool ends = d.y >= d.x, near = ends && w.y > uPitch.y;
   ivec2 q = w + ivec2(1 << 14);
   if (kind == 1) {                                   // village: a white rail, a few people, a hedge
+    if ((k >= 2 || near) && k < 48 && person(w, uStadC.x * 0.7, ramp, level)) return true;
     if (k < 2) { ramp = uStadRamp.x; level = 0; bool post = ((d.x > d.y ? q.y : q.x) % 26) < 2; if (k == 1 && !post) level = 2; return true; }
-    if (k < 7) return false;
-    if (k < 27) {                                    // whole people only: his cell must lie inside the strip
-      int off = ((q.y / 9) & 1) == 1 ? 5 : 0, x0 = ((q.x + off) / 10) * 10 - off - (1 << 14), y0 = (q.y / 9) * 9 - (1 << 14);
-      ivec2 a = ivec2(max(-x0, x0 - uPitch.x), max(-y0, y0 - uPitch.y)) - uStadD.xy, b = ivec2(max(-x0 - 9, x0 + 9 - uPitch.x), max(-y0 - 8, y0 + 8 - uPitch.y)) - uStadD.xy;
-      int ka = max(a.x, a.y), kb = max(b.x, b.y);
-      return min(ka, kb) >= 4 && max(ka, kb) < 27 && person(w, uStadC.x * 0.8, ramp, level);
-    }
+    if (k < 38) return false;
     ramp = uStadRamp.x; level = 3; if (vnoise(w, 7, 3) > 0.62) level = 2; if ((ihash(w) & 3u) == 0u) return false; return true;
   }
-  if (k < 5) { ramp = uStadRamp.x; level = k == 4 ? 2 : 0; if (k == 0 || k == 3) { ramp = uStadRamp.y; level = 0; } return true; }   // the front wall in the club's colour
-  int along = d.x > d.y ? q.y : q.x;
-  bool aisle = along % 150 < 9;
-  if (!aisle && person(w, uStadC.x, ramp, level)) return true;
+  if (k < 7) { ramp = uStadRamp.x; level = k == 6 ? 2 : 0; if (k < 2 || k == 4) { ramp = uStadRamp.y; level = 0; } return true; }   // the front wall in the club's colour
+  if (person(w, uStadC.x, ramp, level)) return true;
+  int along = ends ? q.x : q.y;
+  bool aisle = along % 150 < 12;
   ramp = uStadRamp.x;
-  int row = (q.y % 9);
-  if (kind == 2 || aisle) level = row == 8 ? 2 : 1;                          // concrete steps
-  else level = row == 8 ? 2 : (row >= 4 && ((q.x + (((q.y / 9) & 1) == 1 ? 5 : 0)) % 10) > 0) ? 3 : 2;   // seats
+  int row = (ends ? q.y : d.x + (1 << 14)) % 13;                               // the steps run along the pitch
+  if (kind == 2 || aisle) level = row < 2 ? 2 : 1;                             // concrete steps
+  else level = row >= 4 && row < 11 && along % 15 > 1 ? 3 : 2;                 // seats
   return true;
 }
 
@@ -362,6 +399,7 @@ export function createPitchPass(glc, { margin = 1, geometry = PX } = {}) {
   const gl = glc.gl;
   const prog = createProgram(glc, { name: 'pitch', fs: FS, defines: { MARGIN: margin } });
   const tile = createDataTexture(glc, { name: 'tile64', w: 16, h: 64, format: 'r8ui', data: tileIndices() });
+  let crowd = null, crowdOf = null;   // U96: the texture of view.stadium.crowd
   const ellTex = createDataTexture(glc, { name: 'ellipses', w: ELL_W, h: 2, format: 'r32i', data: new Int32Array(ELL_W * 2) });
   let geo = null;
   // Static uniforms (geometry, target height) are uploaded only when dirty:
@@ -462,18 +500,21 @@ export function createPitchPass(glc, { margin = 1, geometry = PX } = {}) {
       if (st) {
         gl.uniform4i(u.uStad, st.mow, st.kind, st.seed, st.time | 0);
         gl.uniform4i(u.uStadD, st.dx, st.dy, st.track, 0);
-        gl.uniform2f(u.uStadC, st.dens, st.jump);
+        gl.uniform2f(u.uStadC, st.crowd ? st.dens : -1, st.jump);
         gl.uniform4i(u.uStadRamp, st.ramps[0], st.ramps[1], st.ramps[2], st.ramps[3]);
         gl.uniform1i(u.uStadTrack, st.ramps[4]);
+        gl.uniform1iv(u.uCrowdRamp, st.people);
+        if (st.crowd && st.crowd !== crowdOf) { crowd?.dispose(); crowdOf = st.crowd; crowd = createDataTexture(glc, { name: 'crowd', w: crowdOf.w, h: crowdOf.h, format: 'r8ui', data: crowdOf.data }); }
       } else gl.uniform4i(u.uStad, 0, 0, 0, 0);
       bindTexture(gl, 0, tile.tex, u.uTile);
       bindTexture(gl, 1, ellTex.tex, u.uEll);
       bindTexture(gl, 2, targets.mask.color, u.uMask);
+      bindTexture(gl, 3, (crowd || tile).tex, u.uCrowd);
       gl.disable(gl.DEPTH_TEST);
       gl.depthMask(false);
       fc.drawFullscreen();
       gl.depthMask(true);
     },
-    dispose() { offRestore(); prog.dispose(); tile.dispose(); ellTex.dispose(); },
+    dispose() { offRestore(); prog.dispose(); tile.dispose(); ellTex.dispose(); crowd?.dispose(); },
   };
 }

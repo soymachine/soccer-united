@@ -116,7 +116,13 @@ export function prepareShape(ctx, state, poss) {
     w.sqAt[t] = squeezeAt(F, poss === t, line, ballD); w.sq[t] = sq;
     if (sq < 1) line = w.sqAt[t] + (line - w.sqAt[t]) * sq;
     if (poss !== t && line > ballD - F.lineBehindBall_m) line = ballD - F.lineBehindBall_m;   // goal-side of the ball
-    if (line > F.lineMax_m) line = F.lineMax_m;
+    let top = F.lineMax_m;
+    if (poss === t && F.squeeze && F.squeeze.behind_m > 0 && PITCH_SCALE > F.squeeze.from + 1e-6) {   // U96: the back line follows its attack
+      const Q = F.squeeze, near = ballD - Q.behind_m;
+      if (top < Q.lineIn * LENGTH) top = Q.lineIn * LENGTH;
+      if (zl < 0 && line < near) line = near;
+    }
+    if (line > top) line = top;
     // U54 (D-U54-1, owner: "even in a low block the defenders should not drop deeper than the edge of
     // the box"): the line stops at boxFloor_m (the box edge) while the ball is farther than boxFloor_m +
     // floorGap_m; a nearer ball takes it deeper, floorGap_m behind the ball (down to minLineDepth)

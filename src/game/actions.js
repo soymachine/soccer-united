@@ -375,7 +375,8 @@ export function assistedAim(ctx, state, i, ang) {
 export function shoot(ctx, state, i, ang, pw, type = 'shot', atMult = 1, vxyO = -1, vzO = -1) {
   const S = ctx.T.gameplay.kicks.shot, p = state.players[i];
   const X = S.still !== undefined && S.still !== null && (type === 'penalty' || state.phase === 'freekick') ? S.still : S;   // U89: a dead ball keeps the power it had
-  const v = (vxyO >= 0 ? vxyO : lerp2(S.vxy_mps, pw)) * (X.attrBase + X.attrPerPoint * p.attr.shooting) * (type === 'penalty' ? 1 : X.powerMul ?? 1);   // U57: powerMul (not penalties: 20/20 corner penalties scored with it)
+  let v = (vxyO >= 0 ? vxyO : lerp2(S.vxy_mps, pw)) * (X.attrBase + X.attrPerPoint * p.attr.shooting) * (type === 'penalty' ? 1 : X.powerMul ?? 1);   // U57: powerMul (not penalties: 20/20 corner penalties scored with it)
+  if (X === S && type !== 'penalty') v = topShot(S, v);
   let a = assistedAim(ctx, state, i, ang);
   // human shot spread (B3-fix-game): σ = lerp(humanSpread_deg, power) × (spreadAttrBase −
   // spreadAttrPerPoint·shooting), one draw, after the goal assist. A hard shot inside the post
@@ -387,6 +388,9 @@ export function shoot(ctx, state, i, ang, pw, type = 'shot', atMult = 1, vxyO = 
   }
   kickAlong(ctx, state, i, a, v, vzO >= 0 ? vzO : lerp2(S.vz_mps, pw), type, pw, atMult);
 }
+
+/** U96 (D-U96-1): the hardest shots are held back: over top.from_mps only top.keep of the excess stays. */
+export function topShot(S, v) { const K = S.top; return K && v > K.from_mps ? K.from_mps + (v - K.from_mps) * K.keep : v; }
 
 /** Lofted ball to a point with launch vz: flight time 2·vz/g, vxy = d/t (×1.08 for drag). */
 export function loftTo(ctx, state, i, tx, ty, vz, vMin, vMax, type) {
@@ -1425,7 +1429,7 @@ function headerContact(ctx, state, i, diving) {
   if (b.z < G.controls.volleyMaxZ_m - ctx.BP.r && !diving) {
     const S = G.kicks.shot, V = G.kicks.volley;
     const sp = (rand(state) - 0.5) * 2 * V.spread_deg * DEG;
-    const v = lerp2(S.vxy_mps, 0.7) * V.shotMul * (S.attrBase + S.attrPerPoint * p.attr.shooting) * (S.powerMul ?? 1);
+    const v = topShot(S, lerp2(S.vxy_mps, 0.7) * V.shotMul * (S.attrBase + S.attrPerPoint * p.attr.shooting) * (S.powerMul ?? 1));
     kickAlong(ctx, state, i, aim + sp, v, 1 + rand(state), 'volley', 0.7);
   } else {
     const Hk = G.kicks.header;
@@ -1742,7 +1746,7 @@ export function possession(ctx, state) {
     // ownMaxZ_m, so interceptions are unchanged. Defaults equal to trapDist / ownMaxZ = U10 rule.
     // U22 (D-U22-B1): with dribble.firstTouch a team-mate reaches up to its maxZ_m, not the player who touched it
     // last (his own shot back off the keeper's body, keeper probe: he 'controlled' it at 0.9 m)
-    const FT = D.firstTouch, ftOn = !!(FT && FT.enabled), mZ0 = D.trapMateMaxZ_m ?? D.ownMaxZ_m, mZ = ftOn ? FT.maxZ_m : mZ0;
+    const FT = D.firstTouch, ftOn = !!(FT && FT.enabled), mZ0 = D.trapMateMaxZ_m ?? D.ownMaxZ_m, mZ = ftOn ? FT.maxZ_m : mZ0, MT = D.mateTouch;
     const mD = D.trapMateDist_m ?? D.trapDist_m, rD = D.trapRcvDist_m ?? mD;
     for (let k = 0; k < n; k++) {
       const j = k + j0 < n ? k + j0 : k + j0 - n;
@@ -1754,7 +1758,7 @@ export function possession(ctx, state) {
       const qx = b.x - q.x, qy = b.y - q.y, d = sqrt(qx * qx + qy * qy);
       const gkBox = isGK(j) && objInPenaltyBox(q, defendedEnd(q.team, state.half)) && !(aux.bpRule && bpBanned(state, q.team));   // U21: back pass → trapped as a team-mate
       const mate = q.team === b.lastTeam;
-      if (gkBox ? (d > 1.0 || b.z > 2.0) : (d > (mate ? (j === aux.passTo ? rD : mD) : D.trapDist_m) || b.z > (mate ? (j === b.lastTouch ? mZ0 : mZ) : D.ownMaxZ_m))) continue;
+      if (gkBox ? (d > 1.0 || b.z > 2.0) : (d > (mate ? (j === aux.passTo ? rD : mD) : D.trapDist_m) || b.z > (mate ? (j === b.lastTouch ? mZ0 : MT && cushions(state, j) ? MT.maxZ_m : mZ) : D.ownMaxZ_m))) continue;
       if (d < bd) { bd = d; best = j; }
     }
     if (best >= 0) {
@@ -1782,9 +1786,11 @@ export function possession(ctx, state) {
         // (u22-feel --recv): CPU ground passes reached the receiver at 17.6 m/s vs a 15 m/s threshold, 69 %
         // bounced off at the first reach.
         else if (D.trapGround_mps > 0 && b.lastTeam === q.team && b.lastTouch !== best && b.z <= (FT ? FT.footZ_m : D.ownMaxZ_m) && (best === aux.passTo || q.ctrl >= 0)) thr += D.trapGround_mps;
+        const soft = !!MT && ftOn && b.lastTouch !== best && !isGK(best) && cushions(state, best);   // U96
+        if (soft) thr += MT.add_mps;
         if (aux.bpRule && isGK(best) && bpBanned(state, q.team)) thr += G.keeper.bpTrapBonus_mps ?? 0;   // U21: a keeper set for a back pass
-        if (ft) {
-          if (firstTouch(ctx, state, best, thr, rvx * rvx + rvy * rvy)) return;
+        if (ft || (soft && rvx * rvx + rvy * rvy > thr * thr)) {
+          if (firstTouch(ctx, state, best, thr, rvx * rvx + rvy * rvy, soft)) return;
         } else if (rvx * rvx + rvy * rvy <= thr * thr) {
           if (ctx.T.gameplay.tackle.contestRange_m > 0 && contestFoul(ctx, state, best)) return;
           const own = b.lastTouch === best, iv = sqrt(b.vx * b.vx + b.vy * b.vy), ivx = iv > 0.1 ? b.vx / iv : 0, ivy = iv > 0.1 ? b.vy / iv : 0;
@@ -1795,6 +1801,19 @@ export function possession(ctx, state) {
     }
   }
   autoSteal(ctx, state);
+}
+
+/**
+ * U96 (D-U96-2, owner: "the ball is not even hard and bounces off the receiver, very frustrating"): j takes a team-mate's ball
+ * with a cushion: a person plays on his side, and the pass is meant for him or he is the man that person controls.
+ */
+function cushions(state, j) {
+  const q = state.players[j], b = state.ball;
+  if (b.lastTeam !== q.team) return false;
+  if (q.ctrl >= 0) return true;
+  if (j !== state.aux.passTo) return false;
+  for (let s = 0; s < 2; s++) { const c = state.ctrlOf[s]; if (c >= 0 && state.players[c].team === q.team) return true; }
+  return false;
 }
 
 /** Ball-control skill 1..10: dribbling, blended with vision (dribble.firstTouch.visionW) for a team-mate's first touch (U22). */
@@ -1813,13 +1832,13 @@ function touchSkill(D, q, ft) {
  * he cannot touch it for noOwn_s; still his ball (lastTeam, passTo kept: he goes after it). q > qMax: no touch (the
  * body collision as before). True = the ball was played (stop the possession scan).
  */
-function firstTouch(ctx, state, j, thr, rv2) {
+function firstTouch(ctx, state, j, thr, rv2, soft = false) {
   const D = ctx.T.gameplay.dribble, FT = D.firstTouch, b = state.ball, q = state.players[j], aux = state.aux;
-  const rv = sqrt(rv2), part = b.z > FT.chestZ_m ? 2 : 1;
-  let d = rv / thr + (part === 2 ? FT.chestPen : FT.thighPen);
+  const rv = sqrt(rv2), part = b.z > FT.chestZ_m ? 2 : b.z > FT.footZ_m ? 1 : 0, MT = soft ? D.mateTouch : null;   // 0: at his feet (U96)
+  let d = rv / thr + (part === 2 ? FT.chestPen : part === 1 ? FT.thighPen : 0);
   const jit = FT.jitter ?? 0;
   if (jit > 0) d *= 1 + jit * (2 * rand(state) - 1);
-  if (d > (FT.qMax ?? 2)) return false;
+  if (d > (FT.qMax ?? 2) && !soft) return false;
   if (d <= 1) {
     if (ctx.T.gameplay.tackle.contestRange_m > 0 && contestFoul(ctx, state, j)) return true;   // (as the U11 gain)
     gain(state, j, D.ownMaxZ_m);   // (a thigh / chest stop drops it at his feet)
@@ -1829,12 +1848,12 @@ function firstTouch(ctx, state, j, thr, rv2) {
   // heavy touch: along the ball's line (his facing for a dead ball), rotated by ±spread_deg
   const bs = sqrt(b.vx * b.vx + b.vy * b.vy);
   _sc[0] = bs > 0.5 ? atan2(b.vy, b.vx) + (2 * rand(state) - 1) * (FT.spread_deg ?? 0) * DEG : q.face; sincosAt(_sc, 0);
-  const e = clamp((d - 1) / ((FT.qMax ?? 2) - 1), 0, 1), v = lerp2(FT.esc_mps, e);
+  const e = clamp((d - 1) / ((FT.qMax ?? 2) - 1), 0, 1), v = lerp2(MT ? MT.esc_mps : FT.esc_mps, e);
   b.vx = _sc[1] * v; b.vy = _sc[0] * v; b.vz = 0; b.spin = 0; b.at.t = AT_NEVER;
   if (b.z > D.ownMaxZ_m) b.z = D.ownMaxZ_m;
   b.lastTouch = j; b.lastTeam = q.team;
-  aux.noOwnId = j; aux.noOwnT = FT.noOwn_s ?? 0.25;
-  q.act = 'trap'; q.actT = 0; q.actDir = part + 4;   // + 4: a heavy touch (the view: same pose, the ball leaves)
+  aux.noOwnId = j; aux.noOwnT = MT ? MT.noOwn_s : FT.noOwn_s ?? 0.25;
+  if (part > 0) { q.act = 'trap'; q.actT = 0; q.actDir = part + 4; }   // + 4: a heavy touch (the view: same pose, the ball leaves)
   return true;
 }
 

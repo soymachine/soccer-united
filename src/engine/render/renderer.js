@@ -216,7 +216,7 @@ export function createRenderer({ glc, T, layout, timing = false, props = true, c
   }
 
   const renderer = {
-    targets, palette, stats, passes, timer,
+    targets, palette, stats, passes, timer, gl,
     /** U21: palette indices of the uiColours given at creation (in order). */
     uiIdx,
     /** U21: bind (or unbind with null) the UI layer + uiLayout drawn by the ui pass every frame. */

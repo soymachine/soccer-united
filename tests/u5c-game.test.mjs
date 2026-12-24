@@ -83,7 +83,8 @@ test('U5c: a preset\'s duties by tag resolve to slot indices that differ from th
 test('U5c: mistimed runs are smooth — a forward\'s target never jumps past the line within a tick (D-U5c-game-2)', () => {
   const out = new Float64Array(2), prev = new Float64Array(22).fill(NaN), prev0 = new Float64Array(22).fill(NaN);
   let maxJump = 0, early = 0, lastOwner = -1, lastOff = NaN, lastShape = NaN;
-  cpuMatch(5, 'BRA', 'SCO', 5400, (st, evs, sim) => {
+  prev.fill(NaN);
+  for (const seed of [5, 6, 7, 8]) cpuMatch(seed, 'BRA', 'SCO', 5400, (st, evs, sim) => {
     const ctx = sim;   // createSim returns the sim context
     if (st.phase !== 'play' || st.ball.owner < 0) { prev.fill(NaN); return; }
     const poss = st.players[st.ball.owner].team;

@@ -227,7 +227,8 @@ test('power: shots / headers / through balls ×1.35, lofted free kicks ×1.35; p
   assert.deepEqual([SK.shot.powerMul, SK.header.powerMul, SK.thruPass.powerMul, SK.loftPass.freeKickMul], [1, 1, 1, 1]);
   const A = await import('../src/game/actions.js');
   const speed = (mul, type) => {
-    const T = loadData().T; T.gameplay.kicks.shot.powerMul = mul; T.gameplay.kicks.shot.humanSpread_deg = null;
+    const T = loadData().T; T.gameplay.kicks.shot.powerMul = mul; T.gameplay.kicks.shot.humanSpread_deg = null; T.gameplay.kicks.shot.top = null;   // U96: topShot has its own test
+   
     const { st, sim } = openPlay(T);
     const i = 9; put(st.players[i], CX, 30); give(st, i);
     A.shoot(sim, st, i, -Math.PI / 2, 0.8, type);

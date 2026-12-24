@@ -36,6 +36,7 @@ import { ROLE } from './roles.js';
 import { FX, dutyRow } from '../tactics.js';
 import { isStar } from '../traits.js';   // U83
 import { canSkill, startSkill, skillIntent, SK, SK_MIRROR } from '../skills.js';   // U17/R2: CPU dribbling moves
+import { topShot } from '../actions.js';   // U96
 
 const _o = new Float64Array(4);
 
@@ -607,7 +608,7 @@ function dryR(state, team, Cr, R, o) {
 function curlShot(ctx, p, gy, shotX, pw) {
   const S = ctx.T.gameplay.kicks.shot;
   R[16] = p.x; R[17] = p.y; R[18] = gy; R[19] = shotX;
-  R[20] = (S.vxy_mps[0] + (S.vxy_mps[1] - S.vxy_mps[0]) * pw) * (S.attrBase + S.attrPerPoint * p.attr.shooting) * (S.powerMul ?? 1);
+  R[20] = topShot(S, (S.vxy_mps[0] + (S.vxy_mps[1] - S.vxy_mps[0]) * pw) * (S.attrBase + S.attrPerPoint * p.attr.shooting) * (S.powerMul ?? 1));
   curlAimR(ctx, ctx.AI.carrier.curlSpin, R, 16);
   R[14] = R[16]; R[15] = R[17];
 }

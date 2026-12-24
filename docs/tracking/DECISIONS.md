@@ -2827,3 +2827,18 @@ browser tests.
 
 ## D-U95-1 — a rematch is a new match (2026-12-24)
 - Same sides, today's options. The pitch is never resized under a match: every position depends on it and online both peers must share it.
+
+## D-U96-1 — the hardest shots are held back, not all of them (2026-12-24)
+- A soft limit over 43 m/s keeps the order between players and leaves placed shots alone. 38 / 0.4 was tried and cost too many goals (2.6 against 3.4).
+
+## D-U96-2 — a team-mate's ball is never a wall for a person's side (2026-12-24)
+- The all-or-nothing rebound was a rule for hard balls that caught ordinary long passes, which land skidding at 26-41 m/s. A bad control is now a longer touch. CPU sides keep the old rule, so the CPU calibration stands.
+
+## D-U96-3 — the back line follows its attack on the big pitch (2026-12-24)
+- Inside `formations.squeeze`: other pitch sizes and SIMULATION's calibration on the real size do not change.
+
+## D-U96-4 — whistles are computed, not recorded (2026-12-24)
+- Steady oscillators were what sounded synthetic; irregularity (pea, breath, pitch) and the echo are the sound of a whistle. Buffers are made once per context.
+
+## D-U96-5 — the crowd is the players' model, dressed in the shader (2026-12-24)
+- One atlas of body parts instead of coloured sprites: every spectator gets his own colours with no more memory, and nothing hand-made is shipped.

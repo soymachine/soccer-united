@@ -14,9 +14,11 @@
 //   net     a = speed01    noise swish through a falling band-pass
 //   tackle  a = 0..1       scuffle: low-passed noise burst + body thump
 //   catch   a = 0..1       keeper hands: muffled thump
-//   whistle b = reason     pea whistle (two detuned sines, ~30 Hz trill) in a per-reason pattern
+//   whistle b = reason     the referee's pea whistle (whistle.js) in a per-reason pattern
 //   blip    b = 'move' | 'ok' | 'back'   menu blips (soft square)
 //   rewind  a = seconds    tape-rewind whirr (rising saw + hiss)
+
+import { refWhistle } from './whistle.js';
 
 /** White noise buffer (seconds long) from a deterministic xorshift (no Math.random). */
 export function makeNoise(ac, seconds = 2, seed = 0x1234567) {
@@ -150,25 +152,11 @@ export const VOICES = {
     thump(ac, out, t, 120, 60, 0.35 * a + 0.1, 0.08);
     slap(ac, out, t, noise, 500, 0.9, 0.12, 0.05);
   },
-  whistle(ac, out, t, a, b = '', noise) {
-    const pat = WHISTLES[WHISTLE_KEYS.indexOf(b) >= 0 ? b : ''];
-    for (let i = 0; i < pat.length; i++) {
-      const t0 = t + pat[i][0], d = pat[i][1];
-      const g = ac.createGain();
-      g.gain.setValueAtTime(0.0001, t0);
-      g.gain.linearRampToValueAtTime(0.16, t0 + 0.015);
-      g.gain.setValueAtTime(0.16, t0 + d - 0.04);
-      g.gain.linearRampToValueAtTime(0.0001, t0 + d);
-      g.connect(out);
-      // the pea: a ~30 Hz trill as frequency modulation on two detuned sines
-      const depth = ac.createGain();
-      depth.gain.value = 70;                           // ±70 Hz
-      osc(ac, 'sine', 31, t0, d, depth);
-      for (const f of [2870, 2935]) depth.connect(osc(ac, 'sine', f, t0, d, g).frequency);
-      // breath
-      const bg = env(ac, out, t0, 0.03, 0.01, d);
-      noiseSrc(ac, noise, t0, d, filter(ac, 'bandpass', 3000, 2, bg), 1, nextOff());
-    }
+  whistle(ac, out, t, a, b = '') {
+    const src = ac.createBufferSource();
+    src.buffer = refWhistle(ac, WHISTLES[WHISTLE_KEYS.indexOf(b) >= 0 ? b : '']);   // U96: whistle.js
+    src.playbackRate.value = 0.985 + 0.03 * nextOff() / 1.5;                        // no two blows alike
+    src.connect(out); src.start(t);
   },
   blip(ac, out, t, a, b = 'move') {
     const seq = b === 'ok' ? [880, 1320] : b === 'back' ? [520, 390] : [660];

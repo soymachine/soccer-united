@@ -8,6 +8,7 @@
 // Each schedules its nodes and returns its length in seconds.
 
 import { env, osc, noiseSrc, filter } from './synth.js';
+import { FINGERS, fingerWhistle } from './whistle.js';
 
 // our own tunes: [semitones above the root, beats]; root in Hz, beat in s
 export const TUNES = Object.freeze([
@@ -53,12 +54,14 @@ export const CHANTS = {
   jeer(ac, out, t, a = 0.6, noise) {
     const n = 5 + Math.round(9 * a);
     for (let i = 0; i < n; i++) {
-      const u = t + ((i * 7919) % 97) / 97 * 0.9, d = 0.5 + ((i * 31) % 17) / 17 * 0.7, f = 1700 + ((i * 101) % 53) / 53 * 1300;
-      const o = osc(ac, 'sine', f * 0.85, u, d, env(ac, out, u, 0.022 + 0.02 * a, 0.08, d));
-      o.frequency.linearRampToValueAtTime(f * 1.1, u + d * 0.35); o.frequency.linearRampToValueAtTime(f * 0.9, u + d);
+      // U96: people with their fingers in their mouths, near and far, each in his own voice
+      const u = t + ((i * 7919) % 97) / 97 * 1.1, w = ac.createBufferSource(), g = ac.createGain();
+      w.buffer = fingerWhistle(ac, (i * 5 + Math.floor(t * 3)) % FINGERS); w.playbackRate.value = 0.82 + ((i * 101) % 53) / 53 * 0.36;
+      g.gain.value = (0.1 + 0.16 * (((i * 31) % 17) / 17)) * (0.5 + 0.5 * a);
+      w.connect(g); g.connect(out); w.start(u);
     }
     noiseSrc(ac, noise, t, 1.5, filter(ac, 'bandpass', 300, 1.4, env(ac, out, t, 0.2 * a, 0.25, 1.2)), 0.6);   // the low "boo"
-    return 2.1;
+    return 2.6;
   },
   gasp(ac, out, t, a = 0.7, noise) {
     const f = filter(ac, 'bandpass', 600, 1, env(ac, out, t, 0.25 * a, 0.18, 0.7));

@@ -9,7 +9,7 @@ import { runShot, solveLaunch } from '../tools/qa/keeper-dive-probe.mjs';
 
 const { T, teams } = loadData(), BP = makeBallParams(T);
 // U89: the shooter's rebounds at the pace and power he had when this was measured
-Object.assign(T.gameplay.player, { topSpeed_mps: 11.05, speedAttrBase: 0.85, speedAttrPerPoint: 0.03, withBallMul: 0.92 }); Object.assign(T.gameplay.kicks.shot, { powerMul: 1.35, attrBase: 0.8, attrPerPoint: 0.04 });
+Object.assign(T.gameplay.player, { topSpeed_mps: 11.05, speedAttrBase: 0.85, speedAttrPerPoint: 0.03, withBallMul: 0.92 }); Object.assign(T.gameplay.kicks.shot, { powerMul: 1.35, attrBase: 0.8, attrPerPoint: 0.04, top: null });   // U96: nor the hardest shots held back
 T.gameplay.duel = null; T.ai.roles.second = null;   // U92: nor the second balls and blocks
 const shots = () => {
   const o = { n: 0, dived: 0, conceded: 0 }; let id = 0;
